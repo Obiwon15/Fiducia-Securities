@@ -1,0 +1,194 @@
+using Microsoft.AspNetCore.Diagnostics.HealthChecks;
+using Microsoft.AspNetCore.Mvc;
+using RetailCore_Securities_Management.Api.Middlewares;
+using RetailCore_Securities_Management.Api;
+using RetailCore_Securities_Management.Service.Util;
+using RetailCore_Securities_Management.Service;
+using Serilog;
+using Serilog.Sinks.Elasticsearch;
+using System.Reflection;
+using System.Net;
+using RetailCore_Securities_Management.Domain.Models;
+using RetailCore_Securities_Management.Api.Extentions;
+using RetailCore_Securities_Management.Infrastructure;
+using Microsoft.Extensions.Configuration;
+using Microsoft.EntityFrameworkCore;
+
+var builder = WebApplication.CreateBuilder(args);
+
+
+var config = new ConfigurationBuilder()
+
+               .AddJsonFile("appsettings.json", optional: false, reloadOnChange: true)
+               .AddJsonFile($"appsettings.{Environment.GetEnvironmentVariable("ASPNETCORE_ENVIRONMENT")}.json", optional: true)
+               .Build();
+//Configure Serilog from appsettings.json
+builder.Host.UseSerilog((context, configuration) =>
+    configuration.ReadFrom.Configuration(context.Configuration)
+                 .Enrich.FromLogContext()
+                 .WriteTo.Console(outputTemplate: "{Timestamp:yyyy-MM-dd HH:mm:ss.fff} [{Level:u3}] {Message:lj}{NewLine}{Exception}")
+                 .WriteTo.File("logs/log.txt", rollingInterval: RollingInterval.Day, outputTemplate: "{Timestamp:yyyy-MM-dd HH:mm:ss.fff} [{Level:u3}] {Message:lj}{NewLine}{Exception}")
+                 .WriteTo.Elasticsearch(new ElasticsearchSinkOptions(new Uri(config.GetSection("ElasticConfigurationUri").Value))
+                 {
+                     AutoRegisterTemplate = true,
+                     AutoRegisterTemplateVersion = AutoRegisterTemplateVersion.ESv7,
+                     IndexFormat = $"investment-{Assembly.GetExecutingAssembly().GetName().Name?.ToLower().Replace('.', '-')}-{config.GetSection("ASPNETCORE_ENVIRONMENT").Value.ToLower()}-{DateTime.UtcNow:yyyy-MM}",
+                     // FailureCallback = e => Console.WriteLine($"Failed to write to Elasticsearch: {e.Message}"),
+                     EmitEventFailure = EmitEventFailureHandling.WriteToSelfLog |
+                   EmitEventFailureHandling.RaiseCallback |
+                   EmitEventFailureHandling.ThrowException
+                 }));
+
+// Add services to the container.
+builder.Services.AddHttpClient<IHttpHelper, HttpHelper>()
+    .ConfigurePrimaryHttpMessageHandler(() =>
+        new HttpClientHandler
+        {
+            ServerCertificateCustomValidationCallback = (message, cert, chain, errors) => true
+        });
+
+// Add AutoMapper service
+builder.Services.AddAutoMapper(typeof(AutoMapperProfile));
+
+
+builder.Services.AddControllers();
+// Register the custom logging service
+
+// Learn more about configuring Swagger/OpenAPI at https://aka.ms/aspnetcore/swashbuckle
+builder.Services.AddEndpointsApiExplorer();
+builder.Services.AddSwaggerGen();
+
+builder.Services.AddHealthChecks();
+
+var allowedOrigins = config.GetSection("ALLOWED_DOMAINS").Value;
+var allowedList = allowedOrigins.Split(',');
+
+builder.Services.AddCors(options =>
+{
+    options.AddPolicy("CorsPolicy",
+        builder => builder
+        .WithOrigins(allowedList)
+        .AllowAnyHeader()
+        .AllowAnyMethod()
+        .AllowCredentials()
+        // .WithMethods("GET", "PUT", "DELETE", "POST")
+        );
+});
+
+
+builder.Services.AddCurrentUser();
+
+
+builder.Services.Configure<ApiBehaviorOptions>(options =>
+{
+    options.InvalidModelStateResponseFactory = context =>
+    {
+        var problemDetails = new ValidationProblemDetails(context.ModelState)
+        {
+            Instance = context.HttpContext.Request.Path,
+            Status = (int)HttpStatusCode.BadRequest,
+            Detail = "Please refer to the errors property for additional details"
+        };
+
+        return new BadRequestObjectResult(new AppResponse<object>(problemDetails.Errors))
+        {
+
+        };
+    };
+
+});
+
+
+// Add the processing server as IHostedServiceF
+
+builder.Services.AddSwaggerServices();
+builder.Services.AddMemoryCache();
+builder.Services.AddPersistenceInfrastructure(builder.Configuration);
+builder.Services.AddLogicServices(builder.Configuration);
+
+
+
+// NOTE: SSL and Build are called by the build-in services already.
+
+
+var app = builder.Build();
+
+// Configure the HTTP request pipeline.
+int isSwaggerEnabled = config.GetValue<int>("PUBLISH_API_SWAGGER");
+//var enableSwagger = Environment.GetEnvironmentVariable(EnvNames.EnableSwagger) ?? "1";
+if (isSwaggerEnabled == 1)
+{
+    app.UseSwagger();
+    app.UseSwaggerUI();
+}
+
+
+
+app.UseMiddleware<ErrorHandlerMiddleware>();
+app.UseCors("CorsPolicy");
+//app.UseCors(x => x
+//      .AllowAnyMethod()
+//      .AllowAnyHeader()
+//      .SetIsOriginAllowed(origin => true)
+//      .AllowCredentials());
+//  app.UseHttpsRedirection();
+app.UseAuthentication();
+app.UseAuthorization();
+app.UseStaticFiles();
+
+app.MapControllers();
+
+app.MapHealthChecks("/health/live", new HealthCheckOptions
+{
+    Predicate = _ => false,
+    ResponseWriter = HealthCheckResponse.WriteHealthCheckResponse
+}).RequireAuthorization();
+
+app.MapHealthChecks("/health/ready", new HealthCheckOptions()
+{
+    Predicate = (check) => check.Tags.Contains("readiness"),
+    ResponseWriter = HealthCheckResponse.WriteHealthCheckResponse
+}).RequireAuthorization();
+
+using (var scope = app.Services.CreateScope())
+{
+    var services = scope.ServiceProvider;
+    var loggerFactory = services.GetRequiredService<ILoggerFactory>();
+
+    try
+    {
+        Log.Information("Connecting to Db");
+        if (scope.ServiceProvider.GetRequiredService<SecurityDbContext>().Database.CanConnect())
+        {
+            Log.Information("Starting Db Migration");
+
+            var autoMigrate = config.GetValue<string>("AutoMigrate") ?? "true";
+            if (autoMigrate == "true")
+            {
+                scope.ServiceProvider.GetRequiredService<SecurityDbContext>().Database.Migrate();
+                Log.Information("Db Migration Completed");
+            }
+
+        }
+        else
+        {
+            Log.Error("Could not connect to Database");
+        }
+
+        Log.Information("Application Starting");
+    }
+    catch (Exception ex)
+    {
+        Log.Error(ex, "An error occurred seeding the DB");
+    }
+    finally
+    {
+        Log.CloseAndFlush();
+    }
+}
+
+app.UseMiddleware<ClientInfoMiddleware>();
+
+
+
+app.Run();

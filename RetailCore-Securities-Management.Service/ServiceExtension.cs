@@ -1,0 +1,24 @@
+﻿using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
+using RetailCore_Securities_Management.Service.Features.PermissionFeature;
+using RetailCore_Securities_Management.Service.Features.UserFeature;
+using RetailCore_Securities_Management.Service.Util;
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Text;
+using System.Threading.Tasks;
+
+namespace RetailCore_Securities_Management.Service
+{
+    public static class ServiceExtension
+    {
+        public static void AddLogicServices(this IServiceCollection services, IConfiguration configuration)
+        {
+            services.AddTransient<IHttpHelper, HttpHelper>();
+            services.AddSingleton<IClientInfoService, ClientInfoService>();
+            services.AddTransient<IPermissionService, PermissionService>();
+            services.AddTransient<IUserService, UserServices>();
+        }
+    }
+}

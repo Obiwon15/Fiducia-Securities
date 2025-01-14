@@ -1,0 +1,161 @@
+﻿using Microsoft.EntityFrameworkCore;
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Linq.Expressions;
+using System.Text;
+using System.Threading.Tasks;
+
+namespace RetailCore_Securities_Management.Infrastructure
+{
+    public class GenericRepository<T> : IGenericRepository<T>, IDisposable where T : class
+    {
+        private readonly SecurityDbContext _dbContext;
+        private bool _disposed = false;
+
+        public GenericRepository(SecurityDbContext dbContext)
+        {
+            _dbContext = dbContext;
+            _dbContext.ChangeTracker.Clear();
+
+        }
+
+        public virtual async Task<T> GetByIdAsync(Guid id)
+        {
+            var entity = await _dbContext.Set<T>().FindAsync(id);
+            return entity;
+        }
+
+        public async Task<IReadOnlyList<T>> GetPagedReponseAsync(int pageNumber, int pageSize)
+        {
+            return await _dbContext
+                .Set<T>()
+                .Skip((pageNumber - 1) * pageSize)
+                .Take(pageSize)
+                .AsNoTracking()
+                .ToListAsync();
+        }
+
+        public async Task<T> AddAsync(T entity)
+        {
+            try
+            {
+                await _dbContext.Set<T>().AddAsync(entity);
+                await _dbContext.SaveChangesAsync();
+            }
+            catch (Exception e)
+            {
+                Console.WriteLine(e.GetType());
+                //var error = ex.StackTrace.ToString();
+                throw;
+            }
+            return entity;
+        }
+
+        public async Task UpdateAsync(T entity)
+        {
+            _dbContext.Entry(entity).State = EntityState.Modified;
+            await _dbContext.SaveChangesAsync();
+        }
+
+
+        public async Task DeleteAsync(T entity)
+        {
+            _dbContext.Set<T>().Remove(entity);
+            await _dbContext.SaveChangesAsync();
+        }
+
+        public async Task<IReadOnlyList<T>> GetAllAsync()
+        {
+            return await _dbContext
+                 .Set<T>()
+                 .ToListAsync();
+        }
+
+        public Task<IQueryable<T>> GetAllQueryable(Expression<Func<T, bool>> filter, Func<IQueryable<T>, IOrderedQueryable<T>> orderBy = null, params Expression<Func<T, object>>[] includes)
+        {
+            var query = _dbContext.Set<T>().AsNoTracking();
+
+            if (filter != null)
+                query = query.Where(filter);
+
+            var count = 0;
+            if (includes is not null)
+            {
+                while (count < includes.Length)
+                {
+                    query.Include(includes[count]);
+                    count++;
+                }
+            }
+            if (orderBy is not null)
+                query = query.OrderBy(c => c.Equals(orderBy));
+
+
+            return Task.FromResult(query);
+        }
+
+        public async Task<IReadOnlyList<T>> GetPaginatedReponseAsync(IQueryable<T> query, int pageNumber, int pageSize)
+        {
+            return await
+                query
+                .Skip((pageNumber - 1) * pageSize)
+                .Take(pageSize)
+                .AsNoTracking()
+                .ToListAsync();
+        }
+
+
+        public async Task<T> GetBy(Expression<Func<T, bool>> predicate)
+        {
+            var result = await _dbContext.Set<T>().FirstOrDefaultAsync(predicate);
+            return result;
+        }
+
+        public async Task<int> Count(Expression<Func<T, bool>> predicate)
+        {
+            return await _dbContext.Set<T>().CountAsync(predicate);
+        }
+
+        public async Task<int> AddManyAsync(List<T> entities)
+        {
+            await _dbContext.Set<T>().AddRangeAsync(entities);
+            return await _dbContext.SaveChangesAsync();
+        }
+
+        public async Task<int> DeleteManyAsync(List<T> entities)
+        {
+            _dbContext.Set<T>().RemoveRange(entities);
+            return await _dbContext.SaveChangesAsync();
+        }
+
+        public async Task<int> UpdateRangeAsync(List<T> entities)
+        {
+            _dbContext.Set<T>().UpdateRange(entities);
+            return await _dbContext.SaveChangesAsync();
+
+        }
+
+        public void ClearChanges()
+        {
+            _dbContext.ChangeTracker.Clear();
+        }
+        protected virtual void Dispose(bool disposing)
+        {
+            if (!_disposed)
+            {
+                if (disposing)
+                {
+                    _dbContext.Dispose();
+                }
+                _disposed = true;
+            }
+        }
+
+        public void Dispose()
+        {
+            Dispose(true);
+            GC.SuppressFinalize(this);
+        }
+    }
+}
