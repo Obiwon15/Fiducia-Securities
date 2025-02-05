@@ -1,5 +1,6 @@
 ﻿using System;
 using System.Collections.Generic;
+using System.ComponentModel;
 using System.Linq;
 using System.Text;
 using System.Threading.Tasks;
@@ -38,6 +39,26 @@ namespace RetailCore_Securities_Management.Domain.Entities
 
     public enum    CountBasis
     {
-        None,
+        [Description("Actual/Actual")]  
+        Actual_Actual = 0,
+
+        [Description("Actual/365")]
+        Actual_365 = 1,
+
+        [Description("Actual/365")]
+        A360_360 = 2,
+
+        [Description("Actual/360")]
+        Actual_360 = 3,
+
+
+    }
+
+    public enum ProductType
+    {
+        [Description("Interest Bearing")]
+        InterestBearing = 0,
+        [Description("Non Interest Bearing")]
+        NonInterestBearing = 1
     }
 }
