@@ -1,4 +1,5 @@
 ﻿using Microsoft.EntityFrameworkCore;
+using RetailCore_Securities_Management.Domain.Entities;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -13,6 +14,39 @@ namespace RetailCore_Securities_Management.Infrastructure
         {
             ChangeTracker.QueryTrackingBehavior = QueryTrackingBehavior.NoTracking;
             ChangeTracker.LazyLoadingEnabled = false;
+        }
+
+
+        public DbSet<Product> Products { get; set; }
+        public DbSet<ProductRequest> ProductRequests { get; set; }
+
+        public DbSet<ProductActivityLog> ProductActivityLogs { get; set; }
+
+
+        public override Task<int> SaveChangesAsync(CancellationToken cancellationToken = new CancellationToken())
+        {
+            foreach (var entry in ChangeTracker.Entries<BaseEntity>())
+            {
+                switch (entry.State)
+                {
+                    case EntityState.Added:
+                        entry.Entity.Created_At = DateTime.UtcNow;
+                        break;
+                    case EntityState.Modified:
+                        entry.Entity.Updated_At = DateTime.UtcNow;
+                        break;
+                }
+            }
+            return base.SaveChangesAsync(cancellationToken);
+        }
+
+        protected override void OnModelCreating(ModelBuilder modelBuilder)
+        {
+            modelBuilder.Entity<Product>().HasQueryFilter(s => !s.Deleted);
+            modelBuilder.Entity<ProductRequest>().HasQueryFilter(s => !s.Deleted);
+            modelBuilder.Entity<ProductActivityLog>().HasQueryFilter(s => !s.Deleted);
+
+            base.OnModelCreating(modelBuilder);
         }
     }
 }
