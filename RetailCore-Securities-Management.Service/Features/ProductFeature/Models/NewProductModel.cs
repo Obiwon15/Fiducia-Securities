@@ -1,4 +1,5 @@
-﻿using RetailCore_Securities_Management.Domain.Entities;
+﻿using Microsoft.VisualBasic;
+using RetailCore_Securities_Management.Domain.Entities;
 using System;
 using System.Collections.Generic;
 using System.ComponentModel.DataAnnotations;
@@ -10,6 +11,7 @@ namespace RetailCore_Securities_Management.Service.Features.ProductFeature.Model
 {
     public class NewProductModel : IValidatableObject
     {
+        public Guid? RequestId { get; set; }
         public string Issuer { get; set; }
         public string ProductName { get; set; }
         public string InstrumentName { get; set; }
@@ -30,10 +32,44 @@ namespace RetailCore_Securities_Management.Service.Features.ProductFeature.Model
         public DateTime? NextCouponDate { get; set; }
         public decimal? WithouholdingTax { get; set; }
         #endregion
+        public ProductType ProductType { get; set; }
 
+        public bool IsDraft { get; set; }
 
         public IEnumerable<ValidationResult> Validate(ValidationContext validationContext)
         {
+
+            if(IssueDate is null)
+            {
+                yield return new ValidationResult("Issue date is required");
+            }
+
+            if(MaturityDate is null)
+            {
+                yield return new ValidationResult("Maturity date is required");
+            }
+
+            if(FirstSettlementDate is null)
+            {
+                yield return new ValidationResult("First settlement date is required");
+            }
+
+            if(ProductType== ProductType.InterestBearing)
+            {
+                if (CouponRate is null)
+                    yield return new ValidationResult("Coupon date is required");
+
+                if (CouponFrequency is null)
+                    yield return new ValidationResult("Coupon frequency is required");
+
+                if (FirstCouponDate is null)
+                    yield return new ValidationResult("First Coupon date is required");
+
+                if (NextCouponDate is null)
+                    yield return new ValidationResult("Next Coupon date is required");
+
+            }
+
             if (IssueDate > MaturityDate)
             {
                 yield return new ValidationResult("Issue date cannot be greater than maturity date");

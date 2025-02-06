@@ -1,0 +1,183 @@
+﻿using RetailCore_Securities_Management.Domain.Entities;
+using RetailCore_Securities_Management.Domain.Models;
+using RetailCore_Securities_Management.Service.Features.ProductFeature.Models;
+using RetailCore_Securities_Management.Service.Util;
+using System;
+using System.Collections.Generic;
+using System.ComponentModel.DataAnnotations;
+using System.Linq;
+using System.Text;
+using System.Text.Json;
+using System.Threading.Tasks;
+
+namespace RetailCore_Securities_Management.Service.Features.ProductFeature
+{
+    public partial class ProductService
+    {
+
+        public async Task<PagedResponse<IReadOnlyList<Product>>> GetProducts(GetProductFilters filter, AppUser user)
+        {
+            var records = await _repo.GetAllQueryable(null, null, null);
+            records = records.OrderByDescending(c => c.Updated_At).AsQueryable();
+
+            records = records.Where(c => c.State == ProductState.Active || c.State == ProductState.Inactive);
+
+            
+            if (!string.IsNullOrEmpty(filter.Search))
+            {
+                if (filter.FilterParam is null)
+                {
+                    records = records.Where(
+                                c => c.ProductName.ToLower().Contains(filter.Search.ToLower())                                
+                                // || c.ProductCode.ToLower().Contains(filter.Search.ToLower())
+                                ).AsQueryable();
+                }
+
+                else
+                {
+                    switch (filter.FilterParam)
+                    {
+                        case ProductFilterParam.Name:
+                            records = records.Where(
+                               c => c.ProductName.ToLower().Contains(filter.Search.ToLower())
+                               ).AsQueryable();
+                            break;
+
+                        //case ProductFilterParam.Code:
+                        //    records = records.Where(
+                        //    //  c => c.ProductCode.ToLower().Contains(filter.Search.ToLower())
+                        //      ).AsQueryable();
+                        //    break;
+
+                        //case ProductFilterParam.ProductType:
+                        //    var productType = SearchProductTypeEnum(filter.Search.ToLower());
+
+                            //records = records.Where(
+                            //  c => c.ProductType == productType
+                            //  ).AsQueryable();
+                          //  break;
+
+                        //case ProductFilterParam.CustomerCategory:
+                        //    var category = SearchCustomerCategoryTypeEnum(filter.Search.ToLower());
+                        //    records = records.Where(
+                        //          c => c.CustomerCategory == category
+                        //          ).AsQueryable();
+                            break;
+                    }
+
+                }
+
+            }
+
+            records = GenericFilters<Product>
+                     .ApplyOwnerFilter(filter.Filter_by, user, records);
+
+
+            if (filter.Status_In is not null)
+                records = records.Where(c => filter.Status_In.Contains(c.State));
+            else
+                records = records.Where(c => c.State != ProductState.Pending);
+
+            if (filter.ProductType_In is not null)
+                records = records.Where(c => filter.ProductType_In.Contains(c.ProductType));
+
+            if (filter.Start_Date is not null)
+                records = records.Where(c => c.Updated_At >= filter.Start_Date.Value.StartofDay());
+
+            if (filter.End_Date is not null)
+                records = records.Where(c => c.Updated_At <= filter.End_Date.Value.EndofDay());
+
+           
+            var count = records.Count();
+
+            var pagedResult = records.Paginate(filter.Page, filter.Page_Size);
+
+
+           
+
+            return new PagedResponse<IReadOnlyList<Product>>("Success", pagedResult.ToList(), count, filter.Page, filter.Page_Size);
+        }
+
+
+        public async Task<AppResponse<object>> GetProductStats(string filterBy, AppUser user)
+        {
+            var records = await _repo.GetAllQueryable(null, null, null);
+            records = records.OrderByDescending(c => c.Updated_At).AsQueryable();
+
+
+
+            records = records.Where(c => c.State == ProductState.Active | c.State == ProductState.Inactive);
+
+            records = GenericFilters<Product>
+                   .ApplyOwnerFilter(filterBy, user, records);
+
+            var active = records.Where(c => c.State == ProductState.Active);
+            var inactive = records.Where(c => c.State == ProductState.Inactive);
+
+            var anaytics = new Dictionary<string, int>();
+            anaytics.Add("All", active.Count() + inactive.Count());
+            anaytics.Add("A", active.Count());
+            anaytics.Add("I", inactive.Count());
+
+            return new AppResponse<object>(anaytics, "Stats");
+        }
+
+
+        public async Task<AppResponse<NewProductModel>> GetProductDetails(Guid id)
+        {
+            var record = await _repo.GetBy(c => c.Id == id || c.ProductRequestId == id);
+            if (record is null)
+                throw new ValidationException("Record not found");
+
+            NewProductModel model = new()
+            {
+                RequestId = record.ProductRequestId,
+                Issuer = record.Issuer,
+                ProductName = record.ProductName,
+                InstrumentName = record.InstrumentName,
+                ISIN = record.ISIN,
+                BloombergRefNo = record.BloombergRefNo,
+                Description = record.Description,
+                Currency = record.Currency,
+                IssueDate = record.IssueDate,
+                MaturityDate = record.MaturityDate,
+                FirstSettlementDate = record.FirstSettlementDate,
+                CouponRate = record.CouponRate,
+                CouponFrequency = record.CouponFrequency,
+                FirstCouponDate = record.FirstCouponDate,
+                NextCouponDate = record.NextCouponDate,
+                WithouholdingTax = record.WithouholdingTax,
+                ProductType = record.ProductType,
+                IsDraft = record.State == ProductState.Pending
+            };
+
+            if(record.ProductType == ProductType.InterestBearing)
+            {
+                model.CouponRate = record.CouponRate;
+                model.CouponFrequency = record.CouponFrequency;
+                model.FirstCouponDate = record.FirstCouponDate;
+                model.NextCouponDate = record.NextCouponDate;
+                model.WithouholdingTax = record.WithouholdingTax;
+            }
+
+
+
+            record.RecentlyUpdated = false;
+            record.RecentlyUpdatedMeta = null;
+            await _repo.UpdateAsync(record);
+
+            // Get product details for logging
+            //var options = new JsonSerializerOptions { PropertyNamingPolicy = JsonNamingPolicy.CamelCase };
+            //string auditLogJson = JsonSerializer.Serialize<AuditLogDTO>(new AuditLogDTO
+            //{
+            //    productId = model.Id == null ? "" : model.Id.ToString(),
+            //    productName = model.ProductInfo.ProductName == null ? "" : model.ProductInfo.ProductName.ToString(),
+            //    productType = model.ProductType == null ? "" : model.ProductType.ToString(),
+            //}, options);
+
+            return new AppResponse<NewProductModel>(model, "product details", null);
+
+        }
+
+    }
+}
