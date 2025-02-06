@@ -38,9 +38,5 @@ namespace RetailCore_Securities_Management.Domain.Entities
         InIssue = 3
     }
 
-    public enum ProductType
-    {
-        Interest_Bearing=0,
-        Discounted=1
-    }
+   
 }

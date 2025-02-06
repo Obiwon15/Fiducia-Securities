@@ -19,7 +19,6 @@ namespace RetailCore_Securities_Management.Infrastructure
 
         public DbSet<Product> Products { get; set; }
         public DbSet<ProductRequest> ProductRequests { get; set; }
-
         public DbSet<ProductActivityLog> ProductActivityLogs { get; set; }
 
 
