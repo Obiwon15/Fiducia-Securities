@@ -26,10 +26,6 @@
   </ItemGroup>
 
   <ItemGroup>
-    <Folder Include="Features\ProductRequestFeature\Models\" />
-  </ItemGroup>
-
-  <ItemGroup>
     <None Include="Features\ProductRequestFeature\ProductRequestService.Queries.cs" />
   </ItemGroup>
 
