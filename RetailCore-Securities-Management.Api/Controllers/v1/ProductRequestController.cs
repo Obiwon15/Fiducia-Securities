@@ -1,6 +1,10 @@
 ﻿using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
+using RetailCore_Securities_Management.Domain.Entities;
+using RetailCore_Securities_Management.Domain.Models;
+using RetailCore_Securities_Management.Service.Features.ProductRequestFeature;
+using RetailCore_Securities_Management.Service.Features.ProductRequestFeature.Models;
 
 namespace RetailCore_Securities_Management.Api.Controllers.v1
 {
@@ -8,5 +12,28 @@ namespace RetailCore_Securities_Management.Api.Controllers.v1
     [ApiVersion("1.0")]
     public class ProductRequestController : BaseApiController
     {
+        private readonly IProductRequestService _prodRequestService;
+        public ProductRequestController(IProductRequestService productRequestService) 
+        {
+            _prodRequestService = productRequestService;
+        }
+
+        
+        [HttpGet("stats")]
+        [ProducesResponseType(typeof(PagedResponse<ProductRequest>), 200)]
+        public async Task<IActionResult> Stats()
+        {
+            var result = await _prodRequestService.GetProductRequestStats();
+            return Ok(result);
+        }
+
+        [HttpPost]
+        [ProducesResponseType(typeof(PagedResponse<ProductRequest>), 200)]
+        public async Task<IActionResult> Post([FromBody] GetProductRequestFilter filter)
+        {
+            var result = await _prodRequestService.GetProductRequests(filter);
+
+            return Ok(result);
+        }
     }
 }

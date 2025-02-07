@@ -3,6 +3,7 @@ using Microsoft.Extensions.DependencyInjection;
 using RetailCore_Securities_Management.Service.Features.ActivityLogFeatures;
 using RetailCore_Securities_Management.Service.Features.PermissionFeature;
 using RetailCore_Securities_Management.Service.Features.ProductFeature;
+using RetailCore_Securities_Management.Service.Features.ProductRequestFeature;
 using RetailCore_Securities_Management.Service.Features.UserFeature;
 using RetailCore_Securities_Management.Service.Util;
 using System;
@@ -24,6 +25,7 @@ namespace RetailCore_Securities_Management.Service
 
             services.AddTransient<IProductActivityLog, ProductActivityLogService>();
             services.AddTransient<IProductService, ProductService>();
+            services.AddTransient<IProductRequestService, ProductRequestService>();
         }
     }
 }
