@@ -112,6 +112,21 @@ namespace RetailCore_Securities_Management.Infrastructure.Migrations
                     b.Property<string>("ProductName")
                         .HasColumnType("text");
 
+                    b.Property<Guid?>("ProductRequestId")
+                        .HasColumnType("uuid");
+
+                    b.Property<int>("ProductType")
+                        .HasColumnType("integer");
+
+                    b.Property<bool>("RecentlyUpdated")
+                        .HasColumnType("boolean");
+
+                    b.Property<string>("RecentlyUpdatedMeta")
+                        .HasColumnType("text");
+
+                    b.Property<int>("State")
+                        .HasColumnType("integer");
+
                     b.Property<DateTime>("Updated_At")
                         .HasColumnType("timestamp with time zone");
 
