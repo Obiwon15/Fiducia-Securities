@@ -17,7 +17,6 @@ namespace RetailCore_Securities_Management.Service.Features.NotificationFeature
     {
         private readonly IGenericRepository<ProductRequest> _repo;
         private readonly IUserService _userService;
-        //private readonly INotificationService _notificationService;
         private readonly IPermissionService _permissionService;
         private readonly IEmailService _emailService;
         public NotifierService(IGenericRepository<ProductRequest> repo, IUserService userService, IPermissionService permissionService, IEmailService emailService)
@@ -105,17 +104,6 @@ namespace RetailCore_Securities_Management.Service.Features.NotificationFeature
             return message;
         }
 
-        //private async Task<List<string>> GetUsersEmails(string permission, string token)
-        //{
-        //    var userslist = await _userService.GetUsers(new UserListFilter() { permission = permission }, token);
-
-        //    List<UserInfoModel> users = (List<UserInfoModel>)userslist;
-        //    var emails = (from m in users
-        //                  select m.email).ToList();
-
-        //    return emails;
-        //}
-
         private async Task<(List<string> Emails, List<string> UserIds)> GetUsersEmailsAndIds(string permission, string token)
         {
             var userslist = await _userService.GetUsers(new UserListFilter() { permission = permission }, token);
@@ -126,29 +114,5 @@ namespace RetailCore_Securities_Management.Service.Features.NotificationFeature
 
             return (emails, userIds);
         }
-
-
-        //public async Task SendWithNoficationService(string permission, string token)
-        //{
-        //    var emails = await GetUsersEmails(permission, token);
-        //    var model = new NewNotificationModel();
-        //    // model.
-        //}
-
-        //public async Task SendWithNoficationService(string permission, string token)
-        //{
-        //    var (emails, userIds) = await GetUsersEmailsAndIds(permission, token);
-
-        //    var model = new NewNotificationModel
-        //    {
-        //        RecipientEmails = emails,
-        //        UserIds = userIds,
-        //        Subject = "Pending Investment Requests",
-        //        Message = "You have pending investment requests to review."
-        //    };
-
-        //    await _notificationService.SendEmailAsync(model);
-        //    await _notificationService.SendInAppNotificationAsync(model);
-        //}
     }
 }

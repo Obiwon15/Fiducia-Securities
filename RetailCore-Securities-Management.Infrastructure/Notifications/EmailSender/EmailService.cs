@@ -10,7 +10,7 @@ using System.Threading.Tasks;
 
 namespace RetailCore_Securities_Management.Infrastructure.Notifications.EmailSender
 {
-    public class EmailService
+    public class EmailService : IEmailService
     {
         private readonly EmailConfiguration _settings;
         private readonly ILogger<EmailService> _logger;

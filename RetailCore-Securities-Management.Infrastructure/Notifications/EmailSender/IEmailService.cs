@@ -1,4 +1,5 @@
-﻿using System;
+﻿using RetailCore_Securities_Management.Infrastructure.Notifications.EmailSender.Models;
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text;
