@@ -1,10 +1,15 @@
 ﻿using RetailCore_Securities_Management.Domain.Entities;
+using RetailCore_Securities_Management.Domain.Models;
 using RetailCore_Securities_Management.Infrastructure;
 using RetailCore_Securities_Management.Service.Features.ActivityLogFeatures;
+using RetailCore_Securities_Management.Service.Features.ProductFeature.Models;
+using RetailCore_Securities_Management.Service.Features.ProductRequestFeature.Models;
 using System;
 using System.Collections.Generic;
+using System.ComponentModel.DataAnnotations;
 using System.Linq;
 using System.Text;
+using System.Text.Json;
 using System.Threading.Tasks;
 
 namespace RetailCore_Securities_Management.Service.Features.ProductRequestFeature
@@ -20,5 +25,221 @@ namespace RetailCore_Securities_Management.Service.Features.ProductRequestFeatur
             _productRepository = productRepository;
             _activitylogService = activitylogService;
         }
+
+
+        public async Task<AppResponse<bool>> Delete(Guid requestId, AppUser user)
+        {
+
+            var record = await _productRequestRepository.GetByIdAsync(requestId);
+            if (record is null)
+                throw new ValidationException("Request with id not found");
+
+            if (record.RequestStatus == RequestStatus.Approved)
+                throw new ValidationException("You cant delete a request that has been approved");
+
+            record.Deleted = true;
+            record.Deleted_At = DateTime.UtcNow;
+            record.Deleted_By_Id = user.UserId;
+
+            await _productRequestRepository.UpdateAsync(record);
+
+            // Add Audit value for log
+            var options = new JsonSerializerOptions { PropertyNamingPolicy = JsonNamingPolicy.CamelCase };
+            var auditNewValue = JsonSerializer.Serialize<ProductRequest>(record, options);
+
+            // Get product details for logging
+            var productName = "";
+            var productType = "";
+            //if (record.ProductId != null)
+            //{
+            //    var productRecord = await _repoProduct.GetByIdAsync(record.InvestementProductId.Value);
+            //    productName = productRecord.ProductName;
+            //    productType = productRecord?.ProductType == null ? "" : productRecord.ProductType.ToString();
+            //}
+            //string auditLogJson = JsonSerializer.Serialize<AuditLogDTO>(new AuditLogDTO
+            //{
+            //    productId = record.InvestementProductId == null ? "" : record.InvestementProductId.ToString(),
+            //    productName = productName,
+            //    productType = productType,
+            //    investmentProductRequest = record,
+            //}, options);
+
+            return new AppResponse<bool>(true, "Request has been deleted", null);
+
+        }
+
+        public async Task<AppResponse<bool>> ApproveRequest(Guid requestId, AppUser user)
+        {
+            var record = await _productRequestRepository.GetByIdAsync(requestId);
+
+            if (record is null)
+                throw new ValidationException("Request not found");
+
+            if (record.RequestStatus == RequestStatus.Draft)
+                throw new ValidationException("You cannot approve a request in draft");
+
+            if (record.RequestStatus == RequestStatus.Approved || record.RequestStatus == RequestStatus.InIssue)
+                throw new ValidationException($"This request has already been {Approvemsg(record.RequestStatus)}");
+
+            var oldRecordValue = record;
+
+            record.RequestStatus = RequestStatus.Approved;
+            record.Approved_By_Id = user.UserId;
+            record.Approved_By = user.FullName;
+            record.Approved_By_Branch_Id = user.Branch;
+            record.Approved_By_BranchName = user.BranchName;
+            record.ApprovedOn = DateTime.UtcNow;
+            record.LastComment = "";
+            record.Updated_At = DateTime.UtcNow;
+
+            switch (record.RequestType)
+            {
+                case RequestType.Create:
+                    await ApproveProductCreation(record, user);
+                    break;
+                case RequestType.Modify:
+                    await ApproveProductModification(record, user);
+                    break;
+
+                case RequestType.Reactivation:
+                    await ApproveReactivation(record, user);
+                    break;
+
+                case RequestType.Deactivation:
+                    await ApproveDeactivation(record, user);
+                    break;
+            }
+
+
+
+            // Add Audit value for log
+            // Get product details for logging
+            var options = new JsonSerializerOptions { PropertyNamingPolicy = JsonNamingPolicy.CamelCase };
+            //var productName = "";
+            //if (record.ProductId != null)
+            //{
+            //    var productRecord = await _repoProduct.GetByIdAsync(record.InvestementProductId.Value);
+            //    productName = productRecord.ProductName;
+            //}
+            //string auditLogJson = JsonSerializer.Serialize<AuditLogDTO>(new AuditLogDTO
+            //{
+            //    productId = record.ProductId == null ? "" : record.ProductId.ToString(),
+            //    productName = productName,
+            //    productType = record.ProductType == null ? "" : record.ProductType.ToString(),
+            //    investmentProductRequest = record,
+            //    prevInvestmentProductRequest = oldRecordValue,
+            //}, options);
+
+            return new AppResponse<bool>(true, $"Product {record.RequestType.ToString()} approved", null);
+        }
+
+        private async Task ApproveDeactivation(ProductRequest request, AppUser user)
+        {
+            var metaInfo = JsonSerializer.Deserialize<DeactivationRequestModel>(request.MetaInfo);
+            var product = await _productRepository.GetByIdAsync(metaInfo.ProductId);
+            if (product is null)
+                throw new ValidationException("product not found");
+
+            product.Approved_By_Id = user.UserId;
+            product.Approved_By_Branch_Id = user.Branch;
+            product.Approved_By = user.FullName;
+            var description = "";
+            product.State = ProductState.Inactive;
+            description = $"{product.ProductName} deactivation approved  by {user.FullName}";
+
+            await _productRequestRepository.UpdateAsync(request);
+            await _productRepository.UpdateAsync(product);
+            await _activitylogService.AddLog(new() { Description = description, ProductId = product.Id, ProductRequestId = request.Id });
+
+        }
+
+        private async Task ApproveReactivation(ProductRequest request, AppUser user)
+        {
+            if (request.ProductId is null)
+                throw new ValidationException("No product attached to this request");
+
+            var product = await _productRepository.GetByIdAsync(request.ProductId.Value);
+            if (product is null)
+                throw new ValidationException("product not found");
+
+            product.Approved_By_Id = user.UserId;
+            product.Approved_By_Branch_Id = user.Branch;
+            product.Approved_By = user.FullName;
+
+            var description = "";
+            product.State = ProductState.Active;
+            description = $"{product.ProductName} deactivation approved  by {user.FullName}";
+
+            await _productRequestRepository.UpdateAsync(request);
+            await _productRepository.UpdateAsync(product);
+            await _activitylogService.AddLog(new() { Description = description, ProductId = product.Id, ProductRequestId = request.Id });
+
+        }
+
+        private async Task ApproveProductCreation(ProductRequest request, AppUser user)
+        {
+            if (request.ProductId is null)
+                throw new ValidationException("No product attached to this request");
+
+            var product = await _productRepository.GetByIdAsync(request.ProductId.Value);
+            if (product is null)
+                throw new ValidationException("product not found");
+
+            product.Approved_By_Id = user.UserId;
+            product.Approved_By_Branch_Id = user.Branch;
+            product.Approved_By = user.FullName;
+            product.Approved_By_BranchName = user.BranchName;
+            var description = "";
+            product.State = ProductState.Active;
+            description = $"{product.ProductName} creation approved  by {user.FullName}";
+            request.LastComment = description;
+
+            await _productRequestRepository.UpdateAsync(request);
+            await _productRepository.UpdateAsync(product);
+            await _activitylogService.AddLog(new() { Description = description, ProductId = product.Id, ProductRequestId = request.Id });
+
+        }
+
+        private async Task ApproveProductModification(ProductRequest request, AppUser user)
+        {
+
+            if (request.ProductId is null)
+                throw new ValidationException("No product attached to this request");
+
+            var product = await _productRepository.GetByIdAsync(request.ProductId.Value);
+            if (product is null)
+                throw new ValidationException("product not found");
+
+            //product.Approved_By_Id = user.UserId;
+            //product.Approved_By_Branch_Id = user.Branch;
+            //product.Approved_By = user.FullName;
+
+
+            var description = "";
+            description = $"{product.ProductName} modification approved  by {user.FullName}";
+            request.LastComment = description;
+            var options = new JsonSerializerOptions { PropertyNamingPolicy = JsonNamingPolicy.CamelCase };
+            var productModel = JsonSerializer.Deserialize<NewProductModel>(request.MetaInfo, options);
+          
+            //TODO
+            //await _productService.SaveEditRequestfromApproval(product.Id, productModel, user);
+
+            await _productRequestRepository.UpdateAsync(request);
+
+            await _activitylogService.AddLog(new() { Description = description, ProductId = product.Id, ProductRequestId = request.Id });
+
+        }
+
+        private string Approvemsg(RequestStatus status)
+        {
+            if (status == RequestStatus.InIssue)
+                return "Rejected";
+            if (status == RequestStatus.Approved)
+                return "Approved";
+
+            return "";
+        }
+
+
     }
 }
