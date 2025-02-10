@@ -53,7 +53,7 @@ namespace RetailCore_Securities_Management.Api.Middlewares
 
 
            // #if DEBUG
-            //            tokenResponse = DemoToken();
+                       tokenResponse = DemoToken();
 
            // #else
 
