@@ -116,11 +116,11 @@ var app = builder.Build();
 // Configure the HTTP request pipeline.
 int isSwaggerEnabled = config.GetValue<int>("PUBLISH_API_SWAGGER");
 //var enableSwagger = Environment.GetEnvironmentVariable(EnvNames.EnableSwagger) ?? "1";
-if (isSwaggerEnabled == 1)
-{
+//if (isSwaggerEnabled == 1)
+//{
     app.UseSwagger();
     app.UseSwaggerUI();
-}
+//}
 
 
 

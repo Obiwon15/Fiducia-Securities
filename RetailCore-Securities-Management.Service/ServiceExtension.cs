@@ -1,6 +1,7 @@
 ﻿using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using RetailCore_Securities_Management.Service.Features.ActivityLogFeatures;
+using RetailCore_Securities_Management.Service.Features.NotificationFeature;
 using RetailCore_Securities_Management.Service.Features.PermissionFeature;
 using RetailCore_Securities_Management.Service.Features.ProductFeature;
 using RetailCore_Securities_Management.Service.Features.ProductRequestFeature;
@@ -26,6 +27,8 @@ namespace RetailCore_Securities_Management.Service
             services.AddTransient<IProductActivityLog, ProductActivityLogService>();
             services.AddTransient<IProductService, ProductService>();
             services.AddTransient<IProductRequestService, ProductRequestService>();
+
+            services.AddTransient<INotifierService, NotifierService>();
         }
     }
 }
