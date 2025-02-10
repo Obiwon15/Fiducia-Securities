@@ -52,14 +52,14 @@ namespace RetailCore_Securities_Management.Api.Middlewares
             var url = _configuration.GetSection("AUTH_SERVICE_API_URL").Value;
 
 
-            //#if DEBUG
-            //            tokenResponse = DemoToken();
+            #if DEBUG
+                        tokenResponse = DemoToken();
 
-            //#else
+            #else
 
-            //            tokenResponse = await PostData2(tokenPayload, $"{url}", token);
-            //#endif
-            tokenResponse = await PostData2(tokenPayload, $"{url}", token);
+                        tokenResponse = await PostData2(tokenPayload, $"{url}", token);
+            #endif
+           // tokenResponse = await PostData2(tokenPayload, $"{url}", token);
 
             if (tokenResponse is null)
             {
@@ -297,7 +297,7 @@ namespace RetailCore_Securities_Management.Api.Middlewares
                 id = Guid.Empty.ToString(),
                 phone = "080",
                 email = "ojunix@hotmail.com",
-                is_superuser = false,
+                is_superuser = true,
                 branch = "HQ",
                 tenant_id = Guid.Empty.ToString(),
                 roles = new string[] { "super user authorizer", "currency authorizer" },

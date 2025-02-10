@@ -149,7 +149,7 @@ namespace RetailCore_Securities_Management.Service.Features.ProductFeature
                 product.State = ProductState.Active;
                 description = $"Product created and approved for {product.ProductName} by {user.FullName}";
 
-                await _repoRequest.AddAsync(request);
+              //  await _repoRequest.AddAsync(request);
                 product.ProductRequestId = request.Id;
 
                 await _repo.AddAsync(product);
