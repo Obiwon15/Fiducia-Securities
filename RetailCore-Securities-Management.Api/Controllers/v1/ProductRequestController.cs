@@ -29,9 +29,9 @@ namespace RetailCore_Securities_Management.Api.Controllers.v1
 
         [HttpPost]
         [ProducesResponseType(typeof(PagedResponse<ProductRequest>), 200)]
-        public async Task<IActionResult> Post([FromBody] GetProductRequestFilter filter)
+        public async Task<IActionResult> Post([FromBody] GetProductRequestFilter filter, AppUser user)
         {
-            var result = await _prodRequestService.GetProductRequests(filter);
+            var result = await _prodRequestService.GetProductRequests(filter, user);
 
             return Ok(result);
         }

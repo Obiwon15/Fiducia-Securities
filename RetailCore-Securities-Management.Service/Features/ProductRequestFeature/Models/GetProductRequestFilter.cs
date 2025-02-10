@@ -10,7 +10,7 @@ namespace RetailCore_Securities_Management.Service.Features.ProductRequestFeatur
 {
     public class GetProductRequestFilter
     {
-        //public string Filter_by { get; set; }
+        public string Filter_by { get; set; }
         public RequestStatus[] Status_In { get; set; }
         //public RequestType[] RequestType_In { get; set; }
         public Guid[] Initiator_In { get; set; }
@@ -22,7 +22,7 @@ namespace RetailCore_Securities_Management.Service.Features.ProductRequestFeatur
         public int Page { get; set; } = 1;
         [Range(1, int.MaxValue)]
         public int Page_Size { get; set; } = 10;
-        //public RequestFilterParam? FilterParam { get; set; }
+        public RequestFilterParam? FilterParam { get; set; }
     }
 
     public enum RequestFilterParam
