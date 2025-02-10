@@ -35,5 +35,14 @@ namespace RetailCore_Securities_Management.Api.Controllers.v1
 
             return Ok(result);
         }
+
+        [ProducesResponseType(typeof(AppResponse<ProductRequest>), 200)]
+        [HttpGet("{id}")]
+        public async Task<IActionResult> Details([FromRoute] Guid id)
+        {
+            var result = await _prodRequestService.GetDetails(id);
+
+            return Ok(result);
+        }
     }
 }

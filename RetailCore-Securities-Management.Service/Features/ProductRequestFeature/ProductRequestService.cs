@@ -223,7 +223,7 @@ namespace RetailCore_Securities_Management.Service.Features.ProductRequestFeatur
             request.LastComment = description;
             var options = new JsonSerializerOptions { PropertyNamingPolicy = JsonNamingPolicy.CamelCase };
             var productModel = JsonSerializer.Deserialize<NewProductModel>(request.MetaInfo, options);
-          
+
             //TODO
             //await _productService.SaveEditRequestfromApproval(product.Id, productModel, user);
 
@@ -242,11 +242,6 @@ namespace RetailCore_Securities_Management.Service.Features.ProductRequestFeatur
 
             return "";
         }
-
-
-    }
-
-        
 
         public async Task<AppResponse<object>> GetProductRequestStats()
         {
@@ -311,8 +306,8 @@ namespace RetailCore_Securities_Management.Service.Features.ProductRequestFeatur
             //if (filter.RequestType_In is not null)
             //    records = records.Where(c => filter.RequestType_In.Contains(c.RequestType));
 
-            //if (filter.Initiator_In is not null)
-            //    records = records.Where(c => filter.Initiator_In.Contains(c.InitiatorId));
+            if (filter.Initiator_In is not null)
+                records = records.Where(c => filter.Initiator_In.Contains(c.InitiatorId));
 
             //if (filter.Approvers_In is not null)
             //    records = records.Where(c => filter.Approvers_In.Contains(c.Approved_By_Id));
@@ -331,6 +326,28 @@ namespace RetailCore_Securities_Management.Service.Features.ProductRequestFeatur
 
             return new PagedResponse<IReadOnlyList<ProductRequest>>("Success", pagedData, count, filter.Page, filter.Page_Size);
         }
+
+        public async Task<AppResponse<ProductRequest>> GetDetails(Guid id)
+        {
+            var record = await _productRequestRepository.GetByIdAsync(id);
+            if (record is null)
+                throw new ValidationException("record not found");
+
+            // Get product details for logging
+            //var options = new JsonSerializerOptions { PropertyNamingPolicy = JsonNamingPolicy.CamelCase };
+            //string auditLogJson = JsonSerializer.Serialize<AuditLogDTO>(new AuditLogDTO
+            //{
+            //    productId = record.InvestementProductId == null ? "" : record.Id.ToString(),
+            //    //productName = record.p == null ? "" : product.ProductName.ToString(),
+            //    productType = record.ProductType == null ? "" : record.ProductType.ToString(),
+            //}, options);
+            return new AppResponse<ProductRequest>(record, "Request details");
+
+        }
+
     }
+
+
+
 
 }

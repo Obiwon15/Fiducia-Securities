@@ -14,5 +14,6 @@ namespace RetailCore_Securities_Management.Service.Features.ProductRequestFeatur
     {
         Task<AppResponse<object>> GetProductRequestStats();
         Task<PagedResponse<IReadOnlyList<ProductRequest>>> GetProductRequests(GetProductRequestFilter filter);
+        Task<AppResponse<ProductRequest>> GetDetails(Guid id);
     }
 }
