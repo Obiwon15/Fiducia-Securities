@@ -1,6 +1,8 @@
-﻿using Microsoft.EntityFrameworkCore;
+﻿using Microsoft.AspNetCore.Identity.UI.Services;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using RetailCore_Securities_Management.Infrastructure.Notifications.EmailSender;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -34,6 +36,10 @@ namespace RetailCore_Securities_Management.Infrastructure
             services.AddHealthChecks()
                 .AddNpgSql(connectionstring, tags: new[] { "readiness" })
                 .AddDbContextCheck<SecurityDbContext>(tags: new[] { "readiness" });
+            #endregion
+
+            #region Notifications
+            services.AddScoped<IEmailService, EmailService>();
             #endregion
 
 
