@@ -57,7 +57,7 @@ namespace RetailCore_Securities_Management.Api.Middlewares
 
            // #else
 
-                        tokenResponse = await PostData2(tokenPayload, $"{url}", token);
+                  //      tokenResponse = await PostData2(tokenPayload, $"{url}", token);
           //  #endif
            // tokenResponse = await PostData2(tokenPayload, $"{url}", token);
 
