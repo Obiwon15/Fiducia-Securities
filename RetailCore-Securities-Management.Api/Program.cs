@@ -67,7 +67,8 @@ builder.Services.AddCors(options =>
 {
     options.AddPolicy("CorsPolicy",
         builder => builder
-        .WithOrigins(allowedList)
+        .AllowAnyOrigin()
+       // .WithOrigins(allowedList)
         .AllowAnyHeader()
         .AllowAnyMethod()
         .AllowCredentials()
@@ -126,11 +127,7 @@ int isSwaggerEnabled = config.GetValue<int>("PUBLISH_API_SWAGGER");
 
 app.UseMiddleware<ErrorHandlerMiddleware>();
 app.UseCors("CorsPolicy");
-//app.UseCors(x => x
-//      .AllowAnyMethod()
-//      .AllowAnyHeader()
-//      .SetIsOriginAllowed(origin => true)
-//      .AllowCredentials());
+
 //  app.UseHttpsRedirection();
 app.UseAuthentication();
 app.UseAuthorization();
