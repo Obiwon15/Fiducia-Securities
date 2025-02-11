@@ -6,22 +6,16 @@ using RetailCore_Securities_Management.Service.Features.ActivityLogFeatures;
 using RetailCore_Securities_Management.Service.Features.ProductFeature.Models;
 using RetailCore_Securities_Management.Service.Features.ProductRequestFeature.Models;
 using RetailCore_Securities_Management.Service.Util;
-using System;
-using System.Collections.Generic;
 using System.ComponentModel.DataAnnotations;
-using System.Linq;
-using System.Text;
 using System.Text.Json;
-using System.Text.RegularExpressions;
-using System.Threading.Tasks;
 
 namespace RetailCore_Securities_Management.Service.Features.ProductRequestFeature
 {
     public partial class ProductRequestService : IProductRequestService
     {
-        private IGenericRepository<ProductRequest> _productRequestRepository;
-        private IGenericRepository<Product> _productRepository;
-        private IProductActivityLog _activitylogService;
+        private readonly IGenericRepository<ProductRequest> _productRequestRepository;
+        private readonly IGenericRepository<Product> _productRepository;
+        private readonly IProductActivityLog _activitylogService;
         public ProductRequestService(IGenericRepository<ProductRequest> productRequestRepository, IGenericRepository<Product> productRepository, IProductActivityLog activitylogService)
         {
             _productRequestRepository = productRequestRepository;
@@ -243,7 +237,7 @@ namespace RetailCore_Securities_Management.Service.Features.ProductRequestFeatur
             return "";
         }
 
-        
+
 
         public async Task<PagedResponse<IReadOnlyList<ProductRequest>>> GetProductRequests(GetProductRequestFilter filter, AppUser user)
         {
@@ -308,6 +302,8 @@ namespace RetailCore_Securities_Management.Service.Features.ProductRequestFeatur
             return new AppResponse<ProductRequest>(record, "Request details");
 
         }
+
+      
     }
 
 
