@@ -1,0 +1,19 @@
+﻿using RetailCore_Securities_Management.Domain.Entities;
+using RetailCore_Securities_Management.Domain.Models;
+using RetailCore_Securities_Management.Service.Features.ProductFeature.Models;
+using RetailCore_Securities_Management.Service.Features.ProductRequestFeature.Models;
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Text;
+using System.Threading.Tasks;
+
+namespace RetailCore_Securities_Management.Service.Features.ProductRequestFeature
+{
+    public interface IProductRequestService
+    {
+        Task<AppResponse<object>> GetProductRequestStats(string filterBy, AppUser user);
+        Task<PagedResponse<IReadOnlyList<ProductRequest>>> GetProductRequests(GetProductRequestFilter filter, AppUser user);
+        Task<AppResponse<ProductRequest>> GetDetails(Guid id);
+    }
+}
