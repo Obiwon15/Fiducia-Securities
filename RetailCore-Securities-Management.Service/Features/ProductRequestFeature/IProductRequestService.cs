@@ -12,7 +12,7 @@ namespace RetailCore_Securities_Management.Service.Features.ProductRequestFeatur
 {
     public interface IProductRequestService
     {
-        Task<AppResponse<object>> GetProductRequestStats();
+        Task<AppResponse<object>> GetProductRequestStats(string filterBy, AppUser user);
         Task<PagedResponse<IReadOnlyList<ProductRequest>>> GetProductRequests(GetProductRequestFilter filter, AppUser user);
         Task<AppResponse<ProductRequest>> GetDetails(Guid id);
     }
