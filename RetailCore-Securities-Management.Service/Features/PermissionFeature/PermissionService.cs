@@ -36,9 +36,9 @@ namespace RetailCore_Securities_Management.Service.Features.PermissionFeature
 
         private async Task<List<PermissionModel>> FetchPermissions(string token, string userId, bool isSuperadmin = false)
         {
-#if DEBUG
+//#if DEBUG
             return AddPermissionToSuperAdmin();
-#endif
+//#endif
 
 
             var userInfo = await _userService.GetUser(Guid.Parse(userId), token);
