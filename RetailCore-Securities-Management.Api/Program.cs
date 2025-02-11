@@ -63,21 +63,28 @@ builder.Services.AddHealthChecks();
 var allowedOrigins = config.GetSection("ALLOWED_DOMAINS").Value;
 var allowedList = allowedOrigins.Split(',');
 
-builder.Services.AddCors(options =>
-{
-    options.AddPolicy("CorsPolicy",
-        builder => builder
-        .AllowAnyOrigin()
-       // .WithOrigins(allowedList)
-        .AllowAnyHeader()
-        .AllowAnyMethod()
-        .AllowCredentials()
-        // .WithMethods("GET", "PUT", "DELETE", "POST")
-        );
-});
-
+//builder.Services.AddCors(options =>
+//{
+//    options.AddPolicy("CorsPolicy",
+//        builder => builder
+//        .AllowAnyOrigin()
+//       // .WithOrigins(allowedList)
+//        .AllowAnyHeader()
+//        .AllowAnyMethod()
+//        .AllowCredentials()
+//        // .WithMethods("GET", "PUT", "DELETE", "POST")
+//        );
+//});
 
 builder.Services.AddCurrentUser();
+
+builder.Services.AddCors(cors => cors
+                .AddDefaultPolicy(policy => policy
+                .AllowAnyOrigin() // For demo purposes only. Use a specific origin instead.
+                .AllowAnyHeader()
+                .AllowAnyMethod()));
+
+
 
 
 builder.Services.Configure<ApiBehaviorOptions>(options =>
@@ -126,7 +133,12 @@ int isSwaggerEnabled = config.GetValue<int>("PUBLISH_API_SWAGGER");
 
 
 app.UseMiddleware<ErrorHandlerMiddleware>();
-app.UseCors("CorsPolicy");
+//app.UseCors("CorsPolicy");
+app.UseCors(x => x
+             .AllowAnyMethod()
+             .AllowAnyHeader()
+             .SetIsOriginAllowed(origin => true) // allow any origin
+             .AllowCredentials());
 
 //  app.UseHttpsRedirection();
 app.UseAuthentication();
