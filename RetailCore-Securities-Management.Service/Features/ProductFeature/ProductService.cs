@@ -1,10 +1,13 @@
 ﻿using RetailCore_Securities_Management.Domain.Entities;
 using RetailCore_Securities_Management.Domain.Models;
 using RetailCore_Securities_Management.Infrastructure;
+using RetailCore_Securities_Management.Infrastructure.Migrations;
 using RetailCore_Securities_Management.Service.Features.ActivityLogFeatures;
 using RetailCore_Securities_Management.Service.Features.ProductFeature.Models;
+using RetailCore_Securities_Management.Service.Features.ProductRequestFeature.Models;
 using System.ComponentModel.DataAnnotations;
 using System.Text.Json;
+using System.Text.Json.Serialization;
 using System.Text.RegularExpressions;
 
 namespace RetailCore_Securities_Management.Service.Features.ProductFeature
@@ -67,6 +70,8 @@ namespace RetailCore_Securities_Management.Service.Features.ProductFeature
             product.IssueDate = model.IssueDate.Value.ToUniversalTime();
             product.MaturityDate = model.MaturityDate.Value.ToUniversalTime();
             product.FirstSettlementDate = model.FirstSettlementDate.Value.ToUniversalTime();
+            product.SecurityName = GenerateSecurityName(model.InstrumentName, product.MaturityDate);
+            product.SecurityCode = await GenerateSecurityCode(model.InstrumentName);
 
             product.CountBasis = model.CountBasis;
 
@@ -195,6 +200,83 @@ namespace RetailCore_Securities_Management.Service.Features.ProductFeature
         }
 
 
+
+        public async Task<(bool status, string message, object data, string auditValues)> Deactivation(DeactivationRequestModel model, AppUser user)
+        {
+
+            var product = await _repo.GetByIdAsync(model.ProductId);
+            if (product is null)
+                throw new ValidationException("Product not found");
+
+            if (product.State == ProductState.Inactive)
+                throw new ValidationException("Product already deactivated");
+
+            // Save Old Product Value
+            var oldProdcutValue = product;
+
+
+            var existingRequest = await _repoRequest.GetBy(c => c.ProductId == product.Id && c.RequestType == RequestType.Deactivation && c.RequestStatus == RequestStatus.InReview);
+            if (existingRequest is not null)
+                throw new ValidationException("There is already a pending request for this product");
+
+
+             ProductRequest deactivationrequest = new ProductRequest();
+            deactivationrequest.InitiatorId = Guid.Parse(user.UserId);
+            deactivationrequest.InitiatorName = user.FullName;
+            deactivationrequest.Created_By = user.FullName;
+            deactivationrequest.Created_By_Id = user.UserId;
+            deactivationrequest.Created_By_Branch = user.Branch;
+            deactivationrequest.Created_By_BranchName = user.BranchName;
+            deactivationrequest.RequestType = RequestType.Deactivation;
+            deactivationrequest.RequestStatus = RequestStatus.Draft;
+            deactivationrequest.Request = $"Deactivation of {product.ProductName}";
+            deactivationrequest.ProductId = product.Id;
+            deactivationrequest.MetaInfo = JsonSerializer.Serialize<DeactivationRequestModel>(model);
+            deactivationrequest.ProductType = product.ProductType;
+
+            await _repoRequest.AddAsync(deactivationrequest);
+
+            var description = "";
+
+            if (user.Is_Super.ToLower() == "true")
+            {
+                deactivationrequest.RequestStatus = RequestStatus.Approved;
+                deactivationrequest.Approved_By = user.FullName;
+                deactivationrequest.Approved_By_Id = user.UserId;
+                deactivationrequest.Approved_By_Branch_Id = user.Branch;
+                deactivationrequest.Approved_By_BranchName = user.BranchName;
+                deactivationrequest.Created_By_Branch = user.Branch;
+                deactivationrequest.LastComment = "Deactivation of product Approved";
+                product.State = ProductState.Inactive;
+                product.RecentlyUpdatedMeta = model.RecentlyUpdatedMeta;
+                product.RecentlyUpdated = true;
+                description = $"{product.ProductName} deactivated and approved  by {user.FullName}";
+            }
+            else
+            {
+                deactivationrequest.RequestStatus = RequestStatus.InReview;
+                product.RecentlyUpdatedMeta = model.RecentlyUpdatedMeta;
+                description = $"Product deactivation request submitted for {product.ProductName} by {user.FullName}";
+            }
+
+            await _repo.UpdateAsync(product);
+            await _repoRequest.UpdateAsync(deactivationrequest);
+
+            await _activitylogService.AddLog(new() { Description = description, ProductId = product.Id, ProductRequestId = deactivationrequest.Id });
+            //// Get product details for logging
+            //var options = new JsonSerializerOptions { PropertyNamingPolicy = JsonNamingPolicy.CamelCase, ReferenceHandler = ReferenceHandler.IgnoreCycles };
+            //string auditLogJson = JsonSerializer.Serialize<AuditLogDTO>(new AuditLogDTO
+            //{
+            //    productId = product.Id == null ? "" : product.Id.ToString(),
+            //    productName = product.ProductName == null ? "" : product.ProductName.ToString(),
+            //    productType = product.ProductType == null ? "" : product.ProductType.ToString(),
+            //    oldInvestmentProduct = oldProdcutValue,
+            //    newInvestmentProduct = product,
+            //}, options);
+            return (true, description, null, null);
+
+        }
+
         private async Task<(bool status, string message, ProductRequest data)> SaveEditRequest(NewProductModel model, RequestType requestType, string actiontype, AppUser user)
         {
             var options = new JsonSerializerOptions { PropertyNamingPolicy = JsonNamingPolicy.CamelCase };
@@ -263,20 +345,26 @@ namespace RetailCore_Securities_Management.Service.Features.ProductFeature
             request.Department = user.Department;
         }
 
-        private async Task<string> GenerateProductCode(string productName)
+        private async Task<string> GenerateSecurityCode(string instrumentName)
         {
             var total = await _repo.Count(c => c.Deleted == false);
             var count = (total + 1).ToString("D3");
 
-            var name = Regex.Replace(productName.Trim(), "[^a-zA-Z0-9]", String.Empty, RegexOptions.Compiled, TimeSpan.FromSeconds(5));
+            var name = Regex.Replace(instrumentName.Trim(), "[^a-zA-Z0-9]", String.Empty, RegexOptions.Compiled, TimeSpan.FromSeconds(5));
 
-            var namecode = "";
-            var namelist = name.ToLower().Trim().Split(' ');
-            foreach (var item in namelist)
-            {
-                namecode += item.Substring(0, 1);
-            }
-            var newname = $"{namecode}{count}";
+            if (string.IsNullOrEmpty(name) || name.Length < 3)
+                throw new ArgumentException("name must be at least 3 characters long.");
+
+
+            string prefix = name.Substring(0, 3).ToUpper();
+            
+            var newname = $"{prefix}{count}";
+            return newname;
+        }
+
+        private static string GenerateSecurityName(string instrumentName, DateTime maturityDate)
+        {            
+            var newname = $"{instrumentName.ToUpperInvariant()}{maturityDate.Month.ToString("D2")}{maturityDate.Day.ToString("D2")}{maturityDate.Year}";
             return newname;
         }
 

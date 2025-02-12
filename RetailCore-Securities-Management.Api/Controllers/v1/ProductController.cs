@@ -68,15 +68,15 @@ namespace RetailCore_Securities_Management.Api.Controllers.v1
             return Ok(result);
         }
 
-        [HttpGet("activitylog")]
-        public async Task<IActionResult> GetLogs(Guid productid)
+        [HttpGet("activitylog/{productId}")]
+        public async Task<IActionResult> GetLogs(Guid productId)
         {
-            var result = await _activitylogService.GetLogbyProductId(productid);
+            var result = await _activitylogService.GetLogbyProductId(productId);
             return Ok(result);
         }
 
-        [HttpGet("product-details")]
-        public async Task<IActionResult> GetDetails(Guid id)
+        [HttpGet("details/{id}")]
+        public async Task<IActionResult> GetDetails([FromRoute]Guid id)
         {
             var result = await _service.GetProductDetails(id);
        
@@ -84,16 +84,14 @@ namespace RetailCore_Securities_Management.Api.Controllers.v1
             return Ok(result);
         }
 
-        //[Permission(InvestmentPermissions.CREATE_INVESTMENT_PRODUCT)]
-        //[HttpPut("deactivate")]
-        //public async Task<IActionResult> Deactivate([FromBody] DeactivationRequestModel model)
-        //{
-        //    var result = await _service.Deactivation(model, CurrentUser);
+        [Permission(InvestmentPermissions.CREATE_INVESTMENT_PRODUCT)]
+        [HttpPut("deactivate")]
+        public async Task<IActionResult> Deactivate([FromBody] DeactivationRequestModel model)
+        {
+            var result = await _service.Deactivation(model, CurrentUser);
 
-            
-
-        //    return Ok(result);
-        //}
+            return Ok(result);
+        }
 
         //[Permission(InvestmentPermissions.CREATE_INVESTMENT_PRODUCT)]
         //[HttpPut("reactivate/{id}")]
