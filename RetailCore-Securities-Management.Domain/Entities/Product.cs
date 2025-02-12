@@ -36,6 +36,7 @@ namespace RetailCore_Securities_Management.Domain.Entities
         public  CountBasis CountBasis { get; set; }
 
         public string SecurityName { get; set; }
+        public string SecurityCode { get; set; }
     }
 
     public enum CouponFrequency
