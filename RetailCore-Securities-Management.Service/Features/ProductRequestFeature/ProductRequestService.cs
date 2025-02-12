@@ -1,24 +1,21 @@
-﻿using RetailCore_Securities_Management.Domain.Entities;
+﻿using Microsoft.EntityFrameworkCore;
+using RetailCore_Securities_Management.Domain.Entities;
 using RetailCore_Securities_Management.Domain.Models;
 using RetailCore_Securities_Management.Infrastructure;
 using RetailCore_Securities_Management.Service.Features.ActivityLogFeatures;
 using RetailCore_Securities_Management.Service.Features.ProductFeature.Models;
 using RetailCore_Securities_Management.Service.Features.ProductRequestFeature.Models;
-using System;
-using System.Collections.Generic;
+using RetailCore_Securities_Management.Service.Util;
 using System.ComponentModel.DataAnnotations;
-using System.Linq;
-using System.Text;
 using System.Text.Json;
-using System.Threading.Tasks;
 
 namespace RetailCore_Securities_Management.Service.Features.ProductRequestFeature
 {
-    public partial class ProductRequestService
+    public partial class ProductRequestService : IProductRequestService
     {
-        private IGenericRepository<ProductRequest> _productRequestRepository;
-        private IGenericRepository<Product> _productRepository;
-        private IProductActivityLog _activitylogService;
+        private readonly IGenericRepository<ProductRequest> _productRequestRepository;
+        private readonly IGenericRepository<Product> _productRepository;
+        private readonly IProductActivityLog _activitylogService;
         public ProductRequestService(IGenericRepository<ProductRequest> productRequestRepository, IGenericRepository<Product> productRepository, IProductActivityLog activitylogService)
         {
             _productRequestRepository = productRequestRepository;
@@ -220,7 +217,7 @@ namespace RetailCore_Securities_Management.Service.Features.ProductRequestFeatur
             request.LastComment = description;
             var options = new JsonSerializerOptions { PropertyNamingPolicy = JsonNamingPolicy.CamelCase };
             var productModel = JsonSerializer.Deserialize<NewProductModel>(request.MetaInfo, options);
-          
+
             //TODO
             //await _productService.SaveEditRequestfromApproval(product.Id, productModel, user);
 
@@ -240,6 +237,9 @@ namespace RetailCore_Securities_Management.Service.Features.ProductRequestFeatur
             return "";
         }
 
-
     }
+
+
+
+
 }
