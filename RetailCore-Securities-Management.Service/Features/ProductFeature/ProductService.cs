@@ -64,16 +64,18 @@ namespace RetailCore_Securities_Management.Service.Features.ProductFeature
             product.BloombergRefNo = model.BloombergRefNo;
             product.Currency = model.Currency;
 
-            product.IssueDate = model.IssueDate.Value;
-            product.MaturityDate = model.MaturityDate.Value;
-            product.FirstSettlementDate = model.FirstSettlementDate.Value;
+            product.IssueDate = model.IssueDate.Value.ToUniversalTime();
+            product.MaturityDate = model.MaturityDate.Value.ToUniversalTime();
+            product.FirstSettlementDate = model.FirstSettlementDate.Value.ToUniversalTime();
+
+            product.CountBasis = model.CountBasis;
 
             if (model.ProductType == ProductType.InterestBearing)
             {
                 product.CouponRate = model.CouponRate;
                 product.CouponFrequency = model.CouponFrequency;
-                product.FirstCouponDate = model.FirstCouponDate;
-                product.NextCouponDate = model.NextCouponDate;
+                product.FirstCouponDate = model.FirstCouponDate?.ToUniversalTime();
+                product.NextCouponDate = model.NextCouponDate?.ToUniversalTime();
                 product.WithouholdingTax = model.WithouholdingTax;
             }
 
@@ -127,6 +129,7 @@ namespace RetailCore_Securities_Management.Service.Features.ProductFeature
 
         private async Task<(bool status, string message, ProductRequest data)> SaveRequest(NewProductModel model, RequestType requestType, string actiontype, AppUser user)
         {
+            var result = new List<ValidationResult>();
             var options = new JsonSerializerOptions { PropertyNamingPolicy = JsonNamingPolicy.CamelCase };
             ProductRequest request = await GetOrCreateProductRequest(model);
 
@@ -137,7 +140,30 @@ namespace RetailCore_Securities_Management.Service.Features.ProductFeature
             await VerifyName(new() { ProductName = model.ProductName });
             var product = await ModelMapping(model, new(), true, user);
 
-            await _repoRequest.AddAsync(request);
+            var isValid = Validator.TryValidateObject(model,
+                                                 new ValidationContext(model, null, null), result, true);
+
+            //if (!isValid)
+            //{
+              
+            //    throw new ValidationException()
+            //    {
+            //        Data = result.ToDictionary(c => c.MemberNames),
+
+            //    };
+            //    //var errorModel = new ComponentExceptionModel()
+            //    //{
+            //    //    ComponentId = activityModel.Id.ToString(),
+            //    //    ComponentName = activityModel.type,
+            //    //    Errors = result
+            //    //};
+            //    //throw new ComponentException(errorModel);
+            //}
+
+            if (request.Id == Guid.Empty)
+                await _repoRequest.AddAsync(request);
+            else
+                await _repoRequest.UpdateAsync(request);
 
             description = $"Product {actiontype} submitted for {model.ProductName} by {user.FullName}";
 

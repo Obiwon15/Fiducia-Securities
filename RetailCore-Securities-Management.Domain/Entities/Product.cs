@@ -32,11 +32,20 @@ namespace RetailCore_Securities_Management.Domain.Entities
 
         public bool RecentlyUpdated { get; set; }
         public string RecentlyUpdatedMeta { get; set; }
+
+        public  CountBasis CountBasis { get; set; }
     }
 
     public enum CouponFrequency
     {
-        Daily,
+        Daily = 0,
+        Weekly=1,
+        Monthly=2,
+        Quaterly=3,
+        ByAnnually=4
+
+
+
     }
 
     public enum CountBasis

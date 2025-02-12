@@ -33,6 +33,7 @@ namespace RetailCore_Securities_Management.Service.Features.ProductFeature.Model
         public decimal? WithouholdingTax { get; set; }
         #endregion
         public ProductType ProductType { get; set; }
+        public CountBasis CountBasis { get; set; }
 
         public bool IsDraft { get; set; }
 

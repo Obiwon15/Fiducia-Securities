@@ -46,6 +46,9 @@ namespace RetailCore_Securities_Management.Infrastructure.Migrations
                     b.Property<string>("BloombergRefNo")
                         .HasColumnType("text");
 
+                    b.Property<int>("CountBasis")
+                        .HasColumnType("integer");
+
                     b.Property<int?>("CouponFrequency")
                         .HasColumnType("integer");
 
