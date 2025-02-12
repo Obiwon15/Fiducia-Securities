@@ -130,6 +130,82 @@ namespace RetailCore_Securities_Management.Service.Features.ProductRequestFeatur
             return new AppResponse<bool>(true, $"Product {record.RequestType.ToString()} approved", null);
         }
 
+        public async Task<AppResponse<bool>> RejectRequest(Guid requestId, AppUser user, RejectRequestModel model)
+        {
+
+            var rejectrecord = await _productRequestRepository.GetByIdAsync(requestId);
+
+            if (rejectrecord is null)
+                throw new ValidationException("Request not found");
+
+            if (rejectrecord.RequestStatus == RequestStatus.Draft)
+                throw new ValidationException("You cannot approve a request in draft");
+
+            if (rejectrecord.RequestStatus == RequestStatus.Approved || rejectrecord.RequestStatus == RequestStatus.InIssue)
+                throw new ValidationException($"This request has already been {Approvemsg(rejectrecord.RequestStatus)}");
+
+            var oldRejectRecord = rejectrecord;
+
+            var rejectmsg = "";
+            var routemsg = "";
+
+            rejectrecord.RecentlyUpdatedMeta = model.RecentlyUpdatedMeta;
+            rejectrecord.RecentUpdated = true;
+            rejectrecord.RequestStatus = RequestStatus.InIssue;
+            rejectrecord.Approved_By_Id = user.UserId;
+            rejectrecord.Approved_By = user.FullName;
+            rejectrecord.Approved_By_Branch_Id = user.Branch;
+            rejectrecord.LastComment = "";
+            rejectrecord.Updated_At = DateTime.UtcNow;
+            rejectrecord.Reason = model.Reason;
+
+            if (model?.RouteTo?.UserId != null)
+            {
+                rejectrecord.InitiatorId = model.RouteTo.UserId.Value;
+                rejectrecord.InitiatorName = model.RouteTo.FullName ?? "";
+                rejectrecord.Updated_At = DateTime.UtcNow;
+                routemsg = $"and routed to {model.RouteTo.FullName}";
+            }
+
+            if (rejectrecord.RequestType == RequestType.Create)
+                rejectmsg = $"Product creation rejected by {user.FullName} {routemsg}";
+
+            if (rejectrecord.RequestType == RequestType.Modify)
+                rejectmsg = $"Product modification rejected by {user.FullName} {routemsg}";
+
+            if (rejectrecord.RequestType == RequestType.Deactivation)
+                rejectmsg = $"Product deactivation request rejected by {user.FullName} {routemsg}";
+
+            if (rejectrecord.RequestType == RequestType.Reactivation)
+                rejectmsg = $"Product reactivation request rejected by {user.FullName} {routemsg}";
+
+            rejectrecord.LastComment = rejectmsg;
+            await _productRequestRepository.UpdateAsync(rejectrecord);
+
+            await _activitylogService.AddLog(new() { Description = rejectmsg, ProductId = rejectrecord?.ProductId, ProductRequestId = rejectrecord.Id });
+
+            // Add Audit value for log
+            // Get product details for logging
+            var options = new JsonSerializerOptions { PropertyNamingPolicy = JsonNamingPolicy.CamelCase };
+            var productName = "";
+            if (rejectrecord.ProductId != null)
+            {
+                var productRecord = await _productRepository.GetByIdAsync(rejectrecord.ProductId.Value);
+                productName = productRecord.ProductName;
+            }
+            //string auditLogJson = JsonSerializer.Serialize<AuditLogDTO>(new AuditLogDTO
+            //{
+            //    productId = rejectrecord.InvestementProductId == null ? "" : rejectrecord.InvestementProductId.ToString(),
+            //    productName = productName,
+            //    productType = rejectrecord.ProductType == null ? "" : rejectrecord.ProductType.ToString(),
+            //    investmentProductRequest = rejectrecord,
+            //    prevInvestmentProductRequest = oldRejectRecord,
+            //}, options);
+
+            return new AppResponse<bool>(true, $"Product {rejectrecord.RequestType.ToString()} rejected", null);
+        }
+
+
         private async Task ApproveDeactivation(ProductRequest request, AppUser user)
         {
             var metaInfo = JsonSerializer.Deserialize<DeactivationRequestModel>(request.MetaInfo);
