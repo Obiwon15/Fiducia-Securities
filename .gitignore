@@ -385,3 +385,4 @@ Module.symvers
 Mkfile.old
 dkms.conf
 /RetailCore-Securities-Management.Api/appsettings.Development.json
+/RetailCore-Securities-Management.Api/appsettings.Development.json
