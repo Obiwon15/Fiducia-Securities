@@ -6,6 +6,7 @@ using RetailCore_Securities_Management.Service.Features.ProductFeature.Models;
 using RetailCore_Securities_Management.Service.Features.ProductRequestFeature.Models;
 using System.ComponentModel.DataAnnotations;
 using System.Text.Json;
+using System.Text.Json.Serialization;
 using System.Text.RegularExpressions;
 
 namespace RetailCore_Securities_Management.Service.Features.ProductFeature
@@ -55,46 +56,6 @@ namespace RetailCore_Securities_Management.Service.Features.ProductFeature
 
 
 
-        //private async Task<Product> ModelMapping(NewProductModel model, Product product, bool isNew, AppUser user)
-        //{
-        //    product.ProductName = model.ProductName;
-        //    product.Issuer = model.Issuer;
-        //    product.Description = model.Description;
-        //    product.InstrumentName = model.InstrumentName;
-        //    product.ISIN = model.ISIN;
-        //    product.BloombergRefNo = model.BloombergRefNo;
-        //    product.Currency = model.Currency;
-
-        //    product.IssueDate = model.IssueDate.Value.ToUniversalTime();
-        //    product.MaturityDate = model.MaturityDate.Value.ToUniversalTime();
-        //    product.FirstSettlementDate = model.FirstSettlementDate.Value.ToUniversalTime();
-
-
-        //    product.CountBasis = model.CountBasis;
-
-        //    if (model.ProductType == ProductType.InterestBearing)
-        //    {
-        //        product.CouponRate = model.CouponRate;
-        //        product.CouponFrequency = model.CouponFrequency;
-        //        product.FirstCouponDate = model.FirstCouponDate?.ToUniversalTime();
-        //        product.NextCouponDate = model.NextCouponDate?.ToUniversalTime();
-        //        product.WithouholdingTax = model.WithouholdingTax;
-        //    }
-
-        //    if (isNew)
-        //    {
-        //        //  product.ProductCode = await GenerateProductCode(product.ProductName);
-        //        product.Created_By = user.FullName;
-        //        product.Created_By_Id = user.UserId;
-        //        product.Created_By_Branch = user.Branch;
-        //        product.Created_By_BranchName = user.BranchName;
-        //        product.SecurityName = GenerateSecurityName(model.InstrumentName, product.MaturityDate);
-        //        product.SecurityCode = await GenerateSecurityCode(model.InstrumentName);
-        //        product.State = ProductState.Pending;
-        //    }
-
-        //    return product;
-        //}
 
         private async Task<(bool status, string message, ProductRequest data)> SaveDraftRequest(Guid? productId, NewProductModel model, RequestType requestType, string actiontype, AppUser user)
         {
@@ -256,6 +217,77 @@ namespace RetailCore_Securities_Management.Service.Features.ProductFeature
             //    productName = product.ProductName == null ? "" : product.ProductName.ToString(),
             //    productType = product.ProductType == null ? "" : product.ProductType.ToString(),
             //    oldInvestmentProduct = oldProdcutValue,
+            //    newInvestmentProduct = product,
+            //}, options);
+            return (true, description, null, null);
+
+        }
+
+
+        public async Task<(bool status, string message, object data, string auditValues)> Activation(Guid id, string recentlyUpdatedMeta, AppUser user)
+        {
+
+            var product = await _repo.GetByIdAsync(id);
+            if (product is null)
+                throw new ValidationException("Product not found");
+
+            if (product.State == ProductState.Active)
+                throw new ValidationException("Product already activated");
+
+            var existingRequest = await _repoRequest.GetBy(c => c.ProductId == product.Id && c.RequestType == RequestType.Reactivation && c.RequestStatus == RequestStatus.InReview);
+            if (existingRequest is not null)
+                throw new ValidationException("There is already a pending request for this product");
+
+            var oldProductValue = product;
+
+            ProductRequest activationrequest = new ProductRequest();
+            activationrequest.InitiatorId = Guid.Parse(user.UserId);
+            activationrequest.InitiatorName = user.FullName;
+            activationrequest.Created_By = user.FullName;
+            activationrequest.Created_By_Id = user.UserId;
+            activationrequest.Created_By_Branch = user.Branch;
+            activationrequest.Created_By_BranchName = user.BranchName;
+            activationrequest.RequestType = RequestType.Reactivation;
+            activationrequest.RequestStatus = RequestStatus.Draft;
+            activationrequest.Request = $"Reactivation of {product.ProductName}";
+            activationrequest.ProductId = product.Id;
+            activationrequest.ProductType = product.ProductType;
+            await _repoRequest.AddAsync(activationrequest);
+
+            var description = "";
+
+            if (user.Is_Super.ToLower() == "true")
+            {
+                activationrequest.RequestStatus = RequestStatus.Approved;
+                activationrequest.Approved_By = user.FullName;
+                activationrequest.Approved_By_Id = user.UserId;
+                activationrequest.Approved_By_Branch_Id = user.Branch;
+                activationrequest.Approved_By_BranchName = user.BranchName;
+                activationrequest.Created_By_Branch = user.Branch;
+                activationrequest.LastComment = "Activation of product Approved";
+                product.State = ProductState.Active;
+                product.RecentlyUpdated = true;
+                product.RecentlyUpdatedMeta = recentlyUpdatedMeta;
+                description = $"{product.ProductName} Reactivated and approved  by {user.FullName}";
+            }
+            else
+            {
+                activationrequest.RequestStatus = RequestStatus.InReview;
+                description = $"Product activation request submitted for {product.ProductName} by {user.FullName}";
+            }
+
+            await _repo.UpdateAsync(product);
+            await _repoRequest.UpdateAsync(activationrequest);
+
+            await _activitylogService.AddLog(new() { Description = description, ProductId = product.Id, ProductRequestId = activationrequest.Id });
+            // Get product details for logging
+            //var options = new JsonSerializerOptions { PropertyNamingPolicy = JsonNamingPolicy.CamelCase, ReferenceHandler = ReferenceHandler.IgnoreCycles };
+            //string auditLogJson = JsonSerializer.Serialize<AuditLogDTO>(new AuditLogDTO
+            //{
+            //    productId = product.Id == null ? "" : product.Id.ToString(),
+            //    productName = product.ProductName == null ? "" : product.ProductName.ToString(),
+            //    productType = product.ProductType == null ? "" : product.ProductType.ToString(),
+            //    oldInvestmentProduct = oldProductValue,
             //    newInvestmentProduct = product,
             //}, options);
             return (true, description, null, null);
