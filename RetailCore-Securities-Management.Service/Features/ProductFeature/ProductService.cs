@@ -276,7 +276,10 @@ namespace RetailCore_Securities_Management.Service.Features.ProductFeature
             product = ProductMapper.MapToProduct(model, product, false, user);
 
             // product.Id = productId;
-            await _repoRequest.AddAsync(request);
+            if (request.Id == Guid.Empty)
+                await _repoRequest.AddAsync(request);
+            else
+                await _repoRequest.UpdateAsync(request);
 
 
             if (user.Is_Super.ToLower() == "true")
@@ -307,7 +310,7 @@ namespace RetailCore_Securities_Management.Service.Features.ProductFeature
 
 
 
-     
+
         private async Task<string> GenerateSecurityCode(string instrumentName)
         {
             var total = await _repo.Count(c => c.Deleted == false);
