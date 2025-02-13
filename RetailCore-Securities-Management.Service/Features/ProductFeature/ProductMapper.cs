@@ -20,8 +20,9 @@ namespace RetailCore_Securities_Management.Service.Features.ProductFeature
 
             product.IssueDate = model.IssueDate.Value.ToUniversalTime();
             product.MaturityDate = model.MaturityDate.Value.ToUniversalTime();
-            product.FirstSettlementDate = model.FirstSettlementDate.Value.ToUniversalTime();      
-
+            product.FirstSettlementDate = model.FirstSettlementDate.Value.ToUniversalTime();
+            product.ProductType = model.ProductType;
+           
             product.CountBasis = model.CountBasis;
 
             if (model.ProductType == ProductType.InterestBearing)
