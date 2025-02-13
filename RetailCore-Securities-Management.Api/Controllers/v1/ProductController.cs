@@ -101,7 +101,7 @@ namespace RetailCore_Securities_Management.Api.Controllers.v1
         //    var result = await _service.Activation(model.Id, model.RecentlyUpdatedMeta, CurrentUser);
 
         //    // Audit log implementation
-        //    var status = result.status == true ? "SUCCESS" : "FAILURE";           
+        //    var status = result.status == true ? "SUCCESS" : "FAILURE";
 
         //    return Ok(result);
         //}
