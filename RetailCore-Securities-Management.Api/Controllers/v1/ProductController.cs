@@ -94,16 +94,13 @@ namespace RetailCore_Securities_Management.Api.Controllers.v1
             return Ok(result);
         }
 
-        //[Permission(InvestmentPermissions.CREATE_INVESTMENT_PRODUCT)]
-        //[HttpPut("reactivate/{id}")]
-        //public async Task<IActionResult> Reactivate([FromBody] ReactivationModel model)
-        //{
-        //    var result = await _service.Activation(model.Id, model.RecentlyUpdatedMeta, CurrentUser);
-
-        //    // Audit log implementation
-        //    var status = result.status == true ? "SUCCESS" : "FAILURE";
-
-        //    return Ok(result);
-        //}
+        [Permission(InvestmentPermissions.CREATE_INVESTMENT_PRODUCT)]
+        [HttpPut("reactivate/{id}")]
+        public async Task<IActionResult> Reactivate([FromBody] ReactivationModel model)
+        {
+            var result = await _service.Activation(model.Id, model.RecentlyUpdatedMeta, CurrentUser);
+             
+            return Ok(result);
+        }
     }
 }
