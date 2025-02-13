@@ -27,7 +27,7 @@ namespace RetailCore_Securities_Management.Service.Features.ProductFeature
         {
             if (model.IsDraft)
             {
-                var draftresult = await SaveDraftRequest(model, RequestType.Create, "Creation", user);
+                var draftresult = await SaveDraftRequest(null,model, RequestType.Create, "Creation", user);
 
                 return new AppResponse<Guid>(draftresult.data.Id, draftresult.message, null);
             }
@@ -44,7 +44,7 @@ namespace RetailCore_Securities_Management.Service.Features.ProductFeature
 
             if (model.IsDraft)
             {
-                var draftresult = await SaveDraftRequest(model, RequestType.Modify, "Modification", user);
+                var draftresult = await SaveDraftRequest(productId,model, RequestType.Modify, "Modification", user);
 
                 return new AppResponse<Guid>(draftresult.data.Id, draftresult.message, null);
             }
@@ -96,14 +96,14 @@ namespace RetailCore_Securities_Management.Service.Features.ProductFeature
         //    return product;
         //}
 
-        private async Task<(bool status, string message, ProductRequest data)> SaveDraftRequest(NewProductModel model, RequestType requestType, string actiontype, AppUser user)
+        private async Task<(bool status, string message, ProductRequest data)> SaveDraftRequest(Guid? productId, NewProductModel model, RequestType requestType, string actiontype, AppUser user)
         {
             var options = new JsonSerializerOptions { PropertyNamingPolicy = JsonNamingPolicy.CamelCase };
 
             ProductRequest request = await GetOrCreateProductRequest(model);
-
+            request.ProductId = productId;
             ProductMapper.RequestMapping(model, requestType, actiontype, user, options, request);
-
+            
             if (model.RequestId is null)
                 await _repoRequest.AddAsync(request);
             else
@@ -269,6 +269,7 @@ namespace RetailCore_Securities_Management.Service.Features.ProductFeature
 
             ProductMapper.RequestMapping(model, requestType, actiontype, user, options, request);
             request.RequestStatus = RequestStatus.InReview;
+            
             var description = "";
 
             await VerifyName(new() { ProductName = model.ProductName, ProductId = product.Id });
