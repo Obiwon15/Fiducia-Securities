@@ -1,11 +1,10 @@
-﻿using Microsoft.EntityFrameworkCore;
-using RetailCore_Securities_Management.Domain.Entities;
+﻿using RetailCore_Securities_Management.Domain.Entities;
 using RetailCore_Securities_Management.Domain.Models;
 using RetailCore_Securities_Management.Infrastructure;
 using RetailCore_Securities_Management.Service.Features.ActivityLogFeatures;
+using RetailCore_Securities_Management.Service.Features.ProductFeature;
 using RetailCore_Securities_Management.Service.Features.ProductFeature.Models;
 using RetailCore_Securities_Management.Service.Features.ProductRequestFeature.Models;
-using RetailCore_Securities_Management.Service.Util;
 using System.ComponentModel.DataAnnotations;
 using System.Text.Json;
 
@@ -251,25 +250,27 @@ namespace RetailCore_Securities_Management.Service.Features.ProductRequestFeatur
 
         private async Task ApproveProductCreation(ProductRequest request, AppUser user)
         {
-            if (request.ProductId is null)
-                throw new ValidationException("No product attached to this request");
+            var options = new JsonSerializerOptions { PropertyNamingPolicy = JsonNamingPolicy.CamelCase };
+            var model = JsonSerializer.Deserialize<NewProductModel>(request.MetaInfo, options);
 
-            var product = await _productRepository.GetByIdAsync(request.ProductId.Value);
-            if (product is null)
-                throw new ValidationException("product not found");
 
-            product.Approved_By_Id = user.UserId;
-            product.Approved_By_Branch_Id = user.Branch;
-            product.Approved_By = user.FullName;
-            product.Approved_By_BranchName = user.BranchName;
-            var description = "";
+            var product = ProductMapper.MapToProduct(model, new Product(), false, user);
+
+
+            ProductMapper.RequestApprovalMapping(user, request);
             product.State = ProductState.Active;
-            description = $"{product.ProductName} creation approved  by {user.FullName}";
-            request.LastComment = description;
+            var description = $"Product created and approved for {product.ProductName} by {user.FullName}";
 
-            await _productRequestRepository.UpdateAsync(request);
-            await _productRepository.UpdateAsync(product);
-            await _activitylogService.AddLog(new() { Description = description, ProductId = product.Id, ProductRequestId = request.Id });
+            product.ProductRequestId = request.Id;
+
+            product.ApprovedOn = DateTime.UtcNow;
+            product.Approved_By = user.FullName;
+            product.Approved_By_Id = user.UserId;
+            product.Approved_By_Branch_Id = user.BranchCode;
+
+            await _productRepository.AddAsync(product);
+            request.ProductId = product.Id;
+            await _activitylogService.AddLog(new() { Description = description, ProductId = null, ProductRequestId = request.Id });
 
         }
 
@@ -283,20 +284,18 @@ namespace RetailCore_Securities_Management.Service.Features.ProductRequestFeatur
             if (product is null)
                 throw new ValidationException("product not found");
 
-            //product.Approved_By_Id = user.UserId;
-            //product.Approved_By_Branch_Id = user.Branch;
-            //product.Approved_By = user.FullName;
+            var options = new JsonSerializerOptions { PropertyNamingPolicy = JsonNamingPolicy.CamelCase };
+            var model = JsonSerializer.Deserialize<NewProductModel>(request.MetaInfo, options);
+
+            product = ProductMapper.MapToProduct(model, new Product(), false, user);
+
+            ProductMapper.RequestApprovalMapping(user, request);
 
 
             var description = "";
             description = $"{product.ProductName} modification approved  by {user.FullName}";
             request.LastComment = description;
-            var options = new JsonSerializerOptions { PropertyNamingPolicy = JsonNamingPolicy.CamelCase };
-            var productModel = JsonSerializer.Deserialize<NewProductModel>(request.MetaInfo, options);
-
-            //TODO
-            //await _productService.SaveEditRequestfromApproval(product.Id, productModel, user);
-
+            
             await _productRequestRepository.UpdateAsync(request);
 
             await _activitylogService.AddLog(new() { Description = description, ProductId = product.Id, ProductRequestId = request.Id });

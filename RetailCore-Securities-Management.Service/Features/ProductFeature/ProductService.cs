@@ -1,14 +1,11 @@
 ﻿using RetailCore_Securities_Management.Domain.Entities;
 using RetailCore_Securities_Management.Domain.Models;
 using RetailCore_Securities_Management.Infrastructure;
-using RetailCore_Securities_Management.Infrastructure.Migrations;
-using RetailCore_Securities_Management.Service.Exceptions;
 using RetailCore_Securities_Management.Service.Features.ActivityLogFeatures;
 using RetailCore_Securities_Management.Service.Features.ProductFeature.Models;
 using RetailCore_Securities_Management.Service.Features.ProductRequestFeature.Models;
 using System.ComponentModel.DataAnnotations;
 using System.Text.Json;
-using System.Text.Json.Serialization;
 using System.Text.RegularExpressions;
 
 namespace RetailCore_Securities_Management.Service.Features.ProductFeature
@@ -51,53 +48,53 @@ namespace RetailCore_Securities_Management.Service.Features.ProductFeature
 
                 return new AppResponse<Guid>(draftresult.data.Id, draftresult.message, null);
             }
-            var result = await SaveEditRequest(productId, model, RequestType.Modify, "Modification", user);
+            var result = await SaveEditRequest(product, model, RequestType.Modify, "Modification", user);
 
             return new AppResponse<Guid>(result.data.Id, result.message, null);
         }
 
 
 
-        private async Task<Product> ModelMapping(NewProductModel model, Product product, bool isNew, AppUser user)
-        {
-            product.ProductName = model.ProductName;
-            product.Issuer = model.Issuer;
-            product.Description = model.Description;
-            product.InstrumentName = model.InstrumentName;
-            product.ISIN = model.ISIN;
-            product.BloombergRefNo = model.BloombergRefNo;
-            product.Currency = model.Currency;
+        //private async Task<Product> ModelMapping(NewProductModel model, Product product, bool isNew, AppUser user)
+        //{
+        //    product.ProductName = model.ProductName;
+        //    product.Issuer = model.Issuer;
+        //    product.Description = model.Description;
+        //    product.InstrumentName = model.InstrumentName;
+        //    product.ISIN = model.ISIN;
+        //    product.BloombergRefNo = model.BloombergRefNo;
+        //    product.Currency = model.Currency;
 
-            product.IssueDate = model.IssueDate.Value.ToUniversalTime();
-            product.MaturityDate = model.MaturityDate.Value.ToUniversalTime();
-            product.FirstSettlementDate = model.FirstSettlementDate.Value.ToUniversalTime();
-           
+        //    product.IssueDate = model.IssueDate.Value.ToUniversalTime();
+        //    product.MaturityDate = model.MaturityDate.Value.ToUniversalTime();
+        //    product.FirstSettlementDate = model.FirstSettlementDate.Value.ToUniversalTime();
 
-            product.CountBasis = model.CountBasis;
 
-            if (model.ProductType == ProductType.InterestBearing)
-            {
-                product.CouponRate = model.CouponRate;
-                product.CouponFrequency = model.CouponFrequency;
-                product.FirstCouponDate = model.FirstCouponDate?.ToUniversalTime();
-                product.NextCouponDate = model.NextCouponDate?.ToUniversalTime();
-                product.WithouholdingTax = model.WithouholdingTax;
-            }
+        //    product.CountBasis = model.CountBasis;
 
-            if (isNew)
-            {
-                //  product.ProductCode = await GenerateProductCode(product.ProductName);
-                product.Created_By = user.FullName;
-                product.Created_By_Id = user.UserId;
-                product.Created_By_Branch = user.Branch;
-                product.Created_By_BranchName = user.BranchName;
-                product.SecurityName = GenerateSecurityName(model.InstrumentName, product.MaturityDate);
-                product.SecurityCode = await GenerateSecurityCode(model.InstrumentName);
-                product.State = ProductState.Pending;
-            }
+        //    if (model.ProductType == ProductType.InterestBearing)
+        //    {
+        //        product.CouponRate = model.CouponRate;
+        //        product.CouponFrequency = model.CouponFrequency;
+        //        product.FirstCouponDate = model.FirstCouponDate?.ToUniversalTime();
+        //        product.NextCouponDate = model.NextCouponDate?.ToUniversalTime();
+        //        product.WithouholdingTax = model.WithouholdingTax;
+        //    }
 
-            return product;
-        }
+        //    if (isNew)
+        //    {
+        //        //  product.ProductCode = await GenerateProductCode(product.ProductName);
+        //        product.Created_By = user.FullName;
+        //        product.Created_By_Id = user.UserId;
+        //        product.Created_By_Branch = user.Branch;
+        //        product.Created_By_BranchName = user.BranchName;
+        //        product.SecurityName = GenerateSecurityName(model.InstrumentName, product.MaturityDate);
+        //        product.SecurityCode = await GenerateSecurityCode(model.InstrumentName);
+        //        product.State = ProductState.Pending;
+        //    }
+
+        //    return product;
+        //}
 
         private async Task<(bool status, string message, ProductRequest data)> SaveDraftRequest(NewProductModel model, RequestType requestType, string actiontype, AppUser user)
         {
@@ -105,7 +102,7 @@ namespace RetailCore_Securities_Management.Service.Features.ProductFeature
 
             ProductRequest request = await GetOrCreateProductRequest(model);
 
-            RequestMapping(model, requestType, actiontype, user, options, request);
+            ProductMapper.RequestMapping(model, requestType, actiontype, user, options, request);
 
             if (model.RequestId is null)
                 await _repoRequest.AddAsync(request);
@@ -135,29 +132,18 @@ namespace RetailCore_Securities_Management.Service.Features.ProductFeature
 
         private async Task<(bool status, string message, ProductRequest data)> SaveRequest(NewProductModel model, RequestType requestType, string actiontype, AppUser user)
         {
-           
+
             var options = new JsonSerializerOptions { PropertyNamingPolicy = JsonNamingPolicy.CamelCase };
             ProductRequest request = await GetOrCreateProductRequest(model);
 
-            RequestMapping(model, requestType, actiontype, user, options, request);
+            ProductMapper.RequestMapping(model, requestType, actiontype, user, options, request);
             request.RequestStatus = RequestStatus.InReview;
             var description = "";
 
             await VerifyName(new() { ProductName = model.ProductName });
-            var product = await ModelMapping(model, new(), true, user);
+            // var product = await ModelMapping(model, new(), true, user);
+            var product = ProductMapper.MapToProduct(model, new Product(), true, user, GenerateSecurityName(model.InstrumentName, model.MaturityDate.Value), await GenerateSecurityCode(model.InstrumentName));
 
-          //  var isValid = Validator.TryValidateObject(model,
-             //                                    new ValidationContext(model, null, null), result, true);
-
-            //if (!isValid)
-            //{
-
-            //    var errorModel = new ValidationModel()
-            //    {
-            //          Errors = result
-            //    };
-            //    throw new ModelException(errorModel);
-            //}
 
             if (request.Id == Guid.Empty)
                 await _repoRequest.AddAsync(request);
@@ -170,12 +156,17 @@ namespace RetailCore_Securities_Management.Service.Features.ProductFeature
 
             if (user.Is_Super.ToLower() == "true")
             {
-                RequestApprovalMapping(user, request);
+                ProductMapper.RequestApprovalMapping(user, request);
                 product.State = ProductState.Active;
                 description = $"Product created and approved for {product.ProductName} by {user.FullName}";
 
-              //  await _repoRequest.AddAsync(request);
                 product.ProductRequestId = request.Id;
+
+                product.ApprovedOn = DateTime.UtcNow;
+                product.Approved_By = user.FullName;
+                product.Approved_By_Id = user.UserId;
+                product.Approved_By_Branch_Id = user.BranchCode;
+
 
                 await _repo.AddAsync(product);
                 request.ProductId = product.Id;
@@ -214,7 +205,7 @@ namespace RetailCore_Securities_Management.Service.Features.ProductFeature
                 throw new ValidationException("There is already a pending request for this product");
 
 
-             ProductRequest deactivationrequest = new ProductRequest();
+            ProductRequest deactivationrequest = new ProductRequest();
             deactivationrequest.InitiatorId = Guid.Parse(user.UserId);
             deactivationrequest.InitiatorName = user.FullName;
             deactivationrequest.Created_By = user.FullName;
@@ -271,24 +262,26 @@ namespace RetailCore_Securities_Management.Service.Features.ProductFeature
 
         }
 
-        private async Task<(bool status, string message, ProductRequest data)> SaveEditRequest(Guid productId,NewProductModel model, RequestType requestType, string actiontype, AppUser user)
+        private async Task<(bool status, string message, ProductRequest data)> SaveEditRequest(Product product, NewProductModel model, RequestType requestType, string actiontype, AppUser user)
         {
             var options = new JsonSerializerOptions { PropertyNamingPolicy = JsonNamingPolicy.CamelCase };
             ProductRequest request = await GetOrCreateProductRequest(model);
 
-            RequestMapping(model, requestType, actiontype, user, options, request);
+            ProductMapper.RequestMapping(model, requestType, actiontype, user, options, request);
             request.RequestStatus = RequestStatus.InReview;
             var description = "";
 
-            await VerifyName(new() { ProductName = model.ProductName, ProductId=  productId});
-            var product = await ModelMapping(model, new(), false, user);
-            product.Id = productId;
+            await VerifyName(new() { ProductName = model.ProductName, ProductId = product.Id });
+            // var product = await ModelMapping(model, new(), false, user);
+            product = ProductMapper.MapToProduct(model, product, false, user);
+
+            // product.Id = productId;
             await _repoRequest.AddAsync(request);
 
 
             if (user.Is_Super.ToLower() == "true")
             {
-                RequestApprovalMapping(user, request);
+                ProductMapper.RequestApprovalMapping(user, request);
                 product.State = ProductState.Active;
                 description = $"Product created and approved for {product.ProductName} by {user.FullName}";
 
@@ -297,7 +290,7 @@ namespace RetailCore_Securities_Management.Service.Features.ProductFeature
 
                 await _repo.UpdateAsync(product);
                 request.ProductId = product.Id;
-                await _activitylogService.AddLog(new() { Description = description, ProductId = productId, ProductRequestId = request.Id });
+                await _activitylogService.AddLog(new() { Description = description, ProductId = product.Id, ProductRequestId = request.Id });
             }
             else
             {
@@ -306,39 +299,15 @@ namespace RetailCore_Securities_Management.Service.Features.ProductFeature
                 product.State = ProductState.Pending;
                 description = $"Product {actiontype} submitted for {model.ProductName} by {user.FullName}";
                 await _repoRequest.UpdateAsync(request);
-                await _activitylogService.AddLog(new() { Description = description, ProductId = productId, ProductRequestId = request.Id });
+                await _activitylogService.AddLog(new() { Description = description, ProductId = product.Id, ProductRequestId = request.Id });
             }
 
             return (true, "Request saved", request);
         }
 
-        private static void RequestApprovalMapping(AppUser user, ProductRequest request)
-        {
-            request.RequestStatus = RequestStatus.Approved;
-            request.Approved_By = user.FullName;
-            request.Approved_By_Id = user.UserId;
-            request.Approved_By_BranchName = user.BranchName;
-            request.Created_By_Branch = user.Branch;
-            request.ApprovedOn = DateTime.UtcNow;
-            request.LastComment = "Creation of product Approved";
-        }
 
-        private static void RequestMapping(NewProductModel model, RequestType requestType, string actiontype, AppUser user, JsonSerializerOptions options, ProductRequest request)
-        {
-            request.InitiatorId = Guid.Parse(user.UserId);
-            request.InitiatorName = user.FullName;
-            request.Created_By = user.FullName;
-            request.Created_By_Id = user.UserId;
-            request.Created_By_Branch = user.Branch;
-            request.Created_By_BranchName = user.BranchName;
-            request.RequestType = requestType;
-            request.MetaInfo = JsonSerializer.Serialize<NewProductModel>(model, options);
-            request.RequestStatus = RequestStatus.Draft;
-            request.ProductType = model.ProductType;
-            request.Request = $"{actiontype} of {model.ProductName}";
-            request.Department = user.Department;
-        }
 
+     
         private async Task<string> GenerateSecurityCode(string instrumentName)
         {
             var total = await _repo.Count(c => c.Deleted == false);
@@ -351,13 +320,13 @@ namespace RetailCore_Securities_Management.Service.Features.ProductFeature
 
 
             string prefix = name.Substring(0, 3).ToUpper();
-            
+
             var newname = $"{prefix}{count}";
             return newname;
         }
 
         private static string GenerateSecurityName(string instrumentName, DateTime maturityDate)
-        {            
+        {
             var newname = $"{instrumentName.ToUpperInvariant()}{maturityDate.Month.ToString("D2")}{maturityDate.Day.ToString("D2")}{maturityDate.Year}";
             return newname;
         }
