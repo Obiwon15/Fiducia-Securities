@@ -22,11 +22,11 @@ namespace RetailCore_Securities_Management.Domain.Models
         public AppResponse(string message)
         {
             Succeeded = false;
-            Message = message;
+            Message = message;          
         }
         public bool Succeeded { get; set; }
         public string Message { get; set; }
-        public List<string> Errors { get; set; }
+        public ValidationModel Errors { get; set; }
         public T Data { get; set; }
         [JsonIgnore]
         public string AuditValues { get; set; }

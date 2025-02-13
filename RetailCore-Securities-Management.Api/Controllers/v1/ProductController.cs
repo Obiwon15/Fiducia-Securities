@@ -29,8 +29,9 @@ namespace RetailCore_Securities_Management.Api.Controllers.v1
         [HttpPost("add")]
         public async Task<IActionResult> Add([FromBody] NewProductModel model)
         {
+          
             var result = await _service.AddProduct(model, CurrentUser);
-
+            
             return Ok(result);
         }
 

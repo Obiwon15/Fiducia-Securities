@@ -2,6 +2,7 @@
 using RetailCore_Securities_Management.Domain.Models;
 using RetailCore_Securities_Management.Infrastructure;
 using RetailCore_Securities_Management.Infrastructure.Migrations;
+using RetailCore_Securities_Management.Service.Exceptions;
 using RetailCore_Securities_Management.Service.Features.ActivityLogFeatures;
 using RetailCore_Securities_Management.Service.Features.ProductFeature.Models;
 using RetailCore_Securities_Management.Service.Features.ProductRequestFeature.Models;
@@ -50,7 +51,7 @@ namespace RetailCore_Securities_Management.Service.Features.ProductFeature
 
                 return new AppResponse<Guid>(draftresult.data.Id, draftresult.message, null);
             }
-            var result = await SaveEditRequest(model, RequestType.Modify, "Modification", user);
+            var result = await SaveEditRequest(productId, model, RequestType.Modify, "Modification", user);
 
             return new AppResponse<Guid>(result.data.Id, result.message, null);
         }
@@ -70,8 +71,7 @@ namespace RetailCore_Securities_Management.Service.Features.ProductFeature
             product.IssueDate = model.IssueDate.Value.ToUniversalTime();
             product.MaturityDate = model.MaturityDate.Value.ToUniversalTime();
             product.FirstSettlementDate = model.FirstSettlementDate.Value.ToUniversalTime();
-            product.SecurityName = GenerateSecurityName(model.InstrumentName, product.MaturityDate);
-            product.SecurityCode = await GenerateSecurityCode(model.InstrumentName);
+           
 
             product.CountBasis = model.CountBasis;
 
@@ -91,7 +91,8 @@ namespace RetailCore_Securities_Management.Service.Features.ProductFeature
                 product.Created_By_Id = user.UserId;
                 product.Created_By_Branch = user.Branch;
                 product.Created_By_BranchName = user.BranchName;
-
+                product.SecurityName = GenerateSecurityName(model.InstrumentName, product.MaturityDate);
+                product.SecurityCode = await GenerateSecurityCode(model.InstrumentName);
                 product.State = ProductState.Pending;
             }
 
@@ -134,7 +135,7 @@ namespace RetailCore_Securities_Management.Service.Features.ProductFeature
 
         private async Task<(bool status, string message, ProductRequest data)> SaveRequest(NewProductModel model, RequestType requestType, string actiontype, AppUser user)
         {
-            var result = new List<ValidationResult>();
+           
             var options = new JsonSerializerOptions { PropertyNamingPolicy = JsonNamingPolicy.CamelCase };
             ProductRequest request = await GetOrCreateProductRequest(model);
 
@@ -145,24 +146,17 @@ namespace RetailCore_Securities_Management.Service.Features.ProductFeature
             await VerifyName(new() { ProductName = model.ProductName });
             var product = await ModelMapping(model, new(), true, user);
 
-            var isValid = Validator.TryValidateObject(model,
-                                                 new ValidationContext(model, null, null), result, true);
+          //  var isValid = Validator.TryValidateObject(model,
+             //                                    new ValidationContext(model, null, null), result, true);
 
             //if (!isValid)
             //{
-              
-            //    throw new ValidationException()
-            //    {
-            //        Data = result.ToDictionary(c => c.MemberNames),
 
+            //    var errorModel = new ValidationModel()
+            //    {
+            //          Errors = result
             //    };
-            //    //var errorModel = new ComponentExceptionModel()
-            //    //{
-            //    //    ComponentId = activityModel.Id.ToString(),
-            //    //    ComponentName = activityModel.type,
-            //    //    Errors = result
-            //    //};
-            //    //throw new ComponentException(errorModel);
+            //    throw new ModelException(errorModel);
             //}
 
             if (request.Id == Guid.Empty)
@@ -277,7 +271,7 @@ namespace RetailCore_Securities_Management.Service.Features.ProductFeature
 
         }
 
-        private async Task<(bool status, string message, ProductRequest data)> SaveEditRequest(NewProductModel model, RequestType requestType, string actiontype, AppUser user)
+        private async Task<(bool status, string message, ProductRequest data)> SaveEditRequest(Guid productId,NewProductModel model, RequestType requestType, string actiontype, AppUser user)
         {
             var options = new JsonSerializerOptions { PropertyNamingPolicy = JsonNamingPolicy.CamelCase };
             ProductRequest request = await GetOrCreateProductRequest(model);
@@ -286,9 +280,9 @@ namespace RetailCore_Securities_Management.Service.Features.ProductFeature
             request.RequestStatus = RequestStatus.InReview;
             var description = "";
 
-            await VerifyName(new() { ProductName = model.ProductName });
-            var product = await ModelMapping(model, new(), true, user);
-
+            await VerifyName(new() { ProductName = model.ProductName, ProductId=  productId});
+            var product = await ModelMapping(model, new(), false, user);
+            product.Id = productId;
             await _repoRequest.AddAsync(request);
 
 
@@ -298,12 +292,12 @@ namespace RetailCore_Securities_Management.Service.Features.ProductFeature
                 product.State = ProductState.Active;
                 description = $"Product created and approved for {product.ProductName} by {user.FullName}";
 
-                await _repoRequest.AddAsync(request);
+                await _repoRequest.UpdateAsync(request);
                 product.ProductRequestId = request.Id;
 
-                await _repo.AddAsync(product);
+                await _repo.UpdateAsync(product);
                 request.ProductId = product.Id;
-                await _activitylogService.AddLog(new() { Description = description, ProductId = null, ProductRequestId = request.Id });
+                await _activitylogService.AddLog(new() { Description = description, ProductId = productId, ProductRequestId = request.Id });
             }
             else
             {
@@ -311,8 +305,8 @@ namespace RetailCore_Securities_Management.Service.Features.ProductFeature
                 request.RequestStatus = RequestStatus.InReview;
                 product.State = ProductState.Pending;
                 description = $"Product {actiontype} submitted for {model.ProductName} by {user.FullName}";
-
-                await _activitylogService.AddLog(new() { Description = description, ProductId = null, ProductRequestId = request.Id });
+                await _repoRequest.UpdateAsync(request);
+                await _activitylogService.AddLog(new() { Description = description, ProductId = productId, ProductRequestId = request.Id });
             }
 
             return (true, "Request saved", request);
