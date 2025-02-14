@@ -63,6 +63,12 @@ namespace RetailCore_Securities_Management.Service.Features.ProductRequestFeatur
                                 ).AsQueryable();
                             break;
 
+                        case RequestFilterParam.InitiatorName:
+                            records = records.Where(
+                                c => c.Request.ToLower().Contains(filter.Search.ToLower())
+                                ).AsQueryable();
+                            break;
+
                     }
 
                 }
@@ -74,8 +80,20 @@ namespace RetailCore_Securities_Management.Service.Features.ProductRequestFeatur
                 records = records.Where(c => filter.Status_In.Contains(c.RequestStatus));
 
 
+            if (filter.RequestType_In is not null)
+                records = records.Where(c => filter.RequestType_In.Contains(c.RequestType));
+
             if (filter.Initiator_In is not null)
                 records = records.Where(c => filter.Initiator_In.Contains(c.InitiatorId));
+
+            //if (filter.Approvers_In is not null)
+            //    records = records.Where(c => filter.Approvers_In.Contains(c.Approved_By_Id));
+
+            //if (filter.Start_Date is not null)
+            //    records = records.Where(c => c.Updated_At >= filter.Start_Date.Value.StartofDay());
+
+            //if (filter.End_Date is not null)
+            //    records = records.Where(c => c.Updated_At <= filter.End_Date.Value.EndofDay());
 
 
             var count = records.Count();
@@ -95,5 +113,6 @@ namespace RetailCore_Securities_Management.Service.Features.ProductRequestFeatur
             return new AppResponse<ProductRequest>(record, "Request details");
 
         }
+
     }
 }

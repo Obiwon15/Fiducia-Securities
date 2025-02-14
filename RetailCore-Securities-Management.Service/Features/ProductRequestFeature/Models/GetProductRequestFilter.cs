@@ -12,7 +12,7 @@ namespace RetailCore_Securities_Management.Service.Features.ProductRequestFeatur
     {
         public string Filter_by { get; set; }
         public RequestStatus[] Status_In { get; set; }
-        //public RequestType[] RequestType_In { get; set; }
+        public RequestType[] RequestType_In { get; set; }
         public Guid[] Initiator_In { get; set; }
         //public string[] Approvers_In { get; set; }
         public string Search { get; set; }
@@ -28,6 +28,7 @@ namespace RetailCore_Securities_Management.Service.Features.ProductRequestFeatur
     public enum RequestFilterParam
     {
         RequestName = 0,
-        RequestId = 1
+        RequestId = 1,
+        InitiatorName = 2
     }
 }
