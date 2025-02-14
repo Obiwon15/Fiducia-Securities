@@ -130,7 +130,11 @@ namespace RetailCore_Securities_Management.Service.Features.ProductFeature
 
 
                 await _repo.AddAsync(product);
+
                 request.ProductId = product.Id;
+                request.RequestStatus = RequestStatus.Approved;
+                _repoRequest.ClearChanges();
+                await _repoRequest.UpdateAsync(request);
                 await _activitylogService.AddLog(new() { Description = description, ProductId = null, ProductRequestId = request.Id });
             }
             else
