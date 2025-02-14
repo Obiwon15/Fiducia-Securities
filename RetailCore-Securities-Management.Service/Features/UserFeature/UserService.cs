@@ -1,5 +1,6 @@
 ﻿using Microsoft.Extensions.Caching.Memory;
 using Microsoft.Extensions.Configuration;
+using RetailCore_Securities_Management.Domain.Common;
 using RetailCore_Securities_Management.Domain.Models;
 using RetailCore_Securities_Management.Service.Util;
 using System;
@@ -34,8 +35,8 @@ namespace RetailCore_Securities_Management.Service.Features.UserFeature
 
             if (!_memoryCache.TryGetValue(cacheKey, out userModel))
             {
-                //var baseUrl = Environment.GetEnvironmentVariable(EnvNames.AuthUrl);
-                var baseUrl = _configuration.GetSection("AUTH_SERVICE_API_URL").Value;
+                var baseUrl = Environment.GetEnvironmentVariable(EnvNames.AuthUrl);
+               // var baseUrl = _configuration.GetSection("AUTH_SERVICE_API_URL").Value;
                 var url = $"{baseUrl}/api/v1/users/{userid}/";
                 userModel = await _client.GetData<UserInfoModel>(url, token, "");
                 _memoryCache.Set(cacheKey, userModel, TimeSpan.FromMinutes(1));
