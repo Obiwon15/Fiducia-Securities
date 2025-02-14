@@ -2,23 +2,19 @@
 using RetailCore_Securities_Management.Domain.Models;
 using RetailCore_Securities_Management.Infrastructure;
 using RetailCore_Securities_Management.Service.Features.ActivityLogFeatures;
+using RetailCore_Securities_Management.Service.Features.ProductFeature;
 using RetailCore_Securities_Management.Service.Features.ProductFeature.Models;
 using RetailCore_Securities_Management.Service.Features.ProductRequestFeature.Models;
-using System;
-using System.Collections.Generic;
 using System.ComponentModel.DataAnnotations;
-using System.Linq;
-using System.Text;
 using System.Text.Json;
-using System.Threading.Tasks;
 
 namespace RetailCore_Securities_Management.Service.Features.ProductRequestFeature
 {
-    public partial class ProductRequestService
+    public partial class ProductRequestService : IProductRequestService
     {
-        private IGenericRepository<ProductRequest> _productRequestRepository;
-        private IGenericRepository<Product> _productRepository;
-        private IProductActivityLog _activitylogService;
+        private readonly IGenericRepository<ProductRequest> _productRequestRepository;
+        private readonly IGenericRepository<Product> _productRepository;
+        private readonly IProductActivityLog _activitylogService;
         public ProductRequestService(IGenericRepository<ProductRequest> productRequestRepository, IGenericRepository<Product> productRepository, IProductActivityLog activitylogService)
         {
             _productRequestRepository = productRequestRepository;
@@ -133,6 +129,82 @@ namespace RetailCore_Securities_Management.Service.Features.ProductRequestFeatur
             return new AppResponse<bool>(true, $"Product {record.RequestType.ToString()} approved", null);
         }
 
+        public async Task<AppResponse<bool>> RejectRequest(Guid requestId, AppUser user, RejectRequestModel model)
+        {
+
+            var rejectrecord = await _productRequestRepository.GetByIdAsync(requestId);
+
+            if (rejectrecord is null)
+                throw new ValidationException("Request not found");
+
+            if (rejectrecord.RequestStatus == RequestStatus.Draft)
+                throw new ValidationException("You cannot approve a request in draft");
+
+            if (rejectrecord.RequestStatus == RequestStatus.Approved || rejectrecord.RequestStatus == RequestStatus.InIssue)
+                throw new ValidationException($"This request has already been {Approvemsg(rejectrecord.RequestStatus)}");
+
+            var oldRejectRecord = rejectrecord;
+
+            var rejectmsg = "";
+            var routemsg = "";
+
+            rejectrecord.RecentlyUpdatedMeta = model.RecentlyUpdatedMeta;
+            rejectrecord.RecentUpdated = true;
+            rejectrecord.RequestStatus = RequestStatus.InIssue;
+            rejectrecord.Approved_By_Id = user.UserId;
+            rejectrecord.Approved_By = user.FullName;
+            rejectrecord.Approved_By_Branch_Id = user.Branch;
+            rejectrecord.LastComment = "";
+            rejectrecord.Updated_At = DateTime.UtcNow;
+            rejectrecord.Reason = model.Reason;
+
+            if (model?.RouteTo?.UserId != null)
+            {
+                rejectrecord.InitiatorId = model.RouteTo.UserId.Value;
+                rejectrecord.InitiatorName = model.RouteTo.FullName ?? "";
+                rejectrecord.Updated_At = DateTime.UtcNow;
+                routemsg = $"and routed to {model.RouteTo.FullName}";
+            }
+
+            if (rejectrecord.RequestType == RequestType.Create)
+                rejectmsg = $"Product creation rejected by {user.FullName} {routemsg}";
+
+            if (rejectrecord.RequestType == RequestType.Modify)
+                rejectmsg = $"Product modification rejected by {user.FullName} {routemsg}";
+
+            if (rejectrecord.RequestType == RequestType.Deactivation)
+                rejectmsg = $"Product deactivation request rejected by {user.FullName} {routemsg}";
+
+            if (rejectrecord.RequestType == RequestType.Reactivation)
+                rejectmsg = $"Product reactivation request rejected by {user.FullName} {routemsg}";
+
+            rejectrecord.LastComment = rejectmsg;
+            await _productRequestRepository.UpdateAsync(rejectrecord);
+
+            await _activitylogService.AddLog(new() { Description = rejectmsg, ProductId = rejectrecord?.ProductId, ProductRequestId = rejectrecord.Id });
+
+            // Add Audit value for log
+            // Get product details for logging
+            var options = new JsonSerializerOptions { PropertyNamingPolicy = JsonNamingPolicy.CamelCase };
+            var productName = "";
+            if (rejectrecord.ProductId != null)
+            {
+                var productRecord = await _productRepository.GetByIdAsync(rejectrecord.ProductId.Value);
+                productName = productRecord.ProductName;
+            }
+            //string auditLogJson = JsonSerializer.Serialize<AuditLogDTO>(new AuditLogDTO
+            //{
+            //    productId = rejectrecord.InvestementProductId == null ? "" : rejectrecord.InvestementProductId.ToString(),
+            //    productName = productName,
+            //    productType = rejectrecord.ProductType == null ? "" : rejectrecord.ProductType.ToString(),
+            //    investmentProductRequest = rejectrecord,
+            //    prevInvestmentProductRequest = oldRejectRecord,
+            //}, options);
+
+            return new AppResponse<bool>(true, $"Product {rejectrecord.RequestType.ToString()} rejected", null);
+        }
+
+
         private async Task ApproveDeactivation(ProductRequest request, AppUser user)
         {
             var metaInfo = JsonSerializer.Deserialize<DeactivationRequestModel>(request.MetaInfo);
@@ -178,25 +250,27 @@ namespace RetailCore_Securities_Management.Service.Features.ProductRequestFeatur
 
         private async Task ApproveProductCreation(ProductRequest request, AppUser user)
         {
-            if (request.ProductId is null)
-                throw new ValidationException("No product attached to this request");
+            var options = new JsonSerializerOptions { PropertyNamingPolicy = JsonNamingPolicy.CamelCase };
+            var model = JsonSerializer.Deserialize<NewProductModel>(request.MetaInfo, options);
 
-            var product = await _productRepository.GetByIdAsync(request.ProductId.Value);
-            if (product is null)
-                throw new ValidationException("product not found");
 
-            product.Approved_By_Id = user.UserId;
-            product.Approved_By_Branch_Id = user.Branch;
-            product.Approved_By = user.FullName;
-            product.Approved_By_BranchName = user.BranchName;
-            var description = "";
+            var product = ProductMapper.MapToProduct(model, new Product(), false, user);
+
+
+            ProductMapper.RequestApprovalMapping(user, request);
             product.State = ProductState.Active;
-            description = $"{product.ProductName} creation approved  by {user.FullName}";
-            request.LastComment = description;
+            var description = $"Product created and approved for {product.ProductName} by {user.FullName}";
 
-            await _productRequestRepository.UpdateAsync(request);
-            await _productRepository.UpdateAsync(product);
-            await _activitylogService.AddLog(new() { Description = description, ProductId = product.Id, ProductRequestId = request.Id });
+            product.ProductRequestId = request.Id;
+
+            product.ApprovedOn = DateTime.UtcNow;
+            product.Approved_By = user.FullName;
+            product.Approved_By_Id = user.UserId;
+            product.Approved_By_Branch_Id = user.BranchCode;
+
+            await _productRepository.AddAsync(product);
+            request.ProductId = product.Id;
+            await _activitylogService.AddLog(new() { Description = description, ProductId = null, ProductRequestId = request.Id });
 
         }
 
@@ -210,20 +284,18 @@ namespace RetailCore_Securities_Management.Service.Features.ProductRequestFeatur
             if (product is null)
                 throw new ValidationException("product not found");
 
-            //product.Approved_By_Id = user.UserId;
-            //product.Approved_By_Branch_Id = user.Branch;
-            //product.Approved_By = user.FullName;
+            var options = new JsonSerializerOptions { PropertyNamingPolicy = JsonNamingPolicy.CamelCase };
+            var model = JsonSerializer.Deserialize<NewProductModel>(request.MetaInfo, options);
+
+            product = ProductMapper.MapToProduct(model, new Product(), false, user);
+
+            ProductMapper.RequestApprovalMapping(user, request);
 
 
             var description = "";
             description = $"{product.ProductName} modification approved  by {user.FullName}";
             request.LastComment = description;
-            var options = new JsonSerializerOptions { PropertyNamingPolicy = JsonNamingPolicy.CamelCase };
-            var productModel = JsonSerializer.Deserialize<NewProductModel>(request.MetaInfo, options);
-          
-            //TODO
-            //await _productService.SaveEditRequestfromApproval(product.Id, productModel, user);
-
+            
             await _productRequestRepository.UpdateAsync(request);
 
             await _activitylogService.AddLog(new() { Description = description, ProductId = product.Id, ProductRequestId = request.Id });
@@ -240,6 +312,9 @@ namespace RetailCore_Securities_Management.Service.Features.ProductRequestFeatur
             return "";
         }
 
-
     }
+
+
+
+
 }

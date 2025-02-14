@@ -148,7 +148,10 @@ namespace RetailCore_Securities_Management.Service.Features.ProductFeature
                 NextCouponDate = record.NextCouponDate,
                 WithouholdingTax = record.WithouholdingTax,
                 ProductType = record.ProductType,
-                IsDraft = record.State == ProductState.Pending
+                IsDraft = record.State == ProductState.Pending,
+                CountBasis = record.CountBasis,
+                
+                
             };
 
             if(record.ProductType == ProductType.InterestBearing)

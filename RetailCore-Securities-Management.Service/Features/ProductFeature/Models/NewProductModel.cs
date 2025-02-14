@@ -1,5 +1,7 @@
 ﻿using Microsoft.VisualBasic;
 using RetailCore_Securities_Management.Domain.Entities;
+using RetailCore_Securities_Management.Domain.Models;
+using RetailCore_Securities_Management.Service.Exceptions;
 using System;
 using System.Collections.Generic;
 using System.ComponentModel.DataAnnotations;
@@ -33,55 +35,69 @@ namespace RetailCore_Securities_Management.Service.Features.ProductFeature.Model
         public decimal? WithouholdingTax { get; set; }
         #endregion
         public ProductType ProductType { get; set; }
+        public CountBasis CountBasis { get; set; }
 
         public bool IsDraft { get; set; }
 
-        public IEnumerable<ValidationResult> Validate(ValidationContext validationContext)
+        public  IEnumerable<ValidationResult> Validate(ValidationContext validationContext)
         {
-
-            if(IssueDate is null)
+            var result = new List<ValidationResult>();
+            if (!IsDraft)
             {
-                yield return new ValidationResult("Issue date is required");
+                if (IssueDate is null)
+                {
+                    result.Add(new ValidationResult("Issue date is required", new[] { nameof(IssueDate) }));
+                }
+
+                if (MaturityDate is null)
+                {
+                    result.Add(new ValidationResult("Maturity date is required", new[] { nameof(MaturityDate) }));
+                }
+
+                if (FirstSettlementDate is null)
+                {
+                    result.Add(new ValidationResult("First settlement date is required", new[] { nameof(FirstSettlementDate) }));
+                }
+
+                if (ProductType == ProductType.InterestBearing)
+                {
+                    if (CouponRate is null)
+                        result.Add(new ValidationResult("Coupon rate is required", new[] { nameof(CouponRate) }));
+
+                    if (CouponFrequency is null)
+                        result.Add(new ValidationResult("Coupon frequency is required", new[] { nameof(CouponFrequency) }));
+
+                    if (FirstCouponDate is null)
+                        result.Add(new ValidationResult("First coupon date is required", new[] { nameof(FirstCouponDate) }));
+
+                    if (NextCouponDate is null)
+                        result.Add(new ValidationResult("Next coupon date is required", new[] { nameof(NextCouponDate) }));
+                }
+
+                if (IssueDate > MaturityDate)
+                {
+                    result.Add(new ValidationResult("Issue date cannot be greater than maturity date", new[] { nameof(IssueDate), nameof(MaturityDate) }));
+                }
+                if (IssueDate > FirstSettlementDate)
+                {
+                    result.Add(new ValidationResult("Issue date cannot be greater than first settlement date", new[] { nameof(IssueDate), nameof(FirstSettlementDate) }));
+                }
+                if (MaturityDate < FirstSettlementDate)
+                {
+                    result.Add(new ValidationResult("Maturity date cannot be less than first settlement date", new[] { nameof(MaturityDate), nameof(FirstSettlementDate) }));
+                }
             }
 
-            if(MaturityDate is null)
+            if (result.Any())
             {
-                yield return new ValidationResult("Maturity date is required");
+                var errorModel = new ValidationModel()
+                {
+                    Errors = result
+                };
+                throw new ModelException(errorModel);
             }
 
-            if(FirstSettlementDate is null)
-            {
-                yield return new ValidationResult("First settlement date is required");
-            }
-
-            if(ProductType== ProductType.InterestBearing)
-            {
-                if (CouponRate is null)
-                    yield return new ValidationResult("Coupon date is required");
-
-                if (CouponFrequency is null)
-                    yield return new ValidationResult("Coupon frequency is required");
-
-                if (FirstCouponDate is null)
-                    yield return new ValidationResult("First Coupon date is required");
-
-                if (NextCouponDate is null)
-                    yield return new ValidationResult("Next Coupon date is required");
-
-            }
-
-            if (IssueDate > MaturityDate)
-            {
-                yield return new ValidationResult("Issue date cannot be greater than maturity date");
-            }
-            if (IssueDate > FirstSettlementDate)
-            {
-                yield return new ValidationResult("Issue date cannot be greater than first settlement date");
-            }
-            if (MaturityDate < FirstSettlementDate)
-            {
-                yield return new ValidationResult("Maturity date cannot be less than first settlement date");
-            }
+               return result;
         }
        
     }
