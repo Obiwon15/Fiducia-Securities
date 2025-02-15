@@ -48,7 +48,8 @@ namespace RetailCore_Securities_Management.Service.Features.UserFeature
 
         public async Task<List<UserInfoModel>> GetUsers(UserListFilter filter, string token)
         {
-            var baseUrl = _configuration.GetSection("AUTH_SERVICE_API_URL").Value;
+            var baseUrl = Environment.GetEnvironmentVariable(EnvNames.AuthUrl);
+           // var baseUrl = _configuration.GetSection("AUTH_SERVICE_API_URL").Value;
             var url = $"{baseUrl}/api/v1/users/fetch/by-permission/?permissions={filter.permission}&search={filter.Search}";
 
             var data = await _client.GetData<UsersListModel>(url, token, "Get Users");
