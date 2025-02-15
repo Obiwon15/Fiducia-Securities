@@ -269,7 +269,12 @@ namespace RetailCore_Securities_Management.Service.Features.ProductRequestFeatur
             product.Approved_By_Branch_Id = user.BranchCode;
 
             await _productRepository.AddAsync(product);
+
             request.ProductId = product.Id;
+            request.RequestStatus= RequestStatus.Approved;
+
+            await _productRequestRepository.UpdateAsync(request);
+
             await _activitylogService.AddLog(new() { Description = description, ProductId = null, ProductRequestId = request.Id });
 
         }
@@ -295,7 +300,7 @@ namespace RetailCore_Securities_Management.Service.Features.ProductRequestFeatur
             var description = "";
             description = $"{product.ProductName} modification approved  by {user.FullName}";
             request.LastComment = description;
-            
+            request.RequestStatus = RequestStatus.Approved;
             await _productRequestRepository.UpdateAsync(request);
 
             await _activitylogService.AddLog(new() { Description = description, ProductId = product.Id, ProductRequestId = request.Id });
