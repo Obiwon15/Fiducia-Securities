@@ -281,7 +281,7 @@ namespace RetailCore_Securities_Management.Service.Features.ProductRequestFeatur
             var options = new JsonSerializerOptions { PropertyNamingPolicy = JsonNamingPolicy.CamelCase };
             var model = JsonSerializer.Deserialize<NewProductModel>(request.MetaInfo, options);
 
-            product = ProductMapper.MapToProduct(model, new Product(), false, user);
+            product = ProductMapper.MapToProduct(model, product, false, user);
 
            
             var description = "";
