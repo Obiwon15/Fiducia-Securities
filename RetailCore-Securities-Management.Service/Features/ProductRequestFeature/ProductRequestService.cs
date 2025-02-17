@@ -281,14 +281,17 @@ namespace RetailCore_Securities_Management.Service.Features.ProductRequestFeatur
             var options = new JsonSerializerOptions { PropertyNamingPolicy = JsonNamingPolicy.CamelCase };
             var model = JsonSerializer.Deserialize<NewProductModel>(request.MetaInfo, options);
 
-            product = ProductMapper.MapToProduct(model, new Product(), false, user);
+            product = ProductMapper.MapToProduct(model, product, false, user);
 
            
             var description = "";
             description = $"{product.ProductName} modification approved  by {user.FullName}";
             request.LastComment = description;
             request.RequestStatus = RequestStatus.Approved;
+
+            await _productRepository.UpdateAsync(product);
             await _productRequestRepository.UpdateAsync(request);
+          
 
             await _activitylogService.AddLog(new() { Description = description, ProductId = product.Id, ProductRequestId = request.Id });
 
