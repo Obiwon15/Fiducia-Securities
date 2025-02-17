@@ -288,7 +288,10 @@ namespace RetailCore_Securities_Management.Service.Features.ProductRequestFeatur
             description = $"{product.ProductName} modification approved  by {user.FullName}";
             request.LastComment = description;
             request.RequestStatus = RequestStatus.Approved;
+
+            await _productRepository.UpdateAsync(product);
             await _productRequestRepository.UpdateAsync(request);
+          
 
             await _activitylogService.AddLog(new() { Description = description, ProductId = product.Id, ProductRequestId = request.Id });
 
