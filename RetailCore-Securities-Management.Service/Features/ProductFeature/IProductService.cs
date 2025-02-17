@@ -12,7 +12,7 @@ namespace RetailCore_Securities_Management.Service.Features.ProductFeature
         Task<(bool status, string message, object data, string auditValues)> Deactivation(DeactivationRequestModel model, AppUser user);
 
         Task<AppResponse<Guid>> EditProduct(Guid productId, NewProductModel model, AppUser user);
-        Task<AppResponse<NewProductModel>> GetProductDetails(Guid id);
+        Task<AppResponse<ProductDetailsModel>> GetProductDetails(Guid id);
         Task<PagedResponse<IReadOnlyList<Product>>> GetProducts(GetProductFilters filter, AppUser user);
         Task<AppResponse<object>> GetProductStats(string filterBy, AppUser user);
         Task<AppResponse<bool>> VerifyName(VerifyNameModel model);
