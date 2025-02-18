@@ -4,6 +4,7 @@ using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Options;
 using Newtonsoft.Json;
 using RetailCore_Securities_Management.Api.Exceptions;
+using RetailCore_Securities_Management.Domain.Common;
 using RetailCore_Securities_Management.Domain.Models;
 using Serilog;
 using System.ComponentModel.DataAnnotations;
@@ -48,17 +49,17 @@ namespace RetailCore_Securities_Management.Api.Middlewares
             var tokenPayload = new TokenPayload() { token = token };
 
             DecodeTokenResponse tokenResponse = null;
-            //var url = $"{Environment.GetEnvironmentVariable(EnvNames.AuthUrl)?.Trim()}/api/v1/auth/decode/";
-            var url = _configuration.GetSection("AUTH_SERVICE_API_URL").Value;
+            var url = $"{Environment.GetEnvironmentVariable(EnvNames.AuthUrl)?.Trim()}/api/v1/auth/decode/";
+           // var url = _configuration.GetSection("AUTH_SERVICE_API_URL").Value;
 
 
-           // #if DEBUG
+            #if DEBUG
                        tokenResponse = DemoToken();
 
-           // #else
+            #else
 
-                  //      tokenResponse = await PostData2(tokenPayload, $"{url}", token);
-          //  #endif
+                       tokenResponse = await PostData2(tokenPayload, $"{url}", token);
+            #endif
            // tokenResponse = await PostData2(tokenPayload, $"{url}", token);
 
             if (tokenResponse is null)
@@ -297,7 +298,7 @@ namespace RetailCore_Securities_Management.Api.Middlewares
                 id = Guid.Empty.ToString(),
                 phone = "080",
                 email = "ojunix@hotmail.com",
-                is_superuser = true,
+                is_superuser = false,
                 branch = "HQ",
                 tenant_id = Guid.Empty.ToString(),
                 roles = new string[] { "super user authorizer", "currency authorizer" },

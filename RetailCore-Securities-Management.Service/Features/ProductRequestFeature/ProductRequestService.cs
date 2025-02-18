@@ -1,4 +1,5 @@
-﻿using RetailCore_Securities_Management.Domain.Entities;
+﻿using Azure.Core;
+using RetailCore_Securities_Management.Domain.Entities;
 using RetailCore_Securities_Management.Domain.Models;
 using RetailCore_Securities_Management.Infrastructure;
 using RetailCore_Securities_Management.Service.Features.ActivityLogFeatures;
@@ -79,14 +80,10 @@ namespace RetailCore_Securities_Management.Service.Features.ProductRequestFeatur
 
             var oldRecordValue = record;
 
-            record.RequestStatus = RequestStatus.Approved;
-            record.Approved_By_Id = user.UserId;
-            record.Approved_By = user.FullName;
-            record.Approved_By_Branch_Id = user.Branch;
-            record.Approved_By_BranchName = user.BranchName;
-            record.ApprovedOn = DateTime.UtcNow;
-            record.LastComment = "";
+            ProductMapper.RequestApprovalMapping(user, record);
             record.Updated_At = DateTime.UtcNow;
+
+            
 
             switch (record.RequestType)
             {
@@ -212,9 +209,7 @@ namespace RetailCore_Securities_Management.Service.Features.ProductRequestFeatur
             if (product is null)
                 throw new ValidationException("product not found");
 
-            product.Approved_By_Id = user.UserId;
-            product.Approved_By_Branch_Id = user.Branch;
-            product.Approved_By = user.FullName;
+            
             var description = "";
             product.State = ProductState.Inactive;
             description = $"{product.ProductName} deactivation approved  by {user.FullName}";
@@ -233,10 +228,7 @@ namespace RetailCore_Securities_Management.Service.Features.ProductRequestFeatur
             var product = await _productRepository.GetByIdAsync(request.ProductId.Value);
             if (product is null)
                 throw new ValidationException("product not found");
-
-            product.Approved_By_Id = user.UserId;
-            product.Approved_By_Branch_Id = user.Branch;
-            product.Approved_By = user.FullName;
+                      
 
             var description = "";
             product.State = ProductState.Active;
@@ -255,22 +247,24 @@ namespace RetailCore_Securities_Management.Service.Features.ProductRequestFeatur
 
 
             var product = ProductMapper.MapToProduct(model, new Product(), false, user);
-
-
-            ProductMapper.RequestApprovalMapping(user, request);
+             
             product.State = ProductState.Active;
             var description = $"Product created and approved for {product.ProductName} by {user.FullName}";
 
             product.ProductRequestId = request.Id;
-
             product.ApprovedOn = DateTime.UtcNow;
             product.Approved_By = user.FullName;
             product.Approved_By_Id = user.UserId;
             product.Approved_By_Branch_Id = user.BranchCode;
 
             await _productRepository.AddAsync(product);
+
             request.ProductId = product.Id;
-            await _activitylogService.AddLog(new() { Description = description, ProductId = null, ProductRequestId = request.Id });
+            request.RequestStatus= RequestStatus.Approved;
+
+            await _productRequestRepository.UpdateAsync(request);
+
+            await _activitylogService.AddLog(new() { Description = description, ProductId = product.Id, ProductRequestId = request.Id });
 
         }
 
@@ -287,22 +281,23 @@ namespace RetailCore_Securities_Management.Service.Features.ProductRequestFeatur
             var options = new JsonSerializerOptions { PropertyNamingPolicy = JsonNamingPolicy.CamelCase };
             var model = JsonSerializer.Deserialize<NewProductModel>(request.MetaInfo, options);
 
-            product = ProductMapper.MapToProduct(model, new Product(), false, user);
+            product = ProductMapper.MapToProduct(model, product, false, user);
 
-            ProductMapper.RequestApprovalMapping(user, request);
-
-
+           
             var description = "";
             description = $"{product.ProductName} modification approved  by {user.FullName}";
             request.LastComment = description;
-            
+            request.RequestStatus = RequestStatus.Approved;
+
+            await _productRepository.UpdateAsync(product);
             await _productRequestRepository.UpdateAsync(request);
+          
 
             await _activitylogService.AddLog(new() { Description = description, ProductId = product.Id, ProductRequestId = request.Id });
 
         }
 
-        private string Approvemsg(RequestStatus status)
+        private static string Approvemsg(RequestStatus status)
         {
             if (status == RequestStatus.InIssue)
                 return "Rejected";
