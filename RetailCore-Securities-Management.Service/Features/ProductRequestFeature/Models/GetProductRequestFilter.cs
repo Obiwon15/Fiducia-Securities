@@ -16,8 +16,8 @@ namespace RetailCore_Securities_Management.Service.Features.ProductRequestFeatur
         public Guid[] Initiator_In { get; set; }
         //public string[] Approvers_In { get; set; }
         public string Search { get; set; }
-        //public DateTime? Start_Date { get; set; }
-        //public DateTime? End_Date { get; set; }
+        public DateTime? Start_Date { get; set; }
+        public DateTime? End_Date { get; set; }
         [Range(1, int.MaxValue)]
         public int Page { get; set; } = 1;
         [Range(1, int.MaxValue)]

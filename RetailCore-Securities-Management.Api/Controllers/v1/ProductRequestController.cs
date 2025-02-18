@@ -50,23 +50,14 @@ namespace RetailCore_Securities_Management.Api.Controllers.v1
             return Ok(result);
         }
 
-        //[HttpGet("download-csv")]
-        //public async Task<IActionResult> DownloadSecurityRequestsCsv()
-        //{
-        //    var securityRequests = await _prodRequestService.GetProductRequests(filter, user);
+        [HttpPost("{downloadcsv}")]
+        [ProducesResponseType(typeof(AppResponse<ProductRequest>), 200)]
+        public async Task<IActionResult> DownloadProductRequestsCsv([FromBody] GetProductRequestFilter filter, AppUser user)
+        {
+            var result = await _prodRequestService.DownloadProductRequestsCsv(filter, user);
 
-        //    using var memoryStream = new MemoryStream();
-        //    using var writer = new StreamWriter(memoryStream, Encoding.UTF8);
-        //    using var csv = new CsvWriter(writer, new CsvConfiguration(CultureInfo.InvariantCulture));
+            return Ok(result);
+        }
 
-        //    // Write CSV headers
-        //    csv.WriteRecords();
-
-        //    writer.Flush();
-        //    memoryStream.Position = 0;
-
-        //    var fileName = $"SecurityRequests_{DateTime.UtcNow:yyyyMMdd_HHmmss}.csv";
-        //    return File(memoryStream.ToArray(), "text/csv", fileName);
-        //}
     }
 }

@@ -27,7 +27,7 @@ namespace RetailCore_Securities_Management.Domain.Entities
         Create = 0,
         Modify = 1,
         Deactivation = 2,
-        Reactivation = 3       
+        Reactivation = 3
     }
 
     public enum RequestStatus
