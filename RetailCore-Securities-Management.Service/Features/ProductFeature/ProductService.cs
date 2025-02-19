@@ -365,11 +365,7 @@ namespace RetailCore_Securities_Management.Service.Features.ProductFeature
             return newname;
         }
 
-        private static string GenerateSecurityName(string instrumentName, DateTime maturityDate)
-        {
-            var newname = $"{instrumentName.ToUpperInvariant()}{maturityDate.Month.ToString("D2")}{maturityDate.Day.ToString("D2")}{maturityDate.Year}";
-            return newname;
-        }
+      
 
         public async Task<AppResponse<bool>> VerifyName(VerifyNameModel model)
         {

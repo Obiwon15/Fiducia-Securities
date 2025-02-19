@@ -85,6 +85,12 @@ namespace RetailCore_Securities_Management.Service.Features.ProductFeature
            
         }
 
+        public static string GenerateSecurityName(string instrumentName, DateTime maturityDate)
+        {
+            var newname = $"{instrumentName.ToUpperInvariant()}{maturityDate.Month.ToString("D2")}{maturityDate.Day.ToString("D2")}{maturityDate.Year}";
+            return newname;
+        }
+
         //private async Task<Product> ModelMapping(NewProductModel model, Product product, bool isNew, AppUser user)
         //{
         //    return await ProductMapper.MapToProduct(model, product, isNew, user);

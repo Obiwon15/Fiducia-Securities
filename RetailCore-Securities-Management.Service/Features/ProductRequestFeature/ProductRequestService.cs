@@ -8,6 +8,7 @@ using RetailCore_Securities_Management.Service.Features.ProductFeature.Models;
 using RetailCore_Securities_Management.Service.Features.ProductRequestFeature.Models;
 using System.ComponentModel.DataAnnotations;
 using System.Text.Json;
+using System.Text.RegularExpressions;
 
 namespace RetailCore_Securities_Management.Service.Features.ProductRequestFeature
 {
@@ -246,7 +247,7 @@ namespace RetailCore_Securities_Management.Service.Features.ProductRequestFeatur
             var model = JsonSerializer.Deserialize<NewProductModel>(request.MetaInfo, options);
 
 
-            var product = ProductMapper.MapToProduct(model, new Product(), false, user);
+            var product = ProductMapper.MapToProduct(model, new Product(), false, user, ProductMapper.GenerateSecurityName(model.InstrumentName,model.MaturityDate.Value),await GenerateSecurityCode(model.InstrumentName));
              
             product.State = ProductState.Active;
             var description = $"Product created and approved for {product.ProductName} by {user.FullName}";
@@ -305,6 +306,23 @@ namespace RetailCore_Securities_Management.Service.Features.ProductRequestFeatur
                 return "Approved";
 
             return "";
+        }
+
+        private async Task<string> GenerateSecurityCode(string instrumentName)
+        {
+            var total = await _productRepository.Count(c => c.Deleted == false);
+            var count = (total + 1).ToString("D3");
+
+            var name = Regex.Replace(instrumentName.Trim(), "[^a-zA-Z0-9]", String.Empty, RegexOptions.Compiled, TimeSpan.FromSeconds(5));
+
+            if (string.IsNullOrEmpty(name) || name.Length < 3)
+                throw new ArgumentException("name must be at least 3 characters long.");
+
+
+            string prefix = name.Substring(0, 3).ToUpper();
+
+            var newname = $"{prefix}{count}";
+            return newname;
         }
 
     }
