@@ -13,6 +13,8 @@ Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "RetailCore-Securities-Manag
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "RetailCore-Securities-Management.Tests", "RetailCore-Securities-Management.Tests\RetailCore-Securities-Management.Tests.csproj", "{21EBD09C-8E13-42AD-8EAD-34DF97D150D5}"
 EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Securities.Functions", "Securities.Functions\Securities.Functions.csproj", "{5031986C-EDC2-4905-9738-D076087ABDD0}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
@@ -39,6 +41,10 @@ Global
 		{21EBD09C-8E13-42AD-8EAD-34DF97D150D5}.Debug|Any CPU.Build.0 = Debug|Any CPU
 		{21EBD09C-8E13-42AD-8EAD-34DF97D150D5}.Release|Any CPU.ActiveCfg = Release|Any CPU
 		{21EBD09C-8E13-42AD-8EAD-34DF97D150D5}.Release|Any CPU.Build.0 = Release|Any CPU
+		{5031986C-EDC2-4905-9738-D076087ABDD0}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{5031986C-EDC2-4905-9738-D076087ABDD0}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{5031986C-EDC2-4905-9738-D076087ABDD0}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{5031986C-EDC2-4905-9738-D076087ABDD0}.Release|Any CPU.Build.0 = Release|Any CPU
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE
