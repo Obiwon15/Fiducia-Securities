@@ -1,6 +1,8 @@
-﻿using Newtonsoft.Json;
+﻿using Microsoft.AspNetCore.Http.HttpResults;
+using Newtonsoft.Json;
 using RetailCore_Securities_Management.Api.Exceptions;
 using RetailCore_Securities_Management.Domain.Models;
+using RetailCore_Securities_Management.Service.Exceptions;
 using System.ComponentModel.DataAnnotations;
 using System.Net;
 
@@ -32,16 +34,24 @@ namespace RetailCore_Securities_Management.Api.Middlewares
                 var responseModel = new AppResponse<object>(error.Message ?? "An error occurred");
                 switch (error)
                 {
+                    case ModelException e:
 
+                        responseModel.Succeeded = false;
+                        responseModel.Errors = e.Error;
+                        response.StatusCode = (int)HttpStatusCode.BadRequest;
+                        _logger.LogError(error, error.Message ?? error.InnerException?.Message ?? "Invalid Request", "Invalid Request");
+                        break;
                     //case InvalidOperationException e:
                     //    responseModel.Succeeded = false;
                     //    responseModel.Data = e.Data;                        
                     //    break;
 
-                    //case ArgumentNullException e:
-                    //    responseModel.Succeeded = false;
-                    //    responseModel.Data = e.Data;
-                    //    break;
+                    case ArgumentNullException e:
+                        responseModel.Succeeded = false;
+                        responseModel.Data = e.Data;
+                        
+                        break;
+                  
 
                     case ValidationException e:
 
