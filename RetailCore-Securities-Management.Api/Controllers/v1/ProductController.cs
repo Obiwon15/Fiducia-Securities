@@ -11,7 +11,7 @@ using RetailCore_Securities_Management.Service.Features.ProductRequestFeature.Mo
 
 namespace RetailCore_Securities_Management.Api.Controllers.v1
 {
-    [Authorize]
+   // [Authorize]
     [ApiVersion("1.0")]
     public class ProductController : BaseApiController
     {
@@ -29,8 +29,9 @@ namespace RetailCore_Securities_Management.Api.Controllers.v1
         [HttpPost("add")]
         public async Task<IActionResult> Add([FromBody] NewProductModel model)
         {
+          
             var result = await _service.AddProduct(model, CurrentUser);
-
+            
             return Ok(result);
         }
 
@@ -68,15 +69,15 @@ namespace RetailCore_Securities_Management.Api.Controllers.v1
             return Ok(result);
         }
 
-        [HttpGet("activitylog")]
-        public async Task<IActionResult> GetLogs(Guid productid)
+        [HttpGet("activitylog/{productId}")]
+        public async Task<IActionResult> GetLogs(Guid productId)
         {
-            var result = await _activitylogService.GetLogbyProductId(productid);
+            var result = await _activitylogService.GetLogbyProductId(productId);
             return Ok(result);
         }
 
-        [HttpGet("product-details")]
-        public async Task<IActionResult> GetDetails(Guid id)
+        [HttpGet("details/{id}")]
+        public async Task<IActionResult> GetDetails([FromRoute]Guid id)
         {
             var result = await _service.GetProductDetails(id);
        
@@ -84,27 +85,22 @@ namespace RetailCore_Securities_Management.Api.Controllers.v1
             return Ok(result);
         }
 
-        //[Permission(InvestmentPermissions.CREATE_INVESTMENT_PRODUCT)]
-        //[HttpPut("deactivate")]
-        //public async Task<IActionResult> Deactivate([FromBody] DeactivationRequestModel model)
-        //{
-        //    var result = await _service.Deactivation(model, CurrentUser);
+        [Permission(InvestmentPermissions.CREATE_INVESTMENT_PRODUCT)]
+        [HttpPut("deactivate")]
+        public async Task<IActionResult> Deactivate([FromBody] DeactivationRequestModel model)
+        {
+            var result = await _service.Deactivation(model, CurrentUser);
 
-            
+            return Ok(result);
+        }
 
-        //    return Ok(result);
-        //}
-
-        //[Permission(InvestmentPermissions.CREATE_INVESTMENT_PRODUCT)]
-        //[HttpPut("reactivate/{id}")]
-        //public async Task<IActionResult> Reactivate([FromBody] ReactivationModel model)
-        //{
-        //    var result = await _service.Activation(model.Id, model.RecentlyUpdatedMeta, CurrentUser);
-
-        //    // Audit log implementation
-        //    var status = result.status == true ? "SUCCESS" : "FAILURE";           
-
-        //    return Ok(result);
-        //}
+        [Permission(InvestmentPermissions.CREATE_INVESTMENT_PRODUCT)]
+        [HttpPut("reactivate/{id}")]
+        public async Task<IActionResult> Reactivate([FromBody] ReactivationModel model)
+        {
+            var result = await _service.Activation(model.Id, model.RecentlyUpdatedMeta, CurrentUser);
+             
+            return Ok(result);
+        }
     }
 }

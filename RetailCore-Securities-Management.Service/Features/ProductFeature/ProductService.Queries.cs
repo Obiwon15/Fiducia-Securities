@@ -123,13 +123,13 @@ namespace RetailCore_Securities_Management.Service.Features.ProductFeature
         }
 
 
-        public async Task<AppResponse<NewProductModel>> GetProductDetails(Guid id)
+        public async Task<AppResponse<ProductDetailsModel>> GetProductDetails(Guid id)
         {
             var record = await _repo.GetBy(c => c.Id == id || c.ProductRequestId == id);
             if (record is null)
                 throw new ValidationException("Record not found");
 
-            NewProductModel model = new()
+            ProductDetailsModel model = new()
             {
                 RequestId = record.ProductRequestId,
                 Issuer = record.Issuer,
@@ -148,7 +148,12 @@ namespace RetailCore_Securities_Management.Service.Features.ProductFeature
                 NextCouponDate = record.NextCouponDate,
                 WithouholdingTax = record.WithouholdingTax,
                 ProductType = record.ProductType,
-                IsDraft = record.State == ProductState.Pending
+                IsDraft = record.State == ProductState.Pending,
+                CountBasis = record.CountBasis,
+                
+                SecurityCode = record.SecurityCode,
+                SecurityName= record.SecurityName,
+                
             };
 
             if(record.ProductType == ProductType.InterestBearing)
@@ -175,7 +180,7 @@ namespace RetailCore_Securities_Management.Service.Features.ProductFeature
             //    productType = model.ProductType == null ? "" : model.ProductType.ToString(),
             //}, options);
 
-            return new AppResponse<NewProductModel>(model, "product details", null);
+            return new AppResponse<ProductDetailsModel>(model, "product details", null);
 
         }
 
