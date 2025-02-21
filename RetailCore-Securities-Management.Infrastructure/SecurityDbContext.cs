@@ -1,5 +1,6 @@
 ﻿using Microsoft.EntityFrameworkCore;
 using RetailCore_Securities_Management.Domain.Entities;
+using RetailCore_Securities_Management.Domain.Entities.GLMapping;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -20,6 +21,10 @@ namespace RetailCore_Securities_Management.Infrastructure
         public DbSet<Product> Products { get; set; }
         public DbSet<ProductRequest> ProductRequests { get; set; }
         public DbSet<ProductActivityLog> ProductActivityLogs { get; set; }
+
+        public DbSet<PortfolioCategory> PortfolioCategories { get; set; }
+        public DbSet<PortfolioCategoryRequest> PortfolioCategoryRequests { get; set; }
+        public DbSet<PortfolioActivitylog> PortfolioCategoryActivityLogs { get; set; }
 
 
         public override Task<int> SaveChangesAsync(CancellationToken cancellationToken = new CancellationToken())
