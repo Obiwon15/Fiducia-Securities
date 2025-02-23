@@ -129,5 +129,6 @@ namespace RetailCore_Securities_Management.Service.Features.GLMappingFeature.Por
             return new AppResponse<PortfolioCategoryDetailsModel>(model, "portfolio details", null);
 
         }
+  
     }
 }
