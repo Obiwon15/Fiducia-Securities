@@ -13,9 +13,9 @@ namespace RetailCore_Securities_Management.Api.Controllers.v1
     public class PortfolioCategoryRequestController : BaseApiController
     {
         private IPortfolioCategoryRequestService _service;
-        public PortfolioCategoryRequestController()
+        public PortfolioCategoryRequestController(IPortfolioCategoryRequestService service)
         {
-            
+            _service = service;
         }
 
         [HttpGet("stats")]
