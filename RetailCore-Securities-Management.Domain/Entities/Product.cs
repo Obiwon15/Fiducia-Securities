@@ -1,4 +1,5 @@
-﻿using System.ComponentModel;
+﻿using RetailCore_Securities_Management.Domain.Common;
+using System.ComponentModel;
 
 namespace RetailCore_Securities_Management.Domain.Entities
 {
@@ -32,11 +33,20 @@ namespace RetailCore_Securities_Management.Domain.Entities
 
         public bool RecentlyUpdated { get; set; }
         public string RecentlyUpdatedMeta { get; set; }
+
+        public  CountBasis CountBasis { get; set; }
+
+        public string SecurityName { get; set; }
+        public string SecurityCode { get; set; }
     }
 
     public enum CouponFrequency
     {
-        Daily,
+        Daily = 0,
+        Weekly=1,
+        Monthly=2,
+        Quaterly=3,
+        ByAnnually=4
     }
 
     public enum CountBasis
@@ -64,10 +74,23 @@ namespace RetailCore_Securities_Management.Domain.Entities
         NonInterestBearing = 1
     }
 
-    public enum ProductState
+ 
+
+    public enum DiscountInstrubmentType
     {
-        Pending = 0,
-        Inactive = 1,
-        Active = 2
+        NGOMOB=0,
+        NIGTB=1,
+        NIGPN=2,
+        CP=3,
+        NGSPEG
+    }
+
+    public enum InterestBearingInstrumentType
+    {
+        FGN_BOND=0,
+        FGN_EURO_BOND=1,
+        EURO_BOND=2,
+        STATE_BOND=3,
+        PROMISSORY_BOND
     }
 }

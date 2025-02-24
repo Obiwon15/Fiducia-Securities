@@ -17,5 +17,8 @@ namespace RetailCore_Securities_Management.Service.Features.ProductRequestFeatur
         Task<PagedResponse<IReadOnlyList<ProductRequest>>> GetProductRequests(GetProductRequestFilter filter, AppUser user);
         Task<AppResponse<ProductRequest>> GetDetails(Guid id);
         Task<FileContentResult> DownloadProductRequestsCsv(GetProductRequestFilter filter, AppUser user);
+        Task<AppResponse<bool>> Delete(Guid requestId, AppUser user);
+        Task<AppResponse<bool>> ApproveRequest(Guid requestId, AppUser user);
+        Task<AppResponse<bool>> RejectRequest(Guid requestId, AppUser user, RejectRequestModel model);
     }
 }

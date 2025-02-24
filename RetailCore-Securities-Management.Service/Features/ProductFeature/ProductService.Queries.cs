@@ -1,14 +1,9 @@
-﻿using RetailCore_Securities_Management.Domain.Entities;
+﻿using RetailCore_Securities_Management.Domain.Common;
+using RetailCore_Securities_Management.Domain.Entities;
 using RetailCore_Securities_Management.Domain.Models;
 using RetailCore_Securities_Management.Service.Features.ProductFeature.Models;
 using RetailCore_Securities_Management.Service.Util;
-using System;
-using System.Collections.Generic;
 using System.ComponentModel.DataAnnotations;
-using System.Linq;
-using System.Text;
-using System.Text.Json;
-using System.Threading.Tasks;
 
 namespace RetailCore_Securities_Management.Service.Features.ProductFeature
 {
@@ -22,13 +17,13 @@ namespace RetailCore_Securities_Management.Service.Features.ProductFeature
 
             records = records.Where(c => c.State == ProductState.Active || c.State == ProductState.Inactive);
 
-            
+
             if (!string.IsNullOrEmpty(filter.Search))
             {
                 if (filter.FilterParam is null)
                 {
                     records = records.Where(
-                                c => c.ProductName.ToLower().Contains(filter.Search.ToLower())                                
+                                c => c.ProductName.ToLower().Contains(filter.Search.ToLower())
                                 // || c.ProductCode.ToLower().Contains(filter.Search.ToLower())
                                 ).AsQueryable();
                 }
@@ -43,25 +38,25 @@ namespace RetailCore_Securities_Management.Service.Features.ProductFeature
                                ).AsQueryable();
                             break;
 
-                        //case ProductFilterParam.Code:
-                        //    records = records.Where(
-                        //    //  c => c.ProductCode.ToLower().Contains(filter.Search.ToLower())
-                        //      ).AsQueryable();
-                        //    break;
+                            //case ProductFilterParam.Code:
+                            //    records = records.Where(
+                            //    //  c => c.ProductCode.ToLower().Contains(filter.Search.ToLower())
+                            //      ).AsQueryable();
+                            //    break;
 
-                        //case ProductFilterParam.ProductType:
-                        //    var productType = SearchProductTypeEnum(filter.Search.ToLower());
+                            //case ProductFilterParam.ProductType:
+                            //    var productType = SearchProductTypeEnum(filter.Search.ToLower());
 
                             //records = records.Where(
                             //  c => c.ProductType == productType
                             //  ).AsQueryable();
-                          //  break;
+                            //  break;
 
-                        //case ProductFilterParam.CustomerCategory:
-                        //    var category = SearchCustomerCategoryTypeEnum(filter.Search.ToLower());
-                        //    records = records.Where(
-                        //          c => c.CustomerCategory == category
-                        //          ).AsQueryable();
+                            //case ProductFilterParam.CustomerCategory:
+                            //    var category = SearchCustomerCategoryTypeEnum(filter.Search.ToLower());
+                            //    records = records.Where(
+                            //          c => c.CustomerCategory == category
+                            //          ).AsQueryable();
                             break;
                     }
 
@@ -87,13 +82,13 @@ namespace RetailCore_Securities_Management.Service.Features.ProductFeature
             if (filter.End_Date is not null)
                 records = records.Where(c => c.Updated_At <= filter.End_Date.Value.EndofDay());
 
-           
+
             var count = records.Count();
 
             var pagedResult = records.Paginate(filter.Page, filter.Page_Size);
 
 
-           
+
 
             return new PagedResponse<IReadOnlyList<Product>>("Success", pagedResult.ToList(), count, filter.Page, filter.Page_Size);
         }
@@ -123,13 +118,13 @@ namespace RetailCore_Securities_Management.Service.Features.ProductFeature
         }
 
 
-        public async Task<AppResponse<NewProductModel>> GetProductDetails(Guid id)
+        public async Task<AppResponse<ProductDetailsModel>> GetProductDetails(Guid id)
         {
             var record = await _repo.GetBy(c => c.Id == id || c.ProductRequestId == id);
             if (record is null)
                 throw new ValidationException("Record not found");
 
-            NewProductModel model = new()
+            ProductDetailsModel model = new()
             {
                 RequestId = record.ProductRequestId,
                 Issuer = record.Issuer,
@@ -148,10 +143,15 @@ namespace RetailCore_Securities_Management.Service.Features.ProductFeature
                 NextCouponDate = record.NextCouponDate,
                 WithouholdingTax = record.WithouholdingTax,
                 ProductType = record.ProductType,
-                IsDraft = record.State == ProductState.Pending
+                IsDraft = record.State == ProductState.Pending,
+                CountBasis = record.CountBasis,
+
+                SecurityCode = record.SecurityCode,
+                SecurityName = record.SecurityName,
+
             };
 
-            if(record.ProductType == ProductType.InterestBearing)
+            if (record.ProductType == ProductType.InterestBearing)
             {
                 model.CouponRate = record.CouponRate;
                 model.CouponFrequency = record.CouponFrequency;
@@ -175,7 +175,7 @@ namespace RetailCore_Securities_Management.Service.Features.ProductFeature
             //    productType = model.ProductType == null ? "" : model.ProductType.ToString(),
             //}, options);
 
-            return new AppResponse<NewProductModel>(model, "product details", null);
+            return new AppResponse<ProductDetailsModel>(model, "product details", null);
 
         }
 
