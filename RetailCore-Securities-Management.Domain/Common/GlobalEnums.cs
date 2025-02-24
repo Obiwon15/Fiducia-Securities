@@ -12,12 +12,20 @@ namespace RetailCore_Securities_Management.Domain.Common
         Inactive = 1,
         Active = 2
     }
+
+    public enum RequestStatus
+    {
+        Draft = 0,
+        InReview = 1,
+        Approved = 2,
+        InIssue = 3
+    }
+
     public enum Portfolio_Type_Category
     {
         FVPL=0,
         FVOCI=1,
         Amortized_Cost=2,
-
     }
 
     public enum Portfolio_Type_Sub_Category

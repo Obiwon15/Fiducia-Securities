@@ -1,6 +1,7 @@
 ﻿using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using RetailCore_Securities_Management.Service.Features.ActivityLogFeatures;
+using RetailCore_Securities_Management.Service.Features.GLMappingFeature.PortfolioCategoryRequestServices;
 using RetailCore_Securities_Management.Service.Features.GLMappingFeature.PortfolioCategoryServices;
 using RetailCore_Securities_Management.Service.Features.NotificationFeature;
 using RetailCore_Securities_Management.Service.Features.PermissionFeature;
@@ -34,6 +35,7 @@ namespace RetailCore_Securities_Management.Service
 
             services.AddTransient<IPortfolioActivityLogService, PortfolioActivityLogService>();
             services.AddTransient<IPortfolioCategoryService, PortfolioCategoryService>();
+            services.AddTransient<IPortfolioCategoryRequestService, PortfolioCategoryRequestService>();
 
         }
     }

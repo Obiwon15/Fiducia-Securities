@@ -255,7 +255,7 @@ namespace RetailCore_Securities_Management.Infrastructure.Migrations
                     b.Property<string>("Reason")
                         .HasColumnType("text");
 
-                    b.Property<bool>("RecentUpdated")
+                    b.Property<bool>("RecentlyUpdated")
                         .HasColumnType("boolean");
 
                     b.Property<string>("RecentlyUpdatedMeta")
