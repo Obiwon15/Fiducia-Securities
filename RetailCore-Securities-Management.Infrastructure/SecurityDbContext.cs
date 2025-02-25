@@ -50,6 +50,10 @@ namespace RetailCore_Securities_Management.Infrastructure
             modelBuilder.Entity<ProductRequest>().HasQueryFilter(s => !s.Deleted);
             modelBuilder.Entity<ProductActivityLog>().HasQueryFilter(s => !s.Deleted);
 
+            modelBuilder.Entity<PortfolioCategory>().HasQueryFilter(s => !s.Deleted);
+            modelBuilder.Entity<PortfolioCategoryRequest>().HasQueryFilter(s => !s.Deleted);
+            modelBuilder.Entity<PortfolioActivitylog>().HasQueryFilter(s => !s.Deleted);
+
             base.OnModelCreating(modelBuilder);
         }
     }
