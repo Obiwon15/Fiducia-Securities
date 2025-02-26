@@ -1,0 +1,48 @@
+﻿using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Text;
+using System.Threading.Tasks;
+
+namespace RetailCore_Securities_Management.Domain.Common
+{
+    public enum ProductState
+    {
+        Pending = 0,
+        Inactive = 1,
+        Active = 2
+    }
+
+    public enum RequestStatus
+    {
+        Draft = 0,
+        InReview = 1,
+        Approved = 2,
+        InIssue = 3
+    }
+
+    public enum Portfolio_Type_Category
+    {
+        FVPL=0,
+        FVOCI=1,
+        Amortized_Cost=2,
+    }
+
+    public enum Portfolio_Type_Sub_Category
+    {
+        NIGTB=0,
+        FGN_Bonds=1,
+        Euro_Bonds=2,
+        FGN_Euro_Bonds=3,
+
+        Corporate_Euro_Bond=4,
+        Corporate_Bond=5,
+        State_Bond=6,
+        Other_Bond=7,
+        Prommisory_Bond=8,
+        NGOMOB=9,
+        NIGPN=10,
+        CP=11,
+        NGSPEB=12
+    }
+}

@@ -1,3 +1,4 @@
+using RetailCore_Securities_Management.Domain.Common;
 using RetailCore_Securities_Management.Domain.Entities;
 using RetailCore_Securities_Management.Domain.Models;
 using RetailCore_Securities_Management.Service.Features.ProductFeature.Models;
@@ -81,7 +82,6 @@ namespace RetailCore_Securities_Management.Service.Features.ProductFeature
             request.ProductType = model.ProductType;
             request.Request = $"{actiontype} of {model.ProductName}";
             request.Department = user.Department;
-
            
         }
 

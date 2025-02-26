@@ -15,8 +15,8 @@ namespace RetailCore_Securities_Management.Infrastructure
     {
         public static void AddPersistenceInfrastructure(this IServiceCollection services, IConfiguration configuration)
         {
-            //var connectionstring = Environment.GetEnvironmentVariable("Dbconstring");
-            var connectionstring = configuration.GetSection("ConnectionStrings:DefaultConnection").Value;
+            var connectionstring = Environment.GetEnvironmentVariable("Dbconstring");
+           // var connectionstring = configuration.GetSection("ConnectionStrings:DefaultConnection").Value;
 
             if (string.IsNullOrEmpty(connectionstring))
             {
