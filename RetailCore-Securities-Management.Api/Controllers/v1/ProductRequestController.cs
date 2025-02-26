@@ -21,7 +21,7 @@ namespace RetailCore_Securities_Management.Api.Controllers.v1
 
         
         [HttpGet("stats")]
-        [ProducesResponseType(typeof(PagedResponse<ProductRequest>), 200)]
+        [ProducesResponseType(typeof(AppResponse<object>), 200)]
         public async Task<IActionResult> Stats(string filterBy, AppUser user)
         {
             var result = await _prodRequestService.GetProductRequestStats(filterBy, user);

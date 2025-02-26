@@ -1,4 +1,5 @@
-﻿using System;
+﻿using RetailCore_Securities_Management.Domain.Common;
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text;
@@ -30,13 +31,7 @@ namespace RetailCore_Securities_Management.Domain.Entities
         Reactivation = 3       
     }
 
-    public enum RequestStatus
-    {
-        Draft = 0,
-        InReview = 1,
-        Approved = 2,
-        InIssue = 3
-    }
+   
 
    
 }

@@ -1,5 +1,6 @@
 ﻿using Microsoft.EntityFrameworkCore;
 using RetailCore_Securities_Management.Domain.Entities;
+using RetailCore_Securities_Management.Domain.Entities.GLMapping;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -20,6 +21,10 @@ namespace RetailCore_Securities_Management.Infrastructure
         public DbSet<Product> Products { get; set; }
         public DbSet<ProductRequest> ProductRequests { get; set; }
         public DbSet<ProductActivityLog> ProductActivityLogs { get; set; }
+
+        public DbSet<PortfolioCategory> PortfolioCategories { get; set; }
+        public DbSet<PortfolioCategoryRequest> PortfolioCategoryRequests { get; set; }
+        public DbSet<PortfolioActivitylog> PortfolioCategoryActivityLogs { get; set; }
 
 
         public override Task<int> SaveChangesAsync(CancellationToken cancellationToken = new CancellationToken())
@@ -44,6 +49,10 @@ namespace RetailCore_Securities_Management.Infrastructure
             modelBuilder.Entity<Product>().HasQueryFilter(s => !s.Deleted);
             modelBuilder.Entity<ProductRequest>().HasQueryFilter(s => !s.Deleted);
             modelBuilder.Entity<ProductActivityLog>().HasQueryFilter(s => !s.Deleted);
+
+            modelBuilder.Entity<PortfolioCategory>().HasQueryFilter(s => !s.Deleted);
+            modelBuilder.Entity<PortfolioCategoryRequest>().HasQueryFilter(s => !s.Deleted);
+            modelBuilder.Entity<PortfolioActivitylog>().HasQueryFilter(s => !s.Deleted);
 
             base.OnModelCreating(modelBuilder);
         }

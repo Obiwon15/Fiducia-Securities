@@ -1,4 +1,5 @@
-﻿using RetailCore_Securities_Management.Domain.Entities;
+﻿using RetailCore_Securities_Management.Domain.Common;
+using RetailCore_Securities_Management.Domain.Entities;
 using System;
 using System.Collections.Generic;
 using System.Linq;

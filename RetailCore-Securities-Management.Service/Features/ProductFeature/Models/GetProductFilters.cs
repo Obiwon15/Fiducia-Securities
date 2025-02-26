@@ -1,4 +1,5 @@
-﻿using RetailCore_Securities_Management.Domain.Entities;
+﻿using RetailCore_Securities_Management.Domain.Common;
+using RetailCore_Securities_Management.Domain.Entities;
 using System;
 using System.Collections.Generic;
 using System.ComponentModel.DataAnnotations;
@@ -20,8 +21,7 @@ namespace RetailCore_Securities_Management.Service.Features.ProductFeature.Model
         public int Page { get; set; } = 1;
         [Range(1, int.MaxValue)]
         public int Page_Size { get; set; } = 20;
-     
-       // public bool? Hide { get; set; }
+         
         public ProductFilterParam? FilterParam { get; set; }
        
     }

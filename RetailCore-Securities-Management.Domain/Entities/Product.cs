@@ -1,4 +1,5 @@
-﻿using System.ComponentModel;
+﻿using RetailCore_Securities_Management.Domain.Common;
+using System.ComponentModel;
 
 namespace RetailCore_Securities_Management.Domain.Entities
 {
@@ -73,12 +74,7 @@ namespace RetailCore_Securities_Management.Domain.Entities
         NonInterestBearing = 1
     }
 
-    public enum ProductState
-    {
-        Pending = 0,
-        Inactive = 1,
-        Active = 2
-    }
+ 
 
     public enum DiscountInstrubmentType
     {
