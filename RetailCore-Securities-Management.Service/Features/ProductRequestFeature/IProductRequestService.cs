@@ -1,4 +1,5 @@
-﻿using RetailCore_Securities_Management.Domain.Entities;
+﻿using Microsoft.AspNetCore.Mvc;
+using RetailCore_Securities_Management.Domain.Entities;
 using RetailCore_Securities_Management.Domain.Models;
 using RetailCore_Securities_Management.Service.Features.ProductFeature.Models;
 using RetailCore_Securities_Management.Service.Features.ProductRequestFeature.Models;
@@ -15,6 +16,7 @@ namespace RetailCore_Securities_Management.Service.Features.ProductRequestFeatur
         Task<AppResponse<object>> GetProductRequestStats(string filterBy, AppUser user);
         Task<PagedResponse<IReadOnlyList<ProductRequest>>> GetProductRequests(GetProductRequestFilter filter, AppUser user);
         Task<AppResponse<ProductRequest>> GetDetails(Guid id);
+        Task<FileContentResult> DownloadProductRequestsCsv(GetProductRequestFilter filter, AppUser user);
         Task<AppResponse<bool>> Delete(Guid requestId, AppUser user);
         Task<AppResponse<bool>> ApproveRequest(Guid requestId, AppUser user);
         Task<AppResponse<bool>> RejectRequest(Guid requestId, AppUser user, RejectRequestModel model);

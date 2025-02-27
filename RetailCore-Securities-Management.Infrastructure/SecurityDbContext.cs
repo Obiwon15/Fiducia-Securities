@@ -25,6 +25,8 @@ namespace RetailCore_Securities_Management.Infrastructure
         public DbSet<PortfolioCategory> PortfolioCategories { get; set; }
         public DbSet<PortfolioCategoryRequest> PortfolioCategoryRequests { get; set; }
         public DbSet<PortfolioActivitylog> PortfolioCategoryActivityLogs { get; set; }
+        public DbSet<CustomerPortfolio> CustomerPortfolios { get; set; }
+        public DbSet<CustomerPortfolioRequest> CustomerPortfolioRequests { get; set; }
 
 
         public override Task<int> SaveChangesAsync(CancellationToken cancellationToken = new CancellationToken())
