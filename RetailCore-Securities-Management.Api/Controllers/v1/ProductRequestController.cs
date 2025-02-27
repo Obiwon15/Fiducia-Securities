@@ -83,8 +83,8 @@ namespace RetailCore_Securities_Management.Api.Controllers.v1
             return Ok(result);
         }
 
-        [HttpPost("{downloadcsv}")]
-        [ProducesResponseType(typeof(AppResponse<ProductRequest>), 200)]
+        [Permission($"{InvestmentPermissions.CREATE_INVESTMENT_PRODUCT},{InvestmentPermissions.AUTHORIZE_INVESTMENT_PRODUCT_REQUESTS}")]
+        [HttpPost("download/{downloadcsv}")]
         public async Task<IActionResult> DownloadProductRequestsCsv([FromBody] GetProductRequestFilter filter, AppUser user)
         {
             var result = await _prodRequestService.DownloadProductRequestsCsv(filter, user);
