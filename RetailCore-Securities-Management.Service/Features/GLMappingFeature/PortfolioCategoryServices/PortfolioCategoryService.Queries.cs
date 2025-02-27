@@ -65,12 +65,13 @@ namespace RetailCore_Securities_Management.Service.Features.GLMappingFeature.Por
         }
 
 
-        public async Task<AppResponse<object>> GetStats(string filterBy, AppUser user)
+        public async Task<AppResponse<object>> GetStats(string filterBy, Portfolio_Type_Category? category, AppUser user)
         {
             var records = await _repo.GetAllQueryable(null, null, null);
             records = records.OrderByDescending(c => c.Updated_At).AsQueryable();
 
-
+            if(category is not null)
+                records = records.Where(c => c.Category == category);
 
             records = records.Where(c => c.State == ProductState.Active | c.State == ProductState.Inactive);
 
