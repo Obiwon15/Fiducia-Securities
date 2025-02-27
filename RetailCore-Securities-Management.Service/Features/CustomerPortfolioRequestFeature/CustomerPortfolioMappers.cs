@@ -1,0 +1,73 @@
+﻿using RetailCore_Securities_Management.Domain.Common;
+using RetailCore_Securities_Management.Domain.Entities.GLMapping;
+using RetailCore_Securities_Management.Domain.Entities;
+using RetailCore_Securities_Management.Domain.Models;
+using RetailCore_Securities_Management.Service.Features.GLMappingFeature.PortfolioCategoryServices.Models;
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Text;
+using System.Text.Json;
+using System.Threading.Tasks;
+using RetailCore_Securities_Management.Service.Features.CustomerPortfolioFeature.Model;
+
+namespace RetailCore_Securities_Management.Service.Features.CustomerPortfolioRequestFeature
+{
+    public static class CustomerPortfolioMappers
+    {
+        public static CustomerPortfolio MaptoCustomerPortfolio(this CustomerPortfolio customer, CustomerPortfolioModel model)
+        {
+            if (customer == null)
+            {
+                throw new ArgumentNullException("customer portfolio cannot be null");
+            }
+
+            customer.AccountName = model.AccountName;
+            customer.AccountNumber = model.AccountNumber;
+            customer.PhoneNumber = model.PhoneNumber;
+            customer.KYCStatus = model.KYCStatus;
+            customer.Status = model.Status;
+            customer.CurrentBalance = model.CurrentBalance;
+            customer.CustomerBVN = model.CustomerBVN;
+            customer.CustomerId = model.CustomerId;
+            customer.CustomerType = model.CustomerType;
+            customer.FirstName = model.FirstName;
+            customer.LastName = model.LastName;
+            customer.OtherName = model.OtherName;
+            customer.Signature = model.Signature;
+            
+
+            return customer;
+        }
+
+        public static void RequestMapping(CustomerPortfolioModel model, RequestType requestType, string actiontype, AppUser user, JsonSerializerOptions options, CustomerPortfolioRequest request)
+        {
+            request.InitiatorId = Guid.Parse(user.UserId);
+            request.InitiatorName = user.FullName;
+            request.Created_By = user.FullName;
+            request.Created_By_Id = user.UserId;
+            request.Created_By_Branch = user.Branch;
+            request.Created_By_BranchName = user.BranchName;
+            request.RequestType = requestType;
+            request.MetaInfo = JsonSerializer.Serialize<CustomerPortfolioModel>(model, options);
+            request.RequestStatus = RequestStatus.Draft;
+            request.Request = $"{actiontype} of {model.FirstName}{model.LastName}  portfolio";
+            request.Department = user.Department;
+
+        }
+
+        public static void RequestApprovalMapping(AppUser user, CustomerPortfolioRequest request)
+        {
+            request.RequestStatus = RequestStatus.Approved;
+            request.Approved_By = user.FullName;
+            request.Approved_By_Id = user.UserId;
+            request.Approved_By_BranchName = user.BranchName;
+            request.Created_By_Branch = user.Branch;
+            request.ApprovedOn = DateTime.UtcNow;
+
+
+            //TODO: Change comment based on request type or pass it as parameter
+            request.LastComment = "Creation of customer portfolio Approved";
+        }
+    }
+}
