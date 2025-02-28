@@ -78,14 +78,10 @@ namespace RetailCore_Securities_Management.Service.Features.GLMappingFeature.Por
             records = GenericFilters<PortfolioCategory>
                    .ApplyOwnerFilter(filterBy, user, records);
 
-            var active = records.Where(c => c.State == ProductState.Active);
-            var inactive = records.Where(c => c.State == ProductState.Inactive);
-
+       
             var anaytics = new Dictionary<string, int>();
-            anaytics.Add("All", active.Count() + inactive.Count());
-            anaytics.Add("A", active.Count());
-            anaytics.Add("I", inactive.Count());
-
+            anaytics.Add("All", records.Count());
+      
             return new AppResponse<object>(anaytics, "Stats");
         }
 
