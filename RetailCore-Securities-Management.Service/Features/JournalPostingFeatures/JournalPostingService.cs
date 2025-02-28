@@ -26,6 +26,9 @@ namespace RetailCore_Securities_Management.Service.Features.JournalPostingFeatur
 
             var url = $"{baseUrl}/postjournal/investment";
 
+            
+           
+
 #if DEBUG
 
             return new JournalPostResponse() { hasError = false, IsSuccess = true };

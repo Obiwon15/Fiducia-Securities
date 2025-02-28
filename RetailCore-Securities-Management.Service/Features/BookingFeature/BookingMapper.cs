@@ -1,0 +1,67 @@
+using RetailCore_Securities_Management.Domain.Common;
+using RetailCore_Securities_Management.Domain.Entities;
+using RetailCore_Securities_Management.Domain.Entities.Booking;
+using RetailCore_Securities_Management.Domain.Models;
+using RetailCore_Securities_Management.Service.Features.BookingFeature.Models;
+using System;
+using System.Text.Json;
+
+namespace RetailCore_Securities_Management.Service.Features.BookingFeature
+{
+    public static class BookingMapper
+    {
+        public static SecurityBooking MapToBooking(this SecurityBooking booking, NewBookingModel model)
+        {
+            if (booking == null)
+            {
+                throw new ArgumentNullException("booking cannot be null");
+            }
+
+            booking.ProductId = model.ProductId ?? Guid.Empty;
+            booking.BookingType = model.BookingType ?? BookingType.CouterParty;
+            booking.Portfolio_Type_Category = model.Portfolio_Type_Category ?? Portfolio_Type_Category.FVPL;
+            booking.Portfolio_Type_Sub_Category = model.Portfolio_Type_Sub_Category ?? Portfolio_Type_Sub_Category.NIGTB;
+            booking.TradeDate = model.TradeDate ?? DateOnly.FromDateTime(DateTime.Now);
+            booking.ValueDate = model.ValueDate;
+            booking.Depository = model.Depository;
+            booking.FaceValue = model.FaceValue;
+            booking.Price = model.Price ?? 0;
+            booking.Narration = model.Narration;
+            booking.Consideration = model.Consideration;
+            booking.CustomerPortfolioId = model.CustomerPortfolioId;
+            booking.SubAccountId = model.SubAccountId;
+            booking.CounterPartyId = model.CounterPartyId;
+            booking.CounterPartyName = model.CounterPartyName;
+
+            return booking;
+        }
+
+        public static void RequestMapping(NewBookingModel model, RequestType requestType, string actiontype, AppUser user, JsonSerializerOptions options, SecurityBookingRequest request)
+        {
+            request.InitiatorId = Guid.Parse(user.UserId);
+            request.InitiatorName = user.FullName;
+            request.Created_By = user.FullName;
+            request.Created_By_Id = user.UserId;
+            request.Created_By_Branch = user.Branch;
+            request.Created_By_BranchName = user.BranchName;
+            request.RequestType = requestType;
+            request.MetaInfo = JsonSerializer.Serialize<NewBookingModel>(model, options);
+            request.RequestStatus = RequestStatus.Draft;
+            request.Request = $"{actiontype} of {model.BookingType.ToString()}";
+            request.Department = user.Department;
+        }
+
+        public static void RequestApprovalMapping(AppUser user, SecurityBookingRequest request)
+        {
+            request.RequestStatus = RequestStatus.Approved;
+            request.Approved_By = user.FullName;
+            request.Approved_By_Id = user.UserId;
+            request.Approved_By_BranchName = user.BranchName;
+            request.Created_By_Branch = user.Branch;
+            request.ApprovedOn = DateTime.UtcNow;
+
+            //TODO: Change comment based on request type or pass it as parameter
+            request.LastComment = "Creation of booking Approved";
+        }
+    }
+}

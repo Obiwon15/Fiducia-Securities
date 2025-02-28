@@ -1,5 +1,6 @@
 ﻿using Microsoft.EntityFrameworkCore;
 using RetailCore_Securities_Management.Domain.Entities;
+using RetailCore_Securities_Management.Domain.Entities.Booking;
 using RetailCore_Securities_Management.Domain.Entities.GLMapping;
 using System;
 using System.Collections.Generic;
@@ -27,6 +28,10 @@ namespace RetailCore_Securities_Management.Infrastructure
         public DbSet<PortfolioActivitylog> PortfolioCategoryActivityLogs { get; set; }
         public DbSet<CustomerPortfolio> CustomerPortfolios { get; set; }
         public DbSet<CustomerPortfolioRequest> CustomerPortfolioRequests { get; set; }
+
+        public DbSet<SecurityBooking> SecurityBookings { get; set; }
+        public DbSet<SecurityBookingRequest> SecurityBookingRequests { get; set; }
+        public DbSet<SecurityActivityLog> SecurityBookingActivityLogs { get; set; }
 
 
         public override Task<int> SaveChangesAsync(CancellationToken cancellationToken = new CancellationToken())

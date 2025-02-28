@@ -25,11 +25,13 @@ namespace RetailCore_Securities_Management.Domain.Entities.Booking
 #region for customers
         public Guid? CustomerPortfolioId { get; set; }
         public Guid? SubAccountId { get; set; }
-#endregion
-        //for coutner party
+        #endregion
+
+
+#region for coutner party
         public string CounterPartyId { get; set; }
         public string CounterPartyName { get; set; }
-
+        #endregion
 
         public decimal Position { get; set; }
 
@@ -37,6 +39,15 @@ namespace RetailCore_Securities_Management.Domain.Entities.Booking
         public decimal DirtyPrice { get; set; }
         public decimal AccruedInterest { get; set; }
         public decimal Yield { get; set; }
+
+
+        public BookingTransactionType BookingTransactionType { get; set; }
+
+        public bool RecentlyUpdated { get; set; }
+        public string RecentlyUpdatedMeta { get; set; }
+        public ProductType ProductType { get; set; }
+        public Guid? SecurityBookingRequestId { get; set; }
+
     }
 
     public enum BookingType
