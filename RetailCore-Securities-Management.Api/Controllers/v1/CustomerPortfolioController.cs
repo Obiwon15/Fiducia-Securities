@@ -1,0 +1,87 @@
+﻿using Microsoft.AspNetCore.Mvc;
+using RetailCore_Securities_Management.Api.Attributes;
+using RetailCore_Securities_Management.Domain.Models;
+using RetailCore_Securities_Management.Service.Features.ActivityLogFeatures;
+using RetailCore_Securities_Management.Service.Features.GLMappingFeature.PortfolioCategoryServices.Models;
+using RetailCore_Securities_Management.Service.Features.GLMappingFeature.PortfolioCategoryServices;
+using Microsoft.AspNetCore.Authorization;
+using RetailCore_Securities_Management.Service.Features.CustomerPortfolioFeature;
+using RetailCore_Securities_Management.Service.Features.CustomerPortfolioFeature.Model;
+using RetailCore_Securities_Management.Domain.Entities;
+
+namespace RetailCore_Securities_Management.Api.Controllers.v1
+{
+    [Authorize]
+    [ApiVersion("1.0")]
+    public class CustomerPortfolioController : BaseApiController
+    {
+        private readonly ICustomerPortfolioService _service;
+        //private readonly IPortfolioActivityLogService _activitylogService;
+        public CustomerPortfolioController(ICustomerPortfolioService service)
+        {
+            _service = service;
+            //_activitylogService = activitylogService;
+        }
+
+
+        [Permission(InvestmentPermissions.CREATE_INVESTMENT_PRODUCT)]
+        [HttpPost("add")]
+        public async Task<IActionResult> Add([FromBody] CustomerPortfolioModel model)
+        {
+
+            var result = await _service.AddCustomerPortfolio(model, CurrentUser);
+
+            return Ok(result);
+        }
+
+        [Permission(InvestmentPermissions.CREATE_INVESTMENT_PRODUCT)]
+        [HttpPut("edit/{id}")]
+        public async Task<IActionResult> Edit([FromBody] CustomerPortfolioModel model, Guid id)
+        {
+            var result = await _service.EditCustomerPortfolio(id, model, CurrentUser);
+
+            return Ok(result);
+        }
+
+        [HttpPost("verify")]
+        public async Task<IActionResult> Verify([FromBody] VerifyCustomerPortfolioModel model)
+        {
+            var result = await _service.VerifyCustomerName(model);
+            return Ok(result);
+        }
+
+        [Permission($"{InvestmentPermissions.CREATE_INVESTMENT_PRODUCT},{InvestmentPermissions.VIEW_ALL_INVESTMENT_PRODUCT_RECORDS},{InvestmentPermissions.AUTHORIZE_INVESTMENT_PRODUCT_REQUESTS},{InvestmentPermissions.LIQUIDATE_INVESTMENT},{InvestmentPermissions.BOOK_INVESTMENT},{InvestmentPermissions.LIQUIDATE_INVESTMENT},{InvestmentPermissions.AUTHORIZE_INVESTMENT_MANAGEMENT_REQUESTS}")]
+        [HttpPost]
+        [ProducesResponseType(typeof(PagedResponse<CustomerPortfolio>), 200)]
+        public async Task<IActionResult> GetProduct([FromBody] GetCustomerPortfolioFilter filter)
+        {
+            var result = await _service.GetAll(filter, CurrentUser);
+
+            return Ok(result);
+        }
+
+        [HttpGet("stats")]
+        [ProducesResponseType(typeof(AppResponse<object>), 200)]
+        public async Task<IActionResult> Stats([FromQuery] string filterBy)
+        {
+            var result = await _service.GetStats(filterBy, CurrentUser);
+            return Ok(result);
+        }
+
+        //[HttpGet("activitylog/{portfolioCategoryId}")]
+        //public async Task<IActionResult> GetLogs(Guid portfolioCategoryId)
+        //{
+        //    var result = await _activitylogService.GetLogbyPortfolioCategoryId(portfolioCategoryId);
+        //    return Ok(result);
+        //}
+
+        [HttpGet("details/{id}")]
+        public async Task<IActionResult> GetDetails([FromRoute] Guid id)
+        {
+            var result = await _service.GetDetails(id);
+
+
+            return Ok(result);
+        }
+    }
+}
