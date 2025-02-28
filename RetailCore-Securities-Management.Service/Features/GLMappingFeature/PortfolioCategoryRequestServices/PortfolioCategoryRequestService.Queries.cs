@@ -81,9 +81,11 @@ namespace RetailCore_Securities_Management.Service.Features.GLMappingFeature.Por
             //var inactive = records.Where(c => c.State == ProductState.Inactive);
 
             var anaytics = new Dictionary<string, int>();
-            anaytics.Add("All",records.Count());
-           // anaytics.Add("A", active.Count());
-           // anaytics.Add("I", inactive.Count());
+            anaytics.Add("All", records.Count());
+            anaytics.Add("P", records.Count(c => c.RequestStatus == RequestStatus.InReview));
+            anaytics.Add("D", records.Count(c => c.RequestStatus == RequestStatus.Draft));
+            anaytics.Add("A", records.Count(c => c.RequestStatus == RequestStatus.Approved));
+            anaytics.Add("R", records.Count(c => c.RequestStatus == RequestStatus.InIssue));
 
             return new AppResponse<object>(anaytics, "Stats");
         }
