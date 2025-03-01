@@ -1,4 +1,6 @@
-﻿using System;
+﻿using RetailCore_Securities_Management.Domain.Models;
+using RetailCore_Securities_Management.Service.Features.BondCalculationFeature.Model;
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text;
@@ -8,5 +10,6 @@ namespace RetailCore_Securities_Management.Service.Features.BondCalculationFeatu
 {
     public interface IBondCalculationService
     {
+        Task<AppResponse<CalcInvestmentBondResponse>> AllBondCalc(CalcInvestmentBondModel model);
     }
 }

@@ -56,19 +56,19 @@ namespace RetailCore_Securities_Management.Service.Features.AuditLogFeatures.Mod
         public ProductRequest prevInvestmentProductRequest { get; set; }
         public InvestmentProductRequestModel investmentProductRequestModel { get; set; }
         public InvestmentProductRequestModel prevInvestmentProductRequestModel { get; set; }
-        public InvestmentBooking newInvestmentBooking { get; set; }
-        public InvestmentBooking oldInvestmentBooking { get; set; }
-        public InvestmentBookingRequest investmentBookingRequest { get; set; }
-        public InvestmentBookingRequest prevInvestmentBookingRequest { get; set; }
+        //public InvestmentBooking newInvestmentBooking { get; set; }
+        //public InvestmentBooking oldInvestmentBooking { get; set; }
+        //public InvestmentBookingRequest investmentBookingRequest { get; set; }
+        //public InvestmentBookingRequest prevInvestmentBookingRequest { get; set; }
         public InvestmentBookingRequestModel investmentBookingRequestModel { get; set; }
         public InvestmentBookingRequestModel prevInvestmentBookingRequestModel { get; set; }
-        public SecurityPurchaseRequest securityPurchaseRequest { get; set; }
-        public SecurityPurchaseRequest prevSecurityPurchaseRequest { get; set; }
+        //public SecurityPurchaseRequest securityPurchaseRequest { get; set; }
+        //public SecurityPurchaseRequest prevSecurityPurchaseRequest { get; set; }
         public SecurityPurchaseRequestModel securityPurchaseRequestModel { get; set; }
         public SecurityPurchaseRequestModel prevSecurityPurchaseRequestModel { get; set; }
-        public SecurityPurchaseModel securityPurchaseModel { get; set; }
-        public SecurityPurchaseModel prevSecurityPurchaseModel { get; set; }
-        public SecurityPurchase oldSecurityPurchase { get; set; }
-        public SecurityPurchase newSecurityPurchase { get; set; }
+        //public SecurityPurchaseModel securityPurchaseModel { get; set; }
+        //public SecurityPurchaseModel prevSecurityPurchaseModel { get; set; }
+        //public SecurityPurchase oldSecurityPurchase { get; set; }
+        //public SecurityPurchase newSecurityPurchase { get; set; }
     }
 }

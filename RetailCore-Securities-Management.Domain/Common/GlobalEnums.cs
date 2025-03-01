@@ -64,4 +64,13 @@ namespace RetailCore_Securities_Management.Domain.Common
         LIQUIDATE = 13,
         EOD = 14,
     }
+
+    public enum SecurityPurchaseIntervals
+    {
+        Annually = 1,
+        SemiAnnually = 2,
+        Monthly = 3,
+        Quaterly = 4,
+        
+    }
 }

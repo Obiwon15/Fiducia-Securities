@@ -9,18 +9,18 @@ namespace RetailCore_Securities_Management.Service.Features.AuditLogFeatures.Mod
 {
     public class InvestmentBookingRequestModel
     {
-        public string Request { get; set; }
-        public InvestmentBookingRequestType RequestType { get; set; }
-        public ActionType ActionType { get; set; }
-        public Guid InitiatorId { get; set; }
-        public string InitiatorName { get; set; }
-        public RequestStatus RequestStatus { get; set; }
-        public object MetaInfo { get; set; }
+        //public string Request { get; set; }
+        //public InvestmentBookingRequestType RequestType { get; set; }
+        //public ActionType ActionType { get; set; }
+        //public Guid InitiatorId { get; set; }
+        //public string InitiatorName { get; set; }
+        //public RequestStatus RequestStatus { get; set; }
+        //public object MetaInfo { get; set; }
 
-        public Guid InvestmentBookingId { get; set; }
-        public string LastComment { get; set; }
-        public string Reason { get; set; }
+        //public Guid InvestmentBookingId { get; set; }
+        //public string LastComment { get; set; }
+        //public string Reason { get; set; }
 
-        public CustomerCategory BookingType { get; set; } = CustomerCategory.Individual;
+        //public CustomerCategory BookingType { get; set; } = CustomerCategory.Individual;
     }
 }

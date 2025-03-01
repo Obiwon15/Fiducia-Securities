@@ -9,12 +9,12 @@ namespace Securities.Functions.Features.Bonds
 {
     public class BondsCalculator
     {
-        public static decimal AccruedInterestCalc(DateTime valueDate, DateTime maturityDate, double rate, int frequency, int basis)
+        public static decimal AccruedInterestCalc(DateTime valueDate, DateTime maturityDate, decimal rate, int frequency, int basis)
         {
             var nextCouponDate = CouponDates.COUPNCDCalc(valueDate, maturityDate, frequency);
             var lastCouponDate = CouponDates.COUPPCDCalc(valueDate, maturityDate, frequency);
 
-            var accruedInterest = Financial.AccrInt(lastCouponDate, nextCouponDate, valueDate, rate, 100, (Frequency)frequency, (DayCountBasis)basis);
+            var accruedInterest = Financial.AccrInt(lastCouponDate, nextCouponDate, valueDate, (double)rate, 100, (Frequency)frequency, (DayCountBasis)basis);
             return (decimal)accruedInterest;
         }
 
@@ -23,7 +23,7 @@ namespace Securities.Functions.Features.Bonds
             decimal? dirtyPrice = 0;
             if (maturityDate > valueDate)
             {
-                var accruedInterest = AccruedInterestCalc(valueDate, maturityDate, (double)couponRate, interval, 1);
+                var accruedInterest = AccruedInterestCalc(valueDate, maturityDate, couponRate, interval, 1);
                 dirtyPrice = cleanPrice + accruedInterest;
             }
             return dirtyPrice.Value;
@@ -45,7 +45,7 @@ namespace Securities.Functions.Features.Bonds
             valueDate = valueDate.Date;
             maturityDate = maturityDate.Date;
 
-            var accruedInterest = AccruedInterestCalc(valueDate, maturityDate, (double)couponRate, interval, 1);
+            var accruedInterest = AccruedInterestCalc(valueDate, maturityDate, couponRate, interval, 1);
             var percentAccruedInt = accruedInterest / 100;
 
             var result = percentAccruedInt * faceValue;
