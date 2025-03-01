@@ -22,16 +22,16 @@ namespace RetailCore_Securities_Management.Service.Features.ProductFeature.Model
         public string BloombergRefNo { get; set; }
         public string Description { get; set; }
         public string Currency { get; set; }
-        public DateTime? IssueDate { get; set; }
-        public DateTime? MaturityDate { get; set; }
-        public DateTime? FirstSettlementDate { get; set; }
+        public DateOnly? IssueDate { get; set; }
+        public DateOnly? MaturityDate { get; set; }
+        public DateOnly ? FirstSettlementDate { get; set; }
 
 
         #region specific to interest bearing
         public decimal? CouponRate { get; set; }
         public CouponFrequency? CouponFrequency { get; set; }
-        public DateTime? FirstCouponDate { get; set; }
-        public DateTime? NextCouponDate { get; set; }
+        public DateOnly? FirstCouponDate { get; set; }
+        public DateOnly? NextCouponDate { get; set; }
         public decimal? WithouholdingTax { get; set; }
         #endregion
         public ProductType ProductType { get; set; }

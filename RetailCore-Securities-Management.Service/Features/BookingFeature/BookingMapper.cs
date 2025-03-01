@@ -44,6 +44,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
             return booking;
         }
 
+        
         public static void RequestMapping(NewBookingModel model, RequestType requestType, string actiontype, AppUser user, JsonSerializerOptions options, SecurityBookingRequest request)
         {
             request.InitiatorId = Guid.Parse(user.UserId);
