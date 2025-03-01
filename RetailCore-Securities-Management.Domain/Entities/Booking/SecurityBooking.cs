@@ -11,6 +11,10 @@ namespace RetailCore_Securities_Management.Domain.Entities.Booking
     public class SecurityBooking:BaseEntity
     {
         public Guid ProductId { get; set; }
+
+        public string SecurityName { get; set; }
+        public string SecurityCode { get; set; }
+
         public BookingType BookingType { get; set; }
         public Portfolio_Type_Category Portfolio_Type_Category { get; set; }
         public Portfolio_Type_Sub_Category Portfolio_Type_Sub_Category { get; set; }

@@ -48,7 +48,8 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature.Model
         public decimal? Yield { get; set; }
         public decimal? DirtyPrice { get; set; }
         public decimal? AccruedInterest { get; set; }
-
+        public DateOnly? LastCouponDate { get; set; }
+        public DateOnly? NextCouponDate { get; set; }
 
         public bool IsDraft { get; set; }
         public Guid? RequestId { get; set; }
