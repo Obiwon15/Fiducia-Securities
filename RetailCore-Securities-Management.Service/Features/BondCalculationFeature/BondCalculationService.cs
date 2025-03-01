@@ -16,11 +16,12 @@ namespace RetailCore_Securities_Management.Service.Features.BondCalculationFeatu
                 
         }
 
-        public Task<AppResponse<CalcInvestmentBondResponse>> AllBondCalc(CalcInvestmentBondModel model)
+        public AppResponse<CalcInvestmentBondResponse> AllBondCalc(CalcInvestmentBondModel model)
         {
             DateTime? lastCouponDate = null;
             DateTime? nextCouponDate = null;
             decimal accruedInterest = 0;
+            decimal yieldRate = 0;
             decimal dirtyPrice = 0;
             decimal bondConsideration = 0;
             decimal couponReceivable = 0;
@@ -32,14 +33,27 @@ namespace RetailCore_Securities_Management.Service.Features.BondCalculationFeatu
                 nextCouponDate = CouponDates.COUPNCDCalc(model.ValueDate.Value, model.MaturityDate.Value,
                     (int)model.Interval.Value);
             }
-            if (model.ValueDate != null && model.MaturityDate != null && model.CouponRate != null && model.Interval != null)
+            if (model.ValueDate != null && model.MaturityDate != null && model.CleanPrice != null && model.CouponRate != null && model.Interval != null)
             {
-                accruedInterest = BondsCalculator.AccruedInterestCalc(model.ValueDate.Value, model.MaturityDate.Value, 
-                    model.CouponRate.Value, (int)model.Interval.Value, 1);
+                yieldRate = BondsCalculator.YieldRate(model.CleanPrice.Value, model.CouponRate.Value,
+                    model.ValueDate.Value, model.MaturityDate.Value,
+                    (int)model.Interval.Value);
             }
             if (model.ValueDate != null && model.MaturityDate != null && model.CouponRate != null && model.Interval != null)
             {
-                accruedInterest = BondsCalculator.CalcBondsTotalConsideration(model.FaceValue, model.CleanPrice.Value, 
+                var perCouponRate  = model.CouponRate.Value / 100;
+                accruedInterest = BondsCalculator.AccruedInterestCalc(model.ValueDate.Value, model.MaturityDate.Value,
+                    perCouponRate, (int)model.Interval.Value, 1);
+            }
+            if (model.ValueDate != null && model.MaturityDate != null && model.CleanPrice != null && model.CouponRate != null && model.Interval != null)
+            {
+                dirtyPrice = BondsCalculator.CalcDirtyPrice(model.CleanPrice.Value, model.CouponRate.Value, 
+                    model.ValueDate.Value, model.MaturityDate.Value, 
+                    (int)model.Interval.Value);
+            }
+            if (model.ValueDate != null && model.MaturityDate != null && model.CouponRate != null && model.Interval != null)
+            {
+                bondConsideration = BondsCalculator.CalcBondsTotalConsideration(model.FaceValue, model.CleanPrice.Value, 
                     model.CouponRate.Value, model.ValueDate.Value, 
                     model.MaturityDate.Value, (int)model.Interval.Value);
             }
@@ -54,11 +68,11 @@ namespace RetailCore_Securities_Management.Service.Features.BondCalculationFeatu
                 AccruedInterest = Math.Round(accruedInterest, 2),
                 LastCouponDate = lastCouponDate,
                 NextCouponDate = nextCouponDate,
-                DirtyPrice = dirtyPrice,
+                DirtyPrice = Math.Round(dirtyPrice),
                 BondConsideration = bondConsideration,
                 CouponReceivable = couponReceivable
             };
-            return Ok(new AppResponse<CalcInvestmentBondResponse>(result));
+            return new AppResponse<CalcInvestmentBondResponse>(result, "Success");
         }
     }
 }

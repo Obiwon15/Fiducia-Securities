@@ -10,6 +10,6 @@ namespace RetailCore_Securities_Management.Service.Features.BondCalculationFeatu
 {
     public interface IBondCalculationService
     {
-        Task<AppResponse<CalcInvestmentBondResponse>> AllBondCalc(CalcInvestmentBondModel model);
+        AppResponse<CalcInvestmentBondResponse> AllBondCalc(CalcInvestmentBondModel model);
     }
 }

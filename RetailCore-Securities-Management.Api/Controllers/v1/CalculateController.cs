@@ -7,7 +7,7 @@ using RetailCore_Securities_Management.Service.Features.BondCalculationFeature.M
 
 namespace RetailCore_Securities_Management.Api.Controllers.v1
 {
-    [Authorize]
+    //[Authorize]
     [ApiVersion("1.0")]
     public class CalculateController : BaseApiController
     {
@@ -19,7 +19,7 @@ namespace RetailCore_Securities_Management.Api.Controllers.v1
         [HttpPost("all-bond-calc")]
         public async Task<IActionResult> AllBondCalc([FromBody] CalcInvestmentBondModel model)
         {
-            var response = await _bondCalculationService.AllBondCalc(model);
+            var response = _bondCalculationService.AllBondCalc(model);
             return Ok(response);
         }
     }
