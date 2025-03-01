@@ -16,7 +16,7 @@ namespace RetailCore_Securities_Management.Service.Features.GLMappingFeature.Por
         public RequestStatus[] Status_In { get; set; }
         public DateTime? Start_Date { get; set; }
         public DateTime? End_Date { get; set; }
-        [Range(1, int.MaxValue)]
+      
        
         public PortfolioFilterParam? FilterParam { get; set; }
         public Portfolio_Type_Category? Category { get; set; }

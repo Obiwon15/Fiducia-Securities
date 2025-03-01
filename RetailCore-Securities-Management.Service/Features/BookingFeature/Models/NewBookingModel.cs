@@ -1,16 +1,20 @@
 ﻿using RetailCore_Securities_Management.Domain.Common;
 using RetailCore_Securities_Management.Domain.Entities.Booking;
+using RetailCore_Securities_Management.Domain.Models;
+using RetailCore_Securities_Management.Service.Exceptions;
 using System;
 using System.Collections.Generic;
+using System.ComponentModel.DataAnnotations;
 using System.Linq;
 using System.Text;
 using System.Threading.Tasks;
 
 namespace RetailCore_Securities_Management.Service.Features.BookingFeature.Models
 {
-   public class NewBookingModel
+   public class NewBookingModel:IValidatableObject
     {
         public Guid? ProductId { get; set; }
+        public BookingTransactionType BookingTransactionType { get; set; }
         public BookingType? BookingType { get; set; }
         public Portfolio_Type_Category? Portfolio_Type_Category { get; set; }
         public Portfolio_Type_Sub_Category? Portfolio_Type_Sub_Category { get; set; }
@@ -33,8 +37,49 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature.Model
         public string CounterPartyName { get; set; }
         #endregion
 
+
+        //for sell
+        public decimal? FMDQCharge { get; set; }
+        public decimal? CustodyFee { get; set; }
+        public decimal? WithHoldingTax { get; set; }
+
         public bool IsDraft { get; set; }
         public Guid? RequestId { get; set; }
+
+        public IEnumerable<ValidationResult> Validate(ValidationContext validationContext)
+        {
+            var result = new List<ValidationResult>();
+
+            if (!IsDraft)
+            {
+                if (BookingTransactionType == BookingTransactionType.Sell)
+                {
+                    if (FMDQCharge == null)
+                    {
+                        result.Add(new ValidationResult("FMDQ Charge is required for Sell Transaction", new[] { nameof(FMDQCharge) }));
+                    }
+                    if (CustodyFee == null)
+                    {
+                        result.Add(new ValidationResult("Custody Fee is required for Sell Transaction", new[] { nameof(CustodyFee) }));
+                    }
+                    if (WithHoldingTax == null)
+                    {
+                        result.Add(new ValidationResult("WithHolding Tax is required for Sell Transaction", new[] { nameof(WithHoldingTax) }));
+                    }
+                }
+            }
+
+            if (result.Any())
+            {
+                var errorModel = new ValidationModel()
+                {
+                    Errors = result
+                };
+                throw new ModelException(errorModel);
+            }
+
+            return result;
+        }
     }
 
     public class BookingModelDetails:NewBookingModel

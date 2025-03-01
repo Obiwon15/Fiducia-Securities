@@ -33,6 +33,14 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
             booking.CounterPartyId = model.CounterPartyId;
             booking.CounterPartyName = model.CounterPartyName;
 
+            if(model.BookingTransactionType== BookingTransactionType.Sell)
+            {
+               booking.FMDQCharge = model.FMDQCharge.Value;
+               booking.CustodyFee = model.CustodyFee.Value;
+                booking.WithHoldingTax = model.WithHoldingTax.Value;
+
+            }
+
             return booking;
         }
 
