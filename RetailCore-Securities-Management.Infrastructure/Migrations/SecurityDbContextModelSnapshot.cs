@@ -257,6 +257,9 @@ namespace RetailCore_Securities_Management.Infrastructure.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("uuid");
 
+                    b.Property<string>("AccountId")
+                        .HasColumnType("text");
+
                     b.Property<string>("AccountName")
                         .HasColumnType("text");
 
@@ -299,8 +302,8 @@ namespace RetailCore_Securities_Management.Infrastructure.Migrations
                     b.Property<string>("CustomerBVN")
                         .HasColumnType("text");
 
-                    b.Property<string>("CustomerId")
-                        .HasColumnType("text");
+                    b.Property<Guid>("CustomerId")
+                        .HasColumnType("uuid");
 
                     b.Property<string>("CustomerType")
                         .HasColumnType("text");
@@ -355,6 +358,9 @@ namespace RetailCore_Securities_Management.Infrastructure.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("uuid");
 
+                    b.Property<string>("AccountId")
+                        .HasColumnType("text");
+
                     b.Property<DateTime?>("ApprovedOn")
                         .HasColumnType("timestamp with time zone");
 
@@ -385,8 +391,8 @@ namespace RetailCore_Securities_Management.Infrastructure.Migrations
                     b.Property<string>("Created_By_Id")
                         .HasColumnType("text");
 
-                    b.Property<string>("CustomerId")
-                        .HasColumnType("text");
+                    b.Property<Guid>("CustomerId")
+                        .HasColumnType("uuid");
 
                     b.Property<string>("CustomerName")
                         .HasColumnType("text");
