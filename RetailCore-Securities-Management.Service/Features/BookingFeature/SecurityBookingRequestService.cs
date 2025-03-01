@@ -11,7 +11,7 @@ using System.Text.Json;
 
 namespace RetailCore_Securities_Management.Service.Features.BookingFeature
 {
-    public partial class SecurityBookingRequestService 
+    public partial class SecurityBookingRequestService : ISecurityBookingRequestService
     {
         private readonly IGenericRepository<SecurityBooking> _securityBookingRepository;
         private readonly IGenericRepository<SecurityBookingRequest> _repo;
@@ -131,7 +131,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
             SecurityBooking securityBooking = new();
             securityBooking.MapToBooking(model);
 
-           
+
             var description = $"Security booking created and approved for {securityBooking.BookingType.ToString()} by {user.FullName}";
 
             securityBooking.SecurityBookingRequestId = request.Id;
