@@ -15,6 +15,7 @@ namespace RetailCore_Securities_Management.Domain.Entities.GLMapping
         public bool RecentlyUpdated { get; set; }
         public string RecentlyUpdatedMeta { get; set; }
         public string Reason { get; set; }
-      
+        public Portfolio_Type_Category Portfolio_Type_Category { get; set; }
+
     }
 }

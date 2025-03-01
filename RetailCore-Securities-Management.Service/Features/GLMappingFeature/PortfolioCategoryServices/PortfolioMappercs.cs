@@ -51,6 +51,7 @@ namespace RetailCore_Securities_Management.Service.Features.GLMappingFeature.Por
             request.RequestStatus = RequestStatus.Draft;
             request.Request = $"{actiontype} of {model.Category.ToString()}";
             request.Department = user.Department;
+            request.Portfolio_Type_Category = model.Category;
 
         }
 

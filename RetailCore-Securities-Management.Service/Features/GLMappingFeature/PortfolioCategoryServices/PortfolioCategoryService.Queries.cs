@@ -15,7 +15,7 @@ namespace RetailCore_Securities_Management.Service.Features.GLMappingFeature.Por
             var records = await _repo.GetAllQueryable(null, null, null);
             records = records.OrderByDescending(c => c.Updated_At).AsQueryable();
 
-            records = records.Where(c => c.State == ProductState.Active || c.State == ProductState.Inactive);
+           // records = records.Where(c => c.State == ProductState.Active || c.State == ProductState.Inactive);
 
 
             if (!string.IsNullOrEmpty(filter.Search))
@@ -39,13 +39,13 @@ namespace RetailCore_Securities_Management.Service.Features.GLMappingFeature.Por
                      .ApplyOwnerFilter(filter.Filter_by, user, records);
 
 
-            if (filter.Status_In is not null)
-                records = records.Where(c => filter.Status_In.Contains(c.State));
-            else
-                records = records.Where(c => c.State != ProductState.Pending);
+            //if (filter.Status_In is not null)
+            //    records = records.Where(c => filter.Status_In.Contains(c.State));
+            //else
+            //    records = records.Where(c => c.State != ProductState.Pending);
 
             if (filter.Category is not null)
-                records = records.Where(c => filter.Category == filter.Category.Value);
+                records = records.Where(c => c.Category == filter.Category.Value);
 
             if (filter.Start_Date is not null)
                 records = records.Where(c => c.Updated_At >= filter.Start_Date.Value.StartofDay());
@@ -65,26 +65,23 @@ namespace RetailCore_Securities_Management.Service.Features.GLMappingFeature.Por
         }
 
 
-        public async Task<AppResponse<object>> GetStats(string filterBy, AppUser user)
+        public async Task<AppResponse<object>> GetStats(string filterBy, Portfolio_Type_Category? category, AppUser user)
         {
             var records = await _repo.GetAllQueryable(null, null, null);
             records = records.OrderByDescending(c => c.Updated_At).AsQueryable();
 
+            if(category is not null)
+                records = records.Where(c => c.Category == category);
 
-
-            records = records.Where(c => c.State == ProductState.Active | c.State == ProductState.Inactive);
+          //  records = records.Where(c => c.State == ProductState.Active | c.State == ProductState.Inactive);
 
             records = GenericFilters<PortfolioCategory>
                    .ApplyOwnerFilter(filterBy, user, records);
 
-            var active = records.Where(c => c.State == ProductState.Active);
-            var inactive = records.Where(c => c.State == ProductState.Inactive);
-
+       
             var anaytics = new Dictionary<string, int>();
-            anaytics.Add("All", active.Count() + inactive.Count());
-            anaytics.Add("A", active.Count());
-            anaytics.Add("I", inactive.Count());
-
+            anaytics.Add("All", records.Count());
+      
             return new AppResponse<object>(anaytics, "Stats");
         }
 

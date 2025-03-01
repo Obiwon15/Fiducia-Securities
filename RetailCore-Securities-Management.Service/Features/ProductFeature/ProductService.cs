@@ -124,6 +124,11 @@ namespace RetailCore_Securities_Management.Service.Features.ProductFeature
 
                 product.ProductRequestId = request.Id;
 
+                product.Created_By = request.Created_By;
+                product.Created_By_Id = request.Created_By_Id;
+                product.Created_By_Branch = request.Created_By_Branch;
+                product.Created_By_BranchName = request.Created_By_BranchName;
+
                 product.ApprovedOn = DateTime.UtcNow;
                 product.Approved_By = user.FullName;
                 product.Approved_By_Id = user.UserId;

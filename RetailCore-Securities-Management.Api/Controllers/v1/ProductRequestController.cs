@@ -27,17 +27,17 @@ namespace RetailCore_Securities_Management.Api.Controllers.v1
         
         [HttpGet("stats")]
         [ProducesResponseType(typeof(AppResponse<object>), 200)]
-        public async Task<IActionResult> Stats(string filterBy, AppUser user)
+        public async Task<IActionResult> Stats(string filterBy)
         {
-            var result = await _prodRequestService.GetProductRequestStats(filterBy, user);
+            var result = await _prodRequestService.GetProductRequestStats(filterBy, CurrentUser);
             return Ok(result);
         }
 
         [HttpPost]
         [ProducesResponseType(typeof(PagedResponse<ProductRequest>), 200)]
-        public async Task<IActionResult> Post([FromBody] GetProductRequestFilter filter, AppUser user)
+        public async Task<IActionResult> Post([FromBody] GetProductRequestFilter filter)
         {
-            var result = await _prodRequestService.GetProductRequests(filter, user);
+            var result = await _prodRequestService.GetProductRequests(filter, CurrentUser);
 
             return Ok(result);
         }
