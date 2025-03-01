@@ -253,6 +253,11 @@ namespace RetailCore_Securities_Management.Service.Features.ProductRequestFeatur
             product.State = ProductState.Active;
             var description = $"Product created and approved for {product.ProductName} by {user.FullName}";
 
+            product.Created_By = request.Created_By;
+            product.Created_By_Id = request.Created_By_Id;
+            product.Created_By_Branch = request.Created_By_Branch;
+            product.Created_By_BranchName = request.Created_By_BranchName;
+
             product.ProductRequestId = request.Id;
             product.ApprovedOn = DateTime.UtcNow;
             product.Approved_By = user.FullName;

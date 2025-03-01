@@ -12,7 +12,7 @@ namespace RetailCore_Securities_Management.Domain.Entities.Booking
         public string MetaInfo { get; set; }
         public string LastComment { get; set; }
 
-        public bool RecentUpdated { get; set; }
+        public bool RecentlyUpdated { get; set; }
         public string RecentlyUpdatedMeta { get; set; }
         public string Reason { get; set; }
         public Guid? SecurityBookingId  { get; set; }

@@ -241,6 +241,12 @@ namespace RetailCore_Securities_Management.Service.Features.GLMappingFeature.Por
             PortfolioCategory portfolioCategory = new();
             portfolioCategory.MaptoCategory(model);
 
+            portfolioCategory.Created_By = request.Created_By;
+            portfolioCategory.Created_By_Id = request.Created_By_Id;
+            portfolioCategory.Created_By_Branch = request.Created_By_Branch;
+            portfolioCategory.Created_By_BranchName = request.Created_By_BranchName;
+
+
             portfolioCategory.State = ProductState.Active;
             var description = $"Portfolio category created and approved for {portfolioCategory.Category.ToString()} by {user.FullName}";
 
