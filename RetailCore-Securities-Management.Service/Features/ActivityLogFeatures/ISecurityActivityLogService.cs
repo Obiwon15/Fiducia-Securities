@@ -1,3 +1,4 @@
+using RetailCore_Securities_Management.Domain.Entities;
 using RetailCore_Securities_Management.Domain.Entities.Booking;
 using RetailCore_Securities_Management.Domain.Models;
 using RetailCore_Securities_Management.Service.Features.ActivityLogFeatures.Models;
