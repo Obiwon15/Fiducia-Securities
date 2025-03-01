@@ -680,6 +680,9 @@ namespace RetailCore_Securities_Management.Infrastructure.Migrations
                     b.Property<Guid?>("PortfolioCategoryId")
                         .HasColumnType("uuid");
 
+                    b.Property<int>("Portfolio_Type_Category")
+                        .HasColumnType("integer");
+
                     b.Property<string>("Reason")
                         .HasColumnType("text");
 
