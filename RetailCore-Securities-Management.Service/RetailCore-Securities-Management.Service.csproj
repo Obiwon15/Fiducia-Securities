@@ -20,6 +20,7 @@
   <ItemGroup>
     <ProjectReference Include="..\RetailCore-Securities-Management.Domain\RetailCore-Securities-Management.Domain.csproj" />
     <ProjectReference Include="..\RetailCore-Securities-Management.Infrastructure\RetailCore-Securities-Management.Infrastructure.csproj" />
+    <ProjectReference Include="..\Securities.Functions\Securities.Functions.csproj" />
   </ItemGroup>
 
 </Project>
