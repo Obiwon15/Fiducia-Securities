@@ -39,10 +39,10 @@ namespace RetailCore_Securities_Management.Service.Features.GLMappingFeature.Por
                      .ApplyOwnerFilter(filter.Filter_by, user, records);
 
 
-            if (filter.Status_In is not null)
-                records = records.Where(c => filter.Status_In.Contains(c.State));
-            else
-                records = records.Where(c => c.State != ProductState.Pending);
+            //if (filter.Status_In is not null)
+            //    records = records.Where(c => filter.Status_In.Contains(c.State));
+            //else
+            //    records = records.Where(c => c.State != ProductState.Pending);
 
             if (filter.Category is not null)
                 records = records.Where(c => filter.Category == filter.Category.Value);

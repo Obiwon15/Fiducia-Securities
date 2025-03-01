@@ -4,9 +4,9 @@ namespace RetailCore_Securities_Management.Domain.Entities
     public class SecurityActivityLog:BaseEntity
     {
         
-        public object SecurityBookingId { get; set; }
-        public object SecurityBookingRequestId { get; set; }
-        public object Description { get; set; }
+        public Guid? SecurityBookingId { get; set; }
+        public Guid? SecurityBookingRequestId { get; set; }
+        public string Description { get; set; }
       
     }
 }
