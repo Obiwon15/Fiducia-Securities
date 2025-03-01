@@ -45,9 +45,9 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature.Model
 
         //temp fields
         public string Issuer { get; set; }
-        public decimal? Yied { get; set; }
+        public decimal? Yield { get; set; }
         public decimal? DirtyPrice { get; set; }
-        public decimal? AccruredInterest { get; set; }
+        public decimal? AccruedInterest { get; set; }
 
 
         public bool IsDraft { get; set; }
@@ -93,8 +93,8 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature.Model
     {
         public Guid Id { get; set; }
         //computed
-        public decimal DirtyPrice { get; set; }
-        public decimal AccruedInterest { get; set; }
-        public decimal Yield { get; set; }
+       // public decimal DirtyPrice { get; set; }
+      //  public decimal AccruedInterest { get; set; }
+      //  public decimal Yield { get; set; }
     }
 }
