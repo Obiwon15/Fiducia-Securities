@@ -47,7 +47,8 @@ namespace RetailCore_Securities_Management.Service.Features.BondCalculationFeatu
             }
             if (model.ValueDate != null && model.MaturityDate != null && model.CleanPrice != null && model.CouponRate != null && model.Interval != null)
             {
-                dirtyPrice = BondsCalculator.CalcDirtyPrice(model.CleanPrice.Value, model.CouponRate.Value, 
+                var perCouponRate = model.CouponRate.Value / 100;
+                dirtyPrice = BondsCalculator.CalcDirtyPrice(model.CleanPrice.Value, perCouponRate, 
                     model.ValueDate.Value, model.MaturityDate.Value, 
                     (int)model.Interval.Value);
             }
@@ -66,9 +67,10 @@ namespace RetailCore_Securities_Management.Service.Features.BondCalculationFeatu
             var result = new CalcInvestmentBondResponse
             {
                 AccruedInterest = Math.Round(accruedInterest, 2),
+                YieldRate = Math.Round(yieldRate, 2),
                 LastCouponDate = lastCouponDate,
                 NextCouponDate = nextCouponDate,
-                DirtyPrice = Math.Round(dirtyPrice),
+                DirtyPrice = Math.Round(dirtyPrice, 2),
                 BondConsideration = bondConsideration,
                 CouponReceivable = couponReceivable
             };

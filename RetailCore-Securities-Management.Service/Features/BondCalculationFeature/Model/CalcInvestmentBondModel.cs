@@ -25,6 +25,7 @@ namespace RetailCore_Securities_Management.Service.Features.BondCalculationFeatu
         public DateTime? LastCouponDate { get; set; }
         public DateTime? NextCouponDate { get; set; }
         public decimal AccruedInterest { get; set; }
+        public decimal YieldRate { get; set; }
         public decimal DirtyPrice { get; set; }
         public decimal BondConsideration { get; set; }
         public decimal CouponReceivable { get; set; }

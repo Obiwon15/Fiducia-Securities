@@ -24,7 +24,7 @@ namespace Securities.Functions.Features.Bonds
             if (maturityDate > valueDate)
             {
                 couponRate = couponRate / 100;
-                var accruedInterest = Financial.Yield(valueDate, maturityDate, (double)couponRate, (double)cleanPrice, 100, (Frequency)interval, 1);
+                yieldRate = (decimal)Financial.Yield(valueDate, maturityDate, (double)couponRate, (double)cleanPrice, 100, (Frequency)interval, (DayCountBasis)1);
             }
             return yieldRate.Value;
         }
@@ -34,7 +34,6 @@ namespace Securities.Functions.Features.Bonds
             decimal? dirtyPrice = 0;
             if (maturityDate > valueDate)
             {
-                couponRate = couponRate / 100;
                 var accruedInterest = AccruedInterestCalc(valueDate, maturityDate, couponRate, interval, 1);
                 dirtyPrice = cleanPrice + accruedInterest;
             }
