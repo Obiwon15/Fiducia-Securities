@@ -1,6 +1,7 @@
 ﻿using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using RetailCore_Securities_Management.Service.Features.ActivityLogFeatures;
+using RetailCore_Securities_Management.Service.Features.BookingFeature;
 using RetailCore_Securities_Management.Service.Features.CustomerPortfolioFeature;
 using RetailCore_Securities_Management.Service.Features.CustomerPortfolioRequestFeature;
 using RetailCore_Securities_Management.Service.Features.GLMappingFeature.PortfolioCategoryRequestServices;
@@ -44,6 +45,10 @@ namespace RetailCore_Securities_Management.Service
 
             services.AddTransient<IJournalPostService,JournalPostingService>();
             services.AddTransient<IServiceKey, ServiceKeyService>();
+
+            services.AddTransient<ISecurityActivityLogService, SecurityActivityLogService>();
+            services.AddTransient<ISecurityBookingService, SecurityBookingService>();
+
 
         }
     }
