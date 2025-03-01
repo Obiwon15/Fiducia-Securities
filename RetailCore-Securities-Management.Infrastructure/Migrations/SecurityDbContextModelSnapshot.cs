@@ -136,6 +136,12 @@ namespace RetailCore_Securities_Management.Infrastructure.Migrations
                     b.Property<Guid?>("SecurityBookingRequestId")
                         .HasColumnType("uuid");
 
+                    b.Property<string>("SecurityCode")
+                        .HasColumnType("text");
+
+                    b.Property<string>("SecurityName")
+                        .HasColumnType("text");
+
                     b.Property<Guid?>("SubAccountId")
                         .HasColumnType("uuid");
 
@@ -543,10 +549,16 @@ namespace RetailCore_Securities_Management.Infrastructure.Migrations
                     b.Property<string>("CBN_NostroAccount")
                         .HasColumnType("text");
 
+                    b.Property<string>("CBN_NostroAccountName")
+                        .HasColumnType("text");
+
                     b.Property<int>("Category")
                         .HasColumnType("integer");
 
                     b.Property<string>("CouponRecievableAccount")
+                        .HasColumnType("text");
+
+                    b.Property<string>("CouponRecievableAccountName")
                         .HasColumnType("text");
 
                     b.Property<DateTime>("Created_At")
@@ -579,16 +591,31 @@ namespace RetailCore_Securities_Management.Infrastructure.Migrations
                     b.Property<string>("Discount_PremiumAccount")
                         .HasColumnType("text");
 
+                    b.Property<string>("Discount_PremiumAccountName")
+                        .HasColumnType("text");
+
                     b.Property<string>("FaceValueAccount")
+                        .HasColumnType("text");
+
+                    b.Property<string>("FaceValueAccountName")
                         .HasColumnType("text");
 
                     b.Property<string>("Mtm_Adjustment_Account")
                         .HasColumnType("text");
 
+                    b.Property<string>("Mtm_Adjustment_AccountName")
+                        .HasColumnType("text");
+
                     b.Property<string>("NewInvestmentAccount")
                         .HasColumnType("text");
 
+                    b.Property<string>("NewInvestmentAccountName")
+                        .HasColumnType("text");
+
                     b.Property<string>("PorLAccount")
+                        .HasColumnType("text");
+
+                    b.Property<string>("PorLAccountName")
                         .HasColumnType("text");
 
                     b.Property<Guid>("PortfolioRequestId")
@@ -601,6 +628,9 @@ namespace RetailCore_Securities_Management.Infrastructure.Migrations
                         .HasColumnType("text");
 
                     b.Property<string>("ReserveAccount")
+                        .HasColumnType("text");
+
+                    b.Property<string>("ReserveAccountName")
                         .HasColumnType("text");
 
                     b.Property<int>("State")
@@ -775,11 +805,11 @@ namespace RetailCore_Securities_Management.Infrastructure.Migrations
                     b.Property<string>("Description")
                         .HasColumnType("text");
 
-                    b.Property<DateTime?>("FirstCouponDate")
-                        .HasColumnType("timestamp with time zone");
+                    b.Property<DateOnly?>("FirstCouponDate")
+                        .HasColumnType("date");
 
-                    b.Property<DateTime>("FirstSettlementDate")
-                        .HasColumnType("timestamp with time zone");
+                    b.Property<DateOnly>("FirstSettlementDate")
+                        .HasColumnType("date");
 
                     b.Property<string>("ISIN")
                         .HasColumnType("text");
@@ -787,17 +817,17 @@ namespace RetailCore_Securities_Management.Infrastructure.Migrations
                     b.Property<string>("InstrumentName")
                         .HasColumnType("text");
 
-                    b.Property<DateTime>("IssueDate")
-                        .HasColumnType("timestamp with time zone");
+                    b.Property<DateOnly>("IssueDate")
+                        .HasColumnType("date");
 
                     b.Property<string>("Issuer")
                         .HasColumnType("text");
 
-                    b.Property<DateTime>("MaturityDate")
-                        .HasColumnType("timestamp with time zone");
+                    b.Property<DateOnly>("MaturityDate")
+                        .HasColumnType("date");
 
-                    b.Property<DateTime?>("NextCouponDate")
-                        .HasColumnType("timestamp with time zone");
+                    b.Property<DateOnly?>("NextCouponDate")
+                        .HasColumnType("date");
 
                     b.Property<string>("ProductName")
                         .HasColumnType("text");

@@ -19,9 +19,9 @@ namespace RetailCore_Securities_Management.Service.Features.ProductFeature
             product.BloombergRefNo = model.BloombergRefNo;
             product.Currency = model.Currency;
 
-            product.IssueDate = model.IssueDate.Value.ToUniversalTime();
-            product.MaturityDate = model.MaturityDate.Value.ToUniversalTime();
-            product.FirstSettlementDate = model.FirstSettlementDate.Value.ToUniversalTime();
+            product.IssueDate = model.IssueDate.Value;
+            product.MaturityDate = model.MaturityDate.Value;
+            product.FirstSettlementDate = model.FirstSettlementDate.Value;
             product.ProductType = model.ProductType;
            
             product.CountBasis = model.CountBasis;
@@ -30,8 +30,8 @@ namespace RetailCore_Securities_Management.Service.Features.ProductFeature
             {
                 product.CouponRate = model.CouponRate;
                 product.CouponFrequency = model.CouponFrequency;
-                product.FirstCouponDate = model.FirstCouponDate?.ToUniversalTime();
-                product.NextCouponDate = model.NextCouponDate?.ToUniversalTime();
+                product.FirstCouponDate = model.FirstCouponDate;
+                product.NextCouponDate = model.NextCouponDate;
                 product.WithouholdingTax = model.WithouholdingTax;
             }
 
@@ -85,7 +85,7 @@ namespace RetailCore_Securities_Management.Service.Features.ProductFeature
            
         }
 
-        public static string GenerateSecurityName(string instrumentName, DateTime maturityDate)
+        public static string GenerateSecurityName(string instrumentName, DateOnly maturityDate)
         {
             var newname = $"{instrumentName.ToUpperInvariant()}{maturityDate.Month.ToString("D2")}{maturityDate.Day.ToString("D2")}{maturityDate.Year}";
             return newname;
