@@ -1,3 +1,4 @@
+using RetailCore_Securities_Management.Domain.Entities;
 using RetailCore_Securities_Management.Domain.Entities.Booking;
 using RetailCore_Securities_Management.Domain.Models;
 using RetailCore_Securities_Management.Infrastructure;
@@ -20,8 +21,7 @@ namespace RetailCore_Securities_Management.Service.Features.ActivityLogFeatures
         public async Task AddLog(NewSecurityBookingLogModel model)
         {
             var log = new SecurityActivityLog
-            {
-                Id = Guid.NewGuid(),
+            {               
                 SecurityBookingId = model.SecurityBookingId,
                 SecurityBookingRequestId = model.SecurityBookingRequestId,
                 Description = model.Description, 
