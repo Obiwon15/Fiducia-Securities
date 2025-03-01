@@ -24,7 +24,7 @@ namespace RetailCore_Securities_Management.Service.Features.ProductFeature.Model
         public string Currency { get; set; }
         public DateOnly? IssueDate { get; set; }
         public DateOnly? MaturityDate { get; set; }
-        public DateOnly ? FirstSettlementDate { get; set; }
+        public DateOnly? FirstSettlementDate { get; set; }
 
 
         #region specific to interest bearing
