@@ -67,5 +67,19 @@ namespace RetailCore_Securities_Management.Api.Controllers.v1
 
             return Ok(result);
         }
+
+     //   [Permission($"{InvestmentPermissions.CREATE_INVESTMENT_PRODUCT},{InvestmentPermissions.AUTHORIZE_INVESTMENT_PRODUCT_REQUESTS}")]
+        [HttpDelete("delete/{id}")]
+        public async Task<IActionResult> Delete([FromRoute] Guid id)
+        {
+            var result = await _service.Delete(id, CurrentUser);
+
+            // Audit log implementation
+            var status = result.Succeeded == true ? "SUCCESS" : "FAILURE";
+            var reason = result.Succeeded == true ? "" : result.Message;
+
+
+            return Ok(result);
+        }
     }
 }

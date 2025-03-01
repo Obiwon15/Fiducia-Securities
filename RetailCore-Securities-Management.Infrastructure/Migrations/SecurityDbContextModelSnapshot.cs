@@ -76,6 +76,9 @@ namespace RetailCore_Securities_Management.Infrastructure.Migrations
                     b.Property<string>("Created_By_Id")
                         .HasColumnType("text");
 
+                    b.Property<decimal?>("CustodyFee")
+                        .HasColumnType("numeric");
+
                     b.Property<Guid?>("CustomerPortfolioId")
                         .HasColumnType("uuid");
 
@@ -95,6 +98,9 @@ namespace RetailCore_Securities_Management.Infrastructure.Migrations
                         .HasColumnType("text");
 
                     b.Property<decimal>("DirtyPrice")
+                        .HasColumnType("numeric");
+
+                    b.Property<decimal?>("FMDQCharge")
                         .HasColumnType("numeric");
 
                     b.Property<decimal>("FaceValue")
@@ -141,6 +147,9 @@ namespace RetailCore_Securities_Management.Infrastructure.Migrations
 
                     b.Property<DateOnly>("ValueDate")
                         .HasColumnType("date");
+
+                    b.Property<decimal?>("WithHoldingTax")
+                        .HasColumnType("numeric");
 
                     b.Property<decimal>("Yield")
                         .HasColumnType("numeric");
@@ -216,7 +225,7 @@ namespace RetailCore_Securities_Management.Infrastructure.Migrations
                     b.Property<string>("Reason")
                         .HasColumnType("text");
 
-                    b.Property<bool>("RecentUpdated")
+                    b.Property<bool>("RecentlyUpdated")
                         .HasColumnType("boolean");
 
                     b.Property<string>("RecentlyUpdatedMeta")

@@ -40,6 +40,10 @@ namespace RetailCore_Securities_Management.Domain.Entities.Booking
         public decimal AccruedInterest { get; set; }
         public decimal Yield { get; set; }
 
+        //for sell
+        public decimal? FMDQCharge { get; set; }
+        public decimal? CustodyFee { get; set; }
+        public decimal? WithHoldingTax { get; set; }
 
         public BookingTransactionType BookingTransactionType { get; set; }
 

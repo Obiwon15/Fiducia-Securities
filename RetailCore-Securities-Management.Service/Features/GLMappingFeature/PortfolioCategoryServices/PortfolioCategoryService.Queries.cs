@@ -15,7 +15,7 @@ namespace RetailCore_Securities_Management.Service.Features.GLMappingFeature.Por
             var records = await _repo.GetAllQueryable(null, null, null);
             records = records.OrderByDescending(c => c.Updated_At).AsQueryable();
 
-            records = records.Where(c => c.State == ProductState.Active || c.State == ProductState.Inactive);
+           // records = records.Where(c => c.State == ProductState.Active || c.State == ProductState.Inactive);
 
 
             if (!string.IsNullOrEmpty(filter.Search))
@@ -45,7 +45,7 @@ namespace RetailCore_Securities_Management.Service.Features.GLMappingFeature.Por
             //    records = records.Where(c => c.State != ProductState.Pending);
 
             if (filter.Category is not null)
-                records = records.Where(c => filter.Category == filter.Category.Value);
+                records = records.Where(c => c.Category == filter.Category.Value);
 
             if (filter.Start_Date is not null)
                 records = records.Where(c => c.Updated_At >= filter.Start_Date.Value.StartofDay());
@@ -73,7 +73,7 @@ namespace RetailCore_Securities_Management.Service.Features.GLMappingFeature.Por
             if(category is not null)
                 records = records.Where(c => c.Category == category);
 
-            records = records.Where(c => c.State == ProductState.Active | c.State == ProductState.Inactive);
+          //  records = records.Where(c => c.State == ProductState.Active | c.State == ProductState.Inactive);
 
             records = GenericFilters<PortfolioCategory>
                    .ApplyOwnerFilter(filterBy, user, records);
