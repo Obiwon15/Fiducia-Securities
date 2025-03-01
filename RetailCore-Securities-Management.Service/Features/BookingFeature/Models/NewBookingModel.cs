@@ -43,6 +43,13 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature.Model
         public decimal? CustodyFee { get; set; }
         public decimal? WithHoldingTax { get; set; }
 
+        //temp fields
+        public string Issuer { get; set; }
+        public decimal? Yied { get; set; }
+        public decimal? DirtyPrice { get; set; }
+        public decimal? AccruredInterest { get; set; }
+
+
         public bool IsDraft { get; set; }
         public Guid? RequestId { get; set; }
 
