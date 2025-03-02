@@ -29,5 +29,6 @@ namespace RetailCore_Securities_Management.Service.Features.BondCalculationFeatu
         public decimal DirtyPrice { get; set; }
         public decimal BondConsideration { get; set; }
         public decimal CouponReceivable { get; set; }
+        public decimal DiscountPremiumAmount { get; set; }
     }
 }
