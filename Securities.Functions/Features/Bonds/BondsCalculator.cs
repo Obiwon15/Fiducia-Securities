@@ -64,5 +64,11 @@ namespace Securities.Functions.Features.Bonds
             var result = percentAccruedInt * faceValue;
             return Math.Round(result,2);
         }
+
+        public static decimal DiscountOrPremiumAmount(decimal faceValue, decimal cleanPrice)
+        {
+            var discountOrPremiumAmount = faceValue * ((cleanPrice - 100) / 100);
+            return discountOrPremiumAmount;
+        }
     }
 }
