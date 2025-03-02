@@ -21,7 +21,7 @@ namespace RetailCore_Securities_Management.Service.Features.JournalPostingFeatur
         public async Task<JournalPostResponse> PostJournal(JournalPostModel model, AppUser user, string token)
         {
            
-            model.JournalDefaults(user);
+           // model.JournalDefaults(user,user);
             var baseUrl = Environment.GetEnvironmentVariable(EnvNames.AccountingUrl);
 
             var url = $"{baseUrl}/postjournal/investment";

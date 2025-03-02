@@ -3,29 +3,32 @@ using RetailCore_Securities_Management.Domain.Entities.Booking;
 using RetailCore_Securities_Management.Domain.Entities.GLMapping;
 using RetailCore_Securities_Management.Domain.Models;
 using RetailCore_Securities_Management.Infrastructure;
+using RetailCore_Securities_Management.Service.Features.BondCalculationFeature;
 using RetailCore_Securities_Management.Service.Features.JournalPostingFeatures;
 using RetailCore_Securities_Management.Service.Features.JournalPostingFeatures.Models;
 using System.ComponentModel.DataAnnotations;
 
 namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
 {
-    public partial class AccountEntry
+    public partial class AccountEntry : IAccountEntry
     {
 
         private readonly IGenericRepository<PortfolioCategory> _repoPortfolioCategory;
         private readonly IGenericRepository<SecurityBooking> _repoBooking;
         private readonly IGenericRepository<Product> _repoProduct;
         private readonly IJournalPostService _journalPostService;
-        public AccountEntry(IGenericRepository<PortfolioCategory> repoPortfolioCategory, IGenericRepository<SecurityBooking> repoBooking, IGenericRepository<Product> repoProduct, IJournalPostService journalPostService)
+        private readonly IBondCalculationService _calculator;
+        public AccountEntry(IGenericRepository<PortfolioCategory> repoPortfolioCategory, IGenericRepository<SecurityBooking> repoBooking, IGenericRepository<Product> repoProduct, IJournalPostService journalPostService, IBondCalculationService calculator)
         {
             _repoPortfolioCategory = repoPortfolioCategory;
             _repoBooking = repoBooking;
             _repoProduct = repoProduct;
             _journalPostService = journalPostService;
+            _calculator = calculator;
         }
 
 
-        public async Task<(PortfolioCategory glMapping, SecurityBooking booking, Product product)> Initialize(Guid bookingId)
+        private async Task<(PortfolioCategory glMapping, SecurityBooking booking, Product product)> Initialize(Guid bookingId)
         {
             var booking = await _repoBooking.GetByIdAsync(bookingId);
             if (booking is null)
@@ -54,10 +57,22 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
             var accountingInfo = await Initialize(bookingId);
             var glMapping = accountingInfo.glMapping;
             var bookingInfo = accountingInfo.booking;
+            var productInfo = accountingInfo.product;
 
+            var calc = _calculator.AllBondCalc(new()
+            {
+                CleanPrice = bookingInfo.Price,
+                FaceValue = bookingInfo.FaceValue,
+                CouponRate = productInfo.CouponRate.Value,
+                Interval = productInfo.CouponFrequency.Value,
+
+                ValueDate = bookingInfo.ValueDate,
+                MaturityDate = productInfo.MaturityDate,
+
+            }).Data;
             JournalPostModel journal = new()
             {
-                currencyCode = "",
+                currencyCode = accountingInfo.product.Currency,
                 reconciliationRemarks = $"",
                 transactionSubSource = TransactionSubSource.PURCHASEOFSECURITIES,
             };
@@ -74,7 +89,7 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
             journal.AddDebitEntry(new()
             {
                 debitAccountNumber = glMapping.CouponRecievableAccount,
-                debitAmount = 0,
+                debitAmount = calc.CouponReceivable,
                 debitNarration = $"",
 
             });
@@ -89,7 +104,7 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
             journal.AddCreditEntry(new()
             {
                 creditAccountNumber = glMapping.CBN_NostroAccount,
-                creditAmount = 0,
+                creditAmount = calc.BondConsideration,
                 creditNarration = $""
             });
 
@@ -97,5 +112,8 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
 
             await _journalPostService.PostJournal(journal, user, token);
         }
+
+        
     }
+
 }
