@@ -54,7 +54,7 @@ namespace RetailCore_Securities_Management.Api.Controllers.v1
         [Permission($"{InvestmentPermissions.CREATE_INVESTMENT_PRODUCT},{InvestmentPermissions.VIEW_ALL_INVESTMENT_PRODUCT_RECORDS},{InvestmentPermissions.AUTHORIZE_INVESTMENT_PRODUCT_REQUESTS},{InvestmentPermissions.LIQUIDATE_INVESTMENT},{InvestmentPermissions.BOOK_INVESTMENT},{InvestmentPermissions.LIQUIDATE_INVESTMENT},{InvestmentPermissions.AUTHORIZE_INVESTMENT_MANAGEMENT_REQUESTS}")]
         [HttpPost]
         [ProducesResponseType(typeof(PagedResponse<Product>), 200)]
-        public async Task<IActionResult> GetProduct([FromBody] GetProductFilters filter)
+        public async Task<IActionResult> GetProducts([FromBody] GetProductFilters filter)
         {
             var result = await _service.GetProducts(filter, CurrentUser);             
 

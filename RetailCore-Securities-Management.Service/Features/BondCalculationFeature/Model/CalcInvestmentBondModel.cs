@@ -12,8 +12,8 @@ namespace RetailCore_Securities_Management.Service.Features.BondCalculationFeatu
         public decimal FaceValue { get; set; }
         public decimal InterestRate { get; set; }
         public int Tenor { get; set; }
-        public DateTime? ValueDate { get; set; }
-        public DateTime? MaturityDate { get; set; }
+        public DateOnly? ValueDate { get; set; }
+        public DateOnly? MaturityDate { get; set; }
         public decimal? CouponRate { get; set; }
         //public Frequency? Frequency { get; set; }
         public decimal? CleanPrice { get; set; }
@@ -22,12 +22,13 @@ namespace RetailCore_Securities_Management.Service.Features.BondCalculationFeatu
 
     public class CalcInvestmentBondResponse
     {
-        public DateTime? LastCouponDate { get; set; }
-        public DateTime? NextCouponDate { get; set; }
+        public DateOnly? LastCouponDate { get; set; }
+        public DateOnly? NextCouponDate { get; set; }
         public decimal AccruedInterest { get; set; }
         public decimal YieldRate { get; set; }
         public decimal DirtyPrice { get; set; }
         public decimal BondConsideration { get; set; }
         public decimal CouponReceivable { get; set; }
+        public decimal DiscountPremiumAmount { get; set; }
     }
 }

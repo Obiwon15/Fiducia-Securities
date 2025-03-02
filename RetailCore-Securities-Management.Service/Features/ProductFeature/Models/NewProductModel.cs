@@ -1,4 +1,5 @@
 ﻿using Microsoft.VisualBasic;
+using RetailCore_Securities_Management.Domain.Common;
 using RetailCore_Securities_Management.Domain.Entities;
 using RetailCore_Securities_Management.Domain.Models;
 using RetailCore_Securities_Management.Service.Exceptions;
@@ -24,12 +25,12 @@ namespace RetailCore_Securities_Management.Service.Features.ProductFeature.Model
         public string Currency { get; set; }
         public DateOnly? IssueDate { get; set; }
         public DateOnly? MaturityDate { get; set; }
-        public DateOnly ? FirstSettlementDate { get; set; }
+        public DateOnly? FirstSettlementDate { get; set; }
 
 
         #region specific to interest bearing
         public decimal? CouponRate { get; set; }
-        public CouponFrequency? CouponFrequency { get; set; }
+        public SecurityPurchaseIntervals? CouponFrequency { get; set; }
         public DateOnly? FirstCouponDate { get; set; }
         public DateOnly? NextCouponDate { get; set; }
         public decimal? WithouholdingTax { get; set; }
