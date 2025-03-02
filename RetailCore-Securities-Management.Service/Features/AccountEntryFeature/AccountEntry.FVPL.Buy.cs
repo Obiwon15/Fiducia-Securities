@@ -10,7 +10,7 @@ using System.ComponentModel.DataAnnotations;
 
 namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
 {
-    public partial class AccountEntry
+    public partial class AccountEntry : IAccountEntry
     {
 
         private readonly IGenericRepository<PortfolioCategory> _repoPortfolioCategory;
@@ -28,7 +28,7 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
         }
 
 
-        public async Task<(PortfolioCategory glMapping, SecurityBooking booking, Product product)> Initialize(Guid bookingId)
+        private async Task<(PortfolioCategory glMapping, SecurityBooking booking, Product product)> Initialize(Guid bookingId)
         {
             var booking = await _repoBooking.GetByIdAsync(bookingId);
             if (booking is null)
@@ -59,17 +59,20 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
             var bookingInfo = accountingInfo.booking;
             var productInfo = accountingInfo.product;
 
-            decimal couponReceivable = _calculator.AllBondCalc(new() { 
+            var calc = _calculator.AllBondCalc(new()
+            {
                 CleanPrice = bookingInfo.Price,
-                FaceValue = bookingInfo.FaceValue, 
-                CouponRate = productInfo.CouponRate.Value, 
-                Interval = productInfo.CouponFrequency.Value, 
+                FaceValue = bookingInfo.FaceValue,
+                CouponRate = productInfo.CouponRate.Value,
+                Interval = productInfo.CouponFrequency.Value,
 
-              ValueDate = bookingInfo.ValueDate, MaturityDate = bookingInfo.Product.MaturityDate.Value, CountBasis = bookingInfo.Product.CountBasis, WithholdingTax = bookingInfo.Product.WithouholdingTax.Value });
+                ValueDate = bookingInfo.ValueDate,
+                MaturityDate = productInfo.MaturityDate,
 
+            }).Data;
             JournalPostModel journal = new()
             {
-                currencyCode = accountingInfo.product.Currency ,
+                currencyCode = accountingInfo.product.Currency,
                 reconciliationRemarks = $"",
                 transactionSubSource = TransactionSubSource.PURCHASEOFSECURITIES,
             };
@@ -86,7 +89,7 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
             journal.AddDebitEntry(new()
             {
                 debitAccountNumber = glMapping.CouponRecievableAccount,
-                debitAmount = 0,
+                debitAmount = calc.CouponReceivable,
                 debitNarration = $"",
 
             });
@@ -101,7 +104,7 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
             journal.AddCreditEntry(new()
             {
                 creditAccountNumber = glMapping.CBN_NostroAccount,
-                creditAmount = 0,
+                creditAmount = calc.BondConsideration,
                 creditNarration = $""
             });
 
@@ -109,5 +112,8 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
 
             await _journalPostService.PostJournal(journal, user, token);
         }
+
+        
     }
+
 }
