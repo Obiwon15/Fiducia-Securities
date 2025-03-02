@@ -16,12 +16,14 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
         private readonly IGenericRepository<SecurityBooking> _securityBookingRepository;
         private readonly IGenericRepository<SecurityBookingRequest> _repo;
         private readonly ISecurityActivityLogService _activitylogService;
+        private readonly IGenericRepository<Product> _repoProduct;
 
-        public SecurityBookingRequestService(IGenericRepository<SecurityBooking> securityBookingRepository, IGenericRepository<SecurityBookingRequest> securityBookingRequestRepository, ISecurityActivityLogService activitylogService)
+        public SecurityBookingRequestService(IGenericRepository<SecurityBooking> securityBookingRepository, IGenericRepository<SecurityBookingRequest> securityBookingRequestRepository, ISecurityActivityLogService activitylogService, IGenericRepository<Product> repoProduct)
         {
             _securityBookingRepository = securityBookingRepository;
             _repo = securityBookingRequestRepository;
             _activitylogService = activitylogService;
+            _repoProduct = repoProduct;
         }
 
         public async Task<AppResponse<bool>> Delete(Guid requestId, AppUser user)
@@ -130,6 +132,14 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
 
             SecurityBooking securityBooking = new();
             securityBooking.MapToBooking(model);
+
+            var product = await _repoProduct.GetByIdAsync(securityBooking.ProductId);
+            if (product is null)
+                throw new ValidationException("Product selected for this booking not found");
+
+            securityBooking.SecurityCode= product.SecurityCode;
+            securityBooking.SecurityName= product.SecurityName;
+
 
 
             var description = $"Security booking created and approved for {securityBooking.BookingType.ToString()} by {user.FullName}";

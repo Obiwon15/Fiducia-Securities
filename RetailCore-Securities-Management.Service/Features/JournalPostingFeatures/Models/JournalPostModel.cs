@@ -48,7 +48,7 @@ namespace RetailCore_Securities_Management.Service.Features.JournalPostingFeatur
             return model;
         }
 
-        public static void ValidateJournalTotal(this JournalPostModel journalPost)
+        public static void ValidateJournal(this JournalPostModel journalPost, AppUser user)
         {
             var totalCredits = journalPost.creditEntries.Sum(c => c.creditAmount);
             var totalDebits = journalPost.debitEntries.Sum(c => c.debitAmount);
@@ -57,9 +57,11 @@ namespace RetailCore_Securities_Management.Service.Features.JournalPostingFeatur
             {
                 throw new ValidationException($"Total Debits {totalDebits} not equal to total credits {totalCredits}");
             }
+            JournalDefaults(journalPost, user);
+
         }
 
-        public static void JournalDefaults(this JournalPostModel model, AppUser user)
+        public static void JournalDefaults( JournalPostModel model, AppUser user)
         {
             model.approvedBy = user.UserId;
             model.postedBy = user.UserId;
