@@ -18,8 +18,8 @@ namespace RetailCore_Securities_Management.Service.Features.BondCalculationFeatu
 
         public AppResponse<CalcInvestmentBondResponse> AllBondCalc(CalcInvestmentBondModel model)
         {
-            DateTime? lastCouponDate = null;
-            DateTime? nextCouponDate = null;
+            DateOnly? lastCouponDate = null;
+            DateOnly? nextCouponDate = null;
             decimal accruedInterest = 0;
             decimal yieldRate = 0;
             decimal dirtyPrice = 0;
