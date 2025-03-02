@@ -11,7 +11,7 @@ namespace RetailCore_Securities_Management.Service.Features.CustomerPortfolioFea
         public string FirstName { get; set; }
         public string LastName { get; set; }
         public string OtherName { get; set; }
-        public string CustomerId { get; set; }
+        public Guid CustomerId { get; set; }
         public string CustomerType { get; set; }
         public string CustomerBVN { get; set; }
         public string PhoneNumber { get; set; }
@@ -25,5 +25,6 @@ namespace RetailCore_Securities_Management.Service.Features.CustomerPortfolioFea
         public string Status { get; set; }
         public bool IsDraft { get; set; }
         public Guid? RequestId { get; set; }
+        public string AccountId { get; set; }
     }
 }

@@ -10,7 +10,7 @@ namespace RetailCore_Securities_Management.Domain.Entities
     public class CustomerPortfolioRequest : BaseEntity
     {
         public string CustomerName { get; set; }
-        public string CustomerId { get; set; }
+        public Guid CustomerId { get; set; }
         public string Request { get; set; }
         public RequestType RequestType { get; set; }
         public Guid InitiatorId { get; set; }
@@ -24,5 +24,6 @@ namespace RetailCore_Securities_Management.Domain.Entities
         public string RecentlyUpdatedMeta { get; set; }
         public string Reason { get; set; }
         public Guid RequestId { get; set; }
+        public string AccountId { get; set; }
     }
 }
