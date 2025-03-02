@@ -90,13 +90,13 @@ namespace RetailCore_Securities_Management.Service.Features.CustomerPortfolioFea
             records = GenericFilters<CustomerPortfolio>
                    .ApplyOwnerFilter(filterBy, user, records);
 
-            //var active = records.Where(c => c.State == ProductState.Active);
-            //var inactive = records.Where(c => c.State == ProductState.Inactive);
+            //var active = records.Where(c => c.Status == Status.Active);
+            //var inactive = records.Where(c => c.Status == Status.Inactive);
 
             var anaytics = new Dictionary<string, int>();
             anaytics.Add("All", records.Count());
             //anaytics.Add("A", active.Count());
-            // anaytics.Add("I", inactive.Count());
+            //anaytics.Add("I", inactive.Count());
 
             return new AppResponse<object>(anaytics, "Stats");
         }
