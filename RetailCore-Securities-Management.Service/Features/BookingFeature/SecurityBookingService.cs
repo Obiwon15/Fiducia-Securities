@@ -149,6 +149,11 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
 
                 booking.SecurityBookingRequestId = request.Id;
 
+                booking.Created_By = request.Created_By;
+                booking.Created_By_Id = request.Created_By_Id;
+                booking.Created_By_Branch = request.Created_By_Branch;
+                booking.Created_By_BranchName = request.Created_By_BranchName;
+
                 booking.ApprovedOn = DateTime.UtcNow;
                 booking.Approved_By = user.FullName;
                 booking.Approved_By_Id = user.UserId;

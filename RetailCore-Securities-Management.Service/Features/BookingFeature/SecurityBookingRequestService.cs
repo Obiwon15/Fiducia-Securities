@@ -149,7 +149,10 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
 
 
             var description = $"Security booking created and approved for {securityBooking.BookingType.ToString()} by {user.FullName}";
-
+            securityBooking.Created_By = request.Created_By;
+            securityBooking.Created_By_Id = request.Created_By_Id;
+            securityBooking.Created_By_Branch = request.Created_By_Branch;
+            securityBooking.Created_By_BranchName = request.Created_By_BranchName;
             securityBooking.SecurityBookingRequestId = request.Id;
             securityBooking.ApprovedOn = DateTime.UtcNow;
             securityBooking.Approved_By = user.FullName;

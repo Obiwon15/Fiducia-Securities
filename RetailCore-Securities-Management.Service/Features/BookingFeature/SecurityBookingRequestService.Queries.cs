@@ -64,7 +64,18 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
 
             var analytics = new Dictionary<string, int>
             {
-                { "All", records.Count() }
+                {
+                    "All", records.Count()
+                },
+                {
+                    "P", records.Count(c => c.RequestStatus == RequestStatus.InReview)
+                },
+                { "D", records.Count(c => c.RequestStatus == RequestStatus.Draft) },
+                { "A", records.Count(c => c.RequestStatus == RequestStatus.Approved) },
+                {  "R", records.Count(c => c.RequestStatus == RequestStatus.InIssue) }
+
+
+
             };
 
             return new AppResponse<object>(analytics, "Stats");
