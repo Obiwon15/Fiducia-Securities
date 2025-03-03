@@ -3,7 +3,9 @@ using RetailCore_Securities_Management.Domain.Entities;
 using RetailCore_Securities_Management.Domain.Entities.Booking;
 using RetailCore_Securities_Management.Domain.Models;
 using RetailCore_Securities_Management.Infrastructure;
+using RetailCore_Securities_Management.Service.Features.AccountEntryFeature;
 using RetailCore_Securities_Management.Service.Features.ActivityLogFeatures;
+using RetailCore_Securities_Management.Service.Features.BondCalculationFeature;
 using RetailCore_Securities_Management.Service.Features.BookingFeature.Models;
 using RetailCore_Securities_Management.Service.Features.ProductRequestFeature.Models;
 using System.ComponentModel.DataAnnotations;
@@ -17,13 +19,17 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
         private readonly IGenericRepository<SecurityBookingRequest> _repo;
         private readonly ISecurityActivityLogService _activitylogService;
         private readonly IGenericRepository<Product> _repoProduct;
+        private readonly IAccountEntry _accountingEntry;
+        private readonly IBondCalculationService _calculator;
 
-        public SecurityBookingRequestService(IGenericRepository<SecurityBooking> securityBookingRepository, IGenericRepository<SecurityBookingRequest> securityBookingRequestRepository, ISecurityActivityLogService activitylogService, IGenericRepository<Product> repoProduct)
+        public SecurityBookingRequestService(IGenericRepository<SecurityBooking> securityBookingRepository, IGenericRepository<SecurityBookingRequest> securityBookingRequestRepository, ISecurityActivityLogService activitylogService, IGenericRepository<Product> repoProduct, IAccountEntry accountingEntry, IBondCalculationService calculator)
         {
             _securityBookingRepository = securityBookingRepository;
             _repo = securityBookingRequestRepository;
             _activitylogService = activitylogService;
             _repoProduct = repoProduct;
+            _accountingEntry = accountingEntry;
+            _calculator = calculator;
         }
 
         public async Task<AppResponse<bool>> Delete(Guid requestId, AppUser user)
@@ -150,6 +156,29 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
             securityBooking.Approved_By_Id = user.UserId;
             securityBooking.Approved_By_Branch_Id = user.BranchCode;
 
+
+            if (model.ProductId is not null)
+            {
+                var calc = _calculator.AllBondCalc(new()
+                {
+                    CleanPrice = model.Price,
+                    FaceValue = model.FaceValue,
+                    CouponRate = product.CouponRate,
+                    Interval = product.CouponFrequency,
+
+                    ValueDate = model.ValueDate,
+                    MaturityDate = product.MaturityDate,
+
+                }).Data;
+
+                model.AccruedInterest = calc.AccruedInterest;
+                model.DirtyPrice = calc.DirtyPrice;
+                model.Yield = calc.YieldRate;
+                model.Consideration = calc.BondConsideration;
+
+
+            }
+
             await _securityBookingRepository.AddAsync(securityBooking);
 
             request.SecurityBookingId = securityBooking.Id;
@@ -157,7 +186,10 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
 
             await _repo.UpdateAsync(request);
 
+            await _accountingEntry.LongBuy(securityBooking.Id, request.Id, user, "");
+
             await _activitylogService.AddLog(new() { Description = description, SecurityBookingId = securityBooking.Id, SecurityBookingRequestId = request.Id });
+       
         }
 
         private async Task ApproveModification(SecurityBookingRequest request, AppUser user)

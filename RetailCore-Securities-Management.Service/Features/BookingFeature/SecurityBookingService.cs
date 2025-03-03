@@ -3,7 +3,9 @@ using RetailCore_Securities_Management.Domain.Entities;
 using RetailCore_Securities_Management.Domain.Entities.Booking;
 using RetailCore_Securities_Management.Domain.Models;
 using RetailCore_Securities_Management.Infrastructure;
+using RetailCore_Securities_Management.Service.Features.AccountEntryFeature;
 using RetailCore_Securities_Management.Service.Features.ActivityLogFeatures;
+using RetailCore_Securities_Management.Service.Features.BondCalculationFeature;
 using RetailCore_Securities_Management.Service.Features.BookingFeature.Models;
 using System.ComponentModel.DataAnnotations;
 using System.Text.Json;
@@ -15,12 +17,18 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
         private readonly IGenericRepository<SecurityBooking> _repo;
         private readonly IGenericRepository<SecurityBookingRequest> _repoRequest;
         private readonly ISecurityActivityLogService _activitylogService;
+        private readonly IAccountEntry _accountingEntry;
+        private readonly IBondCalculationService _calculator;
+        private readonly IGenericRepository<Product> _repoProduct;
 
-        public SecurityBookingService(IGenericRepository<SecurityBooking> repo, IGenericRepository<SecurityBookingRequest> repoRequest, ISecurityActivityLogService activitylogService)
+        public SecurityBookingService(IGenericRepository<SecurityBooking> repo, IGenericRepository<SecurityBookingRequest> repoRequest, ISecurityActivityLogService activitylogService, IAccountEntry accountingEntry, IBondCalculationService calculator, IGenericRepository<Product> repoProduct)
         {
             _repo = repo;
             _repoRequest = repoRequest;
             _activitylogService = activitylogService;
+            _accountingEntry = accountingEntry;
+            _calculator = calculator;
+            _repoProduct = repoProduct;
         }
 
         public async Task<AppResponse<Guid>> Add(NewBookingModel model, AppUser user)
@@ -60,6 +68,34 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
             SecurityBookingRequest request = await GetOrCreateBookingRequest(model);
             request.SecurityBookingId = bookingId;
             BookingMapper.RequestMapping(model, requestType, actiontype, user, options, request);
+
+            if (model.ProductId is not null)
+            {
+
+                var product = await _repoProduct.GetByIdAsync(model.ProductId.Value);
+
+                if (product != null)
+                {
+
+                    var calc = _calculator.AllBondCalc(new()
+                    {
+                        CleanPrice = model.Price,
+                        FaceValue = model.FaceValue,
+                        CouponRate = product.CouponRate,
+                        Interval = product.CouponFrequency,
+
+                        ValueDate = model.ValueDate,
+                        MaturityDate = product.MaturityDate,
+
+                    }).Data;
+
+                    model.AccruedInterest = calc.AccruedInterest;
+                    model.DirtyPrice = calc.DirtyPrice;
+                    model.Yield = calc.YieldRate;
+                    model.Consideration = calc.BondConsideration;
+
+                }
+            }
 
             if (model.RequestId is null)
                 await _repoRequest.AddAsync(request);
@@ -118,6 +154,33 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                 booking.Approved_By_Id = user.UserId;
                 booking.Approved_By_Branch_Id = user.BranchCode;
 
+                if (model.ProductId is not null)
+                {
+
+                    var product = await _repoProduct.GetByIdAsync(model.ProductId.Value);
+                    if (product is null)
+                        throw new ValidationException("Product selected for this booking not found, Security buy pending");
+
+                    var calc = _calculator.AllBondCalc(new()
+                    {
+                        CleanPrice = model.Price,
+                        FaceValue = model.FaceValue,
+                        CouponRate = product.CouponRate,
+                        Interval = product.CouponFrequency,
+
+                        ValueDate = model.ValueDate,
+                        MaturityDate = product.MaturityDate,
+
+                    }).Data;
+
+                    model.AccruedInterest = calc.AccruedInterest;
+                    model.DirtyPrice = calc.DirtyPrice;
+                    model.Yield = calc.YieldRate;
+                    model.Consideration = calc.BondConsideration;
+
+
+                }
+
                 await _repo.AddAsync(booking);
 
                 request.SecurityBookingId = booking.Id;
@@ -125,6 +188,9 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                 _repoRequest.ClearChanges();
                 await _repoRequest.UpdateAsync(request);
                 await _activitylogService.AddLog(new() { Description = description, SecurityBookingId = null, SecurityBookingRequestId = request.Id });
+
+                await _accountingEntry.LongBuy(booking.Id, request.Id, user, "");
+
             }
             else
             {
