@@ -157,6 +157,9 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                 switch (request.BookingTransactionType)
                 {
                     case BookingTransactionType.Buy:
+                        await LongBuy(model, request, description, booking, user);
+                        break;
+                        case BookingTransactionType.Sell:
                         break;
                 }
 
@@ -177,7 +180,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
             return (true, "Request saved", request);
         }
 
-        private async Task LongBuy(NewBookingModel model, SecurityBookingRequest request, string description, SecurityBooking booking)
+        private async Task LongBuy(NewBookingModel model, SecurityBookingRequest request, string description, SecurityBooking booking, AppUser user)
         {
             if (model.ProductId is not null)
             {
