@@ -160,13 +160,13 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                         await LongBuy(model, request, description, booking, user);
                         break;
                         case BookingTransactionType.Sell:
+
+
+                        await LongSale(model, request, description, booking, user);
                         break;
                 }
 
                
-
-               
-
             }
             else
             {
@@ -207,6 +207,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                 model.Consideration = calc.BondConsideration;
 
             }
+            
             booking.Position = model.FaceValue;
 
             await _repo.AddAsync(booking);
@@ -225,9 +226,109 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
 
                 // throw;
             }
-
-
         }
+
+
+        private async Task LongSale(NewBookingModel model, SecurityBookingRequest request, string description, SecurityBooking booking, AppUser user)
+        {
+            if (model.ProductId is not null)
+            {
+
+                var product = await _repoProduct.GetByIdAsync(model.ProductId.Value);
+                if (product is null)
+                    throw new ValidationException("Product selected for this booking not found, Security buy pending");
+
+                var calc = _calculator.AllBondCalc(new()
+                {
+                    CleanPrice = model.Price,
+                    FaceValue = model.FaceValue,
+                    CouponRate = product.CouponRate,
+                    Interval = product.CouponFrequency,
+
+                    ValueDate = model.ValueDate,
+                    MaturityDate = product.MaturityDate,
+
+                }).Data;
+
+                model.AccruedInterest = calc.AccruedInterest;
+                model.DirtyPrice = calc.DirtyPrice;
+                model.Yield = calc.YieldRate;
+                model.Consideration = calc.BondConsideration;
+
+            }
+            booking.Position = -model.FaceValue;
+
+
+            await _repo.AddAsync(booking);
+
+            request.SecurityBookingId = booking.Id;
+            request.RequestStatus = RequestStatus.Approved;
+            _repoRequest.ClearChanges();
+            await _repoRequest.UpdateAsync(request);
+            await _activitylogService.AddLog(new() { Description = description, SecurityBookingId = null, SecurityBookingRequestId = request.Id });
+            try
+            {
+                await _accountingEntry.LongBuy(booking.Id, request.Id, user, "");
+            }
+            catch (Exception ex)
+            {
+
+                // throw;
+            }
+        }
+
+        private async Task Sale(NewBookingModel model, SecurityBookingRequest request, string description, SecurityBooking booking, AppUser user)
+        {
+            if (model.ProductId is not null)
+            {
+
+                var product = await _repoProduct.GetByIdAsync(model.ProductId.Value);
+                if (product is null)
+                    throw new ValidationException("Product selected for this booking not found, Security buy pending");
+
+                var calc = _calculator.AllBondCalc(new()
+                {
+                    CleanPrice = model.Price,
+                    FaceValue = model.FaceValue,
+                    CouponRate = product.CouponRate,
+                    Interval = product.CouponFrequency,
+
+                    ValueDate = model.ValueDate,
+                    MaturityDate = product.MaturityDate,
+
+                }).Data;
+
+                model.AccruedInterest = calc.AccruedInterest;
+                model.DirtyPrice = calc.DirtyPrice;
+                model.Yield = calc.YieldRate;
+                model.Consideration = calc.BondConsideration;
+
+            }
+            booking.Position = -model.FaceValue;
+            booking.Price = model.Price.Value;
+            booking.DirtyPrice = model.DirtyPrice.Value;
+            booking.AccruedInterest = model.AccruedInterest.Value;
+            booking.Consideration -= model.Consideration;
+
+            await _repo.UpdateAsync(booking);
+
+            request.SecurityBookingId = booking.Id;
+            request.RequestStatus = RequestStatus.Approved;
+            _repoRequest.ClearChanges();
+            await _repoRequest.UpdateAsync(request);
+            await _activitylogService.AddLog(new() { Description = description, SecurityBookingId = null, SecurityBookingRequestId = request.Id });
+            try
+            {
+                await _accountingEntry.LongBuy(booking.Id, request.Id, user, "");
+            }
+            catch (Exception ex)
+            {
+
+                // throw;
+            }
+        }
+
+
 
         private async Task<(bool status, string message, SecurityBookingRequest data)> SaveEditRequest(SecurityBooking booking, NewBookingModel model, RequestType requestType, string actiontype, AppUser user)
         {

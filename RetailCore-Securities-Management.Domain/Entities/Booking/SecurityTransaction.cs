@@ -8,5 +8,23 @@ namespace RetailCore_Securities_Management.Domain.Entities.Booking
 {
     public class SecurityTransaction:BaseEntity
     {
+        public Guid SecurityBookingId { get; set; }
+        public Guid SecurityBookingRequestId { get; set; }
+        public DateOnly TradeDate { get; set; }
+        public DateOnly ValueDate { get; set; }
+
+        public decimal FaceValue { get; set; }
+        public decimal Price { get; set; }
+        public decimal Consideration { get; set; }
+        public decimal DirtyPrice { get; set; }
+        public decimal AccruedInterest { get; set; }
+        public decimal Yield { get; set; }
+
+
+        public decimal? FMDQCharge { get; set; }
+        public decimal? CustodyFee { get; set; }
+        public decimal? WithHoldingTax { get; set; }
+
+        public BookingTransactionType BookingTransactionType { get; set; }
     }
 }
