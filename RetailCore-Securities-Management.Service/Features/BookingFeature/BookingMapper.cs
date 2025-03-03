@@ -56,7 +56,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
             request.RequestType = requestType;
             request.MetaInfo = JsonSerializer.Serialize<NewBookingModel>(model, options);
             request.RequestStatus = RequestStatus.Draft;
-            request.Request = $"{actiontype} of {model.BookingType.ToString()}";
+            request.Request = $"{actiontype} of {model.Issuer}";
             request.Department = user.Department;
         }
 
