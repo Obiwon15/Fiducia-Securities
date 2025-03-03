@@ -39,7 +39,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
 
                 return new AppResponse<Guid>(draftresult.data.Id, draftresult.message, null);
             }
-            var result = await SaveRequest(model, RequestType.Create, "Create", user);
+            var result = await SaveRequest(model, RequestType.Create, "Purchase", user);
 
             return new AppResponse<Guid>(result.data.Id, result.message, null);
         }
