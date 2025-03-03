@@ -185,8 +185,17 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
             request.RequestStatus = RequestStatus.Approved;
 
             await _repo.UpdateAsync(request);
+            try
+            {
+                await _accountingEntry.LongBuy(securityBooking.Id, request.Id, user, "");
+            }
+            catch (Exception ex)
+            {
 
-            await _accountingEntry.LongBuy(securityBooking.Id, request.Id, user, "");
+               // throw;
+            }
+
+         
 
             await _activitylogService.AddLog(new() { Description = description, SecurityBookingId = securityBooking.Id, SecurityBookingRequestId = request.Id });
        
