@@ -50,7 +50,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
             return new AppResponse<bool>(true, "Request has been deleted", null);
         }
 
-        public async Task<AppResponse<bool>> ApproveRequest(Guid requestId, AppUser user)
+        public async Task<AppResponse<bool>> ApproveRequest(Guid requestId, AppUser user, string token)
         {
             var record = await _repo.GetByIdAsync(requestId);
 
@@ -71,7 +71,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
             switch (record.RequestType)
             {
                 case RequestType.Create:
-                    await ApproveCreation(record, user);
+                    await ApproveCreation(record, user, token);
                     break;
                 case RequestType.Modify:
                     await ApproveModification(record, user);
@@ -131,7 +131,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
             return new AppResponse<bool>(true, $"Security booking {rejectrecord.RequestType.ToString()} rejected", null);
         }
 
-        private async Task ApproveCreation(SecurityBookingRequest request, AppUser user)
+        private async Task ApproveCreation(SecurityBookingRequest request, AppUser user, string token)
         {
             var options = new JsonSerializerOptions { PropertyNamingPolicy = JsonNamingPolicy.CamelCase };
             var model = JsonSerializer.Deserialize<NewBookingModel>(request.MetaInfo, options);
@@ -197,7 +197,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
             await _repo.UpdateAsync(request);
             try
             {
-                await _accountingEntry.LongBuy(securityBooking.Id, request.Id, user, "");
+                await _accountingEntry.LongBuy(securityBooking.Id, request.Id, user, token);
             }
             catch (Exception ex)
             {
