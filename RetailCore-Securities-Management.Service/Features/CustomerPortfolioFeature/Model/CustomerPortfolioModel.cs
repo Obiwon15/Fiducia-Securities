@@ -1,4 +1,5 @@
-﻿using System;
+﻿using RetailCore_Securities_Management.Domain.Entities;
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text;
@@ -11,7 +12,7 @@ namespace RetailCore_Securities_Management.Service.Features.CustomerPortfolioFea
         public string FirstName { get; set; }
         public string LastName { get; set; }
         public string OtherName { get; set; }
-        public Guid CustomerId { get; set; }
+        public string CustomerId { get; set; }
         public string CustomerType { get; set; }
         public string CustomerBVN { get; set; }
         public string PhoneNumber { get; set; }
