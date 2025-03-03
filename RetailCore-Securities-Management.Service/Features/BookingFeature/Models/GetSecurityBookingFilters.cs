@@ -11,7 +11,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature.Model
     public class GetSecurityBookingFilters: BaseFilter
     {
       
-        public string FilterParam { get; set; }
+        public int? FilterParam { get; set; }
         public string Filter_by { get; set; }
         public Portfolio_Type_Sub_Category[] Sub_Category_In { get; set; }
         public Portfolio_Type_Category[] Category_In { get; set; }

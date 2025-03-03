@@ -1,5 +1,6 @@
 ﻿using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using RetailCore_Securities_Management.Service.Features.AccountEntryFeature;
 using RetailCore_Securities_Management.Service.Features.ActivityLogFeatures;
 using RetailCore_Securities_Management.Service.Features.BondCalculationFeature;
 using RetailCore_Securities_Management.Service.Features.BookingFeature;
@@ -49,7 +50,10 @@ namespace RetailCore_Securities_Management.Service
 
             services.AddTransient<ISecurityActivityLogService, SecurityActivityLogService>();
             services.AddTransient<ISecurityBookingService, SecurityBookingService>();
+            services.AddTransient<ISecurityBookingRequestService, SecurityBookingRequestService>();
             services.AddTransient<IBondCalculationService, BondCalculationService>();
+            services.AddTransient<IAccountEntry, AccountEntry>();
+
 
 
         }

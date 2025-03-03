@@ -16,9 +16,17 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
 
          if (!string.IsNullOrEmpty(filter.Search))
             {
-                if (filter.FilterParam is not null)
+                if (filter.FilterParam is not null && filter.FilterParam == 0)
                 {
-                    // Add filter logic here if needed
+                    records = records.Where(c => c.SecurityCode.ToLower() == filter.Search.ToLower());
+                }
+                else if (filter.FilterParam is not null && filter.FilterParam == 1)
+                {
+                    records = records.Where(c => c.SecurityName.ToLower().Contains(filter.Search.ToLower()));
+                }
+                else
+                {
+                    records = records.Where(c => c.SecurityCode.ToLower() == filter.Search.ToLower() || c.SecurityName.ToLower().Contains(filter.Search.ToLower()));
                 }
             }
 
