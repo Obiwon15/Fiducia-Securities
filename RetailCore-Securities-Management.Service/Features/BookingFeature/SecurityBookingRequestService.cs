@@ -179,6 +179,13 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
 
             }
 
+            securityBooking.Position = model.FaceValue;
+            securityBooking.Position = model.FaceValue;
+            securityBooking.Price = model.Price.Value;
+            securityBooking.DirtyPrice = model.DirtyPrice.Value;
+            securityBooking.AccruedInterest = model.AccruedInterest.Value;
+            securityBooking.Consideration = model.Consideration;
+
             await _securityBookingRepository.AddAsync(securityBooking);
 
             request.SecurityBookingId = securityBooking.Id;
