@@ -154,51 +154,15 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                 booking.Approved_By_Id = user.UserId;
                 booking.Approved_By_Branch_Id = user.BranchCode;
 
-                if (model.ProductId is not null)
+                switch (request.BookingTransactionType)
                 {
-
-                    var product = await _repoProduct.GetByIdAsync(model.ProductId.Value);
-                    if (product is null)
-                        throw new ValidationException("Product selected for this booking not found, Security buy pending");
-
-                    var calc = _calculator.AllBondCalc(new()
-                    {
-                        CleanPrice = model.Price,
-                        FaceValue = model.FaceValue,
-                        CouponRate = product.CouponRate,
-                        Interval = product.CouponFrequency,
-
-                        ValueDate = model.ValueDate,
-                        MaturityDate = product.MaturityDate,
-
-                    }).Data;
-
-                    model.AccruedInterest = calc.AccruedInterest;
-                    model.DirtyPrice = calc.DirtyPrice;
-                    model.Yield = calc.YieldRate;
-                    model.Consideration = calc.BondConsideration;
-
-
+                    case BookingTransactionType.Buy:
+                        break;
                 }
 
-                await _repo.AddAsync(booking);
+               
 
-                request.SecurityBookingId = booking.Id;
-                request.RequestStatus = RequestStatus.Approved;
-                _repoRequest.ClearChanges();
-                await _repoRequest.UpdateAsync(request);
-                await _activitylogService.AddLog(new() { Description = description, SecurityBookingId = null, SecurityBookingRequestId = request.Id });
-
-                try
-                {
-                    await _accountingEntry.LongBuy(booking.Id, request.Id, user, "");
-                }
-                catch (Exception ex)
-                {
-
-                   // throw;
-                }
-              
+               
 
             }
             else
@@ -211,6 +175,55 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
             }
 
             return (true, "Request saved", request);
+        }
+
+        private async Task LongBuy(NewBookingModel model, SecurityBookingRequest request, string description, SecurityBooking booking)
+        {
+            if (model.ProductId is not null)
+            {
+
+                var product = await _repoProduct.GetByIdAsync(model.ProductId.Value);
+                if (product is null)
+                    throw new ValidationException("Product selected for this booking not found, Security buy pending");
+
+                var calc = _calculator.AllBondCalc(new()
+                {
+                    CleanPrice = model.Price,
+                    FaceValue = model.FaceValue,
+                    CouponRate = product.CouponRate,
+                    Interval = product.CouponFrequency,
+
+                    ValueDate = model.ValueDate,
+                    MaturityDate = product.MaturityDate,
+
+                }).Data;
+
+                model.AccruedInterest = calc.AccruedInterest;
+                model.DirtyPrice = calc.DirtyPrice;
+                model.Yield = calc.YieldRate;
+                model.Consideration = calc.BondConsideration;
+
+            }
+            booking.Position = model.FaceValue;
+
+            await _repo.AddAsync(booking);
+
+            request.SecurityBookingId = booking.Id;
+            request.RequestStatus = RequestStatus.Approved;
+            _repoRequest.ClearChanges();
+            await _repoRequest.UpdateAsync(request);
+            await _activitylogService.AddLog(new() { Description = description, SecurityBookingId = null, SecurityBookingRequestId = request.Id });
+            try
+            {
+                await _accountingEntry.LongBuy(booking.Id, request.Id, user, "");
+            }
+            catch (Exception ex)
+            {
+
+                // throw;
+            }
+
+
         }
 
         private async Task<(bool status, string message, SecurityBookingRequest data)> SaveEditRequest(SecurityBooking booking, NewBookingModel model, RequestType requestType, string actiontype, AppUser user)
