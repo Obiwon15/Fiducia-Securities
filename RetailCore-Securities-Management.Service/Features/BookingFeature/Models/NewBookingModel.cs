@@ -60,7 +60,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature.Model
 
             if (!IsDraft)
             {
-                if (BookingTransactionType == BookingTransactionType.Sell)
+                if (BookingTransactionType == BookingTransactionType.Sell && BookingType== Domain.Entities.Booking.BookingType.Customer)
                 {
                     if (FMDQCharge == null)
                     {
