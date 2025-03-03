@@ -73,7 +73,7 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
             JournalPostModel journal = new()
             {
                 currencyCode = accountingInfo.product.Currency,
-                reconciliationRemarks = $"",
+                reconciliationRemarks = $"Buy for {bookingInfo.SecurityCode}",
                 transactionSubSource = TransactionSubSource.PURCHASEOFSECURITIES,
             };
 
@@ -83,14 +83,14 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
             {
                 debitAccountNumber = glMapping.NewInvestmentAccount,
                 debitAmount = bookingInfo.FaceValue,
-                debitNarration = $""
+                debitNarration = $"Debit of facevalue for {bookingInfo.SecurityName} security"
             });
 
             journal.AddDebitEntry(new()
             {
                 debitAccountNumber = glMapping.CouponRecievableAccount,
                 debitAmount = calc.CouponReceivable,
-                debitNarration = $"",
+                debitNarration = $"Coupon recieveable",
 
             });
 
@@ -98,14 +98,14 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
             {
                 creditAccountNumber = glMapping.Discount_PremiumAccount,
                 creditAmount = 0,
-                creditNarration = $""
+                creditNarration = $"Premium/Discount"
             });
 
             journal.AddCreditEntry(new()
             {
                 creditAccountNumber = glMapping.CBN_NostroAccount,
                 creditAmount = calc.BondConsideration,
-                creditNarration = $""
+                creditNarration = $"Booking Consideration"
             });
 
             journal.ValidateJournal(user);
@@ -113,7 +113,7 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
             await _journalPostService.PostJournal(journal, user, token);
         }
 
-        public async Task TopUp(Guid bookingId, Guid requestId, AppUser user, string token)
+        public async Task TopUp(Guid bookingId, Guid requestId, AppUser user, DateOnly valueDate, string token)
         {
             var accountingInfo = await Initialize(bookingId);
             var glMapping = accountingInfo.glMapping;
@@ -127,14 +127,14 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
                 CouponRate = productInfo.CouponRate.Value,
                 Interval = productInfo.CouponFrequency.Value,
 
-                ValueDate = bookingInfo.ValueDate,
+                ValueDate = valueDate,
                 MaturityDate = productInfo.MaturityDate,
 
             }).Data;
             JournalPostModel journal = new()
             {
                 currencyCode = accountingInfo.product.Currency,
-                reconciliationRemarks = $"",
+                reconciliationRemarks = $"Additional buy for security {bookingInfo.SecurityName}",
                 transactionSubSource = TransactionSubSource.PURCHASEOFSECURITIES,
             };
 
@@ -144,7 +144,7 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
             {
                 debitAccountNumber = glMapping.NewInvestmentAccount,
                 debitAmount = bookingInfo.FaceValue,
-                debitNarration = $""
+                debitNarration = $"Facevalue for additional buy {bookingInfo.SecurityName} security"
             });
 
             journal.AddDebitEntry(new()
@@ -166,7 +166,7 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
             {
                 creditAccountNumber = glMapping.CBN_NostroAccount,
                 creditAmount = calc.BondConsideration,
-                creditNarration = $""
+                creditNarration = $"Consideration for additional buy"
             });
 
             journal.ValidateJournal(user);
