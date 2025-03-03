@@ -12,7 +12,7 @@ namespace RetailCore_Securities_Management.Domain.Entities
         public string FirstName { get; set; }
         public string LastName { get; set; }
         public string OtherName { get; set; }
-        public Guid CustomerId { get; set; }
+        public string CustomerId { get; set; }
         public string CustomerType { get; set; }
         public string CustomerBVN { get; set; }
         public string PhoneNumber { get; set; }
@@ -28,4 +28,5 @@ namespace RetailCore_Securities_Management.Domain.Entities
         public string AccountId { get; set; }
 
     }
+
 }

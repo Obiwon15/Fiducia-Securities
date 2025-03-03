@@ -95,22 +95,18 @@ namespace RetailCore_Securities_Management.Service.Features.CustomerPortfolioReq
             var records = await _requestRepo.GetAllQueryable(null, null, null);
             records = records.OrderByDescending(c => c.Updated_At).AsQueryable();
 
-
-
-            //     records = records.Where(c => c.State == ProductState.Active | c.State == ProductState.Inactive);
-
             records = GenericFilters<CustomerPortfolioRequest>
-                   .ApplyOwnerFilter(filterBy, user, records);
-
-            //var active = records.Where(c => c.State == ProductState.Active);
-            //var inactive = records.Where(c => c.State == ProductState.Inactive);
+                 .ApplyOwnerFilter(filterBy, user, records);
 
             var anaytics = new Dictionary<string, int>();
             anaytics.Add("All", records.Count());
-            // anaytics.Add("A", active.Count());
-            // anaytics.Add("I", inactive.Count());
+            anaytics.Add("P", records.Count(c => c.RequestStatus == RequestStatus.InReview));
+            anaytics.Add("D", records.Count(c => c.RequestStatus == RequestStatus.Draft));
+            anaytics.Add("A", records.Count(c => c.RequestStatus == RequestStatus.Approved));
+            anaytics.Add("R", records.Count(c => c.RequestStatus == RequestStatus.InIssue));
 
             return new AppResponse<object>(anaytics, "Stats");
+
         }
 
 

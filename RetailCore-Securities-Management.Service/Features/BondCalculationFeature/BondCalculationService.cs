@@ -25,6 +25,7 @@ namespace RetailCore_Securities_Management.Service.Features.BondCalculationFeatu
             decimal dirtyPrice = 0;
             decimal bondConsideration = 0;
             decimal couponReceivable = 0;
+            decimal discountPremiumAmount = 0;
 
             if (model.ValueDate != null && model.MaturityDate != null && model.Interval != null)
             {
@@ -64,6 +65,10 @@ namespace RetailCore_Securities_Management.Service.Features.BondCalculationFeatu
                     model.MaturityDate.Value, model.CouponRate.Value, 
                     (int)model.Interval.Value);
             }
+            if (model.CleanPrice != null && model.FaceValue != null)
+            {
+                discountPremiumAmount = BondsCalculator.DiscountOrPremiumAmount(model.FaceValue, model.CleanPrice.Value);
+            }
             var result = new CalcInvestmentBondResponse
             {
                 AccruedInterest = Math.Round(accruedInterest, 2),
@@ -72,7 +77,8 @@ namespace RetailCore_Securities_Management.Service.Features.BondCalculationFeatu
                 NextCouponDate = nextCouponDate,
                 DirtyPrice = Math.Round(dirtyPrice, 2),
                 BondConsideration = bondConsideration,
-                CouponReceivable = couponReceivable
+                CouponReceivable = couponReceivable,
+                DiscountPremiumAmount = discountPremiumAmount,
             };
             return new AppResponse<CalcInvestmentBondResponse>(result, "Success");
         }
