@@ -179,6 +179,8 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
 
             }
 
+            securityBooking.Position = model.FaceValue;
+
             await _securityBookingRepository.AddAsync(securityBooking);
 
             request.SecurityBookingId = securityBooking.Id;
