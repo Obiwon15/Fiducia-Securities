@@ -209,6 +209,11 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
             }
             
             booking.Position = model.FaceValue;
+            booking.Price = model.Price.Value;
+            booking.DirtyPrice = model.DirtyPrice.Value;
+            booking.AccruedInterest = model.AccruedInterest.Value;
+            booking.Consideration = model.Consideration;
+
 
             await _repo.AddAsync(booking);
 
