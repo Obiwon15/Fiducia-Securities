@@ -10,7 +10,7 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
 {
    public partial class AccountEntry
     {
-        public async Task SellBuy(Guid bookingId, Guid requestId, AppUser user, string token)
+        public async Task LongSell(Guid bookingId, Guid requestId, AppUser user, string token)
         {
             var accountingInfo = await Initialize(bookingId);
             var glMapping = accountingInfo.glMapping;
