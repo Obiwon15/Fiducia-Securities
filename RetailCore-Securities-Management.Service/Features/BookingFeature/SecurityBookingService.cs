@@ -35,7 +35,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
         {
             if (model.IsDraft)
             {
-                var draftresult = await SaveDraftRequest(null, model, RequestType.Create, "Creation", user);
+                var draftresult = await SaveDraftRequest(null, model, RequestType.Create, "Purchase", user);
 
                 return new AppResponse<Guid>(draftresult.data.Id, draftresult.message, null);
             }
