@@ -47,7 +47,7 @@ namespace RetailCore_Securities_Management.Api.Controllers.v1
         [HttpPut("approve/{id}")]
         public async Task<IActionResult> Approve([FromRoute] Guid id)
         {
-            var result = await _service.ApproveRequest(id, CurrentUser);
+            var result = await _service.ApproveRequest(id, CurrentUser, GetBearerToken());
             return Ok(result);
         }
 
