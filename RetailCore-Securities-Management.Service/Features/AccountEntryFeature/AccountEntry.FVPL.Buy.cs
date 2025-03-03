@@ -113,7 +113,68 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
             await _journalPostService.PostJournal(journal, user, token);
         }
 
-        
+        public async Task TopUp(Guid bookingId, Guid requestId, AppUser user, string token)
+        {
+            var accountingInfo = await Initialize(bookingId);
+            var glMapping = accountingInfo.glMapping;
+            var bookingInfo = accountingInfo.booking;
+            var productInfo = accountingInfo.product;
+
+            var calc = _calculator.AllBondCalc(new()
+            {
+                CleanPrice = bookingInfo.Price,
+                FaceValue = bookingInfo.FaceValue,
+                CouponRate = productInfo.CouponRate.Value,
+                Interval = productInfo.CouponFrequency.Value,
+
+                ValueDate = bookingInfo.ValueDate,
+                MaturityDate = productInfo.MaturityDate,
+
+            }).Data;
+            JournalPostModel journal = new()
+            {
+                currencyCode = accountingInfo.product.Currency,
+                reconciliationRemarks = $"",
+                transactionSubSource = TransactionSubSource.PURCHASEOFSECURITIES,
+            };
+
+
+            //debit facevalue
+            journal.AddDebitEntry(new()
+            {
+                debitAccountNumber = glMapping.NewInvestmentAccount,
+                debitAmount = bookingInfo.FaceValue,
+                debitNarration = $""
+            });
+
+            journal.AddDebitEntry(new()
+            {
+                debitAccountNumber = glMapping.CouponRecievableAccount,
+                debitAmount = calc.CouponReceivable,
+                debitNarration = $"",
+
+            });
+
+            journal.AddCreditEntry(new()
+            {
+                creditAccountNumber = glMapping.Discount_PremiumAccount,
+                creditAmount = 0,
+                creditNarration = $""
+            });
+
+            journal.AddCreditEntry(new()
+            {
+                creditAccountNumber = glMapping.CBN_NostroAccount,
+                creditAmount = calc.BondConsideration,
+                creditNarration = $""
+            });
+
+            journal.ValidateJournal(user);
+
+            await _journalPostService.PostJournal(journal, user, token);
+        }
+
+
     }
 
 }

@@ -49,7 +49,9 @@ namespace RetailCore_Securities_Management.Service
 
             services.AddTransient<ISecurityActivityLogService, SecurityActivityLogService>();
             services.AddTransient<ISecurityBookingService, SecurityBookingService>();
+            services.AddTransient<ISecurityBookingRequestService, SecurityBookingRequestService>();
             services.AddTransient<IBondCalculationService, BondCalculationService>();
+            
 
 
         }
