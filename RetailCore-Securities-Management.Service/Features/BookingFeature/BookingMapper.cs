@@ -80,7 +80,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
             request.ApprovedOn = DateTime.UtcNow;
 
             //TODO: Change comment based on request type or pass it as parameter
-            request.LastComment = "Creation of booking Approved";
+            request.LastComment = $"{ActionText(request.BookingTransactionType)}  Approved";
         }
     }
 }
