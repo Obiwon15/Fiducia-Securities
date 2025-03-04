@@ -350,6 +350,9 @@ namespace RetailCore_Securities_Management.Infrastructure.Migrations
                     b.Property<string>("Status")
                         .HasColumnType("text");
 
+                    b.Property<string>("SubAccounts")
+                        .HasColumnType("text");
+
                     b.Property<DateTime>("Updated_At")
                         .HasColumnType("timestamp with time zone");
 

@@ -68,6 +68,12 @@ namespace RetailCore_Securities_Management.Service.Features.CustomerPortfolioFea
             request.CustomerPortfolioId = customerportfolioId;
             CustomerPortfolioMappers.RequestMapping(model, requestType, actiontype, user, options, request);
 
+            // Save sub-accounts as draft
+            if (model.SubAccounts != null && model.SubAccounts.Any())
+            {
+                request.MetaInfo = JsonSerializer.Serialize(model, options);
+            }
+
             if (model.RequestId is null)
                 await _repoRequest.AddAsync(request);
             else
@@ -75,6 +81,23 @@ namespace RetailCore_Securities_Management.Service.Features.CustomerPortfolioFea
 
             return (true, "Request saved as draft", request);
         }
+
+
+        //private async Task<(bool status, string message, CustomerPortfolioRequest data)> SaveDraftRequest(Guid? customerportfolioId, CustomerPortfolioModel model, RequestType requestType, string actiontype, AppUser user)
+        //{
+        //    var options = new JsonSerializerOptions { PropertyNamingPolicy = JsonNamingPolicy.CamelCase };
+
+        //    CustomerPortfolioRequest request = await GetOrCreateCustomerPortfolioRequest(model);
+        //    request.CustomerPortfolioId = customerportfolioId;
+        //    CustomerPortfolioMappers.RequestMapping(model, requestType, actiontype, user, options, request);
+
+        //    if (model.RequestId is null)
+        //        await _repoRequest.AddAsync(request);
+        //    else
+        //        await _repoRequest.UpdateAsync(request);
+
+        //    return (true, "Request saved as draft", request);
+        //}
 
         private async Task<CustomerPortfolioRequest> GetOrCreateCustomerPortfolioRequest(CustomerPortfolioModel model)
         {
@@ -93,45 +116,52 @@ namespace RetailCore_Securities_Management.Service.Features.CustomerPortfolioFea
             return request;
         }
 
-
         private async Task<(bool status, string message, CustomerPortfolioRequest data)> SaveRequest(CustomerPortfolioModel model, RequestType requestType, string actiontype, AppUser user)
         {
-
             var options = new JsonSerializerOptions { PropertyNamingPolicy = JsonNamingPolicy.CamelCase };
             CustomerPortfolioRequest request = await GetOrCreateCustomerPortfolioRequest(model);
 
             CustomerPortfolioMappers.RequestMapping(model, requestType, actiontype, user, options, request);
             request.RequestStatus = RequestStatus.InReview;
-            var description = "";
 
             await VerifyCustomerName(new() { FirstName = model.FirstName, LastName = model.LastName });
 
             CustomerPortfolio customerportfolio = new();
             customerportfolio.MaptoCustomerPortfolio(model);
 
+            // Map sub-accounts
+            if (model.SubAccounts != null && model.SubAccounts.Any())
+            {
+                foreach (var subAccountModel in model.SubAccounts)
+                {
+                    var subAccount = new SubAccount
+                    {
+                        Id = Guid.NewGuid(),
+                        Name = subAccountModel.Name,
+                        Description = subAccountModel.Description,
+                    };
+
+                    customerportfolio.SubAccounts.Add(subAccount);
+                }
+            }
 
             if (request.Id == Guid.Empty)
                 await _repoRequest.AddAsync(request);
             else
                 await _repoRequest.UpdateAsync(request);
 
-            description = $"Portfolio {actiontype} submitted for {customerportfolio.FirstName}{customerportfolio.LastName} by {user.FullName}";
-
-
+            string description = $"Portfolio {actiontype} submitted for {customerportfolio.FirstName} {customerportfolio.LastName} by {user.FullName}";
 
             if (user.Is_Super.ToLower() == "true")
             {
                 CustomerPortfolioMappers.RequestApprovalMapping(user, request);
-                //portfolioCategory.State = ProductState.Active;
                 description = $"Portfolio created and approved for {customerportfolio.FirstName} {customerportfolio.LastName} by {user.FullName}";
 
                 customerportfolio.RequestId = request.Id;
-
                 customerportfolio.ApprovedOn = DateTime.UtcNow;
                 customerportfolio.Approved_By = user.FullName;
                 customerportfolio.Approved_By_Id = user.UserId;
                 customerportfolio.Approved_By_Branch_Id = user.BranchCode;
-
 
                 await _customerRepo.AddAsync(customerportfolio);
 
@@ -139,19 +169,76 @@ namespace RetailCore_Securities_Management.Service.Features.CustomerPortfolioFea
                 request.RequestStatus = RequestStatus.Approved;
                 _repoRequest.ClearChanges();
                 await _repoRequest.UpdateAsync(request);
-                //await _activitylogService.AddLog(new() { Description = description, PortfolioCategoryId = null, PortfolioCategoryRequestId = request.Id });
             }
             else
             {
-                request.MetaInfo = JsonSerializer.Serialize<CustomerPortfolioModel>(model, options);
+                request.MetaInfo = JsonSerializer.Serialize(model, options);
                 request.RequestStatus = RequestStatus.InReview;
-                //customerportfolio.State = ProductState.Pending;
-                description = $"Portfolio creation request submitted for {customerportfolio.FirstName}{customerportfolio.LastName} by {user.FullName}";
-                //await _activitylogService.AddLog(new() { Description = description, PortfolioCategoryId = null, PortfolioCategoryRequestId = request.Id });
             }
 
             return (true, "Request saved", request);
         }
+
+
+
+        //private async Task<(bool status, string message, CustomerPortfolioRequest data)> SaveRequest(CustomerPortfolioModel model, RequestType requestType, string actiontype, AppUser user)
+        //{
+
+        //    var options = new JsonSerializerOptions { PropertyNamingPolicy = JsonNamingPolicy.CamelCase };
+        //    CustomerPortfolioRequest request = await GetOrCreateCustomerPortfolioRequest(model);
+
+        //    CustomerPortfolioMappers.RequestMapping(model, requestType, actiontype, user, options, request);
+        //    request.RequestStatus = RequestStatus.InReview;
+        //    var description = "";
+
+        //    await VerifyCustomerName(new() { FirstName = model.FirstName, LastName = model.LastName });
+
+        //    CustomerPortfolio customerportfolio = new();
+        //    customerportfolio.MaptoCustomerPortfolio(model);
+
+
+        //    if (request.Id == Guid.Empty)
+        //        await _repoRequest.AddAsync(request);
+        //    else
+        //        await _repoRequest.UpdateAsync(request);
+
+        //    description = $"Portfolio {actiontype} submitted for {customerportfolio.FirstName}{customerportfolio.LastName} by {user.FullName}";
+
+
+
+        //    if (user.Is_Super.ToLower() == "true")
+        //    {
+        //        CustomerPortfolioMappers.RequestApprovalMapping(user, request);
+        //        //portfolioCategory.State = ProductState.Active;
+        //        description = $"Portfolio created and approved for {customerportfolio.FirstName} {customerportfolio.LastName} by {user.FullName}";
+
+        //        customerportfolio.RequestId = request.Id;
+
+        //        customerportfolio.ApprovedOn = DateTime.UtcNow;
+        //        customerportfolio.Approved_By = user.FullName;
+        //        customerportfolio.Approved_By_Id = user.UserId;
+        //        customerportfolio.Approved_By_Branch_Id = user.BranchCode;
+
+
+        //        await _customerRepo.AddAsync(customerportfolio);
+
+        //        request.CustomerPortfolioId = customerportfolio.Id;
+        //        request.RequestStatus = RequestStatus.Approved;
+        //        _repoRequest.ClearChanges();
+        //        await _repoRequest.UpdateAsync(request);
+        //        //await _activitylogService.AddLog(new() { Description = description, PortfolioCategoryId = null, PortfolioCategoryRequestId = request.Id });
+        //    }
+        //    else
+        //    {
+        //        request.MetaInfo = JsonSerializer.Serialize<CustomerPortfolioModel>(model, options);
+        //        request.RequestStatus = RequestStatus.InReview;
+        //        //customerportfolio.State = ProductState.Pending;
+        //        description = $"Portfolio creation request submitted for {customerportfolio.FirstName}{customerportfolio.LastName} by {user.FullName}";
+        //        //await _activitylogService.AddLog(new() { Description = description, PortfolioCategoryId = null, PortfolioCategoryRequestId = request.Id });
+        //    }
+
+        //    return (true, "Request saved", request);
+        //}
 
 
 

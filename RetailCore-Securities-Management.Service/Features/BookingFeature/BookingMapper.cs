@@ -33,7 +33,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
             booking.CounterPartyId = model.CounterPartyId;
             booking.CounterPartyName = model.CounterPartyName;
 
-            if(model.BookingTransactionType== BookingTransactionType.Sell)
+            if(model.BookingTransactionType== BookingTransactionType.Sell && model.BookingType== BookingType.Customer)
             {
                booking.FMDQCharge = model.FMDQCharge.Value;
                booking.CustodyFee = model.CustodyFee.Value;
@@ -56,8 +56,18 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
             request.RequestType = requestType;
             request.MetaInfo = JsonSerializer.Serialize<NewBookingModel>(model, options);
             request.RequestStatus = RequestStatus.Draft;
-            request.Request = $"{actiontype} of {model.BookingType.ToString()}";
+            request.Request = $"{ActionText(model.BookingTransactionType)} of {model.Issuer}";
             request.Department = user.Department;
+        }
+
+        private static string ActionText(BookingTransactionType bookingTransactionType)
+        {
+            return bookingTransactionType switch
+            {
+                BookingTransactionType.Buy => "Purchase",
+                BookingTransactionType.Sell => "Sales",
+                _ => "Creation"
+            };
         }
 
         public static void RequestApprovalMapping(AppUser user, SecurityBookingRequest request)
@@ -69,8 +79,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
             request.Created_By_Branch = user.Branch;
             request.ApprovedOn = DateTime.UtcNow;
 
-            //TODO: Change comment based on request type or pass it as parameter
-            request.LastComment = "Creation of booking Approved";
+            request.LastComment = $"{ActionText(request.BookingTransactionType)}  Approved";
         }
     }
 }
