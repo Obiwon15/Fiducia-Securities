@@ -178,8 +178,6 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                 model.DirtyPrice = calc.DirtyPrice;
                 model.Yield = calc.YieldRate;
                 model.Consideration = calc.BondConsideration;
-
-
             }
 
             securityBooking.Position = model.FaceValue;

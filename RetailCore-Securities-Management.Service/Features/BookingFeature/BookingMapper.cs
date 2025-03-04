@@ -33,7 +33,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
             booking.CounterPartyId = model.CounterPartyId;
             booking.CounterPartyName = model.CounterPartyName;
 
-            if(model.BookingTransactionType== BookingTransactionType.Sell)
+            if(model.BookingTransactionType== BookingTransactionType.Sell && model.BookingType== BookingType.Customer)
             {
                booking.FMDQCharge = model.FMDQCharge.Value;
                booking.CustodyFee = model.CustodyFee.Value;
@@ -79,7 +79,6 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
             request.Created_By_Branch = user.Branch;
             request.ApprovedOn = DateTime.UtcNow;
 
-            //TODO: Change comment based on request type or pass it as parameter
             request.LastComment = $"{ActionText(request.BookingTransactionType)}  Approved";
         }
     }
