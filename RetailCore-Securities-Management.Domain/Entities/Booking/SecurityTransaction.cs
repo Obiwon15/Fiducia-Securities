@@ -26,5 +26,7 @@ namespace RetailCore_Securities_Management.Domain.Entities.Booking
         public decimal? WithHoldingTax { get; set; }
 
         public BookingTransactionType BookingTransactionType { get; set; }
+        public string SecurityName { get; set; }
+        public string SecurityCode { get; set; }
     }
 }

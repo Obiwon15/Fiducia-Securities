@@ -143,8 +143,11 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
             if (product is null)
                 throw new ValidationException("Product selected for this booking not found");
 
-            securityBooking.SecurityCode= product.SecurityCode;
-            securityBooking.SecurityName= product.SecurityName;
+            if (model.ProductId is null)
+                throw new ValidationException("No product selected");
+
+            securityBooking.SecurityCode = product.SecurityCode;
+            securityBooking.SecurityName = product.SecurityName;
 
 
 
@@ -160,37 +163,109 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
             securityBooking.Approved_By_Branch_Id = user.BranchCode;
 
 
-            if (model.ProductId is not null)
+
+            var calc = _calculator.AllBondCalc(new()
             {
-                var calc = _calculator.AllBondCalc(new()
-                {
-                    CleanPrice = model.Price,
-                    FaceValue = model.FaceValue,
-                    CouponRate = product.CouponRate,
-                    Interval = product.CouponFrequency,
+                CleanPrice = model.Price,
+                FaceValue = model.FaceValue,
+                CouponRate = product.CouponRate,
+                Interval = product.CouponFrequency,
 
-                    ValueDate = model.ValueDate,
-                    MaturityDate = product.MaturityDate,
+                ValueDate = model.ValueDate,
+                MaturityDate = product.MaturityDate,
 
-                }).Data;
+            }).Data;
 
-                model.AccruedInterest = calc.AccruedInterest;
-                model.DirtyPrice = calc.DirtyPrice;
-                model.Yield = calc.YieldRate;
-                model.Consideration = calc.BondConsideration;
-            }
+            model.AccruedInterest = calc.AccruedInterest;
+            model.DirtyPrice = calc.DirtyPrice;
+            model.Yield = calc.YieldRate;
+            model.Consideration = calc.BondConsideration;
 
-            securityBooking.Position = model.FaceValue;
+            SecurityTransaction st = new();
+            st.AccruedInterest = calc.AccruedInterest;
+            st.BookingTransactionType = model.BookingTransactionType;
+            st.Consideration = calc.BondConsideration;
+            st.ValueDate = model.ValueDate;
+            st.TradeDate = model.TradeDate.Value;
+            st.CustodyFee = model.CustodyFee;
+            st.DirtyPrice = calc.DirtyPrice;
+            st.FMDQCharge = model.FMDQCharge;
+            st.WithHoldingTax = model.WithHoldingTax;
+            st.Yield = calc.YieldRate;
+
+
+            var existingSecurity = await _securityBookingRepository.GetBy(c => c.SecurityCode == securityBooking.SecurityCode);
+
+            securityBooking.FaceValue = model.FaceValue;
             securityBooking.Position = model.FaceValue;
             securityBooking.Price = model.Price.Value;
             securityBooking.DirtyPrice = model.DirtyPrice.Value;
             securityBooking.AccruedInterest = model.AccruedInterest.Value;
             securityBooking.Consideration = model.Consideration;
 
-            await _securityBookingRepository.AddAsync(securityBooking);
+            if (existingSecurity is null)
+            {
+                await _securityBookingRepository.AddAsync(securityBooking);
+            }
+            else
+            {
+                await _securityBookingRepository.UpdateAsync(securityBooking);
+            }
 
             request.SecurityBookingId = securityBooking.Id;
             request.RequestStatus = RequestStatus.Approved;
+
+            switch (model.BookingTransactionType)
+            {
+                case BookingTransactionType.Buy:
+
+                    if (existingSecurity is null)
+                    {
+                        await _accountingEntry.LongBuy(securityBooking.Id, request.Id, user, token);
+                       // securityBooking.LongBuyBalancing(st);
+                        break;
+                    }
+
+                    if (existingSecurity.FaceValue < 0)
+                    {
+                        var newFaceValue = existingSecurity.FaceValue + securityBooking.FaceValue;
+                        if (newFaceValue < 0)
+                        {
+                            await _accountingEntry.ShortBuy(securityBooking.Id, request.Id, user, st.ValueDate, st.Price, st.FaceValue, 0, token);
+                            securityBooking.ShortBuyBalancing(st);
+                            break;
+
+                        }
+                        if (newFaceValue > 0)
+                        {
+                            await _accountingEntry.OverBuyingTopUp(securityBooking.Id, request.Id, user, st.ValueDate, st.FaceValue, st.Price, 0, token);
+                            securityBooking.OverBuyingTopUpBalancing(st);
+                            break;
+                        }
+                    }
+                    else
+                    {
+                        await _accountingEntry.TopUp(securityBooking.Id, request.Id, user, DateOnly.FromDateTime(DateTime.Now.Date), st.FaceValue, st.Price, token);
+                        securityBooking.TopUpBalancing(st);
+                        break;
+                    }
+
+                    await _securityBookingRepository.UpdateAsync(securityBooking);
+
+
+
+                    break;
+                case BookingTransactionType.Sell:
+                    if(existingSecurity is null)
+                    {
+                        await _accountingEntry.ShortSale(securityBooking.Id,request.Id, st.FaceValue,st.Consideration,st.Price,user,token);
+                        break;
+                    }
+
+                    break;
+                default:
+                    break;
+            }
 
             await _repo.UpdateAsync(request);
             try
@@ -200,13 +275,13 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
             catch (Exception ex)
             {
 
-               // throw;
+                // throw;
             }
 
-         
+
 
             await _activitylogService.AddLog(new() { Description = description, SecurityBookingId = securityBooking.Id, SecurityBookingRequestId = request.Id });
-       
+
         }
 
         private async Task ApproveModification(SecurityBookingRequest request, AppUser user)
