@@ -43,9 +43,6 @@ namespace Securities.Functions.Features.Bonds
 
         public static decimal CalcBondsTotalConsideration(decimal faceValue, decimal cleanPrice, decimal couponRate, DateOnly valueDate, DateOnly maturityDate, int interval)
         {
-            //valueDate = valueDate.Date;
-            //maturityDate = maturityDate.Date;
-
             couponRate = couponRate / 100;
             var dirtyPrice = CalcDirtyPrice(cleanPrice, couponRate, valueDate, maturityDate, interval);
             var totalConsideration = faceValue * (dirtyPrice / 100);
@@ -54,9 +51,6 @@ namespace Securities.Functions.Features.Bonds
 
         public static decimal CouponReceivableCalc(decimal faceValue, DateOnly valueDate, DateOnly maturityDate, decimal couponRate, int interval)
         {
-            //valueDate = valueDate.Date;
-            //maturityDate = maturityDate.Date;
-
             couponRate = couponRate / 100;
             var accruedInterest = AccruedInterestCalc(valueDate, maturityDate, couponRate, interval, 1);
             var percentAccruedInt = accruedInterest / 100;
@@ -70,5 +64,23 @@ namespace Securities.Functions.Features.Bonds
             var discountOrPremiumAmount = faceValue * ((cleanPrice - 100) / 100);
             return discountOrPremiumAmount;
         }
+
+        public static decimal DiscountOrPremiumAmountEod(decimal currentDiscountAmount, DateOnly maturityDate, DateOnly valueDate)
+        {
+            var discountOrPremiumAmount = currentDiscountAmount / (maturityDate.ToDateTime(TimeOnly.MinValue) - valueDate.ToDateTime(TimeOnly.MinValue)).Days;
+            return discountOrPremiumAmount;
+        }
+
+        public static decimal DiscountOrPremiumAmountShortBuyLongSale(decimal currentFaceValuePostition, decimal currentDiscountAmount, decimal faceValueAmount)
+        {
+            var discountOrPremiumAmount = (faceValueAmount / currentFaceValuePostition) * currentDiscountAmount;
+            return discountOrPremiumAmount;
+        }
+
+        //public static decimal MtmAdjustmentAmount(decimal currentFaceValuePostition, decimal currentDiscountAmount, decimal currentMtmAdjustmentAmount)
+        //{
+        //    var discountOrPremiumAmount = (faceValueAmount / currentFaceValuePostition) * currentDiscountAmount;
+        //    return discountOrPremiumAmount;
+        //}
     }
 }

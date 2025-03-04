@@ -26,6 +26,8 @@ namespace RetailCore_Securities_Management.Service.Features.BondCalculationFeatu
             decimal bondConsideration = 0;
             decimal couponReceivable = 0;
             decimal discountPremiumAmount = 0;
+            decimal discountPremiumAmountEod = 0;
+            decimal discountPremiumAmountShortBuyLongSale = 0;
 
             if (model.ValueDate != null && model.MaturityDate != null && model.Interval != null)
             {
@@ -69,6 +71,16 @@ namespace RetailCore_Securities_Management.Service.Features.BondCalculationFeatu
             {
                 discountPremiumAmount = BondsCalculator.DiscountOrPremiumAmount(model.FaceValue, model.CleanPrice.Value);
             }
+            if (model.CurrrentDiscountPremiumAmount != null && model.ValueDate != null && model.MaturityDate != null)
+            {
+                discountPremiumAmountEod = BondsCalculator.DiscountOrPremiumAmountEod(model.CurrrentDiscountPremiumAmount.Value,
+                    model.MaturityDate.Value, model.ValueDate.Value);
+            }
+            if (model.CurrrentDiscountPremiumAmount != null && model.CurrentFaceValuePostition != null && model.FaceValue != null)
+            {
+                discountPremiumAmountShortBuyLongSale = BondsCalculator.DiscountOrPremiumAmountShortBuyLongSale(model.CurrentFaceValuePostition.Value, 
+                    model.CurrrentDiscountPremiumAmount.Value, model.FaceValue);
+            }
             var result = new CalcInvestmentBondResponse
             {
                 AccruedInterest = Math.Round(accruedInterest, 2),
@@ -79,6 +91,8 @@ namespace RetailCore_Securities_Management.Service.Features.BondCalculationFeatu
                 BondConsideration = bondConsideration,
                 CouponReceivable = couponReceivable,
                 DiscountPremiumAmount = discountPremiumAmount,
+                DiscountPremiumAmountEod = discountPremiumAmountEod,
+                DiscountPremiumAmountShortBuyLongSale = discountPremiumAmountShortBuyLongSale,
             };
             return new AppResponse<CalcInvestmentBondResponse>(result, "Success");
         }
