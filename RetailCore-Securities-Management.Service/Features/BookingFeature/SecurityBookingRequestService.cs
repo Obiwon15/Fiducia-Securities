@@ -136,6 +136,11 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
             var options = new JsonSerializerOptions { PropertyNamingPolicy = JsonNamingPolicy.CamelCase };
             var model = JsonSerializer.Deserialize<NewBookingModel>(request.MetaInfo, options);
 
+            if (model.ProductId is null)
+                throw new ValidationException("No product selected");
+
+          
+
             SecurityBooking securityBooking = new();
             securityBooking.MapToBooking(model);
 
@@ -143,8 +148,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
             if (product is null)
                 throw new ValidationException("Product selected for this booking not found");
 
-            if (model.ProductId is null)
-                throw new ValidationException("No product selected");
+
 
             securityBooking.SecurityCode = product.SecurityCode;
             securityBooking.SecurityName = product.SecurityName;
@@ -192,7 +196,8 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
             st.FMDQCharge = model.FMDQCharge;
             st.WithHoldingTax = model.WithHoldingTax;
             st.Yield = calc.YieldRate;
-
+            st.Price = model.Price.Value;
+            st.FaceValue = model.FaceValue;
 
             var existingSecurity = await _securityBookingRepository.GetBy(c => c.SecurityCode == securityBooking.SecurityCode);
 
@@ -207,13 +212,16 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                 securityBooking.AccruedInterest = model.AccruedInterest.Value;
                 securityBooking.Consideration = model.Consideration;
                 await _securityBookingRepository.AddAsync(securityBooking);
+                request.SecurityBookingId = securityBooking.Id;
             }
             else
             {
-                await _securityBookingRepository.UpdateAsync(securityBooking);
+                description = $"purchase of additional security created and approved for {securityBooking.BookingType.ToString()} by {user.FullName}";
+                securityBooking.Id= existingSecurity.Id;
+              //  await _securityBookingRepository.UpdateAsync(securityBooking);
             }
 
-            request.SecurityBookingId = securityBooking.Id;
+
             request.RequestStatus = RequestStatus.Approved;
 
             switch (model.BookingTransactionType)
@@ -222,7 +230,18 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
 
                     if (existingSecurity is null)
                     {
-                        await _accountingEntry.LongBuy(securityBooking.Id, request.Id, user, token);
+                        try
+                        {
+                            await _accountingEntry.LongBuy(securityBooking.Id, request.Id, user, token);
+                        }
+                        catch (Exception)
+                        {
+                            securityBooking.Deleted = true;
+                            securityBooking.Deleted_At = DateTime.UtcNow;
+                            await _securityBookingRepository.UpdateAsync(securityBooking);
+                            throw;
+                        }
+                      
                        // securityBooking.LongBuyBalancing(st);
                         break;
                     }

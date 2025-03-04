@@ -97,7 +97,7 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
             journal.AddCreditEntry(new()
             {
                 creditAccountNumber = glMapping.Discount_PremiumAccount,
-                creditAmount = 0,
+                creditAmount = calc.DiscountPremiumAmount,
                 creditNarration = $"Premium/Discount"
             });
 
@@ -158,7 +158,7 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
             journal.AddCreditEntry(new()
             {
                 creditAccountNumber = glMapping.Discount_PremiumAccount,
-                creditAmount = 0,
+                creditAmount = calc.DiscountPremiumAmount,
                 creditNarration = $""
             });
 
