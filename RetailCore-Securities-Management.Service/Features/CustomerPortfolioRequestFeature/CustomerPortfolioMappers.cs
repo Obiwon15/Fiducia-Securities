@@ -40,6 +40,20 @@ namespace RetailCore_Securities_Management.Service.Features.CustomerPortfolioReq
             return customer;
         }
 
+        public static SubAccount MaptoSubAccount(this SubAccount subaccount, SubAccountModel model)
+        {
+            if (subaccount == null)
+            {
+                throw new ArgumentNullException("SubAccount cannot be null");
+            }
+
+            subaccount.Name = model.Name;
+            subaccount.Description = model.Description;
+
+
+            return subaccount;
+        }
+
         public static void RequestMapping(CustomerPortfolioModel model, RequestType requestType, string actiontype, AppUser user, JsonSerializerOptions options, CustomerPortfolioRequest request)
         {
             request.InitiatorId = Guid.Parse(user.UserId);
@@ -56,6 +70,21 @@ namespace RetailCore_Securities_Management.Service.Features.CustomerPortfolioReq
 
         }
 
+        public static void RequestSubAccountMapping(SubAccountModel model, RequestType requestType, string actiontype, AppUser user, JsonSerializerOptions options, CustomerPortfolioRequest request)
+        {
+            request.InitiatorId = Guid.Parse(user.UserId);
+            request.InitiatorName = user.FullName;
+            request.Created_By = user.FullName;
+            request.Created_By_Id = user.UserId;
+            request.Created_By_Branch = user.Branch;
+            request.Created_By_BranchName = user.BranchName;
+            request.RequestType = requestType;
+            request.MetaInfo = JsonSerializer.Serialize<SubAccountModel>(model, options);
+            request.RequestStatus = RequestStatus.Draft;
+            request.Request = $"{actiontype} of {model.Name} sub account";
+
+        }
+
         public static void RequestApprovalMapping(AppUser user, CustomerPortfolioRequest request)
         {
             request.RequestStatus = RequestStatus.Approved;
@@ -69,5 +98,6 @@ namespace RetailCore_Securities_Management.Service.Features.CustomerPortfolioReq
             //TODO: Change comment based on request type or pass it as parameter
             request.LastComment = "Creation of customer portfolio Approved";
         }
+
     }
 }
