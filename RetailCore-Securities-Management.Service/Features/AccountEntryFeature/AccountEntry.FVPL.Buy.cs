@@ -97,7 +97,7 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
             journal.AddCreditEntry(new()
             {
                 creditAccountNumber = glMapping.Discount_PremiumAccount,
-                creditAmount = calc.DiscountPremiumAmount,
+                creditAmount = AsPositive( calc.DiscountPremiumAmount),
                 creditNarration = $"Premium/Discount"
             });
 
@@ -150,17 +150,17 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
             journal.AddDebitEntry(new()
             {
                 debitAccountNumber = glMapping.CouponRecievableAccount,
-                debitAmount = calc.CouponReceivable,
-                debitNarration = $"",
+                debitAmount =  AsPositive( calc.CouponReceivable),
+                debitNarration = $"coupon receivable",
 
             });
 
-            journal.AddCreditEntry(new()
-            {
-                creditAccountNumber = glMapping.Discount_PremiumAccount,
-                creditAmount = calc.DiscountPremiumAmount,
-                creditNarration = $""
-            });
+            //journal.AddCreditEntry(new()
+            //{
+            //    creditAccountNumber = glMapping.Discount_PremiumAccount,
+            //    creditAmount = calc.DiscountPremiumAmount,
+            //    creditNarration = $""
+            //});
 
             journal.AddCreditEntry(new()
             {
@@ -343,6 +343,13 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
         }
 
    
+        public static decimal AsPositive( decimal amount)
+        {
+            if (amount < 0)
+                return (amount * (-1));
+            else
+                return amount;
+        }
     }
 
 }

@@ -64,6 +64,11 @@ namespace RetailCore_Securities_Management.Infrastructure
             modelBuilder.Entity<PortfolioCategory>().HasQueryFilter(s => !s.Deleted);
             modelBuilder.Entity<PortfolioCategoryRequest>().HasQueryFilter(s => !s.Deleted);
             modelBuilder.Entity<PortfolioActivitylog>().HasQueryFilter(s => !s.Deleted);
+
+
+            modelBuilder.Entity<SecurityBooking>().HasQueryFilter(s => !s.Deleted);
+            modelBuilder.Entity<SecurityBookingRequest>().HasQueryFilter(s => !s.Deleted);
+
             modelBuilder.Entity<CustomerPortfolio>()
                    .Property(e => e.SubAccounts)
                    .HasConversion(
