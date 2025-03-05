@@ -67,6 +67,17 @@ namespace RetailCore_Securities_Management.Infrastructure
             modelBuilder.Entity<PortfolioCategoryRequest>().HasQueryFilter(s => !s.Deleted);
             modelBuilder.Entity<PortfolioActivitylog>().HasQueryFilter(s => !s.Deleted);
 
+
+            modelBuilder.Entity<SecurityBooking>().HasQueryFilter(s => !s.Deleted);
+            modelBuilder.Entity<SecurityBookingRequest>().HasQueryFilter(s => !s.Deleted);
+
+            modelBuilder.Entity<CustomerPortfolio>()
+                   .Property(e => e.SubAccounts)
+                   .HasConversion(
+                              v => JsonSerializer.Serialize(v, (JsonSerializerOptions)null),
+                              v => string.IsNullOrEmpty(v) ? new List<SubAccount>() : JsonSerializer.Deserialize<List<SubAccount>>(v, (JsonSerializerOptions)null)
+                                );
+
             //modelBuilder.Entity<CustomerPortfolio>()
             //       .Property(e => e.SubAccounts)
             //       .HasConversion(

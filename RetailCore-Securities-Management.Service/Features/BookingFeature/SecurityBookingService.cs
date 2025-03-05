@@ -39,7 +39,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
 
                 return new AppResponse<Guid>(draftresult.data.Id, draftresult.message, null);
             }
-            var result = await SaveRequest(model, RequestType.Create, "Create", user);
+            var result = await SaveRequest(model, RequestType.Create, "Purchase", user);
 
             return new AppResponse<Guid>(result.data.Id, result.message, null);
         }
@@ -164,14 +164,12 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                     case BookingTransactionType.Buy:
                         await LongBuy(model, request, description, booking, user);
                         break;
-                        case BookingTransactionType.Sell:
-
-
+                    case BookingTransactionType.Sell:
                         await LongSale(model, request, description, booking, user);
                         break;
                 }
 
-               
+
             }
             else
             {
@@ -185,6 +183,16 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
             return (true, "Request saved", request);
         }
 
+        /// <summary>
+        /// Initial Buy
+        /// </summary>
+        /// <param name="model"></param>
+        /// <param name="request"></param>
+        /// <param name="description"></param>
+        /// <param name="booking"></param>
+        /// <param name="user"></param>
+        /// <returns></returns>
+        /// <exception cref="ValidationException"></exception>
         private async Task LongBuy(NewBookingModel model, SecurityBookingRequest request, string description, SecurityBooking booking, AppUser user)
         {
             if (model.ProductId is not null)
@@ -212,7 +220,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                 model.Consideration = calc.BondConsideration;
 
             }
-            
+
             booking.Position = model.FaceValue;
             booking.Price = model.Price.Value;
             booking.DirtyPrice = model.DirtyPrice.Value;
@@ -266,7 +274,9 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                 model.Consideration = calc.BondConsideration;
 
             }
-            booking.Position = -model.FaceValue;
+            booking.Position -= model.FaceValue;
+            booking.Consideration -= model.Consideration;
+
 
 
             await _repo.AddAsync(booking);
