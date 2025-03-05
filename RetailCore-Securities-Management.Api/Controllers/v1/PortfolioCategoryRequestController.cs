@@ -1,6 +1,7 @@
 ﻿using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using RetailCore_Securities_Management.Api.Attributes;
+using RetailCore_Securities_Management.Domain.Common;
 using RetailCore_Securities_Management.Domain.Entities;
 using RetailCore_Securities_Management.Domain.Entities.GLMapping;
 using RetailCore_Securities_Management.Domain.Models;
@@ -21,9 +22,9 @@ namespace RetailCore_Securities_Management.Api.Controllers.v1
 
         [HttpGet("stats")]
         [ProducesResponseType(typeof(AppResponse<object>), 200)]
-        public async Task<IActionResult> Stats(string filterBy)
+        public async Task<IActionResult> Stats(string filterBy, Portfolio_Type_Category? category)
         {
-            var result = await _service.GetStats(filterBy, CurrentUser);
+            var result = await _service.GetStats(filterBy,category, CurrentUser);
             return Ok(result);
         }
 
