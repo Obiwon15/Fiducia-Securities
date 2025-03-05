@@ -28,6 +28,9 @@ namespace RetailCore_Securities_Management.Service.Features.BondCalculationFeatu
             decimal discountPremiumAmount = 0;
             decimal discountPremiumAmountEod = 0;
             decimal discountPremiumAmountShortBuyLongSale = 0;
+            decimal mtmAdjtAmtLongBuy = 0;
+            decimal mtmAdjtAmtLongSaleShortBuy = 0;
+            decimal mtmAdjtAmtPortfolioBalancingEod = 0;
 
             if (model.ValueDate != null && model.MaturityDate != null && model.Interval != null)
             {
@@ -81,6 +84,21 @@ namespace RetailCore_Securities_Management.Service.Features.BondCalculationFeatu
                 discountPremiumAmountShortBuyLongSale = BondsCalculator.DiscountOrPremiumAmountShortBuyLongSale(model.CurrentFaceValuePostition.Value, 
                     model.CurrrentDiscountPremiumAmount.Value, model.FaceValue);
             }
+            if (model.CurrrentDiscountPremiumAmount != null && model.CurrentFaceValuePostition != null && 
+                model.FaceValue != null && model.CleanPrice != null && model.CurrentMtmAdjustmentAmount != null )
+            {
+                mtmAdjtAmtPortfolioBalancingEod = BondsCalculator.MtmAdjtAmtPortfolioBalancingEod(model.FaceValue, model.CleanPrice.Value, model.CurrentFaceValuePostition.Value, 
+                    model.CurrrentDiscountPremiumAmount.Value, model.CurrentMtmAdjustmentAmount.Value);
+            }
+            if (model.FaceValue != null && model.CurrentFaceValuePostition != null && model.CurrentMtmAdjustmentAmount != null)
+            {
+                mtmAdjtAmtLongSaleShortBuy = BondsCalculator.MtmAdjtAmtLongSaleShortBuy(model.FaceValue, model.CurrentFaceValuePostition.Value,
+                    model.CurrentMtmAdjustmentAmount.Value);
+            }
+            if (model.NewConsideration.Value != null && model.PrevConsideration.Value != null)
+            {
+                mtmAdjtAmtLongBuy = BondsCalculator.MtmAdjtAmtLongBuy(model.NewConsideration.Value, model.PrevConsideration.Value);
+            }
             var result = new CalcInvestmentBondResponse
             {
                 AccruedInterest = Math.Round(accruedInterest, 2),
@@ -90,9 +108,12 @@ namespace RetailCore_Securities_Management.Service.Features.BondCalculationFeatu
                 DirtyPrice = Math.Round(dirtyPrice, 2),
                 BondConsideration = bondConsideration,
                 CouponReceivable = couponReceivable,
-                DiscountPremiumAmount = discountPremiumAmount,
-                DiscountPremiumAmountEod = discountPremiumAmountEod,
-                DiscountPremiumAmountShortBuyLongSale = discountPremiumAmountShortBuyLongSale,
+                DiscountPremiumAmount = Math.Round(discountPremiumAmount, 2),
+                DiscountPremiumAmountEod = Math.Round(discountPremiumAmountEod, 2),
+                DiscountPremiumAmountShortBuyLongSale = Math.Round(discountPremiumAmountShortBuyLongSale, 2),
+                MtmAdjtAmtLongBuy = Math.Round(mtmAdjtAmtLongBuy, 2),
+                MtmAdjtAmtLongSaleShortBuy = Math.Round(mtmAdjtAmtLongSaleShortBuy, 2),
+                MtmAdjtAmtPortfolioBalancingEod = Math.Round(mtmAdjtAmtPortfolioBalancingEod, 2)
             };
             return new AppResponse<CalcInvestmentBondResponse>(result, "Success");
         }

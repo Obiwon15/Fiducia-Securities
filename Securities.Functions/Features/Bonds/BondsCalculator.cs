@@ -77,10 +77,25 @@ namespace Securities.Functions.Features.Bonds
             return discountOrPremiumAmount;
         }
 
-        //public static decimal MtmAdjustmentAmount(decimal currentFaceValuePostition, decimal currentDiscountAmount, decimal currentMtmAdjustmentAmount)
-        //{
-        //    var discountOrPremiumAmount = (faceValueAmount / currentFaceValuePostition) * currentDiscountAmount;
-        //    return discountOrPremiumAmount;
-        //}
+        public static decimal MtmAdjtAmtLongBuy(decimal newConsideration, decimal prevConsideration)
+        {
+            var mtmAdjustmentAmount = (newConsideration - prevConsideration);
+            return mtmAdjustmentAmount;
+        }
+
+        public static decimal MtmAdjtAmtLongSaleShortBuy(decimal faceValueAmount, decimal currentFaceValuePostition, decimal currentMtmAdjustmentAmount)
+        {
+            var mtmAdjustmentAmount = (faceValueAmount / currentFaceValuePostition) * currentMtmAdjustmentAmount;
+            return mtmAdjustmentAmount;
+        }
+
+        public static decimal MtmAdjtAmtPortfolioBalancingEod(decimal faceValueAmount, decimal newPrice, 
+            decimal currentFaceValuePostition, decimal currentDiscountAmount, decimal currentMtmAdjustmentAmount)
+        {
+            var x = (currentFaceValuePostition + currentDiscountAmount + currentMtmAdjustmentAmount);
+            var y = ((newPrice * faceValueAmount) / 100);
+            var mtmAdjustmentAmount = - (x + y);
+            return mtmAdjustmentAmount;
+        }
     }
 }

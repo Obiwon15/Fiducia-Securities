@@ -20,6 +20,9 @@ namespace RetailCore_Securities_Management.Service.Features.BondCalculationFeatu
         public SecurityPurchaseIntervals? Interval { get; set; }
         public decimal? CurrrentDiscountPremiumAmount { get; set; }
         public decimal? CurrentFaceValuePostition { get; set; }
+        public decimal? CurrentMtmAdjustmentAmount { get; set; }
+        public decimal? NewConsideration { get; set; }
+        public decimal? PrevConsideration { get; set; }
     }
 
     public class CalcInvestmentBondResponse
@@ -34,5 +37,8 @@ namespace RetailCore_Securities_Management.Service.Features.BondCalculationFeatu
         public decimal DiscountPremiumAmount { get; set; }
         public decimal DiscountPremiumAmountEod { get; set; }
         public decimal DiscountPremiumAmountShortBuyLongSale { get; set; }
+        public decimal MtmAdjtAmtLongBuy { get; set; }
+        public decimal MtmAdjtAmtLongSaleShortBuy { get; set; }
+        public decimal MtmAdjtAmtPortfolioBalancingEod { get; set; }
     }
 }
