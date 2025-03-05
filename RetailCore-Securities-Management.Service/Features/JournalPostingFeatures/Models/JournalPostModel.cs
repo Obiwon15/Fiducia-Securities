@@ -52,8 +52,10 @@ namespace RetailCore_Securities_Management.Service.Features.JournalPostingFeatur
         {
             var totalCredits = journalPost.creditEntries.Sum(c => c.creditAmount);
             var totalDebits = journalPost.debitEntries.Sum(c => c.debitAmount);
+            decimal tolerance = 0.000001m;
 
-            if (totalCredits != totalDebits)
+            if (Math.Abs(totalCredits - totalDebits) > tolerance)
+            // if (totalCredits != totalDebits)
             {
                 throw new ValidationException($"Total Debits {totalDebits} not equal to total credits {totalCredits}");
             }

@@ -281,6 +281,21 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                         await _accountingEntry.ShortSale(securityBooking.Id,request.Id, st.FaceValue,st.Consideration,st.Price,user,token);
                         break;
                     }
+                    else
+                    {
+                        var newfacevalue = existingSecurity.FaceValue - st.FaceValue;
+                        if(newfacevalue <0)
+                        {
+                            //over sell a long position
+                            await _accountingEntry.OverSell(securityBooking.Id, request.Id, st.FaceValue, st.Consideration, st.Price, 0, user, token);
+                            break;
+                        }
+                       
+                        else
+                        {
+                            await _accountingEntry.LongSell(securityBooking.Id, request.Id, user, st.FaceValue, st.Consideration, st.Price, 0, token);
+                        }
+                    }
 
                     break;
                 default:
@@ -288,15 +303,15 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
             }
 
             await _repo.UpdateAsync(request);
-            try
-            {
-                await _accountingEntry.LongBuy(securityBooking.Id, request.Id, user, token);
-            }
-            catch (Exception ex)
-            {
+            //try
+            //{
+            //    await _accountingEntry.LongBuy(securityBooking.Id, request.Id, user, token);
+            //}
+            //catch (Exception ex)
+            //{
 
-                // throw;
-            }
+            //    // throw;
+            //}
 
 
 
