@@ -27,12 +27,17 @@ namespace RetailCore_Securities_Management.Service.Features.CustomerPortfolioFea
         public bool IsDraft { get; set; }
         public Guid? RequestId { get; set; }
         public string AccountId { get; set; }
-        public List<SubAccountModel> SubAccounts { get; set; } = new List<SubAccountModel>();
+        public string SubName { get; set; }
+        public string SubDescription { get; set; }
+        public Guid CustomerPortfolioId { get; set; }
+        public bool IsSubAccount { get; set; }
+        //public List<SubAccountModel> SubAccounts { get; set; } = new List<SubAccountModel>();
     }
 
     public class SubAccountModel 
     {
         public string Name { get; set; }
         public string Description { get; set; }
+        public Guid? RequestId { get; set; }
     }
 }
