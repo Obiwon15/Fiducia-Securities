@@ -70,7 +70,7 @@ namespace RetailCore_Securities_Management.Service.Features.CustomerPortfolioReq
             //    records = records.Where(c => filter.Category == filter.Category.Value);
 
             if (filter.RequestStatus is not null)
-                records = records.Where(c => filter.RequestStatus == filter.RequestStatus);
+                records = records.Where(c => c.RequestStatus == filter.RequestStatus);
 
             if (filter.Start_Date is not null)
                 records = records.Where(c => c.Updated_At >= filter.Start_Date.Value.StartofDay());
