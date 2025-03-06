@@ -231,7 +231,7 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
             journal.AddDebitEntry(new()
             {
                 debitAccountNumber = glMapping.Mtm_Adjustment_Account,
-                debitAmount = mtmAdjustment,
+                debitAmount = calc.MtmAdjtAmtLongBuy,
                 debitNarration = $"MTM Adjustment for long position  buy {bookingInfo.SecurityName} security",
 
             });
@@ -255,7 +255,7 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
             {
                 creditAccountNumber = glMapping.PorLAccount,
                 creditAmount = 0,
-                creditNarration = $"Consideration for additional buy"
+                creditNarration = $"P or L for additional buy"
             });
 
             journal.ValidateJournal(user);
@@ -326,8 +326,8 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
             journal.AddCreditEntry(new()
             {
                 creditAccountNumber = glMapping.Mtm_Adjustment_Account,
-                creditAmount = mtmAdjustment,
-                creditNarration = $"MTM Adjustment for shot buy {bookingInfo.SecurityName} security"
+                creditAmount = calc.MtmAdjtAmtLongSaleShortBuy,
+                creditNarration = $"MTM Adjustment for short buy {bookingInfo.SecurityName} security"
             });
 
             journal.AddCreditEntry(new()
