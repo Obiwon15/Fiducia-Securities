@@ -26,17 +26,25 @@ namespace RetailCore_Securities_Management.Domain.Entities
         public string Status { get; set; }
         public Guid RequestId { get; set; }
         public string AccountId { get; set; }
-        public List<SubAccount> SubAccounts { get; set; } = new List<SubAccount>();
+        public string SubName { get; set; }
+        public string SubDescription { get; set; }
+        public Guid CustomerPortfolioId { get; set; }
+        public string Currency { get; set; }
+        public decimal Amount { get; set; }
+        public bool IsSubAccount { get; set; }
+        public Guid SubAccountId { get; set; }
 
     }
 
-    public class SubAccount
+    public class SubAccount: BaseEntity
     {
-        public Guid Id { get; set; }
         public string Name { get; set; }
         public string Description { get; set; }
-        public Guid CustomerPortfolioId { get; set; }
-        //public CustomerPortfolio CustomerPortfolio { get; set; }
+        public Guid? CustomerPortfolioId { get; set; }
+        public Guid RequestId { get; set; }
+        public RequestStatus Status { get; set; }
+        public string Currency { get; set; }
+        public decimal Amount { get; set; }
     }
 
 }

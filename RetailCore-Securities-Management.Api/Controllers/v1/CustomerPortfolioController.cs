@@ -83,5 +83,31 @@ namespace RetailCore_Securities_Management.Api.Controllers.v1
 
             return Ok(result);
         }
+
+        [HttpGet("subaccountdetail/{id}")]
+        public async Task<IActionResult> GetSubAccountDetails([FromRoute] Guid id)
+        {
+            var result = await _service.GetSubAccountDetail(id);
+
+
+            return Ok(result);
+        }
+
+        [HttpGet("listofsubaccounts/{id}")]
+        public async Task<IActionResult> GetSubAccountsByCustomerPortfoliId([FromRoute] Guid id)
+        {
+            var result = await _service.GetSubAccounts(id);
+
+
+            return Ok(result);
+        }
+
+        [HttpGet("getsubaccount")]
+        [ProducesResponseType(typeof(AppResponse<object>), 200)]
+        public async Task<IActionResult> GetSubAccountByName([FromQuery] string name, AppUser user)
+        {
+            var result = await _service.GetSubAccountByName(name, user);
+            return Ok(result);
+        }
     }
 }

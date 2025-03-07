@@ -40,6 +40,37 @@ namespace RetailCore_Securities_Management.Service.Features.CustomerPortfolioReq
             return customer;
         }
 
+        public static CustomerPortfolio MaptoSubAccount(this CustomerPortfolio customer, CustomerPortfolioModel model)
+        {
+            if (customer == null)
+            {
+                throw new ArgumentNullException("customer portfolio cannot be null");
+            }
+
+            customer.AccountName = model.AccountName;
+            customer.AccountNumber = model.AccountNumber;
+            customer.PhoneNumber = model.PhoneNumber;
+            customer.KYCStatus = model.KYCStatus;
+            customer.Status = model.Status;
+            customer.CurrentBalance = model.CurrentBalance;
+            customer.CustomerBVN = model.CustomerBVN;
+            customer.CustomerId = model.CustomerId;
+            customer.CustomerType = model.CustomerType;
+            customer.FirstName = model.FirstName;
+            customer.LastName = model.LastName;
+            customer.OtherName = model.OtherName;
+            customer.Signature = model.Signature;
+            customer.Amount = model.Amount;
+            customer.Currency = model.Currency;
+            customer.CustomerPortfolioId = model.CustomerPortfolioId;
+            customer.IsSubAccount = model.IsSubAccount;
+            customer.SubDescription = model.SubDescription;
+            customer.SubName = model.SubName;
+
+
+            return customer;
+        }
+
         public static void RequestMapping(CustomerPortfolioModel model, RequestType requestType, string actiontype, AppUser user, JsonSerializerOptions options, CustomerPortfolioRequest request)
         {
             request.InitiatorId = Guid.Parse(user.UserId);
@@ -56,6 +87,21 @@ namespace RetailCore_Securities_Management.Service.Features.CustomerPortfolioReq
 
         }
 
+        //public static void RequestSubAccountMapping(SubAccountModel model, RequestType requestType, string actiontype, AppUser user, JsonSerializerOptions options, CustomerPortfolioRequest request)
+        //{
+        //    request.InitiatorId = Guid.Parse(user.UserId);
+        //    request.InitiatorName = user.FullName;
+        //    request.Created_By = user.FullName;
+        //    request.Created_By_Id = user.UserId;
+        //    request.Created_By_Branch = user.Branch;
+        //    request.Created_By_BranchName = user.BranchName;
+        //    request.RequestType = requestType;
+        //    request.MetaInfo = JsonSerializer.Serialize<SubAccountModel>(model, options);
+        //    request.RequestStatus = RequestStatus.Draft;
+        //    request.Request = $"{actiontype} of {model.Name} sub account";
+
+        //}
+
         public static void RequestApprovalMapping(AppUser user, CustomerPortfolioRequest request)
         {
             request.RequestStatus = RequestStatus.Approved;
@@ -64,10 +110,16 @@ namespace RetailCore_Securities_Management.Service.Features.CustomerPortfolioReq
             request.Approved_By_BranchName = user.BranchName;
             request.Created_By_Branch = user.Branch;
             request.ApprovedOn = DateTime.UtcNow;
+            request.Created_By_BranchName = user.BranchName;
+            request.Created_At = DateTime.UtcNow;
+            request.Created_By = user.FullName;
+            request.Created_By_Id = user.UserId;
+            
 
 
             //TODO: Change comment based on request type or pass it as parameter
             request.LastComment = "Creation of customer portfolio Approved";
         }
+
     }
 }

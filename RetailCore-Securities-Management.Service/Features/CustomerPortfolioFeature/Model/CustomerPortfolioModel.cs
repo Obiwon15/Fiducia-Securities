@@ -1,4 +1,5 @@
-﻿using RetailCore_Securities_Management.Domain.Entities;
+﻿using RetailCore_Securities_Management.Domain.Common;
+using RetailCore_Securities_Management.Domain.Entities;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -27,12 +28,22 @@ namespace RetailCore_Securities_Management.Service.Features.CustomerPortfolioFea
         public bool IsDraft { get; set; }
         public Guid? RequestId { get; set; }
         public string AccountId { get; set; }
-        public List<SubAccountModel> SubAccounts { get; set; } = new List<SubAccountModel>();
+        public string SubName { get; set; }
+        public string SubDescription { get; set; }
+        public Guid CustomerPortfolioId { get; set; }
+        public string Currency { get; set; }
+        public decimal Amount { get; set; }
+        public bool IsSubAccount { get; set; }
+        public Guid SubAccountId { get; set; }
     }
 
     public class SubAccountModel 
     {
         public string Name { get; set; }
         public string Description { get; set; }
+        public Guid? RequestId { get; set; }
+        public RequestStatus Status { get; set; }
+        public string Currency {  get; set; }
+        public decimal Amount { get; set; }
     }
 }

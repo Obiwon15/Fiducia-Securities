@@ -57,6 +57,26 @@ namespace RetailCore_Securities_Management.Api.Controllers.v1
             return Ok(result);
         }
 
+        //[Permission($"{InvestmentPermissions.CREATE_INVESTMENT_PRODUCT},{InvestmentPermissions.AUTHORIZE_INVESTMENT_PRODUCT_REQUESTS}")]
+        //[HttpPut("approvesubaccount/{subid}")]
+        //public async Task<IActionResult> ApproveSubAccount([FromRoute] Guid Id, AppUser user)
+        //{
+        //    var result = await _service.ApproveSubAccount(Id, user);
+
+        //    return Ok(result);
+        //}
+
+        [Permission($"{InvestmentPermissions.CREATE_INVESTMENT_PRODUCT},{InvestmentPermissions.AUTHORIZE_INVESTMENT_PRODUCT_REQUESTS}")]
+        [HttpPost("approve-subaccount")]
+        public async Task<IActionResult> ApproveSubAccount([FromBody] ApproveSubAccountModel model, AppUser user)
+        {
+
+            var response = await _service.ApproveSubAccount(model, user);
+            return Ok(response);
+        }
+
+
+
         [Permission($"{InvestmentPermissions.CREATE_INVESTMENT_PRODUCT},{InvestmentPermissions.AUTHORIZE_INVESTMENT_PRODUCT_REQUESTS}")]
         [HttpPut("reject/{id}")]
         public async Task<IActionResult> Reject([FromRoute] Guid id, [FromBody] RejectRequestModel model)
