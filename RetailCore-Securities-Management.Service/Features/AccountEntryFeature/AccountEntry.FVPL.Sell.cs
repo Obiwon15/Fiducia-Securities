@@ -57,7 +57,7 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
             journal.AddCreditEntry(new()
             {
                 creditAccountNumber = glMapping.Mtm_Adjustment_Account,
-                creditAmount = mtmAdjustment,
+                creditAmount = calc.MtmAdjtAmtLongSaleShortBuy,
                 creditNarration = $"MTM  {bookingInfo.SecurityName}"
             });
 
@@ -73,14 +73,15 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
             {
                 creditAccountNumber = glMapping.CouponRecievableAccount,
                 creditAmount = calc.CouponReceivable,
-                creditNarration = $"P or Loss of {bookingInfo.SecurityName}"
+                creditNarration = $"Coupon {bookingInfo.SecurityName}"
             });
 
+            var total= journal.creditEntries.Sum(c => c.creditAmount) + journal.debitEntries.Sum(c=>c.debitAmount);
             //TODO: SET p OR L Amount
             journal.AddCreditEntry(new()
             {
                 creditAccountNumber = glMapping.PorLAccount,
-                creditAmount = 0,
+                creditAmount = total,
                 creditNarration = $"P or Loss of {bookingInfo.SecurityName}"
             });
 
@@ -205,7 +206,7 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
             //journal.AddCreditEntry(new()
             //{
             //    creditAccountNumber = glMapping.Discount_PremiumAccount,
-            //    creditAmount = calc.DiscountPremiumAmount,
+            //    creditAmount = calc.pre,
             //    creditNarration = $"Premium/Discount Sale of {bookingInfo.SecurityName}",
 
             //});
@@ -213,7 +214,7 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
             journal.AddCreditEntry(new()
             {
                 creditAccountNumber = glMapping.Mtm_Adjustment_Account,
-                creditAmount = mtmAdjustment,
+                creditAmount = calc.MtmAdjtAmtLongSaleShortBuy,
                 creditNarration = $"MTM adjustment, Sale of {bookingInfo.SecurityName}"
             });
 
