@@ -255,7 +255,7 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
             journal.AddCreditEntry(new()
             {
                 creditAccountNumber = glMapping.PorLAccount,
-                creditAmount = total,
+                creditAmount = AsPositive(total),
                 creditNarration = $"P or L for additional buy"
             });
 
@@ -337,7 +337,7 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
             journal.AddDebitEntry(new()
             {
                 debitAccountNumber = glMapping.PorLAccount,
-                debitAmount = total,
+                debitAmount = AsPositive(total),
                 debitNarration = $"P or L for shot buy {bookingInfo.SecurityName} security",
 
             });
