@@ -114,9 +114,9 @@ namespace RetailCore_Securities_Management.Service.Features.CustomerPortfolioReq
             return new AppResponse<bool>(true, $"Customer Portfolio {record.RequestType.ToString()} approved", null);
         }
 
-        public async Task<AppResponse<bool>> ApproveSubAccount(Guid subAccountId, AppUser user)
+        public async Task<AppResponse<bool>> ApproveSubAccount(ApproveSubAccountModel model, AppUser user)
         {
-            var subAccount = await  _subAccountRepository.GetByIdAsync(subAccountId);
+            var subAccount = await _subAccountRepository.GetBy(c => c.CustomerPortfolioId == model.CustomerPortfolioId && c.Id == model.SubAccountId);
 
             if (subAccount == null)
                 return new AppResponse<bool>(false, "SubAccount not found");
@@ -239,65 +239,166 @@ namespace RetailCore_Securities_Management.Service.Features.CustomerPortfolioReq
 
         }
 
+        //private async Task ApproveCreation(CustomerPortfolioRequest request, AppUser user)
+        //{
+        //    var options = new JsonSerializerOptions { PropertyNamingPolicy = JsonNamingPolicy.CamelCase };
+        //    var model = JsonSerializer.Deserialize<CustomerPortfolioModel>(request.MetaInfo, options);
+        //    if (model.IsSubAccount == true)
+        //    {
+        //        CustomerPortfolio subAccount = new();
+        //        subAccount.MaptoSubAccount(model);
+
+        //        //customerPortfolio.State = ProductState.Active;
+        //        var description = $"Sub Account created and approved for {subAccount.SubName} by {user.FullName}";
+
+        //        subAccount.ApprovedOn = DateTime.UtcNow;
+        //        subAccount.Approved_By = user.FullName;
+        //        subAccount.Approved_By_Branch_Id = user.UserId;
+        //        subAccount.Approved_By_Branch_Id = user.BranchCode;
+        //        subAccount.Approved_By_Id = user.UserId;
+        //        subAccount.RequestId = request.RequestId;
+
+        //        await _customerPortfolioRepository.AddAsync(subAccount);
+
+        //        request.CustomerPortfolioId = subAccount.Id;
+        //        request.RequestStatus = RequestStatus.Approved;
+
+        //        await _requestRepo.UpdateAsync(request);
+
+        //        //await _activitylogService.AddLog(new() { Description = description, PortfolioCategoryId = portfolioCategory.Id, PortfolioCategoryRequestId = request.Id });
+
+
+        //    }
+        //    else 
+        //    {
+        //        CustomerPortfolio customerPortfolio = new();
+        //        customerPortfolio.MaptoCustomerPortfolio(model);
+
+        //        //customerPortfolio.State = ProductState.Active;
+        //        var description = $"Customer Portfolio created and approved for {customerPortfolio.FirstName} {customerPortfolio.LastName} by {user.FullName}";
+
+        //        customerPortfolio.ApprovedOn = DateTime.UtcNow;
+        //        customerPortfolio.Approved_By = user.FullName;
+        //        customerPortfolio.Approved_By_Branch_Id = user.UserId;
+        //        customerPortfolio.Approved_By_Branch_Id = user.BranchCode;
+        //        customerPortfolio.Approved_By_Id = user.UserId;
+        //        customerPortfolio.RequestId = request.RequestId;
+
+        //        await _customerPortfolioRepository.AddAsync(customerPortfolio);
+
+        //        request.CustomerPortfolioId = customerPortfolio.Id;
+        //        request.RequestStatus = RequestStatus.Approved;
+
+        //        await _requestRepo.UpdateAsync(request);
+
+        //        //await _activitylogService.AddLog(new() { Description = description, PortfolioCategoryId = portfolioCategory.Id, PortfolioCategoryRequestId = request.Id });
+
+        //    }
+
+
+
+        //}
+
         private async Task ApproveCreation(CustomerPortfolioRequest request, AppUser user)
         {
             var options = new JsonSerializerOptions { PropertyNamingPolicy = JsonNamingPolicy.CamelCase };
             var model = JsonSerializer.Deserialize<CustomerPortfolioModel>(request.MetaInfo, options);
 
+            if (model.IsSubAccount == true)
+            {
+                if ( model.SubAccountId == Guid.Empty)
+                {
+                    throw new ArgumentException("SubAccountId is required for sub-account approval.");
+                }
 
-            CustomerPortfolio customerPortfolio = new();
-            customerPortfolio.MaptoCustomerPortfolio(model);
+                // Retrieve the existing SubAccount by ID
+                var subAccount = await _subAccountRepository.GetByIdAsync(model.SubAccountId);
 
-            //customerPortfolio.State = ProductState.Active;
-            var description = $"Customer Portfolio created and approved for {customerPortfolio.FirstName} {customerPortfolio.LastName} by {user.FullName}";
+                if (subAccount == null)
+                {
+                    throw new KeyNotFoundException($"SubAccount with ID {model.SubAccountId} not found.");
+                }
 
-            customerPortfolio.ApprovedOn = DateTime.UtcNow;
-            customerPortfolio.Approved_By = user.FullName;
-            customerPortfolio.Approved_By_Branch_Id = user.UserId;
-            customerPortfolio.Approved_By_Branch_Id = user.BranchCode;
-            customerPortfolio.Approved_By_Id = user.UserId;
-            customerPortfolio.RequestId = request.RequestId;
+                // Update SubAccount approval details
+                subAccount.ApprovedOn = DateTime.UtcNow;
+                subAccount.Approved_By = user.FullName;
+                subAccount.Approved_By_Branch_Id = user.BranchCode;
+                subAccount.Approved_By_Id = user.UserId;
+                subAccount.Status = RequestStatus.Approved;
+                subAccount.RequestId = request.RequestId;
 
-            await _customerPortfolioRepository.AddAsync(customerPortfolio);
+                // Save changes
+                await _subAccountRepository.UpdateAsync(subAccount);
 
-            request.CustomerPortfolioId = customerPortfolio.Id;
-            request.RequestStatus = RequestStatus.Approved;
+                var customerPortfolio = new CustomerPortfolio();
+                customerPortfolio.MaptoSubAccount(model);
 
-            await _requestRepo.UpdateAsync(request);
+                // Update customer portfolio approval details
+                customerPortfolio.ApprovedOn = DateTime.UtcNow;
+                customerPortfolio.Approved_By = user.FullName;
+                customerPortfolio.Approved_By_Branch_Id = user.BranchCode;
+                customerPortfolio.Approved_By_Id = user.UserId;
+                customerPortfolio.RequestId = request.RequestId;
 
-            //await _activitylogService.AddLog(new() { Description = description, PortfolioCategoryId = portfolioCategory.Id, PortfolioCategoryRequestId = request.Id });
+                await _customerPortfolioRepository.AddAsync(customerPortfolio);
 
+                request.CustomerPortfolioId = customerPortfolio.Id;
+                request.RequestStatus = RequestStatus.Approved;
+
+                await _requestRepo.UpdateAsync(request);
+
+            }
+            else
+            {
+                var customerPortfolio = new CustomerPortfolio();
+                customerPortfolio.MaptoCustomerPortfolio(model);
+
+                // Update customer portfolio approval details
+                customerPortfolio.ApprovedOn = DateTime.UtcNow;
+                customerPortfolio.Approved_By = user.FullName;
+                customerPortfolio.Approved_By_Branch_Id = user.BranchCode;
+                customerPortfolio.Approved_By_Id = user.UserId;
+                customerPortfolio.RequestId = request.RequestId;
+
+                await _customerPortfolioRepository.AddAsync(customerPortfolio);
+
+                request.CustomerPortfolioId = customerPortfolio.Id;
+                request.RequestStatus = RequestStatus.Approved;
+
+                await _requestRepo.UpdateAsync(request);
+            }
         }
 
-        private async Task ApproveSubAccountCreation(SubAccountRequest request, AppUser user)
-        {
-            var options = new JsonSerializerOptions { PropertyNamingPolicy = JsonNamingPolicy.CamelCase };
-            var model = JsonSerializer.Deserialize<SubAccountModel>(request.MetaInfo, options);
+
+        //private async Task ApproveSubAccountCreation(SubAccountRequest request, AppUser user)
+        //{
+        //    var options = new JsonSerializerOptions { PropertyNamingPolicy = JsonNamingPolicy.CamelCase };
+        //    var model = JsonSerializer.Deserialize<SubAccountModel>(request.MetaInfo, options);
 
 
-            SubAccount subaccount = new();
-            subaccount.MaptoSubAccount(model);
+        //    SubAccount subaccount = new();
+        //    subaccount.MaptoSubAccount(model);
 
-            //customerPortfolio.State = ProductState.Active;
-            var description = $"Sub Account created and approved for {subaccount.Name} by {user.FullName}";
+        //    //customerPortfolio.State = ProductState.Active;
+        //    var description = $"Sub Account created and approved for {subaccount.Name} by {user.FullName}";
 
-            subaccount.ApprovedOn = DateTime.UtcNow;
-            subaccount.Approved_By = user.FullName;
-            subaccount.Approved_By_Branch_Id = user.UserId;
-            subaccount.Approved_By_Branch_Id = user.BranchCode;
-            subaccount.Approved_By_Id = user.UserId;
-            subaccount.RequestId = request.RequestId;
+        //    subaccount.ApprovedOn = DateTime.UtcNow;
+        //    subaccount.Approved_By = user.FullName;
+        //    subaccount.Approved_By_Branch_Id = user.UserId;
+        //    subaccount.Approved_By_Branch_Id = user.BranchCode;
+        //    subaccount.Approved_By_Id = user.UserId;
+        //    subaccount.RequestId = request.RequestId;
 
-            await _subAccountRepository.AddAsync(subaccount);
+        //    await _subAccountRepository.AddAsync(subaccount);
 
-            request.CustomerPortfolioId = subaccount.CustomerPortfolioId;
-            request.RequestStatus = RequestStatus.Approved;
+        //    request.CustomerPortfolioId = subaccount.CustomerPortfolioId;
+        //    request.RequestStatus = RequestStatus.Approved;
 
-            await _subRequestRepo.UpdateAsync(request);
+        //    await _subRequestRepo.UpdateAsync(request);
 
-            //await _activitylogService.AddLog(new() { Description = description, PortfolioCategoryId = portfolioCategory.Id, PortfolioCategoryRequestId = request.Id });
+        //    //await _activitylogService.AddLog(new() { Description = description, PortfolioCategoryId = portfolioCategory.Id, PortfolioCategoryRequestId = request.Id });
 
-        }
+        //}
 
         private async Task ApproveModification(CustomerPortfolioRequest request, AppUser user)
         {
@@ -327,33 +428,33 @@ namespace RetailCore_Securities_Management.Service.Features.CustomerPortfolioReq
 
         }
 
-        private async Task ApproveSubAccountModification(SubAccountRequest request, AppUser user)
-        {
+        //private async Task ApproveSubAccountModification(SubAccountRequest request, AppUser user)
+        //{
 
-            if (request.CustomerPortfolioId is null)
-                throw new ValidationException("No Sub Account attached to this request");
+        //    if (request.CustomerPortfolioId is null)
+        //        throw new ValidationException("No Sub Account attached to this request");
 
-            var subaccount = await _subAccountRepository.GetByIdAsync(request.CustomerPortfolioId.Value);
-            if (subaccount is null)
-                throw new ValidationException("Sub Account not found");
+        //    var subaccount = await _subAccountRepository.GetByIdAsync(request.CustomerPortfolioId.Value);
+        //    if (subaccount is null)
+        //        throw new ValidationException("Sub Account not found");
 
-            var options = new JsonSerializerOptions { PropertyNamingPolicy = JsonNamingPolicy.CamelCase };
-            var model = JsonSerializer.Deserialize<SubAccountModel>(request.MetaInfo, options);
+        //    var options = new JsonSerializerOptions { PropertyNamingPolicy = JsonNamingPolicy.CamelCase };
+        //    var model = JsonSerializer.Deserialize<SubAccountModel>(request.MetaInfo, options);
 
-            subaccount.MaptoSubAccount(model);
+        //    subaccount.MaptoSubAccount(model);
 
-            var description = "";
-            description = $"{subaccount.Name} sub account modification approved  by {user.FullName}";
-            request.LastComment = description;
-            request.RequestStatus = RequestStatus.Approved;
+        //    var description = "";
+        //    description = $"{subaccount.Name} sub account modification approved  by {user.FullName}";
+        //    request.LastComment = description;
+        //    request.RequestStatus = RequestStatus.Approved;
 
-            await _subAccountRepository.UpdateAsync(subaccount);
-            await _subRequestRepo.UpdateAsync(request);
+        //    await _subAccountRepository.UpdateAsync(subaccount);
+        //    await _subRequestRepo.UpdateAsync(request);
 
 
-            //await _activitylogService.AddLog(new() { Description = description, PortfolioCategoryId = portfoliocategory.Id, PortfolioCategoryRequestId = request.Id });
+        //    //await _activitylogService.AddLog(new() { Description = description, PortfolioCategoryId = portfoliocategory.Id, PortfolioCategoryRequestId = request.Id });
 
-        }
+        //}
         private static string Approvemsg(RequestStatus status)
         {
             if (status == RequestStatus.InIssue)
