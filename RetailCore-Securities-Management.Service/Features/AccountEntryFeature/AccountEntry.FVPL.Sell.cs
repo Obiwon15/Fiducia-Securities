@@ -1,14 +1,9 @@
 ﻿using RetailCore_Securities_Management.Domain.Models;
 using RetailCore_Securities_Management.Service.Features.JournalPostingFeatures.Models;
-using System;
-using System.Collections.Generic;
-using System.Linq;
-using System.Text;
-using System.Threading.Tasks;
 
 namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
 {
-   public partial class AccountEntry
+    public partial class AccountEntry
     {
         //when the sale quantity is less than the facevalue
         //line 8
@@ -37,7 +32,7 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
                 reconciliationRemarks = $"Long sale for ${bookingInfo.SecurityName}",
                 transactionSubSource = TransactionSubSource.SALEOFSECURITIES,
             };
-             
+
             journal.AddDebitEntry(new()
             {
                 debitAccountNumber = glMapping.CBN_NostroAccount,
@@ -52,7 +47,7 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
                 debitNarration = $"discount/premium Sale of {bookingInfo.SecurityName}"
             });
 
-                     
+
 
             journal.AddCreditEntry(new()
             {
@@ -61,7 +56,7 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
                 creditNarration = $"MTM  {bookingInfo.SecurityName}"
             });
 
-            
+
             journal.AddCreditEntry(new()
             {
                 creditAccountNumber = glMapping.NewInvestmentAccount,
@@ -76,12 +71,12 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
                 creditNarration = $"Coupon {bookingInfo.SecurityName}"
             });
 
-            var total= journal.creditEntries.Sum(c => c.creditAmount) + journal.debitEntries.Sum(c=>c.debitAmount);
+            var total = journal.creditEntries.Sum(c => c.creditAmount) + journal.debitEntries.Sum(c => c.debitAmount);
             //TODO: SET p OR L Amount
             journal.AddCreditEntry(new()
             {
                 creditAccountNumber = glMapping.PorLAccount,
-                creditAmount = total,
+                creditAmount = AsPositive(total),
                 creditNarration = $"P or Loss of {bookingInfo.SecurityName}"
             });
 
@@ -148,7 +143,7 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
                 creditNarration = $"Sale of {bookingInfo.SecurityName}"
             });
 
-          
+
 
             journal.ValidateJournal(user);
 
@@ -158,7 +153,7 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
 
         //line 16
         //over selling a long position
-        public async Task OverSell(Guid bookingId, Guid requestId, decimal faceValue, decimal consideration, decimal price,decimal mtmAdjustment, AppUser user, string token)
+        public async Task OverSell(Guid bookingId, Guid requestId, decimal faceValue, decimal consideration, decimal price, decimal mtmAdjustment, AppUser user, string token)
         {
             var accountingInfo = await Initialize(bookingId);
             var glMapping = accountingInfo.glMapping;
@@ -185,7 +180,7 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
             };
 
 
-            
+
             journal.AddDebitEntry(new()
             {
                 debitAccountNumber = glMapping.CBN_NostroAccount,
@@ -231,6 +226,8 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
                 creditAmount = calc.CouponReceivable,
                 creditNarration = $"Sale of {bookingInfo.SecurityName}"
             });
+
+
 
             //TODO: PL Amount
             journal.AddCreditEntry(new()
