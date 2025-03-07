@@ -249,12 +249,13 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
                 creditAmount = calc.BondConsideration,
                 creditNarration = $"Consideration for additional buy"
             });
-
+           
+            var total = journal.creditEntries.Sum(c => c.creditAmount) + journal.debitEntries.Sum(c => c.debitAmount);
             //TODO: P or L
             journal.AddCreditEntry(new()
             {
                 creditAccountNumber = glMapping.PorLAccount,
-                creditAmount = 0,
+                creditAmount = total,
                 creditNarration = $"P or L for additional buy"
             });
 
@@ -314,14 +315,6 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
 
             });
 
-            //TODO: PorL Amount
-            journal.AddDebitEntry(new()
-            {
-                debitAccountNumber = glMapping.PorLAccount,
-                debitAmount = 0,
-                debitNarration = $"P or L for shot buy {bookingInfo.SecurityName} security",
-
-            });
 
             journal.AddCreditEntry(new()
             {
@@ -335,6 +328,18 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
                 creditAccountNumber = glMapping.CBN_NostroAccount,
                 creditAmount = calc.BondConsideration,
                 creditNarration = $"Consideration for short buy {bookingInfo.SecurityName} security"
+            });
+
+            var total = journal.creditEntries.Sum(c => c.creditAmount) + journal.debitEntries.Sum(c => c.debitAmount);
+
+
+            //TODO: PorL Amount
+            journal.AddDebitEntry(new()
+            {
+                debitAccountNumber = glMapping.PorLAccount,
+                debitAmount = total,
+                debitNarration = $"P or L for shot buy {bookingInfo.SecurityName} security",
+
             });
 
             journal.ValidateJournal(user);

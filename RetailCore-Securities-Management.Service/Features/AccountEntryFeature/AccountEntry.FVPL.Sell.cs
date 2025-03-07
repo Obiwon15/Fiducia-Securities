@@ -76,11 +76,12 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
                 creditNarration = $"Coupon {bookingInfo.SecurityName}"
             });
 
+            var total= journal.creditEntries.Sum(c => c.creditAmount) + journal.debitEntries.Sum(c=>c.debitAmount);
             //TODO: SET p OR L Amount
             journal.AddCreditEntry(new()
             {
                 creditAccountNumber = glMapping.PorLAccount,
-                creditAmount = 0,
+                creditAmount = total,
                 creditNarration = $"P or Loss of {bookingInfo.SecurityName}"
             });
 
