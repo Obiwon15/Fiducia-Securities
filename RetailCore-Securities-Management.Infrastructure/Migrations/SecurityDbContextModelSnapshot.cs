@@ -272,6 +272,9 @@ namespace RetailCore_Securities_Management.Infrastructure.Migrations
                     b.Property<string>("AccountNumber")
                         .HasColumnType("text");
 
+                    b.Property<decimal>("Amount")
+                        .HasColumnType("numeric");
+
                     b.Property<DateTime?>("ApprovedOn")
                         .HasColumnType("timestamp with time zone");
 
@@ -300,6 +303,9 @@ namespace RetailCore_Securities_Management.Infrastructure.Migrations
                         .HasColumnType("text");
 
                     b.Property<string>("Created_By_Id")
+                        .HasColumnType("text");
+
+                    b.Property<string>("Currency")
                         .HasColumnType("text");
 
                     b.Property<string>("CurrentBalance")
@@ -355,6 +361,9 @@ namespace RetailCore_Securities_Management.Infrastructure.Migrations
 
                     b.Property<string>("Status")
                         .HasColumnType("text");
+
+                    b.Property<Guid>("SubAccountId")
+                        .HasColumnType("uuid");
 
                     b.Property<string>("SubDescription")
                         .HasColumnType("text");
@@ -1114,6 +1123,9 @@ namespace RetailCore_Securities_Management.Infrastructure.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("uuid");
 
+                    b.Property<decimal>("Amount")
+                        .HasColumnType("numeric");
+
                     b.Property<DateTime?>("ApprovedOn")
                         .HasColumnType("timestamp with time zone");
 
@@ -1142,6 +1154,9 @@ namespace RetailCore_Securities_Management.Infrastructure.Migrations
                         .HasColumnType("text");
 
                     b.Property<string>("Created_By_Id")
+                        .HasColumnType("text");
+
+                    b.Property<string>("Currency")
                         .HasColumnType("text");
 
                     b.Property<Guid?>("CustomerPortfolioId")
