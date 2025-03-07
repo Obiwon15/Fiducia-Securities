@@ -113,5 +113,48 @@ namespace RetailCore_Securities_Management.Service.Features.CustomerPortfolioFea
             return new AppResponse<CustomerPortfolio>(record, "customer portfolio request details", null);
 
         }
+
+        public async Task<AppResponse<List<SubAccount>>> GetSubAccounts(Guid id)
+        {
+            var record = await _repoSubAccount.GetAllQueryable(c => c.CustomerPortfolioId == id, null, null);
+            if (record is null)
+                throw new ValidationException("No Sub Account found");
+
+
+
+            return new AppResponse<List<SubAccount>> (record.ToList(), "customer portfolio request details", null);
+
+        }
+
+        public async Task<AppResponse<SubAccount>> GetSubAccountDetail(Guid id)
+        {
+            var record = await _repoSubAccount.GetBy(c => c.Id == id );
+            if (record is null)
+                throw new ValidationException("Record not found");
+
+
+
+            return new AppResponse<SubAccount>(record, "Sub Account details", null);
+
+        }
+
+        public async Task<AppResponse<SubAccount>> GetSubAccountByName(string name, AppUser user)
+        {
+            if (!string.IsNullOrWhiteSpace(name))
+            {
+                var subAccount = await _repoSubAccount.GetAllAsync();
+                var newsub = subAccount.Where(c => c.Name.ToLower().Trim() == name.ToLower().Trim())
+                .OrderByDescending(c => c.Updated_At).FirstOrDefault();
+
+                if (subAccount == null)
+                {
+                    return new AppResponse<SubAccount>(newsub, "Sub Account not found");
+                }
+
+                return new AppResponse<SubAccount>(newsub, "Sub Account returned successfully");
+            }
+            return new AppResponse<SubAccount>(null, "Sub Account name should be provided");
+        }
+
     }
 }

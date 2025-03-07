@@ -67,11 +67,11 @@ namespace RetailCore_Securities_Management.Api.Controllers.v1
         //}
 
         [Permission($"{InvestmentPermissions.CREATE_INVESTMENT_PRODUCT},{InvestmentPermissions.AUTHORIZE_INVESTMENT_PRODUCT_REQUESTS}")]
-        [HttpPost("approve-subaccount/{subAccountId}")]
-        public async Task<IActionResult> ApproveSubAccount(Guid subAccountId, AppUser user)
+        [HttpPost("approve-subaccount")]
+        public async Task<IActionResult> ApproveSubAccount([FromBody] ApproveSubAccountModel model, AppUser user)
         {
-           
-            var response = await _service.ApproveSubAccount(subAccountId, user);
+
+            var response = await _service.ApproveSubAccount(model, user);
             return Ok(response);
         }
 

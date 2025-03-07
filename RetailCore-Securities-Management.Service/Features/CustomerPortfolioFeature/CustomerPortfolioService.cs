@@ -97,22 +97,6 @@ namespace RetailCore_Securities_Management.Service.Features.CustomerPortfolioFea
         }
 
 
-        //private async Task<(bool status, string message, CustomerPortfolioRequest data)> SaveDraftRequest(Guid? customerportfolioId, CustomerPortfolioModel model, RequestType requestType, string actiontype, AppUser user)
-        //{
-        //    var options = new JsonSerializerOptions { PropertyNamingPolicy = JsonNamingPolicy.CamelCase };
-
-        //    CustomerPortfolioRequest request = await GetOrCreateCustomerPortfolioRequest(model);
-        //    request.CustomerPortfolioId = customerportfolioId;
-        //    CustomerPortfolioMappers.RequestMapping(model, requestType, actiontype, user, options, request);
-
-        //    if (model.RequestId is null)
-        //        await _repoRequest.AddAsync(request);
-        //    else
-        //        await _repoRequest.UpdateAsync(request);
-
-        //    return (true, "Request saved as draft", request);
-        //}
-
         private async Task<CustomerPortfolioRequest> GetOrCreateCustomerPortfolioRequest(CustomerPortfolioModel model)
         {
             CustomerPortfolioRequest request = null;
@@ -130,66 +114,7 @@ namespace RetailCore_Securities_Management.Service.Features.CustomerPortfolioFea
             return request;
         }
 
-        //private async Task<(bool status, string message, CustomerPortfolioRequest data)> SaveRequest(CustomerPortfolioModel model, RequestType requestType, string actiontype, AppUser user)
-        //{
-        //    var options = new JsonSerializerOptions { PropertyNamingPolicy = JsonNamingPolicy.CamelCase };
-        //    CustomerPortfolioRequest request = await GetOrCreateCustomerPortfolioRequest(model);
-
-        //    CustomerPortfolioMappers.RequestMapping(model, requestType, actiontype, user, options, request);
-        //    request.RequestStatus = RequestStatus.InReview;
-
-        //    await VerifyCustomerName(new() { FirstName = model.FirstName, LastName = model.LastName });
-
-        //    CustomerPortfolio customerportfolio = new();
-        //    customerportfolio.MaptoCustomerPortfolio(model);
-
-        //    // Map sub-accounts
-        //    if (model.IsSubAccount == true)
-        //    {
-        //        SubAccount subAccount = new() 
-        //        {
-        //            CustomerPortfolioId = customerportfolio.Id,
-        //            Name = model.SubName,
-        //            Description = model.SubDescription,
-        //        };
-        //        await _repoSubAccount.AddAsync(subAccount);
-
-        //    }
-
-        //    if (request.Id == Guid.Empty)
-        //        await _repoRequest.AddAsync(request);
-        //    else
-        //        await _repoRequest.UpdateAsync(request);
-
-        //    string description = $"Portfolio {actiontype} submitted for {customerportfolio.FirstName} {customerportfolio.LastName} by {user.FullName}";
-
-        //    if (user.Is_Super.ToLower() == "true")
-        //    {
-        //        CustomerPortfolioMappers.RequestApprovalMapping(user, request);
-        //        description = $"Portfolio created and approved for {customerportfolio.FirstName} {customerportfolio.LastName} by {user.FullName}";
-
-        //        customerportfolio.RequestId = request.Id;
-        //        customerportfolio.ApprovedOn = DateTime.UtcNow;
-        //        customerportfolio.Approved_By = user.FullName;
-        //        customerportfolio.Approved_By_Id = user.UserId;
-        //        customerportfolio.Approved_By_Branch_Id = user.BranchCode;
-
-        //        await _customerRepo.AddAsync(customerportfolio);
-
-        //        request.CustomerPortfolioId = customerportfolio.Id;
-        //        request.RequestStatus = RequestStatus.Approved;
-        //        _repoRequest.ClearChanges();
-        //        await _repoRequest.UpdateAsync(request);
-        //    }
-        //    else
-        //    {
-        //        request.MetaInfo = JsonSerializer.Serialize(model, options);
-        //        request.RequestStatus = RequestStatus.InReview;
-        //    }
-
-        //    return (true, "Request saved", request);
-        //}
-
+        
 
         private async Task<(bool status, string message, CustomerPortfolioRequest data)> SaveRequest(CustomerPortfolioModel model, RequestType requestType, string actiontype, AppUser user)
         {
@@ -211,7 +136,10 @@ namespace RetailCore_Securities_Management.Service.Features.CustomerPortfolioFea
                     CustomerPortfolioId = customerportfolio.Id,
                     Name = model.SubName,
                     Description = model.SubDescription,
-                    Status = RequestStatus.InReview 
+                    Status = RequestStatus.InReview,
+                    Amount = model.Amount,
+                    Currency = model.Currency,
+                    RequestId = request.RequestId,
                 };
                 await _repoSubAccount.AddAsync(subAccount);
             }
@@ -233,6 +161,11 @@ namespace RetailCore_Securities_Management.Service.Features.CustomerPortfolioFea
                 customerportfolio.Approved_By = user.FullName;
                 customerportfolio.Approved_By_Id = user.UserId;
                 customerportfolio.Approved_By_Branch_Id = user.BranchCode;
+                customerportfolio.Created_By_BranchName = user.BranchName;
+                customerportfolio.Created_At = DateTime.UtcNow;
+                customerportfolio.Created_By = user.FullName;
+                customerportfolio.Created_By_Id = user.UserId;
+
 
                 await _customerRepo.AddAsync(customerportfolio);
 
