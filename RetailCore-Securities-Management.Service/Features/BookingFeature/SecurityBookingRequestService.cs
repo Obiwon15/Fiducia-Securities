@@ -205,6 +205,13 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
 
             if (existingSecurity is null)
             {
+                if (model.DirtyPrice is null)
+                    throw new ValidationException("Dirty price is null");
+                if(model.AccruedInterest is null)
+                    throw new ValidationException("Accrued interest is null");
+                if (model.Price is null)
+                    throw new ValidationException("Price is null");
+
                 securityBooking.FaceValue = model.FaceValue;
                 securityBooking.Position = model.FaceValue;
                 securityBooking.Price = model.Price.Value;
