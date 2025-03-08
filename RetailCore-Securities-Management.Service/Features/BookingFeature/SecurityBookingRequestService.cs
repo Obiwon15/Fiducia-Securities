@@ -303,17 +303,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
             }
 
             await _repo.UpdateAsync(request);
-            //try
-            //{
-            //    await _accountingEntry.LongBuy(securityBooking.Id, request.Id, user, token);
-            //}
-            //catch (Exception ex)
-            //{
-
-            //    // throw;
-            //}
-
-
+          
 
             await _activitylogService.AddLog(new() { Description = description, SecurityBookingId = securityBooking.Id, SecurityBookingRequestId = request.Id });
 

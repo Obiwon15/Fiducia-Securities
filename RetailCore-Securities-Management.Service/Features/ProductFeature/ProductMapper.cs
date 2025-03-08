@@ -88,6 +88,7 @@ namespace RetailCore_Securities_Management.Service.Features.ProductFeature
         public static string GenerateSecurityName(string instrumentName, DateOnly maturityDate)
         {
             var newname = $"{instrumentName.ToUpperInvariant()}{maturityDate.Month.ToString("D2")}{maturityDate.Day.ToString("D2")}{maturityDate.Year}";
+            newname = newname.Replace(" ", "-");
             return newname;
         }
 
