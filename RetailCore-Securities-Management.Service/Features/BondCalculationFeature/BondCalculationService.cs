@@ -102,7 +102,7 @@ namespace RetailCore_Securities_Management.Service.Features.BondCalculationFeatu
             var result = new CalcInvestmentBondResponse
             {
                 AccruedInterest = Math.Round(accruedInterest, 2),
-                YieldRate = Math.Round(yieldRate, 2),
+                YieldRate = Math.Round((yieldRate * 100), 2),
                 LastCouponDate = lastCouponDate,
                 NextCouponDate = nextCouponDate,
                 DirtyPrice = Math.Round(dirtyPrice, 2),
