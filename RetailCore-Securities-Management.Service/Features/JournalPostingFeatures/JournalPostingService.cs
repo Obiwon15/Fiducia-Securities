@@ -16,8 +16,12 @@ namespace RetailCore_Securities_Management.Service.Features.JournalPostingFeatur
     {
         private readonly IHttpHelper _client;
         private readonly ILogger<JournalPostingService> _logger;
-        private readonly IServiceKey _serviceKey;
-
+        //  private readonly IServiceKey _serviceKey;
+        public JournalPostingService(IHttpHelper client, ILogger<JournalPostingService> logger)
+        {
+            _client = client;
+            _logger = logger;
+        }
         public async Task<JournalPostResponse> PostJournal(JournalPostModel model, AppUser user, string token)
         {
            
@@ -29,15 +33,15 @@ namespace RetailCore_Securities_Management.Service.Features.JournalPostingFeatur
             
            
 
-#if DEBUG
+//#if DEBUG
 
-            return new JournalPostResponse() { hasError = false, IsSuccess = true };
-#endif
+           // return new JournalPostResponse() { hasError = false, IsSuccess = true };
+//#endif
 
 
-            var getservicekey = await _serviceKey.GetSavedKey(token, user, "Journal posting");
+       //     var getservicekey = await _serviceKey.GetSavedKey(token, user, "Journal posting");
 
-            var result = await _client.PostDatawithkey<JournalPostResponse>(model, url, token, getservicekey.data.key, true);
+            var result = await _client.PostDatawithkey<JournalPostResponse>(model, url, token, "", true);
             if (!result.status)
                 throw new ValidationException(result.message);
 
