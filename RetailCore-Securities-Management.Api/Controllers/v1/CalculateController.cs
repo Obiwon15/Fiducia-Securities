@@ -22,5 +22,12 @@ namespace RetailCore_Securities_Management.Api.Controllers.v1
             var response = _bondCalculationService.AllBondCalc(model);
             return Ok(response);
         }
+
+        [HttpPost("test-calc")]
+        public async Task<IActionResult> test([FromBody] CalcInvestmentBondModel model)
+        {
+            var response = _bondCalculationService.AllBondCalc(model);
+            return Ok(response);
+        }
     }
 }
