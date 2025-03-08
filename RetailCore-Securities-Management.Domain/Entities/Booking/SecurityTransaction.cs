@@ -28,5 +28,8 @@ namespace RetailCore_Securities_Management.Domain.Entities.Booking
         public BookingTransactionType BookingTransactionType { get; set; }
         public string SecurityName { get; set; }
         public string SecurityCode { get; set; }
+
+        public string CustomerPortfolioId { get; set; }
+        public string SubAccountId { get;set; }
     }
 }
