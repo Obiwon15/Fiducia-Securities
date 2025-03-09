@@ -75,18 +75,18 @@ namespace RetailCore_Securities_Management.Service.Features.CustomerPortfolioFea
             CustomerPortfolioMappers.RequestMapping(model, requestType, actiontype, user, options, request);
 
             // Save sub-accounts as draft
-            if (model.IsSubAccount == true)
-            {
-                SubAccount subAccount = new()
-                {
-                    CustomerPortfolioId = model.CustomerPortfolioId,
-                    Name = model.SubName,
-                    Description = model.SubDescription,
-                };
-                await _repoSubAccount.AddAsync(subAccount);
+            //if (model.IsSubAccount == true)
+            //{
+            //    SubAccount subAccount = new()
+            //    {
+            //        CustomerPortfolioId = model.CustomerPortfolioId,
+            //        Name = model.SubName,
+            //        Description = model.SubDescription,
+            //    };
+            //    await _repoSubAccount.AddAsync(subAccount);
 
-                //request.MetaInfo = JsonSerializer.Serialize(model, options);
-            }
+            //    //request.MetaInfo = JsonSerializer.Serialize(model, options);
+            //}
 
             if (model.RequestId is null)
                 await _repoRequest.AddAsync(request);
@@ -129,20 +129,20 @@ namespace RetailCore_Securities_Management.Service.Features.CustomerPortfolioFea
             CustomerPortfolio customerportfolio = new();
             customerportfolio.MaptoCustomerPortfolio(model);
 
-            if (model.IsSubAccount == true)
-            {
-                SubAccount subAccount = new()
-                {
-                    CustomerPortfolioId = customerportfolio.Id,
-                    Name = model.SubName,
-                    Description = model.SubDescription,
-                    Status = RequestStatus.InReview,
-                    Amount = model.Amount,
-                    Currency = model.Currency,
-                    RequestId = request.RequestId,
-                };
-                await _repoSubAccount.AddAsync(subAccount);
-            }
+            //if (model.IsSubAccount == true)
+            //{
+            //    SubAccount subAccount = new()
+            //    {
+            //        CustomerPortfolioId = customerportfolio.Id,
+            //        Name = model.SubName,
+            //        Description = model.SubDescription,
+            //        //Status = RequestStatus.InReview,
+            //        Amount = model.Amount,
+            //        Currency = model.Currency,
+            //        RequestId = request.RequestId,
+            //    };
+            //    await _repoSubAccount.AddAsync(subAccount);
+            //}
 
             if (request.Id == Guid.Empty)
                 await _repoRequest.AddAsync(request);
