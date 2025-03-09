@@ -3,7 +3,6 @@ using RetailCore_Securities_Management.Domain.Entities;
 using RetailCore_Securities_Management.Domain.Entities.Booking;
 using RetailCore_Securities_Management.Domain.Models;
 using RetailCore_Securities_Management.Service.Features.BookingFeature.Models;
-using System;
 using System.Text.Json;
 
 namespace RetailCore_Securities_Management.Service.Features.BookingFeature
@@ -33,10 +32,10 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
             booking.CounterPartyId = model.CounterPartyId;
             booking.CounterPartyName = model.CounterPartyName;
 
-            if(model.BookingTransactionType== BookingTransactionType.Sell && model.BookingType== BookingType.Customer)
+            if (model.BookingTransactionType == BookingTransactionType.Sell && model.BookingType == BookingType.Customer)
             {
-               booking.FMDQCharge = model.FMDQCharge.Value;
-               booking.CustodyFee = model.CustodyFee.Value;
+                booking.FMDQCharge = model.FMDQCharge.Value;
+                booking.CustodyFee = model.CustodyFee.Value;
                 booking.WithHoldingTax = model.WithHoldingTax.Value;
 
             }
@@ -44,7 +43,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
             return booking;
         }
 
-        
+
         public static void RequestMapping(NewBookingModel model, RequestType requestType, string actiontype, AppUser user, JsonSerializerOptions options, SecurityBookingRequest request)
         {
             request.InitiatorId = Guid.Parse(user.UserId);

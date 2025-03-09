@@ -95,14 +95,14 @@ namespace RetailCore_Securities_Management.Service.Features.BondCalculationFeatu
                 mtmAdjtAmtLongSaleShortBuy = BondsCalculator.MtmAdjtAmtLongSaleShortBuy(model.FaceValue, model.CurrentFaceValuePostition.Value,
                     model.CurrentMtmAdjustmentAmount.Value);
             }
-            if (model.NewConsideration.Value != null && model.PrevConsideration.Value != null)
+            if (model.NewConsideration != null && model.PrevConsideration != null)
             {
                 mtmAdjtAmtLongBuy = BondsCalculator.MtmAdjtAmtLongBuy(model.NewConsideration.Value, model.PrevConsideration.Value);
             }
             var result = new CalcInvestmentBondResponse
             {
                 AccruedInterest = Math.Round(accruedInterest, 2),
-                YieldRate = Math.Round(yieldRate, 2),
+                YieldRate = Math.Round((yieldRate * 100), 2),
                 LastCouponDate = lastCouponDate,
                 NextCouponDate = nextCouponDate,
                 DirtyPrice = Math.Round(dirtyPrice, 2),
