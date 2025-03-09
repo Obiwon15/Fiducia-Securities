@@ -306,43 +306,45 @@ namespace RetailCore_Securities_Management.Service.Features.CustomerPortfolioReq
 
             if (model.IsSubAccount == true)
             {
-                if ( model.SubAccountId == Guid.Empty)
-                {
-                    throw new ArgumentException("SubAccountId is required for sub-account approval.");
-                }
+                //if ( model.SubAccountId == Guid.Empty)
+                //{
+                //    throw new ArgumentException("SubAccountId is required for sub-account approval.");
+                //}
 
                 // Retrieve the existing SubAccount by ID
-                var subAccount = await _subAccountRepository.GetByIdAsync(model.SubAccountId);
+                var parentAccount = await _customerPortfolioRepository.GetByIdAsync(model.CustomerPortfolioId);
 
-                if (subAccount == null)
+                if (parentAccount == null)
                 {
-                    throw new KeyNotFoundException($"SubAccount with ID {model.SubAccountId} not found.");
+                    throw new ValidationException($"Customer portfolio not found.");
                 }
 
                 // Update SubAccount approval details
+                var subAccount = new SubAccount();
                 subAccount.ApprovedOn = DateTime.UtcNow;
                 subAccount.Approved_By = user.FullName;
                 subAccount.Approved_By_Branch_Id = user.BranchCode;
                 subAccount.Approved_By_Id = user.UserId;
                 subAccount.Status = RequestStatus.Approved;
                 subAccount.RequestId = request.RequestId;
+                subAccount.CustomerPortfolioId = model.CustomerPortfolioId;
 
                 // Save changes
-                await _subAccountRepository.UpdateAsync(subAccount);
+                await _subAccountRepository.AddAsync(subAccount);
 
-                var customerPortfolio = new CustomerPortfolio();
-                customerPortfolio.MaptoSubAccount(model);
+                //var customerPortfolio = new CustomerPortfolio();
+                //customerPortfolio.MaptoSubAccount(model);
 
-                // Update customer portfolio approval details
-                customerPortfolio.ApprovedOn = DateTime.UtcNow;
-                customerPortfolio.Approved_By = user.FullName;
-                customerPortfolio.Approved_By_Branch_Id = user.BranchCode;
-                customerPortfolio.Approved_By_Id = user.UserId;
-                customerPortfolio.RequestId = request.RequestId;
+                //// Update customer portfolio approval details
+                //customerPortfolio.ApprovedOn = DateTime.UtcNow;
+                //customerPortfolio.Approved_By = user.FullName;
+                //customerPortfolio.Approved_By_Branch_Id = user.BranchCode;
+                //customerPortfolio.Approved_By_Id = user.UserId;
+                //customerPortfolio.RequestId = request.RequestId;
 
-                await _customerPortfolioRepository.AddAsync(customerPortfolio);
+                //await _customerPortfolioRepository.AddAsync(customerPortfolio);
 
-                request.CustomerPortfolioId = customerPortfolio.Id;
+                request.CustomerPortfolioId = model.CustomerPortfolioId;
                 request.RequestStatus = RequestStatus.Approved;
 
                 await _requestRepo.UpdateAsync(request);
@@ -354,6 +356,10 @@ namespace RetailCore_Securities_Management.Service.Features.CustomerPortfolioReq
                 customerPortfolio.MaptoCustomerPortfolio(model);
 
                 // Update customer portfolio approval details
+                customerPortfolio.Created_By = request.Created_By;
+                customerPortfolio.Created_By_Branch = request.Created_By_Branch;
+                customerPortfolio.Created_By_BranchName = request.Created_By_BranchName;
+                customerPortfolio.Created_By_Id = request.Created_By_Id;
                 customerPortfolio.ApprovedOn = DateTime.UtcNow;
                 customerPortfolio.Approved_By = user.FullName;
                 customerPortfolio.Approved_By_Branch_Id = user.BranchCode;
