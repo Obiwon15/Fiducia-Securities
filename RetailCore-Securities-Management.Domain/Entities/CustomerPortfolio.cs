@@ -28,7 +28,6 @@ namespace RetailCore_Securities_Management.Domain.Entities
         public string AccountId { get; set; }
         public string SubName { get; set; }
         public string SubDescription { get; set; }
-        public Guid CustomerPortfolioId { get; set; }
         public string Currency { get; set; }
         public decimal Amount { get; set; }
         public bool IsSubAccount { get; set; }
@@ -42,7 +41,7 @@ namespace RetailCore_Securities_Management.Domain.Entities
         public string Description { get; set; }
         public Guid? CustomerPortfolioId { get; set; }
         public Guid RequestId { get; set; }
-        public RequestStatus Status { get; set; }
+        //public RequestStatus Status { get; set; }
         public string Currency { get; set; }
         public decimal Amount { get; set; }
     }
