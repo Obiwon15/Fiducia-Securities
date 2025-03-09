@@ -165,7 +165,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
             securityBooking.Approved_By = user.FullName;
             securityBooking.Approved_By_Id = user.UserId;
             securityBooking.Approved_By_Branch_Id = user.BranchCode;
-
+           // securityBooking.FirstSettlementDate= DateTime.Now.Date
 
 
             var calc = _calculator.AllBondCalc(new()

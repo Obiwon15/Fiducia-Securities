@@ -39,6 +39,7 @@ namespace RetailCore_Securities_Management.Service.Features.CustomerPortfolioFea
 
     public class SubAccountModel 
     {
+
         public string Name { get; set; }
         public string Description { get; set; }
         public Guid? RequestId { get; set; }
