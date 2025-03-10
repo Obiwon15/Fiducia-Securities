@@ -1,10 +1,15 @@
-﻿using Microsoft.EntityFrameworkCore;
+﻿using Microsoft.AspNetCore.Identity.Data;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.ChangeTracking;
+using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
 using RetailCore_Securities_Management.Domain.Entities;
+using RetailCore_Securities_Management.Domain.Entities.Booking;
 using RetailCore_Securities_Management.Domain.Entities.GLMapping;
 using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text;
+using System.Text.Json;
 using System.Threading.Tasks;
 
 namespace RetailCore_Securities_Management.Infrastructure
@@ -25,6 +30,14 @@ namespace RetailCore_Securities_Management.Infrastructure
         public DbSet<PortfolioCategory> PortfolioCategories { get; set; }
         public DbSet<PortfolioCategoryRequest> PortfolioCategoryRequests { get; set; }
         public DbSet<PortfolioActivitylog> PortfolioCategoryActivityLogs { get; set; }
+        public DbSet<CustomerPortfolio> CustomerPortfolios { get; set; }
+        public DbSet<CustomerPortfolioRequest> CustomerPortfolioRequests { get; set; }
+
+        public DbSet<SecurityBooking> SecurityBookings { get; set; }
+        public DbSet<SecurityBookingRequest> SecurityBookingRequests { get; set; }
+        public DbSet<SecurityActivityLog> SecurityBookingActivityLogs { get; set; }
+        public DbSet<SubAccount> SubAccounts { get; set; }
+        public DbSet<SubAccountRequest> SubAccountRequests { get; set; }
 
 
         public override Task<int> SaveChangesAsync(CancellationToken cancellationToken = new CancellationToken())
@@ -53,6 +66,41 @@ namespace RetailCore_Securities_Management.Infrastructure
             modelBuilder.Entity<PortfolioCategory>().HasQueryFilter(s => !s.Deleted);
             modelBuilder.Entity<PortfolioCategoryRequest>().HasQueryFilter(s => !s.Deleted);
             modelBuilder.Entity<PortfolioActivitylog>().HasQueryFilter(s => !s.Deleted);
+
+
+            modelBuilder.Entity<SecurityBooking>().HasQueryFilter(s => !s.Deleted);
+            modelBuilder.Entity<SecurityBookingRequest>().HasQueryFilter(s => !s.Deleted);
+
+            //modelBuilder.Entity<CustomerPortfolio>()
+            //       .Property(e => e.SubAccounts)
+            //       .HasConversion(
+            //                  v => JsonSerializer.Serialize(v, (JsonSerializerOptions)null),
+            //                  v => string.IsNullOrEmpty(v) ? new List<SubAccount>() : JsonSerializer.Deserialize<List<SubAccount>>(v, (JsonSerializerOptions)null)
+            //                    );
+
+            //modelBuilder.Entity<CustomerPortfolio>()
+            //       .Property(e => e.SubAccounts)
+            //       .HasConversion(
+            //                  v => JsonSerializer.Serialize(v, (JsonSerializerOptions)null),
+            //                  v => string.IsNullOrEmpty(v) ? new List<SubAccount>() : JsonSerializer.Deserialize<List<SubAccount>>(v, (JsonSerializerOptions)null)
+            //                    );
+
+
+            //var keywordsConverter = new ValueConverter<List<SubAccount>, string>(
+            //    v => JsonSerializer.Serialize(v, (JsonSerializerOptions)null), 
+            //    v => JsonSerializer.Deserialize<List<SubAccount>>(v, (JsonSerializerOptions)null) ?? new List<SubAccount>() 
+            //);
+
+            //var keywordsComparer = new ValueComparer<List<SubAccount>>(
+            //    (c1, c2) => c1 != null && c2 != null && c1.SequenceEqual(c2), 
+            //    c => c.Aggregate(0, (a, v) => HashCode.Combine(a, v.GetHashCode())), 
+            //    c => c.ToList() 
+            //);
+
+            //modelBuilder.Entity<CustomerPortfolio>()
+            //    .Property(p => p.SubAccounts)
+            //    .HasConversion(keywordsConverter)
+            //    .Metadata.SetValueComparer(keywordsComparer);
 
             base.OnModelCreating(modelBuilder);
         }

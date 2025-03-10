@@ -45,4 +45,32 @@ namespace RetailCore_Securities_Management.Domain.Common
         CP=11,
         NGSPEB=12
     }
+
+    public enum AuditActivityType
+    {
+        DATA_ADDED = 0,
+        DATA_CHANGED = 1,
+        DATA_REMOVED = 2,
+        DATA_VIEWED = 3,
+        CREATE = 4,
+        DRAFT = 5,
+        MODIFY = 6,
+        BOOK = 7,
+        DEACTIVATE = 8,
+        REACTIVATE = 9,
+        APPROVE = 10,
+        REJECT = 11,
+        VIEW = 12,
+        LIQUIDATE = 13,
+        EOD = 14,
+    }
+
+    public enum SecurityPurchaseIntervals
+    {
+        Annually = 1,
+        SemiAnnually = 2,
+        Monthly = 3,
+        Quaterly = 4,
+        
+    }
 }

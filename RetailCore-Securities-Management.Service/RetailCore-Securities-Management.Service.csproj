@@ -9,6 +9,7 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <PackageReference Include="CsvHelper" Version="33.0.1" />
     <PackageReference Include="Microsoft.Extensions.Caching.Abstractions" Version="9.0.0" />
     <PackageReference Include="Microsoft.Extensions.Diagnostics.HealthChecks.EntityFrameworkCore" Version="8.0.11" />
     <PackageReference Include="Microsoft.Extensions.Http" Version="9.0.0" />
@@ -19,6 +20,7 @@
   <ItemGroup>
     <ProjectReference Include="..\RetailCore-Securities-Management.Domain\RetailCore-Securities-Management.Domain.csproj" />
     <ProjectReference Include="..\RetailCore-Securities-Management.Infrastructure\RetailCore-Securities-Management.Infrastructure.csproj" />
+    <ProjectReference Include="..\Securities.Functions\Securities.Functions.csproj" />
   </ItemGroup>
 
 </Project>

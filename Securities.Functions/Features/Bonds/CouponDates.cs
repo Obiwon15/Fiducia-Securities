@@ -9,16 +9,16 @@ namespace Securities.Functions.Features.Bonds
 {
     public class CouponDates
     {
-        public static DateTime COUPPCDCalc(DateTime valueDate, DateTime maturityDate, int interval)
+        public static DateOnly COUPPCDCalc(DateOnly valueDate, DateOnly maturityDate, int interval)
         {
-            var preCouponDate = Financial.CoupPCD(valueDate, maturityDate, (Frequency)interval, (DayCountBasis)1);
-            return preCouponDate;
+            var preCouponDate = Financial.CoupPCD(valueDate.ToDateTime(TimeOnly.MinValue), maturityDate.ToDateTime(TimeOnly.MinValue), (Frequency)interval, (DayCountBasis)1);
+            return DateOnly.FromDateTime(preCouponDate);
         }
 
-        public static DateTime COUPNCDCalc(DateTime valueDate, DateTime maturityDate, int interval)
+        public static DateOnly COUPNCDCalc(DateOnly valueDate, DateOnly maturityDate, int interval)
         {
-            var nextCouponDate = Financial.CoupNCD(valueDate, maturityDate, (Frequency)interval, (DayCountBasis)1);
-            return nextCouponDate;
+            var nextCouponDate = Financial.CoupNCD(valueDate.ToDateTime(TimeOnly.MinValue), maturityDate.ToDateTime(TimeOnly.MinValue), (Frequency)interval, (DayCountBasis)1);
+            return DateOnly.FromDateTime(nextCouponDate);
 
         }
     }

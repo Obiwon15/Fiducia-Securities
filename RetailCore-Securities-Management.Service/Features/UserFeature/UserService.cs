@@ -29,7 +29,7 @@ namespace RetailCore_Securities_Management.Service.Features.UserFeature
 
         public async Task<UserInfoModel> GetUser(Guid userid, string token)
         {
-            ///TODO: Cache this response too 
+          
             UserInfoModel userModel;
             var cacheKey = $"User-{userid}";
 
