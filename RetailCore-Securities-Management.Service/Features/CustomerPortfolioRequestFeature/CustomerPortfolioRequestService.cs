@@ -114,28 +114,28 @@ namespace RetailCore_Securities_Management.Service.Features.CustomerPortfolioReq
             return new AppResponse<bool>(true, $"Customer Portfolio {record.RequestType.ToString()} approved", null);
         }
 
-        public async Task<AppResponse<bool>> ApproveSubAccount(ApproveSubAccountModel model, AppUser user)
-        {
-            var subAccount = await _subAccountRepository.GetBy(c => c.CustomerPortfolioId == model.CustomerPortfolioId && c.Id == model.SubAccountId);
+        //public async Task<AppResponse<bool>> ApproveSubAccount(ApproveSubAccountModel model, AppUser user)
+        //{
+        //    var subAccount = await _subAccountRepository.GetBy(c => c.CustomerPortfolioId == model.CustomerPortfolioId && c.Id == model.SubAccountId);
 
-            if (subAccount == null)
-                return new AppResponse<bool>(false, "SubAccount not found");
+        //    if (subAccount == null)
+        //        return new AppResponse<bool>(false, "SubAccount not found");
 
-            if (subAccount.Status == RequestStatus.Approved || subAccount.Status == RequestStatus.InIssue)
-                return new AppResponse<bool>(true, "SubAccount is already in issue or approved");
+        //    if (subAccount.Status == RequestStatus.Approved || subAccount.Status == RequestStatus.InIssue)
+        //        return new AppResponse<bool>(true, "SubAccount is already in issue or approved");
 
-            subAccount.Status = RequestStatus.Approved;
-            subAccount.ApprovedOn = DateTime.UtcNow;
-            subAccount.Approved_By = user.FullName;
-            subAccount.Approved_By_Id = user.UserId;
-            subAccount.Approved_By_BranchName = user.BranchName;
-            subAccount.Created_By_Branch = user.Branch;
+        //    subAccount.Status = RequestStatus.Approved;
+        //    subAccount.ApprovedOn = DateTime.UtcNow;
+        //    subAccount.Approved_By = user.FullName;
+        //    subAccount.Approved_By_Id = user.UserId;
+        //    subAccount.Approved_By_BranchName = user.BranchName;
+        //    subAccount.Created_By_Branch = user.Branch;
 
 
-            await _subAccountRepository.UpdateAsync(subAccount);
+        //    await _subAccountRepository.UpdateAsync(subAccount);
 
-            return new AppResponse<bool>(true, "SubAccount approved successfully");
-        }
+        //    return new AppResponse<bool>(true, "SubAccount approved successfully");
+        //}
 
 
         public async Task<AppResponse<bool>> RejectRequest(Guid requestId, AppUser user, RejectRequestModel model)
@@ -312,22 +312,31 @@ namespace RetailCore_Securities_Management.Service.Features.CustomerPortfolioReq
                 //}
 
                 // Retrieve the existing SubAccount by ID
-                var parentAccount = await _customerPortfolioRepository.GetByIdAsync(model.CustomerPortfolioId);
+                var parentAccount = await _customerPortfolioRepository.GetByIdAsync(model.Id);
 
                 if (parentAccount == null)
                 {
                     throw new ValidationException($"Customer portfolio not found.");
                 }
+                var subAccountExists = await _subAccountRepository.GetBy(s => s.Name.ToLower().Trim() == model.SubName.ToLower().Trim() && s.CustomerPortfolioId == model.Id);
 
+                if (subAccountExists is not null)
+                {
+                    throw new ValidationException($"A sub-account with the name '{model.SubName}' already exists.");
+                }
                 // Update SubAccount approval details
-                var subAccount = new SubAccount();
+                var subAccount = new SubAccount() 
+                { 
+                    Name = model.SubName, 
+                    Description = model.SubDescription
+                };
                 subAccount.ApprovedOn = DateTime.UtcNow;
                 subAccount.Approved_By = user.FullName;
                 subAccount.Approved_By_Branch_Id = user.BranchCode;
                 subAccount.Approved_By_Id = user.UserId;
-                subAccount.Status = RequestStatus.Approved;
+                //subAccount.Status = RequestStatus.Approved;
                 subAccount.RequestId = request.RequestId;
-                subAccount.CustomerPortfolioId = model.CustomerPortfolioId;
+                subAccount.CustomerPortfolioId = model.Id;
 
                 // Save changes
                 await _subAccountRepository.AddAsync(subAccount);
@@ -344,7 +353,7 @@ namespace RetailCore_Securities_Management.Service.Features.CustomerPortfolioReq
 
                 //await _customerPortfolioRepository.AddAsync(customerPortfolio);
 
-                request.CustomerPortfolioId = model.CustomerPortfolioId;
+                request.CustomerPortfolioId = model.Id;
                 request.RequestStatus = RequestStatus.Approved;
 
                 await _requestRepo.UpdateAsync(request);

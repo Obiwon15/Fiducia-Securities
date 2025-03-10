@@ -142,7 +142,7 @@ namespace RetailCore_Securities_Management.Service.Features.CustomerPortfolioFea
         {
             if (!string.IsNullOrWhiteSpace(name))
             {
-                var subAccount = await _repoSubAccount.GetAllAsync();
+                var subAccount = await _repoSubAccount.GetAllQueryable(null, null, null);
                 var newsub = subAccount.Where(c => c.Name.ToLower().Trim() == name.ToLower().Trim())
                 .OrderByDescending(c => c.Updated_At).FirstOrDefault();
 

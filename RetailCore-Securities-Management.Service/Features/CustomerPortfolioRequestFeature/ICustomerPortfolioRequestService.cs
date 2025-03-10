@@ -15,7 +15,7 @@ namespace RetailCore_Securities_Management.Service.Features.CustomerPortfolioReq
     public interface ICustomerPortfolioRequestService
     {
         Task<AppResponse<bool>> ApproveRequest(Guid requestId, AppUser user);
-        Task<AppResponse<bool>> ApproveSubAccount(ApproveSubAccountModel model, AppUser user);
+        //Task<AppResponse<bool>> ApproveSubAccount(ApproveSubAccountModel model, AppUser user);
         Task<AppResponse<bool>> Delete(Guid requestId, AppUser user);
         Task<PagedResponse<IReadOnlyList<CustomerPortfolioRequest>>> GetAll(GetCustomerPortfolioFilter filter, AppUser user);
         Task<AppResponse<CustomerPortfolioRequest>> GetDetails(Guid id);

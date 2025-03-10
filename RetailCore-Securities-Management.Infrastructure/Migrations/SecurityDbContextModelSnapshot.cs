@@ -317,9 +317,6 @@ namespace RetailCore_Securities_Management.Infrastructure.Migrations
                     b.Property<string>("CustomerId")
                         .HasColumnType("text");
 
-                    b.Property<Guid>("CustomerPortfolioId")
-                        .HasColumnType("uuid");
-
                     b.Property<string>("CustomerType")
                         .HasColumnType("text");
 
@@ -1182,9 +1179,6 @@ namespace RetailCore_Securities_Management.Infrastructure.Migrations
 
                     b.Property<Guid>("RequestId")
                         .HasColumnType("uuid");
-
-                    b.Property<int>("Status")
-                        .HasColumnType("integer");
 
                     b.Property<DateTime>("Updated_At")
                         .HasColumnType("timestamp with time zone");

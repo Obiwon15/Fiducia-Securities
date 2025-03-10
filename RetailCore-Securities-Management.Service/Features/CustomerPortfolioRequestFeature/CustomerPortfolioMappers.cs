@@ -62,7 +62,6 @@ namespace RetailCore_Securities_Management.Service.Features.CustomerPortfolioReq
             customer.Signature = model.Signature;
             customer.Amount = model.Amount;
             customer.Currency = model.Currency;
-            customer.CustomerPortfolioId = model.CustomerPortfolioId;
             customer.IsSubAccount = model.IsSubAccount;
             customer.SubDescription = model.SubDescription;
             customer.SubName = model.SubName;
