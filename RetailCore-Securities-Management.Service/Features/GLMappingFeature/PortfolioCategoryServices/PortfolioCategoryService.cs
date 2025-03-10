@@ -180,7 +180,7 @@ namespace RetailCore_Securities_Management.Service.Features.GLMappingFeature.Por
             {
                 PortfolioMappercs.RequestApprovalMapping(user, request);
                 portfolio.State = ProductState.Active;
-                description = $"Portfolio created and approved for {portfolio.Category.ToString()} by {user.FullName}";
+                description = $"Portfolio update approved for {portfolio.Category.ToString()} by {user.FullName}";
 
                 await _repoRequest.UpdateAsync(request);
                 portfolio.PortfolioRequestId = request.Id;

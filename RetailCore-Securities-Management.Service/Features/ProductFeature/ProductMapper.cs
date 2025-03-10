@@ -93,6 +93,22 @@ namespace RetailCore_Securities_Management.Service.Features.ProductFeature
             return newname;
         }
 
+
+        public static string GenerateSecurityCode(string instrumentName, DateOnly maturityDate)
+        {
+            var name = Regex.Replace(instrumentName.Trim(), "[^a-zA-Z0-9]", String.Empty, RegexOptions.Compiled, TimeSpan.FromSeconds(5));
+
+            if (string.IsNullOrEmpty(name) || name.Length < 3)
+                throw new ArgumentException("name must be at least 3 characters long.");
+
+
+           // string prefix = name.Substring(0, 3).ToUpper();
+
+            var newname = $"{instrumentName.ToUpperInvariant()}-{maturityDate.Month.ToString("D2")}-{maturityDate.Day.ToString("D2")}-{maturityDate.Year}";
+
+            newname = newname.Replace(" ", "-");
+            return newname;
+        }
         //private async Task<Product> ModelMapping(NewProductModel model, Product product, bool isNew, AppUser user)
         //{
         //    return await ProductMapper.MapToProduct(model, product, isNew, user);
