@@ -139,7 +139,7 @@ namespace RetailCore_Securities_Management.Service.Features.ProductFeature
                 FirstSettlementDate = record.FirstSettlementDate,
                 CouponRate = record.CouponRate,
                 CouponFrequency = record.CouponFrequency,
-                FirstCouponDate = record.FirstCouponDate,
+                LastCouponDate = record.LastCouponDate,
                 NextCouponDate = record.NextCouponDate,
                 WithouholdingTax = record.WithouholdingTax,
                 ProductType = record.ProductType,
@@ -155,7 +155,7 @@ namespace RetailCore_Securities_Management.Service.Features.ProductFeature
             {
                 model.CouponRate = record.CouponRate;
                 model.CouponFrequency = record.CouponFrequency;
-                model.FirstCouponDate = record.FirstCouponDate;
+                model.LastCouponDate = record.LastCouponDate;
                 model.NextCouponDate = record.NextCouponDate;
                 model.WithouholdingTax = record.WithouholdingTax;
             }

@@ -22,6 +22,7 @@ namespace RetailCore_Securities_Management.Service.Features.ProductFeature
             product.IssueDate = model.IssueDate.Value;
             product.MaturityDate = model.MaturityDate.Value;
             product.FirstSettlementDate = model.FirstSettlementDate.Value;
+           
             product.ProductType = model.ProductType;
            
             product.CountBasis = model.CountBasis;
@@ -30,7 +31,7 @@ namespace RetailCore_Securities_Management.Service.Features.ProductFeature
             {
                 product.CouponRate = model.CouponRate;
                 product.CouponFrequency = model.CouponFrequency;
-                product.FirstCouponDate = model.FirstCouponDate;
+                product.LastCouponDate = model.LastCouponDate;
                 product.NextCouponDate = model.NextCouponDate;
                 product.WithouholdingTax = model.WithouholdingTax;
             }
