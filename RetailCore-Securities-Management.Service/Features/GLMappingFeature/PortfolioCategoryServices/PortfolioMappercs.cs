@@ -3,12 +3,7 @@ using RetailCore_Securities_Management.Domain.Entities;
 using RetailCore_Securities_Management.Domain.Entities.GLMapping;
 using RetailCore_Securities_Management.Domain.Models;
 using RetailCore_Securities_Management.Service.Features.GLMappingFeature.PortfolioCategoryServices.Models;
-using System;
-using System.Collections.Generic;
-using System.Linq;
-using System.Text;
 using System.Text.Json;
-using System.Threading.Tasks;
 
 namespace RetailCore_Securities_Management.Service.Features.GLMappingFeature.PortfolioCategoryServices
 {
@@ -25,16 +20,24 @@ namespace RetailCore_Securities_Management.Service.Features.GLMappingFeature.Por
             category.Sub_Category = model.Sub_Category;
 
             category.FaceValueAccount = model.FaceValueAccount;
+            category.FaceValueAccountName = model.FaceValueAccountName;
             category.CouponRecievableAccount = model.CouponRecievableAccount;
+            category.CouponRecievableAccountName = model.CouponRecievableAccountName;
             category.Discount_PremiumAccount = model.Discount_PremiumAccount;
-            category.PorLAccount= model.PorLAccount;
+            category.Discount_PremiumAccountName = model.Discount_PremiumAccountName;
+            category.PorLAccount = model.PorLAccount;
+            category.PorLAccount = model.PorLAccount;
             category.NewInvestmentAccount = model.NewInvestmentAccount;
+            category.NewInvestmentAccountName = model.NewInvestmentAccountName;
             category.Mtm_Adjustment_Account = model.Mtm_Adjustment_Account;
+            category.Mtm_Adjustment_AccountName = model.Mtm_Adjustment_AccountName;
             category.CBN_NostroAccount = model.CBN_NostroAccount;
+            category.CBN_NostroAccountName= model.CBN_NostroAccountName;
 
             category.ReserveAccount = model.ReserveAccount;
-           
-            
+            category.ReserveAccountName = model.ReserveAccountName;
+
+
             return category;
         }
 
@@ -51,6 +54,7 @@ namespace RetailCore_Securities_Management.Service.Features.GLMappingFeature.Por
             request.RequestStatus = RequestStatus.Draft;
             request.Request = $"{actiontype} of {model.Category.ToString()}";
             request.Department = user.Department;
+            request.Portfolio_Type_Category = model.Category;
 
         }
 

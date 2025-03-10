@@ -1,0 +1,16 @@
+﻿using RetailCore_Securities_Management.Domain.Common;
+using RetailCore_Securities_Management.Domain.Entities.Booking;
+using RetailCore_Securities_Management.Domain.Models;
+using RetailCore_Securities_Management.Service.Features.BookingFeature.Models;
+
+namespace RetailCore_Securities_Management.Service.Features.BookingFeature
+{
+    public interface ISecurityBookingService
+    {
+        Task<AppResponse<Guid>> Add(NewBookingModel model, AppUser user);
+        Task<AppResponse<Guid>> Edit(Guid bookingId, NewBookingModel model, AppUser user);
+        Task<PagedResponse<IReadOnlyList<SecurityBooking>>> GetAll(GetSecurityBookingFilters filter, AppUser user);
+        Task<AppResponse<SecurityBookingDetailsModel>> GetDetails(Guid id);
+        Task<AppResponse<object>> GetStats(string filterBy, Portfolio_Type_Category? category, AppUser user);
+    }
+}

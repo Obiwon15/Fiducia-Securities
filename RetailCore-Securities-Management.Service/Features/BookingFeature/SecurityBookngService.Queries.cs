@@ -1,0 +1,113 @@
+﻿using RetailCore_Securities_Management.Domain.Common;
+using RetailCore_Securities_Management.Domain.Entities.Booking;
+using RetailCore_Securities_Management.Domain.Models;
+using RetailCore_Securities_Management.Service.Features.BookingFeature.Models;
+using RetailCore_Securities_Management.Service.Util;
+using System.ComponentModel.DataAnnotations;
+
+namespace RetailCore_Securities_Management.Service.Features.BookingFeature
+{
+    public partial class SecurityBookingService
+    {
+        public async Task<PagedResponse<IReadOnlyList<SecurityBooking>>> GetAll(GetSecurityBookingFilters filter, AppUser user)
+        {
+            var records = await _repo.GetAllQueryable(null, null, null);
+            records = records.OrderByDescending(c => c.Updated_At).AsQueryable();
+
+         if (!string.IsNullOrEmpty(filter.Search))
+            {
+                if (filter.FilterParam is not null && filter.FilterParam == 0)
+                {
+                    records = records.Where(c => c.SecurityCode.ToLower() == filter.Search.ToLower());
+                }
+                else if (filter.FilterParam is not null && filter.FilterParam == 1)
+                {
+                    records = records.Where(c => c.SecurityName.ToLower().Contains(filter.Search.ToLower()));
+                }
+                else
+                {
+                    records = records.Where(c => c.SecurityCode.ToLower() == filter.Search.ToLower() || c.SecurityName.ToLower().Contains(filter.Search.ToLower()));
+                }
+            }
+
+            records = GenericFilters<SecurityBooking>
+                     .ApplyOwnerFilter(filter.Filter_by, user, records);
+
+            //if (filter.Status_In is not null)
+            //    records = records.Where(c => filter.Status_In.Contains(c.State));
+            
+
+            //if (filter.Category is not null)
+            //    records = records.Where(c => filter.Category == filter.Category.Value);
+
+            if (filter.Start_Date is not null)
+                records = records.Where(c => c.Updated_At >= filter.Start_Date.Value.StartofDay());
+
+            if (filter.End_Date is not null)
+                records = records.Where(c => c.Updated_At <= filter.End_Date.Value.EndofDay());
+
+            var count = records.Count();
+
+            var pagedResult = records.Paginate(filter.Page, filter.Page_Size);
+
+            return new PagedResponse<IReadOnlyList<SecurityBooking>>("Success", pagedResult.ToList(), count, filter.Page, filter.Page_Size);
+        }
+
+        public async Task<AppResponse<object>> GetStats(string filterBy, Portfolio_Type_Category? category, AppUser user)
+        {
+            var records = await _repo.GetAllQueryable(null, null, null);
+            records = records.OrderByDescending(c => c.Updated_At).AsQueryable();
+
+            if (category is not null)
+                records = records.Where(c => c.Portfolio_Type_Category == category);
+
+         //   records = records.Where(c => c.State == ProductState.Active || c.State == ProductState.Inactive);
+
+            records = GenericFilters<SecurityBooking>
+                   .ApplyOwnerFilter(filterBy, user, records);
+
+            var analytics = new Dictionary<string, int>
+            {
+                { "All", records.Count() }
+            };
+
+            return new AppResponse<object>(analytics, "Stats");
+        }
+
+        public async Task<AppResponse<SecurityBookingDetailsModel>> GetDetails(Guid id)
+        {
+            var record = await _repo.GetBy(c => c.Id == id || c.SecurityBookingRequestId == id);
+            if (record is null)
+                throw new ValidationException("Record not found");
+
+            SecurityBookingDetailsModel model = new()
+            {
+                Id = record.Id,
+                SecurityBookingRequestId = record.SecurityBookingRequestId,
+                ProductId = record.ProductId,
+                BookingType = record.BookingType,
+                Portfolio_Type_Category = record.Portfolio_Type_Category,
+                Portfolio_Type_Sub_Category = record.Portfolio_Type_Sub_Category,
+                TradeDate = record.TradeDate,
+                ValueDate = record.ValueDate,
+                Depository = record.Depository,
+                FaceValue = record.FaceValue,
+                Price = record.Price,
+                Narration = record.Narration,
+                Consideration = record.Consideration,
+                CustomerPortfolioId = record.CustomerPortfolioId,
+                SubAccountId = record.SubAccountId,
+                CounterPartyId = record.CounterPartyId,
+                CounterPartyName = record.CounterPartyName,
+              
+            };
+
+            record.RecentlyUpdated = false;
+            record.RecentlyUpdatedMeta = null;
+            await _repo.UpdateAsync(record);
+
+            return new AppResponse<SecurityBookingDetailsModel>(model, "Security booking details", null);
+        }
+    }
+   
+}

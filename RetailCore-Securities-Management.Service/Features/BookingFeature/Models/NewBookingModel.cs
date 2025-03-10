@@ -1,0 +1,101 @@
+﻿using RetailCore_Securities_Management.Domain.Common;
+using RetailCore_Securities_Management.Domain.Entities.Booking;
+using RetailCore_Securities_Management.Domain.Models;
+using RetailCore_Securities_Management.Service.Exceptions;
+using System;
+using System.Collections.Generic;
+using System.ComponentModel.DataAnnotations;
+using System.Linq;
+using System.Text;
+using System.Threading.Tasks;
+
+namespace RetailCore_Securities_Management.Service.Features.BookingFeature.Models
+{
+   public class NewBookingModel:IValidatableObject
+    {
+        public Guid? ProductId { get; set; }
+        public BookingTransactionType BookingTransactionType { get; set; }
+        public BookingType? BookingType { get; set; }
+        public Portfolio_Type_Category? Portfolio_Type_Category { get; set; }
+        public Portfolio_Type_Sub_Category? Portfolio_Type_Sub_Category { get; set; }
+        public DateOnly? TradeDate { get; set; }
+        public DateOnly ValueDate { get; set; }
+        public string Depository { get; set; }
+        public decimal FaceValue { get; set; }
+        public decimal? Price { get; set; }
+        public string Narration { get; set; }
+        public decimal Consideration { get; set; }
+
+        #region for customers
+        public Guid? CustomerPortfolioId { get; set; }
+        public Guid? SubAccountId { get; set; }
+        #endregion
+
+
+        #region for coutner party
+        public string CounterPartyId { get; set; }
+        public string CounterPartyName { get; set; }
+        #endregion
+
+
+        //for sell
+        public decimal? FMDQCharge { get; set; }
+        public decimal? CustodyFee { get; set; }
+        public decimal? WithHoldingTax { get; set; }
+
+        //temp fields
+        public string Issuer { get; set; }
+        public decimal? Yield { get; set; }
+        public decimal? DirtyPrice { get; set; }
+        public decimal? AccruedInterest { get; set; }
+        public DateOnly? LastCouponDate { get; set; }
+        public DateOnly? NextCouponDate { get; set; }
+
+        public bool IsDraft { get; set; }
+        public Guid? RequestId { get; set; }
+
+        public IEnumerable<ValidationResult> Validate(ValidationContext validationContext)
+        {
+            var result = new List<ValidationResult>();
+
+            if (!IsDraft)
+            {
+                if (BookingTransactionType == BookingTransactionType.Sell && BookingType== Domain.Entities.Booking.BookingType.Customer)
+                {
+                    if (FMDQCharge == null)
+                    {
+                        result.Add(new ValidationResult("FMDQ Charge is required for Sell Transaction", new[] { nameof(FMDQCharge) }));
+                    }
+                    if (CustodyFee == null)
+                    {
+                        result.Add(new ValidationResult("Custody Fee is required for Sell Transaction", new[] { nameof(CustodyFee) }));
+                    }
+                    if (WithHoldingTax == null)
+                    {
+                        result.Add(new ValidationResult("WithHolding Tax is required for Sell Transaction", new[] { nameof(WithHoldingTax) }));
+                    }
+                }
+            }
+
+            if (result.Any())
+            {
+                var errorModel = new ValidationModel()
+                {
+                    Errors = result
+                };
+                throw new ModelException(errorModel);
+            }
+
+            return result;
+        }
+    }
+
+    public class BookingModelDetails:NewBookingModel
+    {
+        public Guid Id { get; set; }
+        //computed
+       // public decimal DirtyPrice { get; set; }
+      //  public decimal AccruedInterest { get; set; }
+      //  public decimal Yield { get; set; }
+    }
+}

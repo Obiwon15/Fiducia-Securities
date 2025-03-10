@@ -15,9 +15,7 @@ namespace RetailCore_Securities_Management.Service.Features.GLMappingFeature.Por
             var records = await _repo.GetAllQueryable(null, null, null);
             records = records.OrderByDescending(c => c.Updated_At).AsQueryable();
 
-          //  records = records.Where(c => c.State == ProductState.Active || c.State == ProductState.Inactive);
-
-
+            
             if (!string.IsNullOrEmpty(filter.Search))
             {
                 if (filter.FilterParam is not null)
@@ -39,13 +37,13 @@ namespace RetailCore_Securities_Management.Service.Features.GLMappingFeature.Por
                      .ApplyOwnerFilter(filter.Filter_by, user, records);
 
 
-            //if (filter.Status_In is not null)
-            //    records = records.Where(c => filter.Status_In.Contains(c.State));
+            if (filter.Status_In is not null)
+                records = records.Where(c => filter.Status_In.Contains(c.RequestStatus));
             //else
             //    records = records.Where(c => c.State != ProductState.Pending);
 
             if (filter.Category is not null)
-                records = records.Where(c => filter.Category == filter.Category.Value);
+                records = records.Where(c => c.Portfolio_Type_Category == filter.Category.Value);
 
             if (filter.Start_Date is not null)
                 records = records.Where(c => c.Updated_At >= filter.Start_Date.Value.StartofDay());
@@ -65,25 +63,22 @@ namespace RetailCore_Securities_Management.Service.Features.GLMappingFeature.Por
         }
 
 
-        public async Task<AppResponse<object>> GetStats(string filterBy, AppUser user)
+        public async Task<AppResponse<object>> GetStats(string filterBy, Portfolio_Type_Category? category, AppUser user)
         {
             var records = await _repo.GetAllQueryable(null, null, null);
             records = records.OrderByDescending(c => c.Updated_At).AsQueryable();
-
-
-
-       //     records = records.Where(c => c.State == ProductState.Active | c.State == ProductState.Inactive);
-
             records = GenericFilters<PortfolioCategoryRequest>
-                   .ApplyOwnerFilter(filterBy, user, records);
+                .ApplyOwnerFilter(filterBy, user, records);
 
-            //var active = records.Where(c => c.State == ProductState.Active);
-            //var inactive = records.Where(c => c.State == ProductState.Inactive);
+            if(category is not null)
+                records = records.Where(c=>c.Portfolio_Type_Category == category);
 
             var anaytics = new Dictionary<string, int>();
-            anaytics.Add("All",records.Count());
-           // anaytics.Add("A", active.Count());
-           // anaytics.Add("I", inactive.Count());
+            anaytics.Add("All", records.Count());
+            anaytics.Add("P", records.Count(c => c.RequestStatus == RequestStatus.InReview));
+            anaytics.Add("D", records.Count(c => c.RequestStatus == RequestStatus.Draft));
+            anaytics.Add("A", records.Count(c => c.RequestStatus == RequestStatus.Approved));
+            anaytics.Add("R", records.Count(c => c.RequestStatus == RequestStatus.InIssue));
 
             return new AppResponse<object>(anaytics, "Stats");
         }
@@ -94,7 +89,6 @@ namespace RetailCore_Securities_Management.Service.Features.GLMappingFeature.Por
             var record = await _repo.GetBy(c => c.Id == id || c.PortfolioCategoryId == id);
             if (record is null)
                 throw new ValidationException("Record not found");
-
 
 
             return new AppResponse<PortfolioCategoryRequest>(record, "portfolio request details", null);

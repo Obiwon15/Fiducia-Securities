@@ -1,0 +1,360 @@
+﻿using RetailCore_Securities_Management.Domain.Entities;
+using RetailCore_Securities_Management.Domain.Entities.Booking;
+using RetailCore_Securities_Management.Domain.Entities.GLMapping;
+using RetailCore_Securities_Management.Domain.Models;
+using RetailCore_Securities_Management.Infrastructure;
+using RetailCore_Securities_Management.Service.Features.BondCalculationFeature;
+using RetailCore_Securities_Management.Service.Features.JournalPostingFeatures;
+using RetailCore_Securities_Management.Service.Features.JournalPostingFeatures.Models;
+using System.ComponentModel.DataAnnotations;
+
+namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
+{
+    public partial class AccountEntry : IAccountEntry
+    {
+
+        private readonly IGenericRepository<PortfolioCategory> _repoPortfolioCategory;
+        private readonly IGenericRepository<SecurityBooking> _repoBooking;
+        private readonly IGenericRepository<Product> _repoProduct;
+        private readonly IJournalPostService _journalPostService;
+        private readonly IBondCalculationService _calculator;
+        public AccountEntry(IGenericRepository<PortfolioCategory> repoPortfolioCategory, IGenericRepository<SecurityBooking> repoBooking, IGenericRepository<Product> repoProduct, IJournalPostService journalPostService, IBondCalculationService calculator)
+        {
+            _repoPortfolioCategory = repoPortfolioCategory;
+            _repoBooking = repoBooking;
+            _repoProduct = repoProduct;
+            _journalPostService = journalPostService;
+            _calculator = calculator;
+        }
+
+
+        private async Task<(PortfolioCategory glMapping, SecurityBooking booking, Product product)> Initialize(Guid bookingId)
+        {
+            var booking = await _repoBooking.GetByIdAsync(bookingId);
+            if (booking is null)
+            {
+                throw new ValidationException("Booking record not found");
+            }
+
+            var product = await _repoProduct.GetByIdAsync(booking.ProductId);
+            if (product is null)
+            {
+                throw new ValidationException("Product not found");
+            }
+
+            var portfolioAccountDetails = await _repoPortfolioCategory.GetBy(c => c.Category == booking.Portfolio_Type_Category && c.Sub_Category == booking.Portfolio_Type_Sub_Category);
+            if (portfolioAccountDetails is null)
+            {
+                throw new ValidationException($"Portfolio mapping not found for {booking.Portfolio_Type_Category} and {booking.Portfolio_Type_Sub_Category}");
+            }
+
+            return (portfolioAccountDetails, booking, product);
+
+        }
+
+        public async Task LongBuy(Guid bookingId, Guid requestId, AppUser user, string token)
+        {
+            var accountingInfo = await Initialize(bookingId);
+            var glMapping = accountingInfo.glMapping;
+            var bookingInfo = accountingInfo.booking;
+            var productInfo = accountingInfo.product;
+
+            var calc = _calculator.AllBondCalc(new()
+            {
+                CleanPrice = bookingInfo.Price,
+                FaceValue = bookingInfo.FaceValue,
+                CouponRate = productInfo.CouponRate.Value,
+                Interval = productInfo.CouponFrequency.Value,
+
+                ValueDate = bookingInfo.ValueDate,
+                MaturityDate = productInfo.MaturityDate,
+
+            }).Data;
+            JournalPostModel journal = new()
+            {
+                currencyCode = accountingInfo.product.Currency,
+                reconciliationRemarks = $"Buy for {bookingInfo.SecurityCode}",
+                transactionSubSource = TransactionSubSource.PURCHASEOFSECURITIES,
+            };
+
+
+            //debit facevalue
+            journal.AddDebitEntry(new()
+            {
+                debitAccountNumber = glMapping.NewInvestmentAccount,
+                debitAmount = bookingInfo.FaceValue,
+                debitNarration = $"Debit of facevalue for {bookingInfo.SecurityName} security"
+            });
+
+            journal.AddDebitEntry(new()
+            {
+                debitAccountNumber = glMapping.CouponRecievableAccount,
+                debitAmount = calc.CouponReceivable,
+                debitNarration = $"Coupon recieveable",
+
+            });
+
+            journal.AddCreditEntry(new()
+            {
+                creditAccountNumber = glMapping.Discount_PremiumAccount,
+                creditAmount = AsPositive( calc.DiscountPremiumAmount),
+                creditNarration = $"Premium/Discount"
+            });
+
+            journal.AddCreditEntry(new()
+            {
+                creditAccountNumber = glMapping.CBN_NostroAccount,
+                creditAmount = calc.BondConsideration,
+                creditNarration = $"Booking Consideration"
+            });
+
+            journal.ValidateJournal(user);
+
+            await _journalPostService.PostJournal(journal, user, token);
+        }
+
+        public async Task TopUp(Guid bookingId, Guid requestId, AppUser user, DateOnly valueDate, decimal faceValue, decimal price, string token)
+        {
+            var accountingInfo = await Initialize(bookingId);
+            var glMapping = accountingInfo.glMapping;
+            var bookingInfo = accountingInfo.booking;
+            var productInfo = accountingInfo.product;
+
+            var calc = _calculator.AllBondCalc(new()
+            {
+                CleanPrice = price,
+                FaceValue = faceValue,
+                CouponRate = productInfo.CouponRate.Value,
+                Interval = productInfo.CouponFrequency.Value,
+
+                ValueDate = valueDate,
+                MaturityDate = productInfo.MaturityDate,
+
+            }).Data;
+            JournalPostModel journal = new()
+            {
+                currencyCode = accountingInfo.product.Currency,
+                reconciliationRemarks = $"Additional buy for security {bookingInfo.SecurityName}",
+                transactionSubSource = TransactionSubSource.PURCHASEOFSECURITIES,
+            };
+
+
+            //debit facevalue
+            journal.AddDebitEntry(new()
+            {
+                debitAccountNumber = glMapping.NewInvestmentAccount,
+                debitAmount = bookingInfo.FaceValue,
+                debitNarration = $"Facevalue for additional buy {bookingInfo.SecurityName} security"
+            });
+
+            journal.AddDebitEntry(new()
+            {
+                debitAccountNumber = glMapping.CouponRecievableAccount,
+                debitAmount =  AsPositive( calc.CouponReceivable),
+                debitNarration = $"coupon receivable",
+
+            });
+
+            //journal.AddCreditEntry(new()
+            //{
+            //    creditAccountNumber = glMapping.Discount_PremiumAccount,
+            //    creditAmount = calc.DiscountPremiumAmount,
+            //    creditNarration = $""
+            //});
+
+            journal.AddCreditEntry(new()
+            {
+                creditAccountNumber = glMapping.CBN_NostroAccount,
+                creditAmount = calc.BondConsideration,
+                creditNarration = $"Consideration for additional buy"
+            });
+
+            journal.ValidateJournal(user);
+
+            await _journalPostService.PostJournal(journal, user, token);
+        }
+
+        //when facevalue is negative and you buy it into positive
+        public async Task OverBuyingTopUp(Guid bookingId, Guid requestId, AppUser user, DateOnly valueDate, decimal faceValue, decimal price, decimal mtmAdjustment, string token)
+        {
+            var accountingInfo = await Initialize(bookingId);
+            var glMapping = accountingInfo.glMapping;
+            var bookingInfo = accountingInfo.booking;
+            var productInfo = accountingInfo.product;
+
+
+            var calc = _calculator.AllBondCalc(new()
+            {
+                CleanPrice = price,
+                FaceValue = faceValue,
+                CouponRate = productInfo.CouponRate.Value,
+                Interval = productInfo.CouponFrequency.Value,
+
+                ValueDate = valueDate,
+                MaturityDate = productInfo.MaturityDate,
+
+            }).Data;
+
+
+            JournalPostModel journal = new()
+            {
+                currencyCode = accountingInfo.product.Currency,
+                reconciliationRemarks = $"Over buying into long postion for security {bookingInfo.SecurityName}",
+                transactionSubSource = TransactionSubSource.PURCHASEOFSECURITIES,
+            };
+
+
+            
+            journal.AddDebitEntry(new()
+            {
+                debitAccountNumber = glMapping.NewInvestmentAccount,
+                debitAmount = bookingInfo.FaceValue,
+                debitNarration = $"Facevalue for buy {bookingInfo.SecurityName} security"
+            });
+
+            journal.AddDebitEntry(new()
+            {
+                debitAccountNumber = glMapping.CouponRecievableAccount,
+                debitAmount = calc.CouponReceivable,
+                debitNarration = $"Coupon receiveable for long position  buy {bookingInfo.SecurityName} security",
+
+            });
+
+            journal.AddDebitEntry(new()
+            {
+                debitAccountNumber = glMapping.Discount_PremiumAccount,
+                debitAmount = calc.DiscountPremiumAmount,
+                debitNarration = $"Discount/Premium for long position  buy {bookingInfo.SecurityName} security",
+
+            });
+
+            journal.AddDebitEntry(new()
+            {
+                debitAccountNumber = glMapping.Mtm_Adjustment_Account,
+                debitAmount = calc.MtmAdjtAmtLongBuy,
+                debitNarration = $"MTM Adjustment for long position  buy {bookingInfo.SecurityName} security",
+
+            });
+
+            journal.AddCreditEntry(new()
+            {
+                creditAccountNumber = glMapping.CBN_NostroAccount,
+                creditAmount = calc.BondConsideration,
+                creditNarration = $"Consideration for long position  buy {bookingInfo.SecurityName} security",
+            });
+
+            journal.AddCreditEntry(new()
+            {
+                creditAccountNumber = glMapping.CBN_NostroAccount,
+                creditAmount = calc.BondConsideration,
+                creditNarration = $"Consideration for additional buy"
+            });
+           
+            var total = journal.creditEntries.Sum(c => c.creditAmount) + journal.debitEntries.Sum(c => c.debitAmount);
+            //TODO: P or L
+            journal.AddCreditEntry(new()
+            {
+                creditAccountNumber = glMapping.PorLAccount,
+                creditAmount = AsPositive(total),
+                creditNarration = $"P or L for additional buy"
+            });
+
+            journal.ValidateJournal(user);
+
+            await _journalPostService.PostJournal(journal, user, token);
+        }
+
+        //when the face value will still be in negative after deducting
+        public async Task ShortBuy(Guid bookingId, Guid requestId, AppUser user, DateOnly valueDate, decimal cleanPrice, decimal faceValue, decimal mtmAdjustment, string token)
+        {
+            var accountingInfo = await Initialize(bookingId);
+            var glMapping = accountingInfo.glMapping;
+            var bookingInfo = accountingInfo.booking;
+            var productInfo = accountingInfo.product;
+
+            var calc = _calculator.AllBondCalc(new()
+            {
+                CleanPrice = cleanPrice,
+                FaceValue = faceValue,
+                CouponRate = productInfo.CouponRate.Value,
+                Interval = productInfo.CouponFrequency.Value,
+               
+                ValueDate = valueDate,
+                MaturityDate = productInfo.MaturityDate,
+
+            }).Data;
+
+            JournalPostModel journal = new()
+            {
+                currencyCode = accountingInfo.product.Currency,
+                reconciliationRemarks = $"Short buy for security {bookingInfo.SecurityName}",
+                transactionSubSource = TransactionSubSource.PURCHASEOFSECURITIES,
+            };
+
+            
+            journal.AddDebitEntry(new()
+            {
+                debitAccountNumber = glMapping.NewInvestmentAccount,
+                debitAmount = bookingInfo.FaceValue,
+                debitNarration = $"Face value for short buy {bookingInfo.SecurityName} security"
+            });
+
+            journal.AddDebitEntry(new()
+            {
+                debitAccountNumber = glMapping.Discount_PremiumAccount,
+                debitAmount = calc.DiscountPremiumAmount,
+                debitNarration = $"Discount/premium for shot buy {bookingInfo.SecurityName} security",
+
+            });
+
+            journal.AddDebitEntry(new()
+            {
+                debitAccountNumber = glMapping.CouponRecievableAccount,
+                debitAmount = calc.CouponReceivable,
+                debitNarration = $"CouponReceivable for shot buy {bookingInfo.SecurityName} security",
+
+            });
+
+
+            journal.AddCreditEntry(new()
+            {
+                creditAccountNumber = glMapping.Mtm_Adjustment_Account,
+                creditAmount = calc.MtmAdjtAmtLongSaleShortBuy,
+                creditNarration = $"MTM Adjustment for short buy {bookingInfo.SecurityName} security"
+            });
+
+            journal.AddCreditEntry(new()
+            {
+                creditAccountNumber = glMapping.CBN_NostroAccount,
+                creditAmount = calc.BondConsideration,
+                creditNarration = $"Consideration for short buy {bookingInfo.SecurityName} security"
+            });
+
+            var total = journal.creditEntries.Sum(c => c.creditAmount) + journal.debitEntries.Sum(c => c.debitAmount);
+
+
+            //TODO: PorL Amount
+            journal.AddDebitEntry(new()
+            {
+                debitAccountNumber = glMapping.PorLAccount,
+                debitAmount = AsPositive(total),
+                debitNarration = $"P or L for shot buy {bookingInfo.SecurityName} security",
+
+            });
+
+            journal.ValidateJournal(user);
+
+            await _journalPostService.PostJournal(journal, user, token);
+        }
+
+   
+        public static decimal AsPositive( decimal amount)
+        {
+            if (amount < 0)
+                return (amount * (-1));
+            else
+                return amount;
+        }
+    }
+
+}

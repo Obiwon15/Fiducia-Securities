@@ -9,35 +9,93 @@ namespace Securities.Functions.Features.Bonds
 {
     public class BondsCalculator
     {
-        public static decimal AccruedInterestCalc(DateTime valueDate, DateTime maturityDate, double rate, int frequency, int basis)
+        public static decimal AccruedInterestCalc(DateOnly valueDate, DateOnly maturityDate, decimal rate, int frequency, int basis)
         {
-            var accruedInterest = Financial.AccrInt(valueDate, maturityDate, valueDate, rate, 100, (Frequency)frequency, (DayCountBasis)basis);
+            var nextCouponDate = CouponDates.COUPNCDCalc(valueDate, maturityDate, frequency);
+            var lastCouponDate = CouponDates.COUPPCDCalc(valueDate, maturityDate, frequency);
+
+            var accruedInterest = Financial.AccrInt(lastCouponDate.ToDateTime(TimeOnly.MinValue), nextCouponDate.ToDateTime(TimeOnly.MinValue), valueDate.ToDateTime(TimeOnly.MinValue), (double)rate, 100, (Frequency)frequency, (DayCountBasis)basis);
             return (decimal)accruedInterest;
         }
 
-        private static decimal CalcDirtyPrice(decimal cleanPrice, decimal couponRate, DateTime valueDate, DateTime maturityDate, int interval)
+        public static decimal YieldRate(decimal cleanPrice, decimal couponRate, DateOnly valueDate, DateOnly maturityDate, int interval)
+        {
+            decimal? yieldRate = 0;
+            if (maturityDate > valueDate)
+            {
+                couponRate = couponRate / 100;
+                yieldRate = (decimal)Financial.Yield(valueDate.ToDateTime(TimeOnly.MinValue), maturityDate.ToDateTime(TimeOnly.MinValue), 
+                    (double)couponRate, (double)cleanPrice, 100, (Frequency)interval, (DayCountBasis)1);
+            }
+            return yieldRate.Value;
+        }
+
+        public static decimal CalcDirtyPrice(decimal cleanPrice, decimal couponRate, DateOnly valueDate, DateOnly maturityDate, int interval)
         {
             decimal? dirtyPrice = 0;
             if (maturityDate > valueDate)
             {
-                var nextCouponDate = CouponDates.COUPNCDCalc(valueDate, maturityDate, interval);
-                var lastCouponDate = CouponDates.COUPPCDCalc(valueDate, maturityDate, interval);
-
-                var accruedInterest = AccruedInterestCalc(valueDate, maturityDate, (double)couponRate, interval, 1);
+                var accruedInterest = AccruedInterestCalc(valueDate, maturityDate, couponRate, interval, 1);
                 dirtyPrice = cleanPrice + accruedInterest;
             }
             return dirtyPrice.Value;
         }
 
-        public static decimal CalcBondsTotalConsideration(decimal faceValue, decimal cleanPrice, decimal couponRate, DateTime valueDate, DateTime maturityDate, int interval)
+        public static decimal CalcBondsTotalConsideration(decimal faceValue, decimal cleanPrice, decimal couponRate, DateOnly valueDate, DateOnly maturityDate, int interval)
         {
-            valueDate = valueDate.Date;
-            maturityDate = maturityDate.Date;
-
             couponRate = couponRate / 100;
             var dirtyPrice = CalcDirtyPrice(cleanPrice, couponRate, valueDate, maturityDate, interval);
             var totalConsideration = faceValue * (dirtyPrice / 100);
             return Math.Round(totalConsideration, 2);
+        }
+
+        public static decimal CouponReceivableCalc(decimal faceValue, DateOnly valueDate, DateOnly maturityDate, decimal couponRate, int interval)
+        {
+            couponRate = couponRate / 100;
+            var accruedInterest = AccruedInterestCalc(valueDate, maturityDate, couponRate, interval, 1);
+            var percentAccruedInt = accruedInterest / 100;
+
+            var result = percentAccruedInt * faceValue;
+            return Math.Round(result,2);
+        }
+
+        public static decimal DiscountOrPremiumAmount(decimal faceValue, decimal cleanPrice)
+        {
+            var discountOrPremiumAmount = faceValue * ((cleanPrice - 100) / 100);
+            return discountOrPremiumAmount;
+        }
+
+        public static decimal DiscountOrPremiumAmountEod(decimal currentDiscountAmount, DateOnly maturityDate, DateOnly valueDate)
+        {
+            var discountOrPremiumAmount = currentDiscountAmount / (maturityDate.ToDateTime(TimeOnly.MinValue) - valueDate.ToDateTime(TimeOnly.MinValue)).Days;
+            return discountOrPremiumAmount;
+        }
+
+        public static decimal DiscountOrPremiumAmountShortBuyLongSale(decimal currentFaceValuePostition, decimal currentDiscountAmount, decimal faceValueAmount)
+        {
+            var discountOrPremiumAmount = (faceValueAmount / currentFaceValuePostition) * currentDiscountAmount;
+            return discountOrPremiumAmount;
+        }
+
+        public static decimal MtmAdjtAmtLongBuy(decimal newConsideration, decimal prevConsideration)
+        {
+            var mtmAdjustmentAmount = (newConsideration - prevConsideration);
+            return mtmAdjustmentAmount;
+        }
+
+        public static decimal MtmAdjtAmtLongSaleShortBuy(decimal faceValueAmount, decimal currentFaceValuePostition, decimal currentMtmAdjustmentAmount)
+        {
+            var mtmAdjustmentAmount = (faceValueAmount / currentFaceValuePostition) * currentMtmAdjustmentAmount;
+            return mtmAdjustmentAmount;
+        }
+
+        public static decimal MtmAdjtAmtPortfolioBalancingEod(decimal faceValueAmount, decimal newPrice, 
+            decimal currentFaceValuePostition, decimal currentDiscountAmount, decimal currentMtmAdjustmentAmount)
+        {
+            var x = (currentFaceValuePostition + currentDiscountAmount + currentMtmAdjustmentAmount);
+            var y = ((newPrice * faceValueAmount) / 100);
+            var mtmAdjustmentAmount = - (x + y);
+            return mtmAdjustmentAmount;
         }
     }
 }

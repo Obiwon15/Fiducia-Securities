@@ -1,4 +1,5 @@
 ﻿using Microsoft.VisualBasic;
+using RetailCore_Securities_Management.Domain.Common;
 using RetailCore_Securities_Management.Domain.Entities;
 using RetailCore_Securities_Management.Domain.Models;
 using RetailCore_Securities_Management.Service.Exceptions;
@@ -22,16 +23,16 @@ namespace RetailCore_Securities_Management.Service.Features.ProductFeature.Model
         public string BloombergRefNo { get; set; }
         public string Description { get; set; }
         public string Currency { get; set; }
-        public DateTime? IssueDate { get; set; }
-        public DateTime? MaturityDate { get; set; }
-        public DateTime? FirstSettlementDate { get; set; }
+        public DateOnly? IssueDate { get; set; }
+        public DateOnly? MaturityDate { get; set; }
+        public DateOnly? FirstSettlementDate { get; set; }
 
 
         #region specific to interest bearing
         public decimal? CouponRate { get; set; }
-        public CouponFrequency? CouponFrequency { get; set; }
-        public DateTime? FirstCouponDate { get; set; }
-        public DateTime? NextCouponDate { get; set; }
+        public SecurityPurchaseIntervals? CouponFrequency { get; set; }
+        public DateOnly? LastCouponDate { get; set; }
+        public DateOnly? NextCouponDate { get; set; }
         public decimal? WithouholdingTax { get; set; }
         #endregion
         public ProductType ProductType { get; set; }
@@ -67,8 +68,8 @@ namespace RetailCore_Securities_Management.Service.Features.ProductFeature.Model
                     if (CouponFrequency is null)
                         result.Add(new ValidationResult("Coupon frequency is required", new[] { nameof(CouponFrequency) }));
 
-                    if (FirstCouponDate is null)
-                        result.Add(new ValidationResult("First coupon date is required", new[] { nameof(FirstCouponDate) }));
+                    if (LastCouponDate is null)
+                        result.Add(new ValidationResult("First coupon date is required", new[] { nameof(LastCouponDate) }));
 
                     if (NextCouponDate is null)
                         result.Add(new ValidationResult("Next coupon date is required", new[] { nameof(NextCouponDate) }));

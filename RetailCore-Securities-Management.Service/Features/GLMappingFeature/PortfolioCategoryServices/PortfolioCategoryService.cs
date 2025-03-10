@@ -122,6 +122,11 @@ namespace RetailCore_Securities_Management.Service.Features.GLMappingFeature.Por
 
                 portfolioCategory.PortfolioRequestId = request.Id;
 
+                portfolioCategory.Created_By = request.Created_By;
+                portfolioCategory.Created_By_Branch = request.Created_By_Branch;
+                portfolioCategory.Created_By_BranchName = request.Created_By_BranchName;
+                
+
                 portfolioCategory.ApprovedOn = DateTime.UtcNow;
                 portfolioCategory.Approved_By = user.FullName;
                 portfolioCategory.Approved_By_Id = user.UserId;
