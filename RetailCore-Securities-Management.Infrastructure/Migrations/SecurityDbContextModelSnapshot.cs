@@ -829,9 +829,6 @@ namespace RetailCore_Securities_Management.Infrastructure.Migrations
                     b.Property<string>("Description")
                         .HasColumnType("text");
 
-                    b.Property<DateOnly?>("FirstCouponDate")
-                        .HasColumnType("date");
-
                     b.Property<DateOnly>("FirstSettlementDate")
                         .HasColumnType("date");
 
@@ -846,6 +843,9 @@ namespace RetailCore_Securities_Management.Infrastructure.Migrations
 
                     b.Property<string>("Issuer")
                         .HasColumnType("text");
+
+                    b.Property<DateOnly?>("LastCouponDate")
+                        .HasColumnType("date");
 
                     b.Property<DateOnly>("MaturityDate")
                         .HasColumnType("date");
