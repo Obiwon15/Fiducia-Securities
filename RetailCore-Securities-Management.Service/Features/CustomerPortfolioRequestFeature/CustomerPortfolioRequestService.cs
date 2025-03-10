@@ -318,7 +318,7 @@ namespace RetailCore_Securities_Management.Service.Features.CustomerPortfolioReq
                 {
                     throw new ValidationException($"Customer portfolio not found.");
                 }
-                var subAccountExists = await _subAccountRepository.GetBy(s => s.Name.ToLower().Trim() == model.SubName.ToLower().Trim() && s.CustomerPortfolioId == model.Id);
+                var subAccountExists = await _subAccountRepository.GetBy(s => s.Name.ToLower().Trim() == model.SubName.ToLower().Trim() && s.CustomerPortfolioId == parentAccount.Id);
 
                 if (subAccountExists is not null)
                 {
@@ -336,7 +336,7 @@ namespace RetailCore_Securities_Management.Service.Features.CustomerPortfolioReq
                 subAccount.Approved_By_Id = user.UserId;
                 //subAccount.Status = RequestStatus.Approved;
                 subAccount.RequestId = request.RequestId;
-                subAccount.CustomerPortfolioId = model.Id;
+                subAccount.CustomerPortfolioId = parentAccount.Id;
 
                 // Save changes
                 await _subAccountRepository.AddAsync(subAccount);
@@ -374,6 +374,7 @@ namespace RetailCore_Securities_Management.Service.Features.CustomerPortfolioReq
                 customerPortfolio.Approved_By_Branch_Id = user.BranchCode;
                 customerPortfolio.Approved_By_Id = user.UserId;
                 customerPortfolio.RequestId = request.RequestId;
+                customerPortfolio.PortfolioCode= await GeneratePortfolioCode(customerPortfolio.FirstName, customerPortfolio.LastName);
 
                 await _customerPortfolioRepository.AddAsync(customerPortfolio);
 
@@ -478,6 +479,13 @@ namespace RetailCore_Securities_Management.Service.Features.CustomerPortfolioReq
                 return "Approved";
 
             return "";
+        }
+
+        private async Task<string> GeneratePortfolioCode(string firstName, string lastName)
+        {
+            int count = await _customerPortfolioRepository.Count(c => true); // Count all entries in the CustomerPortfolio table
+            string portfolioId = $"{firstName.Substring(0, 3).ToUpper()}{lastName.Substring(0, 3).ToUpper()}{count + 1:D4}";
+            return portfolioId;
         }
     }
 }

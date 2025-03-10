@@ -129,20 +129,8 @@ namespace RetailCore_Securities_Management.Service.Features.CustomerPortfolioFea
             CustomerPortfolio customerportfolio = new();
             customerportfolio.MaptoCustomerPortfolio(model);
 
-            //if (model.IsSubAccount == true)
-            //{
-            //    SubAccount subAccount = new()
-            //    {
-            //        CustomerPortfolioId = customerportfolio.Id,
-            //        Name = model.SubName,
-            //        Description = model.SubDescription,
-            //        //Status = RequestStatus.InReview,
-            //        Amount = model.Amount,
-            //        Currency = model.Currency,
-            //        RequestId = request.RequestId,
-            //    };
-            //    await _repoSubAccount.AddAsync(subAccount);
-            //}
+           
+
 
             if (request.Id == Guid.Empty)
                 await _repoRequest.AddAsync(request);
@@ -165,7 +153,7 @@ namespace RetailCore_Securities_Management.Service.Features.CustomerPortfolioFea
                 customerportfolio.Created_At = DateTime.UtcNow;
                 customerportfolio.Created_By = user.FullName;
                 customerportfolio.Created_By_Id = user.UserId;
-
+                customerportfolio.PortfolioCode = await GeneratePortfolioCode(customerportfolio.FirstName, customerportfolio.LastName);
 
                 await _customerRepo.AddAsync(customerportfolio);
 
@@ -243,6 +231,14 @@ namespace RetailCore_Securities_Management.Service.Features.CustomerPortfolioFea
                 throw new ValidationException("This customer already has a portfolio");
 
             return new AppResponse<bool>(true, "Name is Available");
+        }
+
+
+        private async Task<string> GeneratePortfolioCode(string firstName, string lastName)
+        {
+            int count = await _customerRepo.Count(c => true); // Count all entries in the CustomerPortfolio table
+            string portfolioId = $"{firstName.Substring(0, 3).ToUpper()}{lastName.Substring(0, 3).ToUpper()}{count + 1:D4}";
+            return portfolioId;
         }
     }
 }
