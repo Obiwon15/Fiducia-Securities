@@ -124,7 +124,7 @@ namespace RetailCore_Securities_Management.Service.Features.CustomerPortfolioFea
             CustomerPortfolioMappers.RequestMapping(model, requestType, actiontype, user, options, request);
             request.RequestStatus = RequestStatus.InReview;
 
-            var existingportfolio = await _customerRepo.GetBy(c=>c.CustomerId == model.CustomerId);
+            var existingportfolio = await _customerRepo.GetBy(c=>c.CustomerId == model.CustomerId && !model.IsSubAccount);
             if (existingportfolio is not null)
             {
                 throw new ValidationException("This customer already has a portfolio");
