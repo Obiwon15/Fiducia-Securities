@@ -71,6 +71,24 @@ namespace RetailCore_Securities_Management.Service.Features.GLMappingFeature.Por
             if (string.IsNullOrEmpty(model.NewInvestmentAccount))
                 results.Add(new ValidationResult("NewInvestmentAccount is required", new[] { nameof(model.NewInvestmentAccount) }));
 
+            if(string.IsNullOrEmpty(model.CBN_NostroAccount))
+                results.Add(new ValidationResult("CBN_NostroAccount is required", new[] { nameof(model.CBN_NostroAccount) }));
+
+            if (string.IsNullOrEmpty(model.Mtm_Adjustment_Account))
+                results.Add(new ValidationResult("Mtm_Adjustment_Account is required", new[] { nameof(model.Mtm_Adjustment_Account) }));
+
+            if (string.IsNullOrEmpty(model.PorLAccount))
+                results.Add(new ValidationResult("PorLAccount is required", new[] { nameof(model.PorLAccount) }));
+          
+            if (string.IsNullOrEmpty(model.Discount_PremiumAccount))
+                results.Add(new ValidationResult("Discount_PremiumAccount is required", new[] { nameof(model.Discount_PremiumAccount) }));
+
+            if (string.IsNullOrEmpty(model.CouponRecievableAccount))
+                results.Add(new ValidationResult("CouponRecievableAccount is required", new[] { nameof(model.CouponRecievableAccount) }));
+
+            //if (string.IsNullOrEmpty(model.h))
+             //   results.Add(new ValidationResult("FaceValueAccount is required", new[] { nameof(model.FaceValueAccount) }));
+
 
             return results;
         }
