@@ -32,6 +32,7 @@ namespace RetailCore_Securities_Management.Domain.Entities
         public decimal Amount { get; set; }
         public bool IsSubAccount { get; set; }
         public Guid SubAccountId { get; set; }
+        public string PortfolioCode { get; set; }
 
     }
 

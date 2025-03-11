@@ -61,8 +61,8 @@ namespace RetailCore_Securities_Management.Service.Features.CustomerPortfolioReq
                      .ApplyOwnerFilter(filter.Filter_by, user, records);
 
 
-            //if (filter.Status_In is not null)
-            //    records = records.Where(c => filter.Status_In.Contains(c.State));
+            if (filter.Status_In is not null)
+                records = records.Where(c => filter.Status_In.Contains(c.RequestStatus));
             //else
             //    records = records.Where(c => c.State != ProductState.Pending);
 

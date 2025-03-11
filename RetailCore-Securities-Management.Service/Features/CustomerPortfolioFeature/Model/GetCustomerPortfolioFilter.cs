@@ -14,7 +14,7 @@ namespace RetailCore_Securities_Management.Service.Features.CustomerPortfolioFea
         public string Search { get; set; }
         public string Filter_by { get; set; }
         public RequestStatus? RequestStatus { get; set; }
-        //public ProductState[] Status_In { get; set; }
+        public RequestStatus[] Status_In { get; set; }
         public DateTime? Start_Date { get; set; }
         public DateTime? End_Date { get; set; }
         [Range(1, int.MaxValue)]

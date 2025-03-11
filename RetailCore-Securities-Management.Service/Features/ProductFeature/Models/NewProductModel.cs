@@ -69,7 +69,7 @@ namespace RetailCore_Securities_Management.Service.Features.ProductFeature.Model
                         result.Add(new ValidationResult("Coupon frequency is required", new[] { nameof(CouponFrequency) }));
 
                     if (LastCouponDate is null)
-                        result.Add(new ValidationResult("First coupon date is required", new[] { nameof(LastCouponDate) }));
+                        result.Add(new ValidationResult("Last coupon date is required", new[] { nameof(LastCouponDate) }));
 
                     if (NextCouponDate is null)
                         result.Add(new ValidationResult("Next coupon date is required", new[] { nameof(NextCouponDate) }));
