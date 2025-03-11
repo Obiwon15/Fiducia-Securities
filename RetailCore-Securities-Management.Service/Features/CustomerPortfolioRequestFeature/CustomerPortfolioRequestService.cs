@@ -114,28 +114,28 @@ namespace RetailCore_Securities_Management.Service.Features.CustomerPortfolioReq
             return new AppResponse<bool>(true, $"Customer Portfolio {record.RequestType.ToString()} approved", null);
         }
 
-        public async Task<AppResponse<bool>> ApproveSubAccount(ApproveSubAccountModel model, AppUser user)
-        {
-            var subAccount = await _subAccountRepository.GetBy(c => c.CustomerPortfolioId == model.CustomerPortfolioId && c.Id == model.SubAccountId);
+        //public async Task<AppResponse<bool>> ApproveSubAccount(ApproveSubAccountModel model, AppUser user)
+        //{
+        //    var subAccount = await _subAccountRepository.GetBy(c => c.CustomerPortfolioId == model.CustomerPortfolioId && c.Id == model.SubAccountId);
 
-            if (subAccount == null)
-                return new AppResponse<bool>(false, "SubAccount not found");
+        //    if (subAccount == null)
+        //        return new AppResponse<bool>(false, "SubAccount not found");
 
-            if (subAccount.Status == RequestStatus.Approved || subAccount.Status == RequestStatus.InIssue)
-                return new AppResponse<bool>(true, "SubAccount is already in issue or approved");
+        //    if (subAccount.Status == RequestStatus.Approved || subAccount.Status == RequestStatus.InIssue)
+        //        return new AppResponse<bool>(true, "SubAccount is already in issue or approved");
 
-            subAccount.Status = RequestStatus.Approved;
-            subAccount.ApprovedOn = DateTime.UtcNow;
-            subAccount.Approved_By = user.FullName;
-            subAccount.Approved_By_Id = user.UserId;
-            subAccount.Approved_By_BranchName = user.BranchName;
-            subAccount.Created_By_Branch = user.Branch;
+        //    subAccount.Status = RequestStatus.Approved;
+        //    subAccount.ApprovedOn = DateTime.UtcNow;
+        //    subAccount.Approved_By = user.FullName;
+        //    subAccount.Approved_By_Id = user.UserId;
+        //    subAccount.Approved_By_BranchName = user.BranchName;
+        //    subAccount.Created_By_Branch = user.Branch;
 
 
-            await _subAccountRepository.UpdateAsync(subAccount);
+        //    await _subAccountRepository.UpdateAsync(subAccount);
 
-            return new AppResponse<bool>(true, "SubAccount approved successfully");
-        }
+        //    return new AppResponse<bool>(true, "SubAccount approved successfully");
+        //}
 
 
         public async Task<AppResponse<bool>> RejectRequest(Guid requestId, AppUser user, RejectRequestModel model)
@@ -306,43 +306,54 @@ namespace RetailCore_Securities_Management.Service.Features.CustomerPortfolioReq
 
             if (model.IsSubAccount == true)
             {
-                if ( model.SubAccountId == Guid.Empty)
-                {
-                    throw new ArgumentException("SubAccountId is required for sub-account approval.");
-                }
+                //if ( model.SubAccountId == Guid.Empty)
+                //{
+                //    throw new ArgumentException("SubAccountId is required for sub-account approval.");
+                //}
 
                 // Retrieve the existing SubAccount by ID
-                var subAccount = await _subAccountRepository.GetByIdAsync(model.SubAccountId);
+                var parentAccount = await _customerPortfolioRepository.GetByIdAsync(model.Id);
 
-                if (subAccount == null)
+                if (parentAccount == null)
                 {
-                    throw new KeyNotFoundException($"SubAccount with ID {model.SubAccountId} not found.");
+                    throw new ValidationException($"Customer portfolio not found.");
                 }
+                var subAccountExists = await _subAccountRepository.GetBy(s => s.Name.ToLower().Trim() == model.SubName.ToLower().Trim() && s.CustomerPortfolioId == parentAccount.Id);
 
+                if (subAccountExists is not null)
+                {
+                    throw new ValidationException($"A sub-account with the name '{model.SubName}' already exists.");
+                }
                 // Update SubAccount approval details
+                var subAccount = new SubAccount() 
+                { 
+                    Name = model.SubName, 
+                    Description = model.SubDescription
+                };
                 subAccount.ApprovedOn = DateTime.UtcNow;
                 subAccount.Approved_By = user.FullName;
                 subAccount.Approved_By_Branch_Id = user.BranchCode;
                 subAccount.Approved_By_Id = user.UserId;
-                subAccount.Status = RequestStatus.Approved;
+                //subAccount.Status = RequestStatus.Approved;
                 subAccount.RequestId = request.RequestId;
+                subAccount.CustomerPortfolioId = parentAccount.Id;
 
                 // Save changes
-                await _subAccountRepository.UpdateAsync(subAccount);
+                await _subAccountRepository.AddAsync(subAccount);
 
-                var customerPortfolio = new CustomerPortfolio();
-                customerPortfolio.MaptoSubAccount(model);
+                //var customerPortfolio = new CustomerPortfolio();
+                //customerPortfolio.MaptoSubAccount(model);
 
-                // Update customer portfolio approval details
-                customerPortfolio.ApprovedOn = DateTime.UtcNow;
-                customerPortfolio.Approved_By = user.FullName;
-                customerPortfolio.Approved_By_Branch_Id = user.BranchCode;
-                customerPortfolio.Approved_By_Id = user.UserId;
-                customerPortfolio.RequestId = request.RequestId;
+                //// Update customer portfolio approval details
+                //customerPortfolio.ApprovedOn = DateTime.UtcNow;
+                //customerPortfolio.Approved_By = user.FullName;
+                //customerPortfolio.Approved_By_Branch_Id = user.BranchCode;
+                //customerPortfolio.Approved_By_Id = user.UserId;
+                //customerPortfolio.RequestId = request.RequestId;
 
-                await _customerPortfolioRepository.AddAsync(customerPortfolio);
+                //await _customerPortfolioRepository.AddAsync(customerPortfolio);
 
-                request.CustomerPortfolioId = customerPortfolio.Id;
+                request.CustomerPortfolioId = model.Id;
                 request.RequestStatus = RequestStatus.Approved;
 
                 await _requestRepo.UpdateAsync(request);
@@ -354,11 +365,16 @@ namespace RetailCore_Securities_Management.Service.Features.CustomerPortfolioReq
                 customerPortfolio.MaptoCustomerPortfolio(model);
 
                 // Update customer portfolio approval details
+                customerPortfolio.Created_By = request.Created_By;
+                customerPortfolio.Created_By_Branch = request.Created_By_Branch;
+                customerPortfolio.Created_By_BranchName = request.Created_By_BranchName;
+                customerPortfolio.Created_By_Id = request.Created_By_Id;
                 customerPortfolio.ApprovedOn = DateTime.UtcNow;
                 customerPortfolio.Approved_By = user.FullName;
                 customerPortfolio.Approved_By_Branch_Id = user.BranchCode;
                 customerPortfolio.Approved_By_Id = user.UserId;
                 customerPortfolio.RequestId = request.RequestId;
+                customerPortfolio.PortfolioCode= await GeneratePortfolioCode(customerPortfolio.FirstName, customerPortfolio.LastName);
 
                 await _customerPortfolioRepository.AddAsync(customerPortfolio);
 
@@ -463,6 +479,13 @@ namespace RetailCore_Securities_Management.Service.Features.CustomerPortfolioReq
                 return "Approved";
 
             return "";
+        }
+
+        private async Task<string> GeneratePortfolioCode(string firstName, string lastName)
+        {
+            int count = await _customerPortfolioRepository.Count(c => true); // Count all entries in the CustomerPortfolio table
+            string portfolioId = $"{firstName.Substring(0, 3).ToUpper()}{lastName.Substring(0, 3).ToUpper()}{count + 1:D4}";
+            return portfolioId;
         }
     }
 }

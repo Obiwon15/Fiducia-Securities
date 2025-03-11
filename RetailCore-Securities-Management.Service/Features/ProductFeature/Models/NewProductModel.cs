@@ -31,7 +31,7 @@ namespace RetailCore_Securities_Management.Service.Features.ProductFeature.Model
         #region specific to interest bearing
         public decimal? CouponRate { get; set; }
         public SecurityPurchaseIntervals? CouponFrequency { get; set; }
-        public DateOnly? FirstCouponDate { get; set; }
+        public DateOnly? LastCouponDate { get; set; }
         public DateOnly? NextCouponDate { get; set; }
         public decimal? WithouholdingTax { get; set; }
         #endregion
@@ -68,8 +68,8 @@ namespace RetailCore_Securities_Management.Service.Features.ProductFeature.Model
                     if (CouponFrequency is null)
                         result.Add(new ValidationResult("Coupon frequency is required", new[] { nameof(CouponFrequency) }));
 
-                    if (FirstCouponDate is null)
-                        result.Add(new ValidationResult("First coupon date is required", new[] { nameof(FirstCouponDate) }));
+                    if (LastCouponDate is null)
+                        result.Add(new ValidationResult("Last coupon date is required", new[] { nameof(LastCouponDate) }));
 
                     if (NextCouponDate is null)
                         result.Add(new ValidationResult("Next coupon date is required", new[] { nameof(NextCouponDate) }));

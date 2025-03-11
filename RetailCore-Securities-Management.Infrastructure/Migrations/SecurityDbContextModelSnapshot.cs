@@ -317,9 +317,6 @@ namespace RetailCore_Securities_Management.Infrastructure.Migrations
                     b.Property<string>("CustomerId")
                         .HasColumnType("text");
 
-                    b.Property<Guid>("CustomerPortfolioId")
-                        .HasColumnType("uuid");
-
                     b.Property<string>("CustomerType")
                         .HasColumnType("text");
 
@@ -351,6 +348,9 @@ namespace RetailCore_Securities_Management.Infrastructure.Migrations
                         .HasColumnType("text");
 
                     b.Property<string>("PhoneNumber")
+                        .HasColumnType("text");
+
+                    b.Property<string>("PortfolioCode")
                         .HasColumnType("text");
 
                     b.Property<Guid>("RequestId")
@@ -832,9 +832,6 @@ namespace RetailCore_Securities_Management.Infrastructure.Migrations
                     b.Property<string>("Description")
                         .HasColumnType("text");
 
-                    b.Property<DateOnly?>("FirstCouponDate")
-                        .HasColumnType("date");
-
                     b.Property<DateOnly>("FirstSettlementDate")
                         .HasColumnType("date");
 
@@ -849,6 +846,9 @@ namespace RetailCore_Securities_Management.Infrastructure.Migrations
 
                     b.Property<string>("Issuer")
                         .HasColumnType("text");
+
+                    b.Property<DateOnly?>("LastCouponDate")
+                        .HasColumnType("date");
 
                     b.Property<DateOnly>("MaturityDate")
                         .HasColumnType("date");
@@ -1182,9 +1182,6 @@ namespace RetailCore_Securities_Management.Infrastructure.Migrations
 
                     b.Property<Guid>("RequestId")
                         .HasColumnType("uuid");
-
-                    b.Property<int>("Status")
-                        .HasColumnType("integer");
 
                     b.Property<DateTime>("Updated_At")
                         .HasColumnType("timestamp with time zone");

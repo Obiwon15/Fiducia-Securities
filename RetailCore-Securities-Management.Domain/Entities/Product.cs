@@ -21,7 +21,7 @@ namespace RetailCore_Securities_Management.Domain.Entities
         #region specific to interest bearing
         public decimal? CouponRate { get; set; }
         public SecurityPurchaseIntervals? CouponFrequency { get; set; }
-        public DateOnly? FirstCouponDate { get; set; }
+        public DateOnly? LastCouponDate { get; set; }
         public DateOnly? NextCouponDate { get; set; }
         public decimal? WithouholdingTax { get; set; }
 

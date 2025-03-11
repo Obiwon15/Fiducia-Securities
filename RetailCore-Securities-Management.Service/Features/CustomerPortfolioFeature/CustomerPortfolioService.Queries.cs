@@ -116,7 +116,7 @@ namespace RetailCore_Securities_Management.Service.Features.CustomerPortfolioFea
 
         public async Task<AppResponse<List<SubAccount>>> GetSubAccounts(Guid id)
         {
-            var record = await _repoSubAccount.GetAllQueryable(c => c.CustomerPortfolioId == id, null, null);
+            var record = await _repoSubAccount.GetAllQueryable(c => c.CustomerPortfolioId ==id, null, null);
             if (record is null)
                 throw new ValidationException("No Sub Account found");
 
@@ -142,7 +142,7 @@ namespace RetailCore_Securities_Management.Service.Features.CustomerPortfolioFea
         {
             if (!string.IsNullOrWhiteSpace(name))
             {
-                var subAccount = await _repoSubAccount.GetAllAsync();
+                var subAccount = await _repoSubAccount.GetAllQueryable(null, null, null);
                 var newsub = subAccount.Where(c => c.Name.ToLower().Trim() == name.ToLower().Trim())
                 .OrderByDescending(c => c.Updated_At).FirstOrDefault();
 
