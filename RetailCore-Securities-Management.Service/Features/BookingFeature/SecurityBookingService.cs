@@ -159,6 +159,9 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                 booking.Approved_By_Id = user.UserId;
                 booking.Approved_By_Branch_Id = user.BranchCode;
 
+                booking.SecurityCode = product.SecurityCode;
+                booking.SecurityName = product.SecurityName;
+
                 switch (request.BookingTransactionType)
                 {
                     case BookingTransactionType.Buy:
@@ -241,8 +244,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
             }
             catch (Exception ex)
             {
-
-                // throw;
+                 throw;
             }
         }
 
@@ -293,7 +295,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
             catch (Exception ex)
             {
 
-                // throw;
+                 throw;
             }
         }
 
