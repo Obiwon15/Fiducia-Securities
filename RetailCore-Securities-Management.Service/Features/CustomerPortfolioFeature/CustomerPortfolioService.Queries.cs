@@ -1,15 +1,8 @@
-﻿using RetailCore_Securities_Management.Domain.Common;
-using RetailCore_Securities_Management.Domain.Entities;
+﻿using RetailCore_Securities_Management.Domain.Entities;
 using RetailCore_Securities_Management.Domain.Models;
 using RetailCore_Securities_Management.Service.Features.CustomerPortfolioFeature.Model;
-using RetailCore_Securities_Management.Service.Features.GLMappingFeature.PortfolioCategoryServices.Models;
 using RetailCore_Securities_Management.Service.Util;
-using System;
-using System.Collections.Generic;
 using System.ComponentModel.DataAnnotations;
-using System.Linq;
-using System.Text;
-using System.Threading.Tasks;
 
 namespace RetailCore_Securities_Management.Service.Features.CustomerPortfolioFeature
 {
@@ -34,16 +27,23 @@ namespace RetailCore_Securities_Management.Service.Features.CustomerPortfolioFea
                             records = records.Where(
                                 c => c.FirstName.ToLower().Contains(filter.Search.ToLower()) ||
                                      c.LastName.ToLower().Contains(filter.Search.ToLower())
+
                             ).AsQueryable();
                             break;
 
                         case CustomerPortfolioFilterParam.PortfolioId:
-                            if (Guid.TryParse(filter.Search, out Guid portfolioId))
-                            {
-                                records = records.Where(c => c.Id == portfolioId).AsQueryable();
-                            }
+                            records = records.Where(c => c.PortfolioCode.ToLower() == filter.Search.ToLower()).AsQueryable();
+
                             break;
                     }
+                }
+                else
+                {
+                    records = records.Where(
+                        c => c.FirstName.ToLower().Contains(filter.Search.ToLower()) ||
+                             c.LastName.ToLower().Contains(filter.Search.ToLower()) ||
+                             c.PortfolioCode.ToLower() == filter.Search.ToLower()
+                    ).AsQueryable();
                 }
 
             }
@@ -116,19 +116,19 @@ namespace RetailCore_Securities_Management.Service.Features.CustomerPortfolioFea
 
         public async Task<AppResponse<List<SubAccount>>> GetSubAccounts(Guid id)
         {
-            var record = await _repoSubAccount.GetAllQueryable(c => c.CustomerPortfolioId ==id, null, null);
+            var record = await _repoSubAccount.GetAllQueryable(c => c.CustomerPortfolioId == id, null, null);
             if (record is null)
                 throw new ValidationException("No Sub Account found");
 
 
 
-            return new AppResponse<List<SubAccount>> (record.ToList(), "customer portfolio request details", null);
+            return new AppResponse<List<SubAccount>>(record.ToList(), "customer portfolio request details", null);
 
         }
 
         public async Task<AppResponse<SubAccount>> GetSubAccountDetail(Guid id)
         {
-            var record = await _repoSubAccount.GetBy(c => c.Id == id );
+            var record = await _repoSubAccount.GetBy(c => c.Id == id);
             if (record is null)
                 throw new ValidationException("Record not found");
 
