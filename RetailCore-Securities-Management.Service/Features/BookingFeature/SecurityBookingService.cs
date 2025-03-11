@@ -20,8 +20,8 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
         private readonly IAccountEntry _accountingEntry;
         private readonly IBondCalculationService _calculator;
         private readonly IGenericRepository<Product> _repoProduct;
-
-        public SecurityBookingService(IGenericRepository<SecurityBooking> repo, IGenericRepository<SecurityBookingRequest> repoRequest, ISecurityActivityLogService activitylogService, IAccountEntry accountingEntry, IBondCalculationService calculator, IGenericRepository<Product> repoProduct)
+        private readonly ISecurityBookingRequestService _bookingRequestService;
+        public SecurityBookingService(IGenericRepository<SecurityBooking> repo, IGenericRepository<SecurityBookingRequest> repoRequest, ISecurityActivityLogService activitylogService, IAccountEntry accountingEntry, IBondCalculationService calculator, IGenericRepository<Product> repoProduct, ISecurityBookingRequestService bookingRequestService)
         {
             _repo = repo;
             _repoRequest = repoRequest;
@@ -29,9 +29,10 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
             _accountingEntry = accountingEntry;
             _calculator = calculator;
             _repoProduct = repoProduct;
+            _bookingRequestService = bookingRequestService;
         }
 
-        public async Task<AppResponse<Guid>> Add(NewBookingModel model, AppUser user)
+        public async Task<AppResponse<Guid>> Add(NewBookingModel model, AppUser user, string token)
         {
             if (model.IsDraft)
             {
@@ -39,7 +40,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
 
                 return new AppResponse<Guid>(draftresult.data.Id, draftresult.message, null);
             }
-            var result = await SaveRequest(model, RequestType.Create, "Purchase", user);
+            var result = await SaveRequest(model, RequestType.Create, "Purchase", user,token);
 
             return new AppResponse<Guid>(result.data.Id, result.message, null);
         }
@@ -122,7 +123,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
             return request;
         }
 
-        private async Task<(bool status, string message, SecurityBookingRequest data)> SaveRequest(NewBookingModel model, RequestType requestType, string actiontype, AppUser user)
+        private async Task<(bool status, string message, SecurityBookingRequest data)> SaveRequest(NewBookingModel model, RequestType requestType, string actiontype, AppUser user, string token)
         {
             var options = new JsonSerializerOptions { PropertyNamingPolicy = JsonNamingPolicy.CamelCase };
             SecurityBookingRequest request = await GetOrCreateBookingRequest(model);
@@ -143,31 +144,35 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
 
             if (user.Is_Super.ToLower() == "true")
             {
-                BookingMapper.RequestApprovalMapping(user, request);
+                await _bookingRequestService.ApproveRequest(request.Id, user,token);
+                //BookingMapper.RequestApprovalMapping(user, request);
 
-                description = $"Booking created and approved for {booking.BookingType.ToString()} by {user.FullName}";
+                //description = $"Booking created and approved for {booking.BookingType.ToString()} by {user.FullName}";
 
-                booking.SecurityBookingRequestId = request.Id;
+                //booking.SecurityBookingRequestId = request.Id;
 
-                booking.Created_By = request.Created_By;
-                booking.Created_By_Id = request.Created_By_Id;
-                booking.Created_By_Branch = request.Created_By_Branch;
-                booking.Created_By_BranchName = request.Created_By_BranchName;
+                //booking.Created_By = request.Created_By;
+                //booking.Created_By_Id = request.Created_By_Id;
+                //booking.Created_By_Branch = request.Created_By_Branch;
+                //booking.Created_By_BranchName = request.Created_By_BranchName;
 
-                booking.ApprovedOn = DateTime.UtcNow;
-                booking.Approved_By = user.FullName;
-                booking.Approved_By_Id = user.UserId;
-                booking.Approved_By_Branch_Id = user.BranchCode;
+                //booking.ApprovedOn = DateTime.UtcNow;
+                //booking.Approved_By = user.FullName;
+                //booking.Approved_By_Id = user.UserId;
+                //booking.Approved_By_Branch_Id = user.BranchCode;
 
-                switch (request.BookingTransactionType)
-                {
-                    case BookingTransactionType.Buy:
-                        await LongBuy(model, request, description, booking, user);
-                        break;
-                    case BookingTransactionType.Sell:
-                        await LongSale(model, request, description, booking, user);
-                        break;
-                }
+                //booking.SecurityCode = product.SecurityCode;
+                //booking.SecurityName = product.SecurityName;
+
+                //switch (request.BookingTransactionType)
+                //{
+                //    case BookingTransactionType.Buy:
+                //        await LongBuy(model, request, description, booking, user);
+                //        break;
+                //    case BookingTransactionType.Sell:
+                //        await LongSale(model, request, description, booking, user);
+                //        break;
+                //}
 
 
             }
@@ -241,8 +246,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
             }
             catch (Exception ex)
             {
-
-                // throw;
+                 throw;
             }
         }
 
@@ -293,7 +297,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
             catch (Exception ex)
             {
 
-                // throw;
+                 throw;
             }
         }
 

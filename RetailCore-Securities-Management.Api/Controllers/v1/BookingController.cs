@@ -27,7 +27,7 @@ namespace RetailCore_Securities_Management.Api.Controllers.v1
         [HttpPost("add")]
         public async Task<IActionResult> Add([FromBody] NewBookingModel model)
         {
-            var result = await _service.Add(model, CurrentUser);
+            var result = await _service.Add(model, CurrentUser, GetBearerToken());
             return Ok(result);
         }
 
