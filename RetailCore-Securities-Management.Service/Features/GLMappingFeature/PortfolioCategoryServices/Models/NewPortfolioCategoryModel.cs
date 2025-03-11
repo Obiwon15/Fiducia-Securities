@@ -68,8 +68,8 @@ namespace RetailCore_Securities_Management.Service.Features.GLMappingFeature.Por
 
         private static List<ValidationResult> ValidateFPVL(List<ValidationResult> results, NewPortfolioCategoryModel model)
         {
-            if (string.IsNullOrEmpty(model.FaceValueAccount))
-                results.Add(new ValidationResult("FaceValueAccount is required", new[] { nameof(model.FaceValueAccount) }));
+            if (string.IsNullOrEmpty(model.NewInvestmentAccount))
+                results.Add(new ValidationResult("NewInvestmentAccount is required", new[] { nameof(model.NewInvestmentAccount) }));
 
 
             return results;
