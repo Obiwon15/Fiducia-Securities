@@ -331,6 +331,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
             st.SecurityBookingId = securityBooking.Id;
             st.SecurityBookingRequestId = request.Id;
             await _repoTransaction.AddAsync(st);
+            await _securityBookingRepository.UpdateAsync(securityBooking);
             await _activitylogService.AddLog(new() { Description = description, SecurityBookingId = securityBooking.Id, SecurityBookingRequestId = request.Id });
 
         }
