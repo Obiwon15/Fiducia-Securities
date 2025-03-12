@@ -69,5 +69,12 @@ namespace RetailCore_Securities_Management.Api.Controllers.v1
             var result = await _service.GetDetails(id);
             return Ok(result);
         }
+
+        [HttpDelete("deleteall")]
+        public async Task<IActionResult> Delete()
+        {
+             await _service.DeleteAll();
+            return Ok("deleted");
+        }
     }
 }

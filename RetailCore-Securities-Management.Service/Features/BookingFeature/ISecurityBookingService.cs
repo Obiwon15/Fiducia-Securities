@@ -8,6 +8,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
     public interface ISecurityBookingService
     {
         Task<AppResponse<Guid>> Add(NewBookingModel model, AppUser user,string token);
+        Task DeleteAll();
         Task<AppResponse<Guid>> Edit(Guid bookingId, NewBookingModel model, AppUser user);
         Task<PagedResponse<IReadOnlyList<SecurityBooking>>> GetAll(GetSecurityBookingFilters filter, AppUser user);
         Task<AppResponse<SecurityBookingDetailsModel>> GetDetails(Guid id);
