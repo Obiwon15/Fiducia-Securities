@@ -76,5 +76,14 @@ namespace RetailCore_Securities_Management.Api.Controllers.v1
              await _service.DeleteAll();
             return Ok("deleted");
         }
+
+       // [Permission($"{InvestmentPermissions.CREATE_INVESTMENT_PRODUCT},{InvestmentPermissions.VIEW_ALL_INVESTMENT_PRODUCT_RECORDS},{InvestmentPermissions.AUTHORIZE_INVESTMENT_PRODUCT_REQUESTS},{InvestmentPermissions.LIQUIDATE_INVESTMENT},{InvestmentPermissions.BOOK_INVESTMENT},{InvestmentPermissions.LIQUIDATE_INVESTMENT},{InvestmentPermissions.AUTHORIZE_INVESTMENT_MANAGEMENT_REQUESTS}")]
+        [HttpPost("trading-history")]
+        [ProducesResponseType(typeof(PagedResponse<SecurityBooking>), 200)]
+        public async Task<IActionResult> TradingHistory([FromBody] SecurityTransactionFilter filter)
+        {
+            var result = await _service.GetTransactions(filter, CurrentUser);
+            return Ok(result);
+        }
     }
 }

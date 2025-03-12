@@ -21,7 +21,8 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
         private readonly IBondCalculationService _calculator;
         private readonly IGenericRepository<Product> _repoProduct;
         private readonly ISecurityBookingRequestService _bookingRequestService;
-        public SecurityBookingService(IGenericRepository<SecurityBooking> repo, IGenericRepository<SecurityBookingRequest> repoRequest, ISecurityActivityLogService activitylogService, IAccountEntry accountingEntry, IBondCalculationService calculator, IGenericRepository<Product> repoProduct, ISecurityBookingRequestService bookingRequestService)
+        private readonly IGenericRepository<SecurityTransaction> _repoSecurityTransaction;
+        public SecurityBookingService(IGenericRepository<SecurityBooking> repo, IGenericRepository<SecurityBookingRequest> repoRequest, ISecurityActivityLogService activitylogService, IAccountEntry accountingEntry, IBondCalculationService calculator, IGenericRepository<Product> repoProduct, ISecurityBookingRequestService bookingRequestService, IGenericRepository<SecurityTransaction> repoSecurityTransaction)
         {
             _repo = repo;
             _repoRequest = repoRequest;
@@ -30,6 +31,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
             _calculator = calculator;
             _repoProduct = repoProduct;
             _bookingRequestService = bookingRequestService;
+            _repoSecurityTransaction = repoSecurityTransaction;
         }
 
         public async Task<AppResponse<Guid>> Add(NewBookingModel model, AppUser user, string token)
