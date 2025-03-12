@@ -21,8 +21,9 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
         private readonly IGenericRepository<Product> _repoProduct;
         private readonly IAccountEntry _accountingEntry;
         private readonly IBondCalculationService _calculator;
+        private readonly IGenericRepository<SecurityTransaction> _repoTransaction;
 
-        public SecurityBookingRequestService(IGenericRepository<SecurityBooking> securityBookingRepository, IGenericRepository<SecurityBookingRequest> securityBookingRequestRepository, ISecurityActivityLogService activitylogService, IGenericRepository<Product> repoProduct, IAccountEntry accountingEntry, IBondCalculationService calculator)
+        public SecurityBookingRequestService(IGenericRepository<SecurityBooking> securityBookingRepository, IGenericRepository<SecurityBookingRequest> securityBookingRequestRepository, ISecurityActivityLogService activitylogService, IGenericRepository<Product> repoProduct, IAccountEntry accountingEntry, IBondCalculationService calculator, IGenericRepository<SecurityTransaction> repoTransaction)
         {
             _securityBookingRepository = securityBookingRepository;
             _repo = securityBookingRequestRepository;
@@ -30,6 +31,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
             _repoProduct = repoProduct;
             _accountingEntry = accountingEntry;
             _calculator = calculator;
+            _repoTransaction = repoTransaction;
         }
 
         public async Task<AppResponse<bool>> Delete(Guid requestId, AppUser user)
@@ -148,12 +150,8 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
             if (product is null)
                 throw new ValidationException("Product selected for this booking not found");
 
-
-
             securityBooking.SecurityCode = product.SecurityCode;
             securityBooking.SecurityName = product.SecurityName;
-
-
 
             var description = $"Security booking created and approved for {securityBooking.BookingType.ToString()} by {user.FullName}";
             securityBooking.Created_By = request.Created_By;
@@ -186,7 +184,9 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
             model.Consideration = calc.BondConsideration;
 
             SecurityTransaction st = new();
+
             st.AccruedInterest = calc.AccruedInterest;
+            st.BookingType = securityBooking.BookingType;
             st.BookingTransactionType = model.BookingTransactionType;
             st.Consideration = calc.BondConsideration;
             st.ValueDate = model.ValueDate;
@@ -198,6 +198,19 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
             st.Yield = calc.YieldRate;
             st.Price = model.Price.Value;
             st.FaceValue = model.FaceValue;
+            st.SecurityCode = product.SecurityCode;
+            st.SecurityName = product.SecurityName;
+
+            st.Currency = product.Currency;
+            if(model.BookingType== BookingType.Customer)
+            {
+                st.OwnerId = securityBooking.CustomerPortfolioId?.ToString();
+                st.SubAccountId = securityBooking.SubAccountId?.ToString();
+            }
+            else
+            {
+                st.OwnerId = securityBooking.CounterPartyId;
+            }
 
             var existingSecurity = await _securityBookingRepository.GetBy(c => c.SecurityCode == securityBooking.SecurityCode);
 
@@ -315,7 +328,9 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
 
             await _repo.UpdateAsync(request);
 
-
+            st.SecurityBookingId = securityBooking.Id;
+            st.SecurityBookingRequestId = request.Id;
+            await _repoTransaction.AddAsync(st);
             await _activitylogService.AddLog(new() { Description = description, SecurityBookingId = securityBooking.Id, SecurityBookingRequestId = request.Id });
 
         }

@@ -26,7 +26,7 @@ namespace RetailCore_Securities_Management.Service.Features.GLMappingFeature.Por
             category.Discount_PremiumAccount = model.Discount_PremiumAccount;
             category.Discount_PremiumAccountName = model.Discount_PremiumAccountName;
             category.PorLAccount = model.PorLAccount;
-            category.PorLAccount = model.PorLAccount;
+            category.PorLAccountName = model.PorLAccountName;
             category.NewInvestmentAccount = model.NewInvestmentAccount;
             category.NewInvestmentAccountName = model.NewInvestmentAccountName;
             category.Mtm_Adjustment_Account = model.Mtm_Adjustment_Account;

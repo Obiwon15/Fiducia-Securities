@@ -298,7 +298,7 @@ namespace RetailCore_Securities_Management.Api.Middlewares
                 id = Guid.Empty.ToString(),
                 phone = "080",
                 email = "ojunix@hotmail.com",
-                is_superuser = false,
+                is_superuser = true,
                 branch = "HQ",
                 tenant_id = Guid.Empty.ToString(),
                 roles = new string[] { "super user authorizer", "currency authorizer" },
