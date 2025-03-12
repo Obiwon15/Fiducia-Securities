@@ -143,7 +143,7 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
             journal.AddDebitEntry(new()
             {
                 debitAccountNumber = glMapping.NewInvestmentAccount,
-                debitAmount = bookingInfo.FaceValue,
+                debitAmount = faceValue,
                 debitNarration = $"Facevalue for additional buy {bookingInfo.SecurityName} security"
             });
 
@@ -155,13 +155,7 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
 
             });
 
-            //journal.AddCreditEntry(new()
-            //{
-            //    creditAccountNumber = glMapping.Discount_PremiumAccount,
-            //    creditAmount = calc.DiscountPremiumAmount,
-            //    creditNarration = $""
-            //});
-
+           
             journal.AddCreditEntry(new()
             {
                 creditAccountNumber = glMapping.CBN_NostroAccount,
@@ -189,7 +183,6 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
                 FaceValue = faceValue,
                 CouponRate = productInfo.CouponRate.Value,
                 Interval = productInfo.CouponFrequency.Value,
-
                 ValueDate = valueDate,
                 MaturityDate = productInfo.MaturityDate,
 
@@ -208,7 +201,7 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
             journal.AddDebitEntry(new()
             {
                 debitAccountNumber = glMapping.NewInvestmentAccount,
-                debitAmount = bookingInfo.FaceValue,
+                debitAmount = faceValue,
                 debitNarration = $"Facevalue for buy {bookingInfo.SecurityName} security"
             });
 

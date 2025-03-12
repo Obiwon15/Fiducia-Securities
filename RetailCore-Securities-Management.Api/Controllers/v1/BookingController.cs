@@ -27,7 +27,7 @@ namespace RetailCore_Securities_Management.Api.Controllers.v1
         [HttpPost("add")]
         public async Task<IActionResult> Add([FromBody] NewBookingModel model)
         {
-            var result = await _service.Add(model, CurrentUser);
+            var result = await _service.Add(model, CurrentUser, GetBearerToken());
             return Ok(result);
         }
 
@@ -67,6 +67,22 @@ namespace RetailCore_Securities_Management.Api.Controllers.v1
         public async Task<IActionResult> GetDetails([FromRoute] Guid id)
         {
             var result = await _service.GetDetails(id);
+            return Ok(result);
+        }
+
+        [HttpDelete("deleteall")]
+        public async Task<IActionResult> Delete()
+        {
+             await _service.DeleteAll();
+            return Ok("deleted");
+        }
+
+       // [Permission($"{InvestmentPermissions.CREATE_INVESTMENT_PRODUCT},{InvestmentPermissions.VIEW_ALL_INVESTMENT_PRODUCT_RECORDS},{InvestmentPermissions.AUTHORIZE_INVESTMENT_PRODUCT_REQUESTS},{InvestmentPermissions.LIQUIDATE_INVESTMENT},{InvestmentPermissions.BOOK_INVESTMENT},{InvestmentPermissions.LIQUIDATE_INVESTMENT},{InvestmentPermissions.AUTHORIZE_INVESTMENT_MANAGEMENT_REQUESTS}")]
+        [HttpPost("trading-history")]
+        [ProducesResponseType(typeof(PagedResponse<SecurityBooking>), 200)]
+        public async Task<IActionResult> TradingHistory([FromBody] SecurityTransactionFilter filter)
+        {
+            var result = await _service.GetTransactions(filter, CurrentUser);
             return Ok(result);
         }
     }
