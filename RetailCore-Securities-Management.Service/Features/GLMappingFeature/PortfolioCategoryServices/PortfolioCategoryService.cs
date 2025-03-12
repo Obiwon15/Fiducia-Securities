@@ -209,8 +209,9 @@ namespace RetailCore_Securities_Management.Service.Features.GLMappingFeature.Por
         public async Task<AppResponse<bool>> VerifyName(VerifyPortfolioCategoryModel model)
         {
             var records = await _repo.GetAllQueryable(c => c.Category == model.Category && c.Sub_Category == model.Sub_Category);
+           
             if (model.Id is not null)
-                records = records.Where(c => c.Id == model.Id);
+                records = records.Where(c => c.Id != model.Id);
 
             var record = records.FirstOrDefault();
 
