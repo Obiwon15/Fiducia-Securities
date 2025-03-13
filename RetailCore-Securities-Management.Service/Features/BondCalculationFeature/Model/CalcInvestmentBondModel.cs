@@ -1,6 +1,8 @@
 ﻿using RetailCore_Securities_Management.Domain.Common;
+using RetailCore_Securities_Management.Domain.Entities;
 using System;
 using System.Collections.Generic;
+using System.Diagnostics.Metrics;
 using System.Linq;
 using System.Text;
 using System.Threading.Tasks;
@@ -18,11 +20,29 @@ namespace RetailCore_Securities_Management.Service.Features.BondCalculationFeatu
         //public Frequency? Frequency { get; set; }
         public decimal? CleanPrice { get; set; }
         public SecurityPurchaseIntervals? Interval { get; set; }
+        public CountBasis? DayCountBasis { get; set; }
         public decimal? CurrrentDiscountPremiumAmount { get; set; }
         public decimal? CurrentFaceValuePostition { get; set; }
         public decimal? CurrentMtmAdjustmentAmount { get; set; }
         public decimal? NewConsideration { get; set; }
         public decimal? PrevConsideration { get; set; }
+
+        public static int MapDayCountBasis(CountBasis DayCountBasis)
+        {
+            switch (DayCountBasis)
+            {
+                case CountBasis.Actual_Actual:
+                    return 1;
+                case CountBasis.Actual_360:
+                    return 2;
+                case CountBasis.Actual_365:
+                    return 3;
+                case CountBasis.A360_360:
+                    return 4;
+                default:
+                    return 1;
+            }
+        }
     }
 
     public class CalcInvestmentBondResponse

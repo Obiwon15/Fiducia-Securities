@@ -32,6 +32,8 @@ namespace RetailCore_Securities_Management.Service.Features.BondCalculationFeatu
             decimal mtmAdjtAmtLongSaleShortBuy = 0;
             decimal mtmAdjtAmtPortfolioBalancingEod = 0;
 
+            var mapBasis = CalcInvestmentBondModel.MapDayCountBasis(model.DayCountBasis.Value);
+
             if (model.ValueDate != null && model.MaturityDate != null && model.Interval != null)
             {
                 lastCouponDate = CouponDates.COUPPCDCalc(model.ValueDate.Value, model.MaturityDate.Value, 
@@ -43,32 +45,32 @@ namespace RetailCore_Securities_Management.Service.Features.BondCalculationFeatu
             {
                 yieldRate = BondsCalculator.YieldRate(model.CleanPrice.Value, model.CouponRate.Value,
                     model.ValueDate.Value, model.MaturityDate.Value,
-                    (int)model.Interval.Value);
+                    (int)model.Interval.Value, mapBasis);
             }
             if (model.ValueDate != null && model.MaturityDate != null && model.CouponRate != null && model.Interval != null)
             {
                 var perCouponRate  = model.CouponRate.Value / 100;
                 accruedInterest = BondsCalculator.AccruedInterestCalc(model.ValueDate.Value, model.MaturityDate.Value,
-                    perCouponRate, (int)model.Interval.Value, 1);
+                    perCouponRate, (int)model.Interval.Value, mapBasis);
             }
             if (model.ValueDate != null && model.MaturityDate != null && model.CleanPrice != null && model.CouponRate != null && model.Interval != null)
             {
                 var perCouponRate = model.CouponRate.Value / 100;
                 dirtyPrice = BondsCalculator.CalcDirtyPrice(model.CleanPrice.Value, perCouponRate, 
                     model.ValueDate.Value, model.MaturityDate.Value, 
-                    (int)model.Interval.Value);
+                    (int)model.Interval.Value, mapBasis);
             }
             if (model.ValueDate != null && model.MaturityDate != null && model.CouponRate != null && model.Interval != null)
             {
                 bondConsideration = BondsCalculator.CalcBondsTotalConsideration(model.FaceValue, model.CleanPrice.Value, 
                     model.CouponRate.Value, model.ValueDate.Value, 
-                    model.MaturityDate.Value, (int)model.Interval.Value);
+                    model.MaturityDate.Value, (int)model.Interval.Value, mapBasis);
             }
             if (model.CouponRate != null && model.FaceValue != 0 && model.ValueDate != null && model.MaturityDate != null)
             {
                 couponReceivable = BondsCalculator.CouponReceivableCalc(model.FaceValue, model.ValueDate.Value, 
                     model.MaturityDate.Value, model.CouponRate.Value, 
-                    (int)model.Interval.Value);
+                    (int)model.Interval.Value, mapBasis);
             }
             if (model.CleanPrice != null && model.FaceValue != null)
             {
