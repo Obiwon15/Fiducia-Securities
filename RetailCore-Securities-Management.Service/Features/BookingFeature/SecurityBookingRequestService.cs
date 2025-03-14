@@ -152,17 +152,35 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
 
             securityBooking.SecurityCode = product.SecurityCode;
             securityBooking.SecurityName = product.SecurityName;
+            securityBooking.Issuer = product.Issuer;
 
-            var description = $"Security booking created and approved for {securityBooking.BookingType.ToString()} by {user.FullName}";
-            securityBooking.Created_By = request.Created_By;
-            securityBooking.Created_By_Id = request.Created_By_Id;
-            securityBooking.Created_By_Branch = request.Created_By_Branch;
-            securityBooking.Created_By_BranchName = request.Created_By_BranchName;
-            securityBooking.SecurityBookingRequestId = request.Id;
-            securityBooking.ApprovedOn = DateTime.UtcNow;
-            securityBooking.Approved_By = user.FullName;
-            securityBooking.Approved_By_Id = user.UserId;
-            securityBooking.Approved_By_Branch_Id = user.BranchCode;
+            var description = "";
+            bool existed = false;
+
+            var existingSecurity = await _securityBookingRepository.GetBy(c => c.SecurityCode == product.SecurityCode);
+            if (existingSecurity is null)
+            {
+                description = $"Security booking created and approved for {securityBooking.BookingType.ToString()} by {user.FullName}";
+                securityBooking.Created_By = request.Created_By;
+                securityBooking.Created_By_Id = request.Created_By_Id;
+                securityBooking.Created_By_Branch = request.Created_By_Branch;
+                securityBooking.Created_By_BranchName = request.Created_By_BranchName;
+                securityBooking.SecurityBookingRequestId = request.Id;
+                securityBooking.ApprovedOn = DateTime.UtcNow;
+                securityBooking.Approved_By = user.FullName;
+                securityBooking.Approved_By_Id = user.UserId;
+                securityBooking.Approved_By_Branch_Id = user.BranchCode;
+                
+            }
+            else
+            {
+                existed = true;
+                securityBooking = existingSecurity;
+            }
+           
+
+
+          
             // securityBooking.FirstSettlementDate= DateTime.Now.Date
 
 
@@ -186,7 +204,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
             SecurityTransaction st = new();
 
             st.AccruedInterest = calc.AccruedInterest;
-            st.BookingType = securityBooking.BookingType;
+            st.BookingType = model.BookingType.Value;
             st.BookingTransactionType = model.BookingTransactionType;
             st.Consideration = calc.BondConsideration;
             st.ValueDate = model.ValueDate;
@@ -202,7 +220,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
             st.SecurityName = product.SecurityName;
 
             st.Currency = product.Currency;
-            if(model.BookingType== BookingType.Customer)
+            if (model.BookingType == BookingType.Customer)
             {
                 st.OwnerId = securityBooking.CustomerPortfolioId?.ToString();
                 st.SubAccountId = securityBooking.SubAccountId?.ToString();
@@ -212,11 +230,8 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                 st.OwnerId = securityBooking.CounterPartyId;
             }
 
-            var existingSecurity = await _securityBookingRepository.GetBy(c => c.SecurityCode == securityBooking.SecurityCode);
 
-
-
-            if (existingSecurity is null)
+            if (!existed )
             {
                 if (model.DirtyPrice is null)
                     throw new ValidationException("Dirty price is null");
@@ -225,12 +240,22 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                 if (model.Price is null)
                     throw new ValidationException("Price is null");
 
-                securityBooking.FaceValue = model.FaceValue;
-                securityBooking.Position = model.FaceValue;
+                if (model.BookingType == BookingType.CouterParty)
+                {
+                    securityBooking.FaceValue = model.FaceValue;
+                    securityBooking.Position = model.FaceValue;
+                    securityBooking.Consideration = model.Consideration;
+                }
+                else
+                {
+                    securityBooking.FaceValue -= model.FaceValue;
+                    securityBooking.Position -= model.FaceValue;
+                    securityBooking.Consideration -= model.Consideration;
+                }
                 securityBooking.Price = model.Price.Value;
                 securityBooking.DirtyPrice = model.DirtyPrice.Value;
                 securityBooking.AccruedInterest = model.AccruedInterest.Value;
-                securityBooking.Consideration = model.Consideration;
+
                 await _securityBookingRepository.AddAsync(securityBooking);
                 request.SecurityBookingId = securityBooking.Id;
             }
@@ -238,7 +263,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
             {
                 description = $"purchase of additional security created and approved for {securityBooking.BookingType.ToString()} by {user.FullName}";
                 securityBooking.Id = existingSecurity.Id;
-                //  await _securityBookingRepository.UpdateAsync(securityBooking);
+                await _securityBookingRepository.UpdateAsync(securityBooking);
             }
 
 
@@ -253,6 +278,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                         try
                         {
                             await _accountingEntry.LongBuy(securityBooking.Id, request.Id, user, token);
+                            
                         }
                         catch (Exception)
                         {
@@ -316,7 +342,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
 
                         else
                         {
-                            await _accountingEntry.LongSell(securityBooking.Id, request.Id, user, st.FaceValue, st.Consideration, st.Price, 0, token);
+                            await _accountingEntry.LongplusSell(securityBooking.Id, request.Id, user, st.FaceValue, st.Consideration, st.Price, 0, token);
                             securityBooking.LongSellBalancing(st);
                         }
                     }
@@ -331,6 +357,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
             st.SecurityBookingId = securityBooking.Id;
             st.SecurityBookingRequestId = request.Id;
             await _repoTransaction.AddAsync(st);
+            await _securityBookingRepository.UpdateAsync(securityBooking);
             await _activitylogService.AddLog(new() { Description = description, SecurityBookingId = securityBooking.Id, SecurityBookingRequestId = request.Id });
 
         }

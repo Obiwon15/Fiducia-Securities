@@ -18,6 +18,7 @@ namespace RetailCore_Securities_Management.Service.Features.ProductFeature.Model
         public string Issuer { get; set; }
         public string ProductName { get; set; }
         public string InstrumentName { get; set; }
+        public InterestBearingInstrumentType? InterestBearingInstrumentType { get; set; }
         public string ISIN { get; set; }
 
         public string BloombergRefNo { get; set; }
@@ -36,7 +37,7 @@ namespace RetailCore_Securities_Management.Service.Features.ProductFeature.Model
         public decimal? WithouholdingTax { get; set; }
         #endregion
         public ProductType ProductType { get; set; }
-        public CountBasis CountBasis { get; set; }
+        public CountBasis? CountBasis { get; set; }
 
         public bool IsDraft { get; set; }
 
@@ -59,6 +60,17 @@ namespace RetailCore_Securities_Management.Service.Features.ProductFeature.Model
                 {
                     result.Add(new ValidationResult("First settlement date is required", new[] { nameof(FirstSettlementDate) }));
                 }
+
+                if(InterestBearingInstrumentType is null)
+                {
+                    result.Add(new ValidationResult("Instrument bearing type is required", new[] { nameof(InterestBearingInstrumentType) }));
+                }
+
+                if(CountBasis is null)
+                {
+                    result.Add(new ValidationResult("Day count basis is required", new[] { nameof(CountBasis ) }));
+                }
+
 
                 if (ProductType == ProductType.InterestBearing)
                 {

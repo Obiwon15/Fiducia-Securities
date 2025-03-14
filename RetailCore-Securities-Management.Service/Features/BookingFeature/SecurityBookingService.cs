@@ -147,36 +147,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
             if (user.Is_Super.ToLower() == "true")
             {
                 await _bookingRequestService.ApproveRequest(request.Id, user,token);
-                //BookingMapper.RequestApprovalMapping(user, request);
-
-                //description = $"Booking created and approved for {booking.BookingType.ToString()} by {user.FullName}";
-
-                //booking.SecurityBookingRequestId = request.Id;
-
-                //booking.Created_By = request.Created_By;
-                //booking.Created_By_Id = request.Created_By_Id;
-                //booking.Created_By_Branch = request.Created_By_Branch;
-                //booking.Created_By_BranchName = request.Created_By_BranchName;
-
-                //booking.ApprovedOn = DateTime.UtcNow;
-                //booking.Approved_By = user.FullName;
-                //booking.Approved_By_Id = user.UserId;
-                //booking.Approved_By_Branch_Id = user.BranchCode;
-
-                //booking.SecurityCode = product.SecurityCode;
-                //booking.SecurityName = product.SecurityName;
-
-                //switch (request.BookingTransactionType)
-                //{
-                //    case BookingTransactionType.Buy:
-                //        await LongBuy(model, request, description, booking, user);
-                //        break;
-                //    case BookingTransactionType.Sell:
-                //        await LongSale(model, request, description, booking, user);
-                //        break;
-                //}
-
-
+                
             }
             else
             {

@@ -4,6 +4,7 @@ using RetailCore_Securities_Management.Domain.Entities.GLMapping;
 using RetailCore_Securities_Management.Domain.Models;
 using RetailCore_Securities_Management.Infrastructure;
 using RetailCore_Securities_Management.Service.Features.BondCalculationFeature;
+using RetailCore_Securities_Management.Service.Features.CustomerPortfolioFeature;
 using RetailCore_Securities_Management.Service.Features.JournalPostingFeatures;
 using RetailCore_Securities_Management.Service.Features.JournalPostingFeatures.Models;
 using System.ComponentModel.DataAnnotations;
@@ -18,17 +19,19 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
         private readonly IGenericRepository<Product> _repoProduct;
         private readonly IJournalPostService _journalPostService;
         private readonly IBondCalculationService _calculator;
-        public AccountEntry(IGenericRepository<PortfolioCategory> repoPortfolioCategory, IGenericRepository<SecurityBooking> repoBooking, IGenericRepository<Product> repoProduct, IJournalPostService journalPostService, IBondCalculationService calculator)
+        private readonly ICustomerPortfolioService _customerPortfolioService;
+        public AccountEntry(IGenericRepository<PortfolioCategory> repoPortfolioCategory, IGenericRepository<SecurityBooking> repoBooking, IGenericRepository<Product> repoProduct, IJournalPostService journalPostService, IBondCalculationService calculator, ICustomerPortfolioService customerPortfolioService)
         {
             _repoPortfolioCategory = repoPortfolioCategory;
             _repoBooking = repoBooking;
             _repoProduct = repoProduct;
             _journalPostService = journalPostService;
             _calculator = calculator;
+            _customerPortfolioService = customerPortfolioService;
         }
 
 
-        private async Task<(PortfolioCategory glMapping, SecurityBooking booking, Product product)> Initialize(Guid bookingId)
+        private async Task<(PortfolioCategory glMapping, SecurityBooking booking, Product product, CustomerPortfolio portfolio)> Initialize(Guid bookingId)
         {
             var booking = await _repoBooking.GetByIdAsync(bookingId);
             if (booking is null)
@@ -47,8 +50,16 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
             {
                 throw new ValidationException($"Portfolio mapping not found for {booking.Portfolio_Type_Category} and {booking.Portfolio_Type_Sub_Category}");
             }
+            CustomerPortfolio portfolio = null;
+            if (booking.BookingType == BookingType.Customer)
+            {
 
-            return (portfolioAccountDetails, booking, product);
+                var customerPortfolio = await _customerPortfolioService.GetDetails(booking.CustomerPortfolioId.Value);
+                portfolio = customerPortfolio.Data;
+               
+            }
+
+            return (portfolioAccountDetails, booking, product,portfolio);
 
         }
 
@@ -101,12 +112,24 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
                 creditNarration = $"Premium/Discount"
             });
 
-            journal.AddCreditEntry(new()
+            if (bookingInfo.BookingType == BookingType.CouterParty)
             {
-                creditAccountNumber = glMapping.CBN_NostroAccount,
-                creditAmount = calc.BondConsideration,
-                creditNarration = $"Booking Consideration"
-            });
+                journal.AddCreditEntry(new()
+                {
+                    creditAccountNumber = glMapping.CBN_NostroAccount,
+                    creditAmount = calc.BondConsideration,
+                    creditNarration = $"Booking Consideration"
+                });
+            }
+            else
+            {
+                journal.AddCreditEntry(new()
+                {
+                    creditAccountNumber = accountingInfo.portfolio.AccountNumber,
+                    creditAmount = calc.BondConsideration,
+                    creditNarration = $"Booking Consideration"
+                });
+            }
 
             journal.ValidateJournal(user);
 
@@ -316,12 +339,26 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
                 creditNarration = $"MTM Adjustment for short buy {bookingInfo.SecurityName} security"
             });
 
-            journal.AddCreditEntry(new()
+            if (bookingInfo.BookingType == BookingType.CouterParty)
             {
-                creditAccountNumber = glMapping.CBN_NostroAccount,
-                creditAmount = calc.BondConsideration,
-                creditNarration = $"Consideration for short buy {bookingInfo.SecurityName} security"
-            });
+                journal.AddCreditEntry(new()
+                {
+                    creditAccountNumber = glMapping.CBN_NostroAccount,
+                    creditAmount = calc.BondConsideration,
+                    creditNarration = $"Consideration for short buy {bookingInfo.SecurityName} security"
+                });
+            }
+            else
+            {
+                journal.AddCreditEntry(new()
+                {
+                    creditAccountNumber = accountingInfo.portfolio.AccountNumber,
+                    creditAmount = calc.BondConsideration,
+                    creditNarration = $"Consideration for short buy {bookingInfo.SecurityName} security"
+                });
+            }
+
+
 
             var total = journal.creditEntries.Sum(c => c.creditAmount) + journal.debitEntries.Sum(c => c.debitAmount);
 
