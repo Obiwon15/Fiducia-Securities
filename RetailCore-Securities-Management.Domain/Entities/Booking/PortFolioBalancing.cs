@@ -1,19 +1,11 @@
-﻿using System;
-using System.Collections.Generic;
-using System.Linq;
-using System.Runtime.CompilerServices;
-using System.Text;
-using System.Threading.Tasks;
-
-namespace RetailCore_Securities_Management.Domain.Entities.Booking
+﻿namespace RetailCore_Securities_Management.Domain.Entities.Booking
 {
     public static class PortFolioBalancing
     {
 
-        public static SecurityBooking LongBuyBalancing(this SecurityBooking booking, SecurityTransaction transaction )
+        public static SecurityBooking LongBuyBalancing(this SecurityBooking booking, SecurityTransaction transaction)
         {
-            booking.Consideration += transaction.Consideration;
-            booking.FaceValue += transaction.FaceValue;
+            UpdatePositionforBuy(booking, transaction);
             booking.Price = (transaction.DirtyPrice - transaction.AccruedInterest);
             booking.DirtyPrice = transaction.DirtyPrice;
             return booking;
@@ -21,56 +13,52 @@ namespace RetailCore_Securities_Management.Domain.Entities.Booking
 
         public static SecurityBooking TopUpBalancing(this SecurityBooking booking, SecurityTransaction transaction)
         {
+            UpdatePositionforBuy(booking, transaction);
 
-            booking.Consideration += transaction.Consideration;
-            booking.FaceValue += transaction.FaceValue;
             booking.Price = (transaction.DirtyPrice - transaction.AccruedInterest);
             booking.DirtyPrice = transaction.DirtyPrice;
             return booking;
         }
 
+
         public static SecurityBooking OverBuyingTopUpBalancing(this SecurityBooking booking, SecurityTransaction transaction)
         {
-            booking.Consideration += transaction.Consideration;
-            booking.FaceValue += transaction.FaceValue;
+            UpdatePositionforBuy(booking, transaction);
             booking.Price = (transaction.DirtyPrice - transaction.AccruedInterest);
             booking.DirtyPrice = transaction.DirtyPrice;
-         
+
             return booking;
         }
 
         public static SecurityBooking ShortBuyBalancing(this SecurityBooking booking, SecurityTransaction transaction)
         {
 
-            booking.Consideration += transaction.Consideration;
-            booking.FaceValue += transaction.FaceValue;
+            UpdatePositionforBuy(booking, transaction);
             booking.Price = (transaction.DirtyPrice - transaction.AccruedInterest);
-        
+
             return booking;
-         
+
         }
 
         public static SecurityBooking LongSellBalancing(this SecurityBooking booking, SecurityTransaction transaction)
         {
-            booking.Consideration -= transaction.Consideration;
-            booking.FaceValue -= transaction.FaceValue;
+            UpdatePositionforSell(booking, transaction);
 
             booking.Price = (transaction.DirtyPrice - transaction.AccruedInterest);
-             
-           
+
+
             return booking;
         }
 
         public static SecurityBooking ShortSellBalancing(this SecurityBooking booking, SecurityTransaction transaction)
         {
 
-            booking.Consideration -= transaction.Consideration;
-            booking.FaceValue -= transaction.FaceValue;
+            UpdatePositionforSell(booking, transaction);
             booking.AccruedInterest = transaction.AccruedInterest;
             booking.Price = (transaction.DirtyPrice - transaction.AccruedInterest);
 
-           
-            booking.DirtyPrice = (booking.Consideration / booking.FaceValue)*100;
+
+            booking.DirtyPrice = (booking.Consideration / booking.FaceValue) * 100;
 
             return booking;
         }
@@ -78,14 +66,47 @@ namespace RetailCore_Securities_Management.Domain.Entities.Booking
         public static SecurityBooking OverSellBalancing(this SecurityBooking booking, SecurityTransaction transaction)
         {
 
-            booking.Consideration -= transaction.Consideration;
-            booking.FaceValue -= transaction.FaceValue;
+            UpdatePositionforSell(booking, transaction);
             booking.AccruedInterest = transaction.AccruedInterest;
             booking.Price = (transaction.DirtyPrice - transaction.AccruedInterest);
-             
+
             booking.DirtyPrice = transaction.DirtyPrice;
 
             return booking;
         }
+
+
+        private static void UpdatePositionforBuy(SecurityBooking booking, SecurityTransaction transaction)
+        {
+            if (booking.BookingType == BookingType.CouterParty)
+            {
+                booking.Consideration += transaction.Consideration;
+                booking.FaceValue += transaction.FaceValue;
+                booking.Position += transaction.FaceValue;
+            }
+            else
+            {
+                booking.Consideration -= transaction.Consideration;
+                booking.FaceValue -= transaction.FaceValue;
+                booking.Position -= transaction.FaceValue;
+            }
+        }
+
+        private static void UpdatePositionforSell(SecurityBooking booking, SecurityTransaction transaction)
+        {
+            if (booking.BookingType == BookingType.CouterParty)
+            {
+                booking.Consideration -= transaction.Consideration;
+                booking.FaceValue -= transaction.FaceValue;
+                booking.Position -= transaction.FaceValue;
+            }
+            else
+            {
+                booking.Consideration += transaction.Consideration;
+                booking.FaceValue += transaction.FaceValue;
+                booking.Position += transaction.FaceValue;
+            }
+        }
+
     }
 }
