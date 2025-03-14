@@ -15,7 +15,7 @@ namespace RetailCore_Securities_Management.Service.Features.ProductFeature
             product.Issuer = model.Issuer;
             product.Description = model.Description;
             product.InstrumentName = model.InstrumentName;
-            product.InterestBearingInstrumentType = model.InterestBearingInstrumentType;
+            product.InterestBearingInstrumentType = model.InterestBearingInstrumentType.Value;
             product.ISIN = model.ISIN;
             product.BloombergRefNo = model.BloombergRefNo;
             product.Currency = model.Currency;
@@ -26,7 +26,7 @@ namespace RetailCore_Securities_Management.Service.Features.ProductFeature
            
             product.ProductType = model.ProductType;
            
-            product.CountBasis = model.CountBasis;
+            product.CountBasis = model.CountBasis.Value;
 
             if (model.ProductType == ProductType.InterestBearing)
             {
