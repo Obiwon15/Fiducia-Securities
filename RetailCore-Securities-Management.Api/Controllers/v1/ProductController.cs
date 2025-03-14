@@ -11,7 +11,7 @@ using RetailCore_Securities_Management.Service.Features.ProductRequestFeature.Mo
 
 namespace RetailCore_Securities_Management.Api.Controllers.v1
 {
-   // [Authorize]
+    [Authorize]
     [ApiVersion("1.0")]
     public class ProductController : BaseApiController
     {
