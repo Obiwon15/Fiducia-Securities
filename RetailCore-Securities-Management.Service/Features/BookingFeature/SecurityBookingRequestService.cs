@@ -154,16 +154,33 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
             securityBooking.SecurityName = product.SecurityName;
             securityBooking.Issuer = product.Issuer;
 
-            var description = $"Security booking created and approved for {securityBooking.BookingType.ToString()} by {user.FullName}";
-            securityBooking.Created_By = request.Created_By;
-            securityBooking.Created_By_Id = request.Created_By_Id;
-            securityBooking.Created_By_Branch = request.Created_By_Branch;
-            securityBooking.Created_By_BranchName = request.Created_By_BranchName;
-            securityBooking.SecurityBookingRequestId = request.Id;
-            securityBooking.ApprovedOn = DateTime.UtcNow;
-            securityBooking.Approved_By = user.FullName;
-            securityBooking.Approved_By_Id = user.UserId;
-            securityBooking.Approved_By_Branch_Id = user.BranchCode;
+            var description = "";
+            bool existed = false;
+
+            var existingSecurity = await _securityBookingRepository.GetBy(c => c.SecurityCode == product.SecurityCode);
+            if (existingSecurity is null)
+            {
+                description = $"Security booking created and approved for {securityBooking.BookingType.ToString()} by {user.FullName}";
+                securityBooking.Created_By = request.Created_By;
+                securityBooking.Created_By_Id = request.Created_By_Id;
+                securityBooking.Created_By_Branch = request.Created_By_Branch;
+                securityBooking.Created_By_BranchName = request.Created_By_BranchName;
+                securityBooking.SecurityBookingRequestId = request.Id;
+                securityBooking.ApprovedOn = DateTime.UtcNow;
+                securityBooking.Approved_By = user.FullName;
+                securityBooking.Approved_By_Id = user.UserId;
+                securityBooking.Approved_By_Branch_Id = user.BranchCode;
+                
+            }
+            else
+            {
+                existed = true;
+                securityBooking = existingSecurity;
+            }
+           
+
+
+          
             // securityBooking.FirstSettlementDate= DateTime.Now.Date
 
 
@@ -213,11 +230,8 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                 st.OwnerId = securityBooking.CounterPartyId;
             }
 
-            var existingSecurity = await _securityBookingRepository.GetBy(c => c.SecurityCode == securityBooking.SecurityCode);
 
-
-
-            if (existingSecurity is null)
+            if (!existed )
             {
                 if (model.DirtyPrice is null)
                     throw new ValidationException("Dirty price is null");
@@ -249,7 +263,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
             {
                 description = $"purchase of additional security created and approved for {securityBooking.BookingType.ToString()} by {user.FullName}";
                 securityBooking.Id = existingSecurity.Id;
-                //  await _securityBookingRepository.UpdateAsync(securityBooking);
+                await _securityBookingRepository.UpdateAsync(securityBooking);
             }
 
 

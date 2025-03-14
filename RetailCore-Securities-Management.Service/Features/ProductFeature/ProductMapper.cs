@@ -15,6 +15,7 @@ namespace RetailCore_Securities_Management.Service.Features.ProductFeature
             product.Issuer = model.Issuer;
             product.Description = model.Description;
             product.InstrumentName = model.InstrumentName;
+            product.InterestBearingInstrumentType = model.InterestBearingInstrumentType;
             product.ISIN = model.ISIN;
             product.BloombergRefNo = model.BloombergRefNo;
             product.Currency = model.Currency;
