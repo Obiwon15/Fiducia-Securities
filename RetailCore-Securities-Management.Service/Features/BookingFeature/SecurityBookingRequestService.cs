@@ -152,6 +152,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
 
             securityBooking.SecurityCode = product.SecurityCode;
             securityBooking.SecurityName = product.SecurityName;
+            securityBooking.Issuer = product.Issuer;
 
             var description = $"Security booking created and approved for {securityBooking.BookingType.ToString()} by {user.FullName}";
             securityBooking.Created_By = request.Created_By;
@@ -327,7 +328,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
 
                         else
                         {
-                            await _accountingEntry.LongSell(securityBooking.Id, request.Id, user, st.FaceValue, st.Consideration, st.Price, 0, token);
+                            await _accountingEntry.LongplusSell(securityBooking.Id, request.Id, user, st.FaceValue, st.Consideration, st.Price, 0, token);
                             securityBooking.LongSellBalancing(st);
                         }
                     }

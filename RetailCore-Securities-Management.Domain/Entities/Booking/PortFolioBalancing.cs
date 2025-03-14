@@ -80,15 +80,15 @@
         {
             if (booking.BookingType == BookingType.CouterParty)
             {
-                booking.Consideration += transaction.Consideration;
-                booking.FaceValue += transaction.FaceValue;
-                booking.Position += transaction.FaceValue;
+                booking.Consideration =(booking.Consideration + transaction.Consideration);
+                booking.FaceValue = (booking.FaceValue + transaction.FaceValue);
+                booking.Position = (booking.Position + transaction.FaceValue);
             }
             else
             {
-                booking.Consideration -= transaction.Consideration;
-                booking.FaceValue -= transaction.FaceValue;
-                booking.Position -= transaction.FaceValue;
+                booking.Consideration = (booking.Consideration -transaction.Consideration);
+                booking.FaceValue = (booking.FaceValue - transaction.FaceValue);
+                booking.Position = (booking.Position - transaction.FaceValue);
             }
         }
 
@@ -96,15 +96,15 @@
         {
             if (booking.BookingType == BookingType.CouterParty)
             {
-                booking.Consideration -= transaction.Consideration;
-                booking.FaceValue -= transaction.FaceValue;
-                booking.Position -= transaction.FaceValue;
+                booking.Consideration = (booking.Consideration - transaction.Consideration);
+                booking.FaceValue = (booking.FaceValue - transaction.FaceValue);
+                booking.Position = (booking.Position - transaction.FaceValue);
             }
             else
             {
-                booking.Consideration += transaction.Consideration;
-                booking.FaceValue += transaction.FaceValue;
-                booking.Position += transaction.FaceValue;
+                booking.Consideration += (booking.Consideration+ transaction.Consideration);
+                booking.FaceValue = (booking.Consideration + transaction.FaceValue);
+                booking.Position = (booking.Consideration+ transaction.FaceValue);
             }
         }
 

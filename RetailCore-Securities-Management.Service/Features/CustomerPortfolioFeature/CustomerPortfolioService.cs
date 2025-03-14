@@ -146,26 +146,27 @@ namespace RetailCore_Securities_Management.Service.Features.CustomerPortfolioFea
 
             if (user.Is_Super.ToLower() == "true")
             {
-                CustomerPortfolioMappers.RequestApprovalMapping(user, request);
-                description = $"Portfolio created and approved for {customerportfolio.FirstName} {customerportfolio.LastName} by {user.FullName}";
+                //TODO: 
+                //CustomerPortfolioMappers.RequestApprovalMapping(user, request);
+                //description = $"Portfolio created and approved for {customerportfolio.FirstName} {customerportfolio.LastName} by {user.FullName}";
 
-                customerportfolio.RequestId = request.Id;
-                customerportfolio.ApprovedOn = DateTime.UtcNow;
-                customerportfolio.Approved_By = user.FullName;
-                customerportfolio.Approved_By_Id = user.UserId;
-                customerportfolio.Approved_By_Branch_Id = user.BranchCode;
-                customerportfolio.Created_By_BranchName = user.BranchName;
-                customerportfolio.Created_At = DateTime.UtcNow;
-                customerportfolio.Created_By = user.FullName;
-                customerportfolio.Created_By_Id = user.UserId;
-                customerportfolio.PortfolioCode = await GeneratePortfolioCode(customerportfolio.FirstName, customerportfolio.LastName);
+                //customerportfolio.RequestId = request.Id;
+                //customerportfolio.ApprovedOn = DateTime.UtcNow;
+                //customerportfolio.Approved_By = user.FullName;
+                //customerportfolio.Approved_By_Id = user.UserId;
+                //customerportfolio.Approved_By_Branch_Id = user.BranchCode;
+                //customerportfolio.Created_By_BranchName = user.BranchName;
+                //customerportfolio.Created_At = DateTime.UtcNow;
+                //customerportfolio.Created_By = user.FullName;
+                //customerportfolio.Created_By_Id = user.UserId;
+                //customerportfolio.PortfolioCode = await GeneratePortfolioCode(customerportfolio.FirstName, customerportfolio.LastName);
 
-                await _customerRepo.AddAsync(customerportfolio);
+                //await _customerRepo.AddAsync(customerportfolio);
 
-                request.CustomerPortfolioId = customerportfolio.Id;
-                request.RequestStatus = RequestStatus.Approved;
-                _repoRequest.ClearChanges();
-                await _repoRequest.UpdateAsync(request);
+                //request.CustomerPortfolioId = customerportfolio.Id;
+                //request.RequestStatus = RequestStatus.Approved;
+                //_repoRequest.ClearChanges();
+                //await _repoRequest.UpdateAsync(request);
             }
             else
             {
