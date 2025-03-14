@@ -106,6 +106,9 @@ namespace RetailCore_Securities_Management.Infrastructure.Migrations
                     b.Property<decimal>("FaceValue")
                         .HasColumnType("numeric");
 
+                    b.Property<string>("Issuer")
+                        .HasColumnType("text");
+
                     b.Property<string>("Narration")
                         .HasColumnType("text");
 

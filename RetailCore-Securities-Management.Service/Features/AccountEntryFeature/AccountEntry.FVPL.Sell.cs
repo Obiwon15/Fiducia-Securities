@@ -7,7 +7,7 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
     {
         //when the sale quantity is less than the facevalue
         //line 8
-        public async Task LongSell(Guid bookingId, Guid requestId, AppUser user, decimal faceValue, decimal consideration, decimal price, decimal mtmAdjustment, string token)
+        public async Task LongplusSell(Guid bookingId, Guid requestId, AppUser user, decimal faceValue, decimal consideration, decimal price, decimal mtmAdjustment, string token)
         {
             var accountingInfo = await Initialize(bookingId);
             var glMapping = accountingInfo.glMapping;
@@ -131,7 +131,7 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
 
             journal.AddCreditEntry(new()
             {
-                creditAccountNumber = glMapping.FaceValueAccount,
+                creditAccountNumber = glMapping.NewInvestmentAccount,
                 creditAmount = faceValue,
                 creditNarration = $"Facevalue, Sale of {bookingInfo.SecurityName}"
             });
@@ -215,7 +215,7 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
 
             journal.AddCreditEntry(new()
             {
-                creditAccountNumber = glMapping.FaceValueAccount,
+                creditAccountNumber = glMapping.NewInvestmentAccount,
                 creditAmount = faceValue,
                 creditNarration = $"Facevalue, Sale of {bookingInfo.SecurityName}"
             });

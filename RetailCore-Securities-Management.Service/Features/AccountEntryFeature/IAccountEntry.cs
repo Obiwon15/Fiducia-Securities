@@ -5,7 +5,7 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
     public interface IAccountEntry
     {
         Task LongBuy(Guid bookingId, Guid requestId, AppUser user, string token);
-        Task LongSell(Guid bookingId, Guid requestId, AppUser user, decimal faceValue, decimal consideration, decimal price, decimal mtmAdjustment, string token);
+        Task LongplusSell(Guid bookingId, Guid requestId, AppUser user, decimal faceValue, decimal consideration, decimal price, decimal mtmAdjustment, string token);
         Task OverBuyingTopUp(Guid bookingId, Guid requestId, AppUser user, DateOnly valueDate, decimal faceValue, decimal price, decimal mtmAdjustment, string token);
         Task OverSell(Guid bookingId, Guid requestId, decimal faceValue, decimal consideration, decimal price, decimal mtmAdjustment, AppUser user, string token);
         Task ShortBuy(Guid bookingId, Guid requestId, AppUser user, DateOnly valueDate, decimal cleanPrice, decimal faceValue, decimal mtmAdjustment, string token);
