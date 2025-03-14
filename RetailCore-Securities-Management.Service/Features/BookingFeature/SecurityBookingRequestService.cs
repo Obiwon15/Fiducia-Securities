@@ -22,8 +22,9 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
         private readonly IAccountEntry _accountingEntry;
         private readonly IBondCalculationService _calculator;
         private readonly IGenericRepository<SecurityTransaction> _repoTransaction;
+        private readonly IGenericRepository<SubAccount> _repoSubAccount;
 
-        public SecurityBookingRequestService(IGenericRepository<SecurityBooking> securityBookingRepository, IGenericRepository<SecurityBookingRequest> securityBookingRequestRepository, ISecurityActivityLogService activitylogService, IGenericRepository<Product> repoProduct, IAccountEntry accountingEntry, IBondCalculationService calculator, IGenericRepository<SecurityTransaction> repoTransaction)
+        public SecurityBookingRequestService(IGenericRepository<SecurityBooking> securityBookingRepository, IGenericRepository<SecurityBookingRequest> securityBookingRequestRepository, ISecurityActivityLogService activitylogService, IGenericRepository<Product> repoProduct, IAccountEntry accountingEntry, IBondCalculationService calculator, IGenericRepository<SecurityTransaction> repoTransaction, IGenericRepository<SubAccount> repoSubAccount)
         {
             _securityBookingRepository = securityBookingRepository;
             _repo = securityBookingRequestRepository;
@@ -32,6 +33,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
             _accountingEntry = accountingEntry;
             _calculator = calculator;
             _repoTransaction = repoTransaction;
+            _repoSubAccount = repoSubAccount;
         }
 
         public async Task<AppResponse<bool>> Delete(Guid requestId, AppUser user)
@@ -150,6 +152,8 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
             if (product is null)
                 throw new ValidationException("Product selected for this booking not found");
 
+          //  if(product.InterestBearingInstrumentType != model.Portfolio_Type_Sub_Category)
+
             securityBooking.SecurityCode = product.SecurityCode;
             securityBooking.SecurityName = product.SecurityName;
             securityBooking.Issuer = product.Issuer;
@@ -170,28 +174,28 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                 securityBooking.Approved_By = user.FullName;
                 securityBooking.Approved_By_Id = user.UserId;
                 securityBooking.Approved_By_Branch_Id = user.BranchCode;
-                
+
             }
             else
             {
                 existed = true;
                 securityBooking = existingSecurity;
             }
-           
 
 
-          
+
+
             // securityBooking.FirstSettlementDate= DateTime.Now.Date
 
 
             var calc = _calculator.AllBondCalc(new()
             {
-                CleanPrice = model.Price,
-                FaceValue = model.FaceValue,
+                CleanPrice = model.Price.Value,
+                FaceValue = model.FaceValue.Value,
                 CouponRate = product.CouponRate,
                 Interval = product.CouponFrequency,
 
-                ValueDate = model.ValueDate,
+                ValueDate = model.ValueDate.Value,
                 MaturityDate = product.MaturityDate,
 
             }).Data;
@@ -207,7 +211,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
             st.BookingType = model.BookingType.Value;
             st.BookingTransactionType = model.BookingTransactionType;
             st.Consideration = calc.BondConsideration;
-            st.ValueDate = model.ValueDate;
+            st.ValueDate = model.ValueDate.Value;
             st.TradeDate = model.TradeDate.Value;
             st.CustodyFee = model.CustodyFee;
             st.DirtyPrice = calc.DirtyPrice;
@@ -215,7 +219,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
             st.WithHoldingTax = model.WithHoldingTax;
             st.Yield = calc.YieldRate;
             st.Price = model.Price.Value;
-            st.FaceValue = model.FaceValue;
+            st.FaceValue = model.FaceValue.Value;
             st.SecurityCode = product.SecurityCode;
             st.SecurityName = product.SecurityName;
 
@@ -223,7 +227,9 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
             if (model.BookingType == BookingType.Customer)
             {
                 st.OwnerId = securityBooking.CustomerPortfolioId?.ToString();
-                st.SubAccountId = securityBooking.SubAccountId?.ToString();
+                st.SubAccountId = model.SubAccountId?.ToString();
+
+                await SubAccountChecks(model.SubAccountId.Value, st.Consideration,st.BookingType,st.BookingTransactionType);
             }
             else
             {
@@ -231,7 +237,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
             }
 
 
-            if (!existed )
+            if (!existed)
             {
                 if (model.DirtyPrice is null)
                     throw new ValidationException("Dirty price is null");
@@ -242,15 +248,15 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
 
                 if (model.BookingType == BookingType.CouterParty)
                 {
-                    securityBooking.FaceValue = model.FaceValue;
-                    securityBooking.Position = model.FaceValue;
-                    securityBooking.Consideration = model.Consideration;
+                    securityBooking.FaceValue = model.FaceValue.Value;
+                    securityBooking.Position = model.FaceValue.Value;
+                    securityBooking.Consideration = model.Consideration.Value;
                 }
                 else
                 {
-                    securityBooking.FaceValue -= model.FaceValue;
-                    securityBooking.Position -= model.FaceValue;
-                    securityBooking.Consideration -= model.Consideration;
+                    securityBooking.FaceValue -= model.FaceValue.Value;
+                    securityBooking.Position -= model.FaceValue.Value;
+                    securityBooking.Consideration -= model.Consideration.Value;
                 }
                 securityBooking.Price = model.Price.Value;
                 securityBooking.DirtyPrice = model.DirtyPrice.Value;
@@ -278,7 +284,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                         try
                         {
                             await _accountingEntry.LongBuy(securityBooking.Id, request.Id, user, token);
-                            
+
                         }
                         catch (Exception)
                         {
@@ -358,6 +364,8 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
             st.SecurityBookingRequestId = request.Id;
             await _repoTransaction.AddAsync(st);
             await _securityBookingRepository.UpdateAsync(securityBooking);
+
+            await UpdateSubAccount(model.SubAccountId.Value, st.Consideration, model.BookingType.Value, model.BookingTransactionType);
             await _activitylogService.AddLog(new() { Description = description, SecurityBookingId = securityBooking.Id, SecurityBookingRequestId = request.Id });
 
         }
@@ -394,6 +402,38 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                 return "Approved";
 
             return "";
+        }
+
+        async Task<SubAccount> SubAccountChecks(Guid subaccountId, decimal amount, BookingType bookingType, BookingTransactionType bookingTransactionType)
+        {
+            var record = await _repoSubAccount.GetBy(c => c.Id == subaccountId);
+            if (record is null)
+                throw new ValidationException("Sub Account not found");
+
+            if (bookingTransactionType == BookingTransactionType.Sell && bookingType == BookingType.Customer)
+                amount = (amount * (-1));
+
+            var balance = (record.Amount + amount);
+            if (balance < 0)
+                throw new ValidationException($"Insufficient balance in subaccount {record.Name},{record.Currency} {record.Amount}");
+
+            return record;
+        }
+
+        async Task UpdateSubAccount(Guid subaccountId, decimal amount, BookingType bookingType, BookingTransactionType bookingTransactionType)
+        {
+            if(bookingType == BookingType.CouterParty)
+                return; 
+
+            var subAccount = await SubAccountChecks(subaccountId, amount,bookingType,bookingTransactionType);
+
+            if (bookingTransactionType == BookingTransactionType.Sell && bookingType == BookingType.Customer)
+                amount = (amount * (-1));
+
+            subAccount.Amount += amount;
+            await _repoSubAccount.UpdateAsync(subAccount);
+
+
         }
     }
 }

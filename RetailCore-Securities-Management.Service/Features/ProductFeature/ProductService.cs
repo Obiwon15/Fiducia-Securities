@@ -106,7 +106,7 @@ namespace RetailCore_Securities_Management.Service.Features.ProductFeature
             var description = "";
 
             await VerifyName(new() { ProductName = model.ProductName });
-            // var product = await ModelMapping(model, new(), true, user);
+            
             var product = ProductMapper.MapToProduct(model, new Product(), true, user, ProductMapper.GenerateSecurityName(model.InstrumentName, model.MaturityDate.Value), ProductMapper.GenerateSecurityCode(model.InstrumentName, model.MaturityDate.Value));
 
 
