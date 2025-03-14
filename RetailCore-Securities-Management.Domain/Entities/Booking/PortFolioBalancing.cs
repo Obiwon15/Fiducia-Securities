@@ -78,7 +78,7 @@
 
         private static void UpdatePositionforBuy(SecurityBooking booking, SecurityTransaction transaction)
         {
-            if (booking.BookingType == BookingType.CouterParty)
+            if (transaction.BookingType == BookingType.CouterParty)
             {
                 booking.Consideration =(booking.Consideration + transaction.Consideration);
                 booking.FaceValue = (booking.FaceValue + transaction.FaceValue);
@@ -94,7 +94,7 @@
 
         private static void UpdatePositionforSell(SecurityBooking booking, SecurityTransaction transaction)
         {
-            if (booking.BookingType == BookingType.CouterParty)
+            if (transaction.BookingType == BookingType.CouterParty)
             {
                 booking.Consideration = (booking.Consideration - transaction.Consideration);
                 booking.FaceValue = (booking.FaceValue - transaction.FaceValue);

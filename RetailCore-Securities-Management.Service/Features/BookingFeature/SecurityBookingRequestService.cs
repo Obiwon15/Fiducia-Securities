@@ -204,7 +204,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
             SecurityTransaction st = new();
 
             st.AccruedInterest = calc.AccruedInterest;
-            st.BookingType = securityBooking.BookingType;
+            st.BookingType = model.BookingType.Value;
             st.BookingTransactionType = model.BookingTransactionType;
             st.Consideration = calc.BondConsideration;
             st.ValueDate = model.ValueDate;
