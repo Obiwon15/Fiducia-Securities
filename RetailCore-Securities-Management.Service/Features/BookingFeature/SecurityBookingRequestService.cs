@@ -300,11 +300,21 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
 
                     if (existingSecurity.FaceValue < 0)
                     {
-                        var newFaceValue = existingSecurity.FaceValue + securityBooking.FaceValue;
+                        var newFaceValue = 0m;
+                        if (st.BookingType == BookingType.CouterParty)
+                            newFaceValue = existingSecurity.FaceValue + securityBooking.FaceValue;
+                        else
+                            newFaceValue = existingSecurity.FaceValue - securityBooking.FaceValue;
+
+
                         if (newFaceValue < 0)
                         {
-                            await _accountingEntry.ShortBuy(securityBooking.Id, request.Id, user, st.ValueDate, st.Price, st.FaceValue, 0, token);
+                            if (st.BookingType == BookingType.CouterParty)
+                                await _accountingEntry.ShortBuy(securityBooking.Id, request.Id, user, st.ValueDate, st.Price, st.FaceValue, 0, token);
+                            else
+                                await _accountingEntry.ShortSale(securityBooking.Id, request.Id, st.FaceValue, st.Consideration, st.Price, user, token);
                             securityBooking.ShortBuyBalancing(st);
+                            
                             break;
 
                         }
@@ -318,7 +328,12 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                     }
                     else
                     {
-                        await _accountingEntry.TopUp(securityBooking.Id, request.Id, user, DateOnly.FromDateTime(DateTime.Now.Date), st.FaceValue, st.Price, token);
+                        if(st.BookingType== BookingType.CouterParty)
+                          await _accountingEntry.TopUp(securityBooking.Id, request.Id, user, DateOnly.FromDateTime(DateTime.Now.Date), st.FaceValue, st.Price, token);
+                       else
+                            await _accountingEntry.LongplusSell(securityBooking.Id, request.Id, user, st.FaceValue, st.Consideration, st.Price, 0, token);
+
+
                         securityBooking.TopUpBalancing(st);
                         break;
                     }
@@ -366,7 +381,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
             await _securityBookingRepository.UpdateAsync(securityBooking);
 
             if (model.BookingType != BookingType.CouterParty)
-                await UpdateSubAccount(model.SubAccountId.Value, st.Consideration, model.BookingType.Value, model.BookingTransactionType);
+                await UpdateSubAccount(model.SubAccountId.Value, st.FaceValue, model.BookingType.Value, model.BookingTransactionType);
           
             await _activitylogService.AddLog(new() { Description = description, SecurityBookingId = securityBooking.Id, SecurityBookingRequestId = request.Id });
 
