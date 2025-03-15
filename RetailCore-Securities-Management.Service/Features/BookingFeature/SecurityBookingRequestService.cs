@@ -365,7 +365,9 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
             await _repoTransaction.AddAsync(st);
             await _securityBookingRepository.UpdateAsync(securityBooking);
 
-            await UpdateSubAccount(model.SubAccountId.Value, st.Consideration, model.BookingType.Value, model.BookingTransactionType);
+            if (model.BookingType != BookingType.CouterParty)
+                await UpdateSubAccount(model.SubAccountId.Value, st.Consideration, model.BookingType.Value, model.BookingTransactionType);
+          
             await _activitylogService.AddLog(new() { Description = description, SecurityBookingId = securityBooking.Id, SecurityBookingRequestId = request.Id });
 
         }
