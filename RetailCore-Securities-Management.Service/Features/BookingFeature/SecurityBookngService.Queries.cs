@@ -108,6 +108,33 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
 
             return new AppResponse<SecurityBookingDetailsModel>(model, "Security booking details", null);
         }
+
+        public async Task<PagedResponse<IReadOnlyList<SecurityTransaction>>> GetTransactions(SecurityTransactionFilter filter, AppUser user)
+        {
+            var records = await _repoSecurityTransaction.GetAllQueryable(null, null, null);
+            records = records.OrderByDescending(c => c.Updated_At).AsQueryable();
+
+            if (!string.IsNullOrEmpty(filter.Search))
+            {
+              // records = records.Where(c=>c.Id== filter.Search);    
+            }
+
+            
+
+            if (filter.Start_Date is not null)
+                records = records.Where(c => c.Updated_At >= filter.Start_Date.Value.StartofDay());
+
+            if (filter.End_Date is not null)
+                records = records.Where(c => c.Updated_At <= filter.End_Date.Value.EndofDay());
+
+            var count = records.Count();
+
+            var pagedResult = records.Paginate(filter.Page, filter.Page_Size);
+
+            return new PagedResponse<IReadOnlyList<SecurityTransaction>>("Success", pagedResult.ToList(), count, filter.Page, filter.Page_Size);
+        }
+
+
     }
-   
+
 }

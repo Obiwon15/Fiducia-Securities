@@ -39,6 +39,8 @@ namespace RetailCore_Securities_Management.Infrastructure
         public DbSet<SubAccount> SubAccounts { get; set; }
         public DbSet<SubAccountRequest> SubAccountRequests { get; set; }
 
+        public DbSet<SecurityTransaction> SecurityTransactions { get; set; }    
+
 
         public override Task<int> SaveChangesAsync(CancellationToken cancellationToken = new CancellationToken())
         {
