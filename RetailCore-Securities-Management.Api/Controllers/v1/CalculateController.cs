@@ -29,5 +29,12 @@ namespace RetailCore_Securities_Management.Api.Controllers.v1
             var response = _bondCalculationService.AllBondCalc(model);
             return Ok(response);
         }
+
+        [HttpPost("test-journal-entries")]
+        public async Task<IActionResult> JournalEntriesTest(decimal faceValue, decimal consideration, decimal price)
+        {
+            var response = await _bondCalculationService.TestJournalEntries(CurrentUser, faceValue, consideration, price, 0, GetBearerToken());
+            return Ok(response);
+        }
     }
 }

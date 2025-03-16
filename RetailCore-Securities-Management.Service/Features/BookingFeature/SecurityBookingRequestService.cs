@@ -258,10 +258,11 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                     securityBooking.Position -= model.FaceValue.Value;
                     securityBooking.Consideration -= model.Consideration.Value;
                 }
+                securityBooking.Discount_Premium = calc.DiscountPremiumAmount;
                 securityBooking.Price = model.Price.Value;
                 securityBooking.DirtyPrice = model.DirtyPrice.Value;
                 securityBooking.AccruedInterest = model.AccruedInterest.Value;
-
+                st.Discount_Premium = calc.DiscountPremiumAmount;
                 await _securityBookingRepository.AddAsync(securityBooking);
                 request.SecurityBookingId = securityBooking.Id;
             }
@@ -331,7 +332,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                         if(st.BookingType== BookingType.CouterParty)
                           await _accountingEntry.TopUp(securityBooking.Id, request.Id, user, DateOnly.FromDateTime(DateTime.Now.Date), st.FaceValue, st.Price, token);
                        else
-                            await _accountingEntry.LongplusSell(securityBooking.Id, request.Id, user, st.FaceValue, st.Consideration, st.Price, 0, token);
+                            await _accountingEntry.LongplusSell(securityBooking.Id, request.Id, user, st, token);
 
 
                         securityBooking.TopUpBalancing(st);
@@ -363,7 +364,8 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
 
                         else
                         {
-                            await _accountingEntry.LongplusSell(securityBooking.Id, request.Id, user, st.FaceValue, st.Consideration, st.Price, 0, token);
+                            await _accountingEntry.LongplusSell(securityBooking.Id, request.Id, user, st, token);
+                            securityBooking.Discount_Premium = st.Discount_Premium;
                             securityBooking.LongSellBalancing(st);
                         }
                     }
