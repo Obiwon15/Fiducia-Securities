@@ -37,7 +37,7 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
                 reconciliationRemarks = $"Long sale for ${bookingInfo.SecurityName}",
                 transactionSubSource = TransactionSubSource.SALEOFSECURITIES,
             };
-
+            
             journal.AddDebitEntry(new()
             {
                 debitAccountNumber = glMapping.CBN_NostroAccount,
