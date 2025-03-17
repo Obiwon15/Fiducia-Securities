@@ -19,12 +19,12 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature.Model
         public Portfolio_Type_Category? Portfolio_Type_Category { get; set; }
         public Portfolio_Type_Sub_Category? Portfolio_Type_Sub_Category { get; set; }
         public DateOnly? TradeDate { get; set; }
-        public DateOnly ValueDate { get; set; }
+        public DateOnly? ValueDate { get; set; }
         public string Depository { get; set; }
-        public decimal FaceValue { get; set; }
+        public decimal? FaceValue { get; set; }
         public decimal? Price { get; set; }
         public string Narration { get; set; }
-        public decimal Consideration { get; set; }
+        public decimal? Consideration { get; set; }
 
         #region for customers
         public Guid? CustomerPortfolioId { get; set; }
@@ -73,7 +73,27 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature.Model
                     if (WithHoldingTax == null)
                     {
                         result.Add(new ValidationResult("WithHolding Tax is required for Sell Transaction", new[] { nameof(WithHoldingTax) }));
-                    }
+                    }                    
+                }
+
+                if (TradeDate is null)
+                {
+                    result.Add(new ValidationResult("Trade Date is required", new[] { nameof(TradeDate) }));
+                }
+
+                if (ValueDate is null)
+                {
+                    result.Add(new ValidationResult("Value Date is required", new[] { nameof(ValueDate) }));
+                }
+
+                if(FaceValue is null)
+                {
+                    result.Add(new ValidationResult("Face Value is required", new[] { nameof(FaceValue) }));
+                }
+
+                if (Consideration is null)
+                {
+                    result.Add(new ValidationResult("Consideration is required", new[] { nameof(Consideration) }));
                 }
             }
 

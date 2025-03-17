@@ -1,11 +1,20 @@
-﻿using RetailCore_Securities_Management.Domain.Models;
+﻿using Azure.Core;
+using Newtonsoft.Json.Linq;
+using RetailCore_Securities_Management.Domain.Entities;
+using RetailCore_Securities_Management.Domain.Models;
+using RetailCore_Securities_Management.Service.Features.AccountEntryFeature;
 using RetailCore_Securities_Management.Service.Features.BondCalculationFeature.Model;
+using RetailCore_Securities_Management.Service.Features.JournalPostingFeatures.Models;
+using RetailCore_Securities_Management.Service.Features.JournalPostingFeatures;
 using Securities.Functions.Features.Bonds;
 using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text;
 using System.Threading.Tasks;
+using RetailCore_Securities_Management.Domain.Entities.GLMapping;
+using RetailCore_Securities_Management.Domain.Entities.Booking;
+using Excel.FinancialFunctions;
 
 namespace RetailCore_Securities_Management.Service.Features.BondCalculationFeature
 {
@@ -13,7 +22,6 @@ namespace RetailCore_Securities_Management.Service.Features.BondCalculationFeatu
     {
         public BondCalculationService()
         {
-                
         }
 
         public AppResponse<CalcInvestmentBondResponse> AllBondCalc(CalcInvestmentBondModel model)
@@ -32,6 +40,8 @@ namespace RetailCore_Securities_Management.Service.Features.BondCalculationFeatu
             decimal mtmAdjtAmtLongSaleShortBuy = 0;
             decimal mtmAdjtAmtPortfolioBalancingEod = 0;
 
+            var mapBasis = CalcInvestmentBondModel.MapDayCountBasis(model.DayCountBasis != null ? model.DayCountBasis.Value : CountBasis.Actual_Actual);
+
             if (model.ValueDate != null && model.MaturityDate != null && model.Interval != null)
             {
                 lastCouponDate = CouponDates.COUPPCDCalc(model.ValueDate.Value, model.MaturityDate.Value, 
@@ -43,32 +53,32 @@ namespace RetailCore_Securities_Management.Service.Features.BondCalculationFeatu
             {
                 yieldRate = BondsCalculator.YieldRate(model.CleanPrice.Value, model.CouponRate.Value,
                     model.ValueDate.Value, model.MaturityDate.Value,
-                    (int)model.Interval.Value);
+                    (int)model.Interval.Value, mapBasis);
             }
             if (model.ValueDate != null && model.MaturityDate != null && model.CouponRate != null && model.Interval != null)
             {
                 var perCouponRate  = model.CouponRate.Value / 100;
                 accruedInterest = BondsCalculator.AccruedInterestCalc(model.ValueDate.Value, model.MaturityDate.Value,
-                    perCouponRate, (int)model.Interval.Value, 1);
+                    perCouponRate, (int)model.Interval.Value, mapBasis);
             }
             if (model.ValueDate != null && model.MaturityDate != null && model.CleanPrice != null && model.CouponRate != null && model.Interval != null)
             {
                 var perCouponRate = model.CouponRate.Value / 100;
                 dirtyPrice = BondsCalculator.CalcDirtyPrice(model.CleanPrice.Value, perCouponRate, 
                     model.ValueDate.Value, model.MaturityDate.Value, 
-                    (int)model.Interval.Value);
+                    (int)model.Interval.Value, mapBasis);
             }
             if (model.ValueDate != null && model.MaturityDate != null && model.CouponRate != null && model.Interval != null)
             {
                 bondConsideration = BondsCalculator.CalcBondsTotalConsideration(model.FaceValue, model.CleanPrice.Value, 
                     model.CouponRate.Value, model.ValueDate.Value, 
-                    model.MaturityDate.Value, (int)model.Interval.Value);
+                    model.MaturityDate.Value, (int)model.Interval.Value, mapBasis);
             }
             if (model.CouponRate != null && model.FaceValue != 0 && model.ValueDate != null && model.MaturityDate != null)
             {
                 couponReceivable = BondsCalculator.CouponReceivableCalc(model.FaceValue, model.ValueDate.Value, 
                     model.MaturityDate.Value, model.CouponRate.Value, 
-                    (int)model.Interval.Value);
+                    (int)model.Interval.Value, mapBasis);
             }
             if (model.CleanPrice != null && model.FaceValue != null)
             {
@@ -116,6 +126,141 @@ namespace RetailCore_Securities_Management.Service.Features.BondCalculationFeatu
                 MtmAdjtAmtPortfolioBalancingEod = Math.Round(mtmAdjtAmtPortfolioBalancingEod, 2)
             };
             return new AppResponse<CalcInvestmentBondResponse>(result, "Success");
+        }
+
+        public async Task<AppResponse<bool>> TestJournalEntries(AppUser user, decimal faceValue, decimal consideration, decimal price, decimal mtmAdjustment, string token)
+        {
+            await LongplusSell(user, faceValue, consideration, price, 0, token);
+            return new AppResponse<bool>(true);
+        }
+
+        public async Task LongplusSell(AppUser user, decimal faceValue, decimal consideration, decimal price, decimal mtmAdjustment, string token)
+        {
+            var bookingInfo = new SecurityBooking
+            {
+                SecurityName = "Test Security",
+                SecurityCode = "Test Code",
+                ValueDate = new DateOnly(2025, 03, 17),
+                Position = 2000000000,
+            };
+
+            var productInfo = new Product
+            {
+                CouponRate = 12.7m,
+                CouponFrequency = Domain.Common.SecurityPurchaseIntervals.SemiAnnually,
+                MaturityDate = new DateOnly(2029, 5, 14),
+                Currency = "NGN",
+            };
+
+            var glMapping = new PortfolioCategory
+            {
+                CBN_NostroAccount = "1234567890",
+                Discount_PremiumAccount = "1234567890",
+                Mtm_Adjustment_Account = "1234567890",
+                NewInvestmentAccount = "1234567890",
+                CouponRecievableAccount = "1234567890",
+                PorLAccount = "1234567890",
+            };
+
+            var accountingInfo = new
+            {
+                glMapping = glMapping,
+                booking = bookingInfo,
+                product = productInfo,
+            };
+
+            var calc = AllBondCalc(new()
+            {
+                CleanPrice = price,
+                FaceValue = faceValue,
+                CouponRate = productInfo.CouponRate.Value,
+                Interval = productInfo.CouponFrequency.Value,
+                CurrentFaceValuePostition = - (bookingInfo.Position),
+                CurrentMtmAdjustmentAmount = 0,
+                CurrrentDiscountPremiumAmount = 0,
+                ValueDate = bookingInfo.ValueDate,
+                MaturityDate = productInfo.MaturityDate,
+
+            }).Data;
+
+            JournalPostModel journal = new()
+            {
+                currencyCode = accountingInfo.product.Currency,
+                reconciliationRemarks = $"Long sale for ${bookingInfo.SecurityName}",
+                transactionSubSource = TransactionSubSource.SALEOFSECURITIES,
+            };
+
+            journal.AddDebitEntry(new()
+            {
+                debitAccountNumber = glMapping.CBN_NostroAccount,
+                debitAmount = consideration,
+                debitNarration = $"Consideration, Sale of {bookingInfo.SecurityName}"
+            });
+
+            journal.AddDebitEntry(new()
+            {
+                debitAccountNumber = glMapping.Discount_PremiumAccount,
+                debitAmount = calc.DiscountPremiumAmountShortBuyLongSale,
+                debitNarration = $"discount/premium Sale of {bookingInfo.SecurityName}"
+            });
+
+
+            journal.AddCreditEntry(new()
+            {
+                creditAccountNumber = glMapping.Mtm_Adjustment_Account,
+                creditAmount = calc.MtmAdjtAmtLongSaleShortBuy,
+                creditNarration = $"MTM  {bookingInfo.SecurityName}"
+            });
+
+
+            journal.AddCreditEntry(new()
+            {
+                creditAccountNumber = glMapping.NewInvestmentAccount,
+                creditAmount = faceValue,
+                creditNarration = $"Face value of {bookingInfo.SecurityName}"
+            });
+
+            journal.AddCreditEntry(new()
+            {
+                creditAccountNumber = glMapping.CouponRecievableAccount,
+                creditAmount = calc.CouponReceivable,
+                creditNarration = $"Coupon {bookingInfo.SecurityName}"
+            });
+
+            var total = - (consideration) + calc.DiscountPremiumAmountShortBuyLongSale + calc.MtmAdjtAmtLongSaleShortBuy + faceValue + calc.CouponReceivable;
+
+            //journal.creditEntries.Sum(c => c.creditAmount) + journal.debitEntries.Sum(c => c.debitAmount);
+            //TODO: SET p OR L Amount
+
+            if (total < 0)
+            {
+                journal.AddDebitEntry(new()
+                {
+                    debitAccountNumber = glMapping.PorLAccount,
+                    debitAmount = AsPositive(total),
+                    debitNarration = $"P or Loss of {bookingInfo.SecurityName}"
+                });
+            }
+            else
+            {
+                journal.AddCreditEntry(new()
+                {
+                    creditAccountNumber = glMapping.PorLAccount,
+                    creditAmount = AsPositive(total),
+                    creditNarration = $"P or Loss of {bookingInfo.SecurityName}"
+                });
+            }
+            journal.ValidateJournal(user);
+
+            //await _journalPostService.PostJournal(journal, user, token);
+        }
+
+        public static decimal AsPositive(decimal amount)
+        {
+            if (amount < 0)
+                return (amount * (-1));
+            else
+                return amount;
         }
     }
 }
