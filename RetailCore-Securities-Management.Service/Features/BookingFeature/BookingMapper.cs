@@ -21,12 +21,12 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
             booking.Portfolio_Type_Category = model.Portfolio_Type_Category ?? Portfolio_Type_Category.FVPL;
             booking.Portfolio_Type_Sub_Category = model.Portfolio_Type_Sub_Category ?? Portfolio_Type_Sub_Category.NIGTB;
             booking.TradeDate = model.TradeDate ?? DateOnly.FromDateTime(DateTime.Now);
-            booking.ValueDate = model.ValueDate;
+            booking.ValueDate = model.ValueDate.Value;
             booking.Depository = model.Depository;
-            booking.FaceValue = model.FaceValue;
+            booking.FaceValue = model.FaceValue.Value;
             booking.Price = model.Price ?? 0;
             booking.Narration = model.Narration;
-            booking.Consideration = model.Consideration;
+            booking.Consideration = model.Consideration.Value;
             booking.CustomerPortfolioId = model.CustomerPortfolioId;
             booking.SubAccountId = model.SubAccountId;
             booking.CounterPartyId = model.CounterPartyId;

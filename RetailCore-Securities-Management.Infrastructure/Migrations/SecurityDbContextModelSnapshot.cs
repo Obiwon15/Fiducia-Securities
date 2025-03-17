@@ -100,11 +100,17 @@ namespace RetailCore_Securities_Management.Infrastructure.Migrations
                     b.Property<decimal>("DirtyPrice")
                         .HasColumnType("numeric");
 
+                    b.Property<decimal>("Discount_Premium")
+                        .HasColumnType("numeric");
+
                     b.Property<decimal?>("FMDQCharge")
                         .HasColumnType("numeric");
 
                     b.Property<decimal>("FaceValue")
                         .HasColumnType("numeric");
+
+                    b.Property<string>("Issuer")
+                        .HasColumnType("text");
 
                     b.Property<string>("Narration")
                         .HasColumnType("text");
@@ -257,6 +263,128 @@ namespace RetailCore_Securities_Management.Infrastructure.Migrations
                     b.ToTable("SecurityBookingRequests");
                 });
 
+            modelBuilder.Entity("RetailCore_Securities_Management.Domain.Entities.Booking.SecurityTransaction", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<decimal>("AccruedInterest")
+                        .HasColumnType("numeric");
+
+                    b.Property<DateTime?>("ApprovedOn")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Approved_By")
+                        .HasColumnType("text");
+
+                    b.Property<string>("Approved_By_BranchName")
+                        .HasColumnType("text");
+
+                    b.Property<string>("Approved_By_Branch_Id")
+                        .HasColumnType("text");
+
+                    b.Property<string>("Approved_By_Id")
+                        .HasColumnType("text");
+
+                    b.Property<int>("BookingTransactionType")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("BookingType")
+                        .HasColumnType("integer");
+
+                    b.Property<decimal>("Consideration")
+                        .HasColumnType("numeric");
+
+                    b.Property<DateTime>("Created_At")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Created_By")
+                        .HasColumnType("text");
+
+                    b.Property<string>("Created_By_Branch")
+                        .HasColumnType("text");
+
+                    b.Property<string>("Created_By_BranchName")
+                        .HasColumnType("text");
+
+                    b.Property<string>("Created_By_Id")
+                        .HasColumnType("text");
+
+                    b.Property<string>("Currency")
+                        .HasColumnType("text");
+
+                    b.Property<decimal?>("CustodyFee")
+                        .HasColumnType("numeric");
+
+                    b.Property<string>("CustomerPortfolioId")
+                        .HasColumnType("text");
+
+                    b.Property<bool>("Deleted")
+                        .HasColumnType("boolean");
+
+                    b.Property<DateTime?>("Deleted_At")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Deleted_By_Id")
+                        .HasColumnType("text");
+
+                    b.Property<string>("Department")
+                        .HasColumnType("text");
+
+                    b.Property<decimal>("DirtyPrice")
+                        .HasColumnType("numeric");
+
+                    b.Property<decimal>("Discount_Premium")
+                        .HasColumnType("numeric");
+
+                    b.Property<decimal?>("FMDQCharge")
+                        .HasColumnType("numeric");
+
+                    b.Property<decimal>("FaceValue")
+                        .HasColumnType("numeric");
+
+                    b.Property<string>("OwnerId")
+                        .HasColumnType("text");
+
+                    b.Property<decimal>("Price")
+                        .HasColumnType("numeric");
+
+                    b.Property<Guid>("SecurityBookingId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("SecurityBookingRequestId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("SecurityCode")
+                        .HasColumnType("text");
+
+                    b.Property<string>("SecurityName")
+                        .HasColumnType("text");
+
+                    b.Property<string>("SubAccountId")
+                        .HasColumnType("text");
+
+                    b.Property<DateOnly>("TradeDate")
+                        .HasColumnType("date");
+
+                    b.Property<DateTime>("Updated_At")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateOnly>("ValueDate")
+                        .HasColumnType("date");
+
+                    b.Property<decimal?>("WithHoldingTax")
+                        .HasColumnType("numeric");
+
+                    b.Property<decimal>("Yield")
+                        .HasColumnType("numeric");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("SecurityTransactions");
+                });
+
             modelBuilder.Entity("RetailCore_Securities_Management.Domain.Entities.CustomerPortfolio", b =>
                 {
                     b.Property<Guid>("Id")
@@ -348,6 +476,9 @@ namespace RetailCore_Securities_Management.Infrastructure.Migrations
                         .HasColumnType("text");
 
                     b.Property<string>("PhoneNumber")
+                        .HasColumnType("text");
+
+                    b.Property<string>("PortfolioCode")
                         .HasColumnType("text");
 
                     b.Property<Guid>("RequestId")
@@ -829,9 +960,6 @@ namespace RetailCore_Securities_Management.Infrastructure.Migrations
                     b.Property<string>("Description")
                         .HasColumnType("text");
 
-                    b.Property<DateOnly?>("FirstCouponDate")
-                        .HasColumnType("date");
-
                     b.Property<DateOnly>("FirstSettlementDate")
                         .HasColumnType("date");
 
@@ -841,11 +969,17 @@ namespace RetailCore_Securities_Management.Infrastructure.Migrations
                     b.Property<string>("InstrumentName")
                         .HasColumnType("text");
 
+                    b.Property<int>("InterestBearingInstrumentType")
+                        .HasColumnType("integer");
+
                     b.Property<DateOnly>("IssueDate")
                         .HasColumnType("date");
 
                     b.Property<string>("Issuer")
                         .HasColumnType("text");
+
+                    b.Property<DateOnly?>("LastCouponDate")
+                        .HasColumnType("date");
 
                     b.Property<DateOnly>("MaturityDate")
                         .HasColumnType("date");

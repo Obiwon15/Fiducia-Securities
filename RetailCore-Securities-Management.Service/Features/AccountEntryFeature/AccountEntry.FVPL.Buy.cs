@@ -4,6 +4,7 @@ using RetailCore_Securities_Management.Domain.Entities.GLMapping;
 using RetailCore_Securities_Management.Domain.Models;
 using RetailCore_Securities_Management.Infrastructure;
 using RetailCore_Securities_Management.Service.Features.BondCalculationFeature;
+using RetailCore_Securities_Management.Service.Features.CustomerPortfolioFeature;
 using RetailCore_Securities_Management.Service.Features.JournalPostingFeatures;
 using RetailCore_Securities_Management.Service.Features.JournalPostingFeatures.Models;
 using System.ComponentModel.DataAnnotations;
@@ -18,17 +19,19 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
         private readonly IGenericRepository<Product> _repoProduct;
         private readonly IJournalPostService _journalPostService;
         private readonly IBondCalculationService _calculator;
-        public AccountEntry(IGenericRepository<PortfolioCategory> repoPortfolioCategory, IGenericRepository<SecurityBooking> repoBooking, IGenericRepository<Product> repoProduct, IJournalPostService journalPostService, IBondCalculationService calculator)
+        private readonly ICustomerPortfolioService _customerPortfolioService;
+        public AccountEntry(IGenericRepository<PortfolioCategory> repoPortfolioCategory, IGenericRepository<SecurityBooking> repoBooking, IGenericRepository<Product> repoProduct, IJournalPostService journalPostService, IBondCalculationService calculator, ICustomerPortfolioService customerPortfolioService)
         {
             _repoPortfolioCategory = repoPortfolioCategory;
             _repoBooking = repoBooking;
             _repoProduct = repoProduct;
             _journalPostService = journalPostService;
             _calculator = calculator;
+            _customerPortfolioService = customerPortfolioService;
         }
 
 
-        private async Task<(PortfolioCategory glMapping, SecurityBooking booking, Product product)> Initialize(Guid bookingId)
+        private async Task<(PortfolioCategory glMapping, SecurityBooking booking, Product product, CustomerPortfolio portfolio)> Initialize(Guid bookingId)
         {
             var booking = await _repoBooking.GetByIdAsync(bookingId);
             if (booking is null)
@@ -47,8 +50,16 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
             {
                 throw new ValidationException($"Portfolio mapping not found for {booking.Portfolio_Type_Category} and {booking.Portfolio_Type_Sub_Category}");
             }
+            CustomerPortfolio portfolio = null;
+            if (booking.BookingType == BookingType.Customer)
+            {
 
-            return (portfolioAccountDetails, booking, product);
+                var customerPortfolio = await _customerPortfolioService.GetDetails(booking.CustomerPortfolioId.Value);
+                portfolio = customerPortfolio.Data;
+               
+            }
+
+            return (portfolioAccountDetails, booking, product,portfolio);
 
         }
 
@@ -101,12 +112,24 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
                 creditNarration = $"Premium/Discount"
             });
 
-            journal.AddCreditEntry(new()
+            if (bookingInfo.BookingType == BookingType.CouterParty)
             {
-                creditAccountNumber = glMapping.CBN_NostroAccount,
-                creditAmount = calc.BondConsideration,
-                creditNarration = $"Booking Consideration"
-            });
+                journal.AddCreditEntry(new()
+                {
+                    creditAccountNumber = glMapping.CBN_NostroAccount,
+                    creditAmount = calc.BondConsideration,
+                    creditNarration = $"Booking Consideration"
+                });
+            }
+            else
+            {
+                journal.AddCreditEntry(new()
+                {
+                    creditAccountNumber = accountingInfo.portfolio.AccountNumber,
+                    creditAmount = calc.BondConsideration,
+                    creditNarration = $"Booking Consideration"
+                });
+            }
 
             journal.ValidateJournal(user);
 
@@ -143,7 +166,7 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
             journal.AddDebitEntry(new()
             {
                 debitAccountNumber = glMapping.NewInvestmentAccount,
-                debitAmount = bookingInfo.FaceValue,
+                debitAmount = faceValue,
                 debitNarration = $"Facevalue for additional buy {bookingInfo.SecurityName} security"
             });
 
@@ -155,13 +178,7 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
 
             });
 
-            //journal.AddCreditEntry(new()
-            //{
-            //    creditAccountNumber = glMapping.Discount_PremiumAccount,
-            //    creditAmount = calc.DiscountPremiumAmount,
-            //    creditNarration = $""
-            //});
-
+           
             journal.AddCreditEntry(new()
             {
                 creditAccountNumber = glMapping.CBN_NostroAccount,
@@ -189,7 +206,6 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
                 FaceValue = faceValue,
                 CouponRate = productInfo.CouponRate.Value,
                 Interval = productInfo.CouponFrequency.Value,
-
                 ValueDate = valueDate,
                 MaturityDate = productInfo.MaturityDate,
 
@@ -208,14 +224,14 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
             journal.AddDebitEntry(new()
             {
                 debitAccountNumber = glMapping.NewInvestmentAccount,
-                debitAmount = bookingInfo.FaceValue,
+                debitAmount = faceValue,
                 debitNarration = $"Facevalue for buy {bookingInfo.SecurityName} security"
             });
 
             journal.AddDebitEntry(new()
             {
                 debitAccountNumber = glMapping.CouponRecievableAccount,
-                debitAmount = calc.CouponReceivable,
+                debitAmount = AsPositive( calc.CouponReceivable),
                 debitNarration = $"Coupon receiveable for long position  buy {bookingInfo.SecurityName} security",
 
             });
@@ -223,7 +239,7 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
             journal.AddDebitEntry(new()
             {
                 debitAccountNumber = glMapping.Discount_PremiumAccount,
-                debitAmount = calc.DiscountPremiumAmount,
+                debitAmount = AsPositive( calc.DiscountPremiumAmount),
                 debitNarration = $"Discount/Premium for long position  buy {bookingInfo.SecurityName} security",
 
             });
@@ -231,7 +247,7 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
             journal.AddDebitEntry(new()
             {
                 debitAccountNumber = glMapping.Mtm_Adjustment_Account,
-                debitAmount = calc.MtmAdjtAmtLongBuy,
+                debitAmount = AsPositive( calc.MtmAdjtAmtLongBuy),
                 debitNarration = $"MTM Adjustment for long position  buy {bookingInfo.SecurityName} security",
 
             });
@@ -239,7 +255,7 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
             journal.AddCreditEntry(new()
             {
                 creditAccountNumber = glMapping.CBN_NostroAccount,
-                creditAmount = calc.BondConsideration,
+                creditAmount = AsPositive( calc.BondConsideration),
                 creditNarration = $"Consideration for long position  buy {bookingInfo.SecurityName} security",
             });
 
@@ -249,9 +265,18 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
                 creditAmount = calc.BondConsideration,
                 creditNarration = $"Consideration for additional buy"
             });
-           
-            var total = journal.creditEntries.Sum(c => c.creditAmount) + journal.debitEntries.Sum(c => c.debitAmount);
+
+            var total = faceValue + calc.CouponReceivable + calc.DiscountPremiumAmount + calc.MtmAdjtAmtLongBuy + calc.BondConsideration;
             //TODO: P or L
+            if(total <0)
+            {
+                journal.AddDebitEntry(new()
+                {
+                    debitAccountNumber = glMapping.PorLAccount,
+                    debitAmount = AsPositive(total),
+                    debitNarration = $"P or L for additional buy"
+                });
+            }
             journal.AddCreditEntry(new()
             {
                 creditAccountNumber = glMapping.PorLAccount,
@@ -323,12 +348,26 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
                 creditNarration = $"MTM Adjustment for short buy {bookingInfo.SecurityName} security"
             });
 
-            journal.AddCreditEntry(new()
+            if (bookingInfo.BookingType == BookingType.CouterParty)
             {
-                creditAccountNumber = glMapping.CBN_NostroAccount,
-                creditAmount = calc.BondConsideration,
-                creditNarration = $"Consideration for short buy {bookingInfo.SecurityName} security"
-            });
+                journal.AddCreditEntry(new()
+                {
+                    creditAccountNumber = glMapping.CBN_NostroAccount,
+                    creditAmount = calc.BondConsideration,
+                    creditNarration = $"Consideration for short buy {bookingInfo.SecurityName} security"
+                });
+            }
+            else
+            {
+                journal.AddCreditEntry(new()
+                {
+                    creditAccountNumber = accountingInfo.portfolio.AccountNumber,
+                    creditAmount = calc.BondConsideration,
+                    creditNarration = $"Consideration for short buy {bookingInfo.SecurityName} security"
+                });
+            }
+
+
 
             var total = journal.creditEntries.Sum(c => c.creditAmount) + journal.debitEntries.Sum(c => c.debitAmount);
 

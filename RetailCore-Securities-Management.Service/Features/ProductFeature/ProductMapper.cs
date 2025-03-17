@@ -15,6 +15,7 @@ namespace RetailCore_Securities_Management.Service.Features.ProductFeature
             product.Issuer = model.Issuer;
             product.Description = model.Description;
             product.InstrumentName = model.InstrumentName;
+            product.InterestBearingInstrumentType = model.InterestBearingInstrumentType.Value;
             product.ISIN = model.ISIN;
             product.BloombergRefNo = model.BloombergRefNo;
             product.Currency = model.Currency;
@@ -22,15 +23,16 @@ namespace RetailCore_Securities_Management.Service.Features.ProductFeature
             product.IssueDate = model.IssueDate.Value;
             product.MaturityDate = model.MaturityDate.Value;
             product.FirstSettlementDate = model.FirstSettlementDate.Value;
+           
             product.ProductType = model.ProductType;
            
-            product.CountBasis = model.CountBasis;
+            product.CountBasis = model.CountBasis.Value;
 
             if (model.ProductType == ProductType.InterestBearing)
             {
                 product.CouponRate = model.CouponRate;
                 product.CouponFrequency = model.CouponFrequency;
-                product.FirstCouponDate = model.FirstCouponDate;
+                product.LastCouponDate = model.LastCouponDate;
                 product.NextCouponDate = model.NextCouponDate;
                 product.WithouholdingTax = model.WithouholdingTax;
             }
@@ -92,6 +94,22 @@ namespace RetailCore_Securities_Management.Service.Features.ProductFeature
             return newname;
         }
 
+
+        public static string GenerateSecurityCode(string instrumentName, DateOnly maturityDate)
+        {
+            var name = Regex.Replace(instrumentName.Trim(), "[^a-zA-Z0-9]", String.Empty, RegexOptions.Compiled, TimeSpan.FromSeconds(5));
+
+            if (string.IsNullOrEmpty(name) || name.Length < 3)
+                throw new ArgumentException("name must be at least 3 characters long.");
+
+
+           // string prefix = name.Substring(0, 3).ToUpper();
+
+            var newname = $"{instrumentName.ToUpperInvariant()}-{maturityDate.Month.ToString("D2")}-{maturityDate.Day.ToString("D2")}-{maturityDate.Year}";
+
+            newname = newname.Replace(" ", "-");
+            return newname;
+        }
         //private async Task<Product> ModelMapping(NewProductModel model, Product product, bool isNew, AppUser user)
         //{
         //    return await ProductMapper.MapToProduct(model, product, isNew, user);

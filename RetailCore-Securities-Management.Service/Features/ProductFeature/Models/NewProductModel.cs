@@ -18,6 +18,7 @@ namespace RetailCore_Securities_Management.Service.Features.ProductFeature.Model
         public string Issuer { get; set; }
         public string ProductName { get; set; }
         public string InstrumentName { get; set; }
+        public InterestBearingInstrumentType? InterestBearingInstrumentType { get; set; }
         public string ISIN { get; set; }
 
         public string BloombergRefNo { get; set; }
@@ -31,12 +32,12 @@ namespace RetailCore_Securities_Management.Service.Features.ProductFeature.Model
         #region specific to interest bearing
         public decimal? CouponRate { get; set; }
         public SecurityPurchaseIntervals? CouponFrequency { get; set; }
-        public DateOnly? FirstCouponDate { get; set; }
+        public DateOnly? LastCouponDate { get; set; }
         public DateOnly? NextCouponDate { get; set; }
         public decimal? WithouholdingTax { get; set; }
         #endregion
         public ProductType ProductType { get; set; }
-        public CountBasis CountBasis { get; set; }
+        public CountBasis? CountBasis { get; set; }
 
         public bool IsDraft { get; set; }
 
@@ -60,6 +61,17 @@ namespace RetailCore_Securities_Management.Service.Features.ProductFeature.Model
                     result.Add(new ValidationResult("First settlement date is required", new[] { nameof(FirstSettlementDate) }));
                 }
 
+                if(InterestBearingInstrumentType is null)
+                {
+                    result.Add(new ValidationResult("Instrument bearing type is required", new[] { nameof(InterestBearingInstrumentType) }));
+                }
+
+                if(CountBasis is null)
+                {
+                    result.Add(new ValidationResult("Day count basis is required", new[] { nameof(CountBasis ) }));
+                }
+
+
                 if (ProductType == ProductType.InterestBearing)
                 {
                     if (CouponRate is null)
@@ -68,8 +80,8 @@ namespace RetailCore_Securities_Management.Service.Features.ProductFeature.Model
                     if (CouponFrequency is null)
                         result.Add(new ValidationResult("Coupon frequency is required", new[] { nameof(CouponFrequency) }));
 
-                    if (FirstCouponDate is null)
-                        result.Add(new ValidationResult("First coupon date is required", new[] { nameof(FirstCouponDate) }));
+                    if (LastCouponDate is null)
+                        result.Add(new ValidationResult("Last coupon date is required", new[] { nameof(LastCouponDate) }));
 
                     if (NextCouponDate is null)
                         result.Add(new ValidationResult("Next coupon date is required", new[] { nameof(NextCouponDate) }));

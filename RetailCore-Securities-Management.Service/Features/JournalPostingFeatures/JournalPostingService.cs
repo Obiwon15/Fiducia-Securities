@@ -30,16 +30,16 @@ namespace RetailCore_Securities_Management.Service.Features.JournalPostingFeatur
 
             var url = $"{baseUrl}/postjournal/investment";
 
-            
-           
-
-//#if DEBUG
-
-           // return new JournalPostResponse() { hasError = false, IsSuccess = true };
-//#endif
 
 
-       //     var getservicekey = await _serviceKey.GetSavedKey(token, user, "Journal posting");
+
+#if DEBUG
+
+            return new JournalPostResponse() { hasError = false, IsSuccess = true };
+#endif
+
+
+            //     var getservicekey = await _serviceKey.GetSavedKey(token, user, "Journal posting");
 
             var result = await _client.PostDatawithkey<JournalPostResponse>(model, url, token, "", true);
             if (!result.status)

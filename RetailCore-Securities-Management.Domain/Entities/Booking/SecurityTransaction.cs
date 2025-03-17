@@ -24,12 +24,17 @@ namespace RetailCore_Securities_Management.Domain.Entities.Booking
         public decimal? FMDQCharge { get; set; }
         public decimal? CustodyFee { get; set; }
         public decimal? WithHoldingTax { get; set; }
+        public BookingType BookingType { get; set; }
 
         public BookingTransactionType BookingTransactionType { get; set; }
         public string SecurityName { get; set; }
         public string SecurityCode { get; set; }
 
+        public string OwnerId { get; set; }
         public string CustomerPortfolioId { get; set; }
         public string SubAccountId { get;set; }
+
+        public string Currency { get; set; }
+        public decimal Discount_Premium { get; set; }
     }
 }

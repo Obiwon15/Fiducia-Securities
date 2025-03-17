@@ -55,6 +55,8 @@ namespace RetailCore_Securities_Management.Domain.Entities.Booking
         public string RecentlyUpdatedMeta { get; set; }
         public ProductType ProductType { get; set; }
         public Guid? SecurityBookingRequestId { get; set; }
+        public string Issuer { get; set; }
+        public decimal Discount_Premium { get; set; }
 
     }
 

@@ -1,5 +1,6 @@
 ﻿using RetailCore_Securities_Management.Domain.Common;
 using RetailCore_Securities_Management.Domain.Entities;
+using RetailCore_Securities_Management.Domain.Entities.Booking;
 using RetailCore_Securities_Management.Domain.Models;
 using RetailCore_Securities_Management.Infrastructure;
 using RetailCore_Securities_Management.Service.Features.ActivityLogFeatures;
@@ -17,12 +18,14 @@ namespace RetailCore_Securities_Management.Service.Features.ProductFeature
         private readonly IGenericRepository<Product> _repo;
         private readonly IGenericRepository<ProductRequest> _repoRequest;
         private readonly IProductActivityLog _activitylogService;
+        private readonly IGenericRepository<SecurityBooking> _securityBookingRepo;
 
-        public ProductService(IGenericRepository<Product> repo, IGenericRepository<ProductRequest> repoRequest, IProductActivityLog activitylogService)
+        public ProductService(IGenericRepository<Product> repo, IGenericRepository<ProductRequest> repoRequest, IProductActivityLog activitylogService, IGenericRepository<SecurityBooking> securityBookingRepo)
         {
             _repo = repo;
             _repoRequest = repoRequest;
             _activitylogService = activitylogService;
+            _securityBookingRepo = securityBookingRepo;
         }
 
         public async Task<AppResponse<Guid>> AddProduct(NewProductModel model, AppUser user)
@@ -103,8 +106,8 @@ namespace RetailCore_Securities_Management.Service.Features.ProductFeature
             var description = "";
 
             await VerifyName(new() { ProductName = model.ProductName });
-            // var product = await ModelMapping(model, new(), true, user);
-            var product = ProductMapper.MapToProduct(model, new Product(), true, user, ProductMapper.GenerateSecurityName(model.InstrumentName, model.MaturityDate.Value), await GenerateSecurityCode(model.InstrumentName));
+            
+            var product = ProductMapper.MapToProduct(model, new Product(), true, user, ProductMapper.GenerateSecurityName(model.InstrumentName, model.MaturityDate.Value), ProductMapper.GenerateSecurityCode(model.InstrumentName, model.MaturityDate.Value));
 
 
             if (request.Id == Guid.Empty)
@@ -315,8 +318,18 @@ namespace RetailCore_Securities_Management.Service.Features.ProductFeature
             var description = "";
 
             await VerifyName(new() { ProductName = model.ProductName, ProductId = product.Id });
+
+            var hasbooking = await _securityBookingRepo.GetBy(c => c.ProductId == product.Id);
+            if (hasbooking is null)
+            {
+                product = ProductMapper.MapToProduct(model, product, false, user, ProductMapper.GenerateSecurityName(model.InstrumentName, model.MaturityDate.Value), ProductMapper.GenerateSecurityCode(model.InstrumentName, model.MaturityDate.Value));
+            }
+            else
+            {
+                product = ProductMapper.MapToProduct(model, product, false, user);
+            }
             // var product = await ModelMapping(model, new(), false, user);
-            product = ProductMapper.MapToProduct(model, product, false, user);
+            
 
             // product.Id = productId;
             if (request.Id == Guid.Empty)
@@ -354,22 +367,22 @@ namespace RetailCore_Securities_Management.Service.Features.ProductFeature
 
 
 
-        private async Task<string> GenerateSecurityCode(string instrumentName)
-        {
-            var total = await _repo.Count(c => c.Deleted == false);
-            var count = (total + 1).ToString("D3");
+        //private async Task<string> GenerateSecurityCode(string instrumentName)
+        //{
+        //    var total = await _repo.Count(c => c.Deleted == false);
+        //    var count = (total + 1).ToString("D3");
 
-            var name = Regex.Replace(instrumentName.Trim(), "[^a-zA-Z0-9]", String.Empty, RegexOptions.Compiled, TimeSpan.FromSeconds(5));
+        //    var name = Regex.Replace(instrumentName.Trim(), "[^a-zA-Z0-9]", String.Empty, RegexOptions.Compiled, TimeSpan.FromSeconds(5));
 
-            if (string.IsNullOrEmpty(name) || name.Length < 3)
-                throw new ArgumentException("name must be at least 3 characters long.");
+        //    if (string.IsNullOrEmpty(name) || name.Length < 3)
+        //        throw new ArgumentException("name must be at least 3 characters long.");
 
 
-            string prefix = name.Substring(0, 3).ToUpper();
+        //    string prefix = name.Substring(0, 3).ToUpper();
 
-            var newname = $"{prefix}{count}";
-            return newname;
-        }
+        //    var newname = $"{prefix}{count}";
+        //    return newname;
+        //}
 
       
 

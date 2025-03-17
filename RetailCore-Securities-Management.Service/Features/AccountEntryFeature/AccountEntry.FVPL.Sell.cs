@@ -1,4 +1,5 @@
-﻿using RetailCore_Securities_Management.Domain.Models;
+﻿using RetailCore_Securities_Management.Domain.Entities.Booking;
+using RetailCore_Securities_Management.Domain.Models;
 using RetailCore_Securities_Management.Service.Features.JournalPostingFeatures.Models;
 
 namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
@@ -7,7 +8,7 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
     {
         //when the sale quantity is less than the facevalue
         //line 8
-        public async Task LongSell(Guid bookingId, Guid requestId, AppUser user, decimal faceValue, decimal consideration, decimal price, decimal mtmAdjustment, string token)
+        public async Task LongplusSell(Guid bookingId, Guid requestId, AppUser user, SecurityTransaction transaction, string token)
         {
             var accountingInfo = await Initialize(bookingId);
             var glMapping = accountingInfo.glMapping;
@@ -16,15 +17,19 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
 
             var calc = _calculator.AllBondCalc(new()
             {
-                CleanPrice = price,
-                FaceValue = faceValue,
+                CleanPrice = transaction.Price,
+                FaceValue = transaction.FaceValue,
                 CouponRate = productInfo.CouponRate.Value,
                 Interval = productInfo.CouponFrequency.Value,
-
+                CurrentFaceValuePostition = - (bookingInfo.Position),
+                CurrentMtmAdjustmentAmount = 0,
+                CurrrentDiscountPremiumAmount = bookingInfo.Discount_Premium,
                 ValueDate = bookingInfo.ValueDate,
                 MaturityDate = productInfo.MaturityDate,
 
             }).Data;
+
+            transaction.Discount_Premium = calc.DiscountPremiumAmountShortBuyLongSale;
 
             JournalPostModel journal = new()
             {
@@ -36,17 +41,16 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
             journal.AddDebitEntry(new()
             {
                 debitAccountNumber = glMapping.CBN_NostroAccount,
-                debitAmount = consideration,
+                debitAmount = transaction.Consideration,
                 debitNarration = $"Consideration, Sale of {bookingInfo.SecurityName}"
             });
 
             journal.AddDebitEntry(new()
             {
                 debitAccountNumber = glMapping.Discount_PremiumAccount,
-                debitAmount = calc.DiscountPremiumAmount,
+                debitAmount = calc.DiscountPremiumAmountShortBuyLongSale,
                 debitNarration = $"discount/premium Sale of {bookingInfo.SecurityName}"
             });
-
 
 
             journal.AddCreditEntry(new()
@@ -60,7 +64,7 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
             journal.AddCreditEntry(new()
             {
                 creditAccountNumber = glMapping.NewInvestmentAccount,
-                creditAmount = faceValue,
+                creditAmount = transaction.FaceValue,
                 creditNarration = $"Face value of {bookingInfo.SecurityName}"
             });
 
@@ -71,15 +75,29 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
                 creditNarration = $"Coupon {bookingInfo.SecurityName}"
             });
 
-            var total = journal.creditEntries.Sum(c => c.creditAmount) + journal.debitEntries.Sum(c => c.debitAmount);
-            //TODO: SET p OR L Amount
-            journal.AddCreditEntry(new()
-            {
-                creditAccountNumber = glMapping.PorLAccount,
-                creditAmount = AsPositive(total),
-                creditNarration = $"P or Loss of {bookingInfo.SecurityName}"
-            });
+            var total = transaction.Consideration + calc.DiscountPremiumAmountShortBuyLongSale + calc.MtmAdjtAmtLongSaleShortBuy + transaction.FaceValue + calc.CouponReceivable;
 
+            //journal.creditEntries.Sum(c => c.creditAmount) + journal.debitEntries.Sum(c => c.debitAmount);
+            //TODO: SET p OR L Amount
+           
+            if (total < 0)
+            {
+                journal.AddDebitEntry(new()
+                {
+                    debitAccountNumber = glMapping.PorLAccount,
+                    debitAmount = AsPositive(total),
+                    debitNarration = $"P or Loss of {bookingInfo.SecurityName}"
+                });
+            }
+            else
+            {
+                journal.AddCreditEntry(new()
+                {
+                    creditAccountNumber = glMapping.PorLAccount,
+                    creditAmount = AsPositive(total),
+                    creditNarration = $"P or Loss of {bookingInfo.SecurityName}"
+                });
+            }
             journal.ValidateJournal(user);
 
             await _journalPostService.PostJournal(journal, user, token);
@@ -131,7 +149,7 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
 
             journal.AddCreditEntry(new()
             {
-                creditAccountNumber = glMapping.FaceValueAccount,
+                creditAccountNumber = glMapping.NewInvestmentAccount,
                 creditAmount = faceValue,
                 creditNarration = $"Facevalue, Sale of {bookingInfo.SecurityName}"
             });
@@ -172,6 +190,14 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
 
             }).Data;
 
+            var clac2 = _calculator.AllBondCalc(new()
+            {
+                CleanPrice = price,
+                FaceValue = faceValue,
+
+              
+            }).Data;
+
             JournalPostModel journal = new()
             {
                 currencyCode = accountingInfo.product.Currency,
@@ -184,27 +210,27 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
             journal.AddDebitEntry(new()
             {
                 debitAccountNumber = glMapping.CBN_NostroAccount,
-                debitAmount = calc.BondConsideration,
+                debitAmount =AsPositive( calc.BondConsideration),
                 debitNarration = $"Consideration, Sale of {bookingInfo.SecurityName}"
             });
 
             journal.AddDebitEntry(new()
             {
                 debitAccountNumber = glMapping.Discount_PremiumAccount,
-                debitAmount = calc.DiscountPremiumAmount,
+                debitAmount = AsPositive( calc.DiscountPremiumAmount),
                 debitNarration = $"Premium/Discount Sale of {bookingInfo.SecurityName}",
 
             });
 
             //TODO: why mupleple discount/premium value
 
-            //journal.AddCreditEntry(new()
-            //{
-            //    creditAccountNumber = glMapping.Discount_PremiumAccount,
-            //    creditAmount = calc.pre,
-            //    creditNarration = $"Premium/Discount Sale of {bookingInfo.SecurityName}",
+            journal.AddCreditEntry(new()
+            {
+                creditAccountNumber = glMapping.Discount_PremiumAccount,
+                creditAmount = calc.DiscountPremiumAmount,
+                creditNarration = $"Premium/Discount Sale of {bookingInfo.SecurityName}",
 
-            //});
+            });
 
             journal.AddCreditEntry(new()
             {
@@ -215,7 +241,7 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
 
             journal.AddCreditEntry(new()
             {
-                creditAccountNumber = glMapping.FaceValueAccount,
+                creditAccountNumber = glMapping.NewInvestmentAccount,
                 creditAmount = faceValue,
                 creditNarration = $"Facevalue, Sale of {bookingInfo.SecurityName}"
             });
@@ -227,17 +253,28 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
                 creditNarration = $"Sale of {bookingInfo.SecurityName}"
             });
 
-
+            var total = calc.BondConsideration + calc.DiscountPremiumAmount + calc.MtmAdjtAmtLongSaleShortBuy + faceValue + calc.CouponReceivable;
 
             //TODO: PL Amount
-            journal.AddCreditEntry(new()
+            if (total < 0)
             {
-                creditAccountNumber = glMapping.PorLAccount,
-                creditAmount = 0,
-                creditNarration = $"Sale of {bookingInfo.SecurityName}"
-            });
+                journal.AddDebitEntry(new()
+                {
+                    debitAccountNumber = glMapping.PorLAccount,
+                    debitAmount = AsPositive(total),
+                    debitNarration = $"Sale of {bookingInfo.SecurityName}"
+                });
+            }
+            else
+            {
+                journal.AddCreditEntry(new()
+                {
+                    creditAccountNumber = glMapping.PorLAccount,
+                    creditAmount = AsPositive(total),
+                    creditNarration = $"Sale of {bookingInfo.SecurityName}"
+                });
 
-
+            }
             journal.ValidateJournal(user);
 
             await _journalPostService.PostJournal(journal, user, token);
