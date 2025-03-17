@@ -61,9 +61,7 @@ namespace RetailCore_Securities_Management.Service.Features.ProductFeature.Model
                 {
                     result.Add(new ValidationResult("First settlement date is required", new[] { nameof(FirstSettlementDate) }));
                 }
-
-
-               
+                              
 
                 if(CountBasis is null)
                 {
@@ -84,6 +82,7 @@ namespace RetailCore_Securities_Management.Service.Features.ProductFeature.Model
 
                     if (NextCouponDate is null)
                         result.Add(new ValidationResult("Next coupon date is required", new[] { nameof(NextCouponDate) }));
+
                     if (InterestBearingInstrumentType is null)
                         result.Add(new ValidationResult("Instrument bearing type is required", new[] { nameof(InterestBearingInstrumentType) }));
                     
