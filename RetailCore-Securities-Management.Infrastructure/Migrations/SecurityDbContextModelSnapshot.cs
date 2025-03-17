@@ -100,6 +100,9 @@ namespace RetailCore_Securities_Management.Infrastructure.Migrations
                     b.Property<decimal>("DirtyPrice")
                         .HasColumnType("numeric");
 
+                    b.Property<decimal>("Discount_Premium")
+                        .HasColumnType("numeric");
+
                     b.Property<decimal?>("FMDQCharge")
                         .HasColumnType("numeric");
 
@@ -330,6 +333,9 @@ namespace RetailCore_Securities_Management.Infrastructure.Migrations
                         .HasColumnType("text");
 
                     b.Property<decimal>("DirtyPrice")
+                        .HasColumnType("numeric");
+
+                    b.Property<decimal>("Discount_Premium")
                         .HasColumnType("numeric");
 
                     b.Property<decimal?>("FMDQCharge")
