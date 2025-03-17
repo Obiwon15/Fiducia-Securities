@@ -364,7 +364,12 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
 
                         else
                         {
-                            await _accountingEntry.LongplusSell(securityBooking.Id, request.Id, user, st, token);
+                            if(st.BookingType == BookingType.CouterParty)
+                                await _accountingEntry.LongplusSell(securityBooking.Id, request.Id, user, st, token);
+                            else
+                                await _accountingEntry.AdditionalPurchase(securityBooking.Id, request.Id, user, st, token);
+
+
                             securityBooking.Discount_Premium = st.Discount_Premium;
                             securityBooking.LongSellBalancing(st);
                         }
