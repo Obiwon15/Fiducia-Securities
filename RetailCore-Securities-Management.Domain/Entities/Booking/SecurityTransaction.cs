@@ -35,5 +35,6 @@ namespace RetailCore_Securities_Management.Domain.Entities.Booking
         public string SubAccountId { get;set; }
 
         public string Currency { get; set; }
+        public decimal Discount_Premium { get; set; }
     }
 }

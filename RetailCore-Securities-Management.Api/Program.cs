@@ -16,28 +16,35 @@ using Microsoft.EntityFrameworkCore;
 
 var builder = WebApplication.CreateBuilder(args);
 
+var logger = new LoggerConfiguration()
+              .ReadFrom.Configuration(builder.Configuration).Enrich.FromLogContext().CreateLogger();
 
-var config = new ConfigurationBuilder()
 
-               .AddJsonFile("appsettings.json", optional: false, reloadOnChange: true)
-               .AddJsonFile($"appsettings.{Environment.GetEnvironmentVariable("ASPNETCORE_ENVIRONMENT")}.json", optional: true)
-               .Build();
-//Configure Serilog from appsettings.json
-builder.Host.UseSerilog((context, configuration) =>
-    configuration.ReadFrom.Configuration(context.Configuration)
-                 .Enrich.FromLogContext()
-                 .WriteTo.Console(outputTemplate: "{Timestamp:yyyy-MM-dd HH:mm:ss.fff} [{Level:u3}] {Message:lj}{NewLine}{Exception}")
-                 .WriteTo.File("logs/log.txt", rollingInterval: RollingInterval.Day, outputTemplate: "{Timestamp:yyyy-MM-dd HH:mm:ss.fff} [{Level:u3}] {Message:lj}{NewLine}{Exception}")
-                 .WriteTo.Elasticsearch(new ElasticsearchSinkOptions(new Uri(config.GetSection("ElasticConfigurationUri").Value))
-                 {
-                     AutoRegisterTemplate = true,
-                     AutoRegisterTemplateVersion = AutoRegisterTemplateVersion.ESv7,
-                     IndexFormat = $"investment-{Assembly.GetExecutingAssembly().GetName().Name?.ToLower().Replace('.', '-')}-{config.GetSection("ASPNETCORE_ENVIRONMENT").Value.ToLower()}-{DateTime.UtcNow:yyyy-MM}",
-                     // FailureCallback = e => Console.WriteLine($"Failed to write to Elasticsearch: {e.Message}"),
-                     EmitEventFailure = EmitEventFailureHandling.WriteToSelfLog |
-                   EmitEventFailureHandling.RaiseCallback |
-                   EmitEventFailureHandling.ThrowException
-                 }));
+builder.Logging.AddSerilog(logger);
+builder.Host.UseSerilog(logger);
+//var config = new ConfigurationBuilder()
+
+//               .AddJsonFile("appsettings.json", optional: false, reloadOnChange: true)
+//               .AddJsonFile($"appsettings.{Environment.GetEnvironmentVariable("ASPNETCORE_ENVIRONMENT")}.json", optional: true)
+//               .Build();
+////Configure Serilog from appsettings.json
+//builder.Host.UseSerilog((context, configuration) =>
+//    configuration.ReadFrom.Configuration(context.Configuration)
+//                 .Enrich.FromLogContext()
+//.WriteTo.Console(outputTemplate: "{Timestamp:yyyy-MM-dd HH:mm:ss.fff} [{Level:u3}] {Message:lj}{NewLine}{Exception}")
+//.WriteTo.File("logs/log.txt", rollingInterval: RollingInterval.Day, outputTemplate: "{Timestamp:yyyy-MM-dd HH:mm:ss.fff} [{Level:u3}] {Message:lj}{NewLine}{Exception}")
+//.WriteTo.Elasticsearch(new ElasticsearchSinkOptions(new Uri(config.GetSection("ElasticConfigurationUri").Value))
+//{
+//    AutoRegisterTemplate = true,
+//    AutoRegisterTemplateVersion = AutoRegisterTemplateVersion.ESv7,
+//    IndexFormat = $"investment-{Assembly.GetExecutingAssembly().GetName().Name?.ToLower().Replace('.', '-')}-{config.GetSection("ASPNETCORE_ENVIRONMENT").Value.ToLower()}-{DateTime.UtcNow:yyyy-MM}",
+//    // FailureCallback = e => Console.WriteLine($"Failed to write to Elasticsearch: {e.Message}"),
+//    EmitEventFailure = EmitEventFailureHandling.WriteToSelfLog |
+//  EmitEventFailureHandling.RaiseCallback |
+//  EmitEventFailureHandling.ThrowException
+// }
+//  )
+// );
 
 // Add services to the container.
 builder.Services.AddHttpClient<IHttpHelper, HttpHelper>()
@@ -60,7 +67,7 @@ builder.Services.AddSwaggerGen();
 
 builder.Services.AddHealthChecks();
 
-var allowedOrigins = config.GetSection("ALLOWED_DOMAINS").Value;
+var allowedOrigins = builder.Configuration.GetSection("ALLOWED_DOMAINS").Value;
 var allowedList = allowedOrigins.Split(',');
 
 //builder.Services.AddCors(options =>
@@ -122,7 +129,7 @@ builder.Services.AddLogicServices(builder.Configuration);
 var app = builder.Build();
 
 // Configure the HTTP request pipeline.
-int isSwaggerEnabled = config.GetValue<int>("PUBLISH_API_SWAGGER");
+int isSwaggerEnabled = builder.Configuration.GetValue<int>("PUBLISH_API_SWAGGER");
 //var enableSwagger = Environment.GetEnvironmentVariable(EnvNames.EnableSwagger) ?? "1";
 //if (isSwaggerEnabled == 1)
 //{
@@ -171,7 +178,7 @@ using (var scope = app.Services.CreateScope())
         {
             Log.Information("Starting Db Migration");
 
-            var autoMigrate = config.GetValue<string>("AutoMigrate") ?? "true";
+            var autoMigrate = builder.Configuration.GetValue<string>("AutoMigrate") ?? "true";
             if (autoMigrate == "true")
             {
                 scope.ServiceProvider.GetRequiredService<SecurityDbContext>().Database.Migrate();

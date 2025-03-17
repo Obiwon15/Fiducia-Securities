@@ -83,7 +83,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                     var calc = _calculator.AllBondCalc(new()
                     {
                         CleanPrice = model.Price,
-                        FaceValue = model.FaceValue,
+                        FaceValue = model.FaceValue.Value,
                         CouponRate = product.CouponRate,
                         Interval = product.CouponFrequency,
 
@@ -129,6 +129,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
         {
             var options = new JsonSerializerOptions { PropertyNamingPolicy = JsonNamingPolicy.CamelCase };
             SecurityBookingRequest request = await GetOrCreateBookingRequest(model);
+
 
             BookingMapper.RequestMapping(model, requestType, actiontype, user, options, request);
             request.RequestStatus = RequestStatus.InReview;
