@@ -30,6 +30,7 @@ namespace RetailCore_Securities_Management.Api.Controllers.v1
             return Ok(response);
         }
 
+        [AllowAnonymous]
         [HttpPost("test-journal-entries")]
         public async Task<IActionResult> JournalEntriesTest(decimal faceValue, decimal consideration, decimal price)
         {

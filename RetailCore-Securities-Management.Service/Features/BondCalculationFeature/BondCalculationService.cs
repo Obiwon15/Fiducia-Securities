@@ -140,15 +140,15 @@ namespace RetailCore_Securities_Management.Service.Features.BondCalculationFeatu
             {
                 SecurityName = "Test Security",
                 SecurityCode = "Test Code",
-                ValueDate = new DateOnly(2024, 10, 8),
-                Position = 1850000000,
+                ValueDate = new DateOnly(2025, 03, 17),
+                Position = 2000000000,
             };
 
             var productInfo = new Product
             {
-                CouponRate = 21,
+                CouponRate = 12.7m,
                 CouponFrequency = Domain.Common.SecurityPurchaseIntervals.SemiAnnually,
-                MaturityDate = new DateOnly(2028, 3, 20),
+                MaturityDate = new DateOnly(2029, 5, 14),
                 Currency = "NGN",
             };
 
@@ -177,7 +177,7 @@ namespace RetailCore_Securities_Management.Service.Features.BondCalculationFeatu
                 Interval = productInfo.CouponFrequency.Value,
                 CurrentFaceValuePostition = - (bookingInfo.Position),
                 CurrentMtmAdjustmentAmount = 0,
-                CurrrentDiscountPremiumAmount = 15000000,
+                CurrrentDiscountPremiumAmount = 0,
                 ValueDate = bookingInfo.ValueDate,
                 MaturityDate = productInfo.MaturityDate,
 
@@ -227,7 +227,7 @@ namespace RetailCore_Securities_Management.Service.Features.BondCalculationFeatu
                 creditNarration = $"Coupon {bookingInfo.SecurityName}"
             });
 
-            var total = consideration + calc.DiscountPremiumAmountShortBuyLongSale + calc.MtmAdjtAmtLongSaleShortBuy + faceValue + calc.CouponReceivable;
+            var total = - (consideration) + calc.DiscountPremiumAmountShortBuyLongSale + calc.MtmAdjtAmtLongSaleShortBuy + faceValue + calc.CouponReceivable;
 
             //journal.creditEntries.Sum(c => c.creditAmount) + journal.debitEntries.Sum(c => c.debitAmount);
             //TODO: SET p OR L Amount
