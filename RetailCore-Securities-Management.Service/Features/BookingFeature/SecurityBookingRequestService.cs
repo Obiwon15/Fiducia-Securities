@@ -152,7 +152,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
             if (product is null)
                 throw new ValidationException("Product selected for this booking not found");
 
-          //  if(product.InterestBearingInstrumentType != model.Portfolio_Type_Sub_Category)
+            //  if(product.InterestBearingInstrumentType != model.Portfolio_Type_Sub_Category)
 
             securityBooking.SecurityCode = product.SecurityCode;
             securityBooking.SecurityName = product.SecurityName;
@@ -229,7 +229,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                 st.OwnerId = securityBooking.CustomerPortfolioId?.ToString();
                 st.SubAccountId = model.SubAccountId?.ToString();
 
-                await SubAccountChecks(model.SubAccountId.Value, st.Consideration,st.BookingType,st.BookingTransactionType);
+                await SubAccountChecks(model.SubAccountId.Value, st.Consideration, st.BookingType, st.BookingTransactionType);
             }
             else
             {
@@ -248,9 +248,21 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
 
                 if (model.BookingType == BookingType.CouterParty)
                 {
-                    securityBooking.FaceValue = model.FaceValue.Value;
-                    securityBooking.Position = model.FaceValue.Value;
-                    securityBooking.Consideration = model.Consideration.Value;
+                    if (model.BookingTransactionType == BookingTransactionType.Buy)
+                    {
+                        securityBooking.FaceValue = model.FaceValue.Value;
+                        securityBooking.Position = model.FaceValue.Value;
+                        securityBooking.Consideration = model.Consideration.Value;
+                    }
+                    else
+                    {
+                        securityBooking.FaceValue = (-model.FaceValue.Value);
+                        securityBooking.Position = (-model.FaceValue.Value);
+                        securityBooking.Consideration = (-model.Consideration.Value);
+
+                        st.FaceValue = (-model.FaceValue.Value);
+                        st.Consideration =(-model.Consideration.Value);
+                    }
                 }
                 else
                 {
@@ -295,7 +307,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                             throw;
                         }
 
-                        // securityBooking.LongBuyBalancing(st);
+
                         break;
                     }
 
@@ -315,7 +327,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                             else
                                 await _accountingEntry.ShortSale(securityBooking.Id, request.Id, st.FaceValue, st.Consideration, st.Price, user, token);
                             securityBooking.ShortBuyBalancing(st);
-                            
+
                             break;
 
                         }
@@ -329,9 +341,9 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                     }
                     else
                     {
-                        if(st.BookingType== BookingType.CouterParty)
-                          await _accountingEntry.TopUp(securityBooking.Id, request.Id, user, DateOnly.FromDateTime(DateTime.Now.Date), st.FaceValue, st.Price, token);
-                       else
+                        if (st.BookingType == BookingType.CouterParty)
+                            await _accountingEntry.TopUp(securityBooking.Id, request.Id, user, DateOnly.FromDateTime(DateTime.Now.Date), st.FaceValue, st.Price, token);
+                        else
                             await _accountingEntry.LongplusSell(securityBooking.Id, request.Id, user, st, token);
 
 
@@ -347,8 +359,20 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                 case BookingTransactionType.Sell:
                     if (existingSecurity is null)
                     {
-                        await _accountingEntry.ShortSale(securityBooking.Id, request.Id, st.FaceValue, st.Consideration, st.Price, user, token);
-                        securityBooking.ShortSellBalancing(st);
+                        try
+                        {
+                            await _accountingEntry.ShortSale(securityBooking.Id, request.Id, st.FaceValue, st.Consideration, st.Price, user, token);
+                            securityBooking.DirtyPrice = (securityBooking.Consideration / securityBooking.FaceValue) * 100;
+                            var n = "";
+                        }
+                        catch (Exception)
+                        {
+                            securityBooking.Deleted = true;
+                            securityBooking.Deleted_At = DateTime.UtcNow;
+                            await _securityBookingRepository.UpdateAsync(securityBooking);
+                            throw;
+                        }
+
                         break;
                     }
                     else
@@ -374,7 +398,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                                 await SubAccountChecks(model.SubAccountId.Value, st.Consideration, st.BookingType, st.BookingTransactionType);
                                 await _accountingEntry.AdditionalPurchase(securityBooking.Id, request.Id, user, st, token);
 
-                             
+
                             }
 
 
@@ -397,7 +421,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
 
             if (model.BookingType != BookingType.CouterParty)
                 await UpdateSubAccount(model.SubAccountId.Value, st.FaceValue, model.BookingType.Value, model.BookingTransactionType);
-          
+
             await _activitylogService.AddLog(new() { Description = description, SecurityBookingId = securityBooking.Id, SecurityBookingRequestId = request.Id });
 
         }
@@ -454,10 +478,10 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
 
         async Task UpdateSubAccount(Guid subaccountId, decimal amount, BookingType bookingType, BookingTransactionType bookingTransactionType)
         {
-            if(bookingType == BookingType.CouterParty)
-                return; 
+            if (bookingType == BookingType.CouterParty)
+                return;
 
-            var subAccount = await SubAccountChecks(subaccountId, amount,bookingType,bookingTransactionType);
+            var subAccount = await SubAccountChecks(subaccountId, amount, bookingType, bookingTransactionType);
 
             if (bookingTransactionType == BookingTransactionType.Sell && bookingType == BookingType.Customer)
                 amount = (amount * (-1));
