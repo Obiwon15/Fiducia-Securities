@@ -130,19 +130,18 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
                 transactionSubSource = TransactionSubSource.SALEOFSECURITIES,
             };
 
-
-            //debit facevalue
+ 
             journal.AddDebitEntry(new()
             {
                 debitAccountNumber = glMapping.CBN_NostroAccount,
-                debitAmount = consideration,
+                debitAmount = AsPositive( consideration),
                 debitNarration = $"Consideration, Sale of {bookingInfo.SecurityName}"
             });
 
             journal.AddDebitEntry(new()
             {
                 debitAccountNumber = glMapping.Discount_PremiumAccount,
-                debitAmount = calc.DiscountPremiumAmount,
+                debitAmount =AsPositive( calc.DiscountPremiumAmount),
                 debitNarration = $"Premium/Discount Sale of {bookingInfo.SecurityName}",
 
             });
@@ -150,14 +149,14 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
             journal.AddCreditEntry(new()
             {
                 creditAccountNumber = glMapping.NewInvestmentAccount,
-                creditAmount = faceValue,
+                creditAmount =AsPositive( faceValue),
                 creditNarration = $"Facevalue, Sale of {bookingInfo.SecurityName}"
             });
 
             journal.AddCreditEntry(new()
             {
                 creditAccountNumber = glMapping.CouponRecievableAccount,
-                creditAmount = calc.CouponReceivable,
+                creditAmount =AsPositive( calc.CouponReceivable),
                 creditNarration = $"Sale of {bookingInfo.SecurityName}"
             });
 

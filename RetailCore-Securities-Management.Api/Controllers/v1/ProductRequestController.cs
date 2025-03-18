@@ -93,14 +93,6 @@ namespace RetailCore_Securities_Management.Api.Controllers.v1
         }
 
 
-        //[Permission($"{InvestmentPermissions.AUTHORIZE_INVESTMENT_PRODUCT_REQUESTS},{InvestmentPermissions.CREATE_INVESTMENT_PRODUCT},{InvestmentPermissions.CREATE_INVESTMENT_PRODUCT}")]
-        //[HttpGet("alert")]
-        //[ProducesResponseType(typeof(AppResponse<string>), 200)]
-        //public async Task<IActionResult> Alert()
-        //{
-        //    var result = await _notifier.GetPendingRequestSummary(CurrentUser, GetBearerToken());
-        //    return Ok(result);
-        //}
 
 
     }
