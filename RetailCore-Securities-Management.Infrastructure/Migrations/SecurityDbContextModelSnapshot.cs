@@ -969,7 +969,7 @@ namespace RetailCore_Securities_Management.Infrastructure.Migrations
                     b.Property<string>("InstrumentName")
                         .HasColumnType("text");
 
-                    b.Property<int>("InterestBearingInstrumentType")
+                    b.Property<int?>("InterestBearingInstrumentType")
                         .HasColumnType("integer");
 
                     b.Property<DateOnly>("IssueDate")
