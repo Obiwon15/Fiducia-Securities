@@ -47,6 +47,19 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
             return new AppResponse<Guid>(result.data.Id, result.message, null);
         }
 
+        public async Task<AppResponse<Guid>> EditRequest(NewBookingModel model, AppUser user, string token)
+        {
+            if (model.IsDraft)
+            {
+                var draftresult = await SaveDraftRequest(null, model, RequestType.Modify, "Purchase", user);
+
+                return new AppResponse<Guid>(draftresult.data.Id, draftresult.message, null);
+            }
+            var result = await SaveRequest(model, RequestType.Create, "Purchase", user, token);
+
+            return new AppResponse<Guid>(result.data.Id, result.message, null);
+        }
+
         public async Task<AppResponse<Guid>> Edit(Guid bookingId, NewBookingModel model, AppUser user)
         {
             var booking = await _repo.GetByIdAsync(bookingId);

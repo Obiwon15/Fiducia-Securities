@@ -152,8 +152,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
             if (product is null)
                 throw new ValidationException("Product selected for this booking not found");
 
-            //  if(product.InterestBearingInstrumentType != model.Portfolio_Type_Sub_Category)
-
+           
             securityBooking.SecurityCode = product.SecurityCode;
             securityBooking.SecurityName = product.SecurityName;
             securityBooking.Issuer = product.Issuer;
@@ -181,9 +180,6 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                 existed = true;
                 securityBooking = existingSecurity;
             }
-
-
-
 
             // securityBooking.FirstSettlementDate= DateTime.Now.Date
 
