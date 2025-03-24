@@ -61,7 +61,7 @@ namespace Securities.Functions.Features.Bonds
 
         public static decimal DiscountOrPremiumAmount(decimal faceValue, decimal cleanPrice)
         {
-            var discountOrPremiumAmount = faceValue * ((cleanPrice - 100) / 100);
+            var discountOrPremiumAmount = faceValue * ((100 - cleanPrice) / 100);
             return discountOrPremiumAmount;
         }
 
