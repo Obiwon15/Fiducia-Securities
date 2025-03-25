@@ -41,14 +41,14 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
             journal.AddDebitEntry(new()
             {
                 debitAccountNumber = glMapping.CBN_NostroAccount,
-                debitAmount = transaction.Consideration,
+                debitAmount = AsPositive(transaction.Consideration),
                 debitNarration = $"Consideration, Sale of {bookingInfo.SecurityName}"
             });
 
             journal.AddDebitEntry(new()
             {
                 debitAccountNumber = glMapping.Discount_PremiumAccount,
-                debitAmount = calc.DiscountPremiumAmountShortBuyLongSale,
+                debitAmount = AsPositive( calc.DiscountPremiumAmountShortBuyLongSale),
                 debitNarration = $"discount/premium Sale of {bookingInfo.SecurityName}"
             });
 
@@ -56,7 +56,7 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
             journal.AddCreditEntry(new()
             {
                 creditAccountNumber = glMapping.Mtm_Adjustment_Account,
-                creditAmount = calc.MtmAdjtAmtLongSaleShortBuy,
+                creditAmount = AsPositive( calc.MtmAdjtAmtLongSaleShortBuy),
                 creditNarration = $"MTM  {bookingInfo.SecurityName}"
             });
 
@@ -64,14 +64,14 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
             journal.AddCreditEntry(new()
             {
                 creditAccountNumber = glMapping.NewInvestmentAccount,
-                creditAmount = transaction.FaceValue,
+                creditAmount = AsPositive(transaction.FaceValue),
                 creditNarration = $"Face value of {bookingInfo.SecurityName}"
             });
 
             journal.AddCreditEntry(new()
             {
                 creditAccountNumber = glMapping.CouponRecievableAccount,
-                creditAmount = calc.CouponReceivable,
+                creditAmount = AsPositive( calc.CouponReceivable),
                 creditNarration = $"Coupon {bookingInfo.SecurityName}"
             });
 
