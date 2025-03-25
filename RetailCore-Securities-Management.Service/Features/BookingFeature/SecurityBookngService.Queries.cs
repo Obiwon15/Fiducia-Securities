@@ -119,7 +119,17 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
               // records = records.Where(c=>c.Id== filter.Search);    
             }
 
-            
+            if(filter.PortfolioId  is not null)
+            {
+                records = records.Where(c => c.CustomerPortfolioId == filter.PortfolioId.ToString());
+            }
+
+            if(filter.CustomerId is not null)
+            {
+                records = records.Where(c => c.SubAccountId == filter.CustomerId);
+            }
+
+
 
             if (filter.Start_Date is not null)
                 records = records.Where(c => c.Updated_At >= filter.Start_Date.Value.StartofDay());
