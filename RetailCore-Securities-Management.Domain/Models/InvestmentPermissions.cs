@@ -38,6 +38,15 @@ namespace RetailCore_Securities_Management.Domain.Models
         public const string AUTHORIZE_NAIRA_TAKINGS_TRANSACTION = "AUTHORIZE_NAIRA_TAKINGS_TRANSACTION";
         #endregion
 
+
+        #region Securities Permissions
+        public const string CREATE_SECURITIES = "CREATE_SECURITIES";
+        public const string APPROVE_SECURITIES = "APPROVE_SECURITIES";
+        public const string VIEW_ALL_SECURITIES = "VIEW_ALL_SECURITIES";
+        public const string VIEW_ALL_SECURITIES_REQUEST = "VIEW_ALL_SECURITIES_REQUEST";
+        public const string MODIFY_SECURITIES = "MODIFY_SECURITIES";
+        #endregion
+
         public static List<string> GetPermissions()
         {
             var result = new List<string>();
@@ -62,6 +71,14 @@ namespace RetailCore_Securities_Management.Domain.Models
             result.Add(AUTHORIZE_SECURITIES);
             result.Add(VIEW_BOOKED_SECURITIES);
             result.Add(BOOK_SECURITIES);
+
+
+            result.Add(CREATE_SECURITIES);
+            result.Add(APPROVE_SECURITIES);
+            result.Add(VIEW_ALL_SECURITIES);
+            result.Add(VIEW_ALL_SECURITIES_REQUEST);
+            result.Add(MODIFY_SECURITIES);
+
             return result;
         }
     }

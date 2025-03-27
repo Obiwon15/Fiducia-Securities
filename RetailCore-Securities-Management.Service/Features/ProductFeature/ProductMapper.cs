@@ -15,7 +15,7 @@ namespace RetailCore_Securities_Management.Service.Features.ProductFeature
             product.Issuer = model.Issuer;
             product.Description = model.Description;
             product.InstrumentName = model.InstrumentName;
-            product.InterestBearingInstrumentType = model.InterestBearingInstrumentType.Value;
+           
             product.ISIN = model.ISIN;
             product.BloombergRefNo = model.BloombergRefNo;
             product.Currency = model.Currency;
@@ -35,6 +35,7 @@ namespace RetailCore_Securities_Management.Service.Features.ProductFeature
                 product.LastCouponDate = model.LastCouponDate;
                 product.NextCouponDate = model.NextCouponDate;
                 product.WithouholdingTax = model.WithouholdingTax;
+                product.InterestBearingInstrumentType = model.InterestBearingInstrumentType.Value;
             }
 
             if (isNew)
@@ -110,12 +111,11 @@ namespace RetailCore_Securities_Management.Service.Features.ProductFeature
             newname = newname.Replace(" ", "-");
             return newname;
         }
-        //private async Task<Product> ModelMapping(NewProductModel model, Product product, bool isNew, AppUser user)
-        //{
-        //    return await ProductMapper.MapToProduct(model, product, isNew, user);
-        //}
+    
     }
 
+
+  
 
 }
 

@@ -8,7 +8,7 @@ namespace RetailCore_Securities_Management.Domain.Entities
         public string Issuer { get; set; }
         public string ProductName { get; set; }
         public string InstrumentName { get; set; }
-        public InterestBearingInstrumentType InterestBearingInstrumentType { get; set; }
+        public InterestBearingInstrumentType? InterestBearingInstrumentType { get; set; }
         public string ISIN { get; set; }
 
         public string BloombergRefNo { get; set; }

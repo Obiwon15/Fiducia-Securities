@@ -57,6 +57,8 @@ namespace RetailCore_Securities_Management.Domain.Entities.Booking
         public Guid? SecurityBookingRequestId { get; set; }
         public string Issuer { get; set; }
         public decimal Discount_Premium { get; set; }
+        public DateOnly MaturityDate { get; set; }
+        public decimal RedemptionAmount { get; set; }
 
     }
 

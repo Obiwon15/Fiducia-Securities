@@ -128,27 +128,32 @@ namespace RetailCore_Securities_Management.Service.Features.BondCalculationFeatu
             return new AppResponse<CalcInvestmentBondResponse>(result, "Success");
         }
 
-        public async Task<AppResponse<bool>> TestJournalEntries(AppUser user, decimal faceValue, decimal consideration, decimal price, decimal mtmAdjustment, string token)
+        public async Task<AppResponse<bool>> TestJournalEntries(AppUser user, decimal faceValue, decimal consideration, decimal price, decimal mtmAdjustment, 
+            decimal couponRate, decimal position, decimal currentDsPrAmt,
+            DateOnly valueDate, DateOnly maturityDate, string token)
         {
-            await LongplusSell(user, faceValue, consideration, price, 0, token);
+            await LongplusSell(user, faceValue, consideration, price, 0, couponRate, position, currentDsPrAmt,
+            valueDate, maturityDate, token);
             return new AppResponse<bool>(true);
         }
 
-        public async Task LongplusSell(AppUser user, decimal faceValue, decimal consideration, decimal price, decimal mtmAdjustment, string token)
+        public async Task LongplusSell(AppUser user, decimal faceValue, decimal consideration, decimal price, decimal mtmAdjustment, 
+            decimal couponRate, decimal position, decimal currentDsPrAmt,
+            DateOnly valueDate, DateOnly maturityDate, string token)
         {
             var bookingInfo = new SecurityBooking
             {
                 SecurityName = "Test Security",
                 SecurityCode = "Test Code",
-                ValueDate = new DateOnly(2024, 10, 8),
-                Position = 1850000000,
+                ValueDate = valueDate,
+                Position = position,
             };
 
             var productInfo = new Product
             {
-                CouponRate = 21,
+                CouponRate = couponRate,
                 CouponFrequency = Domain.Common.SecurityPurchaseIntervals.SemiAnnually,
-                MaturityDate = new DateOnly(2028, 3, 20),
+                MaturityDate = maturityDate,
                 Currency = "NGN",
             };
 
@@ -177,7 +182,7 @@ namespace RetailCore_Securities_Management.Service.Features.BondCalculationFeatu
                 Interval = productInfo.CouponFrequency.Value,
                 CurrentFaceValuePostition = - (bookingInfo.Position),
                 CurrentMtmAdjustmentAmount = 0,
-                CurrrentDiscountPremiumAmount = 15000000,
+                CurrrentDiscountPremiumAmount = currentDsPrAmt,
                 ValueDate = bookingInfo.ValueDate,
                 MaturityDate = productInfo.MaturityDate,
 
@@ -193,14 +198,14 @@ namespace RetailCore_Securities_Management.Service.Features.BondCalculationFeatu
             journal.AddDebitEntry(new()
             {
                 debitAccountNumber = glMapping.CBN_NostroAccount,
-                debitAmount = consideration,
+                debitAmount = AsPositive(consideration),
                 debitNarration = $"Consideration, Sale of {bookingInfo.SecurityName}"
             });
 
             journal.AddDebitEntry(new()
             {
                 debitAccountNumber = glMapping.Discount_PremiumAccount,
-                debitAmount = calc.DiscountPremiumAmountShortBuyLongSale,
+                debitAmount = AsPositive(calc.DiscountPremiumAmountShortBuyLongSale),
                 debitNarration = $"discount/premium Sale of {bookingInfo.SecurityName}"
             });
 
@@ -227,7 +232,8 @@ namespace RetailCore_Securities_Management.Service.Features.BondCalculationFeatu
                 creditNarration = $"Coupon {bookingInfo.SecurityName}"
             });
 
-            var total = consideration + calc.DiscountPremiumAmountShortBuyLongSale + calc.MtmAdjtAmtLongSaleShortBuy + faceValue + calc.CouponReceivable;
+            var total = - (consideration) + calc.DiscountPremiumAmountShortBuyLongSale + calc.MtmAdjtAmtLongSaleShortBuy + faceValue + calc.CouponReceivable;
+            total = total * -1;
 
             //journal.creditEntries.Sum(c => c.creditAmount) + journal.debitEntries.Sum(c => c.debitAmount);
             //TODO: SET p OR L Amount
