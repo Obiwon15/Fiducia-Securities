@@ -152,10 +152,11 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
             if (product is null)
                 throw new ValidationException("Product selected for this booking not found");
 
-           
+
             securityBooking.SecurityCode = product.SecurityCode;
             securityBooking.SecurityName = product.SecurityName;
             securityBooking.Issuer = product.Issuer;
+            securityBooking.MaturityDate = product.MaturityDate;
 
             var description = "";
             bool existed = false;
@@ -163,7 +164,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
             var existingSecurity = await _securityBookingRepository.GetBy(c => c.SecurityCode == product.SecurityCode);
             if (existingSecurity is null)
             {
-                description = $"Security booking created and approved for {securityBooking.BookingType.ToString()} by {user.FullName}";
+                description = $"Security purchase created and approved for {securityBooking.BookingType.ToString()} by {user.FullName}";
                 securityBooking.Created_By = request.Created_By;
                 securityBooking.Created_By_Id = request.Created_By_Id;
                 securityBooking.Created_By_Branch = request.Created_By_Branch;
@@ -257,7 +258,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                         securityBooking.Consideration = (-model.Consideration.Value);
 
                         st.FaceValue = (-model.FaceValue.Value);
-                        st.Consideration =(-model.Consideration.Value);
+                        st.Consideration = (-model.Consideration.Value);
                     }
                 }
                 else
@@ -485,6 +486,11 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
             subAccount.Amount += amount;
             await _repoSubAccount.UpdateAsync(subAccount);
 
+
+        }
+
+        async Task CreateCouponSchedule(SecurityBooking bookinig)
+        {
 
         }
     }

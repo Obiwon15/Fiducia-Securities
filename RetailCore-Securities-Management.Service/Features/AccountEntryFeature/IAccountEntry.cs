@@ -6,6 +6,10 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
     public interface IAccountEntry
     {
         Task AdditionalPurchase(Guid bookingId, Guid requestId, AppUser user, SecurityTransaction transaction, string token);
+        Task Fvoci_AdditionalPurchase(Guid bookingId, Guid requestId, AppUser user, SecurityTransaction transaction, string token);
+        Task Fvoci_LongBuy(Guid bookingId, Guid requestId, AppUser user, SecurityTransaction transaction, string token);
+        Task Fvoci_OverBuyingTopUp(Guid bookingId, Guid requestId, AppUser user, SecurityTransaction transaction, string token);
+        Task Fvoci_ShortplusBuy(Guid bookingId, Guid requestId, AppUser user, SecurityTransaction transaction, string token);
         Task LongBuy(Guid bookingId, Guid requestId, AppUser user, string token);
         Task LongplusSell(Guid bookingId, Guid requestId, AppUser user, SecurityTransaction transaction, string token);
         Task OverBuyingTopUp(Guid bookingId, Guid requestId, AppUser user, DateOnly valueDate, decimal faceValue, decimal price, decimal mtmAdjustment, string token);
