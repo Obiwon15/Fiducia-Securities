@@ -59,6 +59,7 @@ namespace RetailCore_Securities_Management.Domain.Entities.Booking
         public decimal Discount_Premium { get; set; }
         public DateOnly MaturityDate { get; set; }
         public decimal RedemptionAmount { get; set; }
+        public decimal Mtm_Adjustment_Amount { get; set; }
 
     }
 
