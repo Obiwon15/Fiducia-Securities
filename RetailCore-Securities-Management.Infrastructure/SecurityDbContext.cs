@@ -4,6 +4,7 @@ using Microsoft.EntityFrameworkCore.ChangeTracking;
 using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
 using RetailCore_Securities_Management.Domain.Entities;
 using RetailCore_Securities_Management.Domain.Entities.Booking;
+using RetailCore_Securities_Management.Domain.Entities.CorporateAction;
 using RetailCore_Securities_Management.Domain.Entities.GLMapping;
 using System;
 using System.Collections.Generic;
@@ -39,7 +40,8 @@ namespace RetailCore_Securities_Management.Infrastructure
         public DbSet<SubAccount> SubAccounts { get; set; }
         public DbSet<SubAccountRequest> SubAccountRequests { get; set; }
 
-        public DbSet<SecurityTransaction> SecurityTransactions { get; set; }    
+        public DbSet<SecurityTransaction> SecurityTransactions { get; set; }   
+        public DbSet<CorporateCoupon> CorporateCoupons { get; set; }
 
 
         public override Task<int> SaveChangesAsync(CancellationToken cancellationToken = new CancellationToken())
@@ -72,6 +74,10 @@ namespace RetailCore_Securities_Management.Infrastructure
 
             modelBuilder.Entity<SecurityBooking>().HasQueryFilter(s => !s.Deleted);
             modelBuilder.Entity<SecurityBookingRequest>().HasQueryFilter(s => !s.Deleted);
+
+            modelBuilder.Entity<SecurityBooking>().Property(c=>c.Yield).HasColumnType("decimal(18,4)");
+
+
 
             //modelBuilder.Entity<CustomerPortfolio>()
             //       .Property(e => e.SubAccounts)

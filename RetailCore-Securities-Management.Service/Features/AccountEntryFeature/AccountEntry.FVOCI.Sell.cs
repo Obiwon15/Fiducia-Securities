@@ -273,7 +273,7 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
                 creditNarration = $"Sale of {bookingInfo.SecurityName}"
             });
 
-            var total = calc.BondConsideration + calc.DiscountPremiumAmount + calc.MtmAdjtAmtLongSaleShortBuy + faceValue + calc.CouponReceivable;
+            var total = calc.BondConsideration + calc.DiscountPremiumAmount + calc.MtmAdjtAmtLongSaleShortBuy + transaction.FaceValue + calc.CouponReceivable;
 
             //TODO: PL Amount
             if (total < 0)
