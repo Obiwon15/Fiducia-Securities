@@ -422,6 +422,9 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
             if (model.BookingType != BookingType.CouterParty)
                 await UpdateSubAccount(model.SubAccountId.Value, st.FaceValue, model.BookingType.Value, model.BookingTransactionType);
 
+            if (product.ProductType == ProductType.InterestBearing)
+                await CreateCouponSchedule(securityBooking, product);
+
             await _activitylogService.AddLog(new() { Description = description, SecurityBookingId = securityBooking.Id, SecurityBookingRequestId = request.Id });
 
         }
@@ -516,11 +519,11 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                     compInterestInterval = 0;
                     break;
             }
-          
 
+            TimeOnly time = new TimeOnly(0, 0, 0);
             while (bookinig.ValueDate < bookinig.MaturityDate)
             {
-                TimeOnly time = new TimeOnly(0, 0, 0);
+               
               
                 DateTime nextCouponDate = COUPNCDCalc(bookinig.ValueDate.ToDateTime(time), bookinig.MaturityDate.ToDateTime(time), compInterestInterval);
 
@@ -539,8 +542,11 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
         public static DateTime COUPNCDCalc(DateTime valueDate, DateTime maturityDate, int interval)
         {
             var nextCouponDate = Financial.CoupNCD(valueDate, maturityDate, (Frequency)interval, (DayCountBasis)1);
+           
             return nextCouponDate;
 
         }
+
+
     }
 }
