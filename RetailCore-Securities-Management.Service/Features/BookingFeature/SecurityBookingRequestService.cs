@@ -526,7 +526,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
             {
                
               
-                DateTime nextCouponDate = COUPNCDCalc(bookinig.ValueDate.ToDateTime(time), bookinig.MaturityDate.ToDateTime(time), compInterestInterval);
+                DateTime nextCouponDate = COUPNCDCalc(valueDate.ToDateTime(time), bookinig.MaturityDate.ToDateTime(time), compInterestInterval);
 
                 var securityCouponDates = new CouponSchedule
                 {
