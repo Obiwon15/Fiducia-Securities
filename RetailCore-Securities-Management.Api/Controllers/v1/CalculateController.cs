@@ -32,9 +32,13 @@ namespace RetailCore_Securities_Management.Api.Controllers.v1
 
         [AllowAnonymous]
         [HttpPost("test-journal-entries")]
-        public async Task<IActionResult> JournalEntriesTest(decimal faceValue, decimal consideration, decimal price)
+        public async Task<IActionResult> JournalEntriesTest(decimal faceValue, decimal consideration, decimal price,
+            decimal couponRate, decimal position, decimal currentDsPrAmt,
+            DateOnly valueDate, DateOnly maturityDate)
         {
-            var response = await _bondCalculationService.TestJournalEntries(CurrentUser, faceValue, consideration, price, 0, GetBearerToken());
+            var response = await _bondCalculationService.TestJournalEntries(CurrentUser, faceValue, consideration, price, 0, 
+                couponRate, position, currentDsPrAmt,
+                valueDate, maturityDate, GetBearerToken());
             return Ok(response);
         }
     }

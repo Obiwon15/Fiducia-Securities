@@ -11,6 +11,8 @@ namespace RetailCore_Securities_Management.Service.Features.BondCalculationFeatu
     public interface IBondCalculationService
     {
         AppResponse<CalcInvestmentBondResponse> AllBondCalc(CalcInvestmentBondModel model);
-        Task<AppResponse<bool>> TestJournalEntries(AppUser user, decimal faceValue, decimal consideration, decimal price, decimal mtmAdjustment, string token);
+        Task<AppResponse<bool>> TestJournalEntries(AppUser user, decimal faceValue, decimal consideration, decimal price, decimal mtmAdjustment,
+            decimal couponRate, decimal position, decimal currentDsPrAmt,
+            DateOnly valueDate, DateOnly maturityDate, string token);
     }
 }

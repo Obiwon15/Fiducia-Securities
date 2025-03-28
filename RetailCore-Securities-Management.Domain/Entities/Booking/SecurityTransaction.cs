@@ -36,5 +36,6 @@ namespace RetailCore_Securities_Management.Domain.Entities.Booking
 
         public string Currency { get; set; }
         public decimal Discount_Premium { get; set; }
+        public decimal Mtm_Adjustment_Amount { get; set; }
     }
 }
