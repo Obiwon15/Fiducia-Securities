@@ -4,6 +4,7 @@ using RetailCore_Securities_Management.Service.Features.AccountEntryFeature;
 using RetailCore_Securities_Management.Service.Features.ActivityLogFeatures;
 using RetailCore_Securities_Management.Service.Features.BondCalculationFeature;
 using RetailCore_Securities_Management.Service.Features.BookingFeature;
+using RetailCore_Securities_Management.Service.Features.CouporateActionFeatures;
 using RetailCore_Securities_Management.Service.Features.CustomerPortfolioFeature;
 using RetailCore_Securities_Management.Service.Features.CustomerPortfolioRequestFeature;
 using RetailCore_Securities_Management.Service.Features.GLMappingFeature.PortfolioCategoryRequestServices;
@@ -53,6 +54,8 @@ namespace RetailCore_Securities_Management.Service
             services.AddTransient<ISecurityBookingRequestService, SecurityBookingRequestService>();
             services.AddTransient<IBondCalculationService, BondCalculationService>();
             services.AddTransient<IAccountEntry, AccountEntry>();
+
+            services.AddTransient<IGenerateCorporateCoupon, GenerateCorporateCoupon>();
 
 
 
