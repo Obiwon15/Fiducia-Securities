@@ -521,7 +521,8 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
             }
 
             TimeOnly time = new TimeOnly(0, 0, 0);
-            while (bookinig.ValueDate < bookinig.MaturityDate)
+            DateOnly valueDate = bookinig.ValueDate;
+            while (valueDate < bookinig.MaturityDate)
             {
                
               
@@ -534,6 +535,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                 };
 
                 couponDates.Add(securityCouponDates);
+                valueDate = DateOnly.FromDateTime(nextCouponDate);
             }
 
             await _securityCouponDates.AddManyAsync(couponDates);
