@@ -422,7 +422,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
             if (model.BookingType != BookingType.CouterParty)
                 await UpdateSubAccount(model.SubAccountId.Value, st.FaceValue, model.BookingType.Value, model.BookingTransactionType);
 
-            if (product.ProductType == ProductType.InterestBearing)
+            if (product.ProductType == ProductType.InterestBearing && !existed)
                 await CreateCouponSchedule(securityBooking, product);
 
             await _activitylogService.AddLog(new() { Description = description, SecurityBookingId = securityBooking.Id, SecurityBookingRequestId = request.Id });
@@ -521,11 +521,11 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
             }
 
             TimeOnly time = new TimeOnly(0, 0, 0);
-            while (bookinig.ValueDate < bookinig.MaturityDate)
-            {
-               
+            DateOnly valueDate = bookinig.ValueDate;
+            while (valueDate < bookinig.MaturityDate)
+            {              
               
-                DateTime nextCouponDate = COUPNCDCalc(bookinig.ValueDate.ToDateTime(time), bookinig.MaturityDate.ToDateTime(time), compInterestInterval);
+                DateTime nextCouponDate = COUPNCDCalc(valueDate.ToDateTime(time), bookinig.MaturityDate.ToDateTime(time), compInterestInterval);
 
                 var securityCouponDates = new CouponSchedule
                 {
@@ -534,6 +534,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                 };
 
                 couponDates.Add(securityCouponDates);
+                valueDate = DateOnly.FromDateTime(nextCouponDate);
             }
 
             await _securityCouponDates.AddManyAsync(couponDates);

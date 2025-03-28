@@ -22,9 +22,9 @@ namespace RetailCore_Securities_Management.Service.Features.CouporateActionFeatu
         }
 
 
-        public async Task GenerateCorporateCouponAsync()
+        public async Task GenerateCorporateCouponAsync(DateOnly dueDate)
         {
-            DateOnly dueDate = DateOnly.FromDateTime(DateTime.Now);
+             dueDate = DateOnly.FromDateTime(DateTime.Now);
             var couponDates = await _couponScheduleRepo.GetAllQueryable(c => c.CouponDate == dueDate, null, c => c.SecurityBooking);
 
             TimeOnly time = new TimeOnly(0, 0, 0);
