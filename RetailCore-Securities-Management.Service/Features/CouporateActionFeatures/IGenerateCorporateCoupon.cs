@@ -4,6 +4,6 @@ namespace RetailCore_Securities_Management.Service.Features.CouporateActionFeatu
     public interface IGenerateCorporateCoupon
     {
       //  static abstract decimal PaymentCouponAmountCalc(decimal faceValue, decimal couponRate, DateTime couponDate);
-        Task GenerateCorporateCouponAsync();
+        Task GenerateCorporateCouponAsync(DateOnly dueDate);
     }
 }
