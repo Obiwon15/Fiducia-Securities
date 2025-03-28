@@ -82,9 +82,11 @@ namespace RetailCore_Securities_Management.Service.Features.CorporateRedemptionF
             var records = await _corpRedemption.GetAllQueryable(null, null, null);
             records = records.OrderByDescending(c => c.Updated_At).AsQueryable();
 
+            records = records.Where(c => c.Position > 0);
+
             if (!string.IsNullOrEmpty(filter.Search))
             {
-                records = records.Where(c => c.Issuer.ToLower().Trim() == filter.Search.ToLower().Trim());
+                records = records.Where(c => c.Security.ToLower().Trim() == filter.Search.ToLower().Trim());
             }
 
 
