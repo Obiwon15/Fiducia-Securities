@@ -131,7 +131,7 @@ namespace RetailCore_Securities_Management.Infrastructure
 
         public async Task<int> UpdateRangeAsync(List<T> entities)
         {
-            _dbContext.Set<T>().UpdateRange(entities);
+            _dbContext.Set<T>().UpdateRange(entities); 
             return await _dbContext.SaveChangesAsync();
 
         }
