@@ -212,6 +212,9 @@ namespace RetailCore_Securities_Management.Infrastructure.Migrations
                     b.Property<decimal>("RedemptionAmount")
                         .HasColumnType("numeric");
 
+                    b.Property<int>("RedemptionApprovalStatus")
+                        .HasColumnType("integer");
+
                     b.Property<Guid?>("SecurityBookingRequestId")
                         .HasColumnType("uuid");
 
