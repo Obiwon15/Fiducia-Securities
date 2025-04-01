@@ -128,6 +128,7 @@ namespace RetailCore_Securities_Management.Service.Features.CouporateActionFeatu
                        // join p in Product on sb.SecurityBooking.ProductId equals p.Id
                         select new CorporateCouponModel
                         {
+                            Id = sb.Id,
                             SecurityBookingId = sb.SecurityBooking.Id,
                             CouponApprovalStatus = sb.CouponApprovalStatus,
                             Position = sb.Position,

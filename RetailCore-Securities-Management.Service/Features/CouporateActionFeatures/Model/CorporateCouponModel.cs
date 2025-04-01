@@ -9,6 +9,7 @@ namespace RetailCore_Securities_Management.Service.Features.CouporateActionFeatu
 {
     public class CorporateCouponModel
     {
+        public Guid Id { get; set; }
         public Guid SecurityBookingId { get; set; }
         public string Security { get; set; }
 
