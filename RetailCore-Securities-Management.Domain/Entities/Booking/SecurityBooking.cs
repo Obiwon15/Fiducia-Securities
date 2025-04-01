@@ -25,8 +25,9 @@ namespace RetailCore_Securities_Management.Domain.Entities.Booking
         public decimal Price { get; set; }
         public string Narration { get; set; }
         public decimal Consideration { get; set; }
+        public RedemptionApprovalStatus RedemptionApprovalStatus { get; set; }
 
-#region for customers
+        #region for customers
         public Guid? CustomerPortfolioId { get; set; }
         public Guid? SubAccountId { get; set; }
         #endregion
@@ -73,5 +74,12 @@ namespace RetailCore_Securities_Management.Domain.Entities.Booking
     {
         Buy=0,
         Sell=1,
+    }
+
+    public enum RedemptionApprovalStatus
+    {
+        Pending = 0,
+        Approved,
+        Rejected
     }
 }
