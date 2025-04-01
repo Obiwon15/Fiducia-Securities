@@ -22,36 +22,6 @@ namespace RetailCore_Securities_Management.Api.Controllers.v1
         }
 
 
-        //[Permission(InvestmentPermissions.CREATE_INVESTMENT_PRODUCT)]
-        //[HttpPost("add")]
-        //public async Task<IActionResult> Add([FromBody] CorporateCouponModel model)
-        //{
-
-        //    var result = await _service.AddCorporateCouponView(model, CurrentUser);
-
-        //    return Ok(result);
-        //}
-
-        //[Permission(InvestmentPermissions.CREATE_INVESTMENT_PRODUCT)]
-        //[HttpPut("edit/{id}")]
-        //public async Task<IActionResult> Edit([FromBody] CorporateCouponModel model, Guid id)
-        //{
-        //    var result = await _service.EditCorporateCoupon(id, model, CurrentUser);
-
-        //    return Ok(result);
-        //}
-
-
-        //[Permission($"{InvestmentPermissions.CREATE_INVESTMENT_PRODUCT},{InvestmentPermissions.VIEW_ALL_INVESTMENT_PRODUCT_RECORDS},{InvestmentPermissions.AUTHORIZE_INVESTMENT_PRODUCT_REQUESTS},{InvestmentPermissions.LIQUIDATE_INVESTMENT},{InvestmentPermissions.BOOK_INVESTMENT},{InvestmentPermissions.LIQUIDATE_INVESTMENT},{InvestmentPermissions.AUTHORIZE_INVESTMENT_MANAGEMENT_REQUESTS}")]
-        //[HttpPost]
-        //[ProducesResponseType(typeof(PagedResponse<CorporateCoupon>), 200)]
-        //public async Task<IActionResult> GetAll([FromBody] GetCorpRedemptionFilter filter)
-        //{
-        //    var result = await _service.GetAll(filter, CurrentUser);
-
-        //    return Ok(result);
-        //}
-
         [HttpGet("stats")]
         [ProducesResponseType(typeof(AppResponse<object>), 200)]
         public async Task<IActionResult> Stats(AppUser user)
