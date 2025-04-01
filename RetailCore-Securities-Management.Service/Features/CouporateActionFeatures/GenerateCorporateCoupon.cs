@@ -198,7 +198,7 @@ namespace RetailCore_Securities_Management.Service.Features.CouporateActionFeatu
 
         public async Task<AppResponse<object>> GetCorporateCouponStats(AppUser user)
         {
-            var records = await _corporateCouponRepo.GetAllQueryable(null, null, null);
+            var records = await _corporateCouponRepo.GetAllQueryable(c=>c.CouponApprovalStatus == CouponApprovalStatus.Pending, null, null);
             records = records.OrderByDescending(c => c.Updated_At).AsQueryable();
 
 
