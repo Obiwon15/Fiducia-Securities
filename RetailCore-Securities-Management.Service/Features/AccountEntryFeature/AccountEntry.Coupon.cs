@@ -11,7 +11,7 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
 {
     public partial class AccountEntry
     {
-        public async Task Corporate_CouponPay(Guid bookingId,  AppUser user, SecurityBooking booking, decimal amount, string token)
+        public async Task Corporate_CouponPay(Guid bookingId,  AppUser user, decimal amount, string token)
         {
             var accountingInfo = await Initialize(bookingId);
             var glMapping = accountingInfo.glMapping;
