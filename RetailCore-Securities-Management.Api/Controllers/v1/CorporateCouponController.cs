@@ -16,7 +16,7 @@ namespace RetailCore_Securities_Management.Api.Controllers.v1
             //_activitylogService = activitylogService;
         }
 
-        [HttpPost("get-all")]
+        [HttpPost]
         [ProducesResponseType(typeof(AppResponse<object>), 200)]
         public async Task<IActionResult> GetAll(GetCorpRedemptionFilter filter)
         {
@@ -60,6 +60,13 @@ namespace RetailCore_Securities_Management.Api.Controllers.v1
             return Ok(result);
         }
 
+        [HttpPost("generate")]
+        [ProducesResponseType(typeof(AppResponse<object>), 200)]
+        public async Task<IActionResult> Generate()
+        {
+            await _service.GenerateCorporateCouponforAll();
+            return Ok("gemerated");
+        }
 
 
         //[Permission($"{InvestmentPermissions.CREATE_INVESTMENT_PRODUCT},{InvestmentPermissions.AUTHORIZE_INVESTMENT_PRODUCT_REQUESTS}")]

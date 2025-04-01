@@ -9,12 +9,13 @@ namespace RetailCore_Securities_Management.Service.Features.CouporateActionFeatu
 {
     public class CorporateCouponModel
     {
+        public Guid Id { get; set; }
         public Guid SecurityBookingId { get; set; }
         public string Security { get; set; }
 
         public decimal Position { get; set; }
         public decimal AmountDue { get; set; }
-        public DateTime CouponDate { get; set; }
+        public DateOnly CouponDate { get; set; }
         public CouponApprovalStatus CouponApprovalStatus { get; set; }
 
         public decimal? WithHoldingTax { get; set; }

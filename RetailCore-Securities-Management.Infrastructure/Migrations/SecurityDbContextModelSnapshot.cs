@@ -568,8 +568,8 @@ namespace RetailCore_Securities_Management.Infrastructure.Migrations
                     b.Property<int>("CouponApprovalStatus")
                         .HasColumnType("integer");
 
-                    b.Property<DateTime>("CouponDate")
-                        .HasColumnType("timestamp with time zone");
+                    b.Property<DateOnly>("CouponDate")
+                        .HasColumnType("date");
 
                     b.Property<DateTime>("Created_At")
                         .HasColumnType("timestamp with time zone");

@@ -17,5 +17,6 @@ namespace RetailCore_Securities_Management.Service.Features.CouporateActionFeatu
         Task<AppResponse<bool>> Approve(Guid corpId, AppUser user);
         
         Task<AppResponse<bool>> Delete(Guid requestId, AppUser user);
+        Task GenerateCorporateCouponforAll();
     }
 }

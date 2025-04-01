@@ -15,7 +15,7 @@ namespace RetailCore_Securities_Management.Domain.Entities.CorporateAction
 
         public decimal Position { get; set; }
         public decimal AmountDue { get; set; }
-        public DateTime CouponDate { get; set; }
+        public DateOnly CouponDate { get; set; }
         public CouponApprovalStatus CouponApprovalStatus { get; set; }
 
     }

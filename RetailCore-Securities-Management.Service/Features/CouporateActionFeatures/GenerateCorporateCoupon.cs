@@ -33,14 +33,27 @@ namespace RetailCore_Securities_Management.Service.Features.CouporateActionFeatu
             dueDate = DateOnly.FromDateTime(DateTime.Now);
             var couponDates = await _couponScheduleRepo.GetAllQueryable(c => c.CouponDate == dueDate, null, c => c.SecurityBooking);
 
+            await CreateCouponPayment(couponDates);
+
+        }
+
+        public async Task GenerateCorporateCouponforAll()
+        {
+            
+            var couponDates = await _couponScheduleRepo.GetAllQueryable(null, null, c => c.SecurityBooking);
+
+            await CreateCouponPayment(couponDates);
+
+        }
+
+        private async Task CreateCouponPayment(IQueryable<CouponSchedule> couponDates)
+        {
             TimeOnly time = new TimeOnly(0, 0, 0);
             foreach (var couponDate in couponDates)
             {
 
                 var existing = await _corporateCouponRepo.GetBy(c => c.SecurityBookingId == couponDate.SecurityBookingId
-                                                      && c.CouponDate.Date.Year == couponDate.CouponDate.Year
-                                                      && c.CouponDate.Date.Month == couponDate.CouponDate.Month
-                                                      && c.CouponDate.Date.Day == couponDate.CouponDate.Day);
+                                                      && c.CouponDate== couponDate.CouponDate);
                 if (existing is not null)
                     continue;
 
@@ -54,15 +67,13 @@ namespace RetailCore_Securities_Management.Service.Features.CouporateActionFeatu
                     Security = couponDate.SecurityBooking.SecurityCode,
                     Position = couponDate.SecurityBooking.Position,
                     AmountDue = PaymentCouponAmountCalc(couponDate.SecurityBooking.Position, product.CouponRate.Value, couponDate.CouponDate.ToDateTime(time)),
-                    CouponDate = couponDate.CouponDate.ToDateTime(time),
+                    CouponDate = couponDate.CouponDate,
                     CouponApprovalStatus = CouponApprovalStatus.Pending,
 
                 };
                 await _corporateCouponRepo.AddAsync(corporateCoupon);
 
             }
-
-
         }
 
         private static decimal PaymentCouponAmountCalc(decimal faceValue, decimal couponRate, DateTime couponDate)
@@ -117,6 +128,7 @@ namespace RetailCore_Securities_Management.Service.Features.CouporateActionFeatu
                        // join p in Product on sb.SecurityBooking.ProductId equals p.Id
                         select new CorporateCouponModel
                         {
+                            Id = sb.Id,
                             SecurityBookingId = sb.SecurityBooking.Id,
                             CouponApprovalStatus = sb.CouponApprovalStatus,
                             Position = sb.Position,
@@ -178,12 +190,12 @@ namespace RetailCore_Securities_Management.Service.Features.CouporateActionFeatu
             if (record.CouponApprovalStatus == CouponApprovalStatus.Approved || record.CouponApprovalStatus == CouponApprovalStatus.Rejected)
                 throw new ValidationException($"This request has already been {record.CouponApprovalStatus}");
 
-            var recorddateOnly = DateOnly.FromDateTime(record.CouponDate);
+          //  var recorddateOnly = DateOnly.FromDateTime(record.CouponDate);
 
-            if (GenerateCorporateCouponAsync(recorddateOnly) == null)
-            {
-                return new AppResponse<bool>(false, "No generated coupon for coupon date");
-            }
+            //if (GenerateCorporateCouponAsync(record.CouponDate) == null)
+            //{
+            //    return new AppResponse<bool>(false, "No generated coupon for coupon date");
+            //}
             //var oldRecordValue = record;
 
             record.CouponApprovalStatus = CouponApprovalStatus.Approved;
