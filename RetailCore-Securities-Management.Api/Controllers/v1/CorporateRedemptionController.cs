@@ -21,24 +21,24 @@ namespace RetailCore_Securities_Management.Api.Controllers.v1
         }
 
 
-        [Permission(InvestmentPermissions.CREATE_INVESTMENT_PRODUCT)]
-        [HttpPost("add")]
-        public async Task<IActionResult> Add([FromBody] CorpRedemptionModel model)
-        {
+        //[Permission(InvestmentPermissions.CREATE_INVESTMENT_PRODUCT)]
+        //[HttpPost("add")]
+        //public async Task<IActionResult> Add([FromBody] CorpRedemptionModel model)
+        //{
 
-            var result = await _service.AddCorporateRedemption(model, CurrentUser);
+        //    var result = await _service.AddCorporateRedemption(model, CurrentUser);
 
-            return Ok(result);
-        }
+        //    return Ok(result);
+        //}
 
-        [Permission(InvestmentPermissions.CREATE_INVESTMENT_PRODUCT)]
-        [HttpPut("edit/{id}")]
-        public async Task<IActionResult> Edit([FromBody] CorpRedemptionModel model, Guid id)
-        {
-            var result = await _service.EditCorporateRedemption(id, model, CurrentUser);
+        //[Permission(InvestmentPermissions.CREATE_INVESTMENT_PRODUCT)]
+        //[HttpPut("edit/{id}")]
+        //public async Task<IActionResult> Edit([FromBody] CorpRedemptionModel model, Guid id)
+        //{
+        //    var result = await _service.EditCorporateRedemption(id, model, CurrentUser);
 
-            return Ok(result);
-        }
+        //    return Ok(result);
+        //}
 
 
         [Permission($"{InvestmentPermissions.CREATE_INVESTMENT_PRODUCT},{InvestmentPermissions.VIEW_ALL_INVESTMENT_PRODUCT_RECORDS},{InvestmentPermissions.AUTHORIZE_INVESTMENT_PRODUCT_REQUESTS},{InvestmentPermissions.LIQUIDATE_INVESTMENT},{InvestmentPermissions.BOOK_INVESTMENT},{InvestmentPermissions.LIQUIDATE_INVESTMENT},{InvestmentPermissions.AUTHORIZE_INVESTMENT_MANAGEMENT_REQUESTS}")]
@@ -53,34 +53,16 @@ namespace RetailCore_Securities_Management.Api.Controllers.v1
 
         [HttpGet("stats")]
         [ProducesResponseType(typeof(AppResponse<object>), 200)]
-        public async Task<IActionResult> Stats(AppUser user)
+        public async Task<IActionResult> Stats(DateOnly maturedate, AppUser user)
         {
-            var result = await _service.GetCorporateRedemptionStats(CurrentUser);
+            var result = await _service.GetCorporateRedemptionStats(maturedate, CurrentUser);
             return Ok(result);
         }
 
-
-        [HttpGet("details/{id}")]
-        public async Task<IActionResult> GetDetails([FromRoute] Guid id)
-        {
-            var result = await _service.GetDetails(id);
-
-
-            return Ok(result);
-        }
-
-        [Permission(InvestmentPermissions.CREATE_INVESTMENT_PRODUCT)]
-        [HttpPut("delete/{id}")]
-        public async Task<IActionResult> Delete( Guid id, AppUser user)
-        {
-            var result = await _service.Delete(id, user);
-
-            return Ok(result);
-        }
 
         [Permission($"{InvestmentPermissions.CREATE_INVESTMENT_PRODUCT},{InvestmentPermissions.AUTHORIZE_INVESTMENT_PRODUCT_REQUESTS}")]
         [HttpPut("approve/{id}")]
-        public async Task<IActionResult> Approve([FromRoute] Guid id)
+        public async Task<IActionResult> Approve([FromRoute] Guid id, AppUser user)
         {
             var result = await _service.Approve(id, CurrentUser);
 

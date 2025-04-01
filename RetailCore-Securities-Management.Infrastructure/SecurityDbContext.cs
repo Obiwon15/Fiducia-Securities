@@ -5,7 +5,6 @@ using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
 using RetailCore_Securities_Management.Domain.Entities;
 using RetailCore_Securities_Management.Domain.Entities.Booking;
 using RetailCore_Securities_Management.Domain.Entities.CorporateAction;
-using RetailCore_Securities_Management.Domain.Entities.CorporateRedemption;
 using RetailCore_Securities_Management.Domain.Entities.GLMapping;
 using System;
 using System.Collections.Generic;
@@ -44,7 +43,6 @@ namespace RetailCore_Securities_Management.Infrastructure
         public DbSet<SecurityTransaction> SecurityTransactions { get; set; }   
         public DbSet<CorporateCoupon> CorporateCoupons { get; set; }
         public DbSet<CouponSchedule> CouponSchedules { get; set; }
-        public DbSet<CorporateRedemption> CorporateRedemptions { get; set; }
 
 
         public override Task<int> SaveChangesAsync(CancellationToken cancellationToken = new CancellationToken())

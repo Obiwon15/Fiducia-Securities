@@ -1,7 +1,6 @@
 ﻿using RetailCore_Securities_Management.Domain.Entities;
 using RetailCore_Securities_Management.Domain.Entities.Booking;
 using RetailCore_Securities_Management.Domain.Entities.CorporateAction;
-using RetailCore_Securities_Management.Domain.Entities.CorporateRedemption;
 using RetailCore_Securities_Management.Domain.Models;
 using RetailCore_Securities_Management.Infrastructure;
 using RetailCore_Securities_Management.Service.Features.CorporateRedemptionFeature.Model;
@@ -31,7 +30,7 @@ namespace RetailCore_Securities_Management.Service.Features.CouporateActionFeatu
 
         public async Task GenerateCorporateCouponAsync(DateOnly dueDate)
         {
-             dueDate = DateOnly.FromDateTime(DateTime.Now);
+            dueDate = DateOnly.FromDateTime(DateTime.Now);
             var couponDates = await _couponScheduleRepo.GetAllQueryable(c => c.CouponDate == dueDate, null, c => c.SecurityBooking);
 
             TimeOnly time = new TimeOnly(0, 0, 0);
@@ -57,7 +56,7 @@ namespace RetailCore_Securities_Management.Service.Features.CouporateActionFeatu
                     AmountDue = PaymentCouponAmountCalc(couponDate.SecurityBooking.Position, product.CouponRate.Value, couponDate.CouponDate.ToDateTime(time)),
                     CouponDate = couponDate.CouponDate.ToDateTime(time),
                     CouponApprovalStatus = CouponApprovalStatus.Pending,
-                    
+
                 };
                 await _corporateCouponRepo.AddAsync(corporateCoupon);
 
@@ -88,103 +87,58 @@ namespace RetailCore_Securities_Management.Service.Features.CouporateActionFeatu
             return Math.Round(result, 2);
         }
 
-        //public async Task<AppResponse<CorporateCouponView>> AddCorporateCouponView(CorporateCouponModel model, AppUser user)
-        //{
-        //    var newCoupon = new CorporateCouponView
-        //    {
-        //        Position = model.Position,
-        //        SecurityBookingId = model.SecurityBookingId,
-        //        AmountDue = model.AmountDue,
-        //        CouponApprovalStatus = model.CouponApprovalStatus,
-        //        CouponDate = model.CouponDate,
-        //        Security = model.Security,
-        //        CouponPaymentFrequency = model.CouponPaymentFrequency,
-        //        CouponRate = model.CouponRate,
-        //        Currency = model.Currency,
-        //        Description = model.Description,
-        //        Issuer = model.Issuer,
-        //        MaturityDate = model.MaturityDate,
-        //        Reason = model.Reason,
-        //        WithHoldingTax = model.WithHoldingTax,
 
-        //    };
-            
-        //    var coupon = await _corporateCouponViewRepo.AddAsync(newCoupon);
-        //   return new AppResponse<CorporateCouponView>(newCoupon, "Corporate coupon returned successfully");
-        //}
 
-        public async Task<AppResponse<bool>> EditCorporateCoupon(Guid corpId, CorporateCouponModel model, AppUser user)
+        public async Task<PagedResponse<IReadOnlyList<CorporateCouponModel>>> GetAll(GetCorpRedemptionFilter filter, AppUser user)
         {
-            var editCorp = await _corporateCouponRepo.GetByIdAsync(corpId);
-            if (editCorp == null)
-            {
-                return new AppResponse<bool>(false, "Corporate Coupon Id does not exist");
-            }
+            //var Security = await _securityBookingRepo.GetAllQueryable(null, null, null);
+            var Product = await _productRepo.GetAllQueryable(null, null, null);
+            var coupon = await _corporateCouponRepo.GetAllQueryable(null, null, null);
 
-            editCorp.MaturityDate = model.MaturityDate;
-            editCorp.CouponDate = model.CouponDate;
-            editCorp.Issuer = model.Issuer;
-            editCorp.Description = model.Description;
-            editCorp.Currency = model.Currency;
-            editCorp.WithHoldingTax = model.WithHoldingTax;
-            editCorp.AmountDue = model.AmountDue;
-            editCorp.Position = model.Position;
+            coupon = coupon.OrderByDescending(c => c.Updated_At).AsQueryable();
 
-            await _corporateCouponRepo.UpdateAsync(editCorp);
-
-            return new AppResponse<bool>(true, "Corporate Coupon updated successfully");
-        }
-
-        //public async Task<PagedResponse<IReadOnlyList<CorporateCoupon>>> GetAll(GetCorpRedemptionFilter filter, AppUser user)
-        //{
-        //    var records = await _corporateCouponRepo.GetAllQueryable(null, null, null);
-        //    records = records.OrderByDescending(c => c.Updated_At).AsQueryable();
-
-        //    if (!string.IsNullOrEmpty(filter.Search))
-        //    {
-        //        records = records.Where(c => c.Security.ToLower().Trim() == filter.Search.ToLower().Trim());
-        //    }
-
-
-        //    if (filter.Start_Date is not null)
-        //        records = records.Where(c => c.MaturityDate >= filter.Start_Date);
-
-        //    if (filter.End_Date is not null)
-        //        records = records.Where(c => c.MaturityDate <= filter.End_Date);
-
-
-        //    var count = records.Count();
-
-        //    var pagedResult = records.Paginate(filter.Page, filter.Page_Size);
-
-        //    return new PagedResponse<IReadOnlyList<CorporateCoupon>>("Success", pagedResult.ToList(), count, filter.Page, filter.Page_Size);
-        //}
-
-        public async Task<PagedResponse<IReadOnlyList<CorporateCoupon>>> GetAll(GetCorpRedemptionFilter filter, AppUser user)
-        {
-            var records = await _corporateCouponRepo.GetAllQueryable(null, null, null);
-            records = records.OrderByDescending(c => c.Updated_At).AsQueryable();
-
-            
-            records = records.Where(c => c.Position > 0);
+            coupon = coupon.Where(c => c.Position > 0);
 
             if (!string.IsNullOrEmpty(filter.Search))
             {
-                records = records.Where(c => c.Security.ToLower().Trim() == filter.Search.ToLower().Trim());
+                coupon = coupon.Where(c => c.SecurityBooking.Issuer.ToLower().Trim() == filter.Search.ToLower().Trim());
             }
 
+
             if (filter.Start_Date is not null)
-                records = records.Where(c => c.MaturityDate >= filter.Start_Date);
+                coupon = coupon.Where(c => c.SecurityBooking.MaturityDate >= filter.Start_Date);
 
             if (filter.End_Date is not null)
-                records = records.Where(c => c.MaturityDate <= filter.End_Date);
+                coupon = coupon.Where(c => c.SecurityBooking.MaturityDate <= filter.End_Date);
 
-            var count = records.Count();
+            var query = from sb in coupon
+                        join p in Product on sb.SecurityBooking.ProductId equals p.Id
+                        select new CorporateCouponModel
+                        {
+                            SecurityBookingId = sb.SecurityBooking.Id,
+                            CouponApprovalStatus = sb.CouponApprovalStatus,
+                            Position = sb.Position,
+                            WithHoldingTax = sb.SecurityBooking.WithHoldingTax,
+                            MaturityDate = sb.SecurityBooking.MaturityDate,
+                            AmountDue = sb.AmountDue,
+                            Description = p.Description,
+                            Currency = p.Currency,
+                            Issuer = p.Issuer,
+                            Security = sb.Security,
+                            //CouponRate = sb,
+                            CouponDate = sb.CouponDate,
+                           
+                            
+                        };
 
-            var pagedResult = records.Paginate(filter.Page, filter.Page_Size);
 
-            return new PagedResponse<IReadOnlyList<CorporateCoupon>>("Success", pagedResult.ToList(), count, filter.Page, filter.Page_Size);
+            var count = query.Count();
+
+            var pagedResult = query.Paginate(filter.Page, filter.Page_Size);
+
+            return new PagedResponse<IReadOnlyList<CorporateCouponModel>>("Success", pagedResult.ToList(), count, filter.Page, filter.Page_Size);
         }
+
 
 
         public async Task<AppResponse<CorporateCoupon>> GetDetails(Guid id)
@@ -213,7 +167,7 @@ namespace RetailCore_Securities_Management.Service.Features.CouporateActionFeatu
 
         public async Task<AppResponse<bool>> Approve(Guid corpId, AppUser user)
         {
-            
+
             var record = await _corporateCouponRepo.GetByIdAsync(corpId);
 
             if (record is null)
@@ -223,8 +177,8 @@ namespace RetailCore_Securities_Management.Service.Features.CouporateActionFeatu
                 throw new ValidationException($"This request has already been {record.CouponApprovalStatus}");
 
             var recorddateOnly = DateOnly.FromDateTime(record.CouponDate);
-            
-            if (GenerateCorporateCouponAsync(recorddateOnly) == null) 
+
+            if (GenerateCorporateCouponAsync(recorddateOnly) == null)
             {
                 return new AppResponse<bool>(false, "No generated coupon for coupon date");
             }
@@ -246,37 +200,6 @@ namespace RetailCore_Securities_Management.Service.Features.CouporateActionFeatu
             return new AppResponse<bool>(true, "Corporate Coupon approved", null);
         }
 
-        public async Task<AppResponse<bool>> Reject(Guid corpId, AppUser user, RejectRequestModel model)
-        {
-
-            var rejectrecord = await _corporateCouponRepo.GetByIdAsync(corpId);
-
-            if (rejectrecord is null)
-                throw new ValidationException("Request not found");
-
-
-            if (rejectrecord.CouponApprovalStatus == CouponApprovalStatus.Approved || rejectrecord.CouponApprovalStatus == CouponApprovalStatus.Pending)
-                throw new ValidationException($"This request has already been {rejectrecord.CouponApprovalStatus}");
-
-            var oldRejectRecord = rejectrecord;
-
-            var rejectmsg = "";
-            var routemsg = "";
-
-            rejectrecord.RecentlyUpdatedMeta = model.RecentlyUpdatedMeta;
-            rejectrecord.RecentlyUpdated = true;
-            rejectrecord.CouponApprovalStatus = CouponApprovalStatus.Rejected;
-            rejectrecord.Approved_By_Id = user.UserId;
-            rejectrecord.Approved_By = user.FullName;
-            rejectrecord.Approved_By_Branch_Id = user.Branch;
-            rejectrecord.Updated_At = DateTime.UtcNow;
-            rejectrecord.Reason = model.Reason;
-
-            await _corporateCouponRepo.UpdateAsync(rejectrecord);
-
-
-            return new AppResponse<bool>(true, $"Customer Portfolio {rejectrecord.CouponApprovalStatus.ToString()} rejected", null);
-        }
 
         public async Task<AppResponse<bool>> Delete(Guid requestId, AppUser user)
         {

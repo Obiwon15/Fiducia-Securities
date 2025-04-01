@@ -23,10 +23,8 @@ namespace RetailCore_Securities_Management.Service.Features.CouporateActionFeatu
         public string Description { get; set; }
 
         public string Currency { get; set; }
-        public CouponPaymentFrequency CouponPaymentFrequency { get; set; }
+        //public CouponPaymentFrequency CouponPaymentFrequency { get; set; }
         public string CouponRate { get; set; }
-        public bool RecentlyUpdated { get; set; }
-        public string RecentlyUpdatedMeta { get; set; }
-        public string Reason { get; set; }
+        
     }
 }

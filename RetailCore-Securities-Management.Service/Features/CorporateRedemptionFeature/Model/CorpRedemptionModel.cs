@@ -1,5 +1,5 @@
-﻿using RetailCore_Securities_Management.Domain.Entities.Booking;
-using RetailCore_Securities_Management.Domain.Entities.CorporateRedemption;
+﻿using RetailCore_Securities_Management.Domain.Entities;
+using RetailCore_Securities_Management.Domain.Entities.Booking;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -21,9 +21,8 @@ namespace RetailCore_Securities_Management.Service.Features.CorporateRedemptionF
         public RedemptionApprovalStatus RedemptionApprovalStatus { get; set; }
 
         public string Currency { get; set; }
-        public string DayCountBasis { get; set; }
+        public CountBasis DayCountBasis { get; set; }
         public string CouponRate { get; set; }
-        public decimal FaceValue { get; set; }
         public DateOnly RedemptionDate { get; set; }
     }
 }

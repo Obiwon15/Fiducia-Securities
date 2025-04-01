@@ -1,5 +1,4 @@
 ﻿using RetailCore_Securities_Management.Domain.Common;
-using RetailCore_Securities_Management.Domain.Entities.CorporateRedemption;
 using System;
 using System.Collections.Generic;
 using System.ComponentModel.DataAnnotations;
