@@ -95,7 +95,7 @@ namespace RetailCore_Securities_Management.Service.Features.CouporateActionFeatu
         {
             //var Security = await _securityBookingRepo.GetAllQueryable(null, null, null);
             var Product = await _productRepo.GetAllQueryable(null, null, null);
-            var coupon = await _corporateCouponRepo.GetAllQueryable(null, null, null);
+            var coupon = await _corporateCouponRepo.GetAllQueryable(null, null, c=>c.SecurityBooking);
 
             coupon = coupon.OrderByDescending(c => c.Updated_At).AsQueryable();
 
@@ -114,7 +114,7 @@ namespace RetailCore_Securities_Management.Service.Features.CouporateActionFeatu
                 coupon = coupon.Where(c => c.SecurityBooking.MaturityDate <= filter.End_Date);
 
             var query = from sb in coupon
-                        join p in Product on sb.SecurityBooking.ProductId equals p.Id
+                       // join p in Product on sb.SecurityBooking.ProductId equals p.Id
                         select new CorporateCouponModel
                         {
                             SecurityBookingId = sb.SecurityBooking.Id,
@@ -123,9 +123,9 @@ namespace RetailCore_Securities_Management.Service.Features.CouporateActionFeatu
                             WithHoldingTax = sb.SecurityBooking.WithHoldingTax,
                             MaturityDate = sb.SecurityBooking.MaturityDate,
                             AmountDue = sb.AmountDue,
-                            Description = p.Description,
-                            Currency = p.Currency,
-                            Issuer = p.Issuer,
+                         //   Description = p.Description,
+                         //   Currency = p.Currency,
+                            Issuer = sb.SecurityBooking.Issuer,
                             Security = sb.Security,
                             //CouponRate = sb,
                             CouponDate = sb.CouponDate,

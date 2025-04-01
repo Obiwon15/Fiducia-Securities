@@ -1,13 +1,8 @@
 ﻿using Microsoft.AspNetCore.Mvc;
 using RetailCore_Securities_Management.Api.Attributes;
-using RetailCore_Securities_Management.Domain.Entities;
 using RetailCore_Securities_Management.Domain.Models;
 using RetailCore_Securities_Management.Service.Features.CorporateRedemptionFeature.Model;
-using RetailCore_Securities_Management.Service.Features.CorporateRedemptionFeature;
-using RetailCore_Securities_Management.Service.Features.ProductRequestFeature.Models;
 using RetailCore_Securities_Management.Service.Features.CouporateActionFeatures;
-using RetailCore_Securities_Management.Service.Features.CouporateActionFeatures.Model;
-using RetailCore_Securities_Management.Domain.Entities.CorporateAction;
 
 namespace RetailCore_Securities_Management.Api.Controllers.v1
 {
@@ -21,7 +16,7 @@ namespace RetailCore_Securities_Management.Api.Controllers.v1
             //_activitylogService = activitylogService;
         }
 
-        [HttpGet("get-all")]
+        [HttpPost("get-all")]
         [ProducesResponseType(typeof(AppResponse<object>), 200)]
         public async Task<IActionResult> GetAll(GetCorpRedemptionFilter filter)
         {
@@ -47,14 +42,14 @@ namespace RetailCore_Securities_Management.Api.Controllers.v1
             return Ok(result);
         }
 
-        [Permission(InvestmentPermissions.CREATE_INVESTMENT_PRODUCT)]
-        [HttpPut("delete/{id}")]
-        public async Task<IActionResult> Delete(Guid id, AppUser user)
-        {
-            var result = await _service.Delete(id, user);
+        //[Permission(InvestmentPermissions.CREATE_INVESTMENT_PRODUCT)]
+        //[HttpPut("delete/{id}")]
+        //public async Task<IActionResult> Delete(Guid id, AppUser user)
+        //{
+        //    var result = await _service.Delete(id, user);
 
-            return Ok(result);
-        }
+        //    return Ok(result);
+        //}
 
         [Permission($"{InvestmentPermissions.CREATE_INVESTMENT_PRODUCT},{InvestmentPermissions.AUTHORIZE_INVESTMENT_PRODUCT_REQUESTS}")]
         [HttpPut("approve/{id}")]
