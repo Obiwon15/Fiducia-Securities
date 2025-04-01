@@ -21,10 +21,17 @@ namespace RetailCore_Securities_Management.Api.Controllers.v1
             //_activitylogService = activitylogService;
         }
 
+        [HttpGet("get-all")]
+        [ProducesResponseType(typeof(AppResponse<object>), 200)]
+        public async Task<IActionResult> GetAll(GetCorpRedemptionFilter filter)
+        {
+            var result = await _service.GetAll(filter, CurrentUser);
+            return Ok(result);
+        }
 
         [HttpGet("stats")]
         [ProducesResponseType(typeof(AppResponse<object>), 200)]
-        public async Task<IActionResult> Stats(AppUser user)
+        public async Task<IActionResult> Stats()
         {
             var result = await _service.GetCorporateCouponStats(CurrentUser);
             return Ok(result);

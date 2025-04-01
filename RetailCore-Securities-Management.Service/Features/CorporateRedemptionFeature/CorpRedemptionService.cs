@@ -1,25 +1,10 @@
-﻿using Azure.Core;
-using Microsoft.AspNetCore.Mvc.RazorPages;
-using Microsoft.EntityFrameworkCore;
-using RetailCore_Securities_Management.Domain.Common;
-using RetailCore_Securities_Management.Domain.Entities;
+﻿using RetailCore_Securities_Management.Domain.Entities;
 using RetailCore_Securities_Management.Domain.Entities.Booking;
 using RetailCore_Securities_Management.Domain.Models;
 using RetailCore_Securities_Management.Infrastructure;
-using RetailCore_Securities_Management.Infrastructure.Migrations;
-using RetailCore_Securities_Management.Service.Features.ActivityLogFeatures;
 using RetailCore_Securities_Management.Service.Features.CorporateRedemptionFeature.Model;
-using RetailCore_Securities_Management.Service.Features.CustomerPortfolioFeature.Model;
-using RetailCore_Securities_Management.Service.Features.CustomerPortfolioRequestFeature;
 using RetailCore_Securities_Management.Service.Features.ProductRequestFeature.Models;
-using RetailCore_Securities_Management.Service.Util;
-using System;
-using System.Collections.Generic;
 using System.ComponentModel.DataAnnotations;
-using System.Linq;
-using System.Text;
-using System.Text.Json;
-using System.Threading.Tasks;
 
 namespace RetailCore_Securities_Management.Service.Features.CorporateRedemptionFeature
 {
@@ -36,27 +21,27 @@ namespace RetailCore_Securities_Management.Service.Features.CorporateRedemptionF
 
         public async Task<PagedResponse<IReadOnlyList<CorpRedemptionModel>>> GetAll(GetCorpRedemptionFilter filter, AppUser user)
         {
-            var Security = await _securityRepo.GetAllQueryable(null, null, null);
-            var Product = await _productRepo.GetAllQueryable(null, null, null);
+            var security = await _securityRepo.GetAllQueryable(null, null, null);
+            var product = await _productRepo.GetAllQueryable(null, null, null);
 
-            Security = Security.OrderByDescending(c => c.Updated_At).AsQueryable();
+            security = security.OrderByDescending(c => c.Updated_At).AsQueryable();
 
-            Security = Security.Where(c => c.Position > 0);
+            security = security.Where(c => c.Position > 0);
 
             if (!string.IsNullOrEmpty(filter.Search))
             {
-                Security = Security.Where(c => c.Issuer.ToLower().Trim() == filter.Search.ToLower().Trim());
+                security = security.Where(c => c.Issuer.ToLower().Trim() == filter.Search.ToLower().Trim());
             }
 
 
             if (filter.Start_Date is not null)
-                Security = Security.Where(c => c.MaturityDate >= filter.Start_Date);
+                security = security.Where(c => c.MaturityDate >= filter.Start_Date);
 
             if (filter.End_Date is not null)
-                Security = Security.Where(c => c.MaturityDate <= filter.End_Date);
+                security = security.Where(c => c.MaturityDate <= filter.End_Date);
 
-            var query = from sb in Security
-                        join p in Product on sb.ProductId equals p.Id
+            var query = from sb in security
+                       // join p in product on sb.ProductId equals p.Id
                         select new CorpRedemptionModel
                         {
                             SecurityBookingId = sb.Id,
@@ -65,19 +50,20 @@ namespace RetailCore_Securities_Management.Service.Features.CorporateRedemptionF
                             WithHoldingTax = sb.WithHoldingTax,
                             MaturityDate = sb.MaturityDate,
                             RedemptionAmount = sb.RedemptionAmount,
-                            Description = p.Description,
-                            Currency = p.Currency,
-                            Issuer = p.Issuer,
+                            //     Description = p.Description,
+                            //     Currency = p.Currency,
+                            Issuer = sb.Issuer,
                             Security = sb.SecurityName,
                             //CouponRate = p.CouponRate,
                             RedemptionDate = sb.MaturityDate,
-                            DayCountBasis = p.CountBasis
+                            //  DayCountBasis = p.CountBasis
                         };
 
 
             var count = query.Count();
-
+            var ok = query.ToList();
             var pagedResult = query.Paginate(filter.Page, filter.Page_Size);
+            var result = pagedResult.ToList();
 
             return new PagedResponse<IReadOnlyList<CorpRedemptionModel>>("Success", pagedResult.ToList(), count, filter.Page, filter.Page_Size);
         }
@@ -85,7 +71,7 @@ namespace RetailCore_Securities_Management.Service.Features.CorporateRedemptionF
 
         public async Task<AppResponse<object>> GetCorporateRedemptionStats(DateOnly maturedate, AppUser user)
         {
-            var records = await _securityRepo.GetAllQueryable(c => c.MaturityDate == maturedate , null, null);
+            var records = await _securityRepo.GetAllQueryable(c => c.MaturityDate == maturedate, null, null);
             records = records.OrderByDescending(c => c.Updated_At).AsQueryable();
 
 
@@ -97,7 +83,7 @@ namespace RetailCore_Securities_Management.Service.Features.CorporateRedemptionF
 
         public async Task<AppResponse<bool>> Approve(Guid corpId, AppUser user)
         {
-            var record = await _securityRepo.GetBy(c => c.Id == corpId );
+            var record = await _securityRepo.GetBy(c => c.Id == corpId);
 
             if (record is null)
                 throw new ValidationException("Request not found");
