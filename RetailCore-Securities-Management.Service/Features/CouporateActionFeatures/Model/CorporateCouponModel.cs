@@ -1,4 +1,6 @@
-﻿using RetailCore_Securities_Management.Domain.Entities.CorporateAction;
+﻿using RetailCore_Securities_Management.Domain.Common;
+using RetailCore_Securities_Management.Domain.Entities;
+using RetailCore_Securities_Management.Domain.Entities.CorporateAction;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -25,7 +27,14 @@ namespace RetailCore_Securities_Management.Service.Features.CouporateActionFeatu
 
         public string Currency { get; set; }
         //public CouponPaymentFrequency CouponPaymentFrequency { get; set; }
-        public string CouponRate { get; set; }
+        public decimal? CouponRate { get; set; }
         
+    }
+
+    public class CorporateCouponDetailModel: CorporateCouponModel
+    {
+        public CountBasis DayCountBasis { get; set; }
+        public SecurityPurchaseIntervals? CouponPaymentFrequency { get; set; }
+
     }
 }

@@ -3,10 +3,9 @@ using RetailCore_Securities_Management.Domain.Entities.Booking;
 using RetailCore_Securities_Management.Domain.Entities.CorporateAction;
 using RetailCore_Securities_Management.Domain.Models;
 using RetailCore_Securities_Management.Infrastructure;
+using RetailCore_Securities_Management.Service.Features.AccountEntryFeature;
 using RetailCore_Securities_Management.Service.Features.CorporateRedemptionFeature.Model;
 using RetailCore_Securities_Management.Service.Features.CouporateActionFeatures.Model;
-using RetailCore_Securities_Management.Service.Features.ProductRequestFeature.Models;
-using System;
 using System.ComponentModel.DataAnnotations;
 
 namespace RetailCore_Securities_Management.Service.Features.CouporateActionFeatures
@@ -18,13 +17,15 @@ namespace RetailCore_Securities_Management.Service.Features.CouporateActionFeatu
         private readonly IGenericRepository<SecurityBooking> _securityBookingRepo;
         private readonly IGenericRepository<CouponSchedule> _couponScheduleRepo;
         private readonly IGenericRepository<Product> _productRepo;
+        private readonly IAccountEntry _accountEntry;
 
-        public GenerateCorporateCoupon(IGenericRepository<CorporateCoupon> corporateCouponRepo, IGenericRepository<SecurityBooking> securityBookingRepo, IGenericRepository<CouponSchedule> couponScheduleRepo, IGenericRepository<Product> productRepo)
+        public GenerateCorporateCoupon(IGenericRepository<CorporateCoupon> corporateCouponRepo, IGenericRepository<SecurityBooking> securityBookingRepo, IGenericRepository<CouponSchedule> couponScheduleRepo, IGenericRepository<Product> productRepo, IAccountEntry accountEntry)
         {
             _corporateCouponRepo = corporateCouponRepo;
             _securityBookingRepo = securityBookingRepo;
             _couponScheduleRepo = couponScheduleRepo;
             _productRepo = productRepo;
+            _accountEntry = accountEntry;
         }
 
 
@@ -39,7 +40,7 @@ namespace RetailCore_Securities_Management.Service.Features.CouporateActionFeatu
 
         public async Task GenerateCorporateCouponforAll()
         {
-            
+
             var couponDates = await _couponScheduleRepo.GetAllQueryable(null, null, c => c.SecurityBooking);
 
             await CreateCouponPayment(couponDates);
@@ -53,7 +54,7 @@ namespace RetailCore_Securities_Management.Service.Features.CouporateActionFeatu
             {
 
                 var existing = await _corporateCouponRepo.GetBy(c => c.SecurityBookingId == couponDate.SecurityBookingId
-                                                      && c.CouponDate== couponDate.CouponDate);
+                                                      && c.CouponDate == couponDate.CouponDate);
                 if (existing is not null)
                     continue;
 
@@ -106,7 +107,7 @@ namespace RetailCore_Securities_Management.Service.Features.CouporateActionFeatu
         {
             //var Security = await _securityBookingRepo.GetAllQueryable(null, null, null);
             var Product = await _productRepo.GetAllQueryable(null, null, null);
-            var coupon = await _corporateCouponRepo.GetAllQueryable(null, null, c=>c.SecurityBooking);
+            var coupon = await _corporateCouponRepo.GetAllQueryable(null, null, c => c.SecurityBooking);
 
             coupon = coupon.OrderByDescending(c => c.Updated_At).AsQueryable();
 
@@ -125,7 +126,7 @@ namespace RetailCore_Securities_Management.Service.Features.CouporateActionFeatu
                 coupon = coupon.Where(c => c.SecurityBooking.MaturityDate <= filter.End_Date);
 
             var query = from sb in coupon
-                       // join p in Product on sb.SecurityBooking.ProductId equals p.Id
+                            // join p in Product on sb.SecurityBooking.ProductId equals p.Id
                         select new CorporateCouponModel
                         {
                             Id = sb.Id,
@@ -135,14 +136,14 @@ namespace RetailCore_Securities_Management.Service.Features.CouporateActionFeatu
                             WithHoldingTax = sb.SecurityBooking.WithHoldingTax,
                             MaturityDate = sb.SecurityBooking.MaturityDate,
                             AmountDue = sb.AmountDue,
-                         //   Description = p.Description,
-                         //   Currency = p.Currency,
+                            //   Description = p.Description,
+                            //   Currency = p.Currency,
                             Issuer = sb.SecurityBooking.Issuer,
                             Security = sb.Security,
                             //CouponRate = sb,
                             CouponDate = sb.CouponDate,
-                           
-                            
+
+
                         };
 
 
@@ -155,21 +156,49 @@ namespace RetailCore_Securities_Management.Service.Features.CouporateActionFeatu
 
 
 
-        public async Task<AppResponse<CorporateCoupon>> GetDetails(Guid id)
+        public async Task<AppResponse<CorporateCouponDetailModel>> GetDetails(Guid id)
         {
             var record = await _corporateCouponRepo.GetBy(c => c.Id == id);
             if (record is null)
                 throw new ValidationException("Record not found");
 
+            var securitybooking = await _securityBookingRepo.GetByIdAsync(record.SecurityBookingId);
+            if (securitybooking is null)
+                throw new ValidationException("Securing purchase info not found");
+
+            var product = await _productRepo.GetByIdAsync(securitybooking.ProductId);
+            if (product is null)
+                throw new ValidationException("Product not found");
+
+            var model = new CorporateCouponDetailModel()
+            {
+                Id = record.Id,
+                AmountDue = record.AmountDue,
+                CouponApprovalStatus = record.CouponApprovalStatus,
+                CouponDate = record.CouponDate,
+                Currency = product.Currency,
+                Description = "",
+                Issuer = securitybooking.Issuer,
+                MaturityDate = securitybooking.MaturityDate,
+                Position = record.Position,
+                WithHoldingTax = product.WithouholdingTax,
+                CouponRate = product.CouponRate,
+                SecurityBookingId = record.SecurityBookingId,
+                CouponPaymentFrequency = product.CouponFrequency,
+                DayCountBasis = product.CountBasis,
+                Security = securitybooking.SecurityCode,
 
 
-            return new AppResponse<CorporateCoupon>(record, "Corporate Coupon details returned successfully", null);
+
+            };
+
+            return new AppResponse<CorporateCouponDetailModel>(model, "Corporate Coupon details returned successfully", null);
 
         }
 
         public async Task<AppResponse<object>> GetCorporateCouponStats(AppUser user)
         {
-            var records = await _corporateCouponRepo.GetAllQueryable(null, null, null);
+            var records = await _corporateCouponRepo.GetAllQueryable(c=>c.CouponApprovalStatus == CouponApprovalStatus.Pending, null, null);
             records = records.OrderByDescending(c => c.Updated_At).AsQueryable();
 
 
@@ -179,7 +208,7 @@ namespace RetailCore_Securities_Management.Service.Features.CouporateActionFeatu
             return new AppResponse<object>(anaytics, "Stats");
         }
 
-        public async Task<AppResponse<bool>> Approve(Guid corpId, AppUser user)
+        public async Task<AppResponse<bool>> Approve(Guid corpId, AppUser user, string token)
         {
 
             var record = await _corporateCouponRepo.GetByIdAsync(corpId);
@@ -190,24 +219,15 @@ namespace RetailCore_Securities_Management.Service.Features.CouporateActionFeatu
             if (record.CouponApprovalStatus == CouponApprovalStatus.Approved || record.CouponApprovalStatus == CouponApprovalStatus.Rejected)
                 throw new ValidationException($"This request has already been {record.CouponApprovalStatus}");
 
-          //  var recorddateOnly = DateOnly.FromDateTime(record.CouponDate);
-
-            //if (GenerateCorporateCouponAsync(record.CouponDate) == null)
-            //{
-            //    return new AppResponse<bool>(false, "No generated coupon for coupon date");
-            //}
-            //var oldRecordValue = record;
-
+            await _accountEntry.Corporate_CouponPay(record.SecurityBookingId, user, record.AmountDue, token);
+          
             record.CouponApprovalStatus = CouponApprovalStatus.Approved;
             record.Approved_By = user.FullName;
             record.Approved_By_Id = user.UserId;
             record.Approved_By_BranchName = user.BranchName;
-            record.Created_By_Branch = user.Branch;
+          
             record.ApprovedOn = DateTime.UtcNow;
-            record.Created_By_BranchName = user.BranchName;
-            record.Created_At = DateTime.UtcNow;
-            record.Created_By = user.FullName;
-            record.Created_By_Id = user.UserId;
+          
             record.Updated_At = DateTime.UtcNow;
 
 
