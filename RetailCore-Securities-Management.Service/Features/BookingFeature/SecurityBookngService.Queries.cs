@@ -144,6 +144,46 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
             return new PagedResponse<IReadOnlyList<SecurityTransaction>>("Success", pagedResult.ToList(), count, filter.Page, filter.Page_Size);
         }
 
+        public async Task<PagedResponse<IReadOnlyList<SecurityBooking>>> MaturedCustomerInvestment(GetSecurityMaturityBookingFilters filter, AppUser user)
+        {
+            var records = await _repo.GetAllQueryable(null, null, null);
+            records = records.OrderByDescending(c => c.Updated_At).AsQueryable();
+
+            if (!string.IsNullOrEmpty(filter.Search))
+            {
+                if (filter.FilterParam is not null && filter.FilterParam == 0)
+                {
+                    records = records.Where(c => c.SecurityCode.ToLower() == filter.Search.ToLower());
+                }
+                else if (filter.FilterParam is not null && filter.FilterParam == 1)
+                {
+                    records = records.Where(c => c.SecurityName.ToLower().Contains(filter.Search.ToLower()));
+                }
+                else
+                {
+                    records = records.Where(c => c.SecurityCode.ToLower() == filter.Search.ToLower() || c.SecurityName.ToLower().Contains(filter.Search.ToLower()));
+                }
+            }
+
+            records = GenericFilters<SecurityBooking>
+                     .ApplyOwnerFilter(filter.Filter_by, user, records);
+
+           
+
+            if (filter.Start_Date is not null)
+                records = records.Where(c => c.MaturityDate >= filter.Start_Date.Value);
+
+            if (filter.End_Date is not null)
+                records = records.Where(c => c.MaturityDate <= filter.End_Date.Value);
+
+            var count = records.Count();
+
+            var pagedResult = records.Paginate(filter.Page, filter.Page_Size);
+
+            return new PagedResponse<IReadOnlyList<SecurityBooking>>("Success", pagedResult.ToList(), count, filter.Page, filter.Page_Size);
+        }
+
+
 
     }
 

@@ -20,6 +20,10 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
         Task Fvoci_LongBuy(Guid bookingId, Guid requestId, AppUser user, SecurityTransaction transaction, string token);
         Task Fvoci_OverBuyingTopUp(Guid bookingId, Guid requestId, AppUser user, SecurityTransaction transaction, string token);
         Task Fvoci_ShortplusBuy(Guid bookingId, Guid requestId, AppUser user, SecurityTransaction transaction, string token);
+        Task Amortised_Buy(Guid bookingId, Guid requestId, AppUser user, SecurityTransaction transaction, string token);
+        Task Fvoci_LongplusSell(Guid bookingId, Guid requestId, AppUser user, SecurityTransaction transaction, string token);
+        Task Fvoci_ShortSale(Guid bookingId, Guid requestId, SecurityTransaction transaction, AppUser user, string token);
+        Task Fvoci_OverSell(Guid bookingId, Guid requestId, SecurityTransaction transaction, AppUser user, string token);
 
         #endregion
 

@@ -67,6 +67,8 @@ namespace RetailCore_Securities_Management.Service.Features.CouporateActionFeatu
 
         private static decimal PaymentCouponAmountCalc(decimal faceValue, decimal couponRate, DateTime couponDate)
         {
+            //TODO: Coupon can be 1year now for Angola bond, 
+
             var compInterestInterval = 2; // Coupon Interval is always Semi-Annual
             decimal tenor = 0;
             decimal totalDaysInYear = 0;
