@@ -14,5 +14,6 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
         Task<AppResponse<SecurityBookingDetailsModel>> GetDetails(Guid id);
         Task<AppResponse<object>> GetStats(string filterBy, Portfolio_Type_Category? category, AppUser user);
         Task<PagedResponse<IReadOnlyList<SecurityTransaction>>> GetTransactions(SecurityTransactionFilter filter, AppUser user);
+        Task<PagedResponse<IReadOnlyList<SecurityBooking>>> MaturedCustomerInvestment(GetSecurityMaturityBookingFilters filter, AppUser user);
     }
 }

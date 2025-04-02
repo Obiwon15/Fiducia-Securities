@@ -41,14 +41,14 @@ namespace RetailCore_Securities_Management.Domain.Entities
         public string SecurityCode { get; set; }
     }
 
-    public enum CouponFrequency
-    {
-        Daily = 0,
-        Weekly=1,
-        Monthly=2,
-        Quaterly=3,
-        ByAnnually=4
-    }
+    //public enum CouponFrequency
+    //{
+    //    Daily = 0,
+    //    Weekly=1,
+    //    Monthly=2,
+    //    Quaterly=3,
+    //    ByAnnually=4
+    //}
 
     public enum CountBasis
     {

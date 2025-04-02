@@ -1,13 +1,8 @@
 ﻿using Microsoft.AspNetCore.Mvc;
 using RetailCore_Securities_Management.Api.Attributes;
-using RetailCore_Securities_Management.Domain.Entities;
 using RetailCore_Securities_Management.Domain.Models;
 using RetailCore_Securities_Management.Service.Features.CorporateRedemptionFeature.Model;
-using RetailCore_Securities_Management.Service.Features.CorporateRedemptionFeature;
-using RetailCore_Securities_Management.Service.Features.ProductRequestFeature.Models;
 using RetailCore_Securities_Management.Service.Features.CouporateActionFeatures;
-using RetailCore_Securities_Management.Service.Features.CouporateActionFeatures.Model;
-using RetailCore_Securities_Management.Domain.Entities.CorporateAction;
 
 namespace RetailCore_Securities_Management.Api.Controllers.v1
 {
@@ -21,10 +16,17 @@ namespace RetailCore_Securities_Management.Api.Controllers.v1
             //_activitylogService = activitylogService;
         }
 
+        [HttpPost]
+        [ProducesResponseType(typeof(AppResponse<object>), 200)]
+        public async Task<IActionResult> GetAll(GetCorpRedemptionFilter filter)
+        {
+            var result = await _service.GetAll(filter, CurrentUser);
+            return Ok(result);
+        }
 
         [HttpGet("stats")]
         [ProducesResponseType(typeof(AppResponse<object>), 200)]
-        public async Task<IActionResult> Stats(AppUser user)
+        public async Task<IActionResult> Stats()
         {
             var result = await _service.GetCorporateCouponStats(CurrentUser);
             return Ok(result);
@@ -40,24 +42,31 @@ namespace RetailCore_Securities_Management.Api.Controllers.v1
             return Ok(result);
         }
 
-        [Permission(InvestmentPermissions.CREATE_INVESTMENT_PRODUCT)]
-        [HttpPut("delete/{id}")]
-        public async Task<IActionResult> Delete(Guid id, AppUser user)
-        {
-            var result = await _service.Delete(id, user);
+        //[Permission(InvestmentPermissions.CREATE_INVESTMENT_PRODUCT)]
+        //[HttpPut("delete/{id}")]
+        //public async Task<IActionResult> Delete(Guid id, AppUser user)
+        //{
+        //    var result = await _service.Delete(id, user);
 
-            return Ok(result);
-        }
+        //    return Ok(result);
+        //}
 
         [Permission($"{InvestmentPermissions.CREATE_INVESTMENT_PRODUCT},{InvestmentPermissions.AUTHORIZE_INVESTMENT_PRODUCT_REQUESTS}")]
         [HttpPut("approve/{id}")]
         public async Task<IActionResult> Approve([FromRoute] Guid id)
         {
-            var result = await _service.Approve(id, CurrentUser);
+            var result = await _service.Approve(id, CurrentUser,GetBearerToken());
 
             return Ok(result);
         }
 
+        [HttpPost("generate")]
+        [ProducesResponseType(typeof(AppResponse<object>), 200)]
+        public async Task<IActionResult> Generate()
+        {
+            await _service.GenerateCorporateCouponforAll();
+            return Ok("gemerated");
+        }
 
 
         //[Permission($"{InvestmentPermissions.CREATE_INVESTMENT_PRODUCT},{InvestmentPermissions.AUTHORIZE_INVESTMENT_PRODUCT_REQUESTS}")]
