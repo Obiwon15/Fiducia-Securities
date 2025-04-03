@@ -68,6 +68,9 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
                 creditNarration = $"Consideration"
             });
 
+            journal.ValidateJournal(user);
+
+            await _journalPostService.PostJournal(journal, user, token);
 
         }
 
