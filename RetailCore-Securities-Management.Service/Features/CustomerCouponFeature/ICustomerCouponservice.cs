@@ -6,6 +6,8 @@ namespace RetailCore_Securities_Management.Service.Features.CustomerCouponFeatur
 {
     public interface ICustomerCouponservice
     {
+        Task<AppResponse<bool>> ApproveRequest(Guid requestId, AppUser user, string token);
+        Task<AppResponse<Guid>> CustomerCouponPaymentRequest(CustomerCouponRequestModel model, AppUser user, string token);
         Task<PagedResponse<IReadOnlyList<CustomerSecurityCouponList>>> GetDueCustomerCouponPayment(DueCustomerCouponFilter filter, AppUser user);
         Task<PagedResponse<IReadOnlyList<CustomerCouponPaymentList>>> GetPaymentList(DueCouponFilter filter, AppUser user);
     }

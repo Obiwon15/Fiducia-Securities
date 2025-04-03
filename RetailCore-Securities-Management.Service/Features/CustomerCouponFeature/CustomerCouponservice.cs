@@ -1,10 +1,13 @@
-﻿using RetailCore_Securities_Management.Domain.Common;
+﻿using Azure.Core;
+using RetailCore_Securities_Management.Domain.Common;
 using RetailCore_Securities_Management.Domain.Entities;
 using RetailCore_Securities_Management.Domain.Entities.Booking;
 using RetailCore_Securities_Management.Domain.Models;
 using RetailCore_Securities_Management.Infrastructure;
+using RetailCore_Securities_Management.Service.Features.BookingFeature;
 using RetailCore_Securities_Management.Service.Features.BookingFeature.Models;
 using RetailCore_Securities_Management.Service.Features.CustomerCouponFeature.Models;
+using System.ComponentModel.DataAnnotations;
 using System.Text.Json;
 
 namespace RetailCore_Securities_Management.Service.Features.CustomerCouponFeature
@@ -14,19 +17,21 @@ namespace RetailCore_Securities_Management.Service.Features.CustomerCouponFeatur
         private readonly IGenericRepository<CouponSchedule> _repo;
         private readonly IGenericRepository<SecurityBooking> _repoSecurityBooking;
         private readonly IGenericRepository<SecurityTransaction> _repoSecurityTransaction;
-        private readonly IGenericRepository<CustomerCouponRequest> _repoCustomerCoupon;
+        private readonly IGenericRepository<CustomerCouponRequest> _repoCustomerCouponRequest;
         private readonly IGenericRepository<CustomerPortfolio> _repoCustomerPortfolio;
 
-        public CustomerCouponservice(IGenericRepository<CouponSchedule> repo, IGenericRepository<SecurityBooking> repoSecurityBooking, IGenericRepository<SecurityTransaction> repoSecurityTransaction, IGenericRepository<CustomerCouponRequest> repoCustomerCoupon, IGenericRepository<CustomerPortfolio> repoCustomerPortfolio)
+
+        public CustomerCouponservice(IGenericRepository<CouponSchedule> repo, IGenericRepository<SecurityBooking> repoSecurityBooking, IGenericRepository<SecurityTransaction> repoSecurityTransaction, IGenericRepository<CustomerCouponRequest> repoCustomerCoupon, IGenericRepository<CustomerPortfolio> repoCustomerPortfolio, IGenericRepository<CustomerCouponRequest> repoCustomerCouponRequest)
         {
             _repo = repo;
             _repoSecurityBooking = repoSecurityBooking;
             _repoSecurityTransaction = repoSecurityTransaction;
-            _repoCustomerCoupon = repoCustomerCoupon;
+            _repoCustomerCouponRequest = repoCustomerCoupon;
             _repoCustomerPortfolio = repoCustomerPortfolio;
+            _repoCustomerCouponRequest = repoCustomerCouponRequest;
         }
 
-        public async Task CustomerCouponPaymentRequest(CustomerCouponRequestModel model, AppUser user)
+        public async Task<AppResponse<Guid>> CustomerCouponPaymentRequest(CustomerCouponRequestModel model, AppUser user,string token)
         {
             var options = new JsonSerializerOptions { PropertyNamingPolicy = JsonNamingPolicy.CamelCase };
 
@@ -39,11 +44,58 @@ namespace RetailCore_Securities_Management.Service.Features.CustomerCouponFeatur
             request.Created_By_BranchName = user.BranchName;
             //  request.RequestType = requestType;
             request.MetaInfo = JsonSerializer.Serialize<CustomerCouponRequestModel>(model, options);
-            request.RequestStatus = RequestStatus.Draft;
+            request.RequestStatus = RequestStatus.InReview;
             request.Request = $"{model.SecurityCode} - Coupon";
             request.Department = user.Department;
 
+            await _repoCustomerCouponRequest.AddAsync(request);
+
+            if (user.Is_Super.ToLower() == "true")
+            {
+                await ApproveRequest(request.Id, user, token);
+                return new AppResponse<Guid>(request.Id, "Request created and approved", null);
+
+            }
+            else
+            {
+                return new AppResponse<Guid>(request.Id, "Request created", null);
+            }
+
+
         }
+
+
+        public async Task<AppResponse<bool>> ApproveRequest(Guid requestId, AppUser user, string token)
+        {
+            var record = await _repoCustomerCouponRequest.GetByIdAsync(requestId);
+
+            if (record is null)
+                throw new ValidationException("Request not found");
+
+            if (record.RequestStatus == RequestStatus.Draft)
+                throw new ValidationException("You cannot approve a request in draft");
+
+            if (record.RequestStatus == RequestStatus.Approved || record.RequestStatus == RequestStatus.InIssue)
+                throw new ValidationException($"This request has already been {(record.RequestStatus.ToString())}");
+
+            var oldRecordValue = record;
+
+            record.RequestStatus = RequestStatus.Approved;
+            record.Approved_By = user.FullName;
+            record.Approved_By_Id = user.UserId;
+            record.Approved_By_BranchName = user.BranchName;
+            record.Created_By_Branch = user.Branch;
+            record.ApprovedOn = DateTime.UtcNow;
+            record.Updated_At = DateTime.UtcNow;
+
+            var options = new JsonSerializerOptions { PropertyNamingPolicy = JsonNamingPolicy.CamelCase };
+            var model = JsonSerializer.Deserialize<CustomerCouponRequestModel>(record.MetaInfo, options);
+
+
+
+            return new AppResponse<bool>(true, $" approved", null);
+        }
+
         public async Task<PagedResponse<IReadOnlyList<CustomerSecurityCouponList>>> GetDueCustomerCouponPayment(DueCustomerCouponFilter filter, AppUser user)
         {
 
