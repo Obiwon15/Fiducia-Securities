@@ -6,6 +6,7 @@ using RetailCore_Securities_Management.Service.Features.BondCalculationFeature;
 using RetailCore_Securities_Management.Service.Features.BookingFeature;
 using RetailCore_Securities_Management.Service.Features.CorporateRedemptionFeature;
 using RetailCore_Securities_Management.Service.Features.CouporateActionFeatures;
+using RetailCore_Securities_Management.Service.Features.CustomerCouponFeature;
 using RetailCore_Securities_Management.Service.Features.CustomerPortfolioFeature;
 using RetailCore_Securities_Management.Service.Features.CustomerPortfolioRequestFeature;
 using RetailCore_Securities_Management.Service.Features.GLMappingFeature.PortfolioCategoryRequestServices;
@@ -58,6 +59,9 @@ namespace RetailCore_Securities_Management.Service
 
             services.AddTransient<IGenerateCorporateCoupon, GenerateCorporateCoupon>();
             services.AddTransient<ICorpRedemptionService, CorpRedemptionService>();
+            services.AddTransient<ICorporateCouponService, CorporateCouponService>();
+
+            services.AddTransient<ICustomerCouponservice, CustomerCouponservice>();
 
 
 

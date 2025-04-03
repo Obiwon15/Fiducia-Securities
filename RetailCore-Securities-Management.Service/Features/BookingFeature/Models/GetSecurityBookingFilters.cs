@@ -31,4 +31,6 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature.Model
         public DateOnly? End_Date { get; set; }
 
     }
+
+   
 }

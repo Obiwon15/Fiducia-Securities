@@ -10,6 +10,7 @@ namespace RetailCore_Securities_Management.Service.Features.CorporateRedemptionF
 {
     public class CorpRedemptionModel
     {
+        public Guid Id { get; set; }
         public Guid SecurityBookingId { get; set; }
         public string Security { get; set; }
         public decimal? WithHoldingTax { get; set; }
