@@ -14,5 +14,6 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature.Model
         public string PortfolioId { get; set; }
         public string AccountNumber { get; set; }
         public decimal FaceValue { get; set; }
+        public decimal RedemptionAmount { get; set; }
     }
 }

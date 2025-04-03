@@ -10,6 +10,7 @@ namespace RetailCore_Securities_Management.Service.Features.CustomerCouponFeatur
     public class DueCouponFilter : BaseFilter
     {
         public Guid SecurityBookingId { get; set; }
+        public DateOnly  CouponDate { get; set; }
 
     }
 
