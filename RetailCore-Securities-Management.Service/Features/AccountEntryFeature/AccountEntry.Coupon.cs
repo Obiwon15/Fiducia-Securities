@@ -11,24 +11,24 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
 {
     public partial class AccountEntry
     {
-        public async Task Corporate_CouponPay(Guid bookingId, Guid requestId, AppUser user, SecurityBooking booking, string token)
+        public async Task Corporate_CouponPay(Guid bookingId,  AppUser user, decimal amount, string token)
         {
             var accountingInfo = await Initialize(bookingId);
             var glMapping = accountingInfo.glMapping;
             var bookingInfo = accountingInfo.booking;
-            var productInfo = accountingInfo.product;
+           // var productInfo = accountingInfo.product;
 
-            var calc = _calculator.AllBondCalc(new()
-            {
-                CleanPrice = bookingInfo.Price,
-                FaceValue = bookingInfo.FaceValue,
-                CouponRate = productInfo.CouponRate.Value,
-                Interval = productInfo.CouponFrequency.Value,
+            //var calc = _calculator.AllBondCalc(new()
+            //{
+            //    CleanPrice = bookingInfo.Price,
+            //    FaceValue = bookingInfo.FaceValue,
+            //    CouponRate = productInfo.CouponRate.Value,
+            //    Interval = productInfo.CouponFrequency.Value,
 
-                ValueDate = bookingInfo.ValueDate,
-                MaturityDate = productInfo.MaturityDate,
+            //    ValueDate = bookingInfo.ValueDate,
+            //    MaturityDate = productInfo.MaturityDate,
 
-            }).Data;
+            //}).Data;
             JournalPostModel journal = new()
             {
                 currencyCode = accountingInfo.product.Currency,
@@ -38,12 +38,19 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
 
             journal.AddDebitEntry(new()
             {
-                debitAccountNumber = glMapping.FaceValueAccount,
-                debitAmount = booking.Position,
-                debitNarration = $"Debit of facevalue for {bookingInfo.SecurityName} security"
+                debitAccountNumber = glMapping.CBN_NostroAccount,
+                debitAmount = amount,
+                debitNarration = $"Debit of Coupon receivable for {bookingInfo.SecurityName} security"
             });
 
-           
+            journal.AddDebitEntry(new()
+            {
+                debitAccountNumber = glMapping.CouponRecievableAccount,
+                debitAmount = amount,
+                debitNarration = $"Coupon receivable for {bookingInfo.SecurityName} security"
+            });
+
+
 
 
         }

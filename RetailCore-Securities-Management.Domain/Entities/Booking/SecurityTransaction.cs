@@ -27,6 +27,7 @@ namespace RetailCore_Securities_Management.Domain.Entities.Booking
         public BookingType BookingType { get; set; }
 
         public BookingTransactionType BookingTransactionType { get; set; }
+        public BookingTransactionType? CustomerTransactionType { get; set; }
         public string SecurityName { get; set; }
         public string SecurityCode { get; set; }
 

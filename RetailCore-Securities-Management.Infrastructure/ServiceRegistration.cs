@@ -32,9 +32,9 @@ namespace RetailCore_Securities_Management.Infrastructure
 
             options.UseNpgsql(
                connectionstring,
-               b => b.MigrationsAssembly(typeof(SecurityDbContext).Assembly.FullName)), ServiceLifetime.Transient);
+               b => b.MigrationsAssembly(typeof(SecurityDbContext).Assembly.FullName)));
             #region Repositories
-            services.AddScoped(typeof(IGenericRepository<>), typeof(GenericRepository<>));
+            services.AddTransient(typeof(IGenericRepository<>), typeof(GenericRepository<>));
             #endregion
 
             #region Health Check

@@ -42,6 +42,9 @@ namespace RetailCore_Securities_Management.Infrastructure
 
         public DbSet<SecurityTransaction> SecurityTransactions { get; set; }   
         public DbSet<CorporateCoupon> CorporateCoupons { get; set; }
+        public DbSet<CouponSchedule> CouponSchedules { get; set; }
+        public DbSet<CustomerMaturityRequest> CustomerMaturityRequests { get; set; }
+        public DbSet<CustomerCouponRequest> CustomerCouponRequests { get; set; }
 
 
         public override Task<int> SaveChangesAsync(CancellationToken cancellationToken = new CancellationToken())
@@ -76,7 +79,8 @@ namespace RetailCore_Securities_Management.Infrastructure
             modelBuilder.Entity<SecurityBookingRequest>().HasQueryFilter(s => !s.Deleted);
 
             modelBuilder.Entity<SecurityBooking>().Property(c=>c.Yield).HasColumnType("decimal(18,4)");
-
+            modelBuilder.Entity<SecurityBooking>().Property(c => c.DirtyPrice).HasColumnType("decimal(18,4)");
+            modelBuilder.Entity<SecurityBooking>().Property(c => c.AccruedInterest).HasColumnType("decimal(18,4)");
 
 
             //modelBuilder.Entity<CustomerPortfolio>()
