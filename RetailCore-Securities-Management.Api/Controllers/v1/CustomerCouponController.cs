@@ -1,6 +1,7 @@
 ﻿using Microsoft.AspNetCore.Mvc;
 using RetailCore_Securities_Management.Service.Features.CustomerCouponFeature;
 using RetailCore_Securities_Management.Service.Features.CustomerCouponFeature.Models;
+using RetailCore_Securities_Management.Service.Features.CustomerPortfolioRequestFeature.Model;
 
 namespace RetailCore_Securities_Management.Api.Controllers.v1
 {
@@ -41,6 +42,21 @@ namespace RetailCore_Securities_Management.Api.Controllers.v1
             var result = await _service.ApproveRequest(id, CurrentUser, GetBearerToken());
             return Ok(result);
         }
+
+        [HttpPost("requests")]
+        public async Task<IActionResult> GetRequest([FromBody] CustomerCouponRequestFilter filter)
+        {
+            var result = await _service.GetRequests(filter, CurrentUser);
+            return Ok(result);
+        }
+
+        [HttpPost("stats")]
+        public async Task<IActionResult> Stats([FromQuery] string filterBy)
+        {
+            var result = await _service.Stats(filterBy,CurrentUser);
+            return Ok(result);
+        }
+
 
 
     }

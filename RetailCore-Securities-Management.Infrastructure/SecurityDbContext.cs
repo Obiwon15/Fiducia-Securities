@@ -79,7 +79,8 @@ namespace RetailCore_Securities_Management.Infrastructure
             modelBuilder.Entity<SecurityBookingRequest>().HasQueryFilter(s => !s.Deleted);
 
             modelBuilder.Entity<SecurityBooking>().Property(c=>c.Yield).HasColumnType("decimal(18,4)");
-
+            modelBuilder.Entity<SecurityBooking>().Property(c => c.DirtyPrice).HasColumnType("decimal(18,4)");
+            modelBuilder.Entity<SecurityBooking>().Property(c => c.AccruedInterest).HasColumnType("decimal(18,4)");
 
 
             //modelBuilder.Entity<CustomerPortfolio>()

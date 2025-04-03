@@ -250,7 +250,7 @@ namespace RetailCore_Securities_Management.Infrastructure.Migrations
                         .HasColumnType("uuid");
 
                     b.Property<decimal>("AccruedInterest")
-                        .HasColumnType("numeric");
+                        .HasColumnType("decimal(18,4)");
 
                     b.Property<DateTime?>("ApprovedOn")
                         .HasColumnType("timestamp with time zone");
@@ -319,7 +319,7 @@ namespace RetailCore_Securities_Management.Infrastructure.Migrations
                         .HasColumnType("text");
 
                     b.Property<decimal>("DirtyPrice")
-                        .HasColumnType("numeric");
+                        .HasColumnType("decimal(18,4)");
 
                     b.Property<decimal>("Discount_Premium")
                         .HasColumnType("numeric");
