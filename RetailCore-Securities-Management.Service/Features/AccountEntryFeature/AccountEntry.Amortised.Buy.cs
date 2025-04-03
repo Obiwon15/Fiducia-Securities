@@ -66,7 +66,7 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
             journal.AddDebitEntry(new()
             {
                 debitAccountNumber = glMapping.CouponRecievableAccount,
-                debitAmount = calc.CouponReceivable,
+                debitAmount = AsPositive( calc.CouponReceivable),
                 debitNarration = $"Coupon receivable for {bookingInfo.SecurityName} security"
             });
 
