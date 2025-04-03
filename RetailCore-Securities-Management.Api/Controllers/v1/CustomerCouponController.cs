@@ -41,5 +41,7 @@ namespace RetailCore_Securities_Management.Api.Controllers.v1
             var result = await _service.ApproveRequest(id, CurrentUser, GetBearerToken());
             return Ok(result);
         }
+
+
     }
 }
