@@ -302,7 +302,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                     {
                         try
                         {
-                            switch (securityBooking.Portfolio_Type_Category)
+                            switch (model.Portfolio_Type_Category)
                             {
                                 case Portfolio_Type_Category.FVPL:
                                     await _accountingEntry.LongBuy(securityBooking.Id, request.Id, user, token);
@@ -401,7 +401,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                         if (newfacevalue < 0)
                         {
                             //over sell a long position
-                            switch (securityBooking.Portfolio_Type_Category)
+                            switch (model.Portfolio_Type_Category)
                             {
                                 case Portfolio_Type_Category.FVPL:
                                     await _accountingEntry.OverSell(securityBooking.Id, request.Id, st.FaceValue, st.Consideration, st.Price, 0, user, token);
@@ -423,7 +423,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                         {
                             if (st.BookingType == BookingType.CouterParty)
                             {
-                                switch (securityBooking.Portfolio_Type_Category)
+                                switch (model.Portfolio_Type_Category)
                                 {
                                     case Portfolio_Type_Category.FVPL:
                                         await _accountingEntry.LongplusSell(securityBooking.Id, request.Id, user, st, token);
@@ -444,7 +444,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                                 st.SubAccountId = model.SubAccountId?.ToString();
 
                                 await SubAccountChecks(model.SubAccountId.Value, st.Consideration, st.BookingType, st.BookingTransactionType);
-                                switch (securityBooking.Portfolio_Type_Category)
+                                switch (model.Portfolio_Type_Category)
                                 {
                                     case Portfolio_Type_Category.FVPL:
                                         await _accountingEntry.AdditionalPurchase(securityBooking.Id, request.Id, user, st, token);
