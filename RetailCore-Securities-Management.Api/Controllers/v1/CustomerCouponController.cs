@@ -21,5 +21,12 @@ namespace RetailCore_Securities_Management.Api.Controllers.v1
             var result = await _service.GetDueCustomerCouponPayment(filter,CurrentUser);
             return Ok(result);
         }
+
+        [HttpPost("payment-list")]
+        public async Task<IActionResult> PaymentList([FromBody] DueCouponFilter filter)
+        {
+            var result = await _service.GetPaymentList(filter, CurrentUser);
+            return Ok(result);
+        }
     }
 }

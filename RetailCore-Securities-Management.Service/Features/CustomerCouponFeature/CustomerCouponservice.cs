@@ -1,13 +1,10 @@
-﻿using Azure.Core;
-using Microsoft.Extensions.Options;
-using RetailCore_Securities_Management.Domain.Common;
+﻿using RetailCore_Securities_Management.Domain.Common;
 using RetailCore_Securities_Management.Domain.Entities;
 using RetailCore_Securities_Management.Domain.Entities.Booking;
 using RetailCore_Securities_Management.Domain.Models;
 using RetailCore_Securities_Management.Infrastructure;
 using RetailCore_Securities_Management.Service.Features.BookingFeature.Models;
 using RetailCore_Securities_Management.Service.Features.CustomerCouponFeature.Models;
-using RetailCore_Securities_Management.Service.Features.CustomerPortfolioFeature.Model;
 using System.Text.Json;
 
 namespace RetailCore_Securities_Management.Service.Features.CustomerCouponFeature
@@ -18,16 +15,18 @@ namespace RetailCore_Securities_Management.Service.Features.CustomerCouponFeatur
         private readonly IGenericRepository<SecurityBooking> _repoSecurityBooking;
         private readonly IGenericRepository<SecurityTransaction> _repoSecurityTransaction;
         private readonly IGenericRepository<CustomerCouponRequest> _repoCustomerCoupon;
+        private readonly IGenericRepository<CustomerPortfolio> _repoCustomerPortfolio;
 
-        public CustomerCouponservice(IGenericRepository<CouponSchedule> repo, IGenericRepository<SecurityBooking> repoSecurityBooking, IGenericRepository<SecurityTransaction> repoSecurityTransaction, IGenericRepository<CustomerCouponRequest> repoCustomerCoupon)
+        public CustomerCouponservice(IGenericRepository<CouponSchedule> repo, IGenericRepository<SecurityBooking> repoSecurityBooking, IGenericRepository<SecurityTransaction> repoSecurityTransaction, IGenericRepository<CustomerCouponRequest> repoCustomerCoupon, IGenericRepository<CustomerPortfolio> repoCustomerPortfolio)
         {
             _repo = repo;
             _repoSecurityBooking = repoSecurityBooking;
             _repoSecurityTransaction = repoSecurityTransaction;
             _repoCustomerCoupon = repoCustomerCoupon;
+            _repoCustomerPortfolio = repoCustomerPortfolio;
         }
 
-        public async Task CustomerCouponPaymentRequest(CustomerCouponRequestModel model,AppUser user)
+        public async Task CustomerCouponPaymentRequest(CustomerCouponRequestModel model, AppUser user)
         {
             var options = new JsonSerializerOptions { PropertyNamingPolicy = JsonNamingPolicy.CamelCase };
 
@@ -38,7 +37,7 @@ namespace RetailCore_Securities_Management.Service.Features.CustomerCouponFeatur
             request.Created_By_Id = user.UserId;
             request.Created_By_Branch = user.Branch;
             request.Created_By_BranchName = user.BranchName;
-          //  request.RequestType = requestType;
+            //  request.RequestType = requestType;
             request.MetaInfo = JsonSerializer.Serialize<CustomerCouponRequestModel>(model, options);
             request.RequestStatus = RequestStatus.Draft;
             request.Request = $"{model.SecurityCode} - Coupon";
@@ -48,7 +47,6 @@ namespace RetailCore_Securities_Management.Service.Features.CustomerCouponFeatur
         public async Task<PagedResponse<IReadOnlyList<CustomerSecurityCouponList>>> GetDueCustomerCouponPayment(DueCustomerCouponFilter filter, AppUser user)
         {
 
-
             //get security for this coupon date
             var couponDates = await _repo.GetAllQueryable(null, null, c => c.SecurityBooking);
             couponDates = couponDates.OrderBy(c => c.CouponDate);
@@ -56,10 +54,10 @@ namespace RetailCore_Securities_Management.Service.Features.CustomerCouponFeatur
             var securities = await _repoSecurityBooking.GetAllQueryable(null, null, null);
             //then sum the  bookings for this coupon
             var records = await _repoSecurityTransaction.GetAllQueryable(c => c.TradeDate <= filter.CouponDate
-                                                        && c.BookingType== BookingType.Customer 
-                                                        && c.CustomerTransactionType== BookingTransactionType.Buy
-                                                        ,null);
-          //  records = records.OrderByDescending(c => c.Updated_At).AsQueryable();
+                                                        && c.BookingType == BookingType.Customer
+                                                        && c.CustomerTransactionType == BookingTransactionType.Buy
+                                                        , null);
+
 
             if (!string.IsNullOrEmpty(filter.Search))
             {
@@ -78,21 +76,16 @@ namespace RetailCore_Securities_Management.Service.Features.CustomerCouponFeatur
                                      Position = s.SecurityBooking.Position,
                                      //   TotalCouponAmountDue= glo
                                  }
-
-
                           );
 
             var groupwithsum = (from r in records
-                                    //  join m in groupedresult
-                                    //  on r.SecurityBookingId equals m.Id
                                 group r by r.SecurityBookingId into g
 
                                 select new CustomerSecurityCouponList()
                                 {
                                     TotalCouponAmountDue = g.Sum(c => c.FaceValue),
                                     Id = g.Key,
-                                }
-                                );
+                                });
 
 
             var finalreult = (from r in groupedresult
@@ -111,46 +104,56 @@ namespace RetailCore_Securities_Management.Service.Features.CustomerCouponFeatur
             var pagedData = finalreult.Paginate(filter.Page, filter.Page_Size);
             //get coupon sechedule dates, check if the coupon date matches passed date
 
-
-
-
-
-
             var count = finalreult.Count();
 
             var mylist = pagedData.ToList();
 
             return new PagedResponse<IReadOnlyList<CustomerSecurityCouponList>>("Success", mylist, count, filter.Page, filter.Page_Size);
         }
-        //public async Task<PagedResponse<IReadOnlyList<CustomerCouponPaymentList>>> GetDueCustomerCouponPayment(DueCouponFilter filter, AppUser user)
-        //{
 
 
-        //    //get security for this coupon date
-        //    var couponDates = await _repo.GetAllQueryable(null, null, null);
+        public async Task<PagedResponse<IReadOnlyList<CustomerCouponPaymentList>>> GetPaymentList(DueCouponFilter filter, AppUser user)
+        {
+            //get security for this coupon date
+            var couponDates = await _repo.GetAllQueryable(c => c.SecurityBookingId == filter.SecurityBookingId, null, c => c.SecurityBooking);
+            couponDates = couponDates.OrderBy(c => c.CouponDate);
 
-        //    //then sum the  bookings for this coupon
-        //    var records = await _repoSecurityTransaction.GetAllQueryable(c => c.SecurityBookingId == filter.SecurityBookingId, null, null);
-        //    records = records.OrderByDescending(c => c.Updated_At).AsQueryable();
+            var customerPortfolios = await _repoCustomerPortfolio.GetAllQueryable(null);
 
-        //    if (!string.IsNullOrEmpty(filter.Search))
-        //    {
+            //  var trans = await _repoSecurityBooking.GetAllQueryable(null, null, null);
+            //then sum the  bookings for this coupon
+            var transactions = await _repoSecurityTransaction.GetAllQueryable(c => c.SecurityBookingId == filter.SecurityBookingId
+                                                        && c.BookingType == BookingType.Customer
+                                                        && c.CustomerTransactionType == BookingTransactionType.Buy
+                                                        && c.TradeDate <=filter.CouponDate
+                                                        , null);
+            if (!string.IsNullOrEmpty(filter.Search))
+            {
 
-        //    }
+            }
 
-        //    //get coupon sechedule dates, check if the coupon date matches passed date
+            var records = (from m in transactions
+                           join p in customerPortfolios
+                           on m.OwnerId equals p.CustomerId
 
+                           select new CustomerCouponPaymentList()
+                           {
+                               CustomerName = p.FirstName,
+                               AccountNumber = p.AccountNumber,
+                               FaceValue = m.FaceValue,
+                               SecurityBookingId = m.SecurityBookingId,
+                               PortfolioId = m.CustomerPortfolioId,
+                               Id = m.Id,
+                               RedemptionAmount = 0,
 
+                           });
+             
+            var count = records.Count();
 
+            var pagedResult = records.Paginate(filter.Page, filter.Page_Size);
 
-
-
-        //    var count = records.Count();
-
-        //    var pagedResult = records.Paginate(filter.Page, filter.Page_Size);
-
-        //    return new PagedResponse<IReadOnlyList<CustomerCouponPaymentList>>("Success", pagedResult.ToList(), count, filter.Page, filter.Page_Size);
-        //}
+            return new PagedResponse<IReadOnlyList<CustomerCouponPaymentList>>("Success", pagedResult.ToList(), count, filter.Page, filter.Page_Size);
+        }
 
     }
 }
