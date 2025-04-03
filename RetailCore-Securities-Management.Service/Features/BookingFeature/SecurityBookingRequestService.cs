@@ -362,9 +362,29 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                     else
                     {
                         if (st.BookingType == BookingType.CouterParty)
-                            await _accountingEntry.TopUp(securityBooking.Id, request.Id, user, DateOnly.FromDateTime(DateTime.Now.Date), st.FaceValue, st.Price, token);
+                        {
+                            switch(model.Portfolio_Type_Category)
+                            {
+                                case Portfolio_Type_Category.FVPL:
+                                    await _accountingEntry.TopUp(securityBooking.Id, request.Id, user, DateOnly.FromDateTime(DateTime.Now.Date), st.FaceValue, st.Price, token);
+
+                                    break;
+                                case Portfolio_Type_Category.FVOCI:
+                                    await _accountingEntry.Fvoci_AdditionalPurchase(securityBooking.Id, request.Id, user, st, token);
+                                    break;
+                                case Portfolio_Type_Category.Amortized_Cost:
+                                    await _accountingEntry.Amortised_Buy(securityBooking.Id, request.Id, user, st, token);
+                                    break;
+
+                                   
+
+
+                            }
+                        }
                         else
+                        {
                             await _accountingEntry.LongplusSell(securityBooking.Id, request.Id, user, st, token);
+                        }
 
 
                         securityBooking.TopUpBalancing(st);
