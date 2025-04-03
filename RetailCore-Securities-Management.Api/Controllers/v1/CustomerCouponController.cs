@@ -1,10 +1,25 @@
 ﻿using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
+using RetailCore_Securities_Management.Service.Features.CustomerCouponFeature;
+using RetailCore_Securities_Management.Service.Features.CustomerCouponFeature.Models;
 
 namespace RetailCore_Securities_Management.Api.Controllers.v1
 {
    [ApiVersion("1.0")]
     public class CustomerCouponController : BaseApiController
     {
+        private readonly ICustomerCouponservice _service;
+
+        public CustomerCouponController(ICustomerCouponservice service)
+        {
+            _service = service;
+        }
+
+        [HttpPost]
+        public async Task<IActionResult> GetAll([FromBody] DueCustomerCouponFilter filter)
+        {
+            var result = await _service.GetDueCustomerCouponPayment(filter,CurrentUser);
+            return Ok(result);
+        }
     }
 }

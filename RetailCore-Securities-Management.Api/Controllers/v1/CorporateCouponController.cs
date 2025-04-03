@@ -8,11 +8,14 @@ namespace RetailCore_Securities_Management.Api.Controllers.v1
 {
     public class CorporateCouponController : BaseApiController
     {
-        private readonly IGenerateCorporateCoupon _service;
+        private readonly ICorporateCouponService _service;
+        private readonly IGenerateCorporateCoupon _generateCorporateCoupon;
+
         //private readonly IPortfolioActivityLogService _activitylogService;
-        public CorporateCouponController(IGenerateCorporateCoupon service)
+        public CorporateCouponController(ICorporateCouponService service, IGenerateCorporateCoupon generateCorporateCoupon)
         {
             _service = service;
+            _generateCorporateCoupon = generateCorporateCoupon;
             //_activitylogService = activitylogService;
         }
 
@@ -42,14 +45,7 @@ namespace RetailCore_Securities_Management.Api.Controllers.v1
             return Ok(result);
         }
 
-        //[Permission(InvestmentPermissions.CREATE_INVESTMENT_PRODUCT)]
-        //[HttpPut("delete/{id}")]
-        //public async Task<IActionResult> Delete(Guid id, AppUser user)
-        //{
-        //    var result = await _service.Delete(id, user);
-
-        //    return Ok(result);
-        //}
+      
 
         [Permission($"{InvestmentPermissions.CREATE_INVESTMENT_PRODUCT},{InvestmentPermissions.AUTHORIZE_INVESTMENT_PRODUCT_REQUESTS}")]
         [HttpPut("approve/{id}")]
@@ -64,8 +60,8 @@ namespace RetailCore_Securities_Management.Api.Controllers.v1
         [ProducesResponseType(typeof(AppResponse<object>), 200)]
         public async Task<IActionResult> Generate()
         {
-            await _service.GenerateCorporateCouponforAll();
-            return Ok("gemerated");
+            await _generateCorporateCoupon.GenerateCorporateCouponforAll();
+            return Ok("generated");
         }
 
 

@@ -473,6 +473,9 @@ namespace RetailCore_Securities_Management.Infrastructure.Migrations
                     b.Property<string>("CustomerPortfolioId")
                         .HasColumnType("text");
 
+                    b.Property<int?>("CustomerTransactionType")
+                        .HasColumnType("integer");
+
                     b.Property<bool>("Deleted")
                         .HasColumnType("boolean");
 

@@ -40,32 +40,34 @@ namespace RetailCore_Securities_Management.Service.Features.CorporateRedemptionF
             if (filter.End_Date is not null)
                 security = security.Where(c => c.MaturityDate <= filter.End_Date);
 
-            var query = from sb in security
-                       // join p in product on sb.ProductId equals p.Id
+            
+            var query = (from sb in security
+                        join p in product on sb.ProductId equals p.Id
                         select new CorpRedemptionModel
                         {
+                            Id= sb.Id,
                             SecurityBookingId = sb.Id,
                             RedemptionApprovalStatus = sb.RedemptionApprovalStatus,
                             Position = sb.Position,
                             WithHoldingTax = sb.WithHoldingTax,
                             MaturityDate = sb.MaturityDate,
                             RedemptionAmount = sb.RedemptionAmount,
-                            //     Description = p.Description,
+                                 Description = p.Description,
                             //     Currency = p.Currency,
                             Issuer = sb.Issuer,
                             Security = sb.SecurityName,
                             //CouponRate = p.CouponRate,
                             RedemptionDate = sb.MaturityDate,
                             //  DayCountBasis = p.CountBasis
-                        };
+                        }).AsQueryable();
 
 
             var count = query.Count();
             var ok = query.ToList();
-            var pagedResult = query.Paginate(filter.Page, filter.Page_Size);
-            var result = pagedResult.ToList();
+            var pagedResult = security.Paginate(filter.Page, filter.Page_Size);
+            //  var result = pagedResult.ToList();
 
-            return new PagedResponse<IReadOnlyList<CorpRedemptionModel>>("Success", pagedResult.ToList(), count, filter.Page, filter.Page_Size);
+            return new PagedResponse<IReadOnlyList<CorpRedemptionModel>>("Success", ok, count, filter.Page, filter.Page_Size);
         }
 
 
