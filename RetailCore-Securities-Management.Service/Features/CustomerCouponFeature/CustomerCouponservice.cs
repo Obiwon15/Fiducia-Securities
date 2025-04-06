@@ -105,8 +105,7 @@ namespace RetailCore_Securities_Management.Service.Features.CustomerCouponFeatur
             //get security for this coupon date
             var couponDates = await _repo.GetAllQueryable(null, null, c => c.SecurityBooking);
             couponDates = couponDates.OrderBy(c => c.CouponDate);
-
-         //   var securities = await _repoSecurityBooking.GetAllQueryable(null, null, null);
+             
             //then sum the  bookings for this coupon
             var records = await _repoSecurityTransaction.GetAllQueryable(c => c.TradeDate <= filter.CouponDate
                                                         && c.BookingType == BookingType.Customer
@@ -213,6 +212,24 @@ namespace RetailCore_Securities_Management.Service.Features.CustomerCouponFeatur
 
 
         public async Task<AppResponse<object>> Stats(string filterBy, AppUser user)
+        {
+            var records = await _repoCustomerCouponRequest.GetAllQueryable(null, null, null);
+            records = records.OrderByDescending(c => c.Updated_At).AsQueryable();
+
+            records = GenericFilters<CustomerCouponRequest>
+                 .ApplyOwnerFilter(filterBy, user, records);
+
+            var anaytics = new Dictionary<string, int>();
+            anaytics.Add("All", records.Count());
+            anaytics.Add("P", records.Count(c => c.RequestStatus == RequestStatus.InReview));
+            anaytics.Add("D", records.Count(c => c.RequestStatus == RequestStatus.Draft));
+            anaytics.Add("A", records.Count(c => c.RequestStatus == RequestStatus.Approved));
+            anaytics.Add("R", records.Count(c => c.RequestStatus == RequestStatus.InIssue));
+
+            return new AppResponse<object>(anaytics, "Stats");
+        }
+
+        public async Task<AppResponse<object>> RequestStats(string filterBy, AppUser user)
         {
             var records = await _repoCustomerCouponRequest.GetAllQueryable(null, null, null);
             records = records.OrderByDescending(c => c.Updated_At).AsQueryable();
