@@ -34,7 +34,7 @@ namespace RetailCore_Securities_Management.Infrastructure
                connectionstring,
                b => b.MigrationsAssembly(typeof(SecurityDbContext).Assembly.FullName)));
             #region Repositories
-            services.AddTransient(typeof(IGenericRepository<>), typeof(GenericRepository<>));
+            services.AddScoped(typeof(IGenericRepository<>), typeof(GenericRepository<>));
             #endregion
 
             #region Health Check

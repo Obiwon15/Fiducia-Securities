@@ -106,7 +106,7 @@ namespace RetailCore_Securities_Management.Service.Features.CustomerCouponFeatur
             var couponDates = await _repo.GetAllQueryable(null, null, c => c.SecurityBooking);
             couponDates = couponDates.OrderBy(c => c.CouponDate);
 
-            var securities = await _repoSecurityBooking.GetAllQueryable(null, null, null);
+         //   var securities = await _repoSecurityBooking.GetAllQueryable(null, null, null);
             //then sum the  bookings for this coupon
             var records = await _repoSecurityTransaction.GetAllQueryable(c => c.TradeDate <= filter.CouponDate
                                                         && c.BookingType == BookingType.Customer
