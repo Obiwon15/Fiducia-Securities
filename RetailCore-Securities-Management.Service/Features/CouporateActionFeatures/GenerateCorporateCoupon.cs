@@ -52,7 +52,7 @@ namespace RetailCore_Securities_Management.Service.Features.CouporateActionFeatu
         private async Task CreateCouponPayment(IQueryable<CouponSchedule> couponDates)
         {
             TimeOnly time = new TimeOnly(0, 0, 0);
-            foreach (var couponDate in couponDates)
+            foreach (var couponDate in couponDates.ToList())
             {
 
                 var existing = await _corporateCouponRepo.GetBy(c => c.SecurityBookingId == couponDate.SecurityBookingId
