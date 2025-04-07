@@ -4,6 +4,7 @@ using RetailCore_Securities_Management.Domain.Entities;
 using RetailCore_Securities_Management.Domain.Entities.Booking;
 using RetailCore_Securities_Management.Domain.Models;
 using RetailCore_Securities_Management.Infrastructure;
+using RetailCore_Securities_Management.Service.Features.AccountEntryFeature;
 using RetailCore_Securities_Management.Service.Features.BookingFeature;
 using RetailCore_Securities_Management.Service.Features.BookingFeature.Models;
 using RetailCore_Securities_Management.Service.Features.CustomerCouponFeature.Models;
@@ -22,9 +23,10 @@ namespace RetailCore_Securities_Management.Service.Features.CustomerCouponFeatur
         private readonly IGenericRepository<SecurityTransaction> _repoSecurityTransaction;
         private readonly IGenericRepository<CustomerCouponRequest> _repoCustomerCouponRequest;
         private readonly IGenericRepository<CustomerPortfolio> _repoCustomerPortfolio;
+        private readonly IAccountEntry _accountEntry;
 
 
-        public CustomerCouponservice(IGenericRepository<CouponSchedule> repo, IGenericRepository<SecurityBooking> repoSecurityBooking, IGenericRepository<SecurityTransaction> repoSecurityTransaction, IGenericRepository<CustomerCouponRequest> repoCustomerCoupon, IGenericRepository<CustomerPortfolio> repoCustomerPortfolio, IGenericRepository<CustomerCouponRequest> repoCustomerCouponRequest)
+        public CustomerCouponservice(IGenericRepository<CouponSchedule> repo, IGenericRepository<SecurityBooking> repoSecurityBooking, IGenericRepository<SecurityTransaction> repoSecurityTransaction, IGenericRepository<CustomerCouponRequest> repoCustomerCoupon, IGenericRepository<CustomerPortfolio> repoCustomerPortfolio, IGenericRepository<CustomerCouponRequest> repoCustomerCouponRequest, IAccountEntry accountEntry)
         {
             _repo = repo;
             _repoSecurityBooking = repoSecurityBooking;
@@ -32,6 +34,7 @@ namespace RetailCore_Securities_Management.Service.Features.CustomerCouponFeatur
             _repoCustomerCouponRequest = repoCustomerCoupon;
             _repoCustomerPortfolio = repoCustomerPortfolio;
             _repoCustomerCouponRequest = repoCustomerCouponRequest;
+            _accountEntry = accountEntry;
         }
 
         public async Task<AppResponse<Guid>> CustomerCouponPaymentRequest(CustomerCouponRequestModel model, AppUser user,string token)
@@ -50,6 +53,7 @@ namespace RetailCore_Securities_Management.Service.Features.CustomerCouponFeatur
             request.RequestStatus = RequestStatus.InReview;
             request.Request = $"{model.SecurityCode} - Coupon";
             request.Department = user.Department;
+            request.SecurityBookingId = model.SecurityBookdingId;
 
             await _repoCustomerCouponRequest.AddAsync(request);
 
@@ -94,6 +98,17 @@ namespace RetailCore_Securities_Management.Service.Features.CustomerCouponFeatur
             var options = new JsonSerializerOptions { PropertyNamingPolicy = JsonNamingPolicy.CamelCase };
             var model = JsonSerializer.Deserialize<CustomerCouponRequestModel>(record.MetaInfo, options);
 
+            try
+            {
+                var paylist = await GetPaymentList(new DueCouponFilter() { CouponDate = model.CouponDate, SecurityBookingId = model.SecurityBookdingId }, user);
+                await _accountEntry.Customer_CouponPay(record.SecurityBookingId.Value, paylist.Results.ToList(), user, token);
+            
+            }
+            catch (Exception)
+            {
+
+                throw;
+            }
 
 
             return new AppResponse<bool>(true, $" approved", null);
@@ -106,7 +121,6 @@ namespace RetailCore_Securities_Management.Service.Features.CustomerCouponFeatur
             var couponDates = await _repo.GetAllQueryable(null, null, c => c.SecurityBooking);
             couponDates = couponDates.OrderBy(c => c.CouponDate);
              
-            //then sum the  bookings for this coupon
             var records = await _repoSecurityTransaction.GetAllQueryable(c => c.TradeDate <= filter.CouponDate
                                                         && c.BookingType == BookingType.Customer
                                                         && c.CustomerTransactionType == BookingTransactionType.Buy
@@ -170,7 +184,10 @@ namespace RetailCore_Securities_Management.Service.Features.CustomerCouponFeatur
         {
             //get security for this coupon date
             var couponDates = await _repo.GetAllQueryable(c => c.SecurityBookingId == filter.SecurityBookingId, null, c => c.SecurityBooking);
-            couponDates = couponDates.OrderBy(c => c.CouponDate);
+            // couponDates = couponDates.OrderBy(c => c.CouponDate);
+
+            TimeOnly time = new TimeOnly(0, 0, 0);
+            DateTime coupondateditme = filter.CouponDate.ToDateTime(time);
 
             var customerPortfolios = await _repoCustomerPortfolio.GetAllQueryable(null);
 
@@ -198,7 +215,7 @@ namespace RetailCore_Securities_Management.Service.Features.CustomerCouponFeatur
                                SecurityBookingId = m.SecurityBookingId,
                                PortfolioId = m.CustomerPortfolioId,
                                Id = m.Id,
-                               RedemptionAmount = 0,
+                               RedemptionAmount = PaymentCalc(m.FaceValue,m.CouponRate,coupondateditme),
 
                            });
              
@@ -315,6 +332,30 @@ namespace RetailCore_Securities_Management.Service.Features.CustomerCouponFeatur
             return new PagedResponse<IReadOnlyList<CustomerCouponRequest>>("Success", pagedData, count, filter.Page, filter.Page_Size);
         }
 
+
+        private static decimal PaymentCalc(decimal faceValue, decimal couponRate, DateTime couponDate)
+        {
+            //TODO: Coupon can be 1year now for Angola bond, 
+
+            var compInterestInterval = 2; // Coupon Interval is always Semi-Annual
+            decimal tenor = 0;
+            decimal totalDaysInYear = 0;
+            if (DateTime.IsLeapYear(couponDate.Year))
+            {
+                tenor = 182;
+                totalDaysInYear = 366;
+            }
+            else
+            {
+                tenor = 181;
+                totalDaysInYear = 365;
+            }
+
+            var cRate = couponRate / 100;
+            var tenorPerYear = tenor / totalDaysInYear;
+            var result = faceValue * cRate * tenorPerYear;
+            return Math.Round(result, 2);
+        }
 
     }
 }

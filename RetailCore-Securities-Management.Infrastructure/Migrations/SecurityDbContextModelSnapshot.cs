@@ -529,6 +529,9 @@ namespace RetailCore_Securities_Management.Infrastructure.Migrations
                     b.Property<decimal>("Consideration")
                         .HasColumnType("numeric");
 
+                    b.Property<decimal>("CouponRate")
+                        .HasColumnType("numeric");
+
                     b.Property<DateTime>("Created_At")
                         .HasColumnType("timestamp with time zone");
 
