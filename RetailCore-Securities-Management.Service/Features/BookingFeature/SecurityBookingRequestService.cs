@@ -502,7 +502,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                 await UpdateSubAccount(model.SubAccountId.Value, st.FaceValue, model.BookingType.Value, model.BookingTransactionType);
 
             if (product.ProductType == ProductType.InterestBearing && !existed)
-                await CreateCouponSchedule(securityBooking, product);
+                await CreateCouponSchedule(securityBooking, product, model.Portfolio_Type_Category.Value);
 
             await _activitylogService.AddLog(new() { Description = description, SecurityBookingId = securityBooking.Id, SecurityBookingRequestId = request.Id });
 
@@ -574,7 +574,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
 
         }
 
-        private async Task CreateCouponSchedule(SecurityBooking bookinig, Product product)
+        private async Task CreateCouponSchedule(SecurityBooking bookinig, Product product, Portfolio_Type_Category portfolio_Type_Category)
         {
             List<CouponSchedule> couponDates = new List<CouponSchedule>();
 
@@ -610,6 +610,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                 {
                     SecurityBookingId = bookinig.Id,
                     CouponDate = DateOnly.FromDateTime(nextCouponDate),
+                     Portfolio_Type_Category= portfolio_Type_Category
                 };
 
                 couponDates.Add(securityCouponDates);
