@@ -9,7 +9,6 @@ using RetailCore_Securities_Management.Service.Features.ActivityLogFeatures;
 using RetailCore_Securities_Management.Service.Features.BondCalculationFeature;
 using RetailCore_Securities_Management.Service.Features.BookingFeature.Models;
 using RetailCore_Securities_Management.Service.Features.ProductRequestFeature.Models;
-using RetailCore_Securities_Management.Service.Util;
 using System.ComponentModel.DataAnnotations;
 using System.Text.Json;
 
@@ -165,7 +164,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
             var description = "";
             bool existed = false;
 
-            var existingSecurity = await _securityBookingRepository.GetBy(c => c.SecurityCode == product.SecurityCode);
+            var existingSecurity = await _securityBookingRepository.GetBy(c => c.SecurityCode == product.SecurityCode && c.Portfolio_Type_Category == model.Portfolio_Type_Category);
             if (existingSecurity is null)
             {
                 description = $"Security purchase created and approved for {securityBooking.BookingType.ToString()} by {user.FullName}";
@@ -225,6 +224,9 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
             st.SecurityName = product.SecurityName;
 
             st.Currency = product.Currency;
+            if (product.CouponRate.HasValue)
+                st.CouponRate = product.CouponRate.Value;
+
             if (model.BookingType == BookingType.Customer)
             {
                 st.OwnerId = securityBooking.CustomerPortfolioId?.ToString();
@@ -308,15 +310,15 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                                     await _accountingEntry.LongBuy(securityBooking.Id, request.Id, user, token);
                                     break;
                                 case Portfolio_Type_Category.FVOCI:
-                                    await _accountingEntry.Fvoci_LongBuy(securityBooking.Id, request.Id, user,st,token);
+                                    await _accountingEntry.Fvoci_LongBuy(securityBooking.Id, request.Id, user, st, token);
                                     break;
                                 case Portfolio_Type_Category.Amortized_Cost:
-                                    await _accountingEntry.Amortised_Buy(securityBooking.Id,request.Id, user,st,token);
+                                    await _accountingEntry.Amortised_Buy(securityBooking.Id, request.Id, user, st, token);
                                     break;
                                 default:
                                     break;
                             }
-                           
+
 
                         }
                         catch (Exception)
@@ -363,7 +365,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                     {
                         if (st.BookingType == BookingType.CouterParty)
                         {
-                            switch(model.Portfolio_Type_Category)
+                            switch (model.Portfolio_Type_Category)
                             {
                                 case Portfolio_Type_Category.FVPL:
                                     await _accountingEntry.TopUp(securityBooking.Id, request.Id, user, DateOnly.FromDateTime(DateTime.Now.Date), st.FaceValue, st.Price, token);
@@ -376,7 +378,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                                     await _accountingEntry.Amortised_Buy(securityBooking.Id, request.Id, user, st, token);
                                     break;
 
-                                   
+
 
 
                             }
@@ -428,7 +430,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
 
                                     break;
                                 case Portfolio_Type_Category.FVOCI:
-                                     await _accountingEntry.Fvoci_OverSell(securityBooking.Id,request.Id,st,user, token);   
+                                    await _accountingEntry.Fvoci_OverSell(securityBooking.Id, request.Id, st, user, token);
                                     break;
                                 //case Portfolio_Type_Category.Amortized_Cost:
                                 //    break;
@@ -449,14 +451,14 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                                         await _accountingEntry.LongplusSell(securityBooking.Id, request.Id, user, st, token);
                                         break;
                                     case Portfolio_Type_Category.FVOCI:
-                                        await _accountingEntry.Fvoci_LongplusSell(securityBooking.Id,request.Id,user, st, token);
+                                        await _accountingEntry.Fvoci_LongplusSell(securityBooking.Id, request.Id, user, st, token);
                                         break;
                                     case Portfolio_Type_Category.Amortized_Cost:
                                         break;
                                     default:
                                         break;
                                 }
-                              
+
                             }
                             else
                             {
@@ -474,7 +476,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                                         await _accountingEntry.Fvoci_AdditionalPurchase(securityBooking.Id, request.Id, user, st, token);
                                         break;
                                 }
-                               
+
 
                             }
 
@@ -600,8 +602,8 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
             TimeOnly time = new TimeOnly(0, 0, 0);
             DateOnly valueDate = bookinig.ValueDate;
             while (valueDate < bookinig.MaturityDate)
-            {              
-              
+            {
+
                 DateTime nextCouponDate = COUPNCDCalc(valueDate.ToDateTime(time), bookinig.MaturityDate.ToDateTime(time), compInterestInterval);
 
                 var securityCouponDates = new CouponSchedule
@@ -620,7 +622,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
         public static DateTime COUPNCDCalc(DateTime valueDate, DateTime maturityDate, int interval)
         {
             var nextCouponDate = Financial.CoupNCD(valueDate, maturityDate, (Frequency)interval, (DayCountBasis)1);
-           
+
             return nextCouponDate;
 
         }
