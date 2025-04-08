@@ -157,6 +157,7 @@ namespace RetailCore_Securities_Management.Service.Features.CouporateActionFeatu
 
             record.Updated_At = DateTime.UtcNow;
 
+            await _corporateCouponRepo.UpdateAsync(record);
 
             return new AppResponse<bool>(true, "Corporate Coupon approved", null);
         }
