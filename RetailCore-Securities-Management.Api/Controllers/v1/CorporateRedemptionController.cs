@@ -29,6 +29,12 @@ namespace RetailCore_Securities_Management.Api.Controllers.v1
 
             return Ok(result);
         }
+        [HttpGet("details/{id}")]
+        public async Task<IActionResult> GetDetails([FromRoute] Guid id)
+        {
+            var result = await _service.GetDetails(id);
+            return Ok(new AppResponse<object>(result,"details"));
+        }
 
         [HttpGet("stats")]
         [ProducesResponseType(typeof(AppResponse<object>), 200)]

@@ -207,7 +207,7 @@ namespace RetailCore_Securities_Management.Service.Features.CustomerCouponFeatur
 
             var records = (from m in transactions
                            join p in customerPortfolios
-                           on m.OwnerId equals p.CustomerId
+                           on m.OwnerId equals p.Id.ToString()
 
                            select new CustomerCouponPaymentList()
                            {

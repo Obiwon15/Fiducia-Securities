@@ -19,5 +19,6 @@ namespace RetailCore_Securities_Management.Service.Features.CorporateRedemptionF
 
         Task<AppResponse<bool>> Approve(Guid corpId, AppUser user);
         Task<AppResponse<bool>> Reject(Guid corpId, AppUser user, RejectRequestModel model);
+        Task<CorpRedemptionModel> GetDetails(Guid id);
     }
 }
