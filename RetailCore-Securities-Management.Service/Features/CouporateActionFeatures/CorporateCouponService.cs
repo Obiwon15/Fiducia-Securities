@@ -70,7 +70,6 @@ namespace RetailCore_Securities_Management.Service.Features.CouporateActionFeatu
                             CouponDate = sb.CouponDate,
                             Portfolio_Type_Category = sb.Portfolio_Type_Category,
 
-
                         };
 
 
