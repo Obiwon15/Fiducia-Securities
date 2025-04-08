@@ -111,19 +111,19 @@ namespace RetailCore_Securities_Management.Service.Features.BondCalculationFeatu
             }
             var result = new CalcInvestmentBondResponse
             {
-                AccruedInterest = Math.Round(accruedInterest, 2),
-                YieldRate = Math.Round((yieldRate * 100), 2),
+                AccruedInterest = Math.Round(accruedInterest, 4),
+                YieldRate = Math.Round((yieldRate * 100), 4),
                 LastCouponDate = lastCouponDate,
                 NextCouponDate = nextCouponDate,
-                DirtyPrice = Math.Round(dirtyPrice, 2),
+                DirtyPrice = Math.Round(dirtyPrice, 4),
                 BondConsideration = bondConsideration,
                 CouponReceivable = couponReceivable,
-                DiscountPremiumAmount = Math.Round(discountPremiumAmount, 2),
-                DiscountPremiumAmountEod = Math.Round(discountPremiumAmountEod, 2),
-                DiscountPremiumAmountShortBuyLongSale = Math.Round(discountPremiumAmountShortBuyLongSale, 2),
-                MtmAdjtAmtLongBuy = Math.Round(mtmAdjtAmtLongBuy, 2),
-                MtmAdjtAmtLongSaleShortBuy = Math.Round(mtmAdjtAmtLongSaleShortBuy, 2),
-                MtmAdjtAmtPortfolioBalancingEod = Math.Round(mtmAdjtAmtPortfolioBalancingEod, 2)
+                DiscountPremiumAmount = Math.Round(discountPremiumAmount, 4),
+                DiscountPremiumAmountEod = Math.Round(discountPremiumAmountEod, 4),
+                DiscountPremiumAmountShortBuyLongSale = Math.Round(discountPremiumAmountShortBuyLongSale, 4),
+                MtmAdjtAmtLongBuy = Math.Round(mtmAdjtAmtLongBuy, 4),
+                MtmAdjtAmtLongSaleShortBuy = Math.Round(mtmAdjtAmtLongSaleShortBuy, 4),
+                MtmAdjtAmtPortfolioBalancingEod = Math.Round(mtmAdjtAmtPortfolioBalancingEod, 4)
             };
             return new AppResponse<CalcInvestmentBondResponse>(result, "Success");
         }
