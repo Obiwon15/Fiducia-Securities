@@ -12,7 +12,7 @@ namespace RetailCore_Securities_Management.Service.Features.CustomerPortfolioReq
 {
     public class CustomerCouponRequestFilter:BaseFilter
     {
-        public string Filter_by { get; set; }
+        public string FilterBy { get; set; }
         public RequestStatus[] Status_In { get; set; }
     
         public Guid[] Initiator_In { get; set; }
