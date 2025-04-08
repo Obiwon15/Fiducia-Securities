@@ -229,8 +229,9 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
 
             if (model.BookingType == BookingType.Customer)
             {
+                st.CustomerPortfolioId = securityBooking.CustomerPortfolioId.ToString();
                 st.OwnerId = securityBooking.CustomerPortfolioId?.ToString();
-                st.SubAccountId = model.SubAccountId?.ToString();
+                 st.SubAccountId = model.SubAccountId?.ToString();
                 if (st.BookingTransactionType == BookingTransactionType.Sell)
                     st.CustomerTransactionType = BookingTransactionType.Sell;
                 else
