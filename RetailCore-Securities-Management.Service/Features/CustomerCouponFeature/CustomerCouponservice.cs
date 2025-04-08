@@ -309,7 +309,7 @@ namespace RetailCore_Securities_Management.Service.Features.CustomerCouponFeatur
             }
            
             records = GenericFilters<CustomerCouponRequest>
-                 .ApplyOwnerFilter(filter.Filter_by, user, records);
+                 .ApplyOwnerFilter(filter.FilterBy, user, records);
 
             if (filter.Status_In is not null)
                 records = records.Where(c => filter.Status_In.Contains(c.RequestStatus));
