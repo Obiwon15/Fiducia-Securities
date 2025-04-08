@@ -59,6 +59,7 @@ namespace RetailCore_Securities_Management.Service.Features.CorporateRedemptionF
                             //CouponRate = p.CouponRate,
                             RedemptionDate = sb.MaturityDate,
                             //  DayCountBasis = p.CountBasis
+                             Portfolio_Type_Category = sb.Portfolio_Type_Category,
                         }).AsQueryable();
 
 
