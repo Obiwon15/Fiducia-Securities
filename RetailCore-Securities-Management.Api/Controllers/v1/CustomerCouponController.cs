@@ -57,7 +57,7 @@ namespace RetailCore_Securities_Management.Api.Controllers.v1
             return Ok(result);
         }
 
-        [HttpGet("request/stats")]
+        [HttpGet("requests/stats")]
         public async Task<IActionResult> RequestStats([FromQuery] string filterBy)
         {
             var result = await _service.RequestStats(filterBy,CurrentUser);

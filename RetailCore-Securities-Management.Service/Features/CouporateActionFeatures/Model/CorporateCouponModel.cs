@@ -28,7 +28,8 @@ namespace RetailCore_Securities_Management.Service.Features.CouporateActionFeatu
         public Portfolio_Type_Category Portfolio_Type_Category { get; set; }
         //public CouponPaymentFrequency CouponPaymentFrequency { get; set; }
         public decimal? CouponRate { get; set; }
-        
+       
+
     }
 
     public class CorporateCouponDetailModel: CorporateCouponModel
