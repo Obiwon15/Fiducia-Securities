@@ -1,4 +1,5 @@
-﻿using System;
+﻿using RetailCore_Securities_Management.Domain.Common;
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text;
@@ -13,5 +14,6 @@ namespace RetailCore_Securities_Management.Service.Features.CustomerCouponFeatur
         public decimal Position { get; set; }
         public decimal TotalCouponAmountDue { get; set; }
         public DateOnly CouponDate { get; set; }
+        public Portfolio_Type_Category Portfolio_Type_Category { get; set; }
     }
 }

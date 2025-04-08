@@ -378,9 +378,6 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                                     await _accountingEntry.Amortised_Buy(securityBooking.Id, request.Id, user, st, token);
                                     break;
 
-
-
-
                             }
                         }
                         else

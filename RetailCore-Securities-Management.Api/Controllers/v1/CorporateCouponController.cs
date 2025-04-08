@@ -3,6 +3,7 @@ using RetailCore_Securities_Management.Api.Attributes;
 using RetailCore_Securities_Management.Domain.Models;
 using RetailCore_Securities_Management.Service.Features.CorporateRedemptionFeature.Model;
 using RetailCore_Securities_Management.Service.Features.CouporateActionFeatures;
+using RetailCore_Securities_Management.Service.Features.CouporateActionFeatures.Model;
 
 namespace RetailCore_Securities_Management.Api.Controllers.v1
 {
@@ -20,7 +21,7 @@ namespace RetailCore_Securities_Management.Api.Controllers.v1
         }
 
         [HttpPost]
-        [ProducesResponseType(typeof(AppResponse<object>), 200)]
+        [ProducesResponseType(typeof(PagedResponse<IReadOnlyList<CorporateCouponModel>>), 200)]
         public async Task<IActionResult> GetAll(GetCorpRedemptionFilter filter)
         {
             var result = await _service.GetAll(filter, CurrentUser);
