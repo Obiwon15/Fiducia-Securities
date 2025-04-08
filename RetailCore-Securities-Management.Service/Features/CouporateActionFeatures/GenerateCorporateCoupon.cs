@@ -71,6 +71,7 @@ namespace RetailCore_Securities_Management.Service.Features.CouporateActionFeatu
                     Position = couponDate.SecurityBooking.Position,
                     AmountDue = PaymentCouponAmountCalc(couponDate.SecurityBooking.Position, product.CouponRate.Value, couponDate.CouponDate.ToDateTime(time)),
                     CouponDate = couponDate.CouponDate,
+                     Portfolio_Type_Category= couponDate.Portfolio_Type_Category,
                     CouponApprovalStatus = CouponApprovalStatus.Pending,
 
                 };

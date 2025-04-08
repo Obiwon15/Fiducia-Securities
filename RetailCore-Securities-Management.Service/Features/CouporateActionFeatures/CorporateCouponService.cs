@@ -6,13 +6,7 @@ using RetailCore_Securities_Management.Infrastructure;
 using RetailCore_Securities_Management.Service.Features.AccountEntryFeature;
 using RetailCore_Securities_Management.Service.Features.CorporateRedemptionFeature.Model;
 using RetailCore_Securities_Management.Service.Features.CouporateActionFeatures.Model;
-using System;
-using System.Collections.Generic;
 using System.ComponentModel.DataAnnotations;
-using System.Linq;
-using System.Text;
-using System.Threading.Tasks;
-using static Azure.Core.HttpHeader;
 
 namespace RetailCore_Securities_Management.Service.Features.CouporateActionFeatures
 {
@@ -74,6 +68,7 @@ namespace RetailCore_Securities_Management.Service.Features.CouporateActionFeatu
                             Security = sb.Security,
                             //CouponRate = sb,
                             CouponDate = sb.CouponDate,
+                            Portfolio_Type_Category = sb.Portfolio_Type_Category,
 
 
                         };

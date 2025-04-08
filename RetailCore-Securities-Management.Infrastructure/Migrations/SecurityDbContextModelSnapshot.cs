@@ -687,6 +687,9 @@ namespace RetailCore_Securities_Management.Infrastructure.Migrations
                     b.Property<string>("Department")
                         .HasColumnType("text");
 
+                    b.Property<int>("Portfolio_Type_Category")
+                        .HasColumnType("integer");
+
                     b.Property<decimal>("Position")
                         .HasColumnType("numeric");
 
