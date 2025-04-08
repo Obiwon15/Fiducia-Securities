@@ -6,12 +6,7 @@ using RetailCore_Securities_Management.Infrastructure;
 using RetailCore_Securities_Management.Service.Features.AccountEntryFeature;
 using RetailCore_Securities_Management.Service.Features.CorporateRedemptionFeature.Model;
 using RetailCore_Securities_Management.Service.Features.CouporateActionFeatures.Model;
-using System;
-using System.Collections.Generic;
 using System.ComponentModel.DataAnnotations;
-using System.Linq;
-using System.Text;
-using System.Threading.Tasks;
 
 namespace RetailCore_Securities_Management.Service.Features.CouporateActionFeatures
 {
@@ -40,7 +35,7 @@ namespace RetailCore_Securities_Management.Service.Features.CouporateActionFeatu
             var Product = await _productRepo.GetAllQueryable(null, null, null);
             var coupon = await _corporateCouponRepo.GetAllQueryable(null, null, c => c.SecurityBooking);
 
-            coupon = coupon.OrderByDescending(c => c.Updated_At).AsQueryable();
+            coupon = coupon.OrderBy(c => c.CouponDate).AsQueryable();
 
             coupon = coupon.Where(c => c.Position > 0);
 
@@ -73,7 +68,7 @@ namespace RetailCore_Securities_Management.Service.Features.CouporateActionFeatu
                             Security = sb.Security,
                             //CouponRate = sb,
                             CouponDate = sb.CouponDate,
-
+                            Portfolio_Type_Category = sb.Portfolio_Type_Category,
 
                         };
 
@@ -132,6 +127,7 @@ namespace RetailCore_Securities_Management.Service.Features.CouporateActionFeatu
             var records = await _corporateCouponRepo.GetAllQueryable(c => c.CouponApprovalStatus == CouponApprovalStatus.Pending, null, null);
             records = records.OrderByDescending(c => c.Updated_At).AsQueryable();
 
+            records = records.Where(c => c.Position > 0);
 
             var anaytics = new Dictionary<string, int>();
             anaytics.Add("All", records.Count());
@@ -161,6 +157,7 @@ namespace RetailCore_Securities_Management.Service.Features.CouporateActionFeatu
 
             record.Updated_At = DateTime.UtcNow;
 
+            await _corporateCouponRepo.UpdateAsync(record);
 
             return new AppResponse<bool>(true, "Corporate Coupon approved", null);
         }

@@ -24,11 +24,12 @@ namespace RetailCore_Securities_Management.Service.Features.CouporateActionFeatu
         public DateOnly MaturityDate { get; set; }
         public string Issuer { get; set; }
         public string Description { get; set; }
-
         public string Currency { get; set; }
+        public Portfolio_Type_Category Portfolio_Type_Category { get; set; }
         //public CouponPaymentFrequency CouponPaymentFrequency { get; set; }
         public decimal? CouponRate { get; set; }
-        
+       
+
     }
 
     public class CorporateCouponDetailModel: CorporateCouponModel

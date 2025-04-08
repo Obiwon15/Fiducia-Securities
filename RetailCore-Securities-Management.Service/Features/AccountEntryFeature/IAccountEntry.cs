@@ -1,5 +1,6 @@
 ﻿using RetailCore_Securities_Management.Domain.Entities.Booking;
 using RetailCore_Securities_Management.Domain.Models;
+using RetailCore_Securities_Management.Service.Features.BookingFeature.Models;
 
 namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
 {
@@ -36,6 +37,7 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
 
         #region Armotised
         Task Amortised_Buy(Guid bookingId, Guid requestId, AppUser user, SecurityTransaction transaction, string token);
+        Task Customer_CouponPay(Guid bookingId, List<CustomerCouponPaymentList> paymentlist, AppUser user, string token);
 
 
         #endregion

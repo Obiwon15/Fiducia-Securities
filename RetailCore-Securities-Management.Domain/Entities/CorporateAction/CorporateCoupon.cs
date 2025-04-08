@@ -1,4 +1,5 @@
-﻿using RetailCore_Securities_Management.Domain.Entities.Booking;
+﻿using RetailCore_Securities_Management.Domain.Common;
+using RetailCore_Securities_Management.Domain.Entities.Booking;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -11,6 +12,7 @@ namespace RetailCore_Securities_Management.Domain.Entities.CorporateAction
     {
         public SecurityBooking SecurityBooking { get; set; }
         public Guid SecurityBookingId { get; set; }
+        public Portfolio_Type_Category Portfolio_Type_Category { get; set; }
         public string Security { get; set; }
 
         public decimal Position { get; set; }

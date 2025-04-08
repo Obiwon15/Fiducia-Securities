@@ -13,6 +13,7 @@ namespace RetailCore_Securities_Management.Service.Features.CustomerCouponFeatur
         Task<PagedResponse<IReadOnlyList<CustomerSecurityCouponList>>> GetDueCustomerCouponPayment(DueCustomerCouponFilter filter, AppUser user);
         Task<PagedResponse<IReadOnlyList<CustomerCouponPaymentList>>> GetPaymentList(DueCouponFilter filter, AppUser user);
         Task<PagedResponse<IReadOnlyList<CustomerCouponRequest>>> GetRequests(CustomerCouponRequestFilter filter, AppUser user);
+        Task<AppResponse<object>> RequestStats(string filterBy, AppUser user);
         Task<AppResponse<object>> Stats(string filterBy, AppUser user);
     }
 }

@@ -52,7 +52,7 @@ namespace RetailCore_Securities_Management.Service.Features.CouporateActionFeatu
         private async Task CreateCouponPayment(IQueryable<CouponSchedule> couponDates)
         {
             TimeOnly time = new TimeOnly(0, 0, 0);
-            foreach (var couponDate in couponDates)
+            foreach (var couponDate in couponDates.ToList())
             {
 
                 var existing = await _corporateCouponRepo.GetBy(c => c.SecurityBookingId == couponDate.SecurityBookingId
@@ -71,6 +71,7 @@ namespace RetailCore_Securities_Management.Service.Features.CouporateActionFeatu
                     Position = couponDate.SecurityBooking.Position,
                     AmountDue = PaymentCouponAmountCalc(couponDate.SecurityBooking.Position, product.CouponRate.Value, couponDate.CouponDate.ToDateTime(time)),
                     CouponDate = couponDate.CouponDate,
+                     Portfolio_Type_Category= couponDate.Portfolio_Type_Category,
                     CouponApprovalStatus = CouponApprovalStatus.Pending,
 
                 };
