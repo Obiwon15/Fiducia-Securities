@@ -142,6 +142,7 @@ namespace RetailCore_Securities_Management.Service.Features.CustomerCouponFeatur
                                      CouponDate = s.CouponDate,
                                      Id = m.SecurityBookingId,
                                      Position = s.SecurityBooking.Position,
+                                     Portfolio_Type_Category = s.SecurityBooking.Portfolio_Type_Category
                                      //   TotalCouponAmountDue= glo
                                  }
                           );
@@ -167,6 +168,7 @@ namespace RetailCore_Securities_Management.Service.Features.CustomerCouponFeatur
                                   Position = r.Position,
                                   Security = r.Security,
                                   TotalCouponAmountDue = s.TotalCouponAmountDue,
+                                 Portfolio_Type_Category= s.Portfolio_Type_Category
                               });
 
             var pagedData = finalreult.Paginate(filter.Page, filter.Page_Size);
