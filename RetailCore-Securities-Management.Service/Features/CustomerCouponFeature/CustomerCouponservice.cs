@@ -7,6 +7,7 @@ using RetailCore_Securities_Management.Infrastructure;
 using RetailCore_Securities_Management.Service.Features.AccountEntryFeature;
 using RetailCore_Securities_Management.Service.Features.BookingFeature;
 using RetailCore_Securities_Management.Service.Features.BookingFeature.Models;
+using RetailCore_Securities_Management.Service.Features.CouporateActionFeatures.Model;
 using RetailCore_Securities_Management.Service.Features.CustomerCouponFeature.Models;
 using RetailCore_Securities_Management.Service.Features.CustomerPortfolioRequestFeature.Model;
 using RetailCore_Securities_Management.Service.Features.ProductRequestFeature.Models;
@@ -24,9 +25,10 @@ namespace RetailCore_Securities_Management.Service.Features.CustomerCouponFeatur
         private readonly IGenericRepository<CustomerCouponRequest> _repoCustomerCouponRequest;
         private readonly IGenericRepository<CustomerPortfolio> _repoCustomerPortfolio;
         private readonly IAccountEntry _accountEntry;
+        private readonly IGenericRepository<Product> _productRepo;
 
 
-        public CustomerCouponservice(IGenericRepository<CouponSchedule> repo, IGenericRepository<SecurityBooking> repoSecurityBooking, IGenericRepository<SecurityTransaction> repoSecurityTransaction, IGenericRepository<CustomerCouponRequest> repoCustomerCoupon, IGenericRepository<CustomerPortfolio> repoCustomerPortfolio, IGenericRepository<CustomerCouponRequest> repoCustomerCouponRequest, IAccountEntry accountEntry)
+        public CustomerCouponservice(IGenericRepository<CouponSchedule> repo, IGenericRepository<SecurityBooking> repoSecurityBooking, IGenericRepository<SecurityTransaction> repoSecurityTransaction, IGenericRepository<CustomerCouponRequest> repoCustomerCoupon, IGenericRepository<CustomerPortfolio> repoCustomerPortfolio, IGenericRepository<CustomerCouponRequest> repoCustomerCouponRequest, IAccountEntry accountEntry, IGenericRepository<Product> productRepo)
         {
             _repo = repo;
             _repoSecurityBooking = repoSecurityBooking;
@@ -35,6 +37,7 @@ namespace RetailCore_Securities_Management.Service.Features.CustomerCouponFeatur
             _repoCustomerPortfolio = repoCustomerPortfolio;
             _repoCustomerCouponRequest = repoCustomerCouponRequest;
             _accountEntry = accountEntry;
+            _productRepo = productRepo;
         }
 
         public async Task<AppResponse<Guid>> CustomerCouponPaymentRequest(CustomerCouponRequestModel model, AppUser user,string token)
@@ -332,6 +335,46 @@ namespace RetailCore_Securities_Management.Service.Features.CustomerCouponFeatur
 
 
             return new PagedResponse<IReadOnlyList<CustomerCouponRequest>>("Success", pagedData, count, filter.Page, filter.Page_Size);
+        }
+
+        public async Task<AppResponse<CustomerCouponRequestDetailModel>> Details(Guid id)
+        {
+            var securitybooking = await _repoSecurityBooking.GetByIdAsync(id);
+            if (securitybooking is null)
+                throw new ValidationException("Securing purchase info not found");
+
+            var product = await _productRepo.GetByIdAsync(securitybooking.ProductId);
+            if (product is null)
+                throw new ValidationException("Product not found");
+
+            var transactions = await _repoSecurityTransaction.GetAllQueryable(c => c.SecurityBookingId==id
+                                                        && c.BookingType == BookingType.Customer
+                                                        && c.CustomerTransactionType == BookingTransactionType.Buy
+                                                        , null);
+
+            var model = new CustomerCouponRequestDetailModel()
+            {
+                Id = securitybooking.Id,
+                TotalCouponAmountDue = transactions.Sum(c=>c.FaceValue),
+              //  RedemptionApprovalStatus = record.CouponApprovalStatus,
+                CouponDate = ,
+                Currency = product.Currency,
+                Description = "",
+                Issuer = securitybooking.Issuer,
+                MaturityDate = securitybooking.MaturityDate,
+                Position = securitybooking.Position,
+                WithHoldingTax = product.WithouholdingTax,
+                CouponRate = product.CouponRate,
+                SecurityBookingId = securitybooking.Id,
+                CouponPaymentFrequency = product.CouponFrequency,
+                DayCountBasis = product.CountBasis,
+                Security = securitybooking.SecurityCode,
+
+
+
+            };
+
+            return new AppResponse<CustomerCouponRequestDetailModel>(model, "Corporate Coupon details returned successfully", null);
         }
 
 
