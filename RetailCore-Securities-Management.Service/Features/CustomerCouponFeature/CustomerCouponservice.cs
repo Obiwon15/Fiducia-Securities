@@ -357,7 +357,7 @@ namespace RetailCore_Securities_Management.Service.Features.CustomerCouponFeatur
                 Id = securitybooking.Id,
                 TotalCouponAmountDue = transactions.Sum(c=>c.FaceValue),
               //  RedemptionApprovalStatus = record.CouponApprovalStatus,
-                CouponDate = ,
+              //  CouponDate = 
                 Currency = product.Currency,
                 Description = "",
                 Issuer = securitybooking.Issuer,

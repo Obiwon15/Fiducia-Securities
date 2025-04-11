@@ -1,4 +1,6 @@
 ﻿using Microsoft.AspNetCore.Mvc;
+using RetailCore_Securities_Management.Api.Attributes;
+using RetailCore_Securities_Management.Domain.Models;
 using RetailCore_Securities_Management.Service.Features.CustomerCouponFeature;
 using RetailCore_Securities_Management.Service.Features.CustomerCouponFeature.Models;
 using RetailCore_Securities_Management.Service.Features.CustomerPortfolioRequestFeature.Model;
@@ -28,6 +30,7 @@ namespace RetailCore_Securities_Management.Api.Controllers.v1
             var result = await _service.GetPaymentList(filter, CurrentUser);
             return Ok(result);
         }
+        [Permission(InvestmentPermissions.CREATE_CUSTOMER_PORTFOLIO)]
 
         [HttpPost("add-payment-request")]
         public async Task<IActionResult> Add([FromBody] CustomerCouponRequestModel model)
@@ -36,6 +39,7 @@ namespace RetailCore_Securities_Management.Api.Controllers.v1
             return Ok(result);
         }
 
+        [Permission(InvestmentPermissions.APPROVE_CUSTOMER_PORTFOLIO)]
         [HttpPut("approve/{id}")]
         public async Task<IActionResult> Approve([FromRoute] Guid id)
         {
