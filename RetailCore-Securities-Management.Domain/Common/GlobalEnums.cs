@@ -37,7 +37,9 @@ namespace RetailCore_Securities_Management.Domain.Common
 
     public enum Security_Category
     {
+        //discount
         NIGTB=0,
+
         FGN_Bonds=1,
         Euro_Bonds=2,
         FGN_Euro_Bonds=3,
@@ -45,11 +47,19 @@ namespace RetailCore_Securities_Management.Domain.Common
         Corporate_Euro_Bond=4,
         Corporate_Bond=5,
         State_Bond=6,
+
         Other_Bond=7,
+
+       
         Prommisory_Bond=8,
+
+        //discount
         NGOMOB=9,
+        //discount
         NIGPN=10,
+        //discount
         CP=11,
+        //discount
         NGSPEB=12
     }
 

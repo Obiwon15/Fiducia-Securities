@@ -52,7 +52,7 @@ namespace RetailCore_Securities_Management.Service.Features.GLMappingFeature.Por
             request.RequestType = requestType;
             request.MetaInfo = JsonSerializer.Serialize<NewPortfolioCategoryModel>(model, options);
             request.RequestStatus = RequestStatus.Draft;
-            request.Request = $"{actiontype} of {model.Category.ToString()}";
+            request.Request = $"{actiontype} of {model.Category.ToString()} {model.Sub_Category.ToString()}";
             request.Department = user.Department;
             request.Portfolio_Type_Category = model.Category;
 
