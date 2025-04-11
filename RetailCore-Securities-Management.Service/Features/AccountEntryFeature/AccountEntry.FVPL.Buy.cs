@@ -46,7 +46,8 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
             }
             //TODO:UPDATE THIS
 
-            var portfolioAccountDetails = await _repoPortfolioCategory.GetBy(c => c.Category == booking.Portfolio_Type_Category);//&& c.Sub_Category == booking.Portfolio_Type_Sub_Category);
+            var portfolioAccountDetails = await _repoPortfolioCategory.GetBy(c => c.Category == booking.Portfolio_Type_Category && c.Sub_Category ==product.InterestBearingInstrumentType.Value);
+                                                                        //&& c.Sub_Category == booking.Portfolio_Type_Sub_Category);
             if (portfolioAccountDetails is null)
             {
                 throw new ValidationException($"Portfolio mapping not found for {booking.Portfolio_Type_Category} and {booking.Portfolio_Type_Sub_Category}");
