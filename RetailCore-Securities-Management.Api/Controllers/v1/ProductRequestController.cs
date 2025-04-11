@@ -27,7 +27,7 @@ namespace RetailCore_Securities_Management.Api.Controllers.v1
             return Ok(result);
         }
 
-        [Permission($"{InvestmentPermissions.VIEW_ALL_SECURITIES_REQUEST},{InvestmentPermissions.APPROVE_SECURITIES}")]
+        [Permission($"{InvestmentPermissions.VIEW_ALL_SECURITIES_REQUEST},{InvestmentPermissions.APPROVE_SECURITIES},{InvestmentPermissions.CREATE_SECURITIES}")]
         [HttpPost]
         [ProducesResponseType(typeof(PagedResponse<ProductRequest>), 200)]
         public async Task<IActionResult> Post([FromBody] GetProductRequestFilter filter)
