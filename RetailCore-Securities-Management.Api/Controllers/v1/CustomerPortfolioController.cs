@@ -24,7 +24,7 @@ namespace RetailCore_Securities_Management.Api.Controllers.v1
         }
 
 
-        [Permission(InvestmentPermissions.CREATE_INVESTMENT_PRODUCT)]
+        [Permission(InvestmentPermissions.CREATE_CUSTOMER_PORTFOLIO)]
         [HttpPost("add")]
         public async Task<IActionResult> Add([FromBody] CustomerPortfolioModel model)
         {
@@ -34,7 +34,7 @@ namespace RetailCore_Securities_Management.Api.Controllers.v1
             return Ok(result);
         }
 
-        [Permission(InvestmentPermissions.CREATE_INVESTMENT_PRODUCT)]
+        [Permission(InvestmentPermissions.CREATE_CUSTOMER_PORTFOLIO)]
         [HttpPut("edit/{id}")]
         public async Task<IActionResult> Edit([FromBody] CustomerPortfolioModel model, Guid id)
         {
@@ -50,7 +50,7 @@ namespace RetailCore_Securities_Management.Api.Controllers.v1
             return Ok(result);
         }
 
-        [Permission($"{InvestmentPermissions.CREATE_INVESTMENT_PRODUCT},{InvestmentPermissions.VIEW_ALL_INVESTMENT_PRODUCT_RECORDS},{InvestmentPermissions.AUTHORIZE_INVESTMENT_PRODUCT_REQUESTS},{InvestmentPermissions.LIQUIDATE_INVESTMENT},{InvestmentPermissions.BOOK_INVESTMENT},{InvestmentPermissions.LIQUIDATE_INVESTMENT},{InvestmentPermissions.AUTHORIZE_INVESTMENT_MANAGEMENT_REQUESTS}")]
+        [Permission($"{InvestmentPermissions.CREATE_CUSTOMER_PORTFOLIO},{InvestmentPermissions.APPROVE_CUSTOMER_PORTFOLIO}")]
         [HttpPost]
         [ProducesResponseType(typeof(PagedResponse<CustomerPortfolio>), 200)]
         public async Task<IActionResult> GetProduct([FromBody] GetCustomerPortfolioFilter filter)
@@ -59,7 +59,7 @@ namespace RetailCore_Securities_Management.Api.Controllers.v1
 
             return Ok(result);
         }
-
+        [Permission($"{InvestmentPermissions.CREATE_CUSTOMER_PORTFOLIO},{InvestmentPermissions.APPROVE_CUSTOMER_PORTFOLIO}")]
         [HttpGet("stats")]
         [ProducesResponseType(typeof(AppResponse<object>), 200)]
         public async Task<IActionResult> Stats([FromQuery] string filterBy)

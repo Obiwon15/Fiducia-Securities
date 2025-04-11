@@ -44,8 +44,9 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
             {
                 throw new ValidationException("Product not found");
             }
+            //TODO:UPDATE THIS
 
-            var portfolioAccountDetails = await _repoPortfolioCategory.GetBy(c => c.Category == booking.Portfolio_Type_Category && c.Sub_Category == booking.Portfolio_Type_Sub_Category);
+            var portfolioAccountDetails = await _repoPortfolioCategory.GetBy(c => c.Category == booking.Portfolio_Type_Category);//&& c.Sub_Category == booking.Portfolio_Type_Sub_Category);
             if (portfolioAccountDetails is null)
             {
                 throw new ValidationException($"Portfolio mapping not found for {booking.Portfolio_Type_Category} and {booking.Portfolio_Type_Sub_Category}");
@@ -248,7 +249,7 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
             {
                 debitAccountNumber = glMapping.CouponRecievableAccount,
                 debitAmount =  AsPositive( calc.CouponReceivable),
-                debitNarration = $"coupon receivable",
+                debitNarration = $"coupon receivable {bookingInfo.SecurityName} security",
 
             });
 
@@ -257,8 +258,18 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
             {
                 creditAccountNumber = glMapping.CBN_NostroAccount,
                 creditAmount = calc.BondConsideration,
-                creditNarration = $"Consideration for additional buy"
+                creditNarration = $"Consideration for additional buy {bookingInfo.SecurityName} "
             });
+
+            if (calc.DiscountPremiumAmount != 0)
+            {
+                journal.AddCreditEntry(new()
+                {
+                    creditAccountNumber = glMapping.Discount_PremiumAccount,
+                    creditAmount = AsPositive(calc.DiscountPremiumAmount),
+                    creditNarration = $"Discount/Premium for {bookingInfo.SecurityName} security"
+                });
+            }
 
             journal.ValidateJournal(user);
 

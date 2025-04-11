@@ -23,7 +23,7 @@ namespace RetailCore_Securities_Management.Api.Controllers.v1
             _activitylogService = activitylogService;
         }
 
-        [Permission(InvestmentPermissions.CREATE_INVESTMENT_PRODUCT)]
+        [Permission(InvestmentPermissions.CREATE_PURCHASE_AND_SALE_SECURITIES)]
         [HttpPost("add")]
         public async Task<IActionResult> Add([FromBody] NewBookingModel model)
         {
@@ -31,7 +31,7 @@ namespace RetailCore_Securities_Management.Api.Controllers.v1
             return Ok(result);
         }
 
-        [Permission(InvestmentPermissions.CREATE_INVESTMENT_PRODUCT)]
+        [Permission(InvestmentPermissions.CREATE_PURCHASE_AND_SALE_SECURITIES)]
         [HttpPut("edit/{id}")]
         public async Task<IActionResult> Edit([FromBody] NewBookingModel model, Guid id)
         {
@@ -39,7 +39,7 @@ namespace RetailCore_Securities_Management.Api.Controllers.v1
             return Ok(result);
         }
 
-        [Permission($"{InvestmentPermissions.CREATE_INVESTMENT_PRODUCT},{InvestmentPermissions.VIEW_ALL_INVESTMENT_PRODUCT_RECORDS},{InvestmentPermissions.AUTHORIZE_INVESTMENT_PRODUCT_REQUESTS},{InvestmentPermissions.LIQUIDATE_INVESTMENT},{InvestmentPermissions.BOOK_INVESTMENT},{InvestmentPermissions.LIQUIDATE_INVESTMENT},{InvestmentPermissions.AUTHORIZE_INVESTMENT_MANAGEMENT_REQUESTS}")]
+        [Permission($"{InvestmentPermissions.CREATE_PURCHASE_AND_SALE_SECURITIES},{InvestmentPermissions.APPROVE_PURCHASE_AND_SALE_SECURITIES},{InvestmentPermissions.BOOK_INVESTMENT},{InvestmentPermissions.LIQUIDATE_INVESTMENT},{InvestmentPermissions.AUTHORIZE_INVESTMENT_MANAGEMENT_REQUESTS}")]
         [HttpPost]
         [ProducesResponseType(typeof(PagedResponse<SecurityBooking>), 200)]
         public async Task<IActionResult> GetAll([FromBody] GetSecurityBookingFilters filter)
@@ -70,9 +70,13 @@ namespace RetailCore_Securities_Management.Api.Controllers.v1
             return Ok(result);
         }
 
+        //TODO: TO be removed before golive
         [HttpDelete("deleteall")]
-        public async Task<IActionResult> Delete()
+        public async Task<IActionResult> Delete(string code)
         {
+            if (code != "fordev")
+                return BadRequest("Invalid code");
+
              await _service.DeleteAll();
             return Ok("deleted");
         }

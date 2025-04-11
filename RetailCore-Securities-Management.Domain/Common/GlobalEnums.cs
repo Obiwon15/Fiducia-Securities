@@ -28,6 +28,13 @@ namespace RetailCore_Securities_Management.Domain.Common
         Amortized_Cost=2,
     }
 
+    public enum Portfolio_Sub
+    {
+        Sub1 = 0,
+        Sub2 = 1,
+        Sub3 = 2,
+    }
+
     public enum Portfolio_Type_Sub_Category
     {
         NIGTB=0,

@@ -48,7 +48,7 @@ namespace RetailCore_Securities_Management.Api.Controllers.v1
 
       
 
-        [Permission($"{InvestmentPermissions.CREATE_INVESTMENT_PRODUCT},{InvestmentPermissions.AUTHORIZE_INVESTMENT_PRODUCT_REQUESTS}")]
+        [Permission($"{InvestmentPermissions.AUTHORISE_BANK_COUPON}")]
         [HttpPut("approve/{id}")]
         public async Task<IActionResult> Approve([FromRoute] Guid id)
         {
