@@ -10,7 +10,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature.Model
         public Guid ProductId { get; set; }
         public BookingType BookingType { get; set; }
         public Portfolio_Type_Category Portfolio_Type_Category { get; set; }
-        public Portfolio_Type_Sub_Category Portfolio_Type_Sub_Category { get; set; }
+        public Portfolio_Sub Portfolio_Type_Sub_Category { get; set; }
         public DateOnly TradeDate { get; set; }
         public DateOnly ValueDate { get; set; }
         public string Depository { get; set; }

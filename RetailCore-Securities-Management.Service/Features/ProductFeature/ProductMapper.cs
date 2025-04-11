@@ -111,12 +111,11 @@ namespace RetailCore_Securities_Management.Service.Features.ProductFeature
             newname = newname.Replace(" ", "-");
             return newname;
         }
-        //private async Task<Product> ModelMapping(NewProductModel model, Product product, bool isNew, AppUser user)
-        //{
-        //    return await ProductMapper.MapToProduct(model, product, isNew, user);
-        //}
+    
     }
 
+
+  
 
 }
 

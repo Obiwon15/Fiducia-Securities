@@ -22,7 +22,9 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
         private readonly IGenericRepository<Product> _repoProduct;
         private readonly ISecurityBookingRequestService _bookingRequestService;
         private readonly IGenericRepository<SecurityTransaction> _repoSecurityTransaction;
-        public SecurityBookingService(IGenericRepository<SecurityBooking> repo, IGenericRepository<SecurityBookingRequest> repoRequest, ISecurityActivityLogService activitylogService, IAccountEntry accountingEntry, IBondCalculationService calculator, IGenericRepository<Product> repoProduct, ISecurityBookingRequestService bookingRequestService, IGenericRepository<SecurityTransaction> repoSecurityTransaction)
+
+        private readonly IGenericRepository<CouponSchedule> _repoCouponSchedule;
+        public SecurityBookingService(IGenericRepository<SecurityBooking> repo, IGenericRepository<SecurityBookingRequest> repoRequest, ISecurityActivityLogService activitylogService, IAccountEntry accountingEntry, IBondCalculationService calculator, IGenericRepository<Product> repoProduct, ISecurityBookingRequestService bookingRequestService, IGenericRepository<SecurityTransaction> repoSecurityTransaction, IGenericRepository<CouponSchedule> repoCouponSchedule)
         {
             _repo = repo;
             _repoRequest = repoRequest;
@@ -32,6 +34,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
             _repoProduct = repoProduct;
             _bookingRequestService = bookingRequestService;
             _repoSecurityTransaction = repoSecurityTransaction;
+            _repoCouponSchedule = repoCouponSchedule;
         }
 
         public async Task<AppResponse<Guid>> Add(NewBookingModel model, AppUser user, string token)
@@ -43,6 +46,19 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                 return new AppResponse<Guid>(draftresult.data.Id, draftresult.message, null);
             }
             var result = await SaveRequest(model, RequestType.Create, "Purchase", user,token);
+
+            return new AppResponse<Guid>(result.data.Id, result.message, null);
+        }
+
+        public async Task<AppResponse<Guid>> EditRequest(NewBookingModel model, AppUser user, string token)
+        {
+            if (model.IsDraft)
+            {
+                var draftresult = await SaveDraftRequest(null, model, RequestType.Modify, "Purchase", user);
+
+                return new AppResponse<Guid>(draftresult.data.Id, draftresult.message, null);
+            }
+            var result = await SaveRequest(model, RequestType.Create, "Purchase", user, token);
 
             return new AppResponse<Guid>(result.data.Id, result.message, null);
         }
@@ -212,6 +228,13 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
         {
             var bookings= await _repo.GetAllAsync();
             await _repo.DeleteManyAsync(bookings.ToList());
+
+            var transactions = await  _repoSecurityTransaction.GetAllAsync();
+            await _repoSecurityTransaction.DeleteManyAsync(transactions.ToList());
+
+            var couponSechedule = await _repoCouponSchedule.GetAllAsync();
+            await _repoCouponSchedule.DeleteManyAsync(couponSechedule.ToList());
+
         }
     }
 }

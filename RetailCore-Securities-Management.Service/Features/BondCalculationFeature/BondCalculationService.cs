@@ -111,44 +111,49 @@ namespace RetailCore_Securities_Management.Service.Features.BondCalculationFeatu
             }
             var result = new CalcInvestmentBondResponse
             {
-                AccruedInterest = Math.Round(accruedInterest, 2),
-                YieldRate = Math.Round((yieldRate * 100), 2),
+                AccruedInterest = Math.Round(accruedInterest, 4),
+                YieldRate = Math.Round((yieldRate * 100), 4),
                 LastCouponDate = lastCouponDate,
                 NextCouponDate = nextCouponDate,
-                DirtyPrice = Math.Round(dirtyPrice, 2),
+                DirtyPrice = Math.Round(dirtyPrice, 4),
                 BondConsideration = bondConsideration,
                 CouponReceivable = couponReceivable,
-                DiscountPremiumAmount = Math.Round(discountPremiumAmount, 2),
-                DiscountPremiumAmountEod = Math.Round(discountPremiumAmountEod, 2),
-                DiscountPremiumAmountShortBuyLongSale = Math.Round(discountPremiumAmountShortBuyLongSale, 2),
-                MtmAdjtAmtLongBuy = Math.Round(mtmAdjtAmtLongBuy, 2),
-                MtmAdjtAmtLongSaleShortBuy = Math.Round(mtmAdjtAmtLongSaleShortBuy, 2),
-                MtmAdjtAmtPortfolioBalancingEod = Math.Round(mtmAdjtAmtPortfolioBalancingEod, 2)
+                DiscountPremiumAmount = Math.Round(discountPremiumAmount, 4),
+                DiscountPremiumAmountEod = Math.Round(discountPremiumAmountEod, 4),
+                DiscountPremiumAmountShortBuyLongSale = Math.Round(discountPremiumAmountShortBuyLongSale, 4),
+                MtmAdjtAmtLongBuy = Math.Round(mtmAdjtAmtLongBuy, 4),
+                MtmAdjtAmtLongSaleShortBuy = Math.Round(mtmAdjtAmtLongSaleShortBuy, 4),
+                MtmAdjtAmtPortfolioBalancingEod = Math.Round(mtmAdjtAmtPortfolioBalancingEod, 4)
             };
             return new AppResponse<CalcInvestmentBondResponse>(result, "Success");
         }
 
-        public async Task<AppResponse<bool>> TestJournalEntries(AppUser user, decimal faceValue, decimal consideration, decimal price, decimal mtmAdjustment, string token)
+        public async Task<AppResponse<bool>> TestJournalEntries(AppUser user, decimal faceValue, decimal consideration, decimal price, decimal mtmAdjustment, 
+            decimal couponRate, decimal position, decimal currentDsPrAmt,
+            DateOnly valueDate, DateOnly maturityDate, string token)
         {
-            await LongplusSell(user, faceValue, consideration, price, 0, token);
+            await LongplusSell(user, faceValue, consideration, price, 0, couponRate, position, currentDsPrAmt,
+            valueDate, maturityDate, token);
             return new AppResponse<bool>(true);
         }
 
-        public async Task LongplusSell(AppUser user, decimal faceValue, decimal consideration, decimal price, decimal mtmAdjustment, string token)
+        public async Task LongplusSell(AppUser user, decimal faceValue, decimal consideration, decimal price, decimal mtmAdjustment, 
+            decimal couponRate, decimal position, decimal currentDsPrAmt,
+            DateOnly valueDate, DateOnly maturityDate, string token)
         {
             var bookingInfo = new SecurityBooking
             {
                 SecurityName = "Test Security",
                 SecurityCode = "Test Code",
-                ValueDate = new DateOnly(2025, 03, 17),
-                Position = 2000000000,
+                ValueDate = valueDate,
+                Position = position,
             };
 
             var productInfo = new Product
             {
-                CouponRate = 12.7m,
+                CouponRate = couponRate,
                 CouponFrequency = Domain.Common.SecurityPurchaseIntervals.SemiAnnually,
-                MaturityDate = new DateOnly(2029, 5, 14),
+                MaturityDate = maturityDate,
                 Currency = "NGN",
             };
 
@@ -177,7 +182,7 @@ namespace RetailCore_Securities_Management.Service.Features.BondCalculationFeatu
                 Interval = productInfo.CouponFrequency.Value,
                 CurrentFaceValuePostition = - (bookingInfo.Position),
                 CurrentMtmAdjustmentAmount = 0,
-                CurrrentDiscountPremiumAmount = 0,
+                CurrrentDiscountPremiumAmount = currentDsPrAmt,
                 ValueDate = bookingInfo.ValueDate,
                 MaturityDate = productInfo.MaturityDate,
 
@@ -193,14 +198,14 @@ namespace RetailCore_Securities_Management.Service.Features.BondCalculationFeatu
             journal.AddDebitEntry(new()
             {
                 debitAccountNumber = glMapping.CBN_NostroAccount,
-                debitAmount = consideration,
+                debitAmount = AsPositive(consideration),
                 debitNarration = $"Consideration, Sale of {bookingInfo.SecurityName}"
             });
 
             journal.AddDebitEntry(new()
             {
                 debitAccountNumber = glMapping.Discount_PremiumAccount,
-                debitAmount = calc.DiscountPremiumAmountShortBuyLongSale,
+                debitAmount = AsPositive(calc.DiscountPremiumAmountShortBuyLongSale),
                 debitNarration = $"discount/premium Sale of {bookingInfo.SecurityName}"
             });
 
@@ -228,6 +233,7 @@ namespace RetailCore_Securities_Management.Service.Features.BondCalculationFeatu
             });
 
             var total = - (consideration) + calc.DiscountPremiumAmountShortBuyLongSale + calc.MtmAdjtAmtLongSaleShortBuy + faceValue + calc.CouponReceivable;
+            total = total * -1;
 
             //journal.creditEntries.Sum(c => c.creditAmount) + journal.debitEntries.Sum(c => c.debitAmount);
             //TODO: SET p OR L Amount

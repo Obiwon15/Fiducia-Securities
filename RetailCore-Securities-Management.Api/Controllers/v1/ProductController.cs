@@ -25,7 +25,7 @@ namespace RetailCore_Securities_Management.Api.Controllers.v1
         }
 
 
-        [Permission(InvestmentPermissions.CREATE_INVESTMENT_PRODUCT)]
+        [Permission(InvestmentPermissions.CREATE_SECURITIES)]
         [HttpPost("add")]
         public async Task<IActionResult> Add([FromBody] NewProductModel model)
         {
@@ -35,7 +35,8 @@ namespace RetailCore_Securities_Management.Api.Controllers.v1
             return Ok(result);
         }
 
-        [Permission(InvestmentPermissions.CREATE_INVESTMENT_PRODUCT)]
+       // [Permission(InvestmentPermissions.CREATE_SECURITIES)]
+        [Permission($"{InvestmentPermissions.CREATE_SECURITIES},{InvestmentPermissions.VIEW_ALL_SECURITIES}")]
         [HttpPut("edit/{id}")]
         public async Task<IActionResult> Edit([FromBody] NewProductModel model, Guid id)
         {
@@ -51,7 +52,7 @@ namespace RetailCore_Securities_Management.Api.Controllers.v1
             return Ok(result);
         }
 
-        [Permission($"{InvestmentPermissions.CREATE_INVESTMENT_PRODUCT},{InvestmentPermissions.VIEW_ALL_INVESTMENT_PRODUCT_RECORDS},{InvestmentPermissions.AUTHORIZE_INVESTMENT_PRODUCT_REQUESTS},{InvestmentPermissions.LIQUIDATE_INVESTMENT},{InvestmentPermissions.BOOK_INVESTMENT},{InvestmentPermissions.LIQUIDATE_INVESTMENT},{InvestmentPermissions.AUTHORIZE_INVESTMENT_MANAGEMENT_REQUESTS}")]
+        [Permission($"{InvestmentPermissions.CREATE_SECURITIES},{InvestmentPermissions.VIEW_ALL_SECURITIES}")]
         [HttpPost]
         [ProducesResponseType(typeof(PagedResponse<Product>), 200)]
         public async Task<IActionResult> GetProducts([FromBody] GetProductFilters filter)
