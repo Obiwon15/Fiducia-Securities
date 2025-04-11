@@ -35,7 +35,7 @@ namespace RetailCore_Securities_Management.Domain.Common
         Sub3 = 2,
     }
 
-    public enum Portfolio_Type_Sub_Category
+    public enum Security_Category
     {
         NIGTB=0,
         FGN_Bonds=1,
