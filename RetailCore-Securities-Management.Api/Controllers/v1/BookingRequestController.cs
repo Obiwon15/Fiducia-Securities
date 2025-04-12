@@ -27,6 +27,7 @@ namespace RetailCore_Securities_Management.Api.Controllers.v1
             return Ok(result);
         }
 
+       // [Permission($"{InvestmentPermissions.APPROVE_PURCHASE_AND_SALE_SECURITIES},{InvestmentPermissions.APPROVE_SECURITIES}")]
         [HttpPost]
         [ProducesResponseType(typeof(PagedResponse<SecurityBookingRequest>), 200)]
         public async Task<IActionResult> Post([FromBody] GetSecurityBookingRequestFilters filter)
@@ -43,7 +44,7 @@ namespace RetailCore_Securities_Management.Api.Controllers.v1
             return Ok(result);
         }
 
-        [Permission($"{InvestmentPermissions.CREATE_INVESTMENT_PRODUCT},{InvestmentPermissions.AUTHORIZE_INVESTMENT_PRODUCT_REQUESTS}")]
+        [Permission($"{InvestmentPermissions.APPROVE_PURCHASE_AND_SALE_SECURITIES},{InvestmentPermissions.APPROVE_SECURITIES}")]
         [HttpPut("approve/{id}")]
         public async Task<IActionResult> Approve([FromRoute] Guid id)
         {
@@ -51,7 +52,7 @@ namespace RetailCore_Securities_Management.Api.Controllers.v1
             return Ok(result);
         }
 
-        [Permission($"{InvestmentPermissions.CREATE_INVESTMENT_PRODUCT},{InvestmentPermissions.AUTHORIZE_INVESTMENT_PRODUCT_REQUESTS}")]
+        [Permission($"{InvestmentPermissions.APPROVE_PURCHASE_AND_SALE_SECURITIES},{InvestmentPermissions.APPROVE_PURCHASE_AND_SALE_SECURITIES}")]
         [HttpPut("reject/{id}")]
         public async Task<IActionResult> Reject([FromRoute] Guid id, [FromBody] RejectRequestModel model)
         {

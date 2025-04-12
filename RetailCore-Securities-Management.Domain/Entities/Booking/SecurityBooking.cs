@@ -17,7 +17,7 @@ namespace RetailCore_Securities_Management.Domain.Entities.Booking
 
         public BookingType BookingType { get; set; }
         public Portfolio_Type_Category Portfolio_Type_Category { get; set; }
-        public Portfolio_Type_Sub_Category Portfolio_Type_Sub_Category { get; set; }
+        public Portfolio_Sub Portfolio_Type_Sub_Category { get; set; }
         public DateOnly TradeDate { get; set; }
         public DateOnly ValueDate { get; set; }
         public string Depository { get; set; }
@@ -25,8 +25,9 @@ namespace RetailCore_Securities_Management.Domain.Entities.Booking
         public decimal Price { get; set; }
         public string Narration { get; set; }
         public decimal Consideration { get; set; }
+        public RedemptionApprovalStatus RedemptionApprovalStatus { get; set; }
 
-#region for customers
+        #region for customers
         public Guid? CustomerPortfolioId { get; set; }
         public Guid? SubAccountId { get; set; }
         #endregion
@@ -57,6 +58,9 @@ namespace RetailCore_Securities_Management.Domain.Entities.Booking
         public Guid? SecurityBookingRequestId { get; set; }
         public string Issuer { get; set; }
         public decimal Discount_Premium { get; set; }
+        public DateOnly MaturityDate { get; set; }
+        public decimal RedemptionAmount { get; set; }
+        public decimal Mtm_Adjustment_Amount { get; set; }
 
     }
 
@@ -70,5 +74,12 @@ namespace RetailCore_Securities_Management.Domain.Entities.Booking
     {
         Buy=0,
         Sell=1,
+    }
+
+    public enum RedemptionApprovalStatus
+    {
+        Pending = 0,
+        Approved,
+        Rejected
     }
 }

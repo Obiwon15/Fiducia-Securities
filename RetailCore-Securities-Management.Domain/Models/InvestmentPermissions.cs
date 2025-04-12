@@ -38,6 +38,35 @@ namespace RetailCore_Securities_Management.Domain.Models
         public const string AUTHORIZE_NAIRA_TAKINGS_TRANSACTION = "AUTHORIZE_NAIRA_TAKINGS_TRANSACTION";
         #endregion
 
+
+        #region Securities Permissions
+        public const string CREATE_SECURITIES = "CREATE_SECURITIES";
+        public const string APPROVE_SECURITIES = "APPROVE_SECURITIES";
+        public const string VIEW_ALL_SECURITIES = "VIEW_ALL_SECURITIES";
+        public const string VIEW_ALL_SECURITIES_REQUEST = "VIEW_ALL_SECURITIES_REQUEST";
+        public const string MODIFY_SECURITIES = "MODIFY_SECURITIES";
+
+
+
+        public const string CREATE_PORTFOLIO_MAPPING = "CREATE_PORTFOLIO_MAPPING";
+        public const string APPROVE_PORTFOLIO_MAPPING = "APPROVE_PORTFOLIO_MAPPING";
+        public const string AUTHORISE_BANK_COUPON = "AUTHORISE_BANK_COUPON";
+        public const string INITIATE_CUSTOMER_COUPON = "INITIATE_CUSTOMER_COUPON";
+        public const string APPROVE_CUSTOMER_COUPON = "APPROVE_CUSTOMER_COUPON";
+
+
+        public const string CREATE_PURCHASE_AND_SALE_SECURITIES = "CREATE_PURCHASE_AND_SALE_SECURITIES";
+        public const string APPROVE_PURCHASE_AND_SALE_SECURITIES = "APPROVE_PURCHASE_AND_SALE_SECURITIES";
+        public const string CREATE_PLEDGE_INSTRUMENT = "CREATE_PLEDGE_INSTRUMENT";
+        public const string APPROVE_PLEDGE_INSTRUMENT = "APPROVE_PLEDGE_INSTRUMENT";
+
+
+        public const string CREATE_CUSTOMER_PORTFOLIO = "CREATE_CUSTOMER_PORTFOLIO";
+        public const string APPROVE_CUSTOMER_PORTFOLIO = "APPROVE_CUSTOMER_PORTFOLIO";
+
+
+        #endregion
+
         public static List<string> GetPermissions()
         {
             var result = new List<string>();
@@ -62,6 +91,33 @@ namespace RetailCore_Securities_Management.Domain.Models
             result.Add(AUTHORIZE_SECURITIES);
             result.Add(VIEW_BOOKED_SECURITIES);
             result.Add(BOOK_SECURITIES);
+
+
+            result.Add(CREATE_SECURITIES);
+            result.Add(APPROVE_SECURITIES);
+            result.Add(VIEW_ALL_SECURITIES);
+            result.Add(VIEW_ALL_SECURITIES_REQUEST);
+            result.Add(MODIFY_SECURITIES);
+
+            result.Add(CREATE_PORTFOLIO_MAPPING);
+            result.Add(APPROVE_PORTFOLIO_MAPPING);
+
+            result.Add(AUTHORISE_BANK_COUPON);
+            result.Add(INITIATE_CUSTOMER_COUPON);
+            result.Add(APPROVE_CUSTOMER_COUPON);
+
+            result.Add(CREATE_PURCHASE_AND_SALE_SECURITIES);
+            result.Add(APPROVE_PURCHASE_AND_SALE_SECURITIES);
+            result.Add(CREATE_PLEDGE_INSTRUMENT);
+            result.Add(APPROVE_PLEDGE_INSTRUMENT);
+          
+
+            result.Add(CREATE_CUSTOMER_PORTFOLIO);
+            result.Add(APPROVE_CUSTOMER_PORTFOLIO);
+           
+
+
+
             return result;
         }
     }
