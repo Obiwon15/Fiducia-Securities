@@ -46,6 +46,7 @@ namespace RetailCore_Securities_Management.Infrastructure
         public DbSet<CustomerMaturityRequest> CustomerMaturityRequests { get; set; }
         public DbSet<CustomerCouponRequest> CustomerCouponRequests { get; set; }
         public DbSet<CustomerCoupon> CustomerCoupons { get; set; }
+        public DbSet<CustomerSecurityBooking> CustomerSecurityBookings { get; set; }
 
 
         public override Task<int> SaveChangesAsync(CancellationToken cancellationToken = new CancellationToken())

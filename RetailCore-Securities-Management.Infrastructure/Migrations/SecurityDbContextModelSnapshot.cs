@@ -246,6 +246,75 @@ namespace RetailCore_Securities_Management.Infrastructure.Migrations
                     b.ToTable("CustomerMaturityRequests");
                 });
 
+            modelBuilder.Entity("RetailCore_Securities_Management.Domain.Entities.Booking.CustomerSecurityBooking", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime?>("ApprovedOn")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Approved_By")
+                        .HasColumnType("text");
+
+                    b.Property<string>("Approved_By_BranchName")
+                        .HasColumnType("text");
+
+                    b.Property<string>("Approved_By_Branch_Id")
+                        .HasColumnType("text");
+
+                    b.Property<string>("Approved_By_Id")
+                        .HasColumnType("text");
+
+                    b.Property<DateTime>("Created_At")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Created_By")
+                        .HasColumnType("text");
+
+                    b.Property<string>("Created_By_Branch")
+                        .HasColumnType("text");
+
+                    b.Property<string>("Created_By_BranchName")
+                        .HasColumnType("text");
+
+                    b.Property<string>("Created_By_Id")
+                        .HasColumnType("text");
+
+                    b.Property<Guid>("CustomerPortfolioId")
+                        .HasColumnType("uuid");
+
+                    b.Property<bool>("Deleted")
+                        .HasColumnType("boolean");
+
+                    b.Property<DateTime?>("Deleted_At")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Deleted_By_Id")
+                        .HasColumnType("text");
+
+                    b.Property<string>("Department")
+                        .HasColumnType("text");
+
+                    b.Property<decimal>("Position")
+                        .HasColumnType("numeric");
+
+                    b.Property<Guid>("SecurityBookingId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("Updated_At")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CustomerPortfolioId");
+
+                    b.HasIndex("SecurityBookingId");
+
+                    b.ToTable("CustomerSecurityBookings");
+                });
+
             modelBuilder.Entity("RetailCore_Securities_Management.Domain.Entities.Booking.SecurityBooking", b =>
                 {
                     b.Property<Guid>("Id")
@@ -1833,6 +1902,25 @@ namespace RetailCore_Securities_Management.Infrastructure.Migrations
                         .HasForeignKey("SecurityBookingId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
+
+                    b.Navigation("SecurityBooking");
+                });
+
+            modelBuilder.Entity("RetailCore_Securities_Management.Domain.Entities.Booking.CustomerSecurityBooking", b =>
+                {
+                    b.HasOne("RetailCore_Securities_Management.Domain.Entities.CustomerPortfolio", "CustomerPortfolio")
+                        .WithMany()
+                        .HasForeignKey("CustomerPortfolioId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("RetailCore_Securities_Management.Domain.Entities.Booking.SecurityBooking", "SecurityBooking")
+                        .WithMany()
+                        .HasForeignKey("SecurityBookingId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("CustomerPortfolio");
 
                     b.Navigation("SecurityBooking");
                 });

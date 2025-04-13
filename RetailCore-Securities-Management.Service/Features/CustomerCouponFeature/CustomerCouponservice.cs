@@ -44,6 +44,10 @@ namespace RetailCore_Securities_Management.Service.Features.CustomerCouponFeatur
         {
             var options = new JsonSerializerOptions { PropertyNamingPolicy = JsonNamingPolicy.CamelCase };
 
+            var securityBooking = await _repoSecurityBooking.GetBy(c => c.Id == model.SecurityBookdingId);
+            if (securityBooking is null)
+                throw new ValidationException("Booking record not found");
+
             CustomerCouponRequest request = new CustomerCouponRequest();
             request.InitiatorId = Guid.Parse(user.UserId);
             request.InitiatorName = user.FullName;
@@ -54,7 +58,7 @@ namespace RetailCore_Securities_Management.Service.Features.CustomerCouponFeatur
             //  request.RequestType = requestType;
             request.MetaInfo = JsonSerializer.Serialize<CustomerCouponRequestModel>(model, options);
             request.RequestStatus = RequestStatus.InReview;
-            request.Request = $"{model.SecurityCode} - Coupon";
+            request.Request = $"{model.SecurityCode} -{securityBooking.Portfolio_Type_Category.ToString()} Coupon";
             request.Department = user.Department;
             request.SecurityBookingId = model.SecurityBookdingId;
 
@@ -145,6 +149,7 @@ namespace RetailCore_Securities_Management.Service.Features.CustomerCouponFeatur
                                      CouponDate = s.CouponDate,
                                      Id = m.SecurityBookingId,
                                      Position = s.SecurityBooking.Position,
+                                     TotalCouponAmountDue= PaymentCalc(s.SecurityBooking.Position,m.Price,s.CouponDate),
                                      Portfolio_Type_Category = s.SecurityBooking.Portfolio_Type_Category
                                      //   TotalCouponAmountDue= glo
                                  }
@@ -157,6 +162,7 @@ namespace RetailCore_Securities_Management.Service.Features.CustomerCouponFeatur
                                 {
                                     TotalCouponAmountDue = g.Sum(c => c.FaceValue),
                                     Id = g.Key,
+
                                 });
 
 
@@ -220,7 +226,7 @@ namespace RetailCore_Securities_Management.Service.Features.CustomerCouponFeatur
                                SecurityBookingId = m.SecurityBookingId,
                                PortfolioId = m.CustomerPortfolioId,
                                Id = m.Id,
-                               RedemptionAmount = PaymentCalc(m.FaceValue,m.CouponRate,coupondateditme),
+                               RedemptionAmount = PaymentCalc(m.FaceValue,m.CouponRate,filter.CouponDate),
 
                            });
              
@@ -378,7 +384,7 @@ namespace RetailCore_Securities_Management.Service.Features.CustomerCouponFeatur
         }
 
 
-        private static decimal PaymentCalc(decimal faceValue, decimal couponRate, DateTime couponDate)
+        private static decimal PaymentCalc(decimal faceValue, decimal couponRate, DateOnly couponDate)
         {
             //TODO: Coupon can be 1year now for Angola bond, 
 
