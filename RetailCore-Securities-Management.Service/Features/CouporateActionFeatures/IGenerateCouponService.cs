@@ -7,11 +7,12 @@ using RetailCore_Securities_Management.Service.Features.ProductRequestFeature.Mo
 
 namespace RetailCore_Securities_Management.Service.Features.CouporateActionFeatures
 {
-    public interface IGenerateCorporateCoupon
+    public interface IGenerateCouponService
     {
        Task GenerateCorporateCouponAsync(DateOnly dueDate);    
         
         Task<AppResponse<bool>> Delete(Guid requestId, AppUser user);
         Task GenerateCorporateCouponforAll();
+        Task GenerateCustomerCouponforAll();
     }
 }

@@ -62,6 +62,10 @@ namespace RetailCore_Securities_Management.Domain.Entities.Booking
         public decimal RedemptionAmount { get; set; }
         public decimal Mtm_Adjustment_Amount { get; set; }
 
+
+        //public decimal DiscountRate { get; set; }
+        //public decimal DiscountValue { get; set; }
+
     }
 
     public enum BookingType
