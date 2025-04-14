@@ -47,10 +47,7 @@ namespace RetailCore_Securities_Management.Domain.Common
         Corporate_Euro_Bond=4,
         Corporate_Bond=5,
         State_Bond=6,
-
-        Other_Bond=7,
-
-       
+        Other_Bond=7,       
         Prommisory_Bond=8,
 
         //discount
