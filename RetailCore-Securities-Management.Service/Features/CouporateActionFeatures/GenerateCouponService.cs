@@ -117,6 +117,7 @@ namespace RetailCore_Securities_Management.Service.Features.CouporateActionFeatu
                     var customerCoupon = new CustomerCoupon
                     {
                         SecurityBookingId = couponDate.SecurityBookingId,
+                        PortfolioId = customerbooking.CustomerPortfolioId,
                         Security = couponDate.SecurityBooking.SecurityCode,
                         Position = customerbooking.Position,
                         AmountDue = PaymentCouponAmountCalc(customerbooking.Position, product.CouponRate.Value, couponDate.CouponDate.ToDateTime(time)),

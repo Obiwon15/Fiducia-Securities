@@ -17,5 +17,6 @@ namespace RetailCore_Securities_Management.Domain.Entities.CorporateAction
         public decimal AmountDue { get; set; }
         public DateOnly CouponDate { get; set; }
         public CouponApprovalStatus CouponApprovalStatus { get; set; }
+        public Guid PortfolioId { get; set; }
     }
 }
