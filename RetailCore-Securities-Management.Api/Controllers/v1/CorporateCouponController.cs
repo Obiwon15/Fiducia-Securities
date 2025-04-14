@@ -3,21 +3,25 @@ using RetailCore_Securities_Management.Api.Attributes;
 using RetailCore_Securities_Management.Domain.Models;
 using RetailCore_Securities_Management.Service.Features.CorporateRedemptionFeature.Model;
 using RetailCore_Securities_Management.Service.Features.CouporateActionFeatures;
+using RetailCore_Securities_Management.Service.Features.CouporateActionFeatures.Model;
 
 namespace RetailCore_Securities_Management.Api.Controllers.v1
 {
     public class CorporateCouponController : BaseApiController
     {
-        private readonly IGenerateCorporateCoupon _service;
+        private readonly ICorporateCouponService _service;
+        private readonly IGenerateCorporateCoupon _generateCorporateCoupon;
+
         //private readonly IPortfolioActivityLogService _activitylogService;
-        public CorporateCouponController(IGenerateCorporateCoupon service)
+        public CorporateCouponController(ICorporateCouponService service, IGenerateCorporateCoupon generateCorporateCoupon)
         {
             _service = service;
+            _generateCorporateCoupon = generateCorporateCoupon;
             //_activitylogService = activitylogService;
         }
 
         [HttpPost]
-        [ProducesResponseType(typeof(AppResponse<object>), 200)]
+        [ProducesResponseType(typeof(PagedResponse<IReadOnlyList<CorporateCouponModel>>), 200)]
         public async Task<IActionResult> GetAll(GetCorpRedemptionFilter filter)
         {
             var result = await _service.GetAll(filter, CurrentUser);
@@ -42,16 +46,9 @@ namespace RetailCore_Securities_Management.Api.Controllers.v1
             return Ok(result);
         }
 
-        //[Permission(InvestmentPermissions.CREATE_INVESTMENT_PRODUCT)]
-        //[HttpPut("delete/{id}")]
-        //public async Task<IActionResult> Delete(Guid id, AppUser user)
-        //{
-        //    var result = await _service.Delete(id, user);
+      
 
-        //    return Ok(result);
-        //}
-
-        [Permission($"{InvestmentPermissions.CREATE_INVESTMENT_PRODUCT},{InvestmentPermissions.AUTHORIZE_INVESTMENT_PRODUCT_REQUESTS}")]
+        [Permission($"{InvestmentPermissions.AUTHORISE_BANK_COUPON}")]
         [HttpPut("approve/{id}")]
         public async Task<IActionResult> Approve([FromRoute] Guid id)
         {
@@ -64,8 +61,8 @@ namespace RetailCore_Securities_Management.Api.Controllers.v1
         [ProducesResponseType(typeof(AppResponse<object>), 200)]
         public async Task<IActionResult> Generate()
         {
-            await _service.GenerateCorporateCouponforAll();
-            return Ok("gemerated");
+            await _generateCorporateCoupon.GenerateCorporateCouponforAll();
+            return Ok("generated");
         }
 
 

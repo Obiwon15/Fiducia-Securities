@@ -40,32 +40,35 @@ namespace RetailCore_Securities_Management.Service.Features.CorporateRedemptionF
             if (filter.End_Date is not null)
                 security = security.Where(c => c.MaturityDate <= filter.End_Date);
 
-            var query = from sb in security
-                       // join p in product on sb.ProductId equals p.Id
-                        select new CorpRedemptionModel
-                        {
-                            SecurityBookingId = sb.Id,
-                            RedemptionApprovalStatus = sb.RedemptionApprovalStatus,
-                            Position = sb.Position,
-                            WithHoldingTax = sb.WithHoldingTax,
-                            MaturityDate = sb.MaturityDate,
-                            RedemptionAmount = sb.RedemptionAmount,
-                            //     Description = p.Description,
-                            //     Currency = p.Currency,
-                            Issuer = sb.Issuer,
-                            Security = sb.SecurityName,
-                            //CouponRate = p.CouponRate,
-                            RedemptionDate = sb.MaturityDate,
-                            //  DayCountBasis = p.CountBasis
-                        };
+
+            var query = (from sb in security
+                         join p in product on sb.ProductId equals p.Id
+                         select new CorpRedemptionModel
+                         {
+                             Id = sb.Id,
+                             SecurityBookingId = sb.Id,
+                             RedemptionApprovalStatus = sb.RedemptionApprovalStatus,
+                             Position = sb.Position,
+                             WithHoldingTax = sb.WithHoldingTax,
+                             MaturityDate = sb.MaturityDate,
+                             RedemptionAmount = sb.RedemptionAmount,
+                             Description = p.Description,
+                             //     Currency = p.Currency,
+                             Issuer = sb.Issuer,
+                             Security = sb.SecurityName,
+                             //CouponRate = p.CouponRate,
+                             RedemptionDate = sb.MaturityDate,
+                             //  DayCountBasis = p.CountBasis
+                             Portfolio_Type_Category = sb.Portfolio_Type_Category,
+                         }).AsQueryable();
 
 
             var count = query.Count();
             var ok = query.ToList();
-            var pagedResult = query.Paginate(filter.Page, filter.Page_Size);
-            var result = pagedResult.ToList();
+            var pagedResult = security.Paginate(filter.Page, filter.Page_Size);
+            //  var result = pagedResult.ToList();
 
-            return new PagedResponse<IReadOnlyList<CorpRedemptionModel>>("Success", pagedResult.ToList(), count, filter.Page, filter.Page_Size);
+            return new PagedResponse<IReadOnlyList<CorpRedemptionModel>>("Success", ok, count, filter.Page, filter.Page_Size);
         }
 
 
@@ -142,5 +145,37 @@ namespace RetailCore_Securities_Management.Service.Features.CorporateRedemptionF
             return new AppResponse<bool>(true, $"Customer Portfolio {rejectrecord.RedemptionApprovalStatus.ToString()} rejected", null);
         }
 
+        public async Task<CorpRedemptionModel> GetDetails(Guid id)
+        {
+            var record = await _securityRepo.GetByIdAsync(id);
+            if (record is null)
+                throw new ValidationException("Request not found");
+
+            var product = await _productRepo.GetByIdAsync(record.ProductId);
+            if (product is null)
+                throw new ValidationException("Product not found");
+
+            var result = new CorpRedemptionModel
+            {
+                Id = record.Id,
+                RedemptionApprovalStatus = record.RedemptionApprovalStatus,
+                Position = record.Position,
+                WithHoldingTax = record.WithHoldingTax,
+                MaturityDate = record.MaturityDate,
+                RedemptionAmount = record.RedemptionAmount,
+                //  Description = record.Description,
+                Issuer = record.Issuer,
+                Security = record.SecurityName,
+                RedemptionDate = record.MaturityDate,
+                Portfolio_Type_Category = record.Portfolio_Type_Category,
+                Currency = product.Currency,
+                DayCountBasis = product.CountBasis,
+
+
+
+            };
+            return result;
+
+        }
     }
 }

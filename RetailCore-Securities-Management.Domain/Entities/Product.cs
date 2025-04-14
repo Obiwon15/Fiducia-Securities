@@ -8,7 +8,9 @@ namespace RetailCore_Securities_Management.Domain.Entities
         public string Issuer { get; set; }
         public string ProductName { get; set; }
         public string InstrumentName { get; set; }
-        public InterestBearingInstrumentType? InterestBearingInstrumentType { get; set; }
+
+        //TODO: Rename to instrument type
+        public Security_Category? InterestBearingInstrumentType { get; set; }
         public string ISIN { get; set; }
 
         public string BloombergRefNo { get; set; }
@@ -86,14 +88,14 @@ namespace RetailCore_Securities_Management.Domain.Entities
         NGSPEG
     }
 
-    public enum InterestBearingInstrumentType
-    {
-        FGN_BOND=0,
-        FGN_EURO_BOND=1,
-        EURO_BOND=2,
-        STATE_BOND=3,
-        PROMISSORY_BOND=4,
-        CORP_BOND=5,
-        CORP_EURO_BOND=6,
-    }
+    //public enum InterestBearingInstrumentType
+    //{
+    //    FGN_BOND=0,
+    //    FGN_EURO_BOND=1,
+    //    EURO_BOND=2,
+    //    STATE_BOND=3,
+    //    PROMISSORY_BOND=4,
+    //    CORP_BOND=5,
+    //    CORP_EURO_BOND=6,
+    //}
 }

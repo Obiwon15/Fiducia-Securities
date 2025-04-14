@@ -30,6 +30,7 @@ namespace RetailCore_Securities_Management.Api.Controllers.v1
             return Ok(result);
         }
 
+        [Permission($"{InvestmentPermissions.APPROVE_CUSTOMER_PORTFOLIO},{InvestmentPermissions.CREATE_CUSTOMER_PORTFOLIO}")]
         [HttpPost]
         [ProducesResponseType(typeof(PagedResponse<CustomerPortfolioRequest>), 200)]
         public async Task<IActionResult> Post([FromBody] GetCustomerPortfolioFilter filter)
@@ -48,7 +49,7 @@ namespace RetailCore_Securities_Management.Api.Controllers.v1
             return Ok(result);
         }
 
-        [Permission($"{InvestmentPermissions.CREATE_INVESTMENT_PRODUCT},{InvestmentPermissions.AUTHORIZE_INVESTMENT_PRODUCT_REQUESTS}")]
+        [Permission($"{InvestmentPermissions.APPROVE_CUSTOMER_PORTFOLIO}")]
         [HttpPut("approve/{id}")]
         public async Task<IActionResult> Approve([FromRoute] Guid id)
         {
@@ -66,7 +67,7 @@ namespace RetailCore_Securities_Management.Api.Controllers.v1
         //    return Ok(response);
         //}
 
-        [Permission($"{InvestmentPermissions.CREATE_INVESTMENT_PRODUCT},{InvestmentPermissions.AUTHORIZE_INVESTMENT_PRODUCT_REQUESTS}")]
+        [Permission($"{InvestmentPermissions.APPROVE_CUSTOMER_PORTFOLIO},{InvestmentPermissions.CREATE_CUSTOMER_PORTFOLIO}")]
         [HttpPut("delete/{id}")]
         public async Task<IActionResult> Reject([FromRoute] Guid id)
         {
@@ -80,7 +81,7 @@ namespace RetailCore_Securities_Management.Api.Controllers.v1
             return Ok(result);
         }
 
-        [Permission($"{InvestmentPermissions.CREATE_INVESTMENT_PRODUCT},{InvestmentPermissions.AUTHORIZE_INVESTMENT_PRODUCT_REQUESTS}")]
+        [Permission($"{InvestmentPermissions.APPROVE_CUSTOMER_PORTFOLIO}")]
         [HttpPut("reject/{id}")]
         public async Task<IActionResult> Reject([FromRoute] Guid id, [FromBody] RejectRequestModel model)
         {

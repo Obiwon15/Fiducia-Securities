@@ -47,6 +47,11 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
             if (transaction.Price > 100)
                 Armotised_PremiumJournalEntry(transaction, glMapping, bookingInfo, calc, journal);
 
+            journal.ValidateJournal(user);
+
+            await _journalPostService.PostJournal(journal, user, token);
+
+
         }
 
         private static void Amrotised_DiscountJournalEntry(SecurityTransaction transaction, Domain.Entities.GLMapping.PortfolioCategory glMapping, SecurityBooking bookingInfo, BondCalculationFeature.Model.CalcInvestmentBondResponse calc, JournalPostModel journal)
@@ -61,7 +66,7 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
             journal.AddDebitEntry(new()
             {
                 debitAccountNumber = glMapping.CouponRecievableAccount,
-                debitAmount = calc.CouponReceivable,
+                debitAmount = AsPositive( calc.CouponReceivable),
                 debitNarration = $"Coupon receivable for {bookingInfo.SecurityName} security"
             });
 

@@ -24,7 +24,8 @@ namespace RetailCore_Securities_Management.Service.Features.ProductFeature
                 {
                     records = records.Where(
                                 c => c.ProductName.ToLower().Contains(filter.Search.ToLower())
-                                // || c.ProductCode.ToLower().Contains(filter.Search.ToLower())
+                                 || c.SecurityCode.ToLower().Contains(filter.Search.ToLower())
+                                 || c.SecurityName.ToLower().Contains(filter.Search.ToLower())
                                 ).AsQueryable();
                 }
 

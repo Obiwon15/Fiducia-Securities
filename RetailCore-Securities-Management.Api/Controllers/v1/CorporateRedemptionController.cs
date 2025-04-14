@@ -22,12 +22,18 @@ namespace RetailCore_Securities_Management.Api.Controllers.v1
 
         [Permission($"{InvestmentPermissions.CREATE_INVESTMENT_PRODUCT},{InvestmentPermissions.VIEW_ALL_INVESTMENT_PRODUCT_RECORDS},{InvestmentPermissions.AUTHORIZE_INVESTMENT_PRODUCT_REQUESTS},{InvestmentPermissions.LIQUIDATE_INVESTMENT},{InvestmentPermissions.BOOK_INVESTMENT},{InvestmentPermissions.LIQUIDATE_INVESTMENT},{InvestmentPermissions.AUTHORIZE_INVESTMENT_MANAGEMENT_REQUESTS}")]
         [HttpPost]
-        [ProducesResponseType(typeof(PagedResponse<CustomerPortfolio>), 200)]
+        [ProducesResponseType(typeof(PagedResponse<IReadOnlyList<CorpRedemptionModel>>), 200)]
         public async Task<IActionResult> GetAll([FromBody] GetCorpRedemptionFilter filter)
         {
             var result = await _service.GetAll(filter, CurrentUser);
 
             return Ok(result);
+        }
+        [HttpGet("details/{id}")]
+        public async Task<IActionResult> GetDetails([FromRoute] Guid id)
+        {
+            var result = await _service.GetDetails(id);
+            return Ok(new AppResponse<object>(result,"details"));
         }
 
         [HttpGet("stats")]

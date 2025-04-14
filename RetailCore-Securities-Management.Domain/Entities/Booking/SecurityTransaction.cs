@@ -27,6 +27,7 @@ namespace RetailCore_Securities_Management.Domain.Entities.Booking
         public BookingType BookingType { get; set; }
 
         public BookingTransactionType BookingTransactionType { get; set; }
+        public BookingTransactionType? CustomerTransactionType { get; set; }
         public string SecurityName { get; set; }
         public string SecurityCode { get; set; }
 
@@ -34,8 +35,12 @@ namespace RetailCore_Securities_Management.Domain.Entities.Booking
         public string CustomerPortfolioId { get; set; }
         public string SubAccountId { get;set; }
 
+        public decimal CouponRate { get; set; }
+
         public string Currency { get; set; }
         public decimal Discount_Premium { get; set; }
         public decimal Mtm_Adjustment_Amount { get; set; }
+
+        
     }
 }
