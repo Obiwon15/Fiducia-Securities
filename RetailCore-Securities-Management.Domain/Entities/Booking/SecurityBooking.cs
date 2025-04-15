@@ -17,7 +17,7 @@ namespace RetailCore_Securities_Management.Domain.Entities.Booking
 
         public BookingType BookingType { get; set; }
         public Portfolio_Type_Category Portfolio_Type_Category { get; set; }
-        public Portfolio_Type_Sub_Category Portfolio_Type_Sub_Category { get; set; }
+        public Portfolio_Sub Portfolio_Type_Sub_Category { get; set; }
         public DateOnly TradeDate { get; set; }
         public DateOnly ValueDate { get; set; }
         public string Depository { get; set; }
@@ -61,6 +61,10 @@ namespace RetailCore_Securities_Management.Domain.Entities.Booking
         public DateOnly MaturityDate { get; set; }
         public decimal RedemptionAmount { get; set; }
         public decimal Mtm_Adjustment_Amount { get; set; }
+
+
+        //public decimal DiscountRate { get; set; }
+        //public decimal DiscountValue { get; set; }
 
     }
 

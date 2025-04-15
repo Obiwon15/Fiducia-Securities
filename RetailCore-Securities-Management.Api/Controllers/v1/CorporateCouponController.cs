@@ -10,10 +10,10 @@ namespace RetailCore_Securities_Management.Api.Controllers.v1
     public class CorporateCouponController : BaseApiController
     {
         private readonly ICorporateCouponService _service;
-        private readonly IGenerateCorporateCoupon _generateCorporateCoupon;
+        private readonly IGenerateCouponService _generateCorporateCoupon;
 
         //private readonly IPortfolioActivityLogService _activitylogService;
-        public CorporateCouponController(ICorporateCouponService service, IGenerateCorporateCoupon generateCorporateCoupon)
+        public CorporateCouponController(ICorporateCouponService service, IGenerateCouponService generateCorporateCoupon)
         {
             _service = service;
             _generateCorporateCoupon = generateCorporateCoupon;
@@ -41,14 +41,12 @@ namespace RetailCore_Securities_Management.Api.Controllers.v1
         public async Task<IActionResult> GetDetails([FromRoute] Guid id)
         {
             var result = await _service.GetDetails(id);
-
-
             return Ok(result);
         }
 
       
 
-        [Permission($"{InvestmentPermissions.CREATE_INVESTMENT_PRODUCT},{InvestmentPermissions.AUTHORIZE_INVESTMENT_PRODUCT_REQUESTS}")]
+        [Permission($"{InvestmentPermissions.AUTHORISE_BANK_COUPON}")]
         [HttpPut("approve/{id}")]
         public async Task<IActionResult> Approve([FromRoute] Guid id)
         {

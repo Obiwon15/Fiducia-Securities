@@ -25,8 +25,9 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
         private readonly IGenericRepository<SecurityTransaction> _repoTransaction;
         private readonly IGenericRepository<SubAccount> _repoSubAccount;
         private readonly IGenericRepository<CouponSchedule> _securityCouponDates;
+        private readonly IGenericRepository<CustomerSecurityBooking> _customerBooking;
 
-        public SecurityBookingRequestService(IGenericRepository<SecurityBooking> securityBookingRepository, IGenericRepository<SecurityBookingRequest> securityBookingRequestRepository, ISecurityActivityLogService activitylogService, IGenericRepository<Product> repoProduct, IAccountEntry accountingEntry, IBondCalculationService calculator, IGenericRepository<SecurityTransaction> repoTransaction, IGenericRepository<SubAccount> repoSubAccount, IGenericRepository<CouponSchedule> securityCouponDates)
+        public SecurityBookingRequestService(IGenericRepository<SecurityBooking> securityBookingRepository, IGenericRepository<SecurityBookingRequest> securityBookingRequestRepository, ISecurityActivityLogService activitylogService, IGenericRepository<Product> repoProduct, IAccountEntry accountingEntry, IBondCalculationService calculator, IGenericRepository<SecurityTransaction> repoTransaction, IGenericRepository<SubAccount> repoSubAccount, IGenericRepository<CouponSchedule> securityCouponDates, IGenericRepository<CustomerSecurityBooking> customerBooking)
         {
             _securityBookingRepository = securityBookingRepository;
             _repo = securityBookingRequestRepository;
@@ -37,6 +38,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
             _repoTransaction = repoTransaction;
             _repoSubAccount = repoSubAccount;
             _securityCouponDates = securityCouponDates;
+            _customerBooking = customerBooking;
         }
 
         public async Task<AppResponse<bool>> Delete(Guid requestId, AppUser user)
@@ -229,8 +231,9 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
 
             if (model.BookingType == BookingType.Customer)
             {
+                st.CustomerPortfolioId = securityBooking.CustomerPortfolioId.ToString();
                 st.OwnerId = securityBooking.CustomerPortfolioId?.ToString();
-                st.SubAccountId = model.SubAccountId?.ToString();
+                 st.SubAccountId = model.SubAccountId?.ToString();
                 if (st.BookingTransactionType == BookingTransactionType.Sell)
                     st.CustomerTransactionType = BookingTransactionType.Sell;
                 else
@@ -501,6 +504,10 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
             if (product.ProductType == ProductType.InterestBearing && !existed)
                 await CreateCouponSchedule(securityBooking, product, model.Portfolio_Type_Category.Value);
 
+
+            if (model.BookingType == BookingType.Customer)
+                await UpdateCustomerSecurityPosition(st);
+
             await _activitylogService.AddLog(new() { Description = description, SecurityBookingId = securityBooking.Id, SecurityBookingRequestId = request.Id });
 
         }
@@ -625,6 +632,36 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
 
         }
 
+        private async Task UpdateCustomerSecurityPosition(SecurityTransaction transaction)
+        {
+            CustomerSecurityBooking booking = null;
+            string portofolioIdString= transaction.CustomerPortfolioId.ToString();
 
+            var existingbooking = await _customerBooking.GetBy(c => c.SecurityBookingId == transaction.SecurityBookingId && portofolioIdString == transaction.CustomerPortfolioId);
+            if (existingbooking is not null)
+                booking = existingbooking;
+            else
+            {
+                booking = new();
+                booking.SecurityBookingId = transaction.SecurityBookingId;
+                booking.CustomerPortfolioId = Guid.Parse( transaction.CustomerPortfolioId);
+                
+            }
+
+
+            if (transaction.BookingTransactionType == BookingTransactionType.Buy)
+                booking.Position += transaction.FaceValue;
+            else
+                booking.Position -= transaction.FaceValue;
+
+            if(existingbooking is not null)
+                await _customerBooking.UpdateAsync(booking);
+            else
+                await _customerBooking.AddAsync(booking);
+
+           
+
+
+        }
     }
 }

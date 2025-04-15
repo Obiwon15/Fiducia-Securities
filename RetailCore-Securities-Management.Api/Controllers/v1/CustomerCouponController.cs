@@ -1,4 +1,7 @@
 ﻿using Microsoft.AspNetCore.Mvc;
+using RetailCore_Securities_Management.Api.Attributes;
+using RetailCore_Securities_Management.Domain.Models;
+using RetailCore_Securities_Management.Service.Features.CouporateActionFeatures;
 using RetailCore_Securities_Management.Service.Features.CustomerCouponFeature;
 using RetailCore_Securities_Management.Service.Features.CustomerCouponFeature.Models;
 using RetailCore_Securities_Management.Service.Features.CustomerPortfolioRequestFeature.Model;
@@ -9,10 +12,12 @@ namespace RetailCore_Securities_Management.Api.Controllers.v1
     public class CustomerCouponController : BaseApiController
     {
         private readonly ICustomerCouponservice _service;
+        private readonly IGenerateCouponService _generateCorporateCoupon;
 
-        public CustomerCouponController(ICustomerCouponservice service)
+        public CustomerCouponController(ICustomerCouponservice service, IGenerateCouponService generateCorporateCoupon)
         {
             _service = service;
+            _generateCorporateCoupon = generateCorporateCoupon;
         }
 
         [HttpPost]
@@ -28,6 +33,7 @@ namespace RetailCore_Securities_Management.Api.Controllers.v1
             var result = await _service.GetPaymentList(filter, CurrentUser);
             return Ok(result);
         }
+        [Permission(InvestmentPermissions.CREATE_CUSTOMER_PORTFOLIO)]
 
         [HttpPost("add-payment-request")]
         public async Task<IActionResult> Add([FromBody] CustomerCouponRequestModel model)
@@ -36,6 +42,7 @@ namespace RetailCore_Securities_Management.Api.Controllers.v1
             return Ok(result);
         }
 
+        [Permission(InvestmentPermissions.APPROVE_CUSTOMER_PORTFOLIO)]
         [HttpPut("approve/{id}")]
         public async Task<IActionResult> Approve([FromRoute] Guid id)
         {
@@ -63,6 +70,16 @@ namespace RetailCore_Securities_Management.Api.Controllers.v1
             var result = await _service.RequestStats(filterBy,CurrentUser);
             return Ok(result);
         }
+
+
+        [HttpPost("generate")]
+        [ProducesResponseType(typeof(AppResponse<object>), 200)]
+        public async Task<IActionResult> Generate()
+        {
+            await _generateCorporateCoupon.GenerateCustomerCouponforAll();
+            return Ok("generated");
+        }
+
 
 
 

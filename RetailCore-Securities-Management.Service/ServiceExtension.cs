@@ -58,7 +58,7 @@ namespace RetailCore_Securities_Management.Service
             services.AddTransient<IBondCalculationService, BondCalculationService>();
             services.AddTransient<IAccountEntry, AccountEntry>();
 
-            services.AddTransient<IGenerateCorporateCoupon, GenerateCorporateCoupon>();
+            services.AddTransient<IGenerateCouponService, GenerateCouponService>();
             services.AddTransient<ICorpRedemptionService, CorpRedemptionService>();
             services.AddTransient<ICorporateCouponService, CorporateCouponService>();
 

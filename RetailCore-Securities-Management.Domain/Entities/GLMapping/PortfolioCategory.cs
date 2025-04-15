@@ -10,7 +10,7 @@ namespace RetailCore_Securities_Management.Domain.Entities.GLMapping
     public class PortfolioCategory:BaseEntity
     {
         public Portfolio_Type_Category Category { get; set; }
-        public Portfolio_Type_Sub_Category Sub_Category { get; set; }
+        public Security_Category Sub_Category { get; set; }
 
         public string FaceValueAccount { get; set; }
         public string FaceValueAccountName { get; set; }

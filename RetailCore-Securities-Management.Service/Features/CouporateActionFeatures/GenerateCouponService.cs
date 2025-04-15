@@ -4,13 +4,11 @@ using RetailCore_Securities_Management.Domain.Entities.CorporateAction;
 using RetailCore_Securities_Management.Domain.Models;
 using RetailCore_Securities_Management.Infrastructure;
 using RetailCore_Securities_Management.Service.Features.AccountEntryFeature;
-using RetailCore_Securities_Management.Service.Features.CorporateRedemptionFeature.Model;
-using RetailCore_Securities_Management.Service.Features.CouporateActionFeatures.Model;
 using System.ComponentModel.DataAnnotations;
 
 namespace RetailCore_Securities_Management.Service.Features.CouporateActionFeatures
 {
-    public class GenerateCorporateCoupon : IGenerateCorporateCoupon
+    public class GenerateCouponService : IGenerateCouponService
     {
         private readonly IGenericRepository<CorporateCoupon> _corporateCouponRepo;
         //private readonly IGenericRepository<CorporateCouponView> _corporateCouponViewRepo;
@@ -19,8 +17,10 @@ namespace RetailCore_Securities_Management.Service.Features.CouporateActionFeatu
         private readonly IGenericRepository<Product> _productRepo;
         private readonly IAccountEntry _accountEntry;
         private readonly IGenericRepository<CustomerCoupon> _customerCouponRepo;
+        private readonly IGenericRepository<SecurityTransaction> _repoSecurityTransaction;
+        private readonly IGenericRepository<CustomerSecurityBooking> _repoCustomerBooking;
 
-        public GenerateCorporateCoupon(IGenericRepository<CorporateCoupon> corporateCouponRepo, IGenericRepository<SecurityBooking> securityBookingRepo, IGenericRepository<CouponSchedule> couponScheduleRepo, IGenericRepository<Product> productRepo, IAccountEntry accountEntry, IGenericRepository<CustomerCoupon> customerCouponRepo)
+        public GenerateCouponService(IGenericRepository<CorporateCoupon> corporateCouponRepo, IGenericRepository<SecurityBooking> securityBookingRepo, IGenericRepository<CouponSchedule> couponScheduleRepo, IGenericRepository<Product> productRepo, IAccountEntry accountEntry, IGenericRepository<CustomerCoupon> customerCouponRepo, IGenericRepository<SecurityTransaction> repoSecurityTransaction, IGenericRepository<CustomerSecurityBooking> repoCustomerBooking)
         {
             _corporateCouponRepo = corporateCouponRepo;
             _securityBookingRepo = securityBookingRepo;
@@ -28,6 +28,8 @@ namespace RetailCore_Securities_Management.Service.Features.CouporateActionFeatu
             _productRepo = productRepo;
             _accountEntry = accountEntry;
             _customerCouponRepo = customerCouponRepo;
+            _repoSecurityTransaction = repoSecurityTransaction;
+            _repoCustomerBooking = repoCustomerBooking;
         }
 
 
@@ -46,6 +48,15 @@ namespace RetailCore_Securities_Management.Service.Features.CouporateActionFeatu
             var couponDates = await _couponScheduleRepo.GetAllQueryable(null, null, c => c.SecurityBooking);
 
             await CreateCouponPayment(couponDates);
+
+        }
+
+        public async Task GenerateCustomerCouponforAll()
+        {
+
+            var couponDates = await _couponScheduleRepo.GetAllQueryable(null, null, c => c.SecurityBooking);
+
+            await CreateCustomerCouponPayment(couponDates);
 
         }
 
@@ -71,7 +82,7 @@ namespace RetailCore_Securities_Management.Service.Features.CouporateActionFeatu
                     Position = couponDate.SecurityBooking.Position,
                     AmountDue = PaymentCouponAmountCalc(couponDate.SecurityBooking.Position, product.CouponRate.Value, couponDate.CouponDate.ToDateTime(time)),
                     CouponDate = couponDate.CouponDate,
-                     Portfolio_Type_Category= couponDate.Portfolio_Type_Category,
+                    Portfolio_Type_Category = couponDate.Portfolio_Type_Category,
                     CouponApprovalStatus = CouponApprovalStatus.Pending,
 
                 };
@@ -83,7 +94,7 @@ namespace RetailCore_Securities_Management.Service.Features.CouporateActionFeatu
         private async Task CreateCustomerCouponPayment(IQueryable<CouponSchedule> couponDates)
         {
             TimeOnly time = new TimeOnly(0, 0, 0);
-            foreach (var couponDate in couponDates)
+            foreach (var couponDate in couponDates.ToList())
             {
 
                 var existing = await _customerCouponRepo.GetBy(c => c.SecurityBookingId == couponDate.SecurityBookingId
@@ -95,17 +106,27 @@ namespace RetailCore_Securities_Management.Service.Features.CouporateActionFeatu
                 if (product.CouponRate is null)
                     throw new ValidationException($"Coupon Rate is not set for this product, {product.SecurityCode}");
 
-                var customerCoupon = new CustomerCoupon
-                {
-                    SecurityBookingId = couponDate.SecurityBookingId,
-                    Security = couponDate.SecurityBooking.SecurityCode,
-                    Position = couponDate.SecurityBooking.Position,
-                    AmountDue = PaymentCouponAmountCalc(couponDate.SecurityBooking.Position, product.CouponRate.Value, couponDate.CouponDate.ToDateTime(time)),
-                    CouponDate = couponDate.CouponDate,
-                    CouponApprovalStatus = CouponApprovalStatus.Pending,
+                var customerbookings= await _repoCustomerBooking.GetAllQueryable(c => c.Created_At.Year <= couponDate.CouponDate.Year
+                                                                                 && c.Created_At.Month <= couponDate.CouponDate.Month
+                                                                                 && c.Created_At.Day <= couponDate.CouponDate.Day
+                                                                                 && c.SecurityBooking.MaturityDate >= couponDate.CouponDate
+                                                    ,null , c=>c.SecurityBooking);
 
-                };
-                await _customerCouponRepo.AddAsync(customerCoupon);
+                foreach (var customerbooking in customerbookings.ToList())
+                {
+                    var customerCoupon = new CustomerCoupon
+                    {
+                        SecurityBookingId = couponDate.SecurityBookingId,
+                        PortfolioId = customerbooking.CustomerPortfolioId,
+                        Security = couponDate.SecurityBooking.SecurityCode,
+                        Position = customerbooking.Position,
+                        AmountDue = PaymentCouponAmountCalc(customerbooking.Position, product.CouponRate.Value, couponDate.CouponDate.ToDateTime(time)),
+                        CouponDate = couponDate.CouponDate,
+                        CouponApprovalStatus = CouponApprovalStatus.Pending,
+
+                    };
+                    await _customerCouponRepo.AddAsync(customerCoupon);
+                }
 
             }
         }

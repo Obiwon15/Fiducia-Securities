@@ -10,7 +10,7 @@ namespace RetailCore_Securities_Management.Service.Features.GLMappingFeature.Por
     public class VerifyPortfolioCategoryModel
     {
         public Portfolio_Type_Category Category { get; set; }
-        public Portfolio_Type_Sub_Category Sub_Category { get; set; }
+        public Security_Category Sub_Category { get; set; }
         public Guid? Id { get; set; }
 
     }
