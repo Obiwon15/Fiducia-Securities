@@ -9,6 +9,7 @@ using RetailCore_Securities_Management.Service.Features.CouporateActionFeatures;
 using RetailCore_Securities_Management.Service.Features.CustomerCouponFeature;
 using RetailCore_Securities_Management.Service.Features.CustomerPortfolioFeature;
 using RetailCore_Securities_Management.Service.Features.CustomerPortfolioRequestFeature;
+using RetailCore_Securities_Management.Service.Features.DiscountCalculationFeature.cs;
 using RetailCore_Securities_Management.Service.Features.GLMappingFeature.PortfolioCategoryRequestServices;
 using RetailCore_Securities_Management.Service.Features.GLMappingFeature.PortfolioCategoryServices;
 using RetailCore_Securities_Management.Service.Features.JournalPostingFeatures;
@@ -62,6 +63,7 @@ namespace RetailCore_Securities_Management.Service
             services.AddTransient<ICorporateCouponService, CorporateCouponService>();
 
             services.AddTransient<ICustomerCouponservice, CustomerCouponservice>();
+            services.AddTransient<IDiscountCalculatorService, DiscountCalculatorService>();
 
 
 
