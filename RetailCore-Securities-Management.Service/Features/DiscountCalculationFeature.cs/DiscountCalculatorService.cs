@@ -15,9 +15,9 @@ namespace RetailCore_Securities_Management.Service.Features.DiscountCalculationF
     {
         public AppResponse<DiscountCalcPNResponse> All_PN_Calculation(DiscountCalcPNModel model)
         {
-            decimal? price = null;
-            decimal? discountValue = null;
-            decimal? trueYield = null;
+            decimal price = 0;
+            decimal discountValue = 0;
+            decimal trueYield = 0;
 
             if (model.ValueDate != null && model.MaturityDate != null && model.DiscountRate != null && model.Basis != null)
             {
@@ -36,17 +36,18 @@ namespace RetailCore_Securities_Management.Service.Features.DiscountCalculationF
 
             var result = new DiscountCalcPNResponse
             {
-                Price = price,
-                DiscountValue = discountValue,
-                TrueYield = trueYield
+                Price = Math.Round(price, 4),
+                DiscountValue = Math.Round(discountValue, 4),
+                TrueYield = Math.Round(trueYield, 4),
+                TrueYieldPercent = Math.Round(trueYield * 100, 4)
             };
             return new AppResponse<DiscountCalcPNResponse>(result, "Success");
         }
 
         public AppResponse<DiscountCalcNTBResponse> All_NTB_Calculation(DiscountCalcNTBModel model)
         {
-            decimal? price = null;
-            decimal? lcyAmount = null;
+            decimal price = 0;
+            decimal lcyAmount = 0;
 
             if (model.ValueDate != null && model.MaturityDate != null && model.DiscountRate != null && model.Basis != null)
             {
@@ -60,8 +61,8 @@ namespace RetailCore_Securities_Management.Service.Features.DiscountCalculationF
 
             var result = new DiscountCalcNTBResponse
             {
-                Price = price,
-                LcyAmount = lcyAmount,
+                Price = Math.Round(price, 4),
+                LcyAmount = Math.Round(lcyAmount, 4),
             };
             return new AppResponse<DiscountCalcNTBResponse>(result, "Success");
         }

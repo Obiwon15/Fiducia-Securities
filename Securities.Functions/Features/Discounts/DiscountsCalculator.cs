@@ -15,29 +15,30 @@ namespace Securities.Functions.Features.Discounts
         public static decimal Discount_Value_PN(decimal faceValue, DateOnly valueDate, DateOnly maturityDate, decimal discountRate, CountBasis basis)
         {
             var price = Price_PN(valueDate, maturityDate, discountRate, basis);
-            var discountValue = price * faceValue / 100;
+            decimal discountValue = price * faceValue / 100;
             return discountValue;
         }
 
         public static decimal Price_PN(DateOnly valueDate, DateOnly maturityDate, decimal discountRate, CountBasis basis)
         {
-            var days = CountBasisDays(basis);
-            var tenor = Tenor_PN(valueDate, maturityDate);
-            var price = 100 - discountRate * (tenor / days);
+            decimal days = CountBasisDays(basis);
+            decimal tenor = Tenor_PN(valueDate, maturityDate);
+            decimal price = 100 - (discountRate * (tenor / days));
             return price;
         }
 
         public static decimal True_Yield_PN(DateOnly valueDate, DateOnly maturityDate, decimal discountRate, CountBasis basis)
         {
-            var days = CountBasisDays(basis);
-            var tenor = Tenor_PN(valueDate, maturityDate);
-            var trueYield = discountRate / (1 - (discountRate * tenor/days));
+            decimal days = CountBasisDays(basis);
+            decimal tenor = Tenor_PN(valueDate, maturityDate);
+            decimal trueYield = (discountRate/100) / (1 - ((discountRate/100) * tenor/days));
             return trueYield;
         }
 
         public static int Tenor_PN(DateOnly valueDate, DateOnly maturityDate)
         {
-            var tenor = maturityDate.Day - valueDate.Day;
+            //var tenor = (maturityDate - valueDate);
+            var tenor = (maturityDate.ToDateTime(TimeOnly.MinValue) - valueDate.ToDateTime(TimeOnly.MinValue)).Days;
             return tenor;
         }
 
@@ -65,19 +66,19 @@ namespace Securities.Functions.Features.Discounts
         public static decimal Lcy_Amount_NTB(decimal faceValue, DateOnly valueDate, DateOnly maturityDate, decimal discountRate, CountBasis basis)
         {
             var price = Price_NTB(valueDate, maturityDate, discountRate, basis);
-            var discountValue = price * faceValue / 100;
+            decimal discountValue = price * faceValue / 100;
             return discountValue;
         }
 
         public static decimal Price_NTB(DateOnly valueDate, DateOnly maturityDate, decimal discountRate, CountBasis basis)
         {
-            var days = CountBasisDays(basis);
+            decimal days = CountBasisDays(basis);
             if (!IsExactlyOneYearApart(valueDate, maturityDate))
             {
                 throw new ArgumentException("Interval between value and maturity dates must be 1 year");
             }
-            var tenor = Tenor_NTB(valueDate, maturityDate);
-            var price = 100 - discountRate * (tenor / days);
+            decimal tenor = Tenor_NTB(valueDate, maturityDate);
+            decimal price = 100 - discountRate * (tenor / days);
             return price;
         }
 
@@ -91,7 +92,7 @@ namespace Securities.Functions.Features.Discounts
 
         public static int Tenor_NTB(DateOnly valueDate, DateOnly maturityDate)
         {
-            var tenor = maturityDate.Day - valueDate.Day;
+            var tenor = (maturityDate.ToDateTime(TimeOnly.MinValue) - valueDate.ToDateTime(TimeOnly.MinValue)).Days;
             return tenor;
         }
 
