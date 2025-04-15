@@ -4,6 +4,8 @@ using Microsoft.AspNetCore.Mvc;
 using RetailCore_Securities_Management.Domain.Models;
 using RetailCore_Securities_Management.Service.Features.BondCalculationFeature;
 using RetailCore_Securities_Management.Service.Features.BondCalculationFeature.Model;
+using RetailCore_Securities_Management.Service.Features.DiscountCalculationFeature.cs;
+using RetailCore_Securities_Management.Service.Features.DiscountCalculationFeature.cs.Models;
 
 namespace RetailCore_Securities_Management.Api.Controllers.v1
 {
@@ -12,14 +14,30 @@ namespace RetailCore_Securities_Management.Api.Controllers.v1
     public class CalculateController : BaseApiController
     {
         private readonly IBondCalculationService _bondCalculationService;
-        public CalculateController(IBondCalculationService bondCalculationService)
+        private readonly IDiscountCalculatorService _discountCalculatorService;
+        public CalculateController(IBondCalculationService bondCalculationService, IDiscountCalculatorService discountCalculatorService)
         {
             _bondCalculationService = bondCalculationService;
+            _discountCalculatorService = discountCalculatorService;
         }
         [HttpPost("all-bond-calc")]
         public async Task<IActionResult> AllBondCalc([FromBody] CalcInvestmentBondModel model)
         {
             var response = _bondCalculationService.AllBondCalc(model);
+            return Ok(response);
+        }
+
+        [HttpPost("all-pn-discount-calc")]
+        public async Task<IActionResult> AllDiscountCalcPN([FromBody] DiscountCalcPNModel model)
+        {
+            var response = _discountCalculatorService.All_PN_Calculation(model);
+            return Ok(response);
+        }
+
+        [HttpPost("all-ntb-discount-calc")]
+        public async Task<IActionResult> AllDiscountCalcNTB([FromBody] DiscountCalcNTBModel model)
+        {
+            var response = _discountCalculatorService.All_NTB_Calculation(model);
             return Ok(response);
         }
 
