@@ -183,7 +183,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
             return new PagedResponse<IReadOnlyList<SecurityBooking>>("Success", pagedResult.ToList(), count, filter.Page, filter.Page_Size);
         }
 
-        public async Task<AppResponse<object>> GetSecurityBookingStats(AppUser user, string token)
+        public async Task<AppResponse<object>> GetSecurityBookingStats(AppUser user)
         {
            
 
@@ -212,7 +212,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
             return new AppResponse<object>(analytics, "SecurityBookingStats");
         }
 
-        public async Task<AppResponse<SecurityBooking>> GetSecurityInstrumentStats(GetSecurityBookingFilters filter, AppUser user)
+        public async Task<AppResponse<object>> GetSecurityInstrumentStats(SecurityStatsFilter filter, AppUser user)
         {
             var records = await _repo.GetAllQueryable(null, null, null);
             records = records.OrderByDescending(c => c.Updated_At).AsQueryable();
@@ -238,7 +238,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
             return new AppResponse<object>(analytics, "SecurityInstrumentStats");
         }
 
-        public async Task<AppResponse<SecurityBooking>> GetTradingActivityStats(GetSecurityBookingFilters filter, AppUser user)
+        public async Task<AppResponse<object>> GetTradingActivityStats(SecurityStatsFilter filter, AppUser user)
         {
             var records = await _repo.GetAllQueryable(null, null, null);
             records = records.OrderByDescending(c => c.Updated_At).AsQueryable();

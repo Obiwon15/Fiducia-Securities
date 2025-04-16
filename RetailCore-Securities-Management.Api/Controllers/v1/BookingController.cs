@@ -92,25 +92,25 @@ namespace RetailCore_Securities_Management.Api.Controllers.v1
 
         [HttpGet("securitystats")]
         [ProducesResponseType(typeof(AppResponse<object>), 200)]
-        public async Task<IActionResult> SecurityStats([FromQuery] AppUser CurrentUser, string token)
+        public async Task<IActionResult> SecurityStats( AppUser CurrentUser)
         {
-            var result = await _service.GetSecurityBookingStats(CurrentUser, token);
+            var result = await _service.GetSecurityBookingStats(CurrentUser);
             return Ok(result);
         }
 
-        [HttpGet("securityinstrumentstats")]
+        [HttpPost("securityinstrumentstats")]
         [ProducesResponseType(typeof(AppResponse<object>), 200)]
-        public async Task<IActionResult> GetSecurityInstrumentStats([FromQuery] GetSecurityBookingFilters filter, AppUser user)
+        public async Task<IActionResult> GetSecurityInstrumentStats( SecurityStatsFilter filter, AppUser user)
         {
             var result = await _service.GetSecurityInstrumentStats(filter, user);
             return Ok(result);
         }
 
-        [HttpGet("tradeactivitystats")]
+        [HttpPost("tradeactivitystats")]
         [ProducesResponseType(typeof(AppResponse<object>), 200)]
-        public async Task<IActionResult> GetTradingActivityStats([FromQuery] GetSecurityBookingFilters filter, AppUser user)
+        public async Task<IActionResult> GetTradingActivityStats(SecurityStatsFilter filter, AppUser user)
         {
-            var result = await _service.GetSecurityInstrumentStats(filter, user);
+            var result = await _service.GetTradingActivityStats(filter, user);
             return Ok(result);
         }
     }
