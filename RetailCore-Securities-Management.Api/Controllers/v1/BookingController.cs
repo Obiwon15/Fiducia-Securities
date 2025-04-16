@@ -89,5 +89,29 @@ namespace RetailCore_Securities_Management.Api.Controllers.v1
             var result = await _service.GetTransactions(filter, CurrentUser);
             return Ok(result);
         }
+
+        [HttpGet("securitystats")]
+        [ProducesResponseType(typeof(AppResponse<object>), 200)]
+        public async Task<IActionResult> SecurityStats( AppUser CurrentUser)
+        {
+            var result = await _service.GetSecurityBookingStats(CurrentUser);
+            return Ok(result);
+        }
+
+        [HttpPost("securityinstrumentstats")]
+        [ProducesResponseType(typeof(AppResponse<object>), 200)]
+        public async Task<IActionResult> GetSecurityInstrumentStats( SecurityStatsFilter filter, AppUser user)
+        {
+            var result = await _service.GetSecurityInstrumentStats(filter, user);
+            return Ok(result);
+        }
+
+        [HttpPost("tradeactivitystats")]
+        [ProducesResponseType(typeof(AppResponse<object>), 200)]
+        public async Task<IActionResult> GetTradingActivityStats(SecurityStatsFilter filter, AppUser user)
+        {
+            var result = await _service.GetTradingActivityStats(filter, user);
+            return Ok(result);
+        }
     }
 }
