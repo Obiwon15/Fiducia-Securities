@@ -18,6 +18,7 @@ namespace RetailCore_Securities_Management.Service.Features.DiscountCalculationF
             decimal price = 0;
             decimal discountValue = 0;
             decimal trueYield = 0;
+            decimal totalConsideration = 0;
 
             if (model.ValueDate != null && model.MaturityDate != null && model.DiscountRate != null && model.Basis != null)
             {
@@ -34,12 +35,18 @@ namespace RetailCore_Securities_Management.Service.Features.DiscountCalculationF
                 trueYield = DiscountsCalculator.True_Yield_PN(model.ValueDate, model.MaturityDate, model.DiscountRate, model.Basis);
             }
 
+            if (model.ValueDate != null && model.MaturityDate != null && model.DiscountRate != null && model.FaceValue != null)
+            {
+                totalConsideration = DiscountsCalculator.CalculateCo(model.FaceValue.Value, model.DiscountRate, model.ValueDate, model.MaturityDate);
+            }
+
             var result = new DiscountCalcPNResponse
             {
                 Price = Math.Round(price, 4),
                 DiscountValue = Math.Round(discountValue, 4),
                 TrueYield = Math.Round(trueYield, 4),
-                TrueYieldPercent = Math.Round(trueYield * 100, 4)
+                TrueYieldPercent = Math.Round(trueYield * 100, 4),
+                TotalConsideration = Math.Round(totalConsideration, 4),
             };
             return new AppResponse<DiscountCalcPNResponse>(result, "Success");
         }
@@ -48,6 +55,7 @@ namespace RetailCore_Securities_Management.Service.Features.DiscountCalculationF
         {
             decimal price = 0;
             decimal lcyAmount = 0;
+            decimal totalConsideration = 0;
 
             if (model.ValueDate != null && model.MaturityDate != null && model.DiscountRate != null && model.Basis != null)
             {
@@ -59,10 +67,16 @@ namespace RetailCore_Securities_Management.Service.Features.DiscountCalculationF
                 lcyAmount = DiscountsCalculator.Lcy_Amount_NTB(model.FaceValue.Value, model.ValueDate, model.MaturityDate, model.DiscountRate, model.Basis);
             }
 
+            if (model.ValueDate != null && model.MaturityDate != null && model.DiscountRate != null && model.FaceValue != null)
+            {
+                totalConsideration = DiscountsCalculator.CalculateCo(model.FaceValue.Value, model.DiscountRate, model.ValueDate, model.MaturityDate);
+            }
+
             var result = new DiscountCalcNTBResponse
             {
                 Price = Math.Round(price, 4),
                 LcyAmount = Math.Round(lcyAmount, 4),
+                TotalConsideration = Math.Round(totalConsideration, 4),
             };
             return new AppResponse<DiscountCalcNTBResponse>(result, "Success");
         }

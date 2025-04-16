@@ -96,6 +96,48 @@ namespace Securities.Functions.Features.Discounts
             return tenor;
         }
 
+        public static decimal CalculateCo(decimal faceValue, decimal discountRatePercent, DateOnly startDate, DateOnly endDate)
+        {
+            decimal totalCo = 0;
+            decimal coPrice = 0;
+            decimal datesRatio = 0;
+
+            // Convert discount rate from percentage to decimal
+            decimal discountRate = discountRatePercent;
+
+            DateTime currentStartDate = startDate.ToDateTime(TimeOnly.MinValue);
+            DateTime currentEndDate = new DateTime(startDate.Year, 12, 31);
+
+            while (currentStartDate.Year < endDate.Year) //This calculates the days ration between startdate and endDate
+            {
+                int daysInYear = DateTime.IsLeapYear(currentStartDate.Year) ? 366 : 365;
+                int tenorRate = (currentEndDate.Date - currentStartDate.Date).Days + 1; // TenorRate is days left in the year
+
+                datesRatio += CalDateRatio(tenorRate, daysInYear);
+
+                currentStartDate = new DateTime(currentStartDate.Year + 1, 1, 1);
+                currentEndDate = new DateTime(currentStartDate.Year, 12, 31);
+            }
+
+            // Handle the final year portion
+            int daysInFinalYear = DateTime.IsLeapYear(endDate.Year) ? 366 : 365;
+            int tenorRateFinal = (endDate.ToDateTime(TimeOnly.MinValue) - currentStartDate).Days; // TenorRate is days left in the year 
+
+            datesRatio += CalDateRatio(tenorRateFinal, daysInFinalYear);  //calculates Final Year days
+
+            coPrice = 100 - (discountRate * datesRatio);
+
+            totalCo = (faceValue * coPrice) / 100;
+
+
+            return totalCo;
+        }
+
+        public static decimal CalDateRatio(int tenorRate, int DaysInYear)
+        {
+            return (decimal)tenorRate / DaysInYear;
+        }
+
         public static bool IsExactlyOneYearApart(DateOnly startDate, DateOnly endDate)
         {
             return startDate.AddYears(1) == endDate;
