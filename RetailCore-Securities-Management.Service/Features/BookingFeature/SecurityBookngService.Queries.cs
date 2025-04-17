@@ -183,9 +183,84 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
             return new PagedResponse<IReadOnlyList<SecurityBooking>>("Success", pagedResult.ToList(), count, filter.Page, filter.Page_Size);
         }
 
+        public async Task<AppResponse<object>> GetSecurityBookingStats(AppUser user)
+        {
+           
 
-      
+            var securityrecords = await _repo.GetAllQueryable(null, null, null);
 
+            if (securityrecords == null)
+            {
+                return new AppResponse<object>(null, "Error: Records are null");
+            }
+
+            securityrecords = securityrecords.OrderByDescending(c => c.Updated_At).AsQueryable();
+
+            var totalSecurityValue = securityrecords.Sum(c => c.Position);
+
+            var totalFVPL = securityrecords.Where(c => c.Portfolio_Type_Category == Portfolio_Type_Category.FVPL).Sum(c => c.Position);
+
+            var totalFVOCI = securityrecords.Where(c => c.Portfolio_Type_Category == Portfolio_Type_Category.FVOCI).Sum(c => c.Position);
+
+            var totalAVP = securityrecords.Where(c => c.Portfolio_Type_Category == Portfolio_Type_Category.Amortized_Cost).Sum(c => c.Position);
+
+
+            var analytics = new Dictionary<string, object>();
+            analytics.Add("All Securities", new { TotalValue = totalSecurityValue });
+            analytics.Add("Fair Value Through Profit or Loss Portfolio", new { TotalValue = totalFVPL });
+            analytics.Add("Fair Value Through Other Comprehensive Income Portfolio", new { TotalValue = totalFVOCI });
+            return new AppResponse<object>(analytics, "SecurityBookingStats");
+        }
+
+        public async Task<AppResponse<object>> GetSecurityInstrumentStats(SecurityStatsFilter filter, AppUser user)
+        {
+            var records = await _repo.GetAllQueryable(null, null, null);
+            records = records.OrderByDescending(c => c.Updated_At).AsQueryable();
+
+            if (filter.Start_Date is not null)
+                records = records.Where(c => c.Updated_At >= filter.Start_Date.Value.StartofDay());
+
+            if (filter.End_Date is not null)
+                records = records.Where(c => c.Updated_At <= filter.End_Date.Value.EndofDay());
+
+            var totalSecurityValue = records.Sum(c => c.Position);
+
+            var totalInterestBearing = records.Where(c => c.ProductType == Domain.Entities.ProductType.InterestBearing).Sum(c => c.Position);
+
+            var totalNonInterestBearing = records.Where(c => c.ProductType == Domain.Entities.ProductType.NonInterestBearing).Sum(c => c.Position);
+
+            var analytics = new Dictionary<string, object>();
+
+            analytics.Add("Discount Instrument", new { TotalValue = totalNonInterestBearing });
+
+            analytics.Add("Interest Bearing Instrument", new { TotalValue = totalInterestBearing });
+
+            return new AppResponse<object>(analytics, "SecurityInstrumentStats");
+        }
+
+        public async Task<AppResponse<object>> GetTradingActivityStats(SecurityStatsFilter filter, AppUser user)
+        {
+            var records = await _repo.GetAllQueryable(null, null, null);
+            records = records.OrderByDescending(c => c.Updated_At).AsQueryable();
+
+            if (filter.Start_Date is not null)
+                records = records.Where(c => c.Updated_At >= filter.Start_Date.Value.StartofDay());
+
+            if (filter.End_Date is not null)
+                records = records.Where(c => c.Updated_At <= filter.End_Date.Value.EndofDay());
+
+            var totalBuy = records.Where(c => c.BookingTransactionType == BookingTransactionType.Buy).Sum(c => c.Position);
+
+            var totalSell = records.Where(c => c.BookingTransactionType == BookingTransactionType.Sell).Sum(c => c.Position);
+
+            var analytics = new Dictionary<string, object>();
+
+            analytics.Add("Security Purchase", new { TotalValue = totalBuy });
+
+            analytics.Add("Security Sale", new { TotalValue = totalSell });
+
+            return new AppResponse<object>(analytics, "TradeActivityStats");
+        }
 
     }
 
