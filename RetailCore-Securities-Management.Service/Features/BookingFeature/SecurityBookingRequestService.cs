@@ -157,6 +157,16 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
             if (product is null)
                 throw new ValidationException("Product selected for this booking not found");
 
+            if(product.ProductType== ProductType.NonInterestBearing)
+            {
+                if (model.DiscountRate is null)
+                    throw new ValidationException("Discount rate is required");
+
+                if (model.DiscountValue is null) throw new ValidationException("Discount Value is required");
+
+
+            }
+
 
             securityBooking.SecurityCode = product.SecurityCode;
             securityBooking.SecurityName = product.SecurityName;

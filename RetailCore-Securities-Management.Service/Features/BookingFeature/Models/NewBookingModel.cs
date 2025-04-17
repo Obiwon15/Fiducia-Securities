@@ -51,6 +51,9 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature.Model
         public DateOnly? LastCouponDate { get; set; }
         public DateOnly? NextCouponDate { get; set; }
 
+        public decimal? DiscountRate { get; set; }
+        public decimal? DiscountValue { get; set; }
+
         public bool IsDraft { get; set; }
         public Guid? RequestId { get; set; }
 
@@ -95,6 +98,8 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature.Model
                 {
                     result.Add(new ValidationResult("Consideration is required", new[] { nameof(Consideration) }));
                 }
+
+               // if(intrestb)
             }
 
             if (result.Any())
