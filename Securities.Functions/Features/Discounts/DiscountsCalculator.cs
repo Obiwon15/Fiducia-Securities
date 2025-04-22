@@ -31,7 +31,7 @@ namespace Securities.Functions.Features.Discounts
         {
             decimal days = CountBasisDays(basis);
             decimal tenor = Tenor_PN(valueDate, maturityDate);
-            decimal trueYield = (discountRate/100) / (1 - ((discountRate/100) * tenor/days));
+            decimal trueYield = (discountRate / 100) / (1 - ((discountRate / 100) * tenor / days));
             return trueYield;
         }
 
@@ -63,6 +63,13 @@ namespace Securities.Functions.Features.Discounts
             return days;
         }
 
+        public static decimal Discount_Value_NTB(decimal faceValue, DateOnly valueDate, DateOnly maturityDate, decimal discountRate, CountBasis basis)
+        {
+            var price = Price_NTB(valueDate, maturityDate, discountRate, basis);
+            decimal discountValue = price * faceValue / 100;
+            return discountValue;
+        }
+
         public static decimal Lcy_Amount_NTB(decimal faceValue, DateOnly valueDate, DateOnly maturityDate, decimal discountRate, CountBasis basis)
         {
             var price = Price_NTB(valueDate, maturityDate, discountRate, basis);
@@ -82,13 +89,17 @@ namespace Securities.Functions.Features.Discounts
             return price;
         }
 
-        //public static decimal True_Yield_P(DateOnly valueDate, DateOnly maturityDate, decimal discountRate, CountBasis basis)
-        //{
-        //    var days = CountBasisDays(basis);
-        //    var tenor = Tenor_PN(valueDate, maturityDate);
-        //    var trueYield = discountRate / (1 - (discountRate * tenor / days));
-        //    return trueYield;
-        //}
+        public static decimal True_Yield_NTB(DateOnly valueDate, DateOnly maturityDate, decimal discountRate, CountBasis basis)
+        {
+            var days = CountBasisDays(basis);
+            if (!IsExactlyOneYearApart(valueDate, maturityDate))
+            {
+                throw new ArgumentException("Interval between value and maturity dates must be 1 year");
+            }
+            var tenor = Tenor_NTB(valueDate, maturityDate);
+            var trueYield = discountRate / (1 - (discountRate * tenor / days));
+            return trueYield;
+        }
 
         public static int Tenor_NTB(DateOnly valueDate, DateOnly maturityDate)
         {
@@ -140,7 +151,7 @@ namespace Securities.Functions.Features.Discounts
 
         public static bool IsExactlyOneYearApart(DateOnly startDate, DateOnly endDate)
         {
-            return startDate.AddYears(1) == endDate;
+            return startDate.AddYears(1) >= endDate;
         }
 
     }
