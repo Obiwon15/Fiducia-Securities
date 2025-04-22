@@ -150,6 +150,7 @@ namespace RetailCore_Securities_Management.Service.Features.ProductFeature
                 SecurityCode = record.SecurityCode,
                 SecurityName = record.SecurityName,
 
+                InterestBearingInstrumentType = record.InterestBearingInstrumentType,
             };
 
             if (record.ProductType == ProductType.InterestBearing)

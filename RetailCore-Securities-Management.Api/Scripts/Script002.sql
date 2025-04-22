@@ -339,3 +339,49 @@ VALUES ('20250411080828_customercoupon', '8.0.11');
 
 COMMIT;
 
+START TRANSACTION;
+
+CREATE TABLE "CustomerSecurityBookings" (
+    "Id" uuid NOT NULL,
+    "SecurityBookingId" uuid NOT NULL,
+    "Position" numeric NOT NULL,
+    "CustomerPortfolioId" uuid NOT NULL,
+    "Created_By" text,
+    "Created_By_Id" text,
+    "Created_By_Branch" text,
+    "Created_By_BranchName" text,
+    "Created_At" timestamp with time zone NOT NULL,
+    "Updated_At" timestamp with time zone NOT NULL,
+    "Deleted" boolean NOT NULL,
+    "Deleted_By_Id" text,
+    "Deleted_At" timestamp with time zone,
+    "Approved_By" text,
+    "Approved_By_Id" text,
+    "Approved_By_Branch_Id" text,
+    "Approved_By_BranchName" text,
+    "ApprovedOn" timestamp with time zone,
+    "Department" text,
+    CONSTRAINT "PK_CustomerSecurityBookings" PRIMARY KEY ("Id"),
+    CONSTRAINT "FK_CustomerSecurityBookings_CustomerPortfolios_CustomerPortfol~" FOREIGN KEY ("CustomerPortfolioId") REFERENCES "CustomerPortfolios" ("Id") ON DELETE CASCADE,
+    CONSTRAINT "FK_CustomerSecurityBookings_SecurityBookings_SecurityBookingId" FOREIGN KEY ("SecurityBookingId") REFERENCES "SecurityBookings" ("Id") ON DELETE CASCADE
+);
+
+CREATE INDEX "IX_CustomerSecurityBookings_CustomerPortfolioId" ON "CustomerSecurityBookings" ("CustomerPortfolioId");
+
+CREATE INDEX "IX_CustomerSecurityBookings_SecurityBookingId" ON "CustomerSecurityBookings" ("SecurityBookingId");
+
+INSERT INTO "__EFMigrationsHistory" ("MigrationId", "ProductVersion")
+VALUES ('20250413071952_customersecuritybooking', '8.0.11');
+
+COMMIT;
+
+START TRANSACTION;
+
+ALTER TABLE "CustomerCoupons" ADD "PortfolioId" uuid NOT NULL DEFAULT '00000000-0000-0000-0000-000000000000';
+
+INSERT INTO "__EFMigrationsHistory" ("MigrationId", "ProductVersion")
+VALUES ('20250414075243_portfolioforcoupon', '8.0.11');
+
+COMMIT;
+
+
