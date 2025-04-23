@@ -149,7 +149,6 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                 throw new ValidationException("No product selected");
 
 
-
             SecurityBooking securityBooking = new();
             securityBooking.MapToBooking(model);
 
@@ -162,8 +161,8 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                 if (model.DiscountRate is null)
                     throw new ValidationException("Discount rate is required");
 
-                if (model.DiscountValue is null) throw new ValidationException("Discount Value is required");
-
+                if (model.DiscountValue is null) 
+                    throw new ValidationException("Discount Value is required");
 
             }
 
@@ -198,7 +197,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
             }
 
             // securityBooking.FirstSettlementDate= DateTime.Now.Date
-
+           
 
             var calc = _calculator.AllBondCalc(new()
             {
