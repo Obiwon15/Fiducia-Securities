@@ -1,6 +1,7 @@
 ﻿using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
+using RetailCore_Securities_Management.Domain.Entities;
 using RetailCore_Securities_Management.Domain.Models;
 using RetailCore_Securities_Management.Service.Features.BondCalculationFeature;
 using RetailCore_Securities_Management.Service.Features.BondCalculationFeature.Model;
@@ -38,6 +39,13 @@ namespace RetailCore_Securities_Management.Api.Controllers.v1
         public async Task<IActionResult> AllDiscountCalcNTB([FromBody] DiscountCalcNTBModel model)
         {
             var response = _discountCalculatorService.All_NTB_Calculation(model);
+            return Ok(response);
+        }
+
+        [HttpPost("all-treasury-bill-calc")]
+        public async Task<IActionResult> AllTreasuryCalc([FromBody] DiscountCalcModel model)
+        {
+            var response = _discountCalculatorService.AllTreasuryBillCalculation(model);
             return Ok(response);
         }
 

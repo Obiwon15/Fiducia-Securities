@@ -20,6 +20,6 @@ namespace RetailCore_Securities_Management.Service.Features.DiscountCalculationF
     {
         public decimal? Price { get; set; }
         public decimal? LcyAmount { get; set; }
-        //public decimal? TrueYield { get; set; }
+        public decimal? TotalConsideration { get; set; }
     }
 }
