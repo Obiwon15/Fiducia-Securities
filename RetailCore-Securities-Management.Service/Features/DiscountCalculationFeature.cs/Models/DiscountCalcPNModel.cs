@@ -22,5 +22,6 @@ namespace RetailCore_Securities_Management.Service.Features.DiscountCalculationF
         public decimal? DiscountValue { get; set; }
         public decimal? TrueYield { get; set; }
         public decimal? TrueYieldPercent { get; set; }
+        public decimal? TotalConsideration { get; set; }
     }
 }

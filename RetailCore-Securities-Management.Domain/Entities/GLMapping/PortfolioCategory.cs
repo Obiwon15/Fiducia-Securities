@@ -37,5 +37,11 @@ namespace RetailCore_Securities_Management.Domain.Entities.GLMapping
         public ProductState State { get; set; }
         public bool RecentlyUpdated { get; set; }
         public string RecentlyUpdatedMeta { get; set; }
+
+
+        #region Treasury Bill
+        // FVPL
+        public string TbillsHFTAlc { get; set; }
+        #endregion
     }
 }

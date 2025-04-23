@@ -1,4 +1,5 @@
-﻿using RetailCore_Securities_Management.Domain.Models;
+﻿using RetailCore_Securities_Management.Domain.Entities;
+using RetailCore_Securities_Management.Domain.Models;
 using RetailCore_Securities_Management.Service.Features.DiscountCalculationFeature.cs.Models;
 using System;
 using System.Collections.Generic;
@@ -12,5 +13,6 @@ namespace RetailCore_Securities_Management.Service.Features.DiscountCalculationF
     {
         AppResponse<DiscountCalcPNResponse> All_PN_Calculation(DiscountCalcPNModel model);
         AppResponse<DiscountCalcNTBResponse> All_NTB_Calculation(DiscountCalcNTBModel model);
+        AppResponse<DiscountCalcResponse> AllTreasuryBillCalculation(DiscountCalcModel model);
     }
 }
