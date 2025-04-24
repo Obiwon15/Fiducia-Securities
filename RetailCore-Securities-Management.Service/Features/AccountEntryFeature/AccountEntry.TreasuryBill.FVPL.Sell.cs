@@ -22,7 +22,7 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
 
             var calc = _discountCalculator.AllTreasuryBillCalculation(new()
             {
-                FaceValue = bookingInfo.FaceValue,
+                FaceValue = - (bookingInfo.FaceValue),
                 ValueDate = bookingInfo.ValueDate,
                 MaturityDate = productInfo.MaturityDate,
                 DiscountRate = bookingInfo.DiscountRate,
@@ -109,7 +109,7 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
 
             var calc = _discountCalculator.AllTreasuryBillCalculation(new()
             {
-                FaceValue = bookingInfo.FaceValue,
+                FaceValue = - (bookingInfo.FaceValue),
                 ValueDate = bookingInfo.ValueDate,
                 MaturityDate = productInfo.MaturityDate,
                 DiscountRate = bookingInfo.DiscountRate,
@@ -165,7 +165,7 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
 
             var calc = _discountCalculator.AllTreasuryBillCalculation(new()
             {
-                FaceValue = bookingInfo.FaceValue,
+                FaceValue = - (bookingInfo.FaceValue),
                 ValueDate = bookingInfo.ValueDate,
                 MaturityDate = productInfo.MaturityDate,
                 DiscountRate = bookingInfo.DiscountRate,
