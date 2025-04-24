@@ -49,4 +49,3 @@ namespace Securities.Functions.Features.Discounts
         }
     }
 }
-}
