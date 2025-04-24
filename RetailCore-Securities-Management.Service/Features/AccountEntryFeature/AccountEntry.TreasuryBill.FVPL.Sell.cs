@@ -15,26 +15,23 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
         //line 8
         public async Task LongplusSell_TB(Guid bookingId, Guid requestId, AppUser user, SecurityTransaction transaction, string token)
         {
-            var accountingInfo = await Initialize(bookingId);
+            var accountingInfo = await Initialize_TB(bookingId);
             var glMapping = accountingInfo.glMapping;
             var bookingInfo = accountingInfo.booking;
             var productInfo = accountingInfo.product;
 
-            var calc = _calculator.AllBondCalc(new()
+            var calc = _discountCalculator.AllTreasuryBillCalculation(new()
             {
-                CleanPrice = transaction.Price,
-                FaceValue = transaction.FaceValue,
-                CouponRate = productInfo.CouponRate.Value,
-                Interval = productInfo.CouponFrequency.Value,
-                CurrentFaceValuePostition = -(bookingInfo.Position),
-                CurrentMtmAdjustmentAmount = 0,
-                CurrrentDiscountPremiumAmount = bookingInfo.Discount_Premium,
+                FaceValue = bookingInfo.FaceValue,
                 ValueDate = bookingInfo.ValueDate,
                 MaturityDate = productInfo.MaturityDate,
+                DiscountRate = bookingInfo.DiscountRate,
+                Basis = productInfo.CountBasis,
+                PrevMtmAmount = bookingInfo.Mtm_Adjustment_Amount,
 
             }).Data;
 
-            transaction.Discount_Premium = calc.DiscountPremiumAmountShortBuyLongSale;
+            transaction.Discount_Premium = calc.DiscountPremium_LongSale;
 
             JournalPostModel journal = new()
             {
@@ -46,14 +43,14 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
             journal.AddDebitEntry(new()
             {
                 debitAccountNumber = glMapping.CBN_NostroAccount,
-                debitAmount = AsPositive(transaction.Consideration),
+                debitAmount = AsPositive(calc.TotalConsideration),
                 debitNarration = $"Consideration, Sale of {bookingInfo.SecurityName} {bookingInfo.Portfolio_Type_Category.ToString()}"
             });
 
             journal.AddDebitEntry(new()
             {
                 debitAccountNumber = glMapping.Discount_PremiumAccount,
-                debitAmount = AsPositive(calc.DiscountPremiumAmountShortBuyLongSale),
+                debitAmount = AsPositive(calc.DiscountPremium_LongSale),
                 debitNarration = $"discount/premium Sale of {bookingInfo.SecurityName} {bookingInfo.Portfolio_Type_Category.ToString()} "
             });
 
@@ -61,7 +58,7 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
             journal.AddCreditEntry(new()
             {
                 creditAccountNumber = glMapping.Mtm_Adjustment_Account,
-                creditAmount = AsPositive(calc.MtmAdjtAmtLongSaleShortBuy),
+                creditAmount = AsPositive(calc.MtmAdjtAmt_LongSale),
                 creditNarration = $"MTM  {bookingInfo.SecurityName} {bookingInfo.Portfolio_Type_Category.ToString()}"
             });
 
@@ -73,7 +70,7 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
                 creditNarration = $"Face value of {bookingInfo.SecurityName} {bookingInfo.Portfolio_Type_Category.ToString()}"
             });
 
-            var total = -(transaction.Consideration) + calc.DiscountPremiumAmountShortBuyLongSale + calc.MtmAdjtAmtLongSaleShortBuy + transaction.FaceValue;
+            var total = -(transaction.Consideration) + calc.DiscountPremium_LongSale + calc.MtmAdjtAmt_LongSale + transaction.FaceValue;
             total = total * -1;
 
             //journal.creditEntries.Sum(c => c.creditAmount) + journal.debitEntries.Sum(c => c.debitAmount);
@@ -105,20 +102,18 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
         //line 20
         public async Task ShortSale_TB(Guid bookingId, Guid requestId, decimal faceValue, decimal consideration, decimal price, AppUser user, string token)
         {
-            var accountingInfo = await Initialize(bookingId);
+            var accountingInfo = await Initialize_TB(bookingId);
             var glMapping = accountingInfo.glMapping;
             var bookingInfo = accountingInfo.booking;
             var productInfo = accountingInfo.product;
 
-            var calc = _calculator.AllBondCalc(new()
+            var calc = _discountCalculator.AllTreasuryBillCalculation(new()
             {
-                CleanPrice = price,
-                FaceValue = faceValue,
-                CouponRate = productInfo.CouponRate.Value,
-                Interval = productInfo.CouponFrequency.Value,
-
+                FaceValue = bookingInfo.FaceValue,
                 ValueDate = bookingInfo.ValueDate,
                 MaturityDate = productInfo.MaturityDate,
+                DiscountRate = bookingInfo.DiscountRate,
+                Basis = productInfo.CountBasis,
 
             }).Data;
 
@@ -133,14 +128,14 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
             journal.AddDebitEntry(new()
             {
                 debitAccountNumber = glMapping.CBN_NostroAccount,
-                debitAmount = AsPositive(consideration),
+                debitAmount = AsPositive(calc.TotalConsideration),
                 debitNarration = $"Consideration, Sale of {bookingInfo.SecurityName} {bookingInfo.Portfolio_Type_Category.ToString()}"
             });
 
             journal.AddDebitEntry(new()
             {
                 debitAccountNumber = glMapping.Discount_PremiumAccount,
-                debitAmount = AsPositive(calc.DiscountPremiumAmount),
+                debitAmount = AsPositive(calc.DiscountPremium_ShortSale),
                 debitNarration = $"Premium/Discount Sale of {bookingInfo.SecurityName} {bookingInfo.Portfolio_Type_Category.ToString()}",
 
             });
@@ -168,16 +163,14 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
             var bookingInfo = accountingInfo.booking;
             var productInfo = accountingInfo.product;
 
-            var calc = _calculator.AllBondCalc(new()
+            var calc = _discountCalculator.AllTreasuryBillCalculation(new()
             {
-                CleanPrice = price,
-                FaceValue = faceValue,
-                CouponRate = productInfo.CouponRate.Value,
-                Interval = productInfo.CouponFrequency.Value,
-
+                FaceValue = bookingInfo.FaceValue,
                 ValueDate = bookingInfo.ValueDate,
                 MaturityDate = productInfo.MaturityDate,
-
+                DiscountRate = bookingInfo.DiscountRate,
+                Basis = productInfo.CountBasis,
+                DiscountPremiumPrev = bookingInfo.Discount_Premium,
             }).Data;
 
             var clac2 = _calculator.AllBondCalc(new()
@@ -200,14 +193,14 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
             journal.AddDebitEntry(new()
             {
                 debitAccountNumber = glMapping.CBN_NostroAccount,
-                debitAmount = AsPositive(calc.BondConsideration),
+                debitAmount = AsPositive(calc.TotalConsideration),
                 debitNarration = $"Consideration, Sale of {bookingInfo.SecurityName} {bookingInfo.Portfolio_Type_Category.ToString()}"
             });
 
             journal.AddDebitEntry(new()
             {
                 debitAccountNumber = glMapping.Discount_PremiumAccount,
-                debitAmount = AsPositive(calc.DiscountPremiumAmount),
+                debitAmount = AsPositive(calc.DiscountPremium_OverSell),
                 debitNarration = $"Premium/Discount Sale of {bookingInfo.SecurityName} {bookingInfo.Portfolio_Type_Category.ToString()}",
 
             });
@@ -215,7 +208,7 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
             journal.AddDebitEntry(new()
             {
                 debitAccountNumber = glMapping.Mtm_Adjustment_Account,
-                debitAmount = calc.MtmAdjtAmtLongSaleShortBuy,
+                debitAmount = - (bookingInfo.Mtm_Adjustment_Amount),
                 debitNarration = $"MTM adjustment, Sale of {bookingInfo.SecurityName} {bookingInfo.Portfolio_Type_Category.ToString()}"
             });
 
@@ -226,7 +219,7 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
                 creditNarration = $"Facevalue, Sale of {bookingInfo.SecurityName} {bookingInfo.Portfolio_Type_Category.ToString()}"
             });
 
-            var total = calc.BondConsideration + calc.DiscountPremiumAmount + calc.MtmAdjtAmtLongSaleShortBuy + faceValue;
+            var total = calc.TotalConsideration + calc.DiscountPremium_OverSell + (-bookingInfo.Mtm_Adjustment_Amount) + faceValue;
 
             //TODO: PL Amount
             if (total < 0)

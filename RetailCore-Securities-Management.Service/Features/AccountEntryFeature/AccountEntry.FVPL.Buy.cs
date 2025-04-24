@@ -5,6 +5,7 @@ using RetailCore_Securities_Management.Domain.Models;
 using RetailCore_Securities_Management.Infrastructure;
 using RetailCore_Securities_Management.Service.Features.BondCalculationFeature;
 using RetailCore_Securities_Management.Service.Features.CustomerPortfolioFeature;
+using RetailCore_Securities_Management.Service.Features.DiscountCalculationFeature.cs;
 using RetailCore_Securities_Management.Service.Features.JournalPostingFeatures;
 using RetailCore_Securities_Management.Service.Features.JournalPostingFeatures.Models;
 using System.ComponentModel.DataAnnotations;
@@ -19,14 +20,16 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
         private readonly IGenericRepository<Product> _repoProduct;
         private readonly IJournalPostService _journalPostService;
         private readonly IBondCalculationService _calculator;
+        private readonly IDiscountCalculatorService _discountCalculator;
         private readonly ICustomerPortfolioService _customerPortfolioService;
-        public AccountEntry(IGenericRepository<PortfolioCategory> repoPortfolioCategory, IGenericRepository<SecurityBooking> repoBooking, IGenericRepository<Product> repoProduct, IJournalPostService journalPostService, IBondCalculationService calculator, ICustomerPortfolioService customerPortfolioService)
+        public AccountEntry(IGenericRepository<PortfolioCategory> repoPortfolioCategory, IGenericRepository<SecurityBooking> repoBooking, IGenericRepository<Product> repoProduct, IJournalPostService journalPostService, IBondCalculationService calculator, IDiscountCalculatorService discountCalculator, ICustomerPortfolioService customerPortfolioService)
         {
             _repoPortfolioCategory = repoPortfolioCategory;
             _repoBooking = repoBooking;
             _repoProduct = repoProduct;
             _journalPostService = journalPostService;
             _calculator = calculator;
+            _discountCalculator = discountCalculator;
             _customerPortfolioService = customerPortfolioService;
         }
 
