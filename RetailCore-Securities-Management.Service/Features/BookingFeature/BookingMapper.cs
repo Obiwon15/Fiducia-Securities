@@ -15,7 +15,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
             {
                 throw new ArgumentNullException("booking cannot be null");
             }
-
+            booking.ProductType = model.ProductType ?? ProductType.InterestBearing;
             booking.ProductId = model.ProductId ?? Guid.Empty;
             booking.BookingType = model.BookingType ?? BookingType.CouterParty;
             booking.Portfolio_Type_Category = model.Portfolio_Type_Category ?? Portfolio_Type_Category.FVPL;

@@ -16,7 +16,7 @@ using System.ComponentModel.DataAnnotations;
 
 namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
 {
-    public partial class AccountEntry : IAccountEntry
+    public partial class AccountEntry 
     {
         // Line 1
         private async Task<(PortfolioCategory glMapping, SecurityBooking booking, Product product, CustomerPortfolio portfolio)> Initialize_TB(Guid bookingId)

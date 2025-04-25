@@ -7,7 +7,7 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
     public interface IAccountEntry
     {
         Task AdditionalPurchase(Guid bookingId, Guid requestId, AppUser user, SecurityTransaction transaction, string token);
-         Task LongBuy(Guid bookingId, Guid requestId, AppUser user, string token);
+        Task LongBuy(Guid bookingId, Guid requestId, AppUser user, string token);
         Task LongplusSell(Guid bookingId, Guid requestId, AppUser user, SecurityTransaction transaction, string token);
         Task OverBuyingTopUp(Guid bookingId, Guid requestId, AppUser user, DateOnly valueDate, decimal faceValue, decimal price, decimal mtmAdjustment, string token);
         Task OverSell(Guid bookingId, Guid requestId, decimal faceValue, decimal consideration, decimal price, decimal mtmAdjustment, AppUser user, string token);
@@ -21,10 +21,10 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
         Task Fvoci_LongBuy(Guid bookingId, Guid requestId, AppUser user, SecurityTransaction transaction, string token);
         Task Fvoci_OverBuyingTopUp(Guid bookingId, Guid requestId, AppUser user, SecurityTransaction transaction, string token);
         Task Fvoci_ShortplusBuy(Guid bookingId, Guid requestId, AppUser user, SecurityTransaction transaction, string token);
-         Task Fvoci_LongplusSell(Guid bookingId, Guid requestId, AppUser user, SecurityTransaction transaction, string token);
+        Task Fvoci_LongplusSell(Guid bookingId, Guid requestId, AppUser user, SecurityTransaction transaction, string token);
         Task Fvoci_ShortSale(Guid bookingId, Guid requestId, SecurityTransaction transaction, AppUser user, string token);
         Task Fvoci_OverSell(Guid bookingId, Guid requestId, SecurityTransaction transaction, AppUser user, string token);
-        
+
 
         #endregion
 
@@ -40,7 +40,11 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
         Task Customer_CouponPay(Guid bookingId, List<CustomerCouponPaymentList> paymentlist, AppUser user, string token);
 
 
+
         #endregion
+
+
+        Task LongBuy_TB(Guid bookingId, Guid requestId, AppUser user, string token);
 
     }
 }
