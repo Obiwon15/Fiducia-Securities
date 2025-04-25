@@ -1,4 +1,5 @@
 ﻿using RetailCore_Securities_Management.Domain.Common;
+using RetailCore_Securities_Management.Domain.Entities;
 using RetailCore_Securities_Management.Domain.Entities.Booking;
 using RetailCore_Securities_Management.Domain.Models;
 using RetailCore_Securities_Management.Service.Exceptions;
@@ -14,6 +15,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature.Model
    public class NewBookingModel:IValidatableObject
     {
         public Guid? ProductId { get; set; }
+        public ProductType? ProductType { get; set; }
         public BookingTransactionType BookingTransactionType { get; set; }
         public BookingType? BookingType { get; set; }
         public Portfolio_Type_Category? Portfolio_Type_Category { get; set; }
@@ -50,6 +52,9 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature.Model
         public decimal? AccruedInterest { get; set; }
         public DateOnly? LastCouponDate { get; set; }
         public DateOnly? NextCouponDate { get; set; }
+
+        public decimal? DiscountRate { get; set; }
+        public decimal? DiscountValue { get; set; }
 
         public bool IsDraft { get; set; }
         public Guid? RequestId { get; set; }
@@ -95,6 +100,12 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature.Model
                 {
                     result.Add(new ValidationResult("Consideration is required", new[] { nameof(Consideration) }));
                 }
+
+                if(ProductType is null)
+                {
+                    result.Add(new ValidationResult("Product Type is required", new[] { nameof(ProductType) }));
+                }
+
             }
 
             if (result.Any())

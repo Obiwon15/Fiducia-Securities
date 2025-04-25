@@ -393,6 +393,12 @@ namespace RetailCore_Securities_Management.Infrastructure.Migrations
                     b.Property<decimal>("DirtyPrice")
                         .HasColumnType("decimal(18,4)");
 
+                    b.Property<decimal?>("DiscountRate")
+                        .HasColumnType("numeric");
+
+                    b.Property<decimal?>("DiscountValue")
+                        .HasColumnType("numeric");
+
                     b.Property<decimal>("Discount_Premium")
                         .HasColumnType("numeric");
 
@@ -1265,6 +1271,9 @@ namespace RetailCore_Securities_Management.Infrastructure.Migrations
 
                     b.Property<int>("Sub_Category")
                         .HasColumnType("integer");
+
+                    b.Property<string>("TbillsHFTAlc")
+                        .HasColumnType("text");
 
                     b.Property<DateTime>("Updated_At")
                         .HasColumnType("timestamp with time zone");

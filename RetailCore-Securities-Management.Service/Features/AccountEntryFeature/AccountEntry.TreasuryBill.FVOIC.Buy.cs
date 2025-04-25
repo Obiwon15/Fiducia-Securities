@@ -26,7 +26,7 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
                 FaceValue = bookingInfo.FaceValue,
                 ValueDate = bookingInfo.ValueDate,
                 MaturityDate = productInfo.MaturityDate,
-                DiscountRate = bookingInfo.DiscountRate,
+                DiscountRate = bookingInfo.DiscountRate.Value,
                 Basis = productInfo.CountBasis,
 
             }).Data;
@@ -78,7 +78,7 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
                 FaceValue = bookingInfo.FaceValue,
                 ValueDate = bookingInfo.ValueDate,
                 MaturityDate = productInfo.MaturityDate,
-                DiscountRate = bookingInfo.DiscountRate,
+                DiscountRate = bookingInfo.DiscountRate.Value,
                 Basis = productInfo.CountBasis,
             }).Data;
 
@@ -144,7 +144,7 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
                 FaceValue = bookingInfo.FaceValue,
                 ValueDate = bookingInfo.ValueDate,
                 MaturityDate = productInfo.MaturityDate,
-                DiscountRate = bookingInfo.DiscountRate,
+                DiscountRate = bookingInfo.DiscountRate.Value,
                 Basis = productInfo.CountBasis,
 
             }).Data;
@@ -234,7 +234,7 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
                 FaceValue = bookingInfo.FaceValue,
                 ValueDate = bookingInfo.ValueDate,
                 MaturityDate = productInfo.MaturityDate,
-                DiscountRate = bookingInfo.DiscountRate,
+                DiscountRate = bookingInfo.DiscountRate.Value,
                 Basis = productInfo.CountBasis,
 
             }).Data;
