@@ -10,7 +10,7 @@ using static System.Runtime.InteropServices.JavaScript.JSType;
 
 namespace Securities.Functions.Features.Discounts
 {
-    public class DiscountsCalculator
+    public partial class DiscountsCalculator
     {
         public static decimal Discount_Value_PN(decimal faceValue, DateOnly valueDate, DateOnly maturityDate, decimal discountRate, CountBasis basis)
         {

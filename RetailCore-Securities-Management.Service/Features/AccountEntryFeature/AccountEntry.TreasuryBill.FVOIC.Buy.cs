@@ -16,22 +16,21 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
 
         public async Task Fvoci_LongBuy_TB(Guid bookingId, Guid requestId, AppUser user, SecurityTransaction transaction, string token)
         {
-            var accountingInfo = await Initialize(bookingId);
+            var accountingInfo = await Initialize_TB(bookingId);
             var glMapping = accountingInfo.glMapping;
             var bookingInfo = accountingInfo.booking;
             var productInfo = accountingInfo.product;
 
-            var calc = _calculator.AllBondCalc(new()
+            var calc = _discountCalculator.AllTreasuryBillCalculation(new()
             {
-                CleanPrice = bookingInfo.Price,
                 FaceValue = bookingInfo.FaceValue,
-                CouponRate = productInfo.CouponRate.Value,
-                Interval = productInfo.CouponFrequency.Value,
-
                 ValueDate = bookingInfo.ValueDate,
                 MaturityDate = productInfo.MaturityDate,
+                DiscountRate = bookingInfo.DiscountRate,
+                Basis = productInfo.CountBasis,
 
             }).Data;
+
             JournalPostModel journal = new()
             {
                 currencyCode = accountingInfo.product.Currency,
@@ -49,14 +48,14 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
             journal.AddCreditEntry(new()
             {
                 creditAccountNumber = glMapping.Discount_PremiumAccount,
-                creditAmount = AsPositive(calc.DiscountPremiumAmount),
+                creditAmount = AsPositive(calc.DiscountPremium_LongBuy),
                 creditNarration = $"Premium/Discount"
             });
 
             journal.AddCreditEntry(new()
             {
                 creditAccountNumber = glMapping.CBN_NostroAccount,
-                creditAmount = transaction.Consideration,
+                creditAmount = calc.TotalConsideration,
                 creditNarration = $"Consideration"
             });
 
@@ -69,22 +68,20 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
         //line 2 additional purchase
         public async Task Fvoci_AdditionalPurchase_TB(Guid bookingId, Guid requestId, AppUser user, SecurityTransaction transaction, string token)
         {
-            var accountingInfo = await Initialize(bookingId);
+            var accountingInfo = await Initialize_TB(bookingId);
             var glMapping = accountingInfo.glMapping;
             var bookingInfo = accountingInfo.booking;
             var productInfo = accountingInfo.product;
 
-            var calc = _calculator.AllBondCalc(new()
+            var calc = _discountCalculator.AllTreasuryBillCalculation(new()
             {
-                CleanPrice = transaction.Price,
-                FaceValue = transaction.FaceValue,
-                CouponRate = productInfo.CouponRate.Value,
-                Interval = productInfo.CouponFrequency.Value,
-
-                ValueDate = transaction.ValueDate,
+                FaceValue = bookingInfo.FaceValue,
+                ValueDate = bookingInfo.ValueDate,
                 MaturityDate = productInfo.MaturityDate,
-
+                DiscountRate = bookingInfo.DiscountRate,
+                Basis = productInfo.CountBasis,
             }).Data;
+
             JournalPostModel journal = new()
             {
                 currencyCode = accountingInfo.product.Currency,
@@ -104,7 +101,7 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
             journal.AddCreditEntry(new()
             {
                 creditAccountNumber = glMapping.Discount_PremiumAccount,
-                creditAmount = AsPositive(calc.DiscountPremiumAmount),
+                creditAmount = AsPositive(calc.DiscountPremium_LongBuy),
                 creditNarration = $"Premium/Discount"
             });
 
@@ -113,7 +110,7 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
                 journal.AddCreditEntry(new()
                 {
                     creditAccountNumber = glMapping.CBN_NostroAccount,
-                    creditAmount = AsPositive(calc.BondConsideration),
+                    creditAmount = AsPositive(calc.TotalConsideration),
                     creditNarration = $"Booking Consideration"
                 });
             }
@@ -122,7 +119,7 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
                 journal.AddCreditEntry(new()
                 {
                     creditAccountNumber = accountingInfo.portfolio.AccountNumber,
-                    creditAmount = AsPositive(calc.BondConsideration),
+                    creditAmount = AsPositive(calc.TotalConsideration),
                     creditNarration = $"Booking Consideration"
                 });
             }
@@ -137,20 +134,18 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
         //when the face value will still be in negative after deducting
         public async Task Fvoci_ShortplusBuy_TB(Guid bookingId, Guid requestId, AppUser user, SecurityTransaction transaction, string token)
         {
-            var accountingInfo = await Initialize(bookingId);
+            var accountingInfo = await Initialize_TB(bookingId);
             var glMapping = accountingInfo.glMapping;
             var bookingInfo = accountingInfo.booking;
             var productInfo = accountingInfo.product;
 
-            var calc = _calculator.AllBondCalc(new()
+            var calc = _discountCalculator.AllTreasuryBillCalculation(new()
             {
-                CleanPrice = transaction.Price,
-                FaceValue = transaction.FaceValue,
-                CouponRate = productInfo.CouponRate.Value,
-                Interval = productInfo.CouponFrequency.Value,
-
-                ValueDate = transaction.ValueDate,
+                FaceValue = bookingInfo.FaceValue,
+                ValueDate = bookingInfo.ValueDate,
                 MaturityDate = productInfo.MaturityDate,
+                DiscountRate = bookingInfo.DiscountRate,
+                Basis = productInfo.CountBasis,
 
             }).Data;
 
@@ -172,7 +167,7 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
             journal.AddCreditEntry(new()
             {
                 creditAccountNumber = glMapping.Discount_PremiumAccount,
-                creditAmount = AsPositive(calc.DiscountPremiumAmount),
+                creditAmount = AsPositive(calc.DiscountPremium_ShortSale),
                 creditNarration = $"Discount/premium for shot buy {bookingInfo.SecurityName} security",
 
             });
@@ -182,7 +177,7 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
                 journal.AddCreditEntry(new()
                 {
                     creditAccountNumber = glMapping.CBN_NostroAccount,
-                    creditAmount = calc.BondConsideration,
+                    creditAmount = calc.TotalConsideration,
                     creditNarration = $"Consideration for short buy {bookingInfo.SecurityName} security"
                 });
             }
@@ -191,7 +186,7 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
                 journal.AddCreditEntry(new()
                 {
                     creditAccountNumber = accountingInfo.portfolio.AccountNumber,
-                    creditAmount = calc.BondConsideration,
+                    creditAmount = calc.TotalConsideration,
                     creditNarration = $"Consideration for short buy {bookingInfo.SecurityName} security"
                 });
             }
@@ -199,7 +194,7 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
 
 
             //var total = journal.creditEntries.Sum(c => c.creditAmount) + journal.debitEntries.Sum(c => c.debitAmount);
-            var total = (-transaction.FaceValue) + calc.DiscountPremiumAmount + calc.BondConsideration;
+            var total = (-transaction.FaceValue) + calc.DiscountPremium_ShortSale + calc.TotalConsideration;
 
             if (total < 0)
             {
@@ -229,25 +224,23 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
         //when facevalue is negative and you buy it into positive
         public async Task Fvoci_OverBuyingTopUp_TB(Guid bookingId, Guid requestId, AppUser user, SecurityTransaction transaction, string token)
         {
-            var accountingInfo = await Initialize(bookingId);
+            var accountingInfo = await Initialize_TB(bookingId);
             var glMapping = accountingInfo.glMapping;
             var bookingInfo = accountingInfo.booking;
             var productInfo = accountingInfo.product;
 
-
-            var calc = _calculator.AllBondCalc(new()
+            var calc = _discountCalculator.AllTreasuryBillCalculation(new()
             {
-                CleanPrice = transaction.Price,
-                FaceValue = transaction.FaceValue,
-                CouponRate = productInfo.CouponRate.Value,
-                Interval = productInfo.CouponFrequency.Value,
-                ValueDate = transaction.ValueDate,
+                FaceValue = bookingInfo.FaceValue,
+                ValueDate = bookingInfo.ValueDate,
                 MaturityDate = productInfo.MaturityDate,
+                DiscountRate = bookingInfo.DiscountRate,
+                Basis = productInfo.CountBasis,
 
             }).Data;
 
-            transaction.Discount_Premium = calc.DiscountPremiumAmount;
-            transaction.Mtm_Adjustment_Amount -= bookingInfo.Mtm_Adjustment_Amount;
+            transaction.Discount_Premium = calc.DiscountPremium_LongBuy;
+            //transaction.Mtm_Adjustment_Amount -= bookingInfo.Mtm_Adjustment_Amount;
 
             JournalPostModel journal = new()
             {
@@ -265,42 +258,37 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
                 debitNarration = $"Facevalue for buy {bookingInfo.SecurityName} security"
             });
 
-            journal.AddDebitEntry(new()
+            journal.AddCreditEntry(new()
             {
-                debitAccountNumber = glMapping.Discount_PremiumAccount,
-                debitAmount = AsPositive(bookingInfo.Discount_Premium),
-                debitNarration = $"Discount/Premium for long position  buy {bookingInfo.SecurityName} security",
+                creditAccountNumber = glMapping.Discount_PremiumAccount,
+                creditAmount = AsPositive(calc.DiscountPremium_LongBuy),
+                creditNarration = $"Discount/Premium for long position  buy {bookingInfo.SecurityName} security",
 
             });
 
-            journal.AddDebitEntry(new()
+            //journal.AddDebitEntry(new()
+            //{
+            //    debitAccountNumber = glMapping.Mtm_Adjustment_Account,
+            //    debitAmount = AsPositive(calc.MtmAdjtAmtLongBuy),
+            //    debitNarration = $"MTM Adjustment for long position  buy {bookingInfo.SecurityName} security",
+
+            //});
+
+            journal.AddCreditEntry(new()
             {
-                debitAccountNumber = glMapping.Discount_PremiumAccount,
-                debitAmount = AsPositive(calc.DiscountPremiumAmount),
-                debitNarration = $"Discount/Premium for long position  buy {bookingInfo.SecurityName} security",
-
-            });
-
-            journal.AddDebitEntry(new()
-            {
-                debitAccountNumber = glMapping.Mtm_Adjustment_Account,
-                debitAmount = AsPositive(calc.MtmAdjtAmtLongBuy),
-                debitNarration = $"MTM Adjustment for long position  buy {bookingInfo.SecurityName} security",
-
+                creditAccountNumber = glMapping.CBN_NostroAccount,
+                creditAmount = AsPositive(calc.TotalConsideration),
+                creditNarration = $"Consideration for long position  buy {bookingInfo.SecurityName} security",
             });
 
             journal.AddCreditEntry(new()
             {
                 creditAccountNumber = glMapping.CBN_NostroAccount,
-                creditAmount = AsPositive(calc.BondConsideration),
-                creditNarration = $"Consideration for long position  buy {bookingInfo.SecurityName} security",
+                creditAmount = calc.TotalConsideration,
+                creditNarration = $"Consideration for additional buy"
             });
 
-
-
-            var total = (-transaction.FaceValue) +
-                (-bookingInfo.Discount_Premium) + calc.DiscountPremiumAmount +
-                (-bookingInfo.Mtm_Adjustment_Amount) + calc.BondConsideration;
+            var total = (-transaction.FaceValue) + + calc.DiscountPremium_LongBuy + calc.TotalConsideration;
             //TODO: P or L
             if (total < 0)
             {

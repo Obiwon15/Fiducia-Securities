@@ -15,6 +15,13 @@ namespace RetailCore_Securities_Management.Service.Features.DiscountCalculationF
         public decimal DiscountRate { get; set; }
         public DiscountInstrubmentType DiscountInstrumentType { get; set; }
         public CountBasis Basis { get; set; }
+        public decimal? SodConsideration { get; set; }
+        public decimal? EodConsideration { get; set; }
+        public decimal? TotalPosition { get; set; }
+        public decimal? DiscountPremiumPrev { get; set; }
+        public decimal? PrevPrice { get; set; }
+        public decimal? PrevMtmAmount { get; set; }
+        public decimal? PrevFaceValue { get; set; }
     }
 
     public class DiscountCalcResponse
@@ -26,11 +33,13 @@ namespace RetailCore_Securities_Management.Service.Features.DiscountCalculationF
         public decimal DirtyPrice { get; set; }
         public decimal TotalConsideration { get; set; }
         public decimal DiscountValue { get; set; }
-        public decimal DiscountPremiumAmount { get; set; }
-        public decimal DiscountPremiumAmountEod { get; set; }
-        public decimal DiscountPremiumAmountShortBuyLongSale { get; set; }
-        public decimal MtmAdjtAmtLongBuy { get; set; }
-        public decimal MtmAdjtAmtLongSaleShortBuy { get; set; }
-        public decimal MtmAdjtAmtPortfolioBalancingEod { get; set; }
+        public decimal DiscountPremium_LongBuy { get; set; }
+        public decimal DiscountPremium_SOD { get; set; }
+        public decimal DiscountPremium_LongSale { get; set; }
+        public decimal DiscountPremium_OverSell { get; set; }
+        public decimal DiscountPremium_ShortSale { get; set; }
+        public decimal MtmAdjtAmt_PortfolioBalancingEod { get; set; }
+        public decimal MtmAdjtAmt_LongSale { get; set; }
+        public decimal MtmAdjtAmt_LongSaleEOD { get; set; }
     }
 }
