@@ -239,8 +239,8 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
 
             }).Data;
 
-            transaction.Discount_Premium = calc.DiscountPremiumAmount;
-            transaction.Mtm_Adjustment_Amount -= bookingInfo.Mtm_Adjustment_Amount;
+            transaction.Discount_Premium = calc.DiscountPremium_LongBuy;
+            //transaction.Mtm_Adjustment_Amount -= bookingInfo.Mtm_Adjustment_Amount;
 
             JournalPostModel journal = new()
             {
