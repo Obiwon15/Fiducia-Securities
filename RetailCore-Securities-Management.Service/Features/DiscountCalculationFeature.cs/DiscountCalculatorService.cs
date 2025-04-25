@@ -88,6 +88,15 @@ namespace RetailCore_Securities_Management.Service.Features.DiscountCalculationF
             decimal lcyAmount = 0;
             decimal discountValue = 0;
             decimal trueYield = 0;
+            decimal discountPremium_LongBuy = 0;
+            decimal discountPremium_SOD = 0;
+            decimal discountPremium_LongSale = 0;
+            decimal discountPremium_OverSell = 0;
+            decimal discountPremium_ShortSale = 0;
+            decimal MtmAdjustmentAmt_EOD = 0;
+            decimal MtmAdjustmentAmt_LongSale = 0;
+            decimal MtmAdjustmentAmt_LongSaleEOD = 0;
+
 
             if (model.DiscountInstrumentType == DiscountInstrubmentType.NIGPN)
             {
@@ -106,6 +115,50 @@ namespace RetailCore_Securities_Management.Service.Features.DiscountCalculationF
                     trueYield = DiscountsCalculator.True_Yield_PN(model.ValueDate, model.MaturityDate, model.DiscountRate, model.Basis);
                 }
 
+                #region Discount Premium Calculation
+                if (model.FaceValue != null && price != 0)
+                {
+                    discountPremium_LongBuy = DiscountsCalculator.CalculateDiscountPremium_LongBuy(price, model.FaceValue.Value);
+                }
+
+                if (model.SodConsideration != null && model.EodConsideration != 0)
+                {
+                    discountPremium_SOD = DiscountsCalculator.CalculateDiscountPremium_SOD(model.SodConsideration.Value, model.EodConsideration.Value);
+                }
+
+                if (model.FaceValue != null && model.TotalPosition != null && model.DiscountPremiumPrev != null)
+                {
+                    discountPremium_LongSale = DiscountsCalculator.CalculateDiscountPremium_LongSale(model.FaceValue.Value, model.TotalPosition.Value, model.DiscountPremiumPrev.Value);
+                }
+
+                if (model.DiscountPremiumPrev != null && price != 0 && model.FaceValue != null)
+                {
+                    discountPremium_OverSell = DiscountsCalculator.CalculateDiscountPremium_OverSell(model.DiscountPremiumPrev.Value, price, model.FaceValue.Value);
+                }
+
+                if (price != 0 && model.FaceValue != null)
+                {
+                    discountPremium_OverSell = DiscountsCalculator.CalculateDiscountPremium_ShortSale(price, model.FaceValue.Value);
+                }
+                #endregion
+
+                #region Mtm Adjustment Calculation
+                if (price != 0 && model.PrevPrice != null && model.FaceValue != null)
+                {
+                    MtmAdjustmentAmt_EOD = DiscountsCalculator.CalculateMtmAdjustmentAmt_EOD(price, model.PrevPrice.Value, model.FaceValue.Value);
+                }
+
+                if (model.TotalPosition != null && model.FaceValue != null && model.PrevMtmAmount != null)
+                {
+                    MtmAdjustmentAmt_LongSale = DiscountsCalculator.CalculateMtmAdjustmentAmt_LongSale(model.FaceValue.Value, model.TotalPosition.Value, model.PrevMtmAmount.Value);
+                }
+
+                if (price != 0 && model.FaceValue != null && model.PrevPrice != null && model.PrevFaceValue != null)
+                {
+                    MtmAdjustmentAmt_LongSaleEOD = DiscountsCalculator.CalculateMtmAdjustmentAmt_LongSaleEOD(price, model.FaceValue.Value, model.PrevPrice.Value, model.PrevFaceValue.Value);
+                }
+                #endregion
+
                 var resultPN = new DiscountCalcResponse
                 {
                     Price = Math.Round(price, 4),
@@ -113,6 +166,14 @@ namespace RetailCore_Securities_Management.Service.Features.DiscountCalculationF
                     TrueYield = Math.Round(trueYield, 4),
                     TotalConsideration = Math.Round(discountValue, 4),
                     YieldRate = Math.Round(trueYield * 100, 4),
+                    DiscountPremium_LongBuy = Math.Round(discountPremium_LongBuy, 4),
+                    DiscountPremium_SOD = Math.Round(discountPremium_SOD, 4),
+                    DiscountPremium_LongSale = Math.Round(discountPremium_LongSale, 4),
+                    DiscountPremium_OverSell = Math.Round(discountPremium_OverSell, 4),
+                    DiscountPremium_ShortSale = Math.Round(discountPremium_ShortSale, 4),
+                    MtmAdjtAmt_PortfolioBalancingEod = Math.Round(MtmAdjustmentAmt_EOD, 4),
+                    MtmAdjtAmt_LongSale = Math.Round(MtmAdjustmentAmt_LongSale, 4),
+                    MtmAdjtAmt_LongSaleEOD = Math.Round(MtmAdjustmentAmt_LongSaleEOD, 4),
                 };
                 return new AppResponse<DiscountCalcResponse>(resultPN, "Success");
             }
@@ -132,6 +193,50 @@ namespace RetailCore_Securities_Management.Service.Features.DiscountCalculationF
                 trueYield = DiscountsCalculator.True_Yield_PN(model.ValueDate, model.MaturityDate, model.DiscountRate, model.Basis);
             }
 
+            #region Discount Premium Calculation
+            if (model.FaceValue != null && price != 0)
+            {
+                discountPremium_LongBuy = DiscountsCalculator.CalculateDiscountPremium_LongBuy(price, model.FaceValue.Value);
+            }
+
+            if (model.SodConsideration != null && model.EodConsideration != 0)
+            {
+                discountPremium_SOD = DiscountsCalculator.CalculateDiscountPremium_SOD(model.SodConsideration.Value, model.EodConsideration.Value);
+            }
+
+            if (model.FaceValue != null && model.TotalPosition != null && model.DiscountPremiumPrev != null)
+            {
+                discountPremium_LongSale = DiscountsCalculator.CalculateDiscountPremium_LongSale(model.FaceValue.Value, model.TotalPosition.Value, model.DiscountPremiumPrev.Value);
+            }
+
+            if (model.DiscountPremiumPrev != null && price != 0 && model.FaceValue != null)
+            {
+                discountPremium_OverSell = DiscountsCalculator.CalculateDiscountPremium_OverSell(model.DiscountPremiumPrev.Value, price, model.FaceValue.Value);
+            }
+
+            if (price != 0 && model.FaceValue != null)
+            {
+                discountPremium_OverSell = DiscountsCalculator.CalculateDiscountPremium_ShortSale(price, model.FaceValue.Value);
+            }
+            #endregion
+
+            #region Mtm Adjustment Calculation
+            if (price != 0 && model.PrevPrice != null && model.FaceValue != null)
+            {
+                MtmAdjustmentAmt_EOD = DiscountsCalculator.CalculateMtmAdjustmentAmt_EOD(price, model.PrevPrice.Value, model.FaceValue.Value);
+            }
+
+            if (model.TotalPosition != null && model.FaceValue != null && model.PrevMtmAmount != null)
+            {
+                MtmAdjustmentAmt_LongSale = DiscountsCalculator.CalculateMtmAdjustmentAmt_LongSale(model.FaceValue.Value, model.TotalPosition.Value, model.PrevMtmAmount.Value);
+            }
+
+            if (price != 0 && model.FaceValue != null && model.PrevPrice != null && model.PrevFaceValue != null)
+            {
+                MtmAdjustmentAmt_LongSaleEOD = DiscountsCalculator.CalculateMtmAdjustmentAmt_LongSaleEOD(price, model.FaceValue.Value, model.PrevPrice.Value, model.PrevFaceValue.Value);
+            }
+            #endregion
+
             var result = new DiscountCalcResponse
             {
                 Price = Math.Round(price, 4),
@@ -139,6 +244,14 @@ namespace RetailCore_Securities_Management.Service.Features.DiscountCalculationF
                 TrueYield = Math.Round(trueYield, 4),
                 YieldRate = Math.Round(trueYield * 100, 4),
                 TotalConsideration = Math.Round(lcyAmount, 4),
+                DiscountPremium_LongBuy = Math.Round(discountPremium_LongBuy, 4),
+                DiscountPremium_SOD = Math.Round(discountPremium_SOD, 4),
+                DiscountPremium_LongSale = Math.Round(discountPremium_LongSale, 4),
+                DiscountPremium_OverSell = Math.Round(discountPremium_OverSell, 4),
+                DiscountPremium_ShortSale = Math.Round(discountPremium_ShortSale, 4),
+                MtmAdjtAmt_PortfolioBalancingEod = Math.Round(MtmAdjustmentAmt_EOD, 4),
+                MtmAdjtAmt_LongSale = Math.Round(MtmAdjustmentAmt_LongSale, 4),
+                MtmAdjtAmt_LongSaleEOD = Math.Round(MtmAdjustmentAmt_LongSaleEOD, 4),
             };
             return new AppResponse<DiscountCalcResponse>(result, "Success");
         }
