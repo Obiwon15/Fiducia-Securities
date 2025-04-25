@@ -57,6 +57,9 @@ namespace Securities.Functions.Features.Discounts
                 case CountBasis.Actual_360:
                     days = 360;
                     break;
+                case CountBasis.A360_360:
+                    days = 360;
+                    break;
                 default:
                     throw new ArgumentOutOfRangeException(nameof(basis), basis, null);
             }
