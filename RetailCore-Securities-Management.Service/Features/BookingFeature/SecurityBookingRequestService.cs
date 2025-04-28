@@ -4,6 +4,7 @@ using RetailCore_Securities_Management.Domain.Entities;
 using RetailCore_Securities_Management.Domain.Entities.Booking;
 using RetailCore_Securities_Management.Domain.Models;
 using RetailCore_Securities_Management.Infrastructure;
+using RetailCore_Securities_Management.Infrastructure.Migrations;
 using RetailCore_Securities_Management.Service.Features.AccountEntryFeature;
 using RetailCore_Securities_Management.Service.Features.ActivityLogFeatures;
 using RetailCore_Securities_Management.Service.Features.BondCalculationFeature;
@@ -28,10 +29,11 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
         private readonly IGenericRepository<CouponSchedule> _securityCouponDates;
         private readonly IGenericRepository<CustomerSecurityBooking> _customerBooking;
         private readonly IDiscountCalculatorService _discountCalc;
+        private readonly IGenericRepository<PledgeInstrument> _repoPledgeInstruments;
 
 
 
-        public SecurityBookingRequestService(IGenericRepository<SecurityBooking> securityBookingRepository, IGenericRepository<SecurityBookingRequest> securityBookingRequestRepository, ISecurityActivityLogService activitylogService, IGenericRepository<Product> repoProduct, IAccountEntry accountingEntry, IBondCalculationService calculator, IGenericRepository<SecurityTransaction> repoTransaction, IGenericRepository<SubAccount> repoSubAccount, IGenericRepository<CouponSchedule> securityCouponDates, IGenericRepository<CustomerSecurityBooking> customerBooking, IDiscountCalculatorService discountCalc)
+        public SecurityBookingRequestService(IGenericRepository<SecurityBooking> securityBookingRepository, IGenericRepository<SecurityBookingRequest> securityBookingRequestRepository, ISecurityActivityLogService activitylogService, IGenericRepository<Product> repoProduct, IAccountEntry accountingEntry, IBondCalculationService calculator, IGenericRepository<SecurityTransaction> repoTransaction, IGenericRepository<SubAccount> repoSubAccount, IGenericRepository<CouponSchedule> securityCouponDates, IGenericRepository<CustomerSecurityBooking> customerBooking, IDiscountCalculatorService discountCalc, IGenericRepository<PledgeInstrument> repoPledgeInstruments)
         {
             _securityBookingRepository = securityBookingRepository;
             _repo = securityBookingRequestRepository;
@@ -44,6 +46,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
             _securityCouponDates = securityCouponDates;
             _customerBooking = customerBooking;
             _discountCalc = discountCalc;
+            _repoPledgeInstruments = repoPledgeInstruments;
         }
 
         public async Task<AppResponse<bool>> Delete(Guid requestId, AppUser user)
@@ -1073,6 +1076,14 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
             pledgeinstrumentbooking.Approved_By_Id = user.UserId;
             pledgeinstrumentbooking.Approved_By_Branch_Id = user.BranchCode;
 
+            await _repoPledgeInstruments.AddAsync(pledgeinstrumentbooking);
+
+            request.RequestStatus = RequestStatus.Approved;
+            await _repo.UpdateAsync(request);
+             
+
+            await _activitylogService.AddLog(new() { Description = description,  SecurityBookingRequestId = request.Id });
+           
 
 
 
