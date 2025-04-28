@@ -99,6 +99,10 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                 SubAccountId = record.SubAccountId,
                 CounterPartyId = record.CounterPartyId,
                 CounterPartyName = record.CounterPartyName,
+
+                DiscountRate = record.DiscountRate,
+                DiscountValue = record.DiscountValue,
+                
               
             };
 
