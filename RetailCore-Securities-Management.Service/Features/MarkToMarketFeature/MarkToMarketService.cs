@@ -37,6 +37,7 @@ namespace RetailCore_Securities_Management.Service.Features.MarkToMarketFeature
             _repoBooking = repoBooking;
             _repo = repo;
             _repoRequest = repoRequest;
+            _repoProduct = repoProduct;
             _activitylogService = activitylogService;
         }
 
@@ -77,7 +78,9 @@ namespace RetailCore_Securities_Management.Service.Features.MarkToMarketFeature
                     MtmAdjustmentAmount = item.ProductType == ProductType.InterestBearing ? 
                         BondsCalculator.MtmAdjtAmtLongBuy(newConsideration, bookingRecord.Consideration) :
                         DiscountsCalculator.CalculateMtmAdjustmentAmt_EOD(item.NewPrice.Value, bookingRecord.Price, bookingRecord.Position),
-                    GainOrLossAmount = item.MtmAdjustmentAmount,
+                    GainOrLossAmount = item.ProductType == ProductType.InterestBearing ?
+                        BondsCalculator.MtmAdjtAmtLongBuy(newConsideration, bookingRecord.Consideration) :
+                        DiscountsCalculator.CalculateMtmAdjustmentAmt_EOD(item.NewPrice.Value, bookingRecord.Price, bookingRecord.Position),
                     ProductType = item.ProductType
                 };
                 mtmInstrumentRecords.Add(mtmInstrument);
