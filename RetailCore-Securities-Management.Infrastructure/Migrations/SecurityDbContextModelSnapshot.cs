@@ -1476,6 +1476,196 @@ namespace RetailCore_Securities_Management.Infrastructure.Migrations
                     b.ToTable("PortfolioCategoryRequests");
                 });
 
+            modelBuilder.Entity("RetailCore_Securities_Management.Domain.Entities.MarkToMarket.MarkToMarketInstrument", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime?>("ApprovedOn")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Approved_By")
+                        .HasColumnType("text");
+
+                    b.Property<string>("Approved_By_BranchName")
+                        .HasColumnType("text");
+
+                    b.Property<string>("Approved_By_Branch_Id")
+                        .HasColumnType("text");
+
+                    b.Property<string>("Approved_By_Id")
+                        .HasColumnType("text");
+
+                    b.Property<decimal?>("ClosingRate")
+                        .HasColumnType("numeric");
+
+                    b.Property<DateTime>("Created_At")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Created_By")
+                        .HasColumnType("text");
+
+                    b.Property<string>("Created_By_Branch")
+                        .HasColumnType("text");
+
+                    b.Property<string>("Created_By_BranchName")
+                        .HasColumnType("text");
+
+                    b.Property<string>("Created_By_Id")
+                        .HasColumnType("text");
+
+                    b.Property<bool>("Deleted")
+                        .HasColumnType("boolean");
+
+                    b.Property<DateTime?>("Deleted_At")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Deleted_By_Id")
+                        .HasColumnType("text");
+
+                    b.Property<string>("Department")
+                        .HasColumnType("text");
+
+                    b.Property<decimal?>("GainOrLossAmount")
+                        .HasColumnType("numeric");
+
+                    b.Property<string>("InstrumentName")
+                        .HasColumnType("text");
+
+                    b.Property<Guid>("MarkToMarketRequestId")
+                        .HasColumnType("uuid");
+
+                    b.Property<decimal>("MtmAdjustmentAmount")
+                        .HasColumnType("numeric");
+
+                    b.Property<decimal?>("NewPrice")
+                        .HasColumnType("numeric");
+
+                    b.Property<decimal?>("NewRate")
+                        .HasColumnType("numeric");
+
+                    b.Property<decimal?>("NewYield")
+                        .HasColumnType("numeric");
+
+                    b.Property<decimal?>("PreviousPrice")
+                        .HasColumnType("numeric");
+
+                    b.Property<decimal?>("PreviousRate")
+                        .HasColumnType("numeric");
+
+                    b.Property<decimal?>("PreviousYield")
+                        .HasColumnType("numeric");
+
+                    b.Property<int>("ProductType")
+                        .HasColumnType("integer");
+
+                    b.Property<DateOnly>("RevaluationDate")
+                        .HasColumnType("date");
+
+                    b.Property<DateTime>("Updated_At")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("MarkToMarketInstruments");
+                });
+
+            modelBuilder.Entity("RetailCore_Securities_Management.Domain.Entities.MarkToMarket.MarkToMarketRequest", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime?>("ApprovedOn")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Approved_By")
+                        .HasColumnType("text");
+
+                    b.Property<string>("Approved_By_BranchName")
+                        .HasColumnType("text");
+
+                    b.Property<string>("Approved_By_Branch_Id")
+                        .HasColumnType("text");
+
+                    b.Property<string>("Approved_By_Id")
+                        .HasColumnType("text");
+
+                    b.Property<DateTime>("Created_At")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Created_By")
+                        .HasColumnType("text");
+
+                    b.Property<string>("Created_By_Branch")
+                        .HasColumnType("text");
+
+                    b.Property<string>("Created_By_BranchName")
+                        .HasColumnType("text");
+
+                    b.Property<string>("Created_By_Id")
+                        .HasColumnType("text");
+
+                    b.Property<bool>("Deleted")
+                        .HasColumnType("boolean");
+
+                    b.Property<DateTime?>("Deleted_At")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Deleted_By_Id")
+                        .HasColumnType("text");
+
+                    b.Property<string>("Department")
+                        .HasColumnType("text");
+
+                    b.Property<Guid>("InitiatorId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("InitiatorName")
+                        .HasColumnType("text");
+
+                    b.Property<int>("InstrumentsCount")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("LastComment")
+                        .HasColumnType("text");
+
+                    b.Property<string>("MetaInfo")
+                        .HasColumnType("text");
+
+                    b.Property<string>("Reason")
+                        .HasColumnType("text");
+
+                    b.Property<bool>("RecentlyUpdated")
+                        .HasColumnType("boolean");
+
+                    b.Property<string>("RecentlyUpdatedMeta")
+                        .HasColumnType("text");
+
+                    b.Property<string>("Request")
+                        .HasColumnType("text");
+
+                    b.Property<Guid>("RequestId")
+                        .HasColumnType("uuid");
+
+                    b.Property<int>("RequestStatus")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("RequestType")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("ReviewerName")
+                        .HasColumnType("text");
+
+                    b.Property<DateTime>("Updated_At")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("MarkToMarketRequests");
+                });
+
             modelBuilder.Entity("RetailCore_Securities_Management.Domain.Entities.Product", b =>
                 {
                     b.Property<Guid>("Id")
