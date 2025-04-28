@@ -6,6 +6,7 @@ using RetailCore_Securities_Management.Domain.Entities;
 using RetailCore_Securities_Management.Domain.Entities.Booking;
 using RetailCore_Securities_Management.Domain.Entities.CorporateAction;
 using RetailCore_Securities_Management.Domain.Entities.GLMapping;
+using RetailCore_Securities_Management.Domain.Entities.MarkToMarket;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -47,6 +48,8 @@ namespace RetailCore_Securities_Management.Infrastructure
         public DbSet<CustomerCouponRequest> CustomerCouponRequests { get; set; }
         public DbSet<CustomerCoupon> CustomerCoupons { get; set; }
         public DbSet<CustomerSecurityBooking> CustomerSecurityBookings { get; set; }
+        public DbSet<MarkToMarketRequest> MarkToMarketRequests { get; set; }
+        public DbSet<MarkToMarketInstrument> MarkToMarketInstruments { get; set; }
 
 
         public override Task<int> SaveChangesAsync(CancellationToken cancellationToken = new CancellationToken())
