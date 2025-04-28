@@ -90,6 +90,17 @@ namespace RetailCore_Securities_Management.Infrastructure
             modelBuilder.Entity<SecurityBooking>().Property(c => c.AccruedInterest).HasColumnType("decimal(18,4)");
 
 
+
+            modelBuilder.Entity<Product>().HasIndex(i => i.SecurityCode);
+            modelBuilder.Entity<Product>().HasIndex(i => i.SecurityName);
+
+            modelBuilder.Entity<SecurityBooking>().HasIndex(i => i.SecurityCode);
+            modelBuilder.Entity<SecurityBooking>().HasIndex(i => i.SecurityName);
+
+            modelBuilder.Entity<SecurityBookingRequest>().HasIndex(i => i.Request);
+
+
+
             //modelBuilder.Entity<CustomerPortfolio>()
             //       .Property(e => e.SubAccounts)
             //       .HasConversion(
