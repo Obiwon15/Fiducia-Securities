@@ -1,16 +1,10 @@
 ﻿using RetailCore_Securities_Management.Domain.Common;
-using RetailCore_Securities_Management.Domain.Entities.GLMapping;
-using System;
-using System.Collections.Generic;
-using System.Linq;
-using System.Text;
-using System.Threading.Tasks;
 
 namespace RetailCore_Securities_Management.Domain.Entities.Booking
 {
-    public class SecurityBooking:BaseEntity
+    public class SecurityBooking : BaseEntity
     {
-        public Guid ProductId { get; set; } 
+        public Guid ProductId { get; set; }
         public string SecurityName { get; set; }
         public string SecurityCode { get; set; }
 
@@ -32,7 +26,7 @@ namespace RetailCore_Securities_Management.Domain.Entities.Booking
         #endregion
 
 
-#region for coutner party
+        #region for coutner party
         public string CounterPartyId { get; set; }
         public string CounterPartyName { get; set; }
         #endregion
@@ -61,7 +55,6 @@ namespace RetailCore_Securities_Management.Domain.Entities.Booking
         public decimal RedemptionAmount { get; set; }
         public decimal Mtm_Adjustment_Amount { get; set; }
 
-
         public decimal? DiscountRate { get; set; }
         public decimal? DiscountValue { get; set; }
 
@@ -69,14 +62,15 @@ namespace RetailCore_Securities_Management.Domain.Entities.Booking
 
     public enum BookingType
     {
-        CouterParty=0,
-        Customer =1
+        CouterParty = 0,
+        Customer = 1
     }
 
     public enum BookingTransactionType
     {
-        Buy=0,
-        Sell=1,
+        Buy = 0,
+        Sell = 1,
+        Pledge = 3
     }
 
     public enum RedemptionApprovalStatus

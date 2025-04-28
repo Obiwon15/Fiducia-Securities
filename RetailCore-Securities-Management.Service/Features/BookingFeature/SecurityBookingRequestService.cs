@@ -28,7 +28,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
         private readonly IGenericRepository<CouponSchedule> _securityCouponDates;
         private readonly IGenericRepository<CustomerSecurityBooking> _customerBooking;
         private readonly IDiscountCalculatorService _discountCalc;
-   
+
 
 
         public SecurityBookingRequestService(IGenericRepository<SecurityBooking> securityBookingRepository, IGenericRepository<SecurityBookingRequest> securityBookingRequestRepository, ISecurityActivityLogService activitylogService, IGenericRepository<Product> repoProduct, IAccountEntry accountingEntry, IBondCalculationService calculator, IGenericRepository<SecurityTransaction> repoTransaction, IGenericRepository<SubAccount> repoSubAccount, IGenericRepository<CouponSchedule> securityCouponDates, IGenericRepository<CustomerSecurityBooking> customerBooking, IDiscountCalculatorService discountCalc)
@@ -85,8 +85,15 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
             switch (record.RequestType)
             {
                 case RequestType.Create:
-                    await ApproveCreation(record, user, token);
+
+                    if(record.BookingTransactionType== BookingTransactionType.Pledge)
+                        await ApprovePledgeCreation(record, user,token);
+                    else
+                         await ApproveCreation(record, user, token);
+
                     break;
+
+
                 case RequestType.Modify:
                     await ApproveModification(record, user);
                     break;
@@ -223,7 +230,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                 MaturityDate = product.MaturityDate,
 
             }).Data;
-             
+
 
             model.AccruedInterest = calc.AccruedInterest;
             model.DirtyPrice = calc.DirtyPrice;
@@ -304,11 +311,11 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                     securityBooking.Position -= model.FaceValue.Value;
                     securityBooking.Consideration -= model.Consideration.Value;
                 }
-               // securityBooking.Discount_Premium = calc.DiscountPremiumAmount;
+                // securityBooking.Discount_Premium = calc.DiscountPremiumAmount;
                 securityBooking.Price = model.Price.Value;
                 securityBooking.DirtyPrice = model.DirtyPrice.Value;
                 securityBooking.AccruedInterest = model.AccruedInterest.Value;
-             //   st.Discount_Premium = calc.DiscountPremiumAmount;
+                //   st.Discount_Premium = calc.DiscountPremiumAmount;
                 await _securityBookingRepository.AddAsync(securityBooking);
                 request.SecurityBookingId = securityBooking.Id;
             }
@@ -400,9 +407,9 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                                 case Portfolio_Type_Category.FVOCI:
                                     await _accountingEntry.Fvoci_AdditionalPurchase_TB(securityBooking.Id, request.Id, user, st, token);
                                     break;
-                                //case Portfolio_Type_Category.Amortized_Cost:
-                                //    await _accountingEntry.Amortised_Buy(securityBooking.Id, request.Id, user, st, token);
-                                //    break;
+                                    //case Portfolio_Type_Category.Amortized_Cost:
+                                    //    await _accountingEntry.Amortised_Buy(securityBooking.Id, request.Id, user, st, token);
+                                    //    break;
 
                             }
                         }
@@ -1009,5 +1016,69 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
 
 
         }
+
+
+
+        private async Task ApprovePledgeCreation(SecurityBookingRequest request, AppUser user, string token)
+        {
+            var options = new JsonSerializerOptions { PropertyNamingPolicy = JsonNamingPolicy.CamelCase };
+            var model = JsonSerializer.Deserialize<NewBookingModel>(request.MetaInfo, options);
+
+            if (model.ProductId is null)
+                throw new ValidationException("No product selected");
+
+
+            PledgeInstrument pledgeinstrumentbooking = new();
+            //  pledgeinstrumentbooking.ProductType = model.ProductType ?? ProductType.InterestBearing;
+            pledgeinstrumentbooking.ProductId = model.ProductId ?? Guid.Empty;
+            pledgeinstrumentbooking.BookingType = model.BookingType ?? BookingType.CouterParty;
+            pledgeinstrumentbooking.Portfolio_Type_Category = model.Portfolio_Type_Category ?? Portfolio_Type_Category.FVPL;
+            pledgeinstrumentbooking.Portfolio_Type_Sub_Category = model.Portfolio_Type_Sub_Category ?? Portfolio_Sub.Sub1;
+
+            pledgeinstrumentbooking.FaceValue = model.FaceValue.Value;
+
+            pledgeinstrumentbooking.Narration = model.Narration;
+
+            pledgeinstrumentbooking.CustomerPortfolioId = model.CustomerPortfolioId;
+            pledgeinstrumentbooking.SubAccountId = model.SubAccountId;
+            pledgeinstrumentbooking.CounterPartyId = model.CounterPartyId;
+            pledgeinstrumentbooking.CounterPartyName = model.CounterPartyName;
+            // pledgeinstrumentbooking.MapToBooking(model);
+
+            var product = await _repoProduct.GetByIdAsync(pledgeinstrumentbooking.ProductId);
+            if (product is null)
+                throw new ValidationException("Product selected for this pledge not found");
+
+    
+
+            pledgeinstrumentbooking.SecurityCode = product.SecurityCode;
+            pledgeinstrumentbooking.SecurityName = product.SecurityName;
+           
+
+            var description = "";
+
+
+            var existingSecurity = await _securityBookingRepository.GetBy(c => c.SecurityCode == product.SecurityCode);
+            if (existingSecurity is null)
+                throw new ValidationException(description = $"Pledge creation failed, security not found");
+
+            description = $"Norminate pledge of {pledgeinstrumentbooking.BookingType.ToString()} by {user.FullName}";
+            pledgeinstrumentbooking.Created_By = request.Created_By;
+            pledgeinstrumentbooking.Created_By_Id = request.Created_By_Id;
+            pledgeinstrumentbooking.Created_By_Branch = request.Created_By_Branch;
+            pledgeinstrumentbooking.Created_By_BranchName = request.Created_By_BranchName;
+            pledgeinstrumentbooking.RequestId = request.Id;
+            pledgeinstrumentbooking.ApprovedOn = DateTime.UtcNow;
+            pledgeinstrumentbooking.Approved_By = user.FullName;
+            pledgeinstrumentbooking.Approved_By_Id = user.UserId;
+            pledgeinstrumentbooking.Approved_By_Branch_Id = user.BranchCode;
+
+
+
+
+
+
+        }
+
     }
 }

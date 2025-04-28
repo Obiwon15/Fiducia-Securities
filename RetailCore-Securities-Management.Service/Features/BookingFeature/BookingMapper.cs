@@ -66,6 +66,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
             {
                 BookingTransactionType.Buy => "Purchase",
                 BookingTransactionType.Sell => "Sales",
+                BookingTransactionType.Pledge => "Nominate Pledge",
                 _ => "Creation"
             };
         }
