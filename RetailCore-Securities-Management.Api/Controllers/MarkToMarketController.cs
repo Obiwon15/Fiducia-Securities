@@ -40,5 +40,19 @@ namespace RetailCore_Securities_Management.Api.Controllers
             var result = await _markToMarketService.SimulateMtmSecurities(model);
             return Ok(result);
         }
+
+        [HttpPost("get-all")]
+        public async Task<IActionResult> GetAll([FromBody] MarkToMarketFilter filter)
+        {
+            var result = await _markToMarketService.GetMtmSecurities(filter);
+            return Ok(result);
+        }
+
+        //[HttpPost("get-securiy-bookings")]
+        //public async Task<IActionResult> GetSecurityBookings([FromBody] MarkToMarketFilter filter)
+        //{
+        //    var result = await _markToMarketService.get(filter);
+        //    return Ok(result);
+        //}
     }
 }

@@ -17,7 +17,7 @@ namespace RetailCore_Securities_Management.Domain.Entities.MarkToMarket
         #endregion
 
         #region Non Interest Bearing Instruments
-        public DateOnly? ClosingDate { get; set; }
+        public decimal? ClosingRate { get; set; }
         public decimal? PreviousYield { get; set; }
         public decimal? NewYield { get; set; }
         public decimal? PreviousRate { get; set; }

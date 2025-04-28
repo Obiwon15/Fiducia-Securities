@@ -1497,8 +1497,8 @@ namespace RetailCore_Securities_Management.Infrastructure.Migrations
                     b.Property<string>("Approved_By_Id")
                         .HasColumnType("text");
 
-                    b.Property<DateOnly?>("ClosingDate")
-                        .HasColumnType("date");
+                    b.Property<decimal?>("ClosingRate")
+                        .HasColumnType("numeric");
 
                     b.Property<DateTime>("Created_At")
                         .HasColumnType("timestamp with time zone");
