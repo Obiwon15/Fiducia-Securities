@@ -18,6 +18,7 @@ namespace RetailCore_Securities_Management.Domain.Entities.Booking
         public Guid? SecurityBookingId  { get; set; }
 
         public BookingTransactionType BookingTransactionType { get; set; }
+        public string JournalPostingReference { get; set; }
 
 
     }

@@ -1,4 +1,5 @@
 ﻿using RetailCore_Securities_Management.Domain.Common;
+using RetailCore_Securities_Management.Domain.Entities;
 using RetailCore_Securities_Management.Domain.Entities.Booking;
 using RetailCore_Securities_Management.Domain.Models;
 using RetailCore_Securities_Management.Service.Exceptions;
@@ -14,6 +15,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature.Model
    public class NewBookingModel:IValidatableObject
     {
         public Guid? ProductId { get; set; }
+        public ProductType? ProductType { get; set; }
         public BookingTransactionType BookingTransactionType { get; set; }
         public BookingType? BookingType { get; set; }
         public Portfolio_Type_Category? Portfolio_Type_Category { get; set; }
@@ -51,6 +53,9 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature.Model
         public DateOnly? LastCouponDate { get; set; }
         public DateOnly? NextCouponDate { get; set; }
 
+        public decimal? DiscountRate { get; set; }
+        public decimal? DiscountValue { get; set; }
+
         public bool IsDraft { get; set; }
         public Guid? RequestId { get; set; }
 
@@ -76,25 +81,48 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature.Model
                     }                    
                 }
 
-                if (TradeDate is null)
+                if (BookingTransactionType== BookingTransactionType.Buy || BookingTransactionType== BookingTransactionType.Sell)
                 {
-                    result.Add(new ValidationResult("Trade Date is required", new[] { nameof(TradeDate) }));
+                    if (TradeDate is null)
+                    {
+                        result.Add(new ValidationResult("Trade Date is required", new[] { nameof(TradeDate) }));
+                    }
+
+                    if (ValueDate is null)
+                    {
+                        result.Add(new ValidationResult("Value Date is required", new[] { nameof(ValueDate) }));
+                    }
+
+                    if (FaceValue is null)
+                    {
+                        result.Add(new ValidationResult("Face Value is required", new[] { nameof(FaceValue) }));
+                    }
+
+                    if (Consideration is null)
+                    {
+                        result.Add(new ValidationResult("Consideration is required", new[] { nameof(Consideration) }));
+                    }
+
+                    if (ProductType is null)
+                    {
+                        result.Add(new ValidationResult("Product Type is required", new[] { nameof(ProductType) }));
+                    }
                 }
 
-                if (ValueDate is null)
+                if (BookingTransactionType == BookingTransactionType.Pledge)
                 {
-                    result.Add(new ValidationResult("Value Date is required", new[] { nameof(ValueDate) }));
+                   if(string.IsNullOrEmpty(Narration))
+                    {
+                        result.Add(new ValidationResult("Narration is required", new[] { nameof(Narration) }));
+                    }
+
+                    if (FaceValue is null)
+                    {
+                        result.Add(new ValidationResult("Face Value is required", new[] { nameof(FaceValue) }));
+                    }
                 }
 
-                if(FaceValue is null)
-                {
-                    result.Add(new ValidationResult("Face Value is required", new[] { nameof(FaceValue) }));
-                }
 
-                if (Consideration is null)
-                {
-                    result.Add(new ValidationResult("Consideration is required", new[] { nameof(Consideration) }));
-                }
             }
 
             if (result.Any())

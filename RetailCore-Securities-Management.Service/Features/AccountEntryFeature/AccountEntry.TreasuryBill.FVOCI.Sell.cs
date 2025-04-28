@@ -25,7 +25,7 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
                 FaceValue = - (bookingInfo.FaceValue),
                 ValueDate = bookingInfo.ValueDate,
                 MaturityDate = productInfo.MaturityDate,
-                DiscountRate = bookingInfo.DiscountRate,
+                DiscountRate = bookingInfo.DiscountRate.Value,
                 Basis = productInfo.CountBasis,
                 PrevMtmAmount = bookingInfo.Mtm_Adjustment_Amount,
             }).Data;
@@ -35,7 +35,7 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
             JournalPostModel journal = new()
             {
                 currencyCode = accountingInfo.product.Currency,
-                reconciliationRemarks = $"Long sale for ${bookingInfo.SecurityName}",
+                reconciliationRemarks = $"Long sale for ${bookingInfo.SecurityName} {bookingInfo.Portfolio_Type_Sub_Category.ToString()}",
                 transactionSubSource = TransactionSubSource.SALEOFSECURITIES,
             };
 
@@ -43,14 +43,14 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
             {
                 debitAccountNumber = glMapping.CBN_NostroAccount,
                 debitAmount = AsPositive(calc.TotalConsideration),
-                debitNarration = $"Consideration, Sale of {bookingInfo.SecurityName}"
+                debitNarration = $"Consideration, Sale of {bookingInfo.SecurityName} {bookingInfo.Portfolio_Type_Sub_Category.ToString()}"
             });
 
             journal.AddDebitEntry(new()
             {
                 debitAccountNumber = glMapping.Discount_PremiumAccount,
                 debitAmount = AsPositive(calc.DiscountPremium_LongSale),
-                debitNarration = $"discount/premium Sale of {bookingInfo.SecurityName}"
+                debitNarration = $"discount/premium Sale of {bookingInfo.SecurityName} {bookingInfo.Portfolio_Type_Sub_Category.ToString()}"
             });
 
 
@@ -58,21 +58,21 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
             {
                 creditAccountNumber = glMapping.Mtm_Adjustment_Account,
                 creditAmount = AsPositive(calc.MtmAdjtAmt_LongSale),
-                creditNarration = $"MTM  {bookingInfo.SecurityName}"
+                creditNarration = $"MTM  {bookingInfo.SecurityName} {bookingInfo.Portfolio_Type_Sub_Category.ToString()}"
             });
 
             journal.AddDebitEntry(new()
             {
                 debitAccountNumber = glMapping.ReserveAccount,
                 debitAmount = AsPositive(calc.MtmAdjtAmt_LongSale),
-                debitNarration = $"Reserve -Sale of {bookingInfo.SecurityName}"
+                debitNarration = $"Reserve -Sale of {bookingInfo.SecurityName} {bookingInfo.Portfolio_Type_Sub_Category.ToString()}"
             });
 
             journal.AddCreditEntry(new()
             {
                 creditAccountNumber = glMapping.TbillsHFTAlc,
                 creditAmount = AsPositive(transaction.FaceValue),
-                creditNarration = $"Face value of {bookingInfo.SecurityName}"
+                creditNarration = $"Face value of {bookingInfo.SecurityName} {bookingInfo.Portfolio_Type_Sub_Category.ToString()}"
             });
 
             var total = transaction.Consideration + calc.DiscountPremium_LongSale + -(transaction.FaceValue);
@@ -87,7 +87,7 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
                 {
                     debitAccountNumber = glMapping.PorLAccount,
                     debitAmount = AsPositive(total),
-                    debitNarration = $"P or Loss of {bookingInfo.SecurityName}"
+                    debitNarration = $"P or Loss of {bookingInfo.SecurityName} {bookingInfo.Portfolio_Type_Sub_Category.ToString()} "
                 });
             }
             else
@@ -96,7 +96,7 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
                 {
                     creditAccountNumber = glMapping.PorLAccount,
                     creditAmount = AsPositive(total),
-                    creditNarration = $"P or Loss of {bookingInfo.SecurityName}"
+                    creditNarration = $"P or Loss of {bookingInfo.SecurityName} {bookingInfo.Portfolio_Type_Sub_Category.ToString()}"
                 });
             }
             journal.ValidateJournal(user);
@@ -117,14 +117,14 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
                 FaceValue = - (bookingInfo.FaceValue),
                 ValueDate = bookingInfo.ValueDate,
                 MaturityDate = productInfo.MaturityDate,
-                DiscountRate = bookingInfo.DiscountRate,
+                DiscountRate = bookingInfo.DiscountRate.Value,
                 Basis = productInfo.CountBasis,
             }).Data;
 
             JournalPostModel journal = new()
             {
                 currencyCode = accountingInfo.product.Currency,
-                reconciliationRemarks = $"Short sale for security {bookingInfo.SecurityCode}",
+                reconciliationRemarks = $"Short sale for security {bookingInfo.SecurityCode} {bookingInfo.Portfolio_Type_Sub_Category.ToString()}",
                 transactionSubSource = TransactionSubSource.SALEOFSECURITIES,
             };
 
@@ -133,14 +133,14 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
             {
                 debitAccountNumber = glMapping.CBN_NostroAccount,
                 debitAmount = AsPositive(calc.TotalConsideration),
-                debitNarration = $"Consideration, Sale of {bookingInfo.SecurityName}"
+                debitNarration = $"Consideration, Sale of {bookingInfo.SecurityName} {bookingInfo.Portfolio_Type_Sub_Category.ToString()}"
             });
 
             journal.AddDebitEntry(new()
             {
                 debitAccountNumber = glMapping.Discount_PremiumAccount,
                 debitAmount = AsPositive(calc.DiscountPremium_ShortSale),
-                debitNarration = $"Premium/Discount Sale of {bookingInfo.SecurityName}",
+                debitNarration = $"Premium/Discount Sale of {bookingInfo.SecurityName} {bookingInfo.Portfolio_Type_Sub_Category.ToString()}",
 
             });
 
@@ -148,7 +148,7 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
             {
                 creditAccountNumber = glMapping.TbillsHFTAlc,
                 creditAmount = AsPositive(transaction.FaceValue),
-                creditNarration = $"Facevalue, Sale of {bookingInfo.SecurityName}"
+                creditNarration = $"Facevalue, Sale of {bookingInfo.SecurityName} {bookingInfo.Portfolio_Type_Sub_Category.ToString()}"
             });
 
             journal.ValidateJournal(user);
@@ -171,7 +171,7 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
                 FaceValue = - (bookingInfo.FaceValue),
                 ValueDate = bookingInfo.ValueDate,
                 MaturityDate = productInfo.MaturityDate,
-                DiscountRate = bookingInfo.DiscountRate,
+                DiscountRate = bookingInfo.DiscountRate.Value,
                 Basis = productInfo.CountBasis,
                 DiscountPremiumPrev = bookingInfo.Discount_Premium,
             }).Data;
@@ -179,7 +179,7 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
             JournalPostModel journal = new()
             {
                 currencyCode = accountingInfo.product.Currency,
-                reconciliationRemarks = $"Short sale for security {bookingInfo.SecurityCode}",
+                reconciliationRemarks = $"Short sale for security {bookingInfo.SecurityCode} {bookingInfo.Portfolio_Type_Sub_Category.ToString()}",
                 transactionSubSource = TransactionSubSource.SALEOFSECURITIES,
             };
 
@@ -187,14 +187,14 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
             {
                 debitAccountNumber = glMapping.CBN_NostroAccount,
                 debitAmount = AsPositive(calc.TotalConsideration),
-                debitNarration = $"Consideration, Sale of {bookingInfo.SecurityName}"
+                debitNarration = $"Consideration, Sale of {bookingInfo.SecurityName} {bookingInfo.Portfolio_Type_Sub_Category.ToString()}"
             });
 
             journal.AddDebitEntry(new()
             {
                 debitAccountNumber = glMapping.Discount_PremiumAccount,
                 debitAmount = AsPositive(calc.DiscountPremium_OverSell),
-                debitNarration = $"Premium/Discount Sale of {bookingInfo.SecurityName}",
+                debitNarration = $"Premium/Discount Sale of {bookingInfo.SecurityName} {bookingInfo.Portfolio_Type_Sub_Category.ToString()}",
 
             });
 
@@ -202,14 +202,14 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
             {
                 debitAccountNumber = glMapping.Mtm_Adjustment_Account,
                 debitAmount = - (bookingInfo.Mtm_Adjustment_Amount),
-                debitNarration = $"MTM adjustment, Sale of {bookingInfo.SecurityName}"
+                debitNarration = $"MTM adjustment, Sale of {bookingInfo.SecurityName} {bookingInfo.Portfolio_Type_Sub_Category.ToString()}"
             });
 
             journal.AddCreditEntry(new()
             {
                 creditAccountNumber = glMapping.ReserveAccount,
                 creditAmount = AsPositive(bookingInfo.Mtm_Adjustment_Amount),
-                creditNarration = $"Reserve Sale of {bookingInfo.SecurityName}",
+                creditNarration = $"Reserve Sale of {bookingInfo.SecurityName} {bookingInfo.Portfolio_Type_Sub_Category.ToString()}",
 
             });
 
@@ -217,7 +217,7 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
             {
                 creditAccountNumber = glMapping.TbillsHFTAlc,
                 creditAmount = AsPositive(transaction.FaceValue),
-                creditNarration = $"AFS Bond, Sale of {bookingInfo.SecurityName}"
+                creditNarration = $"AFS Bond, Sale of {bookingInfo.SecurityName} {bookingInfo.Portfolio_Type_Sub_Category.ToString()}"
             });
 
             var total = calc.TotalConsideration + calc.DiscountPremium_OverSell + (-transaction.FaceValue);
@@ -227,7 +227,7 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
                 {
                     debitAccountNumber = glMapping.PorLAccount,
                     debitAmount = AsPositive(total),
-                    debitNarration = $"Sale of {bookingInfo.SecurityName}"
+                    debitNarration = $"Sale of {bookingInfo.SecurityName} {bookingInfo.Portfolio_Type_Sub_Category.ToString()}"
                 });
             }
             else
@@ -236,7 +236,7 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
                 {
                     creditAccountNumber = glMapping.PorLAccount,
                     creditAmount = AsPositive(total),
-                    creditNarration = $"Sale of {bookingInfo.SecurityName}"
+                    creditNarration = $"Sale of {bookingInfo.SecurityName} {bookingInfo.Portfolio_Type_Sub_Category.ToString()}"
                 });
 
             }
