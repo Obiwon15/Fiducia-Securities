@@ -27,7 +27,7 @@ namespace RetailCore_Securities_Management.Service.Features.MarkToMarketFeature
             booking.RevaluationDate = model.RevaluationDate;
             booking.PreviousPrice = realBooking.Price;
             booking.NewPrice = model.NewPrice;
-            booking.ClosingDate = model.ClosingDate;
+            booking.ClosingRate = model.ClosingRate;
             booking.PreviousYield = realBooking.Yield;
             booking.NewYield = model.NewYield;
             booking.NewRate = model.NewRate;

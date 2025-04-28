@@ -14,5 +14,6 @@ namespace RetailCore_Securities_Management.Service.Features.MarkToMarketFeature
         Task<AppResponse<Guid>> UpdatePriceMTM(MarkToMarketSecuritiesModel model, AppUser user);
         Task<AppResponse<List<MarkToMarketInstrument>>> SimulateMtmSecurities(List<MarkToMarketModel> model);
         Task<AppResponse<bool>> ApproveRequest(Guid requestId, AppUser user);
+        Task<PagedResponse<IReadOnlyList<MarkToMarketInstrument>>> GetMtmSecurities(MarkToMarketFilter filter);
     }
 }

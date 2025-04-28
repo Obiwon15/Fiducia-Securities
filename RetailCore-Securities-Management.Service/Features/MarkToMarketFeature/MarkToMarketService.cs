@@ -21,6 +21,7 @@ using Securities.Functions.Features.Discounts;
 using Securities.Functions.Features.Bonds;
 using RetailCore_Securities_Management.Service.Features.ProductFeature.Models;
 using RetailCore_Securities_Management.Service.Features.ProductFeature;
+using RetailCore_Securities_Management.Service.Util;
 
 namespace RetailCore_Securities_Management.Service.Features.MarkToMarketFeature
 {
@@ -70,7 +71,7 @@ namespace RetailCore_Securities_Management.Service.Features.MarkToMarketFeature
                     RevaluationDate = item.RevaluationDate,
                     PreviousPrice = bookingRecord.Price,
                     NewPrice = item.NewPrice,
-                    ClosingDate = item.ClosingDate,
+                    ClosingRate = item.ClosingRate,
                     PreviousYield = bookingRecord.Yield,
                     NewYield = item.NewYield,
                     PreviousRate = bookingRecord.DiscountRate,
@@ -149,7 +150,7 @@ namespace RetailCore_Securities_Management.Service.Features.MarkToMarketFeature
                 product.RevaluationDate = item.RevaluationDate;
                 product.PreviousPrice = bookingRecord.Price;
                 product.NewPrice = item.NewPrice;
-                product.ClosingDate = item.ClosingDate;
+                product.ClosingRate = item.ClosingRate;
                 product.PreviousYield = bookingRecord.Yield;
                 product.NewYield = item.NewYield;
                 product.PreviousRate = bookingRecord.DiscountRate;
@@ -172,11 +173,6 @@ namespace RetailCore_Securities_Management.Service.Features.MarkToMarketFeature
             //await _activitylogService.AddLog(new() { Description = description, MtmInstrumentId = product.Id, ProductRequestId = request.Id });
 
         }
-
-        //public async Task<AppResponse<SecurityBooking>> GetSecurities(ProductType productType)
-        //{
-
-        //}
 
         private async Task<(bool status, string message, MarkToMarketRequest data)> SaveDraftRequest(Guid? mtmInstrumentId, MarkToMarketSecuritiesModel model, RequestType requestType, string actiontype, AppUser user)
         {
@@ -244,6 +240,29 @@ namespace RetailCore_Securities_Management.Service.Features.MarkToMarketFeature
             }
 
             return (true, "Request saved", request);
+        }
+
+        public async Task<PagedResponse<IReadOnlyList<MarkToMarketInstrument>>> GetMtmSecurities(MarkToMarketFilter filter)
+        {
+            var records = await _repo.GetAllQueryable(null, null, null);
+            records = records.OrderByDescending(c => c.Updated_At).AsQueryable();
+
+            if (!string.IsNullOrEmpty(filter.Search))
+            {
+                records = records.Where(c => c.InstrumentName.ToLower().Contains(filter.Search.ToLower()));
+            }
+
+            if (filter.Start_Date is not null)
+                records = records.Where(c => c.Updated_At >= filter.Start_Date.Value.StartofDay());
+
+            if (filter.End_Date is not null)
+                records = records.Where(c => c.Updated_At <= filter.End_Date.Value.EndofDay());
+
+            var count = records.Count();
+
+            var pagedResult = records.Paginate(filter.Page, filter.Page_Size);
+
+            return new PagedResponse<IReadOnlyList<MarkToMarketInstrument>>("Success", pagedResult.ToList(), count, filter.Page, filter.Page_Size);
         }
     }
 }

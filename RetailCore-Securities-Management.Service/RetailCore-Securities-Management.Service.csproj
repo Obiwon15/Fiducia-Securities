@@ -23,8 +23,4 @@
     <ProjectReference Include="..\Securities.Functions\Securities.Functions.csproj" />
   </ItemGroup>
 
-  <ItemGroup>
-    <Folder Include="Features\MarkToMarketFeature\Model\" />
-  </ItemGroup>
-
 </Project>
