@@ -71,7 +71,7 @@ namespace RetailCore_Securities_Management.Service.Features.MarkToMarketFeature
                     RevaluationDate = item.RevaluationDate,
                     PreviousPrice = bookingRecord.Price,
                     NewPrice = item.NewPrice,
-                    ClosingRate = item.ClosingRate,
+                    ClosingRate = bookingRecord.DiscountRate,
                     PreviousYield = bookingRecord.Yield,
                     NewYield = item.NewYield,
                     PreviousRate = bookingRecord.DiscountRate,
@@ -150,7 +150,7 @@ namespace RetailCore_Securities_Management.Service.Features.MarkToMarketFeature
                 product.RevaluationDate = item.RevaluationDate;
                 product.PreviousPrice = bookingRecord.Price;
                 product.NewPrice = item.NewPrice;
-                product.ClosingRate = item.ClosingRate;
+                product.ClosingRate = bookingRecord.DiscountRate;
                 product.PreviousYield = bookingRecord.Yield;
                 product.NewYield = item.NewYield;
                 product.PreviousRate = bookingRecord.DiscountRate;
