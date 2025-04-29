@@ -53,7 +53,8 @@ namespace RetailCore_Securities_Management.Service.Features.MarkToMarketFeature
             request.Request = actiontype;
             request.Department = user.Department;
             request.InstrumentsCount = model.markToMarketModel.Count();
-            //request.MtmInstrumentId = 
+            request.Comment = model.Comment;
+            request.ProductType = model.ProductType;
         }
 
         public static void RequestApprovalMapping(AppUser user, MarkToMarketRequest request)

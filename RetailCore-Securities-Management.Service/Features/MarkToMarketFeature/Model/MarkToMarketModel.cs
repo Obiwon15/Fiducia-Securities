@@ -30,6 +30,7 @@ namespace RetailCore_Securities_Management.Service.Features.MarkToMarketFeature.
         public Guid? MarkToMarketRequestId { get; set; }
         public ProductType ProductType { get; set; }
         public bool IsDraft { get; set; }
+        public string Comment { get; set; }
         public List<MarkToMarketModel> markToMarketModel { get; set; }
     }
 }
