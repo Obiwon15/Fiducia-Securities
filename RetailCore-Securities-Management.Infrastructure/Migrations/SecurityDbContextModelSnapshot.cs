@@ -86,7 +86,7 @@ namespace RetailCore_Securities_Management.Infrastructure.Migrations
 
                     b.HasIndex("SecurityBookingId");
 
-                    b.ToTable("CouponSchedules", (string)null);
+                    b.ToTable("CouponSchedules");
                 });
 
             modelBuilder.Entity("RetailCore_Securities_Management.Domain.Entities.Booking.CustomerCouponRequest", b =>
@@ -166,7 +166,7 @@ namespace RetailCore_Securities_Management.Infrastructure.Migrations
 
                     b.HasKey("Id");
 
-                    b.ToTable("CustomerCouponRequests", (string)null);
+                    b.ToTable("CustomerCouponRequests");
                 });
 
             modelBuilder.Entity("RetailCore_Securities_Management.Domain.Entities.Booking.CustomerMaturityRequest", b =>
@@ -243,7 +243,7 @@ namespace RetailCore_Securities_Management.Infrastructure.Migrations
 
                     b.HasKey("Id");
 
-                    b.ToTable("CustomerMaturityRequests", (string)null);
+                    b.ToTable("CustomerMaturityRequests");
                 });
 
             modelBuilder.Entity("RetailCore_Securities_Management.Domain.Entities.Booking.CustomerSecurityBooking", b =>
@@ -312,7 +312,7 @@ namespace RetailCore_Securities_Management.Infrastructure.Migrations
 
                     b.HasIndex("SecurityBookingId");
 
-                    b.ToTable("CustomerSecurityBookings", (string)null);
+                    b.ToTable("CustomerSecurityBookings");
                 });
 
             modelBuilder.Entity("RetailCore_Securities_Management.Domain.Entities.Booking.PledgeInstrument", b =>
@@ -410,7 +410,7 @@ namespace RetailCore_Securities_Management.Infrastructure.Migrations
 
                     b.HasKey("Id");
 
-                    b.ToTable("PledgeInstruments", (string)null);
+                    b.ToTable("PledgeInstruments");
                 });
 
             modelBuilder.Entity("RetailCore_Securities_Management.Domain.Entities.Booking.SecurityBooking", b =>
@@ -577,7 +577,11 @@ namespace RetailCore_Securities_Management.Infrastructure.Migrations
 
                     b.HasKey("Id");
 
-                    b.ToTable("SecurityBookings", (string)null);
+                    b.HasIndex("SecurityCode");
+
+                    b.HasIndex("SecurityName");
+
+                    b.ToTable("SecurityBookings");
                 });
 
             modelBuilder.Entity("RetailCore_Securities_Management.Domain.Entities.Booking.SecurityBookingRequest", b =>
@@ -672,7 +676,9 @@ namespace RetailCore_Securities_Management.Infrastructure.Migrations
 
                     b.HasKey("Id");
 
-                    b.ToTable("SecurityBookingRequests", (string)null);
+                    b.HasIndex("Request");
+
+                    b.ToTable("SecurityBookingRequests");
                 });
 
             modelBuilder.Entity("RetailCore_Securities_Management.Domain.Entities.Booking.SecurityTransaction", b =>
@@ -803,7 +809,7 @@ namespace RetailCore_Securities_Management.Infrastructure.Migrations
 
                     b.HasKey("Id");
 
-                    b.ToTable("SecurityTransactions", (string)null);
+                    b.ToTable("SecurityTransactions");
                 });
 
             modelBuilder.Entity("RetailCore_Securities_Management.Domain.Entities.CorporateAction.CorporateCoupon", b =>
@@ -882,7 +888,7 @@ namespace RetailCore_Securities_Management.Infrastructure.Migrations
 
                     b.HasIndex("SecurityBookingId");
 
-                    b.ToTable("CorporateCoupons", (string)null);
+                    b.ToTable("CorporateCoupons");
                 });
 
             modelBuilder.Entity("RetailCore_Securities_Management.Domain.Entities.CorporateAction.CustomerCoupon", b =>
@@ -961,7 +967,7 @@ namespace RetailCore_Securities_Management.Infrastructure.Migrations
 
                     b.HasIndex("SecurityBookingId");
 
-                    b.ToTable("CustomerCoupons", (string)null);
+                    b.ToTable("CustomerCoupons");
                 });
 
             modelBuilder.Entity("RetailCore_Securities_Management.Domain.Entities.CustomerPortfolio", b =>
@@ -1083,7 +1089,7 @@ namespace RetailCore_Securities_Management.Infrastructure.Migrations
 
                     b.HasKey("Id");
 
-                    b.ToTable("CustomerPortfolios", (string)null);
+                    b.ToTable("CustomerPortfolios");
                 });
 
             modelBuilder.Entity("RetailCore_Securities_Management.Domain.Entities.CustomerPortfolioRequest", b =>
@@ -1187,7 +1193,7 @@ namespace RetailCore_Securities_Management.Infrastructure.Migrations
 
                     b.HasKey("Id");
 
-                    b.ToTable("CustomerPortfolioRequests", (string)null);
+                    b.ToTable("CustomerPortfolioRequests");
                 });
 
             modelBuilder.Entity("RetailCore_Securities_Management.Domain.Entities.GLMapping.PortfolioActivitylog", b =>
@@ -1256,7 +1262,7 @@ namespace RetailCore_Securities_Management.Infrastructure.Migrations
 
                     b.HasIndex("PortfolioCategoryRequestId");
 
-                    b.ToTable("PortfolioCategoryActivityLogs", (string)null);
+                    b.ToTable("PortfolioCategoryActivityLogs");
                 });
 
             modelBuilder.Entity("RetailCore_Securities_Management.Domain.Entities.GLMapping.PortfolioCategory", b =>
@@ -1381,7 +1387,7 @@ namespace RetailCore_Securities_Management.Infrastructure.Migrations
 
                     b.HasKey("Id");
 
-                    b.ToTable("PortfolioCategories", (string)null);
+                    b.ToTable("PortfolioCategories");
                 });
 
             modelBuilder.Entity("RetailCore_Securities_Management.Domain.Entities.GLMapping.PortfolioCategoryRequest", b =>
@@ -1473,7 +1479,7 @@ namespace RetailCore_Securities_Management.Infrastructure.Migrations
 
                     b.HasKey("Id");
 
-                    b.ToTable("PortfolioCategoryRequests", (string)null);
+                    b.ToTable("PortfolioCategoryRequests");
                 });
 
             modelBuilder.Entity("RetailCore_Securities_Management.Domain.Entities.MarkToMarket.MarkToMarketInstrument", b =>
@@ -1568,7 +1574,7 @@ namespace RetailCore_Securities_Management.Infrastructure.Migrations
 
                     b.HasKey("Id");
 
-                    b.ToTable("MarkToMarketInstruments", (string)null);
+                    b.ToTable("MarkToMarketInstruments");
                 });
 
             modelBuilder.Entity("RetailCore_Securities_Management.Domain.Entities.MarkToMarket.MarkToMarketRequest", b =>
@@ -1663,7 +1669,7 @@ namespace RetailCore_Securities_Management.Infrastructure.Migrations
 
                     b.HasKey("Id");
 
-                    b.ToTable("MarkToMarketRequests", (string)null);
+                    b.ToTable("MarkToMarketRequests");
                 });
 
             modelBuilder.Entity("RetailCore_Securities_Management.Domain.Entities.Product", b =>
@@ -1791,7 +1797,11 @@ namespace RetailCore_Securities_Management.Infrastructure.Migrations
 
                     b.HasKey("Id");
 
-                    b.ToTable("Products", (string)null);
+                    b.HasIndex("SecurityCode");
+
+                    b.HasIndex("SecurityName");
+
+                    b.ToTable("Products");
                 });
 
             modelBuilder.Entity("RetailCore_Securities_Management.Domain.Entities.ProductActivityLog", b =>
@@ -1860,7 +1870,7 @@ namespace RetailCore_Securities_Management.Infrastructure.Migrations
 
                     b.HasIndex("ProductRequestId");
 
-                    b.ToTable("ProductActivityLogs", (string)null);
+                    b.ToTable("ProductActivityLogs");
                 });
 
             modelBuilder.Entity("RetailCore_Securities_Management.Domain.Entities.ProductRequest", b =>
@@ -1952,7 +1962,7 @@ namespace RetailCore_Securities_Management.Infrastructure.Migrations
 
                     b.HasKey("Id");
 
-                    b.ToTable("ProductRequests", (string)null);
+                    b.ToTable("ProductRequests");
                 });
 
             modelBuilder.Entity("RetailCore_Securities_Management.Domain.Entities.SecurityActivityLog", b =>
@@ -2017,7 +2027,7 @@ namespace RetailCore_Securities_Management.Infrastructure.Migrations
 
                     b.HasKey("Id");
 
-                    b.ToTable("SecurityBookingActivityLogs", (string)null);
+                    b.ToTable("SecurityBookingActivityLogs");
                 });
 
             modelBuilder.Entity("RetailCore_Securities_Management.Domain.Entities.SubAccount", b =>
@@ -2091,7 +2101,7 @@ namespace RetailCore_Securities_Management.Infrastructure.Migrations
 
                     b.HasKey("Id");
 
-                    b.ToTable("SubAccounts", (string)null);
+                    b.ToTable("SubAccounts");
                 });
 
             modelBuilder.Entity("RetailCore_Securities_Management.Domain.Entities.SubAccountRequest", b =>
@@ -2195,7 +2205,7 @@ namespace RetailCore_Securities_Management.Infrastructure.Migrations
 
                     b.HasKey("Id");
 
-                    b.ToTable("SubAccountRequests", (string)null);
+                    b.ToTable("SubAccountRequests");
                 });
 
             modelBuilder.Entity("RetailCore_Securities_Management.Domain.Entities.Booking.CouponSchedule", b =>
