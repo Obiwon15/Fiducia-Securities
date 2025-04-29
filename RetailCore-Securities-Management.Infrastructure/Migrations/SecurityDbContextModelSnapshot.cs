@@ -577,6 +577,14 @@ namespace RetailCore_Securities_Management.Infrastructure.Migrations
 
                     b.HasKey("Id");
 
+                    b.HasIndex("Created_At");
+
+                    b.HasIndex("Created_By");
+
+                    b.HasIndex("SecurityCode");
+
+                    b.HasIndex("SecurityName");
+
                     b.ToTable("SecurityBookings");
                 });
 
@@ -671,6 +679,12 @@ namespace RetailCore_Securities_Management.Infrastructure.Migrations
                         .HasColumnType("timestamp with time zone");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("Created_At");
+
+                    b.HasIndex("Created_By");
+
+                    b.HasIndex("Request");
 
                     b.ToTable("SecurityBookingRequests");
                 });
@@ -1082,6 +1096,8 @@ namespace RetailCore_Securities_Management.Infrastructure.Migrations
                         .HasColumnType("timestamp with time zone");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("AccountName");
 
                     b.ToTable("CustomerPortfolios");
                 });
@@ -1790,6 +1806,12 @@ namespace RetailCore_Securities_Management.Infrastructure.Migrations
                         .HasColumnType("numeric");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("Created_At");
+
+                    b.HasIndex("SecurityCode");
+
+                    b.HasIndex("SecurityName");
 
                     b.ToTable("Products");
                 });

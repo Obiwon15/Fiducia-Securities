@@ -1,4 +1,5 @@
-﻿using RetailCore_Securities_Management.Domain.Common;
+﻿using Microsoft.AspNetCore.Http;
+using RetailCore_Securities_Management.Domain.Common;
 using RetailCore_Securities_Management.Domain.Entities;
 using RetailCore_Securities_Management.Domain.Entities.Booking;
 using RetailCore_Securities_Management.Domain.Models;
@@ -109,6 +110,32 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature.Model
                     }
                 }
 
+
+                if (BookingType == Domain.Entities.Booking.BookingType.Customer)
+                {
+                    if (CustomerPortfolioId is null)
+                        result.Add(new ValidationResult("Customer PortfolioId is requred for customer booking", new[] { nameof(CustomerPortfolioId) }));
+
+
+                    if (SubAccountId is null)
+                        result.Add(new ValidationResult("Sub account is required for customer booking", new[] { nameof(SubAccountId) }));
+                }
+
+                if (BookingType == Domain.Entities.Booking.BookingType.CouterParty)
+                {
+                    if (string.IsNullOrEmpty(CounterPartyId))
+                        result.Add(new ValidationResult("Counter partyId is required", new[] { nameof(CounterPartyId) }));
+
+                    if (Portfolio_Type_Category is null)
+                        result.Add(new ValidationResult("Portfolio Type Category is required", new[] { nameof(Portfolio_Type_Category) }));
+
+                    if (Portfolio_Type_Sub_Category is null)
+                        result.Add(new ValidationResult("Portfolio sub category is required", new[] { nameof(Portfolio_Type_Sub_Category) }));
+
+
+                }
+
+
                 if (BookingTransactionType == BookingTransactionType.Pledge)
                 {
                    if(string.IsNullOrEmpty(Narration))
@@ -120,6 +147,8 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature.Model
                     {
                         result.Add(new ValidationResult("Face Value is required", new[] { nameof(FaceValue) }));
                     }
+
+                   
                 }
 
 
