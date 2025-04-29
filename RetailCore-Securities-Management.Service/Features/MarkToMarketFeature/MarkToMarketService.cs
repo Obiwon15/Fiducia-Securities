@@ -163,15 +163,25 @@ namespace RetailCore_Securities_Management.Service.Features.MarkToMarketFeature
                 product.MarkToMarketRequestId = request.Id;
 
                 await _repo.AddAsync(product);
+
+                if (product.ProductType == ProductType.InterestBearing)
+                {
+                    bookingRecord.Price = product.NewPrice.Value;
+                    bookingRecord.ValueDate = product.RevaluationDate;
+                    //bookingRecord.Consideration = BondsCalculator.MtmAdjtAmtLongBuy(newConsideration, bookingRecord.Consideration);
+                }
+                else
+                {
+                    bookingRecord.DiscountRate = item.NewRate;
+                    bookingRecord.Yield = item.NewYield.Value;
+                    bookingRecord.ValueDate = product.RevaluationDate;
+                }
+                bookingRecord.Updated_At = DateTime.UtcNow;
             }
 
-            //request.MtmInstrumentId = product.Id;
             request.RequestStatus = RequestStatus.Approved;
 
             await _repoRequest.UpdateAsync(request);
-
-            //await _activitylogService.AddLog(new() { Description = description, MtmInstrumentId = product.Id, ProductRequestId = request.Id });
-
         }
 
         private async Task<(bool status, string message, MarkToMarketRequest data)> SaveDraftRequest(Guid? mtmInstrumentId, MarkToMarketSecuritiesModel model, RequestType requestType, string actiontype, AppUser user)

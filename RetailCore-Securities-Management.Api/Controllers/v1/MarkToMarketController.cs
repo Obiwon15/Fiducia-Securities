@@ -46,7 +46,7 @@ namespace RetailCore_Securities_Management.Api.Controllers
             return Ok(result);
         }
 
-        [HttpPost("get-all")]
+        [HttpPost("")]
         public async Task<IActionResult> GetAll([FromBody] MarkToMarketFilter filter)
         {
             var result = await _markToMarketService.GetMtmSecurities(filter);
