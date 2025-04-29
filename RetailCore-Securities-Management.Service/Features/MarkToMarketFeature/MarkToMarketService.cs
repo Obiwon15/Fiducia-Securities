@@ -297,5 +297,11 @@ namespace RetailCore_Securities_Management.Service.Features.MarkToMarketFeature
 
             return new PagedResponse<IReadOnlyList<MarkToMarketRequest>>("Success", pagedResult.ToList(), count, filter.Page, filter.Page_Size);
         }
+
+        public async Task<AppResponse<MarkToMarketRequest>> GetMtmRequest(Guid requestId)
+        {
+            var record = await _repoRequest.GetByIdAsync(requestId);
+            return new AppResponse<MarkToMarketRequest>(record, $"Booking {record.RequestType.ToString()} approved", null);
+        }
     }
 }

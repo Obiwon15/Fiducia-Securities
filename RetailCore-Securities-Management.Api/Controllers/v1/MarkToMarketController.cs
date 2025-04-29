@@ -60,6 +60,13 @@ namespace RetailCore_Securities_Management.Api.Controllers
             return Ok(result);
         }
 
+        [HttpGet("get-request")]
+        public async Task<IActionResult> GetRequest(Guid requestId)
+        {
+            var result = await _markToMarketService.GetMtmRequest(requestId);
+            return Ok(result);
+        }
+
         [HttpPost("bulk-import")]
         public async Task<IActionResult> CreateUpload(IFormFile file)
         {
