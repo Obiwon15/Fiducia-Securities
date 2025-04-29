@@ -14,7 +14,7 @@ namespace RetailCore_Securities_Management.Service.Features.MarkToMarketFeature.
         public string InstrumentName { get; set; }
 
         [Column("RevaluationDate")]
-        public DateOnly? RevaluationDate { get; set; }
+        public DateOnly RevaluationDate { get; set; }
 
         #region Interest Bearing Instruments
 

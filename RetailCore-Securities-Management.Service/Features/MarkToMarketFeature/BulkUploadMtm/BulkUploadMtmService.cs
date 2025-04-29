@@ -88,7 +88,7 @@ namespace RetailCore_Securities_Management.Service.Features.MarkToMarketFeature.
                 var mtmRecord = new MarkToMarketModel
                 {
                     InstrumentName = item.InstrumentName,
-                    RevaluationDate = item.RevaluationDate.Value,
+                    RevaluationDate = item.RevaluationDate,
                     NewPrice = item.NewPrice,
                     NewRate = item.NewRate,
                     NewYield = item.NewYield,
