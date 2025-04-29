@@ -577,6 +577,10 @@ namespace RetailCore_Securities_Management.Infrastructure.Migrations
 
                     b.HasKey("Id");
 
+                    b.HasIndex("Created_At");
+
+                    b.HasIndex("Created_By");
+
                     b.HasIndex("SecurityCode");
 
                     b.HasIndex("SecurityName");
@@ -675,6 +679,10 @@ namespace RetailCore_Securities_Management.Infrastructure.Migrations
                         .HasColumnType("timestamp with time zone");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("Created_At");
+
+                    b.HasIndex("Created_By");
 
                     b.HasIndex("Request");
 
@@ -1088,6 +1096,8 @@ namespace RetailCore_Securities_Management.Infrastructure.Migrations
                         .HasColumnType("timestamp with time zone");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("AccountName");
 
                     b.ToTable("CustomerPortfolios");
                 });
@@ -1796,6 +1806,8 @@ namespace RetailCore_Securities_Management.Infrastructure.Migrations
                         .HasColumnType("numeric");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("Created_At");
 
                     b.HasIndex("SecurityCode");
 

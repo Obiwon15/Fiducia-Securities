@@ -1,4 +1,5 @@
 using Excel.FinancialFunctions;
+using Microsoft.AspNetCore.Mvc;
 using RetailCore_Securities_Management.Domain.Common;
 using RetailCore_Securities_Management.Domain.Entities;
 using RetailCore_Securities_Management.Domain.Entities.Booking;
@@ -331,6 +332,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
 
 
             request.RequestStatus = RequestStatus.Approved;
+            await SetJournalReference(request, securityBooking, product, st);
 
             switch (model.BookingTransactionType)
             {
@@ -655,6 +657,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
 
             request.RequestStatus = RequestStatus.Approved;
 
+            await SetJournalReference(request, securityBooking, product, st);
             switch (model.BookingTransactionType)
             {
                 case BookingTransactionType.Buy:
@@ -866,6 +869,14 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
 
             await _activitylogService.AddLog(new() { Description = description, SecurityBookingId = securityBooking.Id, SecurityBookingRequestId = request.Id });
             return description;
+        }
+
+        private async Task SetJournalReference(SecurityBookingRequest request, SecurityBooking securityBooking, Product product, SecurityTransaction st)
+        {
+            var transactionCount = await _repoTransaction.Count(c => c.Deleted == false);
+
+            var journalTransactionCode = GenerateJournalPostId(securityBooking, st, product, transactionCount);
+            request.JournalPostingReference = journalTransactionCode;
         }
 
         private async Task ApproveModification(SecurityBookingRequest request, AppUser user)
@@ -1091,5 +1102,90 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
 
         }
 
+        private string GenerateJournalPostId(SecurityBooking booking, SecurityTransaction transaction, Product product,int count)
+        {
+            var transactiontypeCode = GetTransactType(transaction.BookingTransactionType);
+            var bearingtypeCode = GenerateBearingTypeCode(product.ProductType);
+            var instrumentCode = InstrumentCode(product.InterestBearingInstrumentType.ToString());
+            var counterparyCode = FirstLetters(booking.CounterPartyName);
+            var dateCode = $"{DateTime.Now.Day.ToString("D2")}{DateTime.Now.Month.ToString("D2")}{DateTime.Now.Day.ToString("D2")}";
+
+            var postingref = $"{product.InterestBearingInstrumentType?.ToString()}-{transactiontypeCode}-{bearingtypeCode}-{instrumentCode}-{counterparyCode}-{dateCode}-{count.ToString("D5")}";
+
+            return postingref;
+        }
+
+        private static string GetTransactType(BookingTransactionType transactionType)
+        {
+            var typecode = "";
+            switch (transactionType)
+            {
+                case BookingTransactionType.Buy:
+                    typecode = "B";
+                    break;
+                case BookingTransactionType.Sell:
+                    typecode = "S";
+                    break;
+                case BookingTransactionType.Pledge:
+                    typecode = "P";
+                    break;
+                default:
+                    break;
+            }
+
+            return typecode;
+        }
+
+        private static string GenerateBearingTypeCode(ProductType bearingType)
+        {
+            var code = "";
+            switch (bearingType)
+            {
+                case ProductType.InterestBearing:
+                    code = "IB";
+                    break;
+                case ProductType.NonInterestBearing:
+                    code = "DI";
+                    break;
+            }
+            return code;
+
+        }
+
+        static  string InstrumentCode(string instrument)
+        {
+            if (string.IsNullOrWhiteSpace(instrument))
+                return string.Empty;
+
+            string[] words = instrument.Split(new[] { ' ' }, StringSplitOptions.RemoveEmptyEntries);
+
+            if (words.Length == 0)
+                return string.Empty;
+
+            string result = words[0]; 
+
+            for (int i = 1; i < words.Length; i++)
+            {
+                result += words[i][0]; 
+            }
+
+            return result;
+        }
+
+        static string FirstLetters(string phrase)
+        {
+            if (string.IsNullOrWhiteSpace(phrase))
+                return string.Empty;
+
+            string[] words = phrase.Split(new[] { ' ' }, StringSplitOptions.RemoveEmptyEntries);
+            string initials = "";
+
+            foreach (string word in words)
+            {
+                initials += word[0];
+            }
+
+            return initials.ToUpper(); // Optional: ensure the result is in uppercase
+        }
     }
 }
