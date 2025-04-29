@@ -53,12 +53,12 @@ namespace RetailCore_Securities_Management.Api.Controllers
             return Ok(result);
         }
 
-        //[HttpPost("get-securiy-bookings")]
-        //public async Task<IActionResult> GetSecurityBookings([FromBody] MarkToMarketFilter filter)
-        //{
-        //    var result = await _markToMarketService.get(filter);
-        //    return Ok(result);
-        //}
+        [HttpPost("requests")]
+        public async Task<IActionResult> GetAllRequests([FromBody] MarkToMarketFilter filter)
+        {
+            var result = await _markToMarketService.GetMtmRequests(filter);
+            return Ok(result);
+        }
 
         [HttpPost("bulk-import")]
         public async Task<IActionResult> CreateUpload(IFormFile file)

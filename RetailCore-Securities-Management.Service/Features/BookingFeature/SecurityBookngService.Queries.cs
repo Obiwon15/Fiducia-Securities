@@ -46,6 +46,9 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
             if (filter.End_Date is not null)
                 records = records.Where(c => c.Updated_At <= filter.End_Date.Value.EndofDay());
 
+            if (filter.ProductType is not null)
+                records = records.Where(c => c.ProductType == filter.ProductType.Value);
+
             var count = records.Count();
 
             var pagedResult = records.Paginate(filter.Page, filter.Page_Size);

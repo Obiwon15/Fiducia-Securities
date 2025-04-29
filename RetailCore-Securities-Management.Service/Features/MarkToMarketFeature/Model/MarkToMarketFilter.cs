@@ -10,7 +10,7 @@ namespace RetailCore_Securities_Management.Service.Features.MarkToMarketFeature.
 {
     public class MarkToMarketFilter : BaseFilter
     {
-        public ProductType productType { get; set; }
+        public ProductType ProductType { get; set; }
         public DateTime? Start_Date { get; set; }
         public DateTime? End_Date { get; set; }
     }

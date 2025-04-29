@@ -254,7 +254,7 @@ namespace RetailCore_Securities_Management.Service.Features.MarkToMarketFeature
 
         public async Task<PagedResponse<IReadOnlyList<MarkToMarketInstrument>>> GetMtmSecurities(MarkToMarketFilter filter)
         {
-            var records = await _repo.GetAllQueryable(null, null, null);
+            var records = await _repo.GetAllQueryable(x => x.ProductType == filter.ProductType, null, null);
             records = records.OrderByDescending(c => c.Updated_At).AsQueryable();
 
             if (!string.IsNullOrEmpty(filter.Search))
@@ -273,6 +273,29 @@ namespace RetailCore_Securities_Management.Service.Features.MarkToMarketFeature
             var pagedResult = records.Paginate(filter.Page, filter.Page_Size);
 
             return new PagedResponse<IReadOnlyList<MarkToMarketInstrument>>("Success", pagedResult.ToList(), count, filter.Page, filter.Page_Size);
+        }
+
+        public async Task<PagedResponse<IReadOnlyList<MarkToMarketRequest>>> GetMtmRequests(MarkToMarketFilter filter)
+        {
+            var records = await _repoRequest.GetAllQueryable(x => x.ProductType == filter.ProductType, null, null);
+            records = records.OrderByDescending(c => c.Updated_At).AsQueryable();
+
+            //if (!string.IsNullOrEmpty(filter.Search))
+            //{
+            //    records = records.Where(c => c..ToLower().Contains(filter.Search.ToLower()));
+            //}
+
+            if (filter.Start_Date is not null)
+                records = records.Where(c => c.Updated_At >= filter.Start_Date.Value.StartofDay());
+
+            if (filter.End_Date is not null)
+                records = records.Where(c => c.Updated_At <= filter.End_Date.Value.EndofDay());
+
+            var count = records.Count();
+
+            var pagedResult = records.Paginate(filter.Page, filter.Page_Size);
+
+            return new PagedResponse<IReadOnlyList<MarkToMarketRequest>>("Success", pagedResult.ToList(), count, filter.Page, filter.Page_Size);
         }
     }
 }
