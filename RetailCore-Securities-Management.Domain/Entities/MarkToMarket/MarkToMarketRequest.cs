@@ -22,6 +22,7 @@ namespace RetailCore_Securities_Management.Domain.Entities.MarkToMarket
         public string Reason { get; set; }
         public Guid RequestId { get; set; }
         public int InstrumentsCount { get; set; }
-        //public Guid? MtmInstrumentId { get; set; }
+        public string Comment { get; set; }
+        public ProductType ProductType { get; set; }
     }
 }
