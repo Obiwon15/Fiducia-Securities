@@ -30,7 +30,12 @@ namespace RetailCore_Securities_Management.Service.Features.JournalPostingFeatur
         public string ApprovedByBranchCode { get; set; }
         public string InitiatedDate { get; set; } = DateTime.Now.AddHours(1).ToString("yyyy'-'MM'-'dd'T'HH':'mm':'ss'.'fff'Z'");
 
-        
+        //public JournalPostModel(string requestId)
+        //{
+        //        if(!string.IsNullOrEmpty(requestId))
+        //        requestId = requestId.Trim();
+        //}
+
     }
 
 

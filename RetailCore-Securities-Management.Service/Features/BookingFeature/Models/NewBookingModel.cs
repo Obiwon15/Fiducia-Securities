@@ -125,13 +125,15 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature.Model
                 {
                     if (string.IsNullOrEmpty(CounterPartyId))
                         result.Add(new ValidationResult("Counter partyId is required", new[] { nameof(CounterPartyId) }));
+
+                    if (Portfolio_Type_Category is null)
+                        result.Add(new ValidationResult("Portfolio Type Category is required", new[] { nameof(Portfolio_Type_Category) }));
+
+                    if (Portfolio_Type_Sub_Category is null)
+                        result.Add(new ValidationResult("Portfolio sub category is required", new[] { nameof(Portfolio_Type_Sub_Category) }));
+
+
                 }
-
-                if (Portfolio_Type_Category is null)
-                    result.Add(new ValidationResult("Portfolio Type Category is required", new[] { nameof(Portfolio_Type_Category) }));
-
-                if (Portfolio_Type_Sub_Category is null)
-                    result.Add(new ValidationResult("Portfolio sub category is required", new[] { nameof(Portfolio_Type_Sub_Category) }));
 
 
                 if (BookingTransactionType == BookingTransactionType.Pledge)
