@@ -172,7 +172,7 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
                 Basis = productInfo.CountBasis,
                 DiscountPremiumPrev = bookingInfo.Discount_Premium,
             }).Data;
-
+            
             var clac2 = _calculator.AllBondCalc(new()
             {
                 CleanPrice = price,
