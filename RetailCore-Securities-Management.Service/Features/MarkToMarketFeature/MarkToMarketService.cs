@@ -254,6 +254,14 @@ namespace RetailCore_Securities_Management.Service.Features.MarkToMarketFeature
             var options = new JsonSerializerOptions { PropertyNamingPolicy = JsonNamingPolicy.CamelCase };
             MarkToMarketRequest request = await GetOrCreateBookingRequest(model);
 
+            foreach (var item in model.markToMarketModel)
+            {
+                var booking = (await _repoBooking.GetAllQueryable(x => x.SecurityName == item.InstrumentName)).FirstOrDefault();
+
+                item.PrevPrice = booking.Price;
+                item.PrevYield = booking.Yield;
+                item.ClosingRate = booking.DiscountRate;
+            }
 
             MarkToMarketMapper.RequestMapping(model, requestType, actiontype, user, options, request);
             request.RequestStatus = RequestStatus.InReview;
