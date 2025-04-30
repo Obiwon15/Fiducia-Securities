@@ -22,6 +22,7 @@ using Securities.Functions.Features.Bonds;
 using RetailCore_Securities_Management.Service.Features.ProductFeature.Models;
 using RetailCore_Securities_Management.Service.Features.ProductFeature;
 using RetailCore_Securities_Management.Service.Util;
+using RetailCore_Securities_Management.Service.Features.BondCalculationFeature;
 
 namespace RetailCore_Securities_Management.Service.Features.MarkToMarketFeature
 {
@@ -32,14 +33,19 @@ namespace RetailCore_Securities_Management.Service.Features.MarkToMarketFeature
         private readonly IGenericRepository<MarkToMarketRequest> _repoRequest;
         private readonly IGenericRepository<Product> _repoProduct;
         private readonly ISecurityActivityLogService _activitylogService;
+        private readonly IBondCalculationService _calculator;
+        private readonly IDiscountCalculatorService _discountCalc;
         public MarkToMarketService(IGenericRepository<SecurityBooking> repoBooking, IGenericRepository<MarkToMarketInstrument> repo, IGenericRepository<MarkToMarketRequest> repoRequest,
-            IGenericRepository<Product> repoProduct, ISecurityActivityLogService activitylogService)
+            IGenericRepository<Product> repoProduct, ISecurityActivityLogService activitylogService,
+            IBondCalculationService calculator, IDiscountCalculatorService discountCalc)
         {
             _repoBooking = repoBooking;
             _repo = repo;
             _repoRequest = repoRequest;
             _repoProduct = repoProduct;
             _activitylogService = activitylogService;
+            _calculator = calculator;
+            _discountCalc = discountCalc;
         }
 
         public async Task<AppResponse<Guid>> UpdatePriceMTM(MarkToMarketSecuritiesModel model, AppUser user)
@@ -166,15 +172,43 @@ namespace RetailCore_Securities_Management.Service.Features.MarkToMarketFeature
 
                 if (product.ProductType == ProductType.InterestBearing)
                 {
+                    var calc = _calculator.AllBondCalc(new()
+                    {
+                        CleanPrice = product.NewPrice,
+                        FaceValue = bookingRecord.Position,
+                        CouponRate = productRepo.CouponRate,
+                        Interval = productRepo.CouponFrequency,
+                        ValueDate = product.RevaluationDate,
+                        MaturityDate = productRepo.MaturityDate,
+
+                    }).Data;
+
                     bookingRecord.Price = product.NewPrice.Value;
                     bookingRecord.ValueDate = product.RevaluationDate;
-                    //bookingRecord.Consideration = BondsCalculator.MtmAdjtAmtLongBuy(newConsideration, bookingRecord.Consideration);
+                    bookingRecord.AccruedInterest = calc.AccruedInterest;
+                    bookingRecord.DirtyPrice = calc.DirtyPrice;
+                    bookingRecord.Yield = calc.YieldRate;
+                    bookingRecord.Consideration = calc.BondConsideration;
                 }
                 else
                 {
+                    var calc = _discountCalc.AllTreasuryBillCalculation(new()
+                    {
+                        FaceValue = bookingRecord.Position,
+                        DiscountInstrumentType = DiscountInstrubmentType.NIGPN,
+                        Basis = productRepo.CountBasis,
+                        DiscountRate = product.NewRate.Value,
+                        ValueDate = product.RevaluationDate,
+                        MaturityDate = productRepo.MaturityDate,
+
+                    }).Data;
+
                     bookingRecord.DiscountRate = item.NewRate;
                     bookingRecord.Yield = item.NewYield.Value;
                     bookingRecord.ValueDate = product.RevaluationDate;
+                    bookingRecord.AccruedInterest = calc.AccruedInterest;
+                    bookingRecord.DirtyPrice = calc.DirtyPrice;
+                    bookingRecord.Consideration = calc.TotalConsideration;
                 }
                 bookingRecord.Updated_At = DateTime.UtcNow;
             }
@@ -189,7 +223,6 @@ namespace RetailCore_Securities_Management.Service.Features.MarkToMarketFeature
             var options = new JsonSerializerOptions { PropertyNamingPolicy = JsonNamingPolicy.CamelCase };
 
             MarkToMarketRequest request = await GetOrCreateBookingRequest(model);
-            //request.MtmInstrumentId = mtmInstrumentId;
             MarkToMarketMapper.RequestMapping(model, requestType, actiontype, user, options, request);
 
             if (model.MarkToMarketRequestId is null)
