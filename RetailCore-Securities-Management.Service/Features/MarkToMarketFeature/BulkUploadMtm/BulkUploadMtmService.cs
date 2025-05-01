@@ -73,7 +73,7 @@ namespace RetailCore_Securities_Management.Service.Features.MarkToMarketFeature.
                 }
             }
 
-            var checkBookingExist = await _repoBooking.GetAllQueryable(x => x.SecurityName == item.InstrumentName);
+            var checkBookingExist = (await _repoBooking.GetAllQueryable(x => x.SecurityName == item.InstrumentName)).FirstOrDefault();
             if (checkBookingExist is null)
             {
                 response.Errors.Add($"Instrument name {response.InstrumentName} does not exist in bookings");
