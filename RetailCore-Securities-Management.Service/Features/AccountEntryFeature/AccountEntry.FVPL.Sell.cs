@@ -36,6 +36,7 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
                 currencyCode = accountingInfo.product.Currency,
                 reconciliationRemarks = $"Long sale for ${bookingInfo.SecurityName} {bookingInfo.Portfolio_Type_Category.ToString()}",
                 transactionSubSource = TransactionSubSource.SALEOFSECURITIES,
+                requestId = transaction.JournalPostingReference
             };
             
             journal.AddDebitEntry(new()

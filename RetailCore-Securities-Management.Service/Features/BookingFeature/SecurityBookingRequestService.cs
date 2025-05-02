@@ -332,7 +332,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
 
 
             request.RequestStatus = RequestStatus.Approved;
-            await SetJournalReference(request, securityBooking, product, st);
+           SetJournalReference(request, securityBooking, product, st);
 
             switch (model.BookingTransactionType)
             {
@@ -877,6 +877,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
 
             var journalTransactionCode = GenerateJournalPostId(securityBooking, st, product, transactionCount);
             request.JournalPostingReference = journalTransactionCode;
+            st.JournalPostingReference = journalTransactionCode;
         }
 
         private async Task ApproveModification(SecurityBookingRequest request, AppUser user)

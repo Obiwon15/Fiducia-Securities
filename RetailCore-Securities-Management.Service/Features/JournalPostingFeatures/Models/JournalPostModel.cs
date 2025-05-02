@@ -22,8 +22,6 @@ namespace RetailCore_Securities_Management.Service.Features.JournalPostingFeatur
         public string thirdPartySource { get; set; } = "Internal posting";
         public List<Creditentry> creditEntries { get; set; } = new();
         public List<Debitentry> debitEntries { get; set; } = new();
-
-
         public string InitiatedBy { get; set; }
         public string InitiatedByBranchCode { get; set; }
         public string PostedByBranchCode { get; set; }
@@ -32,7 +30,7 @@ namespace RetailCore_Securities_Management.Service.Features.JournalPostingFeatur
 
         //public JournalPostModel(string requestId)
         //{
-        //        if(!string.IsNullOrEmpty(requestId))
+        //    if (!string.IsNullOrEmpty(requestId))
         //        requestId = requestId.Trim();
         //}
 
