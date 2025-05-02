@@ -22,6 +22,8 @@ using Securities.Functions.Features.Bonds;
 using RetailCore_Securities_Management.Service.Features.ProductFeature.Models;
 using RetailCore_Securities_Management.Service.Features.ProductFeature;
 using RetailCore_Securities_Management.Service.Util;
+using RetailCore_Securities_Management.Service.Features.BondCalculationFeature;
+using RetailCore_Securities_Management.Service.Features.ProductRequestFeature.Models;
 
 namespace RetailCore_Securities_Management.Service.Features.MarkToMarketFeature
 {
@@ -32,14 +34,19 @@ namespace RetailCore_Securities_Management.Service.Features.MarkToMarketFeature
         private readonly IGenericRepository<MarkToMarketRequest> _repoRequest;
         private readonly IGenericRepository<Product> _repoProduct;
         private readonly ISecurityActivityLogService _activitylogService;
+        private readonly IBondCalculationService _calculator;
+        private readonly IDiscountCalculatorService _discountCalc;
         public MarkToMarketService(IGenericRepository<SecurityBooking> repoBooking, IGenericRepository<MarkToMarketInstrument> repo, IGenericRepository<MarkToMarketRequest> repoRequest,
-            IGenericRepository<Product> repoProduct, ISecurityActivityLogService activitylogService)
+            IGenericRepository<Product> repoProduct, ISecurityActivityLogService activitylogService,
+            IBondCalculationService calculator, IDiscountCalculatorService discountCalc)
         {
             _repoBooking = repoBooking;
             _repo = repo;
             _repoRequest = repoRequest;
             _repoProduct = repoProduct;
             _activitylogService = activitylogService;
+            _calculator = calculator;
+            _discountCalc = discountCalc;
         }
 
         public async Task<AppResponse<Guid>> UpdatePriceMTM(MarkToMarketSecuritiesModel model, AppUser user)
@@ -71,7 +78,7 @@ namespace RetailCore_Securities_Management.Service.Features.MarkToMarketFeature
                     RevaluationDate = item.RevaluationDate,
                     PreviousPrice = bookingRecord.Price,
                     NewPrice = item.NewPrice,
-                    ClosingRate = item.ClosingRate,
+                    ClosingRate = bookingRecord.DiscountRate,
                     PreviousYield = bookingRecord.Yield,
                     NewYield = item.NewYield,
                     PreviousRate = bookingRecord.DiscountRate,
@@ -120,6 +127,53 @@ namespace RetailCore_Securities_Management.Service.Features.MarkToMarketFeature
             return new AppResponse<bool>(true, $"Booking {record.RequestType.ToString()} approved", null);
         }
 
+        public async Task<AppResponse<bool>> RejectRequest(Guid requestId, AppUser user, RejectRequestModel model)
+        {
+            var rejectrecord = await _repoRequest.GetByIdAsync(requestId);
+
+            if (rejectrecord is null)
+                throw new ValidationException("Request not found");
+
+            if (rejectrecord.RequestStatus == RequestStatus.Draft)
+                throw new ValidationException("You cannot approve a request in draft");
+
+            if (rejectrecord.RequestStatus == RequestStatus.Approved || rejectrecord.RequestStatus == RequestStatus.InIssue)
+                throw new ValidationException($"This request has already been {Approvemsg(rejectrecord.RequestStatus)}");
+
+            var oldRejectRecord = rejectrecord;
+
+            var rejectmsg = "";
+            var routemsg = "";
+
+            rejectrecord.RecentlyUpdatedMeta = model.RecentlyUpdatedMeta;
+            rejectrecord.RecentlyUpdated = true;
+            rejectrecord.RequestStatus = RequestStatus.InIssue;
+            rejectrecord.Approved_By_Id = user.UserId;
+            rejectrecord.Approved_By = user.FullName;
+            rejectrecord.Approved_By_Branch_Id = user.Branch;
+            rejectrecord.LastComment = "";
+            rejectrecord.Updated_At = DateTime.UtcNow;
+            rejectrecord.Reason = model.Reason;
+
+            if (model?.RouteTo?.UserId != null)
+            {
+                rejectrecord.InitiatorId = model.RouteTo.UserId.Value;
+                rejectrecord.InitiatorName = model.RouteTo.FullName ?? "";
+                rejectrecord.Updated_At = DateTime.UtcNow;
+                routemsg = $"and routed to {model.RouteTo.FullName}";
+            }
+
+            if (rejectrecord.RequestType == RequestType.Create)
+                rejectmsg = $"Security booking creation rejected by {user.FullName} {routemsg}";
+
+            if (rejectrecord.RequestType == RequestType.Modify)
+                rejectmsg = $"Security booking modification rejected by {user.FullName} {routemsg}";
+
+            rejectrecord.LastComment = rejectmsg;
+            await _repoRequest.UpdateAsync(rejectrecord);
+            return new AppResponse<bool>(true, $"Security booking {rejectrecord.RequestType.ToString()} rejected", null);
+        }
+
         private async Task ApproveMTMCreation(MarkToMarketRequest request, AppUser user)
         {
             var options = new JsonSerializerOptions { PropertyNamingPolicy = JsonNamingPolicy.CamelCase };
@@ -150,7 +204,7 @@ namespace RetailCore_Securities_Management.Service.Features.MarkToMarketFeature
                 product.RevaluationDate = item.RevaluationDate;
                 product.PreviousPrice = bookingRecord.Price;
                 product.NewPrice = item.NewPrice;
-                product.ClosingRate = item.ClosingRate;
+                product.ClosingRate = bookingRecord.DiscountRate;
                 product.PreviousYield = bookingRecord.Yield;
                 product.NewYield = item.NewYield;
                 product.PreviousRate = bookingRecord.DiscountRate;
@@ -163,15 +217,53 @@ namespace RetailCore_Securities_Management.Service.Features.MarkToMarketFeature
                 product.MarkToMarketRequestId = request.Id;
 
                 await _repo.AddAsync(product);
+
+                if (product.ProductType == ProductType.InterestBearing)
+                {
+                    var calc = _calculator.AllBondCalc(new()
+                    {
+                        CleanPrice = product.NewPrice,
+                        FaceValue = bookingRecord.Position,
+                        CouponRate = productRepo.CouponRate,
+                        Interval = productRepo.CouponFrequency,
+                        ValueDate = product.RevaluationDate,
+                        MaturityDate = productRepo.MaturityDate,
+
+                    }).Data;
+
+                    bookingRecord.Price = product.NewPrice.Value;
+                    bookingRecord.ValueDate = product.RevaluationDate;
+                    bookingRecord.AccruedInterest = calc.AccruedInterest;
+                    bookingRecord.DirtyPrice = calc.DirtyPrice;
+                    bookingRecord.Yield = calc.YieldRate;
+                    bookingRecord.Consideration = calc.BondConsideration;
+                }
+                else
+                {
+                    var calc = _discountCalc.AllTreasuryBillCalculation(new()
+                    {
+                        FaceValue = bookingRecord.Position,
+                        DiscountInstrumentType = DiscountInstrubmentType.NIGPN,
+                        Basis = productRepo.CountBasis,
+                        DiscountRate = product.NewRate.Value,
+                        ValueDate = product.RevaluationDate,
+                        MaturityDate = productRepo.MaturityDate,
+
+                    }).Data;
+
+                    bookingRecord.DiscountRate = item.NewRate;
+                    bookingRecord.Yield = item.NewYield.Value;
+                    bookingRecord.ValueDate = product.RevaluationDate;
+                    bookingRecord.AccruedInterest = calc.AccruedInterest;
+                    bookingRecord.DirtyPrice = calc.DirtyPrice;
+                    bookingRecord.Consideration = calc.TotalConsideration;
+                }
+                bookingRecord.Updated_At = DateTime.UtcNow;
             }
 
-            //request.MtmInstrumentId = product.Id;
             request.RequestStatus = RequestStatus.Approved;
 
             await _repoRequest.UpdateAsync(request);
-
-            //await _activitylogService.AddLog(new() { Description = description, MtmInstrumentId = product.Id, ProductRequestId = request.Id });
-
         }
 
         private async Task<(bool status, string message, MarkToMarketRequest data)> SaveDraftRequest(Guid? mtmInstrumentId, MarkToMarketSecuritiesModel model, RequestType requestType, string actiontype, AppUser user)
@@ -179,7 +271,6 @@ namespace RetailCore_Securities_Management.Service.Features.MarkToMarketFeature
             var options = new JsonSerializerOptions { PropertyNamingPolicy = JsonNamingPolicy.CamelCase };
 
             MarkToMarketRequest request = await GetOrCreateBookingRequest(model);
-            //request.MtmInstrumentId = mtmInstrumentId;
             MarkToMarketMapper.RequestMapping(model, requestType, actiontype, user, options, request);
 
             if (model.MarkToMarketRequestId is null)
@@ -211,6 +302,14 @@ namespace RetailCore_Securities_Management.Service.Features.MarkToMarketFeature
             var options = new JsonSerializerOptions { PropertyNamingPolicy = JsonNamingPolicy.CamelCase };
             MarkToMarketRequest request = await GetOrCreateBookingRequest(model);
 
+            foreach (var item in model.markToMarketModel)
+            {
+                var booking = (await _repoBooking.GetAllQueryable(x => x.SecurityName == item.InstrumentName)).FirstOrDefault();
+
+                item.PrevPrice = booking.Price;
+                item.PrevYield = booking.Yield;
+                item.ClosingRate = booking.DiscountRate;
+            }
 
             MarkToMarketMapper.RequestMapping(model, requestType, actiontype, user, options, request);
             request.RequestStatus = RequestStatus.InReview;
@@ -244,7 +343,7 @@ namespace RetailCore_Securities_Management.Service.Features.MarkToMarketFeature
 
         public async Task<PagedResponse<IReadOnlyList<MarkToMarketInstrument>>> GetMtmSecurities(MarkToMarketFilter filter)
         {
-            var records = await _repo.GetAllQueryable(null, null, null);
+            var records = await _repo.GetAllQueryable(x => x.ProductType == filter.ProductType, null, null);
             records = records.OrderByDescending(c => c.Updated_At).AsQueryable();
 
             if (!string.IsNullOrEmpty(filter.Search))
@@ -263,6 +362,45 @@ namespace RetailCore_Securities_Management.Service.Features.MarkToMarketFeature
             var pagedResult = records.Paginate(filter.Page, filter.Page_Size);
 
             return new PagedResponse<IReadOnlyList<MarkToMarketInstrument>>("Success", pagedResult.ToList(), count, filter.Page, filter.Page_Size);
+        }
+
+        public async Task<PagedResponse<IReadOnlyList<MarkToMarketRequest>>> GetMtmRequests(MarkToMarketFilter filter)
+        {
+            var records = await _repoRequest.GetAllQueryable(x => x.ProductType == filter.ProductType, null, null);
+            records = records.OrderByDescending(c => c.Updated_At).AsQueryable();
+
+            //if (!string.IsNullOrEmpty(filter.Search))
+            //{
+            //    records = records.Where(c => c..ToLower().Contains(filter.Search.ToLower()));
+            //}
+
+            if (filter.Start_Date is not null)
+                records = records.Where(c => c.Updated_At >= filter.Start_Date.Value.StartofDay());
+
+            if (filter.End_Date is not null)
+                records = records.Where(c => c.Updated_At <= filter.End_Date.Value.EndofDay());
+
+            var count = records.Count();
+
+            var pagedResult = records.Paginate(filter.Page, filter.Page_Size);
+
+            return new PagedResponse<IReadOnlyList<MarkToMarketRequest>>("Success", pagedResult.ToList(), count, filter.Page, filter.Page_Size);
+        }
+
+        public async Task<AppResponse<MarkToMarketRequest>> GetMtmRequest(Guid requestId)
+        {
+            var record = await _repoRequest.GetByIdAsync(requestId);
+            return new AppResponse<MarkToMarketRequest>(record, $"Booking {record.RequestType.ToString()} approved", null);
+        }
+
+        private static string Approvemsg(RequestStatus status)
+        {
+            if (status == RequestStatus.InIssue)
+                return "Rejected";
+            if (status == RequestStatus.Approved)
+                return "Approved";
+
+            return "";
         }
     }
 }

@@ -52,13 +52,24 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
                 debitNarration = $"Consideration, Sale of {bookingInfo.SecurityName}"
             });
 
-            journal.AddDebitEntry(new()
+            if (calc.DiscountPremiumAmountShortBuyLongSale < 0)
             {
-                debitAccountNumber = glMapping.Discount_PremiumAccount,
-                debitAmount = AsPositive(calc.DiscountPremiumAmountShortBuyLongSale),
-                debitNarration = $"discount/premium Sale of {bookingInfo.SecurityName}"
-            });
-
+                journal.AddDebitEntry(new()
+                {
+                    debitAccountNumber = glMapping.Discount_PremiumAccount,
+                    debitAmount = AsPositive(calc.DiscountPremiumAmountShortBuyLongSale),
+                    debitNarration = $"discount/premium Sale of {bookingInfo.SecurityName}"
+                });
+            }
+            else
+            {
+                journal.AddCreditEntry(new()
+                {
+                    creditAccountNumber = glMapping.Discount_PremiumAccount,
+                    creditAmount = AsPositive(calc.DiscountPremiumAmountShortBuyLongSale),
+                    creditNarration = $"discount/premium Sale of {bookingInfo.SecurityName}"
+                });
+            }
 
             journal.AddCreditEntry(new()
             {
@@ -159,13 +170,26 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
                 debitNarration = $"Consideration, Sale of {bookingInfo.SecurityName}"
             });
 
-            journal.AddDebitEntry(new()
+            if (calc.DiscountPremiumAmount < 0)
             {
-                debitAccountNumber = glMapping.Discount_PremiumAccount,
-                debitAmount = AsPositive(calc.DiscountPremiumAmount),
-                debitNarration = $"Premium/Discount Sale of {bookingInfo.SecurityName}",
+                journal.AddDebitEntry(new()
+                {
+                    debitAccountNumber = glMapping.Discount_PremiumAccount,
+                    debitAmount = AsPositive(calc.DiscountPremiumAmount),
+                    debitNarration = $"Premium/Discount Sale of {bookingInfo.SecurityName}",
 
-            });
+                });
+            }
+            else
+            {
+                journal.AddCreditEntry(new()
+                {
+                    creditAccountNumber = glMapping.Discount_PremiumAccount,
+                    creditAmount = AsPositive(calc.DiscountPremiumAmount),
+                    creditNarration = $"Premium/Discount Sale of {bookingInfo.SecurityName}",
+
+                });
+            }
 
             journal.AddCreditEntry(new()
             {
@@ -245,13 +269,26 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
 
             //TODO: why mupleple discount/premium value
 
-            journal.AddCreditEntry(new()
+            if (calc.DiscountPremiumAmount < 0)
             {
-                creditAccountNumber = glMapping.Discount_PremiumAccount,
-                creditAmount = calc.DiscountPremiumAmount,
-                creditNarration = $"Premium/Discount Sale of {bookingInfo.SecurityName}",
+                journal.AddDebitEntry(new()
+                {
+                    debitAccountNumber = glMapping.Discount_PremiumAccount,
+                    debitAmount = calc.DiscountPremiumAmount,
+                    debitNarration = $"Premium/Discount Sale of {bookingInfo.SecurityName}",
 
-            });
+                });
+            }
+            else
+            {
+                journal.AddCreditEntry(new()
+                {
+                    creditAccountNumber = glMapping.Discount_PremiumAccount,
+                    creditAmount = calc.DiscountPremiumAmount,
+                    creditNarration = $"Premium/Discount Sale of {bookingInfo.SecurityName}",
+
+                });
+            }
 
             journal.AddCreditEntry(new()
             {

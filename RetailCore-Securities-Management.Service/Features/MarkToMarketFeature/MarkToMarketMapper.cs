@@ -33,7 +33,7 @@ namespace RetailCore_Securities_Management.Service.Features.MarkToMarketFeature
             booking.NewRate = model.NewRate;
             booking.MtmAdjustmentAmount = model.MtmAdjustmentAmount;
             booking.ProductType = model.ProductType;
-            booking.MarkToMarketRequestId = model.MarkToMarketRequestId.Value;
+            //booking.MarkToMarketRequestId = model.MarkToMarketRequestId.Value;
 
             return booking;
         }
@@ -53,7 +53,8 @@ namespace RetailCore_Securities_Management.Service.Features.MarkToMarketFeature
             request.Request = actiontype;
             request.Department = user.Department;
             request.InstrumentsCount = model.markToMarketModel.Count();
-            //request.MtmInstrumentId = 
+            request.Comment = model.Comment;
+            request.ProductType = model.ProductType;
         }
 
         public static void RequestApprovalMapping(AppUser user, MarkToMarketRequest request)
