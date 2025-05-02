@@ -177,6 +177,7 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
                 currencyCode = accountingInfo.product.Currency,
                 reconciliationRemarks = $"Buy for {bookingInfo.SecurityCode}",
                 transactionSubSource = TransactionSubSource.PURCHASEOFSECURITIES,
+                requestId = transaction.JournalPostingReference
             };
 
 
@@ -239,7 +240,7 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
             await _journalPostService.PostJournal(journal, user, token);
         }
 
-        public async Task TopUp(Guid bookingId, Guid requestId, AppUser user, DateOnly valueDate, decimal faceValue, decimal price, string token)
+        public async Task TopUp(Guid bookingId, Guid requestId, AppUser user, DateOnly valueDate, SecurityTransaction st, string token)
         {
             var accountingInfo = await Initialize(bookingId);
             var glMapping = accountingInfo.glMapping;
@@ -248,8 +249,8 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
 
             var calc = _calculator.AllBondCalc(new()
             {
-                CleanPrice = price,
-                FaceValue = faceValue,
+                CleanPrice = st.Price,
+                FaceValue = st.FaceValue,
                 CouponRate = productInfo.CouponRate.Value,
                 Interval = productInfo.CouponFrequency.Value,
 
@@ -269,7 +270,7 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
             journal.AddDebitEntry(new()
             {
                 debitAccountNumber = glMapping.NewInvestmentAccount,
-                debitAmount = faceValue,
+                debitAmount = st.FaceValue,
                 debitNarration = $"Facevalue for additional buy {bookingInfo.SecurityName} {bookingInfo.Portfolio_Type_Category.ToString()}/ {bookingInfo.Portfolio_Type_Sub_Category.ToString()}"
             });
 
@@ -318,7 +319,7 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
 
         //line 28
         //when facevalue is negative and you buy it into positive
-        public async Task OverBuyingTopUp(Guid bookingId, Guid requestId, AppUser user, DateOnly valueDate, decimal faceValue, decimal price, decimal mtmAdjustment, string token)
+        public async Task OverBuyingTopUp(Guid bookingId, Guid requestId, AppUser user, DateOnly valueDate, SecurityTransaction st, decimal mtmAdjustment, string token)
         {
             var accountingInfo = await Initialize(bookingId);
             var glMapping = accountingInfo.glMapping;
@@ -328,8 +329,8 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
 
             var calc = _calculator.AllBondCalc(new()
             {
-                CleanPrice = price,
-                FaceValue = faceValue,
+                CleanPrice = st.Price,
+                FaceValue = st.FaceValue,
                 CouponRate = productInfo.CouponRate.Value,
                 Interval = productInfo.CouponFrequency.Value,
                 ValueDate = valueDate,
@@ -343,6 +344,7 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
                 currencyCode = accountingInfo.product.Currency,
                 reconciliationRemarks = $"Over buying into long postion for security {bookingInfo.SecurityName}",
                 transactionSubSource = TransactionSubSource.PURCHASEOFSECURITIES,
+                requestId = st.JournalPostingReference
             };
 
 
@@ -350,7 +352,7 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
             journal.AddDebitEntry(new()
             {
                 debitAccountNumber = glMapping.NewInvestmentAccount,
-                debitAmount = faceValue,
+                debitAmount = st.FaceValue,
                 debitNarration = $"Facevalue for buy {bookingInfo.SecurityName} security"
             });
 
@@ -405,7 +407,7 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
                 creditNarration = $"Consideration for additional buy"
             });
 
-            var total = faceValue + calc.CouponReceivable + calc.DiscountPremiumAmount + calc.MtmAdjtAmtLongBuy + calc.BondConsideration;
+            var total = st.FaceValue + calc.CouponReceivable + calc.DiscountPremiumAmount + calc.MtmAdjtAmtLongBuy + calc.BondConsideration;
             //TODO: P or L
             if(total <0)
             {
@@ -429,7 +431,7 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
         }
 
         //when the face value will still be in negative after deducting
-        public async Task ShortBuy(Guid bookingId, Guid requestId, AppUser user, DateOnly valueDate, decimal cleanPrice, decimal faceValue, decimal mtmAdjustment, string token)
+        public async Task ShortBuy(Guid bookingId, Guid requestId, AppUser user, DateOnly valueDate,SecurityTransaction st, decimal mtmAdjustment, string token)
         {
             var accountingInfo = await Initialize(bookingId);
             var glMapping = accountingInfo.glMapping;
@@ -438,8 +440,8 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
 
             var calc = _calculator.AllBondCalc(new()
             {
-                CleanPrice = cleanPrice,
-                FaceValue = faceValue,
+                CleanPrice = st.Price,
+                FaceValue = st.FaceValue,
                 CouponRate = productInfo.CouponRate.Value,
                 Interval = productInfo.CouponFrequency.Value,
                
@@ -453,6 +455,7 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
                 currencyCode = accountingInfo.product.Currency,
                 reconciliationRemarks = $"Short buy for security {bookingInfo.SecurityName}",
                 transactionSubSource = TransactionSubSource.PURCHASEOFSECURITIES,
+                requestId = st.JournalPostingReference
             };
 
             

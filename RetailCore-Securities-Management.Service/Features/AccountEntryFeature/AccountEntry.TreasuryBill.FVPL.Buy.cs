@@ -139,6 +139,7 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
                 currencyCode = accountingInfo.product.Currency,
                 reconciliationRemarks = $"Buy for {bookingInfo.SecurityCode}",
                 transactionSubSource = TransactionSubSource.PURCHASEOFSECURITIES,
+                requestId = transaction.JournalPostingReference
             };
 
 

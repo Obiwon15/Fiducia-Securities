@@ -36,6 +36,7 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
                 currencyCode = accountingInfo.product.Currency,
                 reconciliationRemarks = $"Long sale for ${bookingInfo.SecurityName} {bookingInfo.Portfolio_Type_Category.ToString()}",
                 transactionSubSource = TransactionSubSource.SALEOFSECURITIES,
+                requestId = transaction.JournalPostingReference
             };
             
             journal.AddDebitEntry(new()
@@ -116,7 +117,7 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
         }
 
         //line 20
-        public async Task ShortSale(Guid bookingId, Guid requestId, decimal faceValue, decimal consideration, decimal price, AppUser user, string token)
+        public async Task ShortSale(Guid bookingId, Guid requestId,SecurityTransaction st, AppUser user, string token)
         {
             var accountingInfo = await Initialize(bookingId);
             var glMapping = accountingInfo.glMapping;
@@ -125,8 +126,8 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
 
             var calc = _calculator.AllBondCalc(new()
             {
-                CleanPrice = price,
-                FaceValue = faceValue,
+                CleanPrice = st.Price,
+                FaceValue = st.FaceValue,
                 CouponRate = productInfo.CouponRate.Value,
                 Interval = productInfo.CouponFrequency.Value,
 
@@ -140,13 +141,14 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
                 currencyCode = accountingInfo.product.Currency,
                 reconciliationRemarks = $"Short sale for security {bookingInfo.SecurityCode} {bookingInfo.Portfolio_Type_Category.ToString()}",
                 transactionSubSource = TransactionSubSource.SALEOFSECURITIES,
+                requestId = st.JournalPostingReference
             };
 
  
             journal.AddDebitEntry(new()
             {
                 debitAccountNumber = glMapping.CBN_NostroAccount,
-                debitAmount = AsPositive( consideration),
+                debitAmount = AsPositive( st.Consideration),
                 debitNarration = $"Consideration, Sale of {bookingInfo.SecurityName} {bookingInfo.Portfolio_Type_Category.ToString()}"
             });
 
@@ -175,7 +177,7 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
             journal.AddCreditEntry(new()
             {
                 creditAccountNumber = glMapping.NewInvestmentAccount,
-                creditAmount =AsPositive( faceValue),
+                creditAmount =AsPositive( st.FaceValue),
                 creditNarration = $"Facevalue, Sale of {bookingInfo.SecurityName} {bookingInfo.Portfolio_Type_Category.ToString()}"
             });
 
@@ -197,7 +199,7 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
         //line 16
 
         //over selling a long position
-        public async Task OverSell(Guid bookingId, Guid requestId, decimal faceValue, decimal consideration, decimal price, decimal mtmAdjustment, AppUser user, string token)
+        public async Task OverSell(Guid bookingId, Guid requestId, SecurityTransaction st, AppUser user, string token)
         {
             var accountingInfo = await Initialize(bookingId);
             var glMapping = accountingInfo.glMapping;
@@ -206,8 +208,8 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
 
             var calc = _calculator.AllBondCalc(new()
             {
-                CleanPrice = price,
-                FaceValue = faceValue,
+                CleanPrice = st.Price,
+                FaceValue = st.FaceValue,
                 CouponRate = productInfo.CouponRate.Value,
                 Interval = productInfo.CouponFrequency.Value,
 
@@ -218,8 +220,8 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
 
             var clac2 = _calculator.AllBondCalc(new()
             {
-                CleanPrice = price,
-                FaceValue = faceValue,
+                CleanPrice = st.Price,
+                FaceValue = st.FaceValue,
 
               
             }).Data;
@@ -229,6 +231,7 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
                 currencyCode = accountingInfo.product.Currency,
                 reconciliationRemarks = $"Short sale for security {bookingInfo.SecurityCode} {bookingInfo.Portfolio_Type_Category.ToString()}",
                 transactionSubSource = TransactionSubSource.SALEOFSECURITIES,
+                requestId = st.JournalPostingReference  
             };
 
 
@@ -281,7 +284,7 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
             journal.AddCreditEntry(new()
             {
                 creditAccountNumber = glMapping.NewInvestmentAccount,
-                creditAmount = faceValue,
+                creditAmount = st.FaceValue,
                 creditNarration = $"Facevalue, Sale of {bookingInfo.SecurityName} {bookingInfo.Portfolio_Type_Category.ToString()}"
             });
 
@@ -292,7 +295,7 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
                 creditNarration = $"Sale of {bookingInfo.SecurityName} {bookingInfo.Portfolio_Type_Category.ToString()}"
             });
 
-            var total = calc.BondConsideration + calc.DiscountPremiumAmount + calc.MtmAdjtAmtLongSaleShortBuy + faceValue + calc.CouponReceivable;
+            var total = calc.BondConsideration + calc.DiscountPremiumAmount + calc.MtmAdjtAmtLongSaleShortBuy + st.FaceValue + calc.CouponReceivable;
 
             //TODO: PL Amount
             if (total < 0)

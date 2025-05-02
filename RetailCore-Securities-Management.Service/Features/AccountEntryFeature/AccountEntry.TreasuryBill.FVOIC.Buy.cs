@@ -36,6 +36,7 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
                 currencyCode = accountingInfo.product.Currency,
                 reconciliationRemarks = $"Buy for {bookingInfo.SecurityCode}",
                 transactionSubSource = TransactionSubSource.PURCHASEOFSECURITIES,
+                requestId = transaction.JournalPostingReference
             };
 
             journal.AddDebitEntry(new()
@@ -87,6 +88,7 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
                 currencyCode = accountingInfo.product.Currency,
                 reconciliationRemarks = $"Buy for {bookingInfo.SecurityCode} {bookingInfo.Portfolio_Type_Sub_Category.ToString()}",
                 transactionSubSource = TransactionSubSource.PURCHASEOFSECURITIES,
+                requestId = transaction.JournalPostingReference
             };
 
 
@@ -154,6 +156,7 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
                 currencyCode = accountingInfo.product.Currency,
                 reconciliationRemarks = $"Short buy for security {bookingInfo.SecurityName} {bookingInfo.Portfolio_Type_Sub_Category.ToString()}",
                 transactionSubSource = TransactionSubSource.PURCHASEOFSECURITIES,
+                requestId = transaction.JournalPostingReference
             };
 
 
@@ -247,6 +250,7 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
                 currencyCode = accountingInfo.product.Currency,
                 reconciliationRemarks = $"Over buying into long postion for security {bookingInfo.SecurityName}",
                 transactionSubSource = TransactionSubSource.PURCHASEOFSECURITIES,
+                requestId = transaction.JournalPostingReference
             };
 
 
