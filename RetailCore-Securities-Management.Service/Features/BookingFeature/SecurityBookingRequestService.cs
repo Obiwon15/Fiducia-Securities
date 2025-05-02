@@ -707,9 +707,9 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                         if (newFaceValue < 0)
                         {
                             if (st.BookingType == BookingType.CouterParty)
-                                await _accountingEntry.ShortBuy(securityBooking.Id, request.Id, user, st.ValueDate, st.Price, st.FaceValue, 0, token);
+                                await _accountingEntry.ShortBuy(securityBooking.Id, request.Id, user, st.ValueDate, st, 0, token);
                             else
-                                await _accountingEntry.ShortSale(securityBooking.Id, request.Id, st.FaceValue, st.Consideration, st.Price, user, token);
+                                await _accountingEntry.ShortSale(securityBooking.Id, request.Id,st, user, token);
                             securityBooking.ShortBuyBalancing(st);
 
                             break;
@@ -717,7 +717,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                         }
                         if (newFaceValue > 0)
                         {
-                            await _accountingEntry.OverBuyingTopUp(securityBooking.Id, request.Id, user, st.ValueDate, st.FaceValue, st.Price, 0, token);
+                            await _accountingEntry.OverBuyingTopUp(securityBooking.Id, request.Id, user, st.ValueDate, st, 0, token);
                             securityBooking.OverBuyingTopUpBalancing(st);
 
                             break;
@@ -730,7 +730,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                             switch (model.Portfolio_Type_Category)
                             {
                                 case Portfolio_Type_Category.FVPL:
-                                    await _accountingEntry.TopUp(securityBooking.Id, request.Id, user, DateOnly.FromDateTime(DateTime.Now.Date), st.FaceValue, st.Price, token);
+                                    await _accountingEntry.TopUp(securityBooking.Id, request.Id, user, DateOnly.FromDateTime(DateTime.Now.Date), st, token);
 
                                     break;
                                 case Portfolio_Type_Category.FVOCI:
@@ -762,7 +762,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                     {
                         try
                         {
-                            await _accountingEntry.ShortSale(securityBooking.Id, request.Id, st.FaceValue, st.Consideration, st.Price, user, token);
+                            await _accountingEntry.ShortSale(securityBooking.Id, request.Id, st, user, token);
                             securityBooking.DirtyPrice = (securityBooking.Consideration / securityBooking.FaceValue) * 100;
                             var n = "";
                         }
@@ -785,7 +785,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                             switch (model.Portfolio_Type_Category)
                             {
                                 case Portfolio_Type_Category.FVPL:
-                                    await _accountingEntry.OverSell(securityBooking.Id, request.Id, st.FaceValue, st.Consideration, st.Price, 0, user, token);
+                                    await _accountingEntry.OverSell(securityBooking.Id, request.Id, st, user, token);
 
                                     break;
                                 case Portfolio_Type_Category.FVOCI:
@@ -1108,7 +1108,12 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
             var transactiontypeCode = GetTransactType(transaction.BookingTransactionType);
             var bearingtypeCode = GenerateBearingTypeCode(product.ProductType);
             var instrumentCode = InstrumentCode(product.InterestBearingInstrumentType.ToString());
-            var counterparyCode = FirstLetters(booking.CounterPartyName);
+            var counterparyCode = "";
+            if(transaction.BookingType == BookingType.CouterParty)
+                counterparyCode = FirstLetters(booking.CounterPartyName);
+            else
+                counterparyCode =FirstLetters(booking.CustomerPortfolioId.ToString());
+           
             var dateCode = $"{DateTime.Now.Day.ToString("D2")}{DateTime.Now.Month.ToString("D2")}{DateTime.Now.Day.ToString("D2")}";
 
             var postingref = $"{product.InterestBearingInstrumentType?.ToString()}-{transactiontypeCode}-{bearingtypeCode}-{instrumentCode}-{counterparyCode}-{dateCode}-{count.ToString("D5")}";
