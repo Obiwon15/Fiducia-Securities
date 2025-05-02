@@ -393,6 +393,23 @@ namespace RetailCore_Securities_Management.Service.Features.MarkToMarketFeature
             return new AppResponse<MarkToMarketRequest>(record, $"Booking {record.RequestType.ToString()} approved", null);
         }
 
+        public async Task<AppResponse<bool>> Delete(Guid requestId, AppUser user)
+        {
+            var record = await _repoRequest.GetByIdAsync(requestId);
+            if (record is null)
+                throw new ValidationException("Request with id not found");
+
+            if (record.RequestStatus == RequestStatus.Approved)
+                throw new ValidationException("You can't delete a request that has been approved");
+
+            record.Deleted = true;
+            record.Deleted_At = DateTime.UtcNow;
+            record.Deleted_By_Id = user.UserId;
+
+            await _repoRequest.UpdateAsync(record);
+            return new AppResponse<bool>(true, "Request has been deleted", null);
+        }
+
         private static string Approvemsg(RequestStatus status)
         {
             if (status == RequestStatus.InIssue)
