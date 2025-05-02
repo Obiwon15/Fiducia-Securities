@@ -39,6 +39,13 @@ namespace RetailCore_Securities_Management.Api.Controllers
             return Ok(result);
         }
 
+        [HttpPut("reject/{id}")]
+        public async Task<IActionResult> Reject([FromRoute] Guid id, [FromBody] RejectRequestModel model)
+        {
+            var result = await _markToMarketService.RejectRequest(id, CurrentUser, model);
+            return Ok(result);
+        }
+
         [HttpPost("simulate")]
         public async Task<IActionResult> Simulate([FromBody] List<MarkToMarketModel> model)
         {

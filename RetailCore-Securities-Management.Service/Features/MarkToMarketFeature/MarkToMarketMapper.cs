@@ -33,7 +33,7 @@ namespace RetailCore_Securities_Management.Service.Features.MarkToMarketFeature
             booking.NewRate = model.NewRate;
             booking.MtmAdjustmentAmount = model.MtmAdjustmentAmount;
             booking.ProductType = model.ProductType;
-            booking.MarkToMarketRequestId = model.MarkToMarketRequestId.Value;
+            //booking.MarkToMarketRequestId = model.MarkToMarketRequestId.Value;
 
             return booking;
         }

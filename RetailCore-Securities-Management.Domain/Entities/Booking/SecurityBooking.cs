@@ -70,7 +70,7 @@ namespace RetailCore_Securities_Management.Domain.Entities.Booking
     {
         Buy = 0,
         Sell = 1,
-        Pledge = 3
+        Pledge = 2
     }
 
     public enum RedemptionApprovalStatus

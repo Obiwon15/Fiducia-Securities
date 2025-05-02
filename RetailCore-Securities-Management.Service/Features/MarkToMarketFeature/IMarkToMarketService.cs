@@ -1,6 +1,7 @@
 ﻿using RetailCore_Securities_Management.Domain.Entities.MarkToMarket;
 using RetailCore_Securities_Management.Domain.Models;
 using RetailCore_Securities_Management.Service.Features.MarkToMarketFeature.Model;
+using RetailCore_Securities_Management.Service.Features.ProductRequestFeature.Models;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -14,6 +15,7 @@ namespace RetailCore_Securities_Management.Service.Features.MarkToMarketFeature
         Task<AppResponse<Guid>> UpdatePriceMTM(MarkToMarketSecuritiesModel model, AppUser user);
         Task<AppResponse<List<MarkToMarketInstrument>>> SimulateMtmSecurities(List<MarkToMarketModel> model);
         Task<AppResponse<bool>> ApproveRequest(Guid requestId, AppUser user);
+        Task<AppResponse<bool>> RejectRequest(Guid requestId, AppUser user, RejectRequestModel model);
         Task<PagedResponse<IReadOnlyList<MarkToMarketInstrument>>> GetMtmSecurities(MarkToMarketFilter filter);
         Task<PagedResponse<IReadOnlyList<MarkToMarketRequest>>> GetMtmRequests(MarkToMarketFilter filter);
         Task<AppResponse<MarkToMarketRequest>> GetMtmRequest(Guid requestId);

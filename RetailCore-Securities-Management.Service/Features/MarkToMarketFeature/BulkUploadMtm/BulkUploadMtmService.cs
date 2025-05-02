@@ -49,9 +49,13 @@ namespace RetailCore_Securities_Management.Service.Features.MarkToMarketFeature.
             var validationErrors = validator.Validate(response);
             response.Errors = validationErrors;
 
-            if (!response.ProductType.Contains(ProductType.InterestBearing.ToString()) || !response.ProductType.Contains(ProductType.NonInterestBearing.ToString())) 
+            if (response.ProductType != ProductType.InterestBearing.ToString()) 
             {
-                response.Errors.Add($"Product type {response.ProductType} is invalid");
+                //response.Errors.Add($"Product type {response.ProductType} is invalid");
+                if (response.ProductType != ProductType.NonInterestBearing.ToString())
+                {
+                    response.Errors.Add($"Product type {response.ProductType} is invalid");
+                }
             }
 
             if (response.ProductType == ProductType.InterestBearing.ToString())
@@ -69,7 +73,7 @@ namespace RetailCore_Securities_Management.Service.Features.MarkToMarketFeature.
                 }
             }
 
-            var checkBookingExist = await _repoBooking.GetAllQueryable(x => x.SecurityName == item.InstrumentName);
+            var checkBookingExist = (await _repoBooking.GetAllQueryable(x => x.SecurityName == item.InstrumentName)).FirstOrDefault();
             if (checkBookingExist is null)
             {
                 response.Errors.Add($"Instrument name {response.InstrumentName} does not exist in bookings");

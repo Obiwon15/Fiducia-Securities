@@ -23,6 +23,7 @@ using RetailCore_Securities_Management.Service.Features.ProductFeature.Models;
 using RetailCore_Securities_Management.Service.Features.ProductFeature;
 using RetailCore_Securities_Management.Service.Util;
 using RetailCore_Securities_Management.Service.Features.BondCalculationFeature;
+using RetailCore_Securities_Management.Service.Features.ProductRequestFeature.Models;
 
 namespace RetailCore_Securities_Management.Service.Features.MarkToMarketFeature
 {
@@ -124,6 +125,53 @@ namespace RetailCore_Securities_Management.Service.Features.MarkToMarketFeature
             }
 
             return new AppResponse<bool>(true, $"Booking {record.RequestType.ToString()} approved", null);
+        }
+
+        public async Task<AppResponse<bool>> RejectRequest(Guid requestId, AppUser user, RejectRequestModel model)
+        {
+            var rejectrecord = await _repoRequest.GetByIdAsync(requestId);
+
+            if (rejectrecord is null)
+                throw new ValidationException("Request not found");
+
+            if (rejectrecord.RequestStatus == RequestStatus.Draft)
+                throw new ValidationException("You cannot approve a request in draft");
+
+            if (rejectrecord.RequestStatus == RequestStatus.Approved || rejectrecord.RequestStatus == RequestStatus.InIssue)
+                throw new ValidationException($"This request has already been {Approvemsg(rejectrecord.RequestStatus)}");
+
+            var oldRejectRecord = rejectrecord;
+
+            var rejectmsg = "";
+            var routemsg = "";
+
+            rejectrecord.RecentlyUpdatedMeta = model.RecentlyUpdatedMeta;
+            rejectrecord.RecentlyUpdated = true;
+            rejectrecord.RequestStatus = RequestStatus.InIssue;
+            rejectrecord.Approved_By_Id = user.UserId;
+            rejectrecord.Approved_By = user.FullName;
+            rejectrecord.Approved_By_Branch_Id = user.Branch;
+            rejectrecord.LastComment = "";
+            rejectrecord.Updated_At = DateTime.UtcNow;
+            rejectrecord.Reason = model.Reason;
+
+            if (model?.RouteTo?.UserId != null)
+            {
+                rejectrecord.InitiatorId = model.RouteTo.UserId.Value;
+                rejectrecord.InitiatorName = model.RouteTo.FullName ?? "";
+                rejectrecord.Updated_At = DateTime.UtcNow;
+                routemsg = $"and routed to {model.RouteTo.FullName}";
+            }
+
+            if (rejectrecord.RequestType == RequestType.Create)
+                rejectmsg = $"Security booking creation rejected by {user.FullName} {routemsg}";
+
+            if (rejectrecord.RequestType == RequestType.Modify)
+                rejectmsg = $"Security booking modification rejected by {user.FullName} {routemsg}";
+
+            rejectrecord.LastComment = rejectmsg;
+            await _repoRequest.UpdateAsync(rejectrecord);
+            return new AppResponse<bool>(true, $"Security booking {rejectrecord.RequestType.ToString()} rejected", null);
         }
 
         private async Task ApproveMTMCreation(MarkToMarketRequest request, AppUser user)
@@ -254,6 +302,14 @@ namespace RetailCore_Securities_Management.Service.Features.MarkToMarketFeature
             var options = new JsonSerializerOptions { PropertyNamingPolicy = JsonNamingPolicy.CamelCase };
             MarkToMarketRequest request = await GetOrCreateBookingRequest(model);
 
+            foreach (var item in model.markToMarketModel)
+            {
+                var booking = (await _repoBooking.GetAllQueryable(x => x.SecurityName == item.InstrumentName)).FirstOrDefault();
+
+                item.PrevPrice = booking.Price;
+                item.PrevYield = booking.Yield;
+                item.ClosingRate = booking.DiscountRate;
+            }
 
             MarkToMarketMapper.RequestMapping(model, requestType, actiontype, user, options, request);
             request.RequestStatus = RequestStatus.InReview;
@@ -335,6 +391,16 @@ namespace RetailCore_Securities_Management.Service.Features.MarkToMarketFeature
         {
             var record = await _repoRequest.GetByIdAsync(requestId);
             return new AppResponse<MarkToMarketRequest>(record, $"Booking {record.RequestType.ToString()} approved", null);
+        }
+
+        private static string Approvemsg(RequestStatus status)
+        {
+            if (status == RequestStatus.InIssue)
+                return "Rejected";
+            if (status == RequestStatus.Approved)
+                return "Approved";
+
+            return "";
         }
     }
 }

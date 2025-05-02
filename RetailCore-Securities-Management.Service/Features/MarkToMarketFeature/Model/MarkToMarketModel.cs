@@ -13,10 +13,12 @@ namespace RetailCore_Securities_Management.Service.Features.MarkToMarketFeature.
         public string InstrumentName { get; set; }
         public DateOnly RevaluationDate { get; set; }
         #region Interest Bearing Instruments
+        public decimal? PrevPrice { get; set; }
         public decimal? NewPrice { get; set; }
         #endregion
 
         #region Non Interest Bearing Instruments
+        public decimal? PrevYield { get; set; }
         public decimal? ClosingRate { get; set; }
         public decimal? NewYield { get; set; }
         public decimal? NewRate { get; set; }
