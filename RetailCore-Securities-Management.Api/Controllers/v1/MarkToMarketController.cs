@@ -77,8 +77,8 @@ namespace RetailCore_Securities_Management.Api.Controllers
             return Ok(result);
         }
 
-        [HttpDelete("delete")]
-        public async Task<IActionResult> DeleteRequest(Guid requestId)
+        [HttpDelete("delete/{requestId}")]
+        public async Task<IActionResult> DeleteRequest([FromRoute] Guid requestId)
         {
             var result = await _markToMarketService.Delete(requestId, CurrentUser);
             return Ok(result);
