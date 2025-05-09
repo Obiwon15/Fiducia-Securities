@@ -27,5 +27,13 @@ namespace RetailCore_Securities_Management.Api.Controllers.v1
             var result = await _service.MaturedCustomerInvestment(filter, CurrentUser);
             return Ok(result);
         }
+
+        [HttpGet("stats")]
+        [ProducesResponseType(typeof(AppResponse<int>), 200)]
+        public async Task<IActionResult> Stats([FromQuery]string filterBy)
+        {
+            var result = await _service.MaturedCustomerInvestmentCount(filterBy, CurrentUser);
+            return Ok(result);
+        }
     }
 }

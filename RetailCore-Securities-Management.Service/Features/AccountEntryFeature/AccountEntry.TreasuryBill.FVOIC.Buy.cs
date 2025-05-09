@@ -269,14 +269,7 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
                 creditNarration = $"Discount/Premium for long position  buy {bookingInfo.SecurityName}    {bookingInfo.Portfolio_Type_Sub_Category.ToString()}",
 
             });
-
-            //journal.AddDebitEntry(new()
-            //{
-            //    debitAccountNumber = glMapping.Mtm_Adjustment_Account,
-            //    debitAmount = AsPositive(calc.MtmAdjtAmtLongBuy),
-            //    debitNarration = $"MTM Adjustment for long position  buy {bookingInfo.SecurityName} security",
-
-            //});
+ 
 
             journal.AddCreditEntry(new()
             {
