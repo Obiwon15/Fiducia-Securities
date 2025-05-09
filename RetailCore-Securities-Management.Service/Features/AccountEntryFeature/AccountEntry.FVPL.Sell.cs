@@ -222,7 +222,6 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
             {
                 CleanPrice = st.Price,
                 FaceValue = st.FaceValue,
-
               
             }).Data;
 

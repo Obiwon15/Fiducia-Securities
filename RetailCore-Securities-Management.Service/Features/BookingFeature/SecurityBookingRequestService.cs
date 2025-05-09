@@ -1,11 +1,9 @@
 using Excel.FinancialFunctions;
-using Microsoft.AspNetCore.Mvc;
 using RetailCore_Securities_Management.Domain.Common;
 using RetailCore_Securities_Management.Domain.Entities;
 using RetailCore_Securities_Management.Domain.Entities.Booking;
 using RetailCore_Securities_Management.Domain.Models;
 using RetailCore_Securities_Management.Infrastructure;
-using RetailCore_Securities_Management.Infrastructure.Migrations;
 using RetailCore_Securities_Management.Service.Features.AccountEntryFeature;
 using RetailCore_Securities_Management.Service.Features.ActivityLogFeatures;
 using RetailCore_Securities_Management.Service.Features.BondCalculationFeature;
@@ -90,10 +88,10 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
             {
                 case RequestType.Create:
 
-                    if(record.BookingTransactionType== BookingTransactionType.Pledge)
-                        await ApprovePledgeCreation(record, user,token);
+                    if (record.BookingTransactionType == BookingTransactionType.Pledge)
+                        await ApprovePledgeCreation(record, user, token);
                     else
-                         await ApproveCreation(record, user, token);
+                        await ApproveCreation(record, user, token);
 
                     break;
 
@@ -332,7 +330,8 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
 
 
             request.RequestStatus = RequestStatus.Approved;
-           SetJournalReference(request, securityBooking, product, st);
+
+            await SetJournalReference(request, securityBooking, product, st);
 
             switch (model.BookingTransactionType)
             {
@@ -350,9 +349,9 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                                 case Portfolio_Type_Category.FVOCI:
                                     await _accountingEntry.Fvoci_LongBuy_TB(securityBooking.Id, request.Id, user, st, token);
                                     break;
-                                //case Portfolio_Type_Category.Amortized_Cost:
-                                //    await _accountingEntry.Amortised_Buy(securityBooking.Id, request.Id, user, st, token);
-                                //    break;
+                                case Portfolio_Type_Category.Amortized_Cost:
+                                    await _accountingEntry.Amortised_Buy(securityBooking.Id, request.Id, user, st, token);
+                                    break;
                                 default:
                                     break;
                             }
@@ -709,7 +708,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                             if (st.BookingType == BookingType.CouterParty)
                                 await _accountingEntry.ShortBuy(securityBooking.Id, request.Id, user, st.ValueDate, st, 0, token);
                             else
-                                await _accountingEntry.ShortSale(securityBooking.Id, request.Id,st, user, token);
+                                await _accountingEntry.ShortSale(securityBooking.Id, request.Id, st, user, token);
                             securityBooking.ShortBuyBalancing(st);
 
                             break;
@@ -1064,11 +1063,11 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
             if (product is null)
                 throw new ValidationException("Product selected for this pledge not found");
 
-    
+
 
             pledgeinstrumentbooking.SecurityCode = product.SecurityCode;
             pledgeinstrumentbooking.SecurityName = product.SecurityName;
-           
+
 
             var description = "";
 
@@ -1092,10 +1091,10 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
 
             request.RequestStatus = RequestStatus.Approved;
             await _repo.UpdateAsync(request);
-             
 
-            await _activitylogService.AddLog(new() { Description = description,  SecurityBookingRequestId = request.Id });
-           
+
+            await _activitylogService.AddLog(new() { Description = description, SecurityBookingRequestId = request.Id });
+
 
 
 
@@ -1103,17 +1102,17 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
 
         }
 
-        private string GenerateJournalPostId(SecurityBooking booking, SecurityTransaction transaction, Product product,int count)
+        private string GenerateJournalPostId(SecurityBooking booking, SecurityTransaction transaction, Product product, int count)
         {
             var transactiontypeCode = GetTransactType(transaction.BookingTransactionType);
             var bearingtypeCode = GenerateBearingTypeCode(product.ProductType);
             var instrumentCode = InstrumentCode(product.InterestBearingInstrumentType.ToString());
             var counterparyCode = "";
-            if(transaction.BookingType == BookingType.CouterParty)
+            if (transaction.BookingType == BookingType.CouterParty)
                 counterparyCode = FirstLetters(booking.CounterPartyName);
             else
-                counterparyCode =FirstLetters(booking.CustomerPortfolioId.ToString());
-           
+                counterparyCode = FirstLetters(booking.CustomerPortfolioId.ToString());
+
             var dateCode = $"{DateTime.Now.Day.ToString("D2")}{DateTime.Now.Month.ToString("D2")}{DateTime.Now.Day.ToString("D2")}";
 
             var postingref = $"{product.InterestBearingInstrumentType?.ToString()}-{transactiontypeCode}-{bearingtypeCode}-{instrumentCode}-{counterparyCode}-{dateCode}-{count.ToString("D5")}";
@@ -1158,7 +1157,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
 
         }
 
-        static  string InstrumentCode(string instrument)
+        static string InstrumentCode(string instrument)
         {
             if (string.IsNullOrWhiteSpace(instrument))
                 return string.Empty;
@@ -1168,11 +1167,11 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
             if (words.Length == 0)
                 return string.Empty;
 
-            string result = words[0]; 
+            string result = words[0];
 
             for (int i = 1; i < words.Length; i++)
             {
-                result += words[i][0]; 
+                result += words[i][0];
             }
 
             return result;

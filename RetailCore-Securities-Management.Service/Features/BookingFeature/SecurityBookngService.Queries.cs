@@ -190,6 +190,27 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
             return new PagedResponse<IReadOnlyList<SecurityBooking>>("Success", pagedResult.ToList(), count, filter.Page, filter.Page_Size);
         }
 
+
+        public async Task<AppResponse<int>> MaturedCustomerInvestmentCount(string filterBy, AppUser user)
+        {
+            var records = await _repo.GetAllQueryable(null, null, null);
+           // records = records.OrderByDescending(c => c.Updated_At).AsQueryable();
+
+           
+
+            records = GenericFilters<SecurityBooking>
+                     .ApplyOwnerFilter(filterBy, user, records);
+             
+            records = records.Where(c => c.MaturityDate.Year == DateTime.Now.Year
+                                          && c.MaturityDate.Month == DateTime.Now.Month
+                                          && c.MaturityDate.Day == DateTime.Now.Day);
+
+            var count = records.Count();
+
+          
+            return new AppResponse<int>(count,"");
+        }
+
         public async Task<AppResponse<object>> GetSecurityBookingStats(AppUser user)
         {
            
