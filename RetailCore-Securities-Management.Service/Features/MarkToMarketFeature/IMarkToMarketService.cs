@@ -19,5 +19,6 @@ namespace RetailCore_Securities_Management.Service.Features.MarkToMarketFeature
         Task<PagedResponse<IReadOnlyList<MarkToMarketInstrument>>> GetMtmSecurities(MarkToMarketFilter filter);
         Task<PagedResponse<IReadOnlyList<MarkToMarketRequest>>> GetMtmRequests(MarkToMarketFilter filter);
         Task<AppResponse<MarkToMarketRequest>> GetMtmRequest(Guid requestId);
+        Task<AppResponse<bool>> Delete(Guid requestId, AppUser user);
     }
 }

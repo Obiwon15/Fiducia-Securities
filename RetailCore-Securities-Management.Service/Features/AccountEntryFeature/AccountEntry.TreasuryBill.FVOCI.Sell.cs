@@ -37,6 +37,7 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
                 currencyCode = accountingInfo.product.Currency,
                 reconciliationRemarks = $"Long sale for ${bookingInfo.SecurityName} {bookingInfo.Portfolio_Type_Sub_Category.ToString()}",
                 transactionSubSource = TransactionSubSource.SALEOFSECURITIES,
+                requestId = transaction.JournalPostingReference
             };
 
             journal.AddDebitEntry(new()
@@ -126,6 +127,7 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
                 currencyCode = accountingInfo.product.Currency,
                 reconciliationRemarks = $"Short sale for security {bookingInfo.SecurityCode} {bookingInfo.Portfolio_Type_Sub_Category.ToString()}",
                 transactionSubSource = TransactionSubSource.SALEOFSECURITIES,
+                requestId = transaction.JournalPostingReference
             };
 
 
@@ -181,6 +183,7 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
                 currencyCode = accountingInfo.product.Currency,
                 reconciliationRemarks = $"Short sale for security {bookingInfo.SecurityCode} {bookingInfo.Portfolio_Type_Sub_Category.ToString()}",
                 transactionSubSource = TransactionSubSource.SALEOFSECURITIES,
+                requestId = transaction.JournalPostingReference
             };
 
             journal.AddDebitEntry(new()

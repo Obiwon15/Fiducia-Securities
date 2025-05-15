@@ -776,6 +776,9 @@ namespace RetailCore_Securities_Management.Infrastructure.Migrations
                     b.Property<decimal>("FaceValue")
                         .HasColumnType("numeric");
 
+                    b.Property<string>("JournalPostingReference")
+                        .HasColumnType("text");
+
                     b.Property<decimal>("Mtm_Adjustment_Amount")
                         .HasColumnType("numeric");
 

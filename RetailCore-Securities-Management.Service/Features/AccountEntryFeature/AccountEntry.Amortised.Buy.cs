@@ -36,6 +36,7 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
                 currencyCode = accountingInfo.product.Currency,
                 reconciliationRemarks = $"Purchase for {bookingInfo.SecurityCode}",
                 transactionSubSource = TransactionSubSource.PURCHASEOFSECURITIES,
+                requestId = transaction.JournalPostingReference
             };
 
             if(transaction.Price <100)

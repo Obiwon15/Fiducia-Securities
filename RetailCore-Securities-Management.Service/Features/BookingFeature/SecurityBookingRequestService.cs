@@ -1,11 +1,9 @@
 using Excel.FinancialFunctions;
-using Microsoft.AspNetCore.Mvc;
 using RetailCore_Securities_Management.Domain.Common;
 using RetailCore_Securities_Management.Domain.Entities;
 using RetailCore_Securities_Management.Domain.Entities.Booking;
 using RetailCore_Securities_Management.Domain.Models;
 using RetailCore_Securities_Management.Infrastructure;
-using RetailCore_Securities_Management.Infrastructure.Migrations;
 using RetailCore_Securities_Management.Service.Features.AccountEntryFeature;
 using RetailCore_Securities_Management.Service.Features.ActivityLogFeatures;
 using RetailCore_Securities_Management.Service.Features.BondCalculationFeature;
@@ -90,10 +88,10 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
             {
                 case RequestType.Create:
 
-                    if(record.BookingTransactionType== BookingTransactionType.Pledge)
-                        await ApprovePledgeCreation(record, user,token);
+                    if (record.BookingTransactionType == BookingTransactionType.Pledge)
+                        await ApprovePledgeCreation(record, user, token);
                     else
-                         await ApproveCreation(record, user, token);
+                        await ApproveCreation(record, user, token);
 
                     break;
 
@@ -332,6 +330,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
 
 
             request.RequestStatus = RequestStatus.Approved;
+
             await SetJournalReference(request, securityBooking, product, st);
 
             switch (model.BookingTransactionType)
@@ -350,9 +349,9 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                                 case Portfolio_Type_Category.FVOCI:
                                     await _accountingEntry.Fvoci_LongBuy_TB(securityBooking.Id, request.Id, user, st, token);
                                     break;
-                                //case Portfolio_Type_Category.Amortized_Cost:
-                                //    await _accountingEntry.Amortised_Buy(securityBooking.Id, request.Id, user, st, token);
-                                //    break;
+                                case Portfolio_Type_Category.Amortized_Cost:
+                                    await _accountingEntry.Amortised_Buy(securityBooking.Id, request.Id, user, st, token);
+                                    break;
                                 default:
                                     break;
                             }
@@ -707,9 +706,9 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                         if (newFaceValue < 0)
                         {
                             if (st.BookingType == BookingType.CouterParty)
-                                await _accountingEntry.ShortBuy(securityBooking.Id, request.Id, user, st.ValueDate, st.Price, st.FaceValue, 0, token);
+                                await _accountingEntry.ShortBuy(securityBooking.Id, request.Id, user, st.ValueDate, st, 0, token);
                             else
-                                await _accountingEntry.ShortSale(securityBooking.Id, request.Id, st.FaceValue, st.Consideration, st.Price, user, token);
+                                await _accountingEntry.ShortSale(securityBooking.Id, request.Id, st, user, token);
                             securityBooking.ShortBuyBalancing(st);
 
                             break;
@@ -717,7 +716,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                         }
                         if (newFaceValue > 0)
                         {
-                            await _accountingEntry.OverBuyingTopUp(securityBooking.Id, request.Id, user, st.ValueDate, st.FaceValue, st.Price, 0, token);
+                            await _accountingEntry.OverBuyingTopUp(securityBooking.Id, request.Id, user, st.ValueDate, st, 0, token);
                             securityBooking.OverBuyingTopUpBalancing(st);
 
                             break;
@@ -730,7 +729,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                             switch (model.Portfolio_Type_Category)
                             {
                                 case Portfolio_Type_Category.FVPL:
-                                    await _accountingEntry.TopUp(securityBooking.Id, request.Id, user, DateOnly.FromDateTime(DateTime.Now.Date), st.FaceValue, st.Price, token);
+                                    await _accountingEntry.TopUp(securityBooking.Id, request.Id, user, DateOnly.FromDateTime(DateTime.Now.Date), st, token);
 
                                     break;
                                 case Portfolio_Type_Category.FVOCI:
@@ -762,7 +761,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                     {
                         try
                         {
-                            await _accountingEntry.ShortSale(securityBooking.Id, request.Id, st.FaceValue, st.Consideration, st.Price, user, token);
+                            await _accountingEntry.ShortSale(securityBooking.Id, request.Id, st, user, token);
                             securityBooking.DirtyPrice = (securityBooking.Consideration / securityBooking.FaceValue) * 100;
                             var n = "";
                         }
@@ -785,7 +784,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                             switch (model.Portfolio_Type_Category)
                             {
                                 case Portfolio_Type_Category.FVPL:
-                                    await _accountingEntry.OverSell(securityBooking.Id, request.Id, st.FaceValue, st.Consideration, st.Price, 0, user, token);
+                                    await _accountingEntry.OverSell(securityBooking.Id, request.Id, st, user, token);
 
                                     break;
                                 case Portfolio_Type_Category.FVOCI:
@@ -877,6 +876,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
 
             var journalTransactionCode = GenerateJournalPostId(securityBooking, st, product, transactionCount);
             request.JournalPostingReference = journalTransactionCode;
+            st.JournalPostingReference = journalTransactionCode;
         }
 
         private async Task ApproveModification(SecurityBookingRequest request, AppUser user)
@@ -1063,11 +1063,11 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
             if (product is null)
                 throw new ValidationException("Product selected for this pledge not found");
 
-    
+
 
             pledgeinstrumentbooking.SecurityCode = product.SecurityCode;
             pledgeinstrumentbooking.SecurityName = product.SecurityName;
-           
+
 
             var description = "";
 
@@ -1091,10 +1091,10 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
 
             request.RequestStatus = RequestStatus.Approved;
             await _repo.UpdateAsync(request);
-             
 
-            await _activitylogService.AddLog(new() { Description = description,  SecurityBookingRequestId = request.Id });
-           
+
+            await _activitylogService.AddLog(new() { Description = description, SecurityBookingRequestId = request.Id });
+
 
 
 
@@ -1102,12 +1102,17 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
 
         }
 
-        private string GenerateJournalPostId(SecurityBooking booking, SecurityTransaction transaction, Product product,int count)
+        private string GenerateJournalPostId(SecurityBooking booking, SecurityTransaction transaction, Product product, int count)
         {
             var transactiontypeCode = GetTransactType(transaction.BookingTransactionType);
             var bearingtypeCode = GenerateBearingTypeCode(product.ProductType);
             var instrumentCode = InstrumentCode(product.InterestBearingInstrumentType.ToString());
-            var counterparyCode = FirstLetters(booking.CounterPartyName);
+            var counterparyCode = "";
+            if (transaction.BookingType == BookingType.CouterParty)
+                counterparyCode = FirstLetters(booking.CounterPartyName);
+            else
+                counterparyCode = FirstLetters(booking.CustomerPortfolioId.ToString());
+
             var dateCode = $"{DateTime.Now.Day.ToString("D2")}{DateTime.Now.Month.ToString("D2")}{DateTime.Now.Day.ToString("D2")}";
 
             var postingref = $"{product.InterestBearingInstrumentType?.ToString()}-{transactiontypeCode}-{bearingtypeCode}-{instrumentCode}-{counterparyCode}-{dateCode}-{count.ToString("D5")}";
@@ -1152,7 +1157,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
 
         }
 
-        static  string InstrumentCode(string instrument)
+        static string InstrumentCode(string instrument)
         {
             if (string.IsNullOrWhiteSpace(instrument))
                 return string.Empty;
@@ -1162,11 +1167,11 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
             if (words.Length == 0)
                 return string.Empty;
 
-            string result = words[0]; 
+            string result = words[0];
 
             for (int i = 1; i < words.Length; i++)
             {
-                result += words[i][0]; 
+                result += words[i][0];
             }
 
             return result;
