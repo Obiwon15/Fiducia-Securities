@@ -63,6 +63,13 @@ namespace RetailCore_Securities_Management.Api.Controllers
             return Ok(result);
         }
 
+        [HttpPost("stats")]
+        public async Task<IActionResult> GetStats([FromQuery] string filterBy, ProductType productType)
+        {
+            var result = await _markToMarketService.GetStats(filterBy, productType, CurrentUser);
+            return Ok(result);
+        }
+
         [HttpPost("requests")]
         public async Task<IActionResult> GetAllRequests([FromBody] MarkToMarketFilter filter)
         {
@@ -74,6 +81,13 @@ namespace RetailCore_Securities_Management.Api.Controllers
         public async Task<IActionResult> GetRequest(Guid requestId)
         {
             var result = await _markToMarketService.GetMtmRequest(requestId);
+            return Ok(result);
+        }
+
+        [HttpGet("requests/stats")]
+        public async Task<IActionResult> GetRequestStats([FromQuery] string filterBy, ProductType productType)
+        {
+            var result = await _markToMarketService.RequestStats(filterBy, productType, CurrentUser);
             return Ok(result);
         }
 

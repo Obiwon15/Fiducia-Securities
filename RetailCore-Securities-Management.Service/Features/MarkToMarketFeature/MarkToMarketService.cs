@@ -364,6 +364,24 @@ namespace RetailCore_Securities_Management.Service.Features.MarkToMarketFeature
             return new PagedResponse<IReadOnlyList<MarkToMarketInstrument>>("Success", pagedResult.ToList(), count, filter.Page, filter.Page_Size);
         }
 
+        public async Task<AppResponse<object>> GetStats(string filterBy, ProductType? productType, AppUser user)
+        {
+            var records = await _repo.GetAllQueryable(null, null, null);
+            records = records.OrderByDescending(c => c.Updated_At).AsQueryable();
+
+            if (productType != null)
+                records = records.Where(c => c.ProductType == productType);
+
+            records = GenericFilters<MarkToMarketInstrument>
+                   .ApplyOwnerFilter(filterBy, user, records);
+
+
+            var anaytics = new Dictionary<string, int>();
+            anaytics.Add("All", records.Count());
+
+            return new AppResponse<object>(anaytics, "Stats");
+        }
+
         public async Task<PagedResponse<IReadOnlyList<MarkToMarketRequest>>> GetMtmRequests(MarkToMarketFilter filter)
         {
             var records = await _repoRequest.GetAllQueryable(x => x.ProductType == filter.ProductType, null, null);
@@ -391,6 +409,27 @@ namespace RetailCore_Securities_Management.Service.Features.MarkToMarketFeature
         {
             var record = await _repoRequest.GetByIdAsync(requestId);
             return new AppResponse<MarkToMarketRequest>(record, $"Booking {record.RequestType.ToString()} approved", null);
+        }
+
+        public async Task<AppResponse<object>> RequestStats(string filterBy, ProductType? productType, AppUser user)
+        {
+            var records = await _repoRequest.GetAllQueryable(null, null, null);
+            records = records.OrderByDescending(c => c.Updated_At).AsQueryable();
+
+            if (productType != null)
+                records = records.Where(c => c.ProductType == productType);
+
+            records = GenericFilters<MarkToMarketRequest>
+                 .ApplyOwnerFilter(filterBy, user, records);
+
+            var anaytics = new Dictionary<string, int>();
+            anaytics.Add("All", records.Count());
+            anaytics.Add("P", records.Count(c => c.RequestStatus == RequestStatus.InReview));
+            anaytics.Add("D", records.Count(c => c.RequestStatus == RequestStatus.Draft));
+            anaytics.Add("A", records.Count(c => c.RequestStatus == RequestStatus.Approved));
+            anaytics.Add("R", records.Count(c => c.RequestStatus == RequestStatus.InIssue));
+
+            return new AppResponse<object>(anaytics, "Stats");
         }
 
         public async Task<AppResponse<bool>> Delete(Guid requestId, AppUser user)

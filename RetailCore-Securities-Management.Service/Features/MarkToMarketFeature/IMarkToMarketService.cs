@@ -1,4 +1,5 @@
-﻿using RetailCore_Securities_Management.Domain.Entities.MarkToMarket;
+﻿using RetailCore_Securities_Management.Domain.Entities;
+using RetailCore_Securities_Management.Domain.Entities.MarkToMarket;
 using RetailCore_Securities_Management.Domain.Models;
 using RetailCore_Securities_Management.Service.Features.MarkToMarketFeature.Model;
 using RetailCore_Securities_Management.Service.Features.ProductRequestFeature.Models;
@@ -17,8 +18,10 @@ namespace RetailCore_Securities_Management.Service.Features.MarkToMarketFeature
         Task<AppResponse<bool>> ApproveRequest(Guid requestId, AppUser user);
         Task<AppResponse<bool>> RejectRequest(Guid requestId, AppUser user, RejectRequestModel model);
         Task<PagedResponse<IReadOnlyList<MarkToMarketInstrument>>> GetMtmSecurities(MarkToMarketFilter filter);
+        Task<AppResponse<object>> GetStats(string filterBy, ProductType? productType, AppUser user);
         Task<PagedResponse<IReadOnlyList<MarkToMarketRequest>>> GetMtmRequests(MarkToMarketFilter filter);
         Task<AppResponse<MarkToMarketRequest>> GetMtmRequest(Guid requestId);
+        Task<AppResponse<object>> RequestStats(string filterBy, ProductType? productType, AppUser user);
         Task<AppResponse<bool>> Delete(Guid requestId, AppUser user);
     }
 }
