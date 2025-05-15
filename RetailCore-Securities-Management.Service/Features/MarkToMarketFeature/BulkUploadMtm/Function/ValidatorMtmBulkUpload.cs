@@ -17,7 +17,6 @@ namespace RetailCore_Securities_Management.Service.Features.MarkToMarketFeature.
 
     public class ValidatorMtmBulkUpload
     {
-        //private static readonly HashSet<string> ValidTransactionTypes = new HashSet<string> { "B", "T", "S" };
         private readonly Dictionary<string, Func<BulkMtmImportResponseModel, ValidationResult>> validationRules;
 
         public ValidatorMtmBulkUpload()
@@ -42,78 +41,6 @@ namespace RetailCore_Securities_Management.Service.Features.MarkToMarketFeature.
                         ErrorMessage = "Revaluation Date is required"
                     }
                 },
-                //{
-                //    nameof(BulkMtmImportResponseModel.PreviousPrice),
-                //    response => new ValidationResult
-                //    {
-                //        IsValid = response.PreviousPrice != null,
-                //        PropertyName = nameof(BulkMtmImportResponseModel.PreviousPrice),
-                //        ErrorMessage = "Previous Price is required"
-                //    }
-                //},
-                //{
-                //    nameof(BulkMtmImportResponseModel.NewPrice),
-                //    response => new ValidationResult
-                //    {
-                //        IsValid = response.NewPrice != null,
-                //        PropertyName = nameof(BulkMtmImportResponseModel.NewPrice),
-                //        ErrorMessage = "New Price is required"
-                //    }
-                //},
-                //{
-                //    nameof(BulkMtmImportResponseModel.ClosingRate),
-                //    response => new ValidationResult
-                //    {
-                //        IsValid = response.ClosingRate != null,
-                //        PropertyName = nameof(BulkMtmImportResponseModel.ClosingRate),
-                //        ErrorMessage = "Closing Rate is required"
-                //    }
-                //},
-                //{
-                //    nameof(BulkMtmImportResponseModel.PreviousYield),
-                //    response => new ValidationResult
-                //    {
-                //        IsValid = response.PreviousYield != null,
-                //        PropertyName = nameof(BulkMtmImportResponseModel.PreviousYield),
-                //        ErrorMessage = "Previous Yield is required"
-                //    }
-                //},
-                //{
-                //    nameof(BulkMtmImportResponseModel.NewYield),
-                //    response => new ValidationResult
-                //    {
-                //        IsValid = response.NewYield != null,
-                //        PropertyName = nameof(BulkMtmImportResponseModel.NewYield),
-                //        ErrorMessage = "New Yield is required"
-                //    }
-                //},
-                //{
-                //    nameof(BulkMtmImportResponseModel.PreviousRate),
-                //    response => new ValidationResult
-                //    {
-                //        IsValid = response.PreviousRate != null,
-                //        PropertyName = nameof(BulkMtmImportResponseModel.PreviousRate),
-                //        ErrorMessage = "Previous Rate is required"
-                //    }
-                //},
-                //{
-                //    nameof(BulkMtmImportResponseModel.NewRate),
-                //    response => new ValidationResult
-                //    {
-                //        IsValid = response.NewRate != null,
-                //        PropertyName = nameof(BulkMtmImportResponseModel.NewRate),
-                //        ErrorMessage = "New Rate is required"
-                //    }
-                //},
-                {
-                    nameof(BulkMtmImportResponseModel.ProductType),
-                    response => new ValidationResult
-                    {
-                        IsValid = response.ProductType != null,
-                        PropertyName = nameof(BulkMtmImportResponseModel.ProductType),
-                        ErrorMessage = "Product Type is required"
-                    }
-                }
             };
         }
 

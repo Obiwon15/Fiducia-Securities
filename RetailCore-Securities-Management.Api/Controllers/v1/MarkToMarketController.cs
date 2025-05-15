@@ -84,6 +84,7 @@ namespace RetailCore_Securities_Management.Api.Controllers
             return Ok(result);
         }
 
+        [AllowAnonymous]
         [HttpPost("bulk-import")]
         public async Task<IActionResult> CreateUpload(IFormFile file)
         {
@@ -96,6 +97,7 @@ namespace RetailCore_Securities_Management.Api.Controllers
             return Ok(new AppResponse<object>(response, "items", ""));
         }
 
+        [AllowAnonymous]
         [HttpPost("bulk-upload")]
         public async Task<IActionResult> BulkUpload(List<BulkMtmImportResponseModel> model, ProductType productType)
         {

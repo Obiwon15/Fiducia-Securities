@@ -18,9 +18,6 @@ namespace RetailCore_Securities_Management.Service.Features.MarkToMarketFeature.
 
         #region Interest Bearing Instruments
 
-        //[Column("PreviousPrice")]
-        //public decimal? PreviousPrice { get; set; }
-
         [Column("NewPrice")]
         public decimal? NewPrice { get; set; }
 
@@ -28,25 +25,15 @@ namespace RetailCore_Securities_Management.Service.Features.MarkToMarketFeature.
 
         #region Non Interest Bearing Instruments
 
-        //[Column("ClosingRate")]
-        //public decimal? ClosingRate { get; set; }
-
-        //[Column("PreviousYield")]
-        //public decimal? PreviousYield { get; set; }
-
         [Column("NewYield")]
         public decimal? NewYield { get; set; }
-
-        //[Column("PreviousRate")]
-        //public decimal? PreviousRate { get; set; }
 
         [Column("NewRate")]
         public decimal? NewRate { get; set; }
 
         #endregion
 
-        [Column("ProductType")]
-        public string ProductType { get; set; }
+        public ProductType ProductType { get; set; }
     }
 
     public class BulkMtmImportResponseModel : BulkMtmImportModel
