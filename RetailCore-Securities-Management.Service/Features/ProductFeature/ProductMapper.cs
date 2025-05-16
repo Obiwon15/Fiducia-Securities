@@ -100,11 +100,9 @@ namespace RetailCore_Securities_Management.Service.Features.ProductFeature
         {
             var name = Regex.Replace(instrumentName.Trim(), "[^a-zA-Z0-9]", String.Empty, RegexOptions.Compiled, TimeSpan.FromSeconds(5));
 
-            if (string.IsNullOrEmpty(name) || name.Length < 3)
-                throw new ArgumentException("name must be at least 3 characters long.");
-
-
-           // string prefix = name.Substring(0, 3).ToUpper();
+            if (string.IsNullOrEmpty(name) || name.Length < 2)
+                throw new ArgumentException("name must be at least 2 characters long.");
+             
 
             var newname = $"{instrumentName.ToUpperInvariant()}-{maturityDate.Month.ToString("D2")}-{maturityDate.Day.ToString("D2")}-{maturityDate.Year}";
 

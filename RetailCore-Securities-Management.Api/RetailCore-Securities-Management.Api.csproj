@@ -34,4 +34,8 @@
     <ProjectReference Include="..\RetailCore-Securities-Management.Tests\RetailCore-Securities-Management.Tests.csproj" />
   </ItemGroup>
 
+  <ItemGroup>
+    <Folder Include="Cron\" />
+  </ItemGroup>
+
 </Project>
