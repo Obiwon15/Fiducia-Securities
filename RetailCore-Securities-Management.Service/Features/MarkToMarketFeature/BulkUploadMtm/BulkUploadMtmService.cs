@@ -44,21 +44,27 @@ namespace RetailCore_Securities_Management.Service.Features.MarkToMarketFeature.
             response.NewPrice = item.NewPrice;
             response.NewYield = item.NewYield;
             response.NewRate = item.NewRate;
-            response.ProductType = item.ProductType;
 
             var validationErrors = validator.Validate(response);
             response.Errors = validationErrors;
 
-            if (response.ProductType != ProductType.InterestBearing.ToString()) 
+            var checkBookingExist = (await _repoBooking.GetAllQueryable(x => x.SecurityName == item.InstrumentName)).FirstOrDefault();
+            if (checkBookingExist is null)
             {
-                //response.Errors.Add($"Product type {response.ProductType} is invalid");
-                if (response.ProductType != ProductType.NonInterestBearing.ToString())
+                response.Errors.Add($"Instrument name {response.InstrumentName} does not exist in bookings");
+            }
+
+            response.ProductType = checkBookingExist.ProductType;
+
+            if (response.ProductType != ProductType.InterestBearing)
+            {
+                if (response.ProductType != ProductType.NonInterestBearing)
                 {
                     response.Errors.Add($"Product type {response.ProductType} is invalid");
                 }
             }
 
-            if (response.ProductType == ProductType.InterestBearing.ToString())
+            if (response.ProductType == ProductType.InterestBearing)
             {
                 if (response.NewPrice is null)
                 {
@@ -71,12 +77,6 @@ namespace RetailCore_Securities_Management.Service.Features.MarkToMarketFeature.
                 {
                     response.Errors.Add($"These fields new rate or new yield is empty for non interest bearing");
                 }
-            }
-
-            var checkBookingExist = (await _repoBooking.GetAllQueryable(x => x.SecurityName == item.InstrumentName)).FirstOrDefault();
-            if (checkBookingExist is null)
-            {
-                response.Errors.Add($"Instrument name {response.InstrumentName} does not exist in bookings");
             }
 
             response.status = response.Errors.Count > 0 ? false : true;
@@ -97,7 +97,7 @@ namespace RetailCore_Securities_Management.Service.Features.MarkToMarketFeature.
                     NewRate = item.NewRate,
                     NewYield = item.NewYield,
                     MtmAdjustmentAmount = 0,
-                    ProductType = Enum.Parse<ProductType>(item.ProductType),
+                    ProductType = item.ProductType,
                 };
                 mtmList.Add(mtmRecord);
             }
