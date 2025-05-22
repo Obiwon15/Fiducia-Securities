@@ -21,7 +21,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
             booking.Portfolio_Type_Category = model.Portfolio_Type_Category ?? Portfolio_Type_Category.FVPL;
             booking.Portfolio_Type_Sub_Category = model.Portfolio_Type_Sub_Category ?? Portfolio_Sub.Sub1;
             booking.TradeDate = model.TradeDate ?? DateOnly.FromDateTime(DateTime.Now);
-          //  booking.ValueDate = model.ValueDate.Value;
+         
             booking.Depository = model.Depository;
             booking.FaceValue = model.FaceValue.Value;
             booking.Price = model.Price ?? 0;
@@ -44,6 +44,11 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                 booking.CustodyFee = model.CustodyFee.Value;
                 booking.WithHoldingTax = model.WithHoldingTax.Value;
 
+            }
+
+            if(model.BookingTransactionType==BookingTransactionType.SoloTrade)
+            {
+                booking.Commission = model.Commission.Value;
             }
 
             return booking;
