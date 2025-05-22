@@ -1,19 +1,13 @@
-﻿using Microsoft.AspNetCore.Http;
-using RetailCore_Securities_Management.Domain.Common;
+﻿using RetailCore_Securities_Management.Domain.Common;
 using RetailCore_Securities_Management.Domain.Entities;
 using RetailCore_Securities_Management.Domain.Entities.Booking;
 using RetailCore_Securities_Management.Domain.Models;
 using RetailCore_Securities_Management.Service.Exceptions;
-using System;
-using System.Collections.Generic;
 using System.ComponentModel.DataAnnotations;
-using System.Linq;
-using System.Text;
-using System.Threading.Tasks;
 
 namespace RetailCore_Securities_Management.Service.Features.BookingFeature.Models
 {
-   public class NewBookingModel:IValidatableObject
+    public class NewBookingModel : IValidatableObject
     {
         public Guid? ProductId { get; set; }
         public ProductType? ProductType { get; set; }
@@ -57,6 +51,9 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature.Model
         public decimal? DiscountRate { get; set; }
         public decimal? DiscountValue { get; set; }
 
+        //solo trade
+        public decimal? Commission { get; set; }
+
         public bool IsDraft { get; set; }
         public Guid? RequestId { get; set; }
 
@@ -66,7 +63,12 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature.Model
 
             if (!IsDraft)
             {
-                if (BookingTransactionType == BookingTransactionType.Sell && BookingType== Domain.Entities.Booking.BookingType.Customer)
+                if (ProductType is null)
+                {
+                    result.Add(new ValidationResult("Product Type is required", new[] { nameof(ProductType) }));
+                }
+
+                if (BookingTransactionType == BookingTransactionType.Sell && BookingType == Domain.Entities.Booking.BookingType.Customer)
                 {
                     if (FMDQCharge == null)
                     {
@@ -79,10 +81,10 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature.Model
                     if (WithHoldingTax == null)
                     {
                         result.Add(new ValidationResult("WithHolding Tax is required for Sell Transaction", new[] { nameof(WithHoldingTax) }));
-                    }                    
+                    }
                 }
 
-                if (BookingTransactionType== BookingTransactionType.Buy || BookingTransactionType== BookingTransactionType.Sell)
+                if (BookingTransactionType == BookingTransactionType.Buy || BookingTransactionType == BookingTransactionType.Sell)
                 {
                     if (TradeDate is null)
                     {
@@ -138,7 +140,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature.Model
 
                 if (BookingTransactionType == BookingTransactionType.Pledge)
                 {
-                   if(string.IsNullOrEmpty(Narration))
+                    if (string.IsNullOrEmpty(Narration))
                     {
                         result.Add(new ValidationResult("Narration is required", new[] { nameof(Narration) }));
                     }
@@ -148,7 +150,23 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature.Model
                         result.Add(new ValidationResult("Face Value is required", new[] { nameof(FaceValue) }));
                     }
 
-                   
+
+                }
+
+                if (BookingTransactionType == BookingTransactionType.SoloTrade)
+                {
+                    if (Commission is null)
+                    {
+                        result.Add(new ValidationResult("Commission is required", new[] { nameof(Commission) }));
+                    }
+
+                    if (ProductType == Domain.Entities.ProductType.NonInterestBearing)
+                    {
+                        if (Yield is null)
+                        {
+                            result.Add(new ValidationResult("Yield is required", new[] { nameof(Yield) }));
+                        }
+                    }
                 }
 
 
@@ -167,12 +185,12 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature.Model
         }
     }
 
-    public class BookingModelDetails:NewBookingModel
+    public class BookingModelDetails : NewBookingModel
     {
         public Guid Id { get; set; }
         //computed
-       // public decimal DirtyPrice { get; set; }
-      //  public decimal AccruedInterest { get; set; }
-      //  public decimal Yield { get; set; }
+        // public decimal DirtyPrice { get; set; }
+        //  public decimal AccruedInterest { get; set; }
+        //  public decimal Yield { get; set; }
     }
 }

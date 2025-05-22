@@ -47,7 +47,7 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
             {
                 throw new ValidationException("Product not found");
             }
-            //TODO:UPDATE THIS
+ 
 
             var portfolioAccountDetails = await _repoPortfolioCategory.GetBy(c => c.Category == booking.Portfolio_Type_Category && c.Sub_Category ==product.InterestBearingInstrumentType.Value);
                                                                         //&& c.Sub_Category == booking.Portfolio_Type_Sub_Category);

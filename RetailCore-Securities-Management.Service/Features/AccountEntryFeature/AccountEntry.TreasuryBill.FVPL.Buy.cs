@@ -112,8 +112,9 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
             }
 
             journal.ValidateJournal(user);
-
+             
             await _journalPostService.PostJournal(journal, user, token);
+
         }
 
         //still a long plus buy

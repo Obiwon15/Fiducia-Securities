@@ -58,6 +58,9 @@ namespace RetailCore_Securities_Management.Domain.Entities.Booking
         public decimal? DiscountRate { get; set; }
         public decimal? DiscountValue { get; set; }
 
+        //solo trade
+        public decimal? Commission { get; set; }
+
     }
 
     public enum BookingType
@@ -70,7 +73,9 @@ namespace RetailCore_Securities_Management.Domain.Entities.Booking
     {
         Buy = 0,
         Sell = 1,
-        Pledge = 2
+        Pledge = 2,
+        ThirdParty=3,
+        SoloTrade=4
     }
 
     public enum RedemptionApprovalStatus

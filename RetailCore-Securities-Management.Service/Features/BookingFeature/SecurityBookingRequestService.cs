@@ -1114,7 +1114,8 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                 counterparyCode = FirstLetters(booking.CustomerPortfolioId.ToString());
 
             var dateCode = $"{DateTime.Now.Day.ToString("D2")}{DateTime.Now.Month.ToString("D2")}{DateTime.Now.Day.ToString("D2")}";
-
+           
+            //TODO: check for possible duplicates
             var postingref = $"{product.InterestBearingInstrumentType?.ToString()}-{transactiontypeCode}-{bearingtypeCode}-{instrumentCode}-{counterparyCode}-{dateCode}-{count.ToString("D5")}";
 
             return postingref;
