@@ -1,4 +1,5 @@
 ﻿using Ganss.Excel;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using RetailCore_Securities_Management.Api.Attributes;
 using RetailCore_Securities_Management.Domain.Entities;
@@ -12,6 +13,8 @@ using RetailCore_Securities_Management.Service.Features.ProductRequestFeature.Mo
 
 namespace RetailCore_Securities_Management.Api.Controllers
 {
+    [Authorize]
+    [ApiVersion("1.0")]
     public class MarkToMarketController : BaseApiController
     {
         public IMarkToMarketService _markToMarketService { get; set; }
@@ -60,6 +63,13 @@ namespace RetailCore_Securities_Management.Api.Controllers
             return Ok(result);
         }
 
+        [HttpPost("stats")]
+        public async Task<IActionResult> GetStats([FromQuery] string filterBy, ProductType productType)
+        {
+            var result = await _markToMarketService.GetStats(filterBy, productType, CurrentUser);
+            return Ok(result);
+        }
+
         [HttpPost("requests")]
         public async Task<IActionResult> GetAllRequests([FromBody] MarkToMarketFilter filter)
         {
@@ -71,6 +81,20 @@ namespace RetailCore_Securities_Management.Api.Controllers
         public async Task<IActionResult> GetRequest(Guid requestId)
         {
             var result = await _markToMarketService.GetMtmRequest(requestId);
+            return Ok(result);
+        }
+
+        [HttpGet("requests/stats")]
+        public async Task<IActionResult> GetRequestStats([FromQuery] string filterBy, ProductType productType)
+        {
+            var result = await _markToMarketService.RequestStats(filterBy, productType, CurrentUser);
+            return Ok(result);
+        }
+
+        [HttpDelete("delete/{requestId}")]
+        public async Task<IActionResult> DeleteRequest([FromRoute] Guid requestId)
+        {
+            var result = await _markToMarketService.Delete(requestId, CurrentUser);
             return Ok(result);
         }
 
