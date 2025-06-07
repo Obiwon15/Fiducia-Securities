@@ -1,11 +1,12 @@
-<Project Sdk="Microsoft.NET.Sdk.Worker">
+﻿<Project Sdk="Microsoft.NET.Sdk.Worker">
 
   <PropertyGroup>
     <TargetFramework>net8.0</TargetFramework>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
-    <UserSecretsId>dotnet-Securities_Amortization-00b2c100-3263-471d-8eab-9f2cdc6b4ed3</UserSecretsId>
-    <RootNamespace>Securities_Amortization</RootNamespace>
+    <UserSecretsId>dotnet-Securities_Revaluation_Job-2d5913d3-ad6d-454f-9ef7-4b3a419d665d</UserSecretsId>
+    <RootNamespace>Securities_Revaluation_Job</RootNamespace>
+    <OutputType>Library</OutputType>
   </PropertyGroup>
 
   <ItemGroup>

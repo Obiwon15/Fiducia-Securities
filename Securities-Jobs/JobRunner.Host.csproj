@@ -1,0 +1,22 @@
+<Project Sdk="Microsoft.NET.Sdk.Worker">
+
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <UserSecretsId>dotnet-Securities_Jobs-8d3e6522-1e1f-4303-9568-22c4ef4ddd20</UserSecretsId>
+    <RootNamespace>Securities_Jobs</RootNamespace>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.Extensions.Hosting" Version="8.0.1" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\Securities-Amortization\Securities-Amortization.csproj" />
+    <ProjectReference Include="..\Securities-Coupon-Pay-Processing-Job\Securities-Coupon-Pay-Processing.csproj" />
+    <ProjectReference Include="..\Securities-Daily-Interest-Accruals-Job\Securities-Daily-Interest-Accruals.csproj" />
+    <ProjectReference Include="..\Securities-Maturity-Processing\Securities-Maturity-Processing.csproj" />
+    <ProjectReference Include="..\Securities-Revaluation-Job\Securities-Revaluation.csproj" />
+  </ItemGroup>
+</Project>

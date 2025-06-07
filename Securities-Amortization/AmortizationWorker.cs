@@ -1,10 +1,10 @@
-namespace Securities_Revaluation_Job
+namespace Securities_Amortization
 {
-    public class Worker : BackgroundService
+    public class AmortizationWorker : BackgroundService
     {
-        private readonly ILogger<Worker> _logger;
+        private readonly ILogger<AmortizationWorker> _logger;
 
-        public Worker(ILogger<Worker> logger)
+        public AmortizationWorker(ILogger<AmortizationWorker> logger)
         {
             _logger = logger;
         }
