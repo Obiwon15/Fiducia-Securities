@@ -1,10 +1,10 @@
 namespace Securities_Maturity_Processing
 {
-    public class Worker : BackgroundService
+    public class MaturityProcessingWorker : BackgroundService
     {
-        private readonly ILogger<Worker> _logger;
+        private readonly ILogger<MaturityProcessingWorker> _logger;
 
-        public Worker(ILogger<Worker> logger)
+        public MaturityProcessingWorker(ILogger<MaturityProcessingWorker> logger)
         {
             _logger = logger;
         }

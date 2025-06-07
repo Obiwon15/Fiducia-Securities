@@ -1,0 +1,35 @@
+using Securities_Amortization;
+using Securities_Coupon_Pay_Processing_Job;
+using Securities_Daily_Interest_Accruals_Job;
+using Securities_Maturity_Processing;
+using Securities_Revaluation_Job;
+
+
+var argsLower = args.Select(a => a.ToLower()).ToList();
+var runAll = argsLower.Contains("all") || args.Length == 0;
+
+var builder = Host.CreateDefaultBuilder(args)
+    .ConfigureServices((context, services) =>
+    {
+        if (runAll || argsLower.Contains("Securities-Amortization"))
+            services.AddHostedService<AmortizationWorker>();
+
+        if (runAll || argsLower.Contains("Securities-Coupon"))
+            services.AddHostedService<CouponPayProcessingWorker>();
+
+        if (runAll || argsLower.Contains("Securities-Daily-Interest"))
+            services.AddHostedService<DailyInterestAccrualsWorker>();
+
+        if (runAll || argsLower.Contains("Securities-Maturity"))
+            services.AddHostedService<MaturityProcessingWorker>();
+
+        if (runAll || argsLower.Contains("Securities-Revaluation"))
+            services.AddHostedService<RevaluationWorker>();
+    })
+    .ConfigureLogging(logging =>
+    {
+        logging.ClearProviders();
+        logging.AddConsole();
+    });
+
+await builder.Build().RunAsync();

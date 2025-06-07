@@ -12,6 +12,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\RetailCore-Securities-Management.Domain\RetailCore-Securities-Management.Domain.csproj" />
+    <ProjectReference Include="..\Securities-Daily-Interest-Accruals-Job\Securities-Daily-Interest-Accruals.csproj" />
   </ItemGroup>
 
 </Project>
