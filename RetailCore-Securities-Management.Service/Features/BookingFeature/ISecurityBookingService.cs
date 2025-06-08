@@ -2,6 +2,8 @@
 using RetailCore_Securities_Management.Domain.Entities.Booking;
 using RetailCore_Securities_Management.Domain.Models;
 using RetailCore_Securities_Management.Service.Features.BookingFeature.Models;
+using Microsoft.AspNetCore.Mvc;
+using RetailCore_Securities_Management.Domain.Entities;
 
 namespace RetailCore_Securities_Management.Service.Features.BookingFeature
 {
@@ -19,5 +21,10 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
         Task<AppResponse<object>> GetSecurityInstrumentStats(SecurityStatsFilter filter, AppUser user);
         Task<AppResponse<object>> GetTradingActivityStats(SecurityStatsFilter filter, AppUser user);
         Task<AppResponse<int>> MaturedCustomerInvestmentCount(string filterBy, AppUser user);
+        Task<AppResponse<Guid>> AddSoloTrade(NewBookingModel model, AppUser user, string token);
+        Task<AppResponse<List<Guid>>> AddSoloTradeBulk(List<NewBookingModel> models, AppUser user, string token);
+       
+        Task<List<SoloTradeImportModel>> GetSoloTradeTemplateData();
+        Task<List<SoloTradeImportResponseModel>> ValidateSoloTradeImport(List<SoloTradeImportModel> models);
     }
 }

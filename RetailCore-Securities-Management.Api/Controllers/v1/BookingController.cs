@@ -7,6 +7,9 @@ using RetailCore_Securities_Management.Domain.Models;
 using RetailCore_Securities_Management.Service.Features.ActivityLogFeatures;
 using RetailCore_Securities_Management.Service.Features.BookingFeature;
 using RetailCore_Securities_Management.Service.Features.BookingFeature.Models;
+using Microsoft.AspNetCore.Http;
+
+using Ganss.Excel;
 
 namespace RetailCore_Securities_Management.Api.Controllers.v1
 {
@@ -112,6 +115,61 @@ namespace RetailCore_Securities_Management.Api.Controllers.v1
         {
             var result = await _service.GetTradingActivityStats(filter, user);
             return Ok(result);
+        }
+
+      
+        [HttpPost("thirdparty-solo/add")]
+        public async Task<IActionResult> AddThirdPartySoloTrade([FromBody] NewBookingModel model)
+        {
+            var result = await _service.AddSoloTrade(model, CurrentUser, GetBearerToken());
+            return Ok(result);
+        }
+
+        [HttpGet("thirdparty-solo/template")]
+        public async Task<IActionResult> DownloadSoloTradeTemplate()
+        {
+            var template = await _service.GetSoloTradeTemplateData();
+            using var stream = new MemoryStream();
+            var excelMapper = new Ganss.Excel.ExcelMapper();
+            excelMapper.Save(stream, template, "SoloTradeTemplate");
+            stream.Position = 0;
+            var fileName = $"SoloTradeTemplate_{DateTime.UtcNow:yyyyMMddHHmmss}.xlsx";
+            var fileBytes = stream.ToArray();
+            return File(fileBytes, "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", fileName);
+        }
+
+        [HttpPost("thirdparty-solo/bulk")]
+        public async Task<IActionResult> BulkSoloTrade(IFormFile file)
+        {
+            var fileStream = file.OpenReadStream();
+            var mapper = new ExcelMapper(fileStream);
+            var items = mapper.Fetch<SoloTradeImportModel>();
+            
+           
+            var validationResults = await _service.ValidateSoloTradeImport(items.ToList());
+       
+            if (validationResults.Any(r => !r.Status))
+            {
+                return BadRequest(new AppResponse<object>(validationResults, "Validation failed", "Please fix the errors in the Excel file"));
+            }
+
+            var models = items.Select(item => new NewBookingModel
+            {
+                ProductId = item.ProductId,
+                TradeDate = item.TradeDate,
+                ValueDate = item.ValueDate,
+                FaceValue = item.FaceValue,
+                Price = item.Price,
+                Consideration = item.Consideration,
+                Commission = item.Commission,
+                FMDQCharge = item.FMDQCharge,
+                Yield = item.Yield,
+                DiscountRate = item.DiscountRate,
+                BookingTransactionType = BookingTransactionType.SoloTrade
+            }).ToList();
+
+            var results = await _service.AddSoloTradeBulk(models, CurrentUser, GetBearerToken());
+            return Ok(results);
         }
     }
 }
