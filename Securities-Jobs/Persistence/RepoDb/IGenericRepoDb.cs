@@ -1,4 +1,4 @@
-﻿namespace Mizan.IslamicInvestmentApi.Domain.Interfaces.RepoDB;
+﻿namespace Securities_Jobs.Persistence.RepoDb;
 /// <summary>
 /// Represents a generic repository interface for data access operations.
 /// </summary>

@@ -25,7 +25,7 @@ var builder = Host.CreateDefaultBuilder(args)
             {
                 npgsqlOptions
                     .EnableRetryOnFailure(maxRetryCount: 3, maxRetryDelay: TimeSpan.FromSeconds(5), errorCodesToAdd: null)
-                    .MigrationsAssembly("RetailCore-Securities-Management.Infrastructure");
+                    .MigrationsAssembly("Securities_Jobs.Persistence");
             }),
             ServiceLifetime.Transient);
 

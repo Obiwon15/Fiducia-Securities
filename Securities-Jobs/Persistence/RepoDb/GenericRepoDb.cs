@@ -1,9 +1,8 @@
-﻿using Mizan.IslamicInvestmentApi.Domain.Interfaces.RepoDB;
-using RepoDb;
+﻿using RepoDb;
 using RepoDb.Enumerations;
 using Securities_Jobs.Persistence;
 
-namespace Mizan.IslamicInvestmentApi.Infrastructure.Repositories.RepoDb;
+namespace Securities_Jobs.Persistence.RepoDb;
 
 public class GenericRepoDb<T> : IGenericRepoDb<T> where T : class
 {
