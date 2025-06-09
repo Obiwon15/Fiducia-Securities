@@ -40,9 +40,9 @@ public class GenericRepoDb<T> : IGenericRepoDb<T> where T : class
     }
 
     /// <inheritdoc />
-    public async Task<IEnumerable<T>> GetWhereAsync(object where)
+    public async Task<IEnumerable<T>> GetWhereAsync(object where, IEnumerable<OrderField> orderBy = default)
     {
-        return await _dbContext.Connection.QueryAsync<T>(where);
+        return await _dbContext.Connection.QueryAsync<T>(where,orderBy: orderBy);
     }
 
     /// <inheritdoc />

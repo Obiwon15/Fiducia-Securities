@@ -1,4 +1,6 @@
-﻿namespace Securities_Jobs.Persistence.RepoDb;
+﻿using RepoDb;
+
+namespace Securities_Jobs.Persistence.RepoDb;
 /// <summary>
 /// Represents a generic repository interface for data access operations.
 /// </summary>
@@ -85,5 +87,5 @@ public interface IGenericRepoDb<T> where T : class
     /// </summary>
     /// <param name="where">The condition to filter entities.</param>
     /// <returns>A collection of filtered entities.</returns>
-    Task<IEnumerable<T>> GetWhereAsync(object where);
+    Task<IEnumerable<T>> GetWhereAsync(object where, IEnumerable<OrderField>? orderBy = default);
 }

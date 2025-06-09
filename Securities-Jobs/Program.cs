@@ -7,6 +7,7 @@ using Securities_Jobs.Persistence;
 using Microsoft.EntityFrameworkCore;
 using System.Data;
 using Npgsql;
+using Securities_Jobs.DailyInterestAccrualsWorker1Services;
 
 var argsLower = args.Select(a => a.ToLower()).ToList();
 var runAll = argsLower.Contains("all") || args.Length == 0;
@@ -32,6 +33,9 @@ var builder = Host.CreateDefaultBuilder(args)
         services.AddTransient<IDbConnection>(sp =>
             new NpgsqlConnection(connectionString));
 
+        // Register services
+        services.AddScoped<InterestAccrualService>();
+
         if (runAll || argsLower.Contains("Securities-Amortization"))
             services.AddHostedService<AmortizationWorker>();
 
@@ -39,7 +43,7 @@ var builder = Host.CreateDefaultBuilder(args)
             services.AddHostedService<CouponPayProcessingWorker>();
 
         if (runAll || argsLower.Contains("Securities-Daily-Interest"))
-            services.AddHostedService<DailyInterestAccrualsWorker>();
+            services.AddHostedService<DailyInterestAccrualsWorker1>();
 
         if (runAll || argsLower.Contains("Securities-Maturity"))
             services.AddHostedService<MaturityProcessingWorker>();

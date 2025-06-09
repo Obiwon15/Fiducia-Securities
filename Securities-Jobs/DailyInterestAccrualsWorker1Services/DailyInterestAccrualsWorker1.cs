@@ -1,0 +1,47 @@
+namespace Securities_Jobs.DailyInterestAccrualsWorker1Services;
+
+public class DailyInterestAccrualsWorker1 : BackgroundService
+{
+    private readonly ILogger<DailyInterestAccrualsWorker1> _logger;
+    private readonly IServiceProvider _serviceProvider;
+
+    public DailyInterestAccrualsWorker1(
+        IServiceProvider serviceProvider,
+        ILogger<DailyInterestAccrualsWorker1> logger)
+    {
+        _logger = logger;
+        _serviceProvider = serviceProvider;
+    }
+
+    protected override async Task ExecuteAsync(CancellationToken stoppingToken)
+    {
+        while (!stoppingToken.IsCancellationRequested)
+        {
+            try
+            {
+                _logger.LogInformation("Daily Interest Accrual job starting at: {time}", DateTimeOffset.Now);
+
+                // Process for previous business day
+                var processingDate = DateOnly.FromDateTime(DateTime.Now.AddDays(-1));
+
+                using (var scope = _serviceProvider.CreateScope())
+                {
+                    var accrualService = scope.ServiceProvider.GetRequiredService<InterestAccrualService>();
+                    await accrualService.ProcessDailyAccruals(processingDate, stoppingToken);
+                }
+
+                _logger.LogInformation("Daily Interest Accrual job completed at: {time}", DateTimeOffset.Now);
+
+                // Wait until next day
+                var nextRun = DateTime.Now.Date.AddDays(1).AddHours(1); // Run at 1 AM
+                var delay = nextRun - DateTime.Now;
+                await Task.Delay(delay, stoppingToken);
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "Error occurred in Daily Interest Accrual job");
+                await Task.Delay(TimeSpan.FromMinutes(5), stoppingToken); // Wait 5 minutes before retrying
+            }
+        }
+    }
+}

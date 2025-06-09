@@ -1,54 +1,50 @@
 using Microsoft.Extensions.DependencyInjection;
-using System.Threading.Channels;
+using Microsoft.Extensions.Hosting;
+using Microsoft.Extensions.Logging;
 
-namespace Securities_Daily_Interest_Accruals_Job
+namespace Securities_Daily_Interest_Accruals_Job;
+
+public class DailyInterestAccrualsWorker : BackgroundService
 {
-    public class DailyInterestAccrualsWorker : BackgroundService
+    private readonly ILogger<DailyInterestAccrualsWorker> _logger;
+    private readonly IServiceProvider _serviceProvider;
+
+    public DailyInterestAccrualsWorker(
+        IServiceProvider serviceProvider,
+        ILogger<DailyInterestAccrualsWorker> logger)
     {
-        private readonly ILogger<DailyInterestAccrualsWorker> _logger;
-        private readonly IServiceProvider _serviceProvider;
-        //private readonly Channel<(EocRequestModel model, string token)> _channel;
+        _logger = logger;
+        _serviceProvider = serviceProvider;
+    }
 
-        public DailyInterestAccrualsWorker(IServiceProvider serviceProvider, ILogger<DailyInterestAccrualsWorker> logger)
+    protected override async Task ExecuteAsync(CancellationToken stoppingToken)
+    {
+        while (!stoppingToken.IsCancellationRequested)
         {
-            _logger = logger;
-            _serviceProvider = serviceProvider;
-            //_channel = Channel.CreateUnbounded<(EocRequestModel, string)>();
-        }
-
-        //public async Task QueueBackgroundWorkItem(EocRequestModel eocRequestModel, string token)
-        //{
-        //    await _channel.Writer.WriteAsync((eocRequestModel, token));
-        //}
-
-        protected override async Task ExecuteAsync(CancellationToken stoppingToken)
-        {
-            while (!stoppingToken.IsCancellationRequested)
+            try
             {
-                if (_logger.IsEnabled(LogLevel.Information))
-                {
-                    _logger.LogInformation("Worker running at: {time}", DateTimeOffset.Now);
-                }
-                
-                /*await foreach (var (eocRequestModel, token) in _channel.Reader.ReadAllAsync(stoppingToken))
-                {
-                    try
-                    {
-                        using (var scope = _serviceProvider.CreateScope())
-                        {
-                            _logger.LogInformation("Investment Daily Interest Accrual Processing initiated");
+                _logger.LogInformation("Daily Interest Accrual job starting at: {time}", DateTimeOffset.Now);
 
-                            var eodService = scope.ServiceProvider.GetRequiredService<IEodService>();
-                            await eodService.ProcessInterest(eocRequestModel, token);
-                            _logger.LogInformation("Investment Daily Interest Accrual Processing completed successfully");
-                        }
-                    }
-                    catch (Exception ex)
-                    {
-                        _logger.LogError(ex, "Error occurred while processing Investment Daily Interest Accrual");
-                    }
-                }*/
-                await Task.Delay(1000, stoppingToken);
+                // Process for previous business day
+                var processingDate = DateOnly.FromDateTime(DateTime.Now.AddDays(-1));
+
+                using (var scope = _serviceProvider.CreateScope())
+                {
+                    //var accrualService = scope.ServiceProvider.GetRequiredService<InterestAccrualService>();
+                    //await accrualService.ProcessDailyAccruals(processingDate, stoppingToken);
+                }
+
+                _logger.LogInformation("Daily Interest Accrual job completed at: {time}", DateTimeOffset.Now);
+
+                // Wait until next day
+                var nextRun = DateTime.Now.Date.AddDays(1).AddHours(1); // Run at 1 AM
+                var delay = nextRun - DateTime.Now;
+                await Task.Delay(delay, stoppingToken);
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "Error occurred in Daily Interest Accrual job");
+                await Task.Delay(TimeSpan.FromMinutes(5), stoppingToken); // Wait 5 minutes before retrying
             }
         }
     }

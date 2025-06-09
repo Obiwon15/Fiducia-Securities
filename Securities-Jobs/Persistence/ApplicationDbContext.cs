@@ -1,15 +1,20 @@
-using System.Data;
 using Microsoft.EntityFrameworkCore;
+using System.Data;
 
-namespace Securities_Jobs.Persistence;
-
-public class ApplicationDbContext(DbContextOptions<ApplicationDbContext> options) : DbContext(options)
+namespace Securities_Jobs.Persistence
 {
-    // Used by Dapper
-    public IDbConnection Connection => Database.GetDbConnection();
-
-    protected override void OnModelCreating(ModelBuilder modelBuilder)
+    public class ApplicationDbContext : DbContext
     {
-        base.OnModelCreating(modelBuilder);
+        public ApplicationDbContext(DbContextOptions<ApplicationDbContext> options) : base(options)
+        {
+        }
+
+        // Used by Dapper
+        public IDbConnection Connection => Database.GetDbConnection();
+
+        protected override void OnModelCreating(ModelBuilder modelBuilder)
+        {
+            base.OnModelCreating(modelBuilder);
+        }
     }
 }
