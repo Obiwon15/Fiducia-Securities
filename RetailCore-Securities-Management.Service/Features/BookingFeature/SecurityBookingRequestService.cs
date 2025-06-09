@@ -87,14 +87,25 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
             switch (record.RequestType)
             {
                 case RequestType.Create:
+                    switch (record.BookingTransactionType)
+                    {
+                        case BookingTransactionType.Pledge:
+                            await ApprovePledgeCreation(record, user, token);
+                            break;
 
-                    if (record.BookingTransactionType == BookingTransactionType.Pledge)
-                        await ApprovePledgeCreation(record, user, token);
-                    else
-                        await ApproveCreation(record, user, token);
+                        case BookingTransactionType.SoloTrade:
+                            await ApproveSoloTrade(record, user, token);
+                            break;
 
+                        case BookingTransactionType.Settlement:
+                            await ApproveSettlement(record, user, token);
+                            break;
+
+                        default:
+                            await ApproveCreation(record, user, token);
+                            break;
+                    }
                     break;
-
 
                 case RequestType.Modify:
                     await ApproveModification(record, user);
@@ -217,6 +228,49 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
             else
                 await BookDiscountInstrument(request, user, token, model, securityBooking, product, description, existed, existingSecurity);
 
+        }
+
+        private async Task ApproveSoloTrade(SecurityBookingRequest request, AppUser user, string token)
+        {
+            //check for the trade direction to know if its BUY or SELL
+
+
+            //If BUY (debit pool account and credit customers account)
+            //debit customer account for charges
+            //debit customers account for commission
+
+            //If SELL (debit customers account and credit pool account)
+            //debit customer account for charges
+            //debit customers account for commission
+
+            //make API call to chart of account to fetch the Pool account for the security booking
+            //TBD by Ugo //make API call to fetch charges for the security booking
+            //make API call to Journal Posting to debit and credit the accounts
+
+            await Task.CompletedTask;
+        }
+
+        private async Task ApproveSettlement(SecurityBookingRequest request, AppUser user, string token)
+        {
+            //This contains the logic for settlement of securities
+
+            //check for profit and loss booking for Settlement
+
+            //If Sell Contribution amount is greater than Buy Contribution amount, thats a PROFIT
+                //If Profit (debit Pool account and credit customers account)
+                //debit customer account for charges
+                //debit customers account for commission
+
+            //If BUY Contribution amount is greater than SELL Contribution amount, thats a LOSS
+                //If loss (debit customers account and credit Pool account)
+                //debit customer account for charges
+                //debit customers account for commission
+
+            //make API call to chart of account to fetch the Pool account for the security booking
+            //TBD by Ugo //make API call to fetch charges for the security booking
+            //make API call to Journal Posting to debit and credit the accounts
+
+            await Task.CompletedTask;
         }
 
         private async Task<string> BookDiscountInstrument(SecurityBookingRequest request, AppUser user, string token, NewBookingModel model, SecurityBooking securityBooking, Product product, string description, bool existed, SecurityBooking existingSecurity)

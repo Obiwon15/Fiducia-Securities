@@ -91,9 +91,8 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
             request.SecurityBookingId = bookingId;
             BookingMapper.RequestMapping(model, requestType, actiontype, user, options, request);
 
-            if (model.ProductId is not null)
+            if (model.ProductId is not null && model.BookingTransactionType is not (BookingTransactionType.SoloTrade or BookingTransactionType.Settlement))
             {
-
                 var product = await _repoProduct.GetByIdAsync(model.ProductId.Value);
 
                 if (product != null)
