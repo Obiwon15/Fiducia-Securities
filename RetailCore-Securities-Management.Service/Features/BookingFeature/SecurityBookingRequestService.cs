@@ -9,9 +9,12 @@ using RetailCore_Securities_Management.Service.Features.ActivityLogFeatures;
 using RetailCore_Securities_Management.Service.Features.BondCalculationFeature;
 using RetailCore_Securities_Management.Service.Features.BookingFeature.Models;
 using RetailCore_Securities_Management.Service.Features.DiscountCalculationFeature.cs;
+using RetailCore_Securities_Management.Service.Features.JournalPostingFeatures;
+using RetailCore_Securities_Management.Service.Features.JournalPostingFeatures.Models;
 using RetailCore_Securities_Management.Service.Features.ProductRequestFeature.Models;
 using System.ComponentModel.DataAnnotations;
 using System.Text.Json;
+using System.Xml.Serialization;
 
 namespace RetailCore_Securities_Management.Service.Features.BookingFeature
 {
@@ -29,10 +32,9 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
         private readonly IGenericRepository<CustomerSecurityBooking> _customerBooking;
         private readonly IDiscountCalculatorService _discountCalc;
         private readonly IGenericRepository<PledgeInstrument> _repoPledgeInstruments;
+        private readonly IJournalPostService _journalPostService;
 
-
-
-        public SecurityBookingRequestService(IGenericRepository<SecurityBooking> securityBookingRepository, IGenericRepository<SecurityBookingRequest> securityBookingRequestRepository, ISecurityActivityLogService activitylogService, IGenericRepository<Product> repoProduct, IAccountEntry accountingEntry, IBondCalculationService calculator, IGenericRepository<SecurityTransaction> repoTransaction, IGenericRepository<SubAccount> repoSubAccount, IGenericRepository<CouponSchedule> securityCouponDates, IGenericRepository<CustomerSecurityBooking> customerBooking, IDiscountCalculatorService discountCalc, IGenericRepository<PledgeInstrument> repoPledgeInstruments)
+        public SecurityBookingRequestService(IGenericRepository<SecurityBooking> securityBookingRepository, IGenericRepository<SecurityBookingRequest> securityBookingRequestRepository, ISecurityActivityLogService activitylogService, IGenericRepository<Product> repoProduct, IAccountEntry accountingEntry, IBondCalculationService calculator, IGenericRepository<SecurityTransaction> repoTransaction, IGenericRepository<SubAccount> repoSubAccount, IGenericRepository<CouponSchedule> securityCouponDates, IGenericRepository<CustomerSecurityBooking> customerBooking, IDiscountCalculatorService discountCalc, IGenericRepository<PledgeInstrument> repoPledgeInstruments, IJournalPostService journalPostService)
         {
             _securityBookingRepository = securityBookingRepository;
             _repo = securityBookingRequestRepository;
@@ -46,6 +48,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
             _customerBooking = customerBooking;
             _discountCalc = discountCalc;
             _repoPledgeInstruments = repoPledgeInstruments;
+            _journalPostService = journalPostService;
         }
 
         public async Task<AppResponse<bool>> Delete(Guid requestId, AppUser user)
@@ -250,27 +253,122 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
             await Task.CompletedTask;
         }
 
-        private async Task ApproveSettlement(SecurityBookingRequest request, AppUser user, string token)
-        {
+        //private async Task ApproveSettlement(SecurityBookingRequest request, AppUser user, string token)
+        //{
             //This contains the logic for settlement of securities
 
             //check for profit and loss booking for Settlement
 
             //If Sell Contribution amount is greater than Buy Contribution amount, thats a PROFIT
-                //If Profit (debit Pool account and credit customers account)
-                //debit customer account for charges
-                //debit customers account for commission
+            //If Profit (debit Pool account and credit customers account)
+            //debit customer account for charges
+            //debit customers account for commission
 
             //If BUY Contribution amount is greater than SELL Contribution amount, thats a LOSS
-                //If loss (debit customers account and credit Pool account)
-                //debit customer account for charges
-                //debit customers account for commission
+            //If loss (debit customers account and credit Pool account)
+            //debit customer account for charges
+            //debit customers account for commission
 
             //make API call to chart of account to fetch the Pool account for the security booking
             //TBD by Ugo //make API call to fetch charges for the security booking
             //make API call to Journal Posting to debit and credit the accounts
 
-            await Task.CompletedTask;
+            private async Task ApproveSettlement(SecurityBookingRequest request, AppUser user, string token)
+        {
+            decimal profitOrLoss = request.SellConsideration - request.BuyConsideration;
+
+            bool isProfit = profitOrLoss > 0;
+            bool isLoss = profitOrLoss < 0;
+
+            if (!isProfit && !isLoss && request.Commission == 0 && request.SECAndFMDQCharges == 0)
+                return; // nothing to post
+
+            JournalPostModel journal = new()
+            {
+                currencyCode = "NGN",//accountingInfo.product.Currency,
+                reconciliationRemarks = $"{(isProfit ? "Profit" : isLoss ? "Loss" : "Charges/Commission")} settlement for security Security Name",
+                transactionSubSource = isProfit ? TransactionSubSource.SALEOFSECURITIES : TransactionSubSource.PURCHASEOFSECURITIES,
+                requestId = request.Id.ToString()//transaction.JournalPostingReference
+            };
+
+            if (isProfit)
+            {
+                // 1. Debit pool account (bank's gain)
+                journal.AddDebitEntry(new()
+                {
+                    debitAccountNumber = "00000000000",//glMapping.PoolAccount
+                    debitAmount = profitOrLoss,
+                    debitNarration = $"Profit on sale of Security Name"
+                });
+
+                // 2. Credit customer account
+                journal.AddCreditEntry(new()
+                {
+                    creditAccountNumber = "00000000000", //request.CustomerAccount,
+                    creditAmount = profitOrLoss,
+                    creditNarration = $"Customer credited for profit on Security Name"
+                });
+            }
+
+            if (isLoss)
+            {
+                decimal lossAmount = Math.Abs(profitOrLoss);
+
+                // 1. Debit customer account
+                journal.AddDebitEntry(new()
+                {
+                    debitAccountNumber = "00000000000",//request.CustomerAccount,
+                    debitAmount = lossAmount,
+                    debitNarration = $"Customer debited for loss on Security Name"
+                });
+
+                // 2. Credit pool account
+                journal.AddCreditEntry(new()
+                {
+                    creditAccountNumber = "00000000000",//glMapping.PoolAccount,
+                    creditAmount = lossAmount,
+                    creditNarration = $"Loss credited to pool for Security Name"
+                });
+            }
+
+            // 3. Debit customer for SEC/FMDQ charges, credit SEC charges GL
+            if (request.SECAndFMDQCharges > 0)
+            {
+                journal.AddDebitEntry(new()
+                {
+                    debitAccountNumber = "00000000000",//request.CustomerAccount,
+                    debitAmount = request.SECAndFMDQCharges,
+                    debitNarration = $"SEC & FMDQ charges for Security Name"
+                });
+
+                journal.AddCreditEntry(new()
+                {
+                    creditAccountNumber = "00000000000",//glMapping.SecChargeGL,
+                    creditAmount = request.SECAndFMDQCharges,
+                    creditNarration = $"Credit SEC & FMDQ GL for Security Name"
+                });
+            }
+
+            // 4. Debit customer for Commission, credit commission GL
+            if (request.Commission > 0)
+            {
+                journal.AddDebitEntry(new()
+                {
+                    debitAccountNumber = "00000000000",//request.CustomerAccount,
+                    debitAmount = request.Commission,
+                    debitNarration = $"Commission for Security Name"
+                });
+
+                journal.AddCreditEntry(new()
+                {
+                    creditAccountNumber = "00000000000",//glMapping.CommissionGL,
+                    creditAmount = request.Commission,
+                    creditNarration = $"Credit commission GL for Security Name"
+                });
+            }
+
+            await _journalPostService.PostJournal(journal, user, token);
+
         }
 
         private async Task<string> BookDiscountInstrument(SecurityBookingRequest request, AppUser user, string token, NewBookingModel model, SecurityBooking securityBooking, Product product, string description, bool existed, SecurityBooking existingSecurity)
