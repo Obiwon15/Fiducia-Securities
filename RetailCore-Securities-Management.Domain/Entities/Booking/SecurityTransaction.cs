@@ -41,6 +41,7 @@ namespace RetailCore_Securities_Management.Domain.Entities.Booking
         public decimal Discount_Premium { get; set; }
         public decimal Mtm_Adjustment_Amount { get; set; }
         public string JournalPostingReference { get; set; }
+        public decimal Commission { get; set; }
 
 
     }
