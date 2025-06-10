@@ -27,6 +27,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
         private readonly IGenericRepository<SecurityTransaction> _repoSecurityTransaction;
 
         private readonly IGenericRepository<CouponSchedule> _repoCouponSchedule;
+
         public SecurityBookingService(IGenericRepository<SecurityBooking> repo, IGenericRepository<SecurityBookingRequest> repoRequest, ISecurityActivityLogService activitylogService, IAccountEntry accountingEntry, IBondCalculationService calculator, IGenericRepository<Product> repoProduct, ISecurityBookingRequestService bookingRequestService, IGenericRepository<SecurityTransaction> repoSecurityTransaction, IGenericRepository<CouponSchedule> repoCouponSchedule)
         {
             _repo = repo;
@@ -38,6 +39,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
             _bookingRequestService = bookingRequestService;
             _repoSecurityTransaction = repoSecurityTransaction;
             _repoCouponSchedule = repoCouponSchedule;
+           
         }
 
         public async Task<AppResponse<Guid>> Add(NewBookingModel model, AppUser user, string token)
@@ -284,59 +286,6 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
 
         }
 
-  
-        public async Task<AppResponse<Guid>> AddSoloTrade(NewBookingModel model, AppUser user, string token)
-        {
-
-            if (model.ProductId == null)
-                return new AppResponse<Guid>(Guid.Empty, "Product is required for solo trade", null);
-            if (model.FaceValue == null)
-                return new AppResponse<Guid>(Guid.Empty, "Face Value is required", null);
-            if (model.Consideration == null)
-                return new AppResponse<Guid>(Guid.Empty, "Consideration is required (should be calculated by frontend)", null);
-            if (model.Commission == null)
-                return new AppResponse<Guid>(Guid.Empty, "Commission is required (should be calculated by frontend)", null);
-            if (model.FMDQCharge == null)
-                return new AppResponse<Guid>(Guid.Empty, "SEC & FMDQ Charge is required (should be calculated by frontend)", null);
-
-            var product = await _repoProduct.GetByIdAsync(model.ProductId.Value);
-            if (product == null)
-                return new AppResponse<Guid>(Guid.Empty, "Product not found", null);
-
-            if (product.ProductType == ProductType.InterestBearing && model.Yield == null)
-                return new AppResponse<Guid>(Guid.Empty, "Yield is required for Interest-Bearing instrument", null);
-            if (product.ProductType == ProductType.NonInterestBearing && model.DiscountRate == null)
-                return new AppResponse<Guid>(Guid.Empty, "Discount Rate is required for Discounted instrument", null);
-
-            var options = new JsonSerializerOptions { PropertyNamingPolicy = JsonNamingPolicy.CamelCase };
-            SecurityBookingRequest request = await GetOrCreateBookingRequest(model);
-            BookingMapper.RequestMapping(model, RequestType.Create, "SoloTrade", user, options, request);
-            request.RequestStatus = RequestStatus.InReview;
-            var description = "Solo Trade booking submitted";
-
-            SecurityBooking booking = new();
-            booking.MapToBooking(model);
-
-            if (request.Id == Guid.Empty)
-                await _repoRequest.AddAsync(request);
-            else
-                await _repoRequest.UpdateAsync(request);
-
-   
-            if (user.Is_Super.ToLower() == "true")
-            {
-                await _bookingRequestService.ApproveRequest(request.Id, user, token);
-            }
-            else
-            {
-                request.MetaInfo = JsonSerializer.Serialize<NewBookingModel>(model, options);
-                request.RequestStatus = RequestStatus.InReview;
-                await _activitylogService.AddLog(new() { Description = description, SecurityBookingId = null, SecurityBookingRequestId = request.Id });
-            }
-
-            return new AppResponse<Guid>(request.Id, "Solo Trade booking request saved", null);
-        }
-
         public async Task<List<SoloTradeImportModel>> GetSoloTradeTemplateData()
         {
             return new List<SoloTradeImportModel>
@@ -403,35 +352,73 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
 
         public async Task<AppResponse<List<Guid>>> AddSoloTradeBulk(List<NewBookingModel> models, AppUser user, string token)
         {
-            var results = new List<Guid>();
+            var responses = new List<Guid>();
             var errors = new List<string>();
 
             foreach (var model in models)
             {
                 try
                 {
-                    var result = await AddSoloTrade(model, user, token);
-                    if (result.Succeeded)
+                    var product = await _repoProduct.GetByIdAsync(model.ProductId.Value);
+                    if (product is null)
                     {
-                        results.Add(result.Data);
+                        errors.Add($"Product not found for trade {model.ProductId}");
+                        continue;
+                    }
+
+                    if (product.ProductType == ProductType.InterestBearing)
+                    {
+                        if (model.Yield == null)
+                        {
+                            errors.Add($"Yield is required for Interest Bearing instrument {product.SecurityName}");
+                            continue;
+                        }
+                    }
+                    else 
+                    {
+                        if (model.DiscountRate == null)
+                        {
+                            errors.Add($"Discount Rate is required for Discount instrument {product.SecurityName}");
+                            continue;
+                        }
+                    }
+
+                    (bool status, string message, SecurityBookingRequest data) result;
+                    if (model.IsDraft)
+                    {
+                        result = await SaveDraftRequest(null, model, RequestType.Create, "Purchase", user);
                     }
                     else
                     {
-                        errors.Add($"Failed to process trade: {result.Message}");
+                        result = await SaveRequest(model, RequestType.Create, "Purchase", user, token);
+                    }
+
+                    if (result.status)
+                    {
+                        responses.Add(result.data.Id);
+                    }
+                    else
+                    {
+                        errors.Add($"Error processing trade for product {model.ProductId}: {result.message}");
                     }
                 }
                 catch (Exception ex)
                 {
-                    errors.Add($"Error processing trade: {ex.Message}");
+                    errors.Add($"Error processing trade for product {model.ProductId}: {ex.Message}");
                 }
             }
 
             if (errors.Any())
             {
-                return new AppResponse<List<Guid>>(results, "Some trades were processed successfully", string.Join(", ", errors));
+                return new AppResponse<List<Guid>>(responses, 
+                    $"Processed {responses.Count} trades with {errors.Count} errors", 
+                    string.Join(", ", errors));
             }
 
-            return new AppResponse<List<Guid>>(results, "All trades processed successfully", null);
+            return new AppResponse<List<Guid>>(responses, 
+                $"Successfully processed {responses.Count} trades", 
+                null);
         }
+
     }
 }
