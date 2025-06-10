@@ -301,6 +301,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
             st.SecurityName = product.SecurityName;
             st.Currency = product.Currency;
             st.Commission = model.Commission ?? 0;
+            st.TradeDirection = model.TradeDirection;
 
             if (product.CouponRate.HasValue)
                 st.CouponRate = product.CouponRate.Value;
@@ -364,9 +365,10 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
 
             request.RequestStatus = RequestStatus.Approved;
 
-           
-             GenerateJournalPostIdSoloTrade(securityBooking, st, product, 1);
-
+            var transactionCount = await _repoTransaction.Count(c => c.Deleted == false);
+            var journalTransactionCode = GenerateJournalPostId(securityBooking, st, product, transactionCount);
+            request.JournalPostingReference = journalTransactionCode;
+            st.JournalPostingReference = journalTransactionCode;
 
             var portfolioAccountDetails = await _repoPortfolioCategory.GetBy(c => c.Category == Portfolio_Type_Category.FVPL && c.Sub_Category == product.InterestBearingInstrumentType.Value);
             if (portfolioAccountDetails is null)
@@ -378,29 +380,41 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
 
             if (model.TradeDirection == TradeDirection.Buy)
             {
-
-                await _accountingEntry.DebitAccount(portfolioAccountDetails.CBN_NostroAccount, st.Consideration, "Net settlement for security purchase");
-                await _accountingEntry.DebitAccount(portfolioAccountDetails.CBN_NostroAccount, st.Commission, "Commission for security purchase");
-                await _accountingEntry.DebitAccount(portfolioAccountDetails.CBN_NostroAccount, fmdqCharge, "SEC & FMDQ Charges for security purchase");
-                
-                await _accountingEntry.CreditAccount(subAccountId, st.Consideration, "Net settlement received for security purchase");
-                await _accountingEntry.CreditAccount(subAccountId, st.Commission, "Commission received for security purchase");
-                await _accountingEntry.CreditAccount(subAccountId, fmdqCharge, "SEC & FMDQ Charges received");
+                await _accountingEntry.HandleSoloTradeAccounting(
+                    customerAccountNumber: subAccountId,
+                    bankInternalAccount: portfolioAccountDetails.CBN_NostroAccount,
+                    bankCommissionAccount: portfolioAccountDetails.CBN_NostroAccount,
+                    bankFmdqAccount: portfolioAccountDetails.CBN_NostroAccount,
+                    consideration: st.Consideration,
+                    commission: st.Commission,
+                    fmdqCharge: fmdqCharge,
+                    tradeDirection: TradeDirection.Buy,
+                    securityName: st.SecurityName,
+                    isInterestBearing: true,
+                    transactionReference: journalTransactionCode,
+                    currency: st.Currency
+                );
             }
-            else 
+            else
             {
-
-                await _accountingEntry.DebitAccount(subAccountId, st.Consideration, "Net settlement for security sale");
-                await _accountingEntry.DebitAccount(subAccountId, st.Commission, "Commission for security sale");
-                await _accountingEntry.DebitAccount(subAccountId, fmdqCharge, "SEC & FMDQ Charges for security sale");
-                
-                await _accountingEntry.CreditAccount(portfolioAccountDetails.CBN_NostroAccount, st.Consideration, "Net settlement received for security sale");
-                await _accountingEntry.CreditAccount(portfolioAccountDetails.CBN_NostroAccount, st.Commission, "Commission received for security sale");
-                await _accountingEntry.CreditAccount(portfolioAccountDetails.CBN_NostroAccount, fmdqCharge, "SEC & FMDQ Charges received");
+                await _accountingEntry.HandleSoloTradeAccounting(
+                    customerAccountNumber: subAccountId,
+                    bankInternalAccount: portfolioAccountDetails.CBN_NostroAccount,
+                    bankCommissionAccount: portfolioAccountDetails.CBN_NostroAccount,
+                    bankFmdqAccount: portfolioAccountDetails.CBN_NostroAccount,
+                    consideration: st.Consideration,
+                    commission: st.Commission,
+                    fmdqCharge: fmdqCharge,
+                    tradeDirection: TradeDirection.Sell,
+                    securityName: st.SecurityName,
+                    isInterestBearing: true,
+                    transactionReference: journalTransactionCode,
+                    currency: st.Currency
+                );
             }
 
-            await _activitylogService.AddLog(new() { Description = description, SecurityBookingId = securityBooking.Id, SecurityBookingRequestId = request.Id });
-            return description;
+            await _repoTransaction.AddAsync(st);
+            return journalTransactionCode;
         }
 
         private async Task<string> BookDiscountInstrumentForSoloTrade(SecurityBookingRequest request, AppUser user, string token, NewBookingModel model, SecurityBooking securityBooking, Product product, string description, bool existed, SecurityBooking existingSecurity)
@@ -420,6 +434,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
             st.SecurityName = product.SecurityName;
             st.Currency = product.Currency;
             st.Commission = model.Commission ?? 0;
+            st.TradeDirection = model.TradeDirection;
 
             if (model.BookingType == BookingType.Customer)
             {
@@ -480,9 +495,11 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
 
             request.RequestStatus = RequestStatus.Approved;
 
-            await SetJournalReference(request, securityBooking, product, st);
+            var transactionCount = await _repoTransaction.Count(c => c.Deleted == false);
+            var journalTransactionCode = GenerateJournalPostId(securityBooking, st, product, transactionCount);
+            request.JournalPostingReference = journalTransactionCode;
+            st.JournalPostingReference = journalTransactionCode;
 
-    
             var portfolioAccountDetails = await _repoPortfolioCategory.GetBy(c => c.Category == Portfolio_Type_Category.FVPL && c.Sub_Category == product.InterestBearingInstrumentType.Value);
             if (portfolioAccountDetails is null)
             {
@@ -491,28 +508,43 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
             var subAccountId = model.SubAccountId?.ToString();
             var fmdqCharge = st.FMDQCharge ?? 0;
 
-
             if (model.TradeDirection == TradeDirection.Buy)
             {
-
-                await _accountingEntry.DebitAccount(portfolioAccountDetails.CBN_NostroAccount, st.Consideration, "Net settlement for security purchase");
-                await _accountingEntry.DebitAccount(portfolioAccountDetails.CBN_NostroAccount, st.Commission, "Commission for security purchase");
-                
-                await _accountingEntry.CreditAccount(subAccountId, st.Consideration, "Net settlement received for security purchase");
-                await _accountingEntry.CreditAccount(subAccountId, st.Commission, "Commission received for security purchase");
+                await _accountingEntry.HandleSoloTradeAccounting(
+                    customerAccountNumber: subAccountId,
+                    bankInternalAccount: portfolioAccountDetails.CBN_NostroAccount,
+                    bankCommissionAccount: portfolioAccountDetails.CBN_NostroAccount,
+                    bankFmdqAccount: portfolioAccountDetails.CBN_NostroAccount,
+                    consideration: st.Consideration,
+                    commission: st.Commission,
+                    fmdqCharge: fmdqCharge,
+                    tradeDirection: TradeDirection.Buy,
+                    securityName: st.SecurityName,
+                    isInterestBearing: false,
+                    transactionReference: journalTransactionCode,
+                    currency: st.Currency
+                );
             }
-            else 
+            else
             {
-  
-                await _accountingEntry.DebitAccount(subAccountId, st.Consideration, "Net settlement for security sale");
-                await _accountingEntry.DebitAccount(subAccountId, st.Commission, "Commission for security sale");
-                
-                await _accountingEntry.CreditAccount(portfolioAccountDetails.CBN_NostroAccount, st.Consideration, "Net settlement received for security sale");
-                await _accountingEntry.CreditAccount(portfolioAccountDetails.CBN_NostroAccount, st.Commission, "Commission received for security sale");
+                await _accountingEntry.HandleSoloTradeAccounting(
+                    customerAccountNumber: subAccountId,
+                    bankInternalAccount: portfolioAccountDetails.CBN_NostroAccount,
+                    bankCommissionAccount: portfolioAccountDetails.CBN_NostroAccount,
+                    bankFmdqAccount: portfolioAccountDetails.CBN_NostroAccount,
+                    consideration: st.Consideration,
+                    commission: st.Commission,
+                    fmdqCharge: fmdqCharge,
+                    tradeDirection: TradeDirection.Sell,
+                    securityName: st.SecurityName,
+                    isInterestBearing: false,
+                    transactionReference: journalTransactionCode,
+                    currency: st.Currency
+                );
             }
 
-            await _activitylogService.AddLog(new() { Description = description, SecurityBookingId = securityBooking.Id, SecurityBookingRequestId = request.Id });
-            return description;
+            await _repoTransaction.AddAsync(st);
+            return journalTransactionCode;
         }
 
         private async Task ApproveSettlement(SecurityBookingRequest request, AppUser user, string token)
