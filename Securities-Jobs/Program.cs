@@ -1,6 +1,5 @@
 using Securities_Amortization;
 using Securities_Coupon_Pay_Processing_Job;
-using Securities_Daily_Interest_Accruals_Job;
 using Securities_Maturity_Processing;
 using Securities_Revaluation_Job;
 using Securities_Jobs.Persistence;
