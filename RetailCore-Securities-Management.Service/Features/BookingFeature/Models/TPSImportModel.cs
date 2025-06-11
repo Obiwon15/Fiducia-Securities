@@ -49,4 +49,8 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature.Model
         public List<string> Errors { get; set; } = new();
         public Guid Id { get; set; } = Guid.NewGuid();
     }
-}
+
+
+
+    
+    }
