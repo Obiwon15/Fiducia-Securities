@@ -235,5 +235,140 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
             await _repoCouponSchedule.DeleteManyAsync(couponSechedule.ToList());
 
         }
+
+
+        public async Task<List<SoloTradeImportModel>> GetSoloTradeTemplateData()
+        {
+            return new List<SoloTradeImportModel>
+            {
+                new SoloTradeImportModel
+                {
+                    ProductId = Guid.Empty,
+                    TradeDate = DateOnly.FromDateTime(DateTime.Now),
+                    ValueDate = DateOnly.FromDateTime(DateTime.Now),
+                    FaceValue = 0,
+                    Price = 0,
+                    Consideration = 0,
+                    Commission = 0,
+                    FMDQCharge = 0,
+                    Yield = 0,
+                    DiscountRate = 0,
+                    ProductType = Domain.Entities.ProductType.InterestBearing
+                }
+            };
+        }
+
+        public async Task<List<SoloTradeImportResponseModel>> ValidateSoloTradeImport(List<SoloTradeImportModel> models)
+        {
+            var validator = new SoloTradeImportValidator();
+            var results = new List<SoloTradeImportResponseModel>();
+
+            foreach (var model in models)
+            {
+                var response = new SoloTradeImportResponseModel
+                {
+                    ProductId = model.ProductId,
+                    TradeDate = model.TradeDate,
+                    ValueDate = model.ValueDate,
+                    FaceValue = model.FaceValue,
+                    Price = model.Price,
+                    Consideration = model.Consideration,
+                    Commission = model.Commission,
+                    FMDQCharge = model.FMDQCharge,
+                    Yield = model.Yield,
+                    DiscountRate = model.DiscountRate,
+                    ProductType = model.ProductType
+                };
+
+
+                var product = await _repoProduct.GetByIdAsync(model.ProductId);
+                if (product == null)
+                {
+                    response.Errors.Add($"Product with ID {model.ProductId} not found");
+                }
+                else
+                {
+                    response.ProductType = product.ProductType;
+                }
+
+                var validationErrors = validator.Validate(response);
+                response.Errors.AddRange(validationErrors);
+                response.Status = response.Errors.Count == 0;
+
+                results.Add(response);
+            }
+
+            return results;
+        }
+
+        public async Task<AppResponse<List<Guid>>> AddSoloTradeBulk(List<NewBookingModel> models, AppUser user, string token)
+        {
+            var responses = new List<Guid>();
+            var errors = new List<string>();
+
+            foreach (var model in models)
+            {
+                try
+                {
+                    var product = await _repoProduct.GetByIdAsync(model.ProductId.Value);
+                    if (product is null)
+                    {
+                        errors.Add($"Product not found for trade {model.ProductId}");
+                        continue;
+                    }
+
+                    if (product.ProductType == ProductType.InterestBearing)
+                    {
+                        if (model.Yield == null)
+                        {
+                            errors.Add($"Yield is required for Interest Bearing instrument {product.SecurityName}");
+                            continue;
+                        }
+                    }
+                    else
+                    {
+                        if (model.DiscountRate == null)
+                        {
+                            errors.Add($"Discount Rate is required for Discount instrument {product.SecurityName}");
+                            continue;
+                        }
+                    }
+
+                    (bool status, string message, SecurityBookingRequest data) result;
+                    if (model.IsDraft)
+                    {
+                        result = await SaveDraftRequest(null, model, RequestType.Create, "Purchase", user);
+                    }
+                    else
+                    {
+                        result = await SaveRequest(model, RequestType.Create, "Purchase", user, token);
+                    }
+
+                    if (result.status)
+                    {
+                        responses.Add(result.data.Id);
+                    }
+                    else
+                    {
+                        errors.Add($"Error processing trade for product {model.ProductId}: {result.message}");
+                    }
+                }
+                catch (Exception ex)
+                {
+                    errors.Add($"Error processing trade for product {model.ProductId}: {ex.Message}");
+                }
+            }
+
+            if (errors.Any())
+            {
+                return new AppResponse<List<Guid>>(responses,
+                    $"Processed {responses.Count} trades with {errors.Count} errors",
+                    string.Join(", ", errors));
+            }
+
+            return new AppResponse<List<Guid>>(responses,
+                $"Successfully processed {responses.Count} trades",
+                null);
+        }
     }
 }
