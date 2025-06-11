@@ -168,7 +168,7 @@ namespace RetailCore_Securities_Management.Api.Controllers.v1
                 }
             }
 
-            var result = await _service.AddSoloTradeBulk(models, CurrentUser, GetBearerToken());
+            var result = await _service.AddTPSTradeBulk(models, CurrentUser, GetBearerToken());
             return Ok(result);
         }
     }
