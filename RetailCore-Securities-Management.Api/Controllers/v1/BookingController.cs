@@ -119,7 +119,7 @@ namespace RetailCore_Securities_Management.Api.Controllers.v1
         [HttpGet("template")]
         public async Task<IActionResult> DownloadSoloTradeTemplate()
         {
-            var template = await _service.GetSoloTradeTemplateData();
+            var template = await _service.GetTPSTradeTemplateData();
             using var stream = new MemoryStream();
             var excelMapper = new ExcelMapper();
             excelMapper.Save(stream, template, "SoloTradeTemplate");
@@ -141,7 +141,7 @@ namespace RetailCore_Securities_Management.Api.Controllers.v1
             {
                 var excel = new ExcelMapper(stream);
                 var records = excel.Fetch<TPSImportModel>();
-                var validationResults = await _service.ValidateSoloTradeImport(records.ToList());
+                var validationResults = await _service.ValidateTPSTradeImport(records.ToList());
 
                 if (validationResults.Any(r => !r.Status))
                 {
