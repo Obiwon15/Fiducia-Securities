@@ -4,6 +4,7 @@ using RetailCore_Securities_Management.Domain.Entities;
 using RetailCore_Securities_Management.Domain.Entities.Booking;
 using RetailCore_Securities_Management.Domain.Models;
 using RetailCore_Securities_Management.Infrastructure;
+using RetailCore_Securities_Management.Infrastructure.Migrations;
 using RetailCore_Securities_Management.Service.Features.AccountEntryFeature;
 using RetailCore_Securities_Management.Service.Features.ActivityLogFeatures;
 using RetailCore_Securities_Management.Service.Features.BondCalculationFeature;
@@ -275,6 +276,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
 
             private async Task ApproveSettlement(SecurityBookingRequest request, AppUser user, string token)
         {
+            //var description = "";
             decimal profitOrLoss = request.SellConsideration - request.BuyConsideration;
 
             bool isProfit = profitOrLoss > 0;
@@ -368,7 +370,96 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
             }
 
             await _journalPostService.PostJournal(journal, user, token);
+            //request.RequestStatus = RequestStatus.Approved;
+            //var journalTransactionCode = GenerateJournalPostId(securityBooking, st, product, transactionCount);
+            //request.JournalPostingReference = journalTransactionCode;
+            //st.JournalPostingReference = journalTransactionCode;
+            //await _repo.UpdateAsync(request);
 
+
+            var options = new JsonSerializerOptions { PropertyNamingPolicy = JsonNamingPolicy.CamelCase };
+            var model = JsonSerializer.Deserialize<NewBookingModel>(request.MetaInfo, options);
+
+            if (model.ProductId is null)
+                throw new ValidationException("No product selected");
+
+
+            SecurityBooking securityBooking = new();
+            securityBooking.MapToBooking(model);
+
+            var product = await _repoProduct.GetByIdAsync(securityBooking.ProductId);
+            if (product is null)
+                throw new ValidationException("Product selected for this booking not found");
+
+            if (product.ProductType == ProductType.NonInterestBearing)
+            {
+                if (model.DiscountRate is null)
+                    throw new ValidationException("Discount rate is required");
+
+                if (model.DiscountValue is null)
+                    throw new ValidationException("Discount Value is required");
+
+            }
+
+
+            securityBooking.SecurityCode = product.SecurityCode;
+            securityBooking.SecurityName = product.SecurityName;
+            securityBooking.Issuer = product.Issuer;
+            securityBooking.MaturityDate = product.MaturityDate;
+
+            var description = "";
+            bool existed = false;
+
+            var existingSecurity = await _securityBookingRepository.GetBy(c => c.SecurityCode == product.SecurityCode && c.Portfolio_Type_Category == model.Portfolio_Type_Category);
+            if (existingSecurity is null)
+            {
+                description = $"Security purchase created and approved for {securityBooking.BookingType.ToString()} by {user.FullName}";
+                securityBooking.Created_By = request.Created_By;
+                securityBooking.Created_By_Id = request.Created_By_Id;
+                securityBooking.Created_By_Branch = request.Created_By_Branch;
+                securityBooking.Created_By_BranchName = request.Created_By_BranchName;
+                securityBooking.SecurityBookingRequestId = request.Id;
+                securityBooking.ApprovedOn = DateTime.UtcNow;
+                securityBooking.Approved_By = user.FullName;
+                securityBooking.Approved_By_Id = user.UserId;
+                securityBooking.Approved_By_Branch_Id = user.BranchCode;
+
+            }
+            else
+            {
+                existed = true;
+                securityBooking = existingSecurity;
+            }
+
+
+            if (securityBooking.ProductType == ProductType.InterestBearing)
+                await BookInterestBearingInstrument(request, user, token, model, securityBooking, product, description, existed, existingSecurity);
+
+            else
+                await BookDiscountInstrument(request, user, token, model, securityBooking, product, description, existed, existingSecurity);
+
+
+            await _activitylogService.AddLog(new() { Description = "Third Party Settlement approved successfully", SecurityBookingRequestId = request.Id });
+
+        }
+
+        private string GenerateJournalPostId2(SecurityBooking booking, SecurityTransaction transaction, Product product, int count)
+        {
+            var transactiontypeCode = GetTransactType(transaction.BookingTransactionType);
+            var bearingtypeCode = GenerateBearingTypeCode(product.ProductType);
+            var instrumentCode = InstrumentCode(product.InterestBearingInstrumentType.ToString());
+            var counterparyCode = "";
+            if (transaction.BookingType == BookingType.CouterParty)
+                counterparyCode = FirstLetters(booking.CounterPartyName);
+            else
+                counterparyCode = FirstLetters(booking.CustomerPortfolioId.ToString());
+
+            var dateCode = $"{DateTime.Now.Day.ToString("D2")}{DateTime.Now.Month.ToString("D2")}{DateTime.Now.Day.ToString("D2")}";
+
+            //TODO: check for possible duplicates
+            var postingref = $"TPS-{transactiontypeCode}-{bearingtypeCode}-{instrumentCode}-{counterparyCode}-{dateCode}-{count.ToString("D5")}";
+
+            return postingref;
         }
 
         private async Task<string> BookDiscountInstrument(SecurityBookingRequest request, AppUser user, string token, NewBookingModel model, SecurityBooking securityBooking, Product product, string description, bool existed, SecurityBooking existingSecurity)
@@ -1286,6 +1377,9 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                     break;
                 case BookingTransactionType.Pledge:
                     typecode = "P";
+                    break;
+                case BookingTransactionType.Settlement:
+                    typecode = "TPS";
                     break;
                 default:
                     break;
