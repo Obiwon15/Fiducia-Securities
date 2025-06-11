@@ -287,12 +287,12 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
         {
             SecurityTransaction st = new();
 
-            st.BookingType = model.BookingType.Value;
+            //st.BookingType = model.BookingType.Value;
             st.BookingTransactionType = model.BookingTransactionType;
             st.Consideration = model.Consideration ?? 0;
             st.ValueDate = model.ValueDate.Value;
             st.TradeDate = model.TradeDate.Value;
-            st.CustodyFee = model.CustodyFee;
+            //st.CustodyFee = model.CustodyFee;
             st.FMDQCharge = model.FMDQCharge;
             st.Yield = model.Yield ?? 0;
             st.Price = model.Price.Value;
@@ -306,49 +306,41 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
             if (product.CouponRate.HasValue)
                 st.CouponRate = product.CouponRate.Value;
 
-            if (model.BookingType == BookingType.Customer)
-            {
-                st.CustomerPortfolioId = securityBooking.CustomerPortfolioId.ToString();
-                st.OwnerId = securityBooking.CustomerPortfolioId?.ToString();
-                st.SubAccountId = model.SubAccountId?.ToString();
-                st.CustomerTransactionType = model.TradeDirection == TradeDirection.Buy ? BookingTransactionType.Buy : BookingTransactionType.Sell;
 
-                await SubAccountChecks(model.SubAccountId.Value, st.Consideration, st.BookingType, st.BookingTransactionType);
-            }
-            else
-            {
-                st.OwnerId = securityBooking.CounterPartyId;
-            }
+            st.CustomerPortfolioId = securityBooking.CustomerPortfolioId.ToString();
+            st.OwnerId = securityBooking.CounterPartyId;
+            st.SubAccountId = model.SubAccountId?.ToString();
+            st.CustomerTransactionType = model.TradeDirection == TradeDirection.Buy ? BookingTransactionType.Buy : BookingTransactionType.Sell;
+
+            await SubAccountChecks(model.SubAccountId.Value, st.Consideration, st.BookingType, st.BookingTransactionType);
+
+
 
             if (!existed)
             {
                 if (model.Price is null)
                     throw new ValidationException("Price is null");
 
-                if (model.BookingType == BookingType.CouterParty)
+                if (model.TradeDirection == TradeDirection.Buy)
                 {
-                    if (model.TradeDirection == TradeDirection.Buy)
-                    {
-                        securityBooking.FaceValue = model.FaceValue.Value;
-                        securityBooking.Position = model.FaceValue.Value;
-                        securityBooking.Consideration = model.Consideration.Value;
-                    }
-                    else
-                    {
-                        securityBooking.FaceValue = (-model.FaceValue.Value);
-                        securityBooking.Position = (-model.FaceValue.Value);
-                        securityBooking.Consideration = (-model.Consideration.Value);
+                    securityBooking.FaceValue = model.FaceValue.Value;
+                    securityBooking.Position = model.FaceValue.Value;
+                    securityBooking.Consideration = model.Consideration.Value;
+                    securityBooking.Commission = model.Commission.Value;
 
-                        st.FaceValue = (-model.FaceValue.Value);
-                        st.Consideration = (-model.Consideration.Value);
-                    }
                 }
                 else
                 {
-                    securityBooking.FaceValue -= model.FaceValue.Value;
-                    securityBooking.Position -= model.FaceValue.Value;
-                    securityBooking.Consideration -= model.Consideration.Value;
+                    securityBooking.FaceValue = (-model.FaceValue.Value);
+                    securityBooking.Position = (-model.FaceValue.Value);
+                    securityBooking.Consideration = (-model.Consideration.Value);
+                    securityBooking.Commission = (-model.Commission.Value);
+
+                    st.FaceValue = (-model.FaceValue.Value);
+                    st.Consideration = (-model.Consideration.Value);
+                    st.Commission = (-model.Commission.Value);
                 }
+
 
                 securityBooking.Price = model.Price.Value;
                 securityBooking.DirtyPrice = model.DirtyPrice.Value;
@@ -421,12 +413,12 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
         {
             SecurityTransaction st = new();
 
-            st.BookingType = model.BookingType.Value;
+            //st.BookingType = model.BookingType.Value;
             st.BookingTransactionType = model.BookingTransactionType;
             st.Consideration = model.Consideration ?? 0;
             st.ValueDate = model.ValueDate.Value;
             st.TradeDate = model.TradeDate.Value;
-            st.CustodyFee = model.CustodyFee;
+            // st.CustodyFee = model.CustodyFee;
             st.FMDQCharge = model.FMDQCharge;
             st.Price = model.Price.Value;
             st.FaceValue = model.FaceValue.Value;
@@ -436,53 +428,44 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
             st.Commission = model.Commission ?? 0;
             st.TradeDirection = model.TradeDirection;
 
-            if (model.BookingType == BookingType.Customer)
-            {
-                st.CustomerPortfolioId = securityBooking.CustomerPortfolioId.ToString();
-                st.OwnerId = securityBooking.CustomerPortfolioId?.ToString();
-                st.SubAccountId = model.SubAccountId?.ToString();
-                st.CustomerTransactionType = model.TradeDirection == TradeDirection.Buy ? BookingTransactionType.Buy : BookingTransactionType.Sell;
 
-                await SubAccountChecks(model.SubAccountId.Value, st.Consideration, st.BookingType, st.BookingTransactionType);
-            }
-            else
-            {
-                st.OwnerId = securityBooking.CounterPartyId;
-            }
+            st.CustomerPortfolioId = securityBooking.CustomerPortfolioId.ToString();
+            st.OwnerId = securityBooking.CounterPartyId?.ToString();
+            st.SubAccountId = model.SubAccountId?.ToString();
+            st.CustomerTransactionType = model.TradeDirection == TradeDirection.Buy ? BookingTransactionType.Buy : BookingTransactionType.Sell;
+
+            await SubAccountChecks(model.SubAccountId.Value, st.Consideration, st.BookingType, st.BookingTransactionType);
+
 
             if (!existed)
             {
                 if (model.Price is null)
                     throw new ValidationException("Price is null");
 
-                if (model.BookingType == BookingType.CouterParty)
-                {
+                
                     if (model.TradeDirection == TradeDirection.Buy)
                     {
                         securityBooking.FaceValue = model.FaceValue.Value;
                         securityBooking.Position = model.FaceValue.Value;
                         securityBooking.Consideration = model.Consideration.Value;
+                        securityBooking.Commission = model.Commission.Value;
                     }
                     else
                     {
                         securityBooking.FaceValue = (-model.FaceValue.Value);
                         securityBooking.Position = (-model.FaceValue.Value);
                         securityBooking.Consideration = (-model.Consideration.Value);
+                        securityBooking.Commission = (-model.Commission.Value);
 
                         st.FaceValue = (-model.FaceValue.Value);
                         st.Consideration = (-model.Consideration.Value);
+                        st.Commission = (-model.Commission.Value);
                     }
-                }
-                else
-                {
-                    securityBooking.FaceValue -= model.FaceValue.Value;
-                    securityBooking.Position -= model.FaceValue.Value;
-                    securityBooking.Consideration -= model.Consideration.Value;
-                }
+                
 
                 securityBooking.Price = model.Price.Value;
                 securityBooking.DirtyPrice = model.DirtyPrice.Value;
-                securityBooking.AccruedInterest = model.AccruedInterest.Value;
+                securityBooking.DiscountRate = model.DiscountRate.Value;
                 await _securityBookingRepository.AddAsync(securityBooking);
                 request.SecurityBookingId = securityBooking.Id;
             }
@@ -554,14 +537,14 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
             //check for profit and loss booking for Settlement
 
             //If Sell Contribution amount is greater than Buy Contribution amount, thats a PROFIT
-                //If Profit (debit Pool account and credit customers account)
-                //debit customer account for charges
-                //debit customers account for commission
+            //If Profit (debit Pool account and credit customers account)
+            //debit customer account for charges
+            //debit customers account for commission
 
             //If BUY Contribution amount is greater than SELL Contribution amount, thats a LOSS
-                //If loss (debit customers account and credit Pool account)
-                //debit customer account for charges
-                //debit customers account for commission
+            //If loss (debit customers account and credit Pool account)
+            //debit customer account for charges
+            //debit customers account for commission
 
             //make API call to chart of account to fetch the Pool account for the security booking
             //TBD by Ugo //make API call to fetch charges for the security booking
@@ -1465,7 +1448,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                 counterparyCode = FirstLetters(booking.CustomerPortfolioId.ToString());
 
             var dateCode = $"{DateTime.Now.Day.ToString("D2")}{DateTime.Now.Month.ToString("D2")}{DateTime.Now.Day.ToString("D2")}";
-           
+
             //TODO: check for possible duplicates
             var postingref = $"{product.InterestBearingInstrumentType?.ToString()}-{transactiontypeCode}-{bearingtypeCode}-{instrumentCode}-{counterparyCode}-{dateCode}-{count.ToString("D5")}";
 
@@ -1473,7 +1456,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
         }
         private string GenerateJournalPostIdSoloTrade(SecurityBooking booking, SecurityTransaction transaction, Product product, int count)
         {
-     
+
             var type = product.ProductType == ProductType.InterestBearing ? "IB" : "DI";
 
             var instrumentName = product.ProductName.Replace(" ", "");

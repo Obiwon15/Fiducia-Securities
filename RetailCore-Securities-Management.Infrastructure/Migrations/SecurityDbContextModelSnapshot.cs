@@ -443,6 +443,9 @@ namespace RetailCore_Securities_Management.Infrastructure.Migrations
                     b.Property<int>("BookingType")
                         .HasColumnType("integer");
 
+                    b.Property<decimal?>("Commission")
+                        .HasColumnType("numeric");
+
                     b.Property<decimal>("Consideration")
                         .HasColumnType("numeric");
 
@@ -719,6 +722,9 @@ namespace RetailCore_Securities_Management.Infrastructure.Migrations
                     b.Property<int>("BookingType")
                         .HasColumnType("integer");
 
+                    b.Property<decimal>("Commission")
+                        .HasColumnType("numeric");
+
                     b.Property<decimal>("Consideration")
                         .HasColumnType("numeric");
 
@@ -805,6 +811,9 @@ namespace RetailCore_Securities_Management.Infrastructure.Migrations
 
                     b.Property<DateOnly>("TradeDate")
                         .HasColumnType("date");
+
+                    b.Property<int?>("TradeDirection")
+                        .HasColumnType("integer");
 
                     b.Property<DateTime>("Updated_At")
                         .HasColumnType("timestamp with time zone");
