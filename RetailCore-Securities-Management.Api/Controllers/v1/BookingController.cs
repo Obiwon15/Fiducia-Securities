@@ -140,7 +140,7 @@ namespace RetailCore_Securities_Management.Api.Controllers.v1
             using (var stream = file.OpenReadStream())
             {
                 var excel = new ExcelMapper(stream);
-                var records = excel.Fetch<SoloTradeImportModel>();
+                var records = excel.Fetch<TPSImportModel>();
                 var validationResults = await _service.ValidateSoloTradeImport(records.ToList());
 
                 if (validationResults.Any(r => !r.Status))

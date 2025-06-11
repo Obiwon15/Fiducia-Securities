@@ -237,11 +237,11 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
         }
 
 
-        public async Task<List<SoloTradeImportModel>> GetSoloTradeTemplateData()
+        public async Task<List<TPSImportModel>> GetSoloTradeTemplateData()
         {
-            return new List<SoloTradeImportModel>
+            return new List<TPSImportModel>
             {
-                new SoloTradeImportModel
+                new TPSImportModel
                 {
                     ProductId = Guid.Empty,
                     TradeDate = DateOnly.FromDateTime(DateTime.Now),
@@ -258,14 +258,14 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
             };
         }
 
-        public async Task<List<SoloTradeImportResponseModel>> ValidateSoloTradeImport(List<SoloTradeImportModel> models)
+        public async Task<List<TPSImportResponseModel>> ValidateSoloTradeImport(List<TPSImportModel> models)
         {
-            var validator = new SoloTradeImportValidator();
-            var results = new List<SoloTradeImportResponseModel>();
+            var validator = new TPSImportValidator();
+            var results = new List<TPSImportResponseModel>();
 
             foreach (var model in models)
             {
-                var response = new SoloTradeImportResponseModel
+                var response = new TPSImportResponseModel
                 {
                     ProductId = model.ProductId,
                     TradeDate = model.TradeDate,

@@ -1,0 +1,52 @@
+﻿using RetailCore_Securities_Management.Domain.Entities;
+using System;
+using System.Collections.Generic;
+using System.ComponentModel.DataAnnotations.Schema;
+using System.Linq;
+using System.Text;
+using System.Threading.Tasks;
+
+namespace RetailCore_Securities_Management.Service.Features.BookingFeature.Models
+{
+    public class TPSImportModel
+    {
+        [Column("ProductId")]
+        public Guid ProductId { get; set; }
+
+        [Column("TradeDate")]
+        public DateOnly TradeDate { get; set; }
+
+        [Column("ValueDate")]
+        public DateOnly ValueDate { get; set; }
+
+        [Column("FaceValue")]
+        public decimal FaceValue { get; set; }
+
+        [Column("Price")]
+        public decimal Price { get; set; }
+
+        [Column("Consideration")]
+        public decimal Consideration { get; set; }
+
+        [Column("Commission")]
+        public decimal Commission { get; set; }
+
+        [Column("FMDQCharge")]
+        public decimal FMDQCharge { get; set; }
+
+        [Column("Yield")]
+        public decimal? Yield { get; set; }
+
+        [Column("DiscountRate")]
+        public decimal? DiscountRate { get; set; }
+
+        public ProductType ProductType { get; set; }
+    }
+
+    public class TPSImportResponseModel : TPSImportModel
+    {
+        public bool Status { get; set; } = true;
+        public List<string> Errors { get; set; } = new();
+        public Guid Id { get; set; } = Guid.NewGuid();
+    }
+}
