@@ -100,7 +100,6 @@ public class InterestAccrualService
             IsActive = true
         };
 
-        //_context.InterestAccruals.Add(accrualRecord);
         await _interestAccruals.InsertAsync(accrualRecord);
 
         // Handle coupon payment date
@@ -119,7 +118,6 @@ public class InterestAccrualService
         else
         {
             security.CurrentAccruedInterest = cumulativeAccrual;
-            //_context.SecurityInstruments.Update(security);
             await _securityInstrumentDb.UpdateAsync(security);
         }
     }

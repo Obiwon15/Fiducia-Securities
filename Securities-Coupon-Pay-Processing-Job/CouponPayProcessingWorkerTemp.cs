@@ -1,10 +1,10 @@
 namespace Securities_Coupon_Pay_Processing_Job
 {
-    public class CouponPayProcessingWorker : BackgroundService
+    public class CouponPayProcessingWorkerTemp : BackgroundService
     {
-        private readonly ILogger<CouponPayProcessingWorker> _logger;
+        private readonly ILogger<CouponPayProcessingWorkerTemp> _logger;
 
-        public CouponPayProcessingWorker(ILogger<CouponPayProcessingWorker> logger)
+        public CouponPayProcessingWorkerTemp(ILogger<CouponPayProcessingWorkerTemp> logger)
         {
             _logger = logger;
         }

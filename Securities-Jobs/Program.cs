@@ -39,7 +39,7 @@ var builder = Host.CreateDefaultBuilder(args)
             services.AddHostedService<AmortizationWorker>();
 
         if (runAll || argsLower.Contains("Securities-Coupon"))
-            services.AddHostedService<CouponPayProcessingWorker>();
+            services.AddHostedService<CouponPayProcessingWorkerTemp>();
 
         if (runAll || argsLower.Contains("Securities-Daily-Interest"))
             services.AddHostedService<DailyInterestAccrualsWorker1>();
