@@ -112,38 +112,77 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
         {
             if (tradeDirection == TradeDirection.Buy)
             {
-        
-                await DebitAccount(customerAccountNumber, commission, 
-                    $"Commission for {securityName} purchase - Ref: {transactionReference}", currency);
-                await DebitAccount(customerAccountNumber, fmdqCharge, 
-                    $"SEC & FMDQ Charges for {securityName} purchase - Ref: {transactionReference}", currency);
-                await DebitAccount(customerAccountNumber, consideration, 
-                    $"Consideration for {securityName} purchase - Ref: {transactionReference}", currency);
+    
+                JournalPostModel commissionJournal = new()
+                {
+                    currencyCode = currency,
+                    reconciliationRemarks = $"Commission for {securityName} purchase - Ref: {transactionReference}",
+                    transactionSubSource = TransactionSubSource.PURCHASEOFSECURITIES
+                };
+                commissionJournal.AddDebitEntry(new() { debitAccountNumber = customerAccountNumber, debitAmount = commission, debitNarration = $"Commission for {securityName} purchase" });
+                commissionJournal.AddCreditEntry(new() { creditAccountNumber = bankCommissionAccount, creditAmount = commission, creditNarration = $"Commission received for {securityName} purchase" });
+                commissionJournal.ValidateJournal(null);
+                await _journalPostService.PostJournal(commissionJournal, null, null);
 
-                await CreditAccount(bankCommissionAccount, commission, 
-                    $"Commission received for {securityName} purchase - Ref: {transactionReference}", currency);
-                await CreditAccount(bankFmdqAccount, fmdqCharge, 
-                    $"SEC & FMDQ Charges received for {securityName} - Ref: {transactionReference}", currency);
-                await CreditAccount(bankInternalAccount, consideration, 
-                    $"Consideration received for {securityName} purchase - Ref: {transactionReference}", currency);
+
+                JournalPostModel fmdqJournal = new()
+                {
+                    currencyCode = currency,
+                    reconciliationRemarks = $"SEC & FMDQ Charges for {securityName} purchase - Ref: {transactionReference}",
+                    transactionSubSource = TransactionSubSource.PURCHASEOFSECURITIES
+                };
+                fmdqJournal.AddDebitEntry(new() { debitAccountNumber = customerAccountNumber, debitAmount = fmdqCharge, debitNarration = $"SEC & FMDQ Charges for {securityName} purchase" });
+                fmdqJournal.AddCreditEntry(new() { creditAccountNumber = bankFmdqAccount, creditAmount = fmdqCharge, creditNarration = $"SEC & FMDQ Charges received for {securityName}" });
+                fmdqJournal.ValidateJournal(null);
+                await _journalPostService.PostJournal(fmdqJournal, null, null);
+
+                JournalPostModel considerationJournal = new()
+                {
+                    currencyCode = currency,
+                    reconciliationRemarks = $"Consideration for {securityName} purchase - Ref: {transactionReference}",
+                    transactionSubSource = TransactionSubSource.PURCHASEOFSECURITIES
+                };
+                considerationJournal.AddDebitEntry(new() { debitAccountNumber = customerAccountNumber, debitAmount = consideration, debitNarration = $"Consideration for {securityName} purchase" });
+                considerationJournal.AddCreditEntry(new() { creditAccountNumber = bankInternalAccount, creditAmount = consideration, creditNarration = $"Consideration received for {securityName} purchase" });
+                considerationJournal.ValidateJournal(null);
+                await _journalPostService.PostJournal(considerationJournal, null, null);
             }
             else 
             {
-    
-                await DebitAccount(customerAccountNumber, commission, 
-                    $"Commission for {securityName} sale - Ref: {transactionReference}", currency);
-                await DebitAccount(customerAccountNumber, fmdqCharge, 
-                    $"SEC & FMDQ Charges for {securityName} sale - Ref: {transactionReference}", currency);
-                await CreditAccount(customerAccountNumber, consideration, 
-                    $"Consideration received for {securityName} sale - Ref: {transactionReference}", currency);
+        
+                JournalPostModel commissionJournal = new()
+                {
+                    currencyCode = currency,
+                    reconciliationRemarks = $"Commission for {securityName} sale - Ref: {transactionReference}",
+                    transactionSubSource = TransactionSubSource.PURCHASEOFSECURITIES
+                };
+                commissionJournal.AddDebitEntry(new() { debitAccountNumber = customerAccountNumber, debitAmount = commission, debitNarration = $"Commission for {securityName} sale" });
+                commissionJournal.AddCreditEntry(new() { creditAccountNumber = bankCommissionAccount, creditAmount = commission, creditNarration = $"Commission received for {securityName} sale" });
+                commissionJournal.ValidateJournal(null);
+                await _journalPostService.PostJournal(commissionJournal, null, null);
 
-          
-                await DebitAccount(bankInternalAccount, consideration, 
-                    $"Consideration for {securityName} sale - Ref: {transactionReference}", currency);
-                await CreditAccount(bankCommissionAccount, commission, 
-                    $"Commission received for {securityName} sale - Ref: {transactionReference}", currency);
-                await CreditAccount(bankFmdqAccount, fmdqCharge, 
-                    $"SEC & FMDQ Charges received for {securityName} - Ref: {transactionReference}", currency);
+                JournalPostModel fmdqJournal = new()
+                {
+                    currencyCode = currency,
+                    reconciliationRemarks = $"SEC & FMDQ Charges for {securityName} sale - Ref: {transactionReference}",
+                    transactionSubSource = TransactionSubSource.PURCHASEOFSECURITIES
+                };
+                fmdqJournal.AddDebitEntry(new() { debitAccountNumber = customerAccountNumber, debitAmount = fmdqCharge, debitNarration = $"SEC & FMDQ Charges for {securityName} sale" });
+                fmdqJournal.AddCreditEntry(new() { creditAccountNumber = bankFmdqAccount, creditAmount = fmdqCharge, creditNarration = $"SEC & FMDQ Charges received for {securityName}" });
+                fmdqJournal.ValidateJournal(null);
+                await _journalPostService.PostJournal(fmdqJournal, null, null);
+
+
+                JournalPostModel considerationJournal = new()
+                {
+                    currencyCode = currency,
+                    reconciliationRemarks = $"Consideration for {securityName} sale - Ref: {transactionReference}",
+                    transactionSubSource = TransactionSubSource.PURCHASEOFSECURITIES
+                };
+                considerationJournal.AddDebitEntry(new() { debitAccountNumber = bankInternalAccount, debitAmount = consideration, debitNarration = $"Consideration for {securityName} sale" });
+                considerationJournal.AddCreditEntry(new() { creditAccountNumber = customerAccountNumber, creditAmount = consideration, creditNarration = $"Consideration received for {securityName} sale" });
+                considerationJournal.ValidateJournal(null);
+                await _journalPostService.PostJournal(considerationJournal, null, null);
             }
         }
 
@@ -160,29 +199,54 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
         {
             if (tradeDirection == TradeDirection.Buy)
             {
-               
-                await DebitAccount(customerAccountNumber, commission, 
-                    $"Commission for {securityName} purchase - Ref: {transactionReference}", currency);
-                await DebitAccount(customerAccountNumber, consideration, 
-                    $"Consideration for {securityName} purchase - Ref: {transactionReference}", currency);
+     
+                JournalPostModel commissionJournal = new()
+                {
+                    currencyCode = currency,
+                    reconciliationRemarks = $"Commission for {securityName} purchase - Ref: {transactionReference}",
+                    transactionSubSource = TransactionSubSource.PURCHASEOFSECURITIES
+                };
+                commissionJournal.AddDebitEntry(new() { debitAccountNumber = customerAccountNumber, debitAmount = commission, debitNarration = $"Commission for {securityName} purchase" });
+                commissionJournal.AddCreditEntry(new() { creditAccountNumber = bankCommissionAccount, creditAmount = commission, creditNarration = $"Commission received for {securityName} purchase" });
+                commissionJournal.ValidateJournal(null);
+                await _journalPostService.PostJournal(commissionJournal, null, null);
 
-                await CreditAccount(bankCommissionAccount, commission, 
-                    $"Commission received for {securityName} purchase - Ref: {transactionReference}", currency);
-                await CreditAccount(bankInternalAccount, consideration, 
-                    $"Consideration received for {securityName} purchase - Ref: {transactionReference}", currency);
+
+                JournalPostModel considerationJournal = new()
+                {
+                    currencyCode = currency,
+                    reconciliationRemarks = $"Consideration for {securityName} purchase - Ref: {transactionReference}",
+                    transactionSubSource = TransactionSubSource.PURCHASEOFSECURITIES
+                };
+                considerationJournal.AddDebitEntry(new() { debitAccountNumber = customerAccountNumber, debitAmount = consideration, debitNarration = $"Consideration for {securityName} purchase" });
+                considerationJournal.AddCreditEntry(new() { creditAccountNumber = bankInternalAccount, creditAmount = consideration, creditNarration = $"Consideration received for {securityName} purchase" });
+                considerationJournal.ValidateJournal(null);
+                await _journalPostService.PostJournal(considerationJournal, null, null);
             }
             else 
             {
-       
-                await DebitAccount(customerAccountNumber, commission, 
-                    $"Commission for {securityName} sale - Ref: {transactionReference}", currency);
-                await CreditAccount(customerAccountNumber, consideration, 
-                    $"Consideration received for {securityName} sale - Ref: {transactionReference}", currency);
 
-                await DebitAccount(bankInternalAccount, consideration, 
-                    $"Consideration for {securityName} sale - Ref: {transactionReference}", currency);
-                await CreditAccount(bankCommissionAccount, commission, 
-                    $"Commission received for {securityName} sale - Ref: {transactionReference}", currency);
+                JournalPostModel commissionJournal = new()
+                {
+                    currencyCode = currency,
+                    reconciliationRemarks = $"Commission for {securityName} sale - Ref: {transactionReference}",
+                    transactionSubSource = TransactionSubSource.PURCHASEOFSECURITIES
+                };
+                commissionJournal.AddDebitEntry(new() { debitAccountNumber = customerAccountNumber, debitAmount = commission, debitNarration = $"Commission for {securityName} sale" });
+                commissionJournal.AddCreditEntry(new() { creditAccountNumber = bankCommissionAccount, creditAmount = commission, creditNarration = $"Commission received for {securityName} sale" });
+                commissionJournal.ValidateJournal(null);
+                await _journalPostService.PostJournal(commissionJournal, null, null);
+
+                JournalPostModel considerationJournal = new()
+                {
+                    currencyCode = currency,
+                    reconciliationRemarks = $"Consideration for {securityName} sale - Ref: {transactionReference}",
+                    transactionSubSource = TransactionSubSource.PURCHASEOFSECURITIES
+                };
+                considerationJournal.AddDebitEntry(new() { debitAccountNumber = bankInternalAccount, debitAmount = consideration, debitNarration = $"Consideration for {securityName} sale" });
+                considerationJournal.AddCreditEntry(new() { creditAccountNumber = customerAccountNumber, creditAmount = consideration, creditNarration = $"Consideration received for {securityName} sale" });
+                considerationJournal.ValidateJournal(null);
+                await _journalPostService.PostJournal(considerationJournal, null, null);
             }
         }
     }
