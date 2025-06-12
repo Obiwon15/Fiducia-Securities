@@ -49,6 +49,7 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
             string securityName,
             bool isInterestBearing,
             string transactionReference,
+            AppUser user,
             string currency = "NGN");
         #endregion
 

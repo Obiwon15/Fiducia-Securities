@@ -65,6 +65,7 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
             string securityName,
             bool isInterestBearing,
             string transactionReference,
+            AppUser user,
             string currency = "NGN")
         {
             if (isInterestBearing)
@@ -80,6 +81,7 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
                     tradeDirection,
                     securityName,
                     transactionReference,
+                    user,
                     currency);
             }
             else
@@ -93,6 +95,7 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
                     tradeDirection,
                     securityName,
                     transactionReference,
+                    user,
                     currency);
             }
         }
@@ -108,11 +111,11 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
             TradeDirection tradeDirection,
             string securityName,
             string transactionReference,
+            AppUser user,
             string currency)
         {
             if (tradeDirection == TradeDirection.Buy)
             {
-    
                 JournalPostModel commissionJournal = new()
                 {
                     currencyCode = currency,
@@ -121,9 +124,8 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
                 };
                 commissionJournal.AddDebitEntry(new() { debitAccountNumber = customerAccountNumber, debitAmount = commission, debitNarration = $"Commission for {securityName} purchase" });
                 commissionJournal.AddCreditEntry(new() { creditAccountNumber = bankCommissionAccount, creditAmount = commission, creditNarration = $"Commission received for {securityName} purchase" });
-                commissionJournal.ValidateJournal(null);
+                commissionJournal.ValidateJournal(user);
                 await _journalPostService.PostJournal(commissionJournal, null, null);
-
 
                 JournalPostModel fmdqJournal = new()
                 {
@@ -133,7 +135,7 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
                 };
                 fmdqJournal.AddDebitEntry(new() { debitAccountNumber = customerAccountNumber, debitAmount = fmdqCharge, debitNarration = $"SEC & FMDQ Charges for {securityName} purchase" });
                 fmdqJournal.AddCreditEntry(new() { creditAccountNumber = bankFmdqAccount, creditAmount = fmdqCharge, creditNarration = $"SEC & FMDQ Charges received for {securityName}" });
-                fmdqJournal.ValidateJournal(null);
+                fmdqJournal.ValidateJournal(user);
                 await _journalPostService.PostJournal(fmdqJournal, null, null);
 
                 JournalPostModel considerationJournal = new()
@@ -144,12 +146,11 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
                 };
                 considerationJournal.AddDebitEntry(new() { debitAccountNumber = customerAccountNumber, debitAmount = consideration, debitNarration = $"Consideration for {securityName} purchase" });
                 considerationJournal.AddCreditEntry(new() { creditAccountNumber = bankInternalAccount, creditAmount = consideration, creditNarration = $"Consideration received for {securityName} purchase" });
-                considerationJournal.ValidateJournal(null);
+                considerationJournal.ValidateJournal(user);
                 await _journalPostService.PostJournal(considerationJournal, null, null);
             }
             else 
             {
-        
                 JournalPostModel commissionJournal = new()
                 {
                     currencyCode = currency,
@@ -158,7 +159,7 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
                 };
                 commissionJournal.AddDebitEntry(new() { debitAccountNumber = customerAccountNumber, debitAmount = commission, debitNarration = $"Commission for {securityName} sale" });
                 commissionJournal.AddCreditEntry(new() { creditAccountNumber = bankCommissionAccount, creditAmount = commission, creditNarration = $"Commission received for {securityName} sale" });
-                commissionJournal.ValidateJournal(null);
+                commissionJournal.ValidateJournal(user);
                 await _journalPostService.PostJournal(commissionJournal, null, null);
 
                 JournalPostModel fmdqJournal = new()
@@ -169,9 +170,8 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
                 };
                 fmdqJournal.AddDebitEntry(new() { debitAccountNumber = customerAccountNumber, debitAmount = fmdqCharge, debitNarration = $"SEC & FMDQ Charges for {securityName} sale" });
                 fmdqJournal.AddCreditEntry(new() { creditAccountNumber = bankFmdqAccount, creditAmount = fmdqCharge, creditNarration = $"SEC & FMDQ Charges received for {securityName}" });
-                fmdqJournal.ValidateJournal(null);
+                fmdqJournal.ValidateJournal(user);
                 await _journalPostService.PostJournal(fmdqJournal, null, null);
-
 
                 JournalPostModel considerationJournal = new()
                 {
@@ -181,7 +181,7 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
                 };
                 considerationJournal.AddDebitEntry(new() { debitAccountNumber = bankInternalAccount, debitAmount = consideration, debitNarration = $"Consideration for {securityName} sale" });
                 considerationJournal.AddCreditEntry(new() { creditAccountNumber = customerAccountNumber, creditAmount = consideration, creditNarration = $"Consideration received for {securityName} sale" });
-                considerationJournal.ValidateJournal(null);
+                considerationJournal.ValidateJournal(user);
                 await _journalPostService.PostJournal(considerationJournal, null, null);
             }
         }
@@ -195,11 +195,11 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
             TradeDirection tradeDirection,
             string securityName,
             string transactionReference,
+            AppUser user,
             string currency)
         {
             if (tradeDirection == TradeDirection.Buy)
             {
-     
                 JournalPostModel commissionJournal = new()
                 {
                     currencyCode = currency,
@@ -208,9 +208,8 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
                 };
                 commissionJournal.AddDebitEntry(new() { debitAccountNumber = customerAccountNumber, debitAmount = commission, debitNarration = $"Commission for {securityName} purchase" });
                 commissionJournal.AddCreditEntry(new() { creditAccountNumber = bankCommissionAccount, creditAmount = commission, creditNarration = $"Commission received for {securityName} purchase" });
-                commissionJournal.ValidateJournal(null);
+                commissionJournal.ValidateJournal(user);
                 await _journalPostService.PostJournal(commissionJournal, null, null);
-
 
                 JournalPostModel considerationJournal = new()
                 {
@@ -220,12 +219,11 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
                 };
                 considerationJournal.AddDebitEntry(new() { debitAccountNumber = customerAccountNumber, debitAmount = consideration, debitNarration = $"Consideration for {securityName} purchase" });
                 considerationJournal.AddCreditEntry(new() { creditAccountNumber = bankInternalAccount, creditAmount = consideration, creditNarration = $"Consideration received for {securityName} purchase" });
-                considerationJournal.ValidateJournal(null);
+                considerationJournal.ValidateJournal(user);
                 await _journalPostService.PostJournal(considerationJournal, null, null);
             }
             else 
             {
-
                 JournalPostModel commissionJournal = new()
                 {
                     currencyCode = currency,
@@ -234,7 +232,7 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
                 };
                 commissionJournal.AddDebitEntry(new() { debitAccountNumber = customerAccountNumber, debitAmount = commission, debitNarration = $"Commission for {securityName} sale" });
                 commissionJournal.AddCreditEntry(new() { creditAccountNumber = bankCommissionAccount, creditAmount = commission, creditNarration = $"Commission received for {securityName} sale" });
-                commissionJournal.ValidateJournal(null);
+                commissionJournal.ValidateJournal(user);
                 await _journalPostService.PostJournal(commissionJournal, null, null);
 
                 JournalPostModel considerationJournal = new()
@@ -245,7 +243,7 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
                 };
                 considerationJournal.AddDebitEntry(new() { debitAccountNumber = bankInternalAccount, debitAmount = consideration, debitNarration = $"Consideration for {securityName} sale" });
                 considerationJournal.AddCreditEntry(new() { creditAccountNumber = customerAccountNumber, creditAmount = consideration, creditNarration = $"Consideration received for {securityName} sale" });
-                considerationJournal.ValidateJournal(null);
+                considerationJournal.ValidateJournal(user);
                 await _journalPostService.PostJournal(considerationJournal, null, null);
             }
         }

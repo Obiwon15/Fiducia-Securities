@@ -397,6 +397,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                     securityName: st.SecurityName,
                     isInterestBearing: true,
                     transactionReference: journalTransactionCode,
+                    user: user,
                     currency: st.Currency
                 );
             }
@@ -414,6 +415,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                     securityName: st.SecurityName,
                     isInterestBearing: true,
                     transactionReference: journalTransactionCode,
+                    user: user,
                     currency: st.Currency
                 );
             }
@@ -526,6 +528,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                     securityName: st.SecurityName,
                     isInterestBearing: false,
                     transactionReference: journalTransactionCode,
+                    user: user,
                     currency: st.Currency
                 );
             }
@@ -543,6 +546,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                     securityName: st.SecurityName,
                     isInterestBearing: false,
                     transactionReference: journalTransactionCode,
+                    user: user,
                     currency: st.Currency
                 );
             }
