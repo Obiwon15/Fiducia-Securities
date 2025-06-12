@@ -358,11 +358,12 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
             request.RequestStatus = RequestStatus.Approved;
 
             var transactionCount = await _repoTransaction.Count(c => c.Deleted == false);
-            var journalTransactionCode = GenerateJournalPostId(securityBooking, st, product, transactionCount);
+            var journalTransactionCode = GenerateJournalPostIdSoloTrade(securityBooking, st, product, transactionCount);
             request.JournalPostingReference = journalTransactionCode;
             st.JournalPostingReference = journalTransactionCode;
 
-            var portfolioAccountDetails = await _repoPortfolioCategory.GetBy(c => c.Category == Portfolio_Type_Category.FVPL && c.Sub_Category == product.InterestBearingInstrumentType.Value);
+            //TODO: Replace the code below with the actual code to get the account details to credit and debit
+            var portfolioAccountDetails = await _repoPortfolioCategory.GetBy(c => c.Category == Portfolio_Type_Category.FVPL);
             if (portfolioAccountDetails is null)
             {
                 throw new ValidationException($"Portfolio mapping not found for {Portfolio_Type_Category.FVPL} and {product.InterestBearingInstrumentType}");
