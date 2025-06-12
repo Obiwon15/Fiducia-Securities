@@ -254,6 +254,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
             var description = "";
             bool existed = false;
 
+            //TODO : Verify this because there is no portfolio tyope category for solo trade
             var existingSecurity = await _securityBookingRepository.GetBy(c => c.SecurityCode == product.SecurityCode && c.Portfolio_Type_Category == model.Portfolio_Type_Category);
             if (existingSecurity is null)
             {
