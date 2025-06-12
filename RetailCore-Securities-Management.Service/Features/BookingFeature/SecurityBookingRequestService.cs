@@ -9,6 +9,7 @@ using RetailCore_Securities_Management.Service.Features.AccountEntryFeature;
 using RetailCore_Securities_Management.Service.Features.ActivityLogFeatures;
 using RetailCore_Securities_Management.Service.Features.BondCalculationFeature;
 using RetailCore_Securities_Management.Service.Features.BookingFeature.Models;
+using RetailCore_Securities_Management.Service.Features.CustomerPortfolioFeature;
 using RetailCore_Securities_Management.Service.Features.DiscountCalculationFeature.cs;
 using RetailCore_Securities_Management.Service.Features.ProductRequestFeature.Models;
 using System.ComponentModel.DataAnnotations;
@@ -31,10 +32,11 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
         private readonly IDiscountCalculatorService _discountCalc;
         private readonly IGenericRepository<PledgeInstrument> _repoPledgeInstruments;
         private readonly IGenericRepository<PortfolioCategory> _repoPortfolioCategory;
+        private readonly ICustomerPortfolioService _customerPortfolioService;
 
 
 
-        public SecurityBookingRequestService(IGenericRepository<SecurityBooking> securityBookingRepository, IGenericRepository<SecurityBookingRequest> securityBookingRequestRepository, ISecurityActivityLogService activitylogService, IGenericRepository<Product> repoProduct, IAccountEntry accountingEntry, IBondCalculationService calculator, IGenericRepository<SecurityTransaction> repoTransaction, IGenericRepository<SubAccount> repoSubAccount, IGenericRepository<CouponSchedule> securityCouponDates, IGenericRepository<CustomerSecurityBooking> customerBooking, IDiscountCalculatorService discountCalc, IGenericRepository<PledgeInstrument> repoPledgeInstruments, IGenericRepository<PortfolioCategory> repoPortfolioCategory)
+        public SecurityBookingRequestService(IGenericRepository<SecurityBooking> securityBookingRepository, IGenericRepository<SecurityBookingRequest> securityBookingRequestRepository, ISecurityActivityLogService activitylogService, IGenericRepository<Product> repoProduct, IAccountEntry accountingEntry, IBondCalculationService calculator, IGenericRepository<SecurityTransaction> repoTransaction, IGenericRepository<SubAccount> repoSubAccount, IGenericRepository<CouponSchedule> securityCouponDates, IGenericRepository<CustomerSecurityBooking> customerBooking, IDiscountCalculatorService discountCalc, IGenericRepository<PledgeInstrument> repoPledgeInstruments, IGenericRepository<PortfolioCategory> repoPortfolioCategory, ICustomerPortfolioService customerPortfolioService)
         {
             _securityBookingRepository = securityBookingRepository;
             _repo = securityBookingRequestRepository;
@@ -49,6 +51,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
             _discountCalc = discountCalc;
             _repoPledgeInstruments = repoPledgeInstruments;
             _repoPortfolioCategory = repoPortfolioCategory;
+            _customerPortfolioService = customerPortfolioService;
         }
 
         public async Task<AppResponse<bool>> Delete(Guid requestId, AppUser user)
@@ -371,10 +374,18 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
             var subAccountId = model.SubAccountId?.ToString();
             var fmdqCharge = st.FMDQCharge ?? 0;
 
+           var customerPortfolio = await _customerPortfolioService.GetDetails(securityBooking.CustomerPortfolioId.Value);
+            if (customerPortfolio?.Data == null)
+            {
+                throw new ValidationException("Customer portfolio not found");
+            }
+
+            var customerAccountNumber = customerPortfolio.Data.AccountNumber;
+
             if (model.TradeDirection == TradeDirection.Buy)
             {
                 await _accountingEntry.HandleSoloTradeAccounting(
-                    customerAccountNumber: subAccountId,
+                    customerAccountNumber: customerAccountNumber,
                     bankInternalAccount: portfolioAccountDetails.CBN_NostroAccount,
                     bankCommissionAccount: portfolioAccountDetails.CBN_NostroAccount,
                     bankFmdqAccount: portfolioAccountDetails.CBN_NostroAccount,
@@ -391,7 +402,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
             else
             {
                 await _accountingEntry.HandleSoloTradeAccounting(
-                    customerAccountNumber: subAccountId,
+                    customerAccountNumber: customerAccountNumber,
                     bankInternalAccount: portfolioAccountDetails.CBN_NostroAccount,
                     bankCommissionAccount: portfolioAccountDetails.CBN_NostroAccount,
                     bankFmdqAccount: portfolioAccountDetails.CBN_NostroAccount,
@@ -492,10 +503,18 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
             var subAccountId = model.SubAccountId?.ToString();
             var fmdqCharge = st.FMDQCharge ?? 0;
 
+            var customerPortfolio = await _customerPortfolioService.GetDetails(securityBooking.CustomerPortfolioId.Value);
+            if (customerPortfolio?.Data == null)
+            {
+                throw new ValidationException("Customer portfolio not found");
+            }
+
+            var customerAccountNumber = customerPortfolio.Data.AccountNumber;
+
             if (model.TradeDirection == TradeDirection.Buy)
             {
                 await _accountingEntry.HandleSoloTradeAccounting(
-                    customerAccountNumber: subAccountId,
+                    customerAccountNumber: customerAccountNumber,
                     bankInternalAccount: portfolioAccountDetails.CBN_NostroAccount,
                     bankCommissionAccount: portfolioAccountDetails.CBN_NostroAccount,
                     bankFmdqAccount: portfolioAccountDetails.CBN_NostroAccount,
@@ -512,7 +531,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
             else
             {
                 await _accountingEntry.HandleSoloTradeAccounting(
-                    customerAccountNumber: subAccountId,
+                    customerAccountNumber: customerAccountNumber,
                     bankInternalAccount: portfolioAccountDetails.CBN_NostroAccount,
                     bankCommissionAccount: portfolioAccountDetails.CBN_NostroAccount,
                     bankFmdqAccount: portfolioAccountDetails.CBN_NostroAccount,
@@ -1457,28 +1476,13 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
         }
         private string GenerateJournalPostIdSoloTrade(SecurityBooking booking, SecurityTransaction transaction, Product product, int count)
         {
-
             var type = product.ProductType == ProductType.InterestBearing ? "IB" : "DI";
-
             var instrumentName = product.ProductName.Replace(" ", "");
-
-            string counterPartyBuy, counterPartySell;
-            if (transaction.BookingType == BookingType.CouterParty)
-            {
-                counterPartyBuy = transaction.BookingTransactionType == BookingTransactionType.Buy ? FirstLetters(booking.CounterPartyName) : "CP";
-                counterPartySell = transaction.BookingTransactionType == BookingTransactionType.Sell ? FirstLetters(booking.CounterPartyName) : "CP";
-            }
-            else
-            {
-                counterPartyBuy = transaction.BookingTransactionType == BookingTransactionType.Buy ? FirstLetters(booking.CustomerPortfolioId.ToString()) : "CP";
-                counterPartySell = transaction.BookingTransactionType == BookingTransactionType.Sell ? FirstLetters(booking.CustomerPortfolioId.ToString()) : "CP";
-            }
-
+            var counterParty = FirstLetters(booking.CounterPartyName);
             var maturityDate = product.MaturityDate.ToString("MMMMyyyy");
-
             var sequenceNumber = (1 + count).ToString();
 
-            var postingRef = $"STTPS-{type}-{instrumentName}-{counterPartyBuy}-{counterPartySell}-{maturityDate}-{sequenceNumber}";
+            var postingRef = $"STTPS-{type}-{instrumentName}-{counterParty}-{maturityDate}-{sequenceNumber}";
 
             return postingRef;
         }
