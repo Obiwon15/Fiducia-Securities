@@ -238,7 +238,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
         }
 
 
-        public async Task<List<TPSImportModel>> GetSoloTradeTemplateData()
+        public async Task<List<TPSImportModel>> GetTPSTradeTemplateData()
         {
             return new List<TPSImportModel>
             {
@@ -254,12 +254,14 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                     FMDQCharge = 0,
                     Yield = 0,
                     DiscountRate = 0,
-                    ProductType = Domain.Entities.ProductType.InterestBearing
+                    ProductType = Domain.Entities.ProductType.InterestBearing,
+                    BuyConsideration = 0,
+                    SellConsideration = 0
                 }
             };
         }
 
-        public async Task<List<TPSImportResponseModel>> ValidateSoloTradeImport(List<TPSImportModel> models)
+        public async Task<List<TPSImportResponseModel>> ValidateTPSTradeImport(List<TPSImportModel> models)
         {
             var validator = new TPSImportValidator();
             var results = new List<TPSImportResponseModel>();
@@ -281,11 +283,10 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                     ProductType = model.ProductType
                 };
 
-
                 var product = await _repoProduct.GetByIdAsync(model.ProductId);
                 if (product == null)
                 {
-                    response.Errors.Add($"Product with ID {model.ProductId} not found");
+                    response.Errors.Add($"Product with ID {model.ProductId} not found.");
                 }
                 else
                 {
@@ -294,7 +295,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
 
                 var validationErrors = validator.Validate(response);
                 response.Errors.AddRange(validationErrors);
-                response.Status = response.Errors.Count == 0;
+                response.Status = !response.Errors.Any();
 
                 results.Add(response);
             }
@@ -302,74 +303,69 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
             return results;
         }
 
-        public async Task<AppResponse<List<Guid>>> AddSoloTradeBulk(List<NewBookingModel> models, AppUser user, string token)
+
+        public async Task<AppResponse<List<Guid>>> AddTPSTradeBulk(List<NewBookingModel> models, AppUser user, string token)
         {
-            var responses = new List<Guid>();
+            var processedIds = new List<Guid>();
             var errors = new List<string>();
+
+            var productIds = models
+                .Where(m => m.ProductId.HasValue)
+                .Select(m => m.ProductId.Value)
+                .Distinct()
+                .ToList();
+
+            var products = await _repoProduct.GetAllQueryable(p => productIds.Contains(p.Id));
+
+            var productMap = products.ToDictionary(p => p.Id, p => p);
 
             foreach (var model in models)
             {
                 try
                 {
                     var product = await _repoProduct.GetByIdAsync(model.ProductId.Value);
-                    if (product is null)
+                    if (product == null)
                     {
                         errors.Add($"Product not found for trade {model.ProductId}");
                         continue;
                     }
 
-                    if (product.ProductType == ProductType.InterestBearing)
+                    model.ProductType = product.ProductType;
+
+                    if (product.ProductType == ProductType.InterestBearing && model.Yield == null)
                     {
-                        if (model.Yield == null)
-                        {
-                            errors.Add($"Yield is required for Interest Bearing instrument {product.SecurityName}");
-                            continue;
-                        }
-                    }
-                    else
-                    {
-                        if (model.DiscountRate == null)
-                        {
-                            errors.Add($"Discount Rate is required for Discount instrument {product.SecurityName}");
-                            continue;
-                        }
+                        errors.Add($"Yield is required for Interest Bearing instrument {product.SecurityName}");
+                        continue;
                     }
 
-                    (bool status, string message, SecurityBookingRequest data) result;
-                    if (model.IsDraft)
+                    if (product.ProductType == ProductType.NonInterestBearing && model.DiscountRate == null)
                     {
-                        result = await SaveDraftRequest(null, model, RequestType.Create, "Purchase", user);
-                    }
-                    else
-                    {
-                        result = await SaveRequest(model, RequestType.Create, "Purchase", user, token);
+                        errors.Add($"Discount Rate is required for Discount instrument {product.SecurityName}");
+                        continue;
                     }
 
-                    if (result.status)
-                    {
-                        responses.Add(result.data.Id);
-                    }
+                    var (status, message, data) = model.IsDraft
+                        ? await SaveDraftRequest(null, model, RequestType.Create, "Purchase", user)
+                        : await SaveRequest(model, RequestType.Create, "Purchase", user, token);
+
+                    if (status)
+                        processedIds.Add(data.Id);
                     else
-                    {
-                        errors.Add($"Error processing trade for product {model.ProductId}: {result.message}");
-                    }
+                        errors.Add($"Error processing trade for product {model.ProductId}: {message}");
                 }
                 catch (Exception ex)
                 {
-                    errors.Add($"Error processing trade for product {model.ProductId}: {ex.Message}");
+                    errors.Add($"Unexpected error for product {model.ProductId}: {ex.Message}");
                 }
             }
 
-            if (errors.Any())
-            {
-                return new AppResponse<List<Guid>>(responses,
-                    $"Processed {responses.Count} trades with {errors.Count} errors",
-                    string.Join(", ", errors));
-            }
+            var successMessage = $"Successfully processed {processedIds.Count} trades";
+            var errorMessage = errors.Any()
+                ? $"Processed {processedIds.Count} trades with {errors.Count} errors"
+                : null;
 
-            return new AppResponse<List<Guid>>(responses,
-                $"Successfully processed {responses.Count} trades",
-                null);
+            return new AppResponse<List<Guid>>(processedIds, errorMessage ?? successMessage, errors.Any() ? string.Join("; ", errors) : null);
         }
+
     }
 }

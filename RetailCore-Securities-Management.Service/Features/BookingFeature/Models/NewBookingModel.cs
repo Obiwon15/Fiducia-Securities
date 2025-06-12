@@ -22,6 +22,8 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature.Model
         public decimal? Price { get; set; }
         public string Narration { get; set; }
         public decimal? Consideration { get; set; }
+        public decimal BuyConsideration { get; set; }
+        public decimal SellConsideration { get; set; }
 
         #region for customers
         public Guid? CustomerPortfolioId { get; set; }

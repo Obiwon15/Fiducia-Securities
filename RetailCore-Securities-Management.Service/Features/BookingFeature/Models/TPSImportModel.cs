@@ -41,6 +41,8 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature.Model
         public decimal? DiscountRate { get; set; }
 
         public ProductType ProductType { get; set; }
+        public decimal BuyConsideration { get; set; }
+        public decimal SellConsideration { get; set; }
     }
 
     public class TPSImportResponseModel : TPSImportModel

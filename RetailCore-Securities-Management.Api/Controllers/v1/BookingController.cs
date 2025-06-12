@@ -117,14 +117,14 @@ namespace RetailCore_Securities_Management.Api.Controllers.v1
 
 
         [HttpGet("template")]
-        public async Task<IActionResult> DownloadSoloTradeTemplate()
+        public async Task<IActionResult> DownloadTPSTradeTemplate()
         {
             var template = await _service.GetTPSTradeTemplateData();
             using var stream = new MemoryStream();
             var excelMapper = new ExcelMapper();
-            excelMapper.Save(stream, template, "SoloTradeTemplate");
+            excelMapper.Save(stream, template, "TPSTradeTemplate");
             stream.Position = 0;
-            var fileName = $"SoloTradeTemplate_{DateTime.UtcNow:yyyyMMddHHmmss}.xlsx";
+            var fileName = $"TPSTradeTemplate_{DateTime.UtcNow:yyyyMMddHHmmss}.xlsx";
             var fileBytes = stream.ToArray();
             return File(fileBytes, "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", fileName);
         }
@@ -163,7 +163,9 @@ namespace RetailCore_Securities_Management.Api.Controllers.v1
                         Yield = record.Yield,
                         DiscountRate = record.DiscountRate,
                         BookingTransactionType = BookingTransactionType.SoloTrade,
-                        ProductType = record.ProductType
+                        ProductType = record.ProductType,
+                        BuyConsideration = record.BuyConsideration,
+                        SellConsideration = record.SellConsideration,
                     });
                 }
             }
