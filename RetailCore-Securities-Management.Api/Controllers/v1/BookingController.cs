@@ -116,7 +116,7 @@ namespace RetailCore_Securities_Management.Api.Controllers.v1
         }
 
 
-        [HttpGet("template")]
+        [HttpGet("TPS-template")]
         public async Task<IActionResult> DownloadTPSTradeTemplate()
         {
             var template = await _service.GetTPSTradeTemplateData();
@@ -130,7 +130,7 @@ namespace RetailCore_Securities_Management.Api.Controllers.v1
         }
 
         [Permission(InvestmentPermissions.CREATE_PURCHASE_AND_SALE_SECURITIES)]
-        [HttpPost("bulk-upload")]
+        [HttpPost("TPS-bulk-upload")]
         public async Task<IActionResult> BulkUpload(IFormFile file)
         {
             if (file == null || file.Length == 0)
