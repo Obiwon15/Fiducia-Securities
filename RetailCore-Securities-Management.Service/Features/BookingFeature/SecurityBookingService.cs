@@ -387,12 +387,29 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
             };
         }
 
-        public async Task<AppResponse<List<Guid>>> AddSoloTradeBulk(List<NewBookingModel> models, AppUser user, string token)
+        public async Task<AppResponse<List<Guid>>> AddSoloTradeBulk(List<SoloTradeImportResponseModel> models, AppUser user, string token)
         {
+            var newBookingModels = models.Select(m => new NewBookingModel
+            {
+                ProductId = m.ProductId,
+                TradeDate = m.TradeDate,
+                ValueDate = m.ValueDate,
+                FaceValue = m.FaceValue,
+                Price = m.Price,
+                Consideration = m.Consideration,
+                Commission = m.Commission,
+                FMDQCharge = m.FMDQCharge,
+                Yield = m.Yield,
+                DiscountRate = m.DiscountRate,
+                BookingTransactionType = BookingTransactionType.SoloTrade,
+                ProductType = m.ProductType,
+                CounterPartyId = m.CounterPartyId.ToString(),
+                Depository = m.Depository
+            }).ToList();
             var responses = new List<Guid>();
             var errors = new List<string>();
 
-            foreach (var model in models)
+            foreach (var model in newBookingModels)
             {
                 try
                 {

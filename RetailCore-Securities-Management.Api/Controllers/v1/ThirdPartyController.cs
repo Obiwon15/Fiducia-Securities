@@ -33,22 +33,16 @@ namespace RetailCore_Securities_Management.Api.Controllers.v1
         [ProducesResponseType(StatusCodes.Status400BadRequest)]
         public async Task<IActionResult> DownloadSoloTradeTemplate()
         {
-            try
-            {
-                var template = await _securityBookingService.GetSoloTradeTemplateData();
-                using var stream = new MemoryStream();
-                var excelMapper = new ExcelMapper();
-                excelMapper.Save(stream, template, "SoloTradeTemplate");
-                stream.Position = 0;
-                var fileName = $"SoloTradeTemplate_{DateTime.UtcNow:yyyyMMddHHmmss}.xlsx";
-                var fileBytes = stream.ToArray();
-                return File(fileBytes, "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", fileName);
-            }
-            catch (Exception ex)
-            {
-                _logger.LogError(ex, "Error generating Solo Trade template");
-                return BadRequest("Failed to generate template");
-            }
+
+            var template = await _securityBookingService.GetSoloTradeTemplateData();
+            using var stream = new MemoryStream();
+            var excelMapper = new ExcelMapper();
+            excelMapper.Save(stream, template, "SoloTradeTemplate");
+            stream.Position = 0;
+            var fileName = $"SoloTradeTemplate_{DateTime.UtcNow:yyyyMMddHHmmss}.xlsx";
+            var fileBytes = stream.ToArray();
+            return File(fileBytes, "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", fileName);
+
         }
 
         [HttpPost("solo-trade/bulk-import")]
@@ -63,26 +57,10 @@ namespace RetailCore_Securities_Management.Api.Controllers.v1
         }
 
         [HttpPost("solo-trade/bulk-upload")]
+        [Permission(InvestmentPermissions.CREATE_PURCHASE_AND_SALE_SECURITIES)]
         public async Task<IActionResult> BulkSoloTradeUpload(List<SoloTradeImportResponseModel> model)
         {
-            var newBookingModels = model.Select(m => new NewBookingModel
-            {
-                ProductId = m.ProductId,
-                TradeDate = m.TradeDate,
-                ValueDate = m.ValueDate,
-                FaceValue = m.FaceValue,
-                Price = m.Price,
-                Consideration = m.Consideration,
-                Commission = m.Commission,
-                FMDQCharge = m.FMDQCharge,
-                Yield = m.Yield,
-                DiscountRate = m.DiscountRate,
-                BookingTransactionType = BookingTransactionType.SoloTrade,
-                ProductType = m.ProductType,
-                CounterPartyId = m.CounterPartyId.ToString(),
-                Depository = m.Depository
-            }).ToList();
-            var result = await _securityBookingService.AddSoloTradeBulk(newBookingModels, CurrentUser, GetBearerToken());
+            var result = await _securityBookingService.AddSoloTradeBulk(model, CurrentUser, GetBearerToken());
             return Ok(result);
         }
     }
