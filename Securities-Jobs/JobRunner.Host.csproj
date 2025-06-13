@@ -1,4 +1,4 @@
-﻿<Project Sdk="Microsoft.NET.Sdk.Worker">
+<Project Sdk="Microsoft.NET.Sdk.Worker">
 
   <PropertyGroup>
     <TargetFramework>net8.0</TargetFramework>
@@ -9,12 +9,13 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <PackageReference Include="Microsoft.EntityFrameworkCore" Version="8.0.0" />
-    <PackageReference Include="Npgsql.EntityFrameworkCore.PostgreSQL" Version="8.0.0" />
+    <PackageReference Include="Microsoft.EntityFrameworkCore" Version="8.0.11" />
+    <PackageReference Include="Npgsql.EntityFrameworkCore.PostgreSQL" Version="8.0.11" />
 	<PackageReference Include="RepoDb" Version="1.13.1" />
   </ItemGroup>
 
   <ItemGroup>
+    <ProjectReference Include="..\RetailCore-Securities-Management.Service\RetailCore-Securities-Management.Service.csproj" />
     <ProjectReference Include="..\Securities.Functions\Securities.Functions.csproj" />
     <ProjectReference Include="..\Securities-Daily-Interest-Accruals-Job\Securities-Daily-Interest-Accruals.csproj" />
     <ProjectReference Include="..\Securities-Amortization\Securities-Amortization.csproj" />

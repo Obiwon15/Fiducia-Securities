@@ -121,7 +121,7 @@ namespace Securities.Functions.Services
             bool isDryRun)
         {
             // Calculate coupon amount based on day count basis
-            var daysInPeriod = GetDaysInPeriod(security.CouponFrequency);
+            var daysInPeriod = GetDaysInPeriod(security.CouponInterval);
             var dayCountDenominator = GetDayCountDenominator(security.DayCountBasis, processingDate);
             
             var couponAmount = CalculateCouponAmount(
