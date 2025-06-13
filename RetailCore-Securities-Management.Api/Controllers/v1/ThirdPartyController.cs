@@ -78,7 +78,9 @@ namespace RetailCore_Securities_Management.Api.Controllers.v1
                 Yield = m.Yield,
                 DiscountRate = m.DiscountRate,
                 BookingTransactionType = BookingTransactionType.SoloTrade,
-                ProductType = m.ProductType
+                ProductType = m.ProductType,
+                CounterPartyId = m.CounterPartyId.ToString(),
+                Depository = m.Depository
             }).ToList();
             var result = await _securityBookingService.AddSoloTradeBulk(newBookingModels, CurrentUser, GetBearerToken());
             return Ok(result);

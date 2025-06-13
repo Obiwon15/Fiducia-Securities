@@ -55,6 +55,9 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature.Model
 
         [Column("Depository")]
         public string Depository { get; set; }
+        public Guid? CounterPartyId { get; set; }
+        public Guid? CustomerPortfolioId { get; set; }
+        public Guid? SubAccountId { get; set; }
 
     }
     public class SoloTradeImportResponseModel : SoloTradeImportModel

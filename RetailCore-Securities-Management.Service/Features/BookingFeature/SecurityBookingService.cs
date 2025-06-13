@@ -292,23 +292,19 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
             {
                 new SoloTradeImportModel
                 {
-                    ProductId = Guid.Empty,
-                    TradeDate = DateOnly.FromDateTime(DateTime.Now),
-                    ValueDate = DateOnly.FromDateTime(DateTime.Now),
-                    FaceValue = 1000000,
-                    Price = 100,
-                    Consideration = 1000000,
-                    Commission = 1000,
-                    FMDQCharge = 100,
-                    Yield = 12.5m,
-                    DiscountRate = 0,
-                    ProductType = ProductType.InterestBearing,
                     Instrument = "FGN Bond",
                     TradeDirection = TradeDirection.Buy,
                     CounterParty = "Sample Counterparty",
                     CustomerPortfolio = "Portfolio123",
                     CustomerSubPortfolio = "SubPortfolioA",
-                    Depository = "CSCS"
+                    TradeDate = DateOnly.FromDateTime(DateTime.Now),
+                    ValueDate = DateOnly.FromDateTime(DateTime.Now),
+                    Depository = "CSCS",
+                    FaceValue = 1000000,
+                    Price = 100,
+                    Yield = 12.5m,
+                    DiscountRate = 0,
+                    ProductType = ProductType.InterestBearing
                 }
             };
         }
@@ -322,23 +318,18 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
             {
                 var response = new SoloTradeImportResponseModel
                 {
-                    ProductId = model.ProductId,
-                    TradeDate = model.TradeDate,
-                    ValueDate = model.ValueDate,
-                    FaceValue = model.FaceValue,
-                    Price = model.Price,
-                    Consideration = model.Consideration,
-                    Commission = model.Commission,
-                    FMDQCharge = model.FMDQCharge,
-                    Yield = model.Yield,
-                    DiscountRate = model.DiscountRate,
-                    ProductType = model.ProductType,
                     Instrument = model.Instrument,
                     TradeDirection = model.TradeDirection,
                     CounterParty = model.CounterParty,
                     CustomerPortfolio = model.CustomerPortfolio,
                     CustomerSubPortfolio = model.CustomerSubPortfolio,
+                    TradeDate = model.TradeDate,
+                    ValueDate = model.ValueDate,
                     Depository = model.Depository,
+                    FaceValue = model.FaceValue,
+                    Price = model.Price,
+                    Yield = model.Yield,
+                    DiscountRate = model.DiscountRate,
                     Status = true,
                     Errors = new List<string>()
                 };
@@ -349,6 +340,39 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                     response.Errors.Add("Counter Party is required.");
                 if (string.IsNullOrWhiteSpace(model.Depository))
                     response.Errors.Add("Depository is required.");
+                if (string.IsNullOrWhiteSpace(model.CustomerPortfolio))
+                    response.Errors.Add("Customer Portfolio is required.");
+                if (string.IsNullOrWhiteSpace(model.CustomerSubPortfolio))
+                    response.Errors.Add("Customer Sub Portfolio is required.");
+
+         
+                var checkInstrumentExist = (await _repo.GetAllQueryable(x => x.SecurityName == model.Instrument)).FirstOrDefault();
+                if (checkInstrumentExist is null)
+                {
+                    response.Errors.Add($"Instrument name {model.Instrument} does not exist in bookings");
+                }
+                else
+                {
+                    response.ProductId = checkInstrumentExist.Id;
+                    response.ProductType = checkInstrumentExist.ProductType;
+                }
+
+                var checkCounterPartyExist = (await _repo.GetAllQueryable(x => x.CounterPartyName == model.CounterParty)).FirstOrDefault();
+                if (checkCounterPartyExist is null)
+                {
+                    response.Errors.Add($"Counter Party {model.CounterParty} does not exist");
+                }
+                else
+                {
+                    response.CounterPartyId = checkCounterPartyExist.Id;
+                }
+
+                var checkDepositoryExist = (await _repo.GetAllQueryable(x => x.Depository == model.Depository)).FirstOrDefault();
+                if (checkDepositoryExist is null)
+                {
+                    response.Errors.Add($"Depository {model.Depository} does not exist");
+                }
+               
 
                 response.Status = response.Errors.Count == 0;
                 results.Add(response);
