@@ -53,6 +53,12 @@ namespace RetailCore_Securities_Management.Service.Features.MarkToMarketFeature.
             {
                 response.Errors.Add($"Instrument name {response.InstrumentName} does not exist in bookings");
             }
+            else
+            {
+                response.PreviousPrice = checkBookingExist.Price;
+                response.PreviousYield = checkBookingExist.Yield;
+                response.PreviousRate = checkBookingExist.DiscountRate;
+            }
 
             response.ProductType = checkBookingExist.ProductType;
 

@@ -41,5 +41,9 @@ namespace RetailCore_Securities_Management.Service.Features.MarkToMarketFeature.
         public bool status { get; set; } = true;
         public List<string> Errors { get; set; } = new();
         public Guid Id { get; set; } = Guid.NewGuid();
+
+        public decimal? PreviousPrice { get; set; }
+        public decimal? PreviousYield { get; set; }
+        public decimal? PreviousRate { get; set; }
     }
 }
