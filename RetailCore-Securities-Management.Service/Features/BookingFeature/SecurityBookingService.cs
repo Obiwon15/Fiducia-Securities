@@ -295,19 +295,25 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                     ProductId = Guid.Empty,
                     TradeDate = DateOnly.FromDateTime(DateTime.Now),
                     ValueDate = DateOnly.FromDateTime(DateTime.Now),
-                    FaceValue = 0,
-                    Price = 0,
-                    Consideration = 0,
-                    Commission = 0,
-                    FMDQCharge = 0,
-                    Yield = 0,
+                    FaceValue = 1000000,
+                    Price = 100,
+                    Consideration = 1000000,
+                    Commission = 1000,
+                    FMDQCharge = 100,
+                    Yield = 12.5m,
                     DiscountRate = 0,
-                    ProductType = Domain.Entities.ProductType.InterestBearing
+                    ProductType = ProductType.InterestBearing,
+                    Instrument = "FGN Bond",
+                    TradeDirection = TradeDirection.Buy,
+                    CounterParty = "Sample Counterparty",
+                    CustomerPortfolio = "Portfolio123",
+                    CustomerSubPortfolio = "SubPortfolioA",
+                    Depository = "CSCS"
                 }
             };
         }
 
-        public async Task<List<SoloTradeImportResponseModel>> ValidateSoloTradeImport(List<SoloTradeImportModel> models)
+        public async Task<SoloTradeImportValidationSummary> ValidateSoloTradeImport(List<SoloTradeImportModel> models)
         {
             var validator = new SoloTradeImportValidator();
             var results = new List<SoloTradeImportResponseModel>();
@@ -326,28 +332,35 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                     FMDQCharge = model.FMDQCharge,
                     Yield = model.Yield,
                     DiscountRate = model.DiscountRate,
-                    ProductType = model.ProductType
+                    ProductType = model.ProductType,
+                    Instrument = model.Instrument,
+                    TradeDirection = model.TradeDirection,
+                    CounterParty = model.CounterParty,
+                    CustomerPortfolio = model.CustomerPortfolio,
+                    CustomerSubPortfolio = model.CustomerSubPortfolio,
+                    Depository = model.Depository,
+                    Status = true,
+                    Errors = new List<string>()
                 };
 
+                if (string.IsNullOrWhiteSpace(model.Instrument))
+                    response.Errors.Add("Instrument is required.");
+                if (string.IsNullOrWhiteSpace(model.CounterParty))
+                    response.Errors.Add("Counter Party is required.");
+                if (string.IsNullOrWhiteSpace(model.Depository))
+                    response.Errors.Add("Depository is required.");
 
-                var product = await _repoProduct.GetByIdAsync(model.ProductId);
-                if (product == null)
-                {
-                    response.Errors.Add($"Product with ID {model.ProductId} not found");
-                }
-                else
-                {
-                    response.ProductType = product.ProductType;
-                }
-
-                var validationErrors = validator.Validate(response);
-                response.Errors.AddRange(validationErrors);
                 response.Status = response.Errors.Count == 0;
-
                 results.Add(response);
             }
 
-            return results;
+            return new SoloTradeImportValidationSummary
+            {
+                Total = results.Count,
+                Successful = results.Count(x => x.Status),
+                Failed = results.Count(x => !x.Status),
+                Results = results
+            };
         }
 
         public async Task<AppResponse<List<Guid>>> AddSoloTradeBulk(List<NewBookingModel> models, AppUser user, string token)
@@ -420,5 +433,6 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                 null);
         }
 
+       
     }
 }

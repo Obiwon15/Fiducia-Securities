@@ -1,5 +1,6 @@
 using System.ComponentModel.DataAnnotations.Schema;
 using RetailCore_Securities_Management.Domain.Entities;
+using RetailCore_Securities_Management.Domain.Entities.Booking;
 
 namespace RetailCore_Securities_Management.Service.Features.BookingFeature.Models
 {
@@ -36,12 +37,37 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature.Model
         public decimal? DiscountRate { get; set; }
 
         public ProductType ProductType { get; set; }
-    }
 
+        [Column("Instrument")]
+        public string Instrument { get; set; }
+
+        [Column("Trade Direction")]
+        public TradeDirection TradeDirection { get; set; }
+
+        [Column("Counter Party")]
+        public string CounterParty { get; set; }
+
+        [Column("Customer Portf")]
+        public string CustomerPortfolio { get; set; }
+
+        [Column("Customer Sub P")]
+        public string CustomerSubPortfolio { get; set; }
+
+        [Column("Depository")]
+        public string Depository { get; set; }
+
+    }
     public class SoloTradeImportResponseModel : SoloTradeImportModel
     {
         public bool Status { get; set; } = true;
         public List<string> Errors { get; set; } = new();
         public Guid Id { get; set; } = Guid.NewGuid();
+    }
+    public class SoloTradeImportValidationSummary
+    {
+        public int Total { get; set; }
+        public int Successful { get; set; }
+        public int Failed { get; set; }
+        public List<SoloTradeImportResponseModel> Results { get; set; }
     }
 } 
