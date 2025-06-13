@@ -49,7 +49,7 @@ namespace RetailCore_Securities_Management.Api.Controllers.v1
             }
         }
 
-        [HttpPost("solo-trade/bulk")]
+        [HttpPost("solo-trade/bulk-upload")]
         [Permission(InvestmentPermissions.CREATE_PURCHASE_AND_SALE_SECURITIES)]
         public async Task<IActionResult> BulkSoloTrade(IFormFile file)
         {
