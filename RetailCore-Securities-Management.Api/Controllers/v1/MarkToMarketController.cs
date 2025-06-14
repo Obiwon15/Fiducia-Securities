@@ -111,9 +111,9 @@ namespace RetailCore_Securities_Management.Api.Controllers
         }
 
         [HttpPost("bulk-upload")]
-        public async Task<IActionResult> BulkUpload(List<BulkMtmImportResponseModel> model, ProductType productType)
+        public async Task<IActionResult> BulkUpload(List<BulkMtmImportResponseModel> model, ProductType productType, [FromQuery] string comment)
         {
-            var response = await _bulkUploadMtmService.AddMtmBulkUpload(model, productType, CurrentUser);
+            var response = await _bulkUploadMtmService.AddMtmBulkUpload(model, productType, CurrentUser, comment);
             return Ok(response);
         }
     }
