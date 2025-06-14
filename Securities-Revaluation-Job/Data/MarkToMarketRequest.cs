@@ -1,11 +1,6 @@
-﻿using RetailCore_Securities_Management.Domain.Common;
-using System;
-using System.Collections.Generic;
-using System.Linq;
-using System.Text;
-using System.Threading.Tasks;
+﻿using static Securities_Revaluation_Job.Utilitites.Enums;
 
-namespace Securities_Revaluation_Job.Repo
+namespace Securities_Revaluation_Job.Data
 {
     public class MarkToMarketRequest : BaseEntity
     {
