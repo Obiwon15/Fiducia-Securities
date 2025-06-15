@@ -343,7 +343,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
         }
 
 
-        public async Task<AppResponse<List<Guid>>> AddTPSTradeBulk(List<NewBookingModel> models, AppUser user, string token)
+        public async Task<AppResponse<List<Guid>>> AddTPSTradeBulk(List<TPSImportResponseModel> models, AppUser user, string token)
         {
             var processedIds = new List<Guid>();
             var errors = new List<string>();
