@@ -38,7 +38,22 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
         #region Armotised
         Task Amortised_Buy(Guid bookingId, Guid requestId, AppUser user, SecurityTransaction transaction, string token);
         Task Customer_CouponPay(Guid bookingId, List<CustomerCouponPaymentList> paymentlist, AppUser user, string token);
-
+        Task HandleTPSettlementTradeAccounting(
+            string customerAccountNumber,
+            string bankInternalAccount,
+            string bankCommissionAccount,
+            string bankFmdqAccount,
+            decimal consideration,
+            decimal commission,
+            decimal fmdqCharge,
+             decimal buyConsideration,
+            decimal sellConsideration,
+            // TradeDirection tradeDirection,
+            string securityName,
+            bool isInterestBearing,
+            string transactionReference,
+            AppUser user,
+            string currency = "NGN");
 
         #endregion
 
