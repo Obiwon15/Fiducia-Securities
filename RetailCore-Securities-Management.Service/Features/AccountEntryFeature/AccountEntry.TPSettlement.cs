@@ -60,7 +60,7 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
             await _journalPostService.PostJournal(journal, null, null);
         }
 
-        public async Task HandleSoloTradeAccounting(
+        public async Task HandleTPSettlementTradeAccounting(
             string customerAccountNumber,
             string bankInternalAccount,
             string bankCommissionAccount,
