@@ -45,7 +45,7 @@ var builder = Host.CreateDefaultBuilder(args)
             services.AddHostedService<MaturityProcessingWorker>();
 
         if (runAll || argsLower.Contains("Securities-Revaluation"))
-            services.AddHostedService<RevaluationWorker>();
+            services.AddHostedService<MarketDataRefreshService>();
     })
     .ConfigureLogging(logging =>
     {
