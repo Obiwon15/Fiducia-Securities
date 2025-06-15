@@ -20,7 +20,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
         Task<AppResponse<object>> GetTradingActivityStats(SecurityStatsFilter filter, AppUser user);
         Task<AppResponse<int>> MaturedCustomerInvestmentCount(string filterBy, AppUser user);
         Task<List<TPSImportModel>> GetTPSTradeTemplateData();
-        Task<List<TPSImportResponseModel>> ValidateTPSTradeImport(List<TPSImportModel> models);
+        Task<TPSTradeImportValidationSummary> ValidateTPSTradeImport(List<TPSImportModel> models);
         Task<AppResponse<List<Guid>>> AddTPSTradeBulk(List<TPSImportResponseModel> models, AppUser user, string token);
     }
 }

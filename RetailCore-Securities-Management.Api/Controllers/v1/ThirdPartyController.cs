@@ -20,7 +20,7 @@ namespace RetailCore_Securities_Management.Api.Controllers.v1
             _logger = logger;
         }
 
-        [HttpGet("solo-trade/template")]
+        [HttpGet("tps/template")]
         [ProducesResponseType(typeof(FileContentResult), StatusCodes.Status200OK)]
         [ProducesResponseType(StatusCodes.Status400BadRequest)]
         public async Task<IActionResult> DownloadSoloTradeTemplate()
@@ -37,7 +37,7 @@ namespace RetailCore_Securities_Management.Api.Controllers.v1
 
         }
 
-        [HttpPost("solo-trade/bulk-import")]
+        [HttpPost("tps/bulk-import")]
         [Permission(InvestmentPermissions.CREATE_PURCHASE_AND_SALE_SECURITIES)]
         public async Task<IActionResult> BulkSoloTrade(IFormFile file)
         {
@@ -48,7 +48,7 @@ namespace RetailCore_Securities_Management.Api.Controllers.v1
             return Ok(new AppResponse<object>(response, "items", ""));
         }
 
-        [HttpPost("solo-trade/bulk-upload")]
+        [HttpPost("tps/bulk-upload")]
         [Permission(InvestmentPermissions.CREATE_PURCHASE_AND_SALE_SECURITIES)]
         public async Task<IActionResult> BulkSoloTradeUpload(List<TPSImportResponseModel> model)
         {

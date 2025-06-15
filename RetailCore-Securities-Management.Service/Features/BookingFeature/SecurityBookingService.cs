@@ -370,7 +370,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
             }).ToList();
 
 
-            var productIds = models
+            var productIds = newBookingModels
                 .Where(m => m.ProductId.HasValue)
                 .Select(m => m.ProductId.Value)
                 .Distinct()
@@ -380,7 +380,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
 
             var productMap = products.ToDictionary(p => p.Id, p => p);
 
-            foreach (var model in models)
+            foreach (var model in newBookingModels)
             {
                 try
                 {
