@@ -43,6 +43,24 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature.Model
         public ProductType ProductType { get; set; }
         public decimal BuyConsideration { get; set; }
         public decimal SellConsideration { get; set; }
+        [Column("Instrument")]
+        public string Instrument { get; set; }
+
+        [Column("Counter Party")]
+        public string CounterParty { get; set; }
+
+        [Column("Customer Portf")]
+        public string CustomerPortfolio { get; set; }
+
+        [Column("Customer Sub P")]
+        public string CustomerSubPortfolio { get; set; }
+
+        [Column("Depository")]
+        public string Depository { get; set; }
+        public Guid? CounterPartyId { get; set; }
+        public Guid? CustomerPortfolioId { get; set; }
+        public Guid? SubAccountId { get; set; }
+
     }
 
     public class TPSImportResponseModel : TPSImportModel
@@ -52,7 +70,13 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature.Model
         public Guid Id { get; set; } = Guid.NewGuid();
     }
 
-
-
-    
+    public class TPSTradeImportValidationSummary
+    {
+        public int Total { get; set; }
+        public int Successful { get; set; }
+        public int Failed { get; set; }
+        public List<TPSImportResponseModel> Results { get; set; }
     }
+
+
+}
