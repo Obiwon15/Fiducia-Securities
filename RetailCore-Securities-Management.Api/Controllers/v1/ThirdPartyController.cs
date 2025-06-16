@@ -1,4 +1,5 @@
 ﻿using Ganss.Excel;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using RetailCore_Securities_Management.Api.Attributes;
 using RetailCore_Securities_Management.Domain.Models;
@@ -7,8 +8,8 @@ using RetailCore_Securities_Management.Service.Features.BookingFeature.Models;
 
 namespace RetailCore_Securities_Management.Api.Controllers.v1
 {
-    [Route("api/[controller]")]
-    [ApiController]
+    [Authorize]
+    [ApiVersion("1.0")]
     public class ThirdPartyController : BaseApiController
     {
         private readonly ISecurityBookingService _securityBookingService;
