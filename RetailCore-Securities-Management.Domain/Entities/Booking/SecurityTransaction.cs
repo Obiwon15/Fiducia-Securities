@@ -43,6 +43,10 @@ namespace RetailCore_Securities_Management.Domain.Entities.Booking
         public decimal Commission { get; set; }
         public TradeDirection? TradeDirection { get; set; }
 
+        //public decimal Commission { get; set; }
+        public decimal BuyConsideration { get; set; }
+        public decimal SellConsideration { get; set; }
+
 
       ///Newly aded
         public string TransactionId { get; set; }

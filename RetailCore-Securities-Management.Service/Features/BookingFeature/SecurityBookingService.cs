@@ -475,5 +475,197 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
         }
 
        
+
+
+        public async Task<List<TPSImportModel>> GetTPSTradeTemplateData()
+        {
+            return new List<TPSImportModel>
+            {
+                new TPSImportModel
+                {
+                   Instrument = "FGN Bond",
+                    CounterParty = "Sample Counterparty",
+                    CustomerPortfolio = "Portfolio123",
+                    CustomerSubPortfolio = "SubPortfolioA",
+                    TradeDate = DateOnly.FromDateTime(DateTime.Now),
+                    ValueDate = DateOnly.FromDateTime(DateTime.Now),
+                    Depository = "CSCS",
+                    FaceValue = 1000000,
+                    Price = 100,
+                    Yield = 12.5m,
+                    DiscountRate = 0,
+                    ProductType = ProductType.InterestBearing,
+                    BuyConsideration = 0,
+                    SellConsideration = 0
+                }
+            };
+        }
+
+        public async Task<TPSTradeImportValidationSummary> ValidateTPSTradeImport(List<TPSImportModel> models)
+        {
+            var validator = new TPSImportValidator();
+            var results = new List<TPSImportResponseModel>();
+
+            foreach (var model in models)
+            {
+                var response = new TPSImportResponseModel
+                {
+                    Instrument = model.Instrument,
+                    BuyConsideration = model.BuyConsideration,
+                    SellConsideration = model.SellConsideration,
+                    CounterParty = model.CounterParty,
+                    CustomerPortfolio = model.CustomerPortfolio,
+                    CustomerSubPortfolio = model.CustomerSubPortfolio,
+                    TradeDate = model.TradeDate,
+                    ValueDate = model.ValueDate,
+                    Depository = model.Depository,
+                    FaceValue = model.FaceValue,
+                    Price = model.Price,
+                    Yield = model.Yield,
+                    DiscountRate = model.DiscountRate,
+                    Status = true,
+                    Errors = new List<string>()
+
+                };
+
+                if (string.IsNullOrWhiteSpace(model.Instrument))
+                    response.Errors.Add("Instrument is required.");
+                if (string.IsNullOrWhiteSpace(model.CounterParty))
+                    response.Errors.Add("Counter Party is required.");
+                if (string.IsNullOrWhiteSpace(model.Depository))
+                    response.Errors.Add("Depository is required.");
+                if (string.IsNullOrWhiteSpace(model.CustomerPortfolio))
+                    response.Errors.Add("Customer Portfolio is required.");
+                if (string.IsNullOrWhiteSpace(model.CustomerSubPortfolio))
+                    response.Errors.Add("Customer Sub Portfolio is required.");
+
+                var checkInstrumentExist = (await _repo.GetAllQueryable(x => x.SecurityName == model.Instrument)).FirstOrDefault();
+                if (checkInstrumentExist is null)
+                {
+                    response.Errors.Add($"Instrument name {model.Instrument} does not exist in bookings");
+                }
+                else
+                {
+                    response.ProductId = checkInstrumentExist.Id;
+                    response.ProductType = checkInstrumentExist.ProductType;
+                }
+
+                var checkCounterPartyExist = (await _repo.GetAllQueryable(x => x.CounterPartyName == model.CounterParty)).FirstOrDefault();
+                if (checkCounterPartyExist is null)
+                {
+                    response.Errors.Add($"Counter Party {model.CounterParty} does not exist");
+                }
+                else
+                {
+                    response.CounterPartyId = checkCounterPartyExist.Id;
+                }
+
+                var checkDepositoryExist = (await _repo.GetAllQueryable(x => x.Depository == model.Depository)).FirstOrDefault();
+                if (checkDepositoryExist is null)
+                {
+                    response.Errors.Add($"Depository {model.Depository} does not exist");
+                }
+
+
+                response.Status = response.Errors.Count == 0;
+                results.Add(response);
+            }
+
+            return new TPSTradeImportValidationSummary
+            {
+                Total = results.Count,
+                Successful = results.Count(x => x.Status),
+                Failed = results.Count(x => !x.Status),
+                Results = results
+            };
+
+        }
+
+
+        public async Task<AppResponse<List<Guid>>> AddTPSTradeBulk(List<TPSImportResponseModel> models, AppUser user, string token)
+        {
+            var processedIds = new List<Guid>();
+            var errors = new List<string>();
+
+
+            var newBookingModels = models.Select(m => new NewBookingModel
+            {
+                ProductId = m.ProductId,
+                TradeDate = m.TradeDate,
+                ValueDate = m.ValueDate,
+                FaceValue = m.FaceValue,
+                Price = m.Price,
+                Consideration = m.Consideration,
+                Commission = m.Commission,
+                FMDQCharge = m.FMDQCharge,
+                Yield = m.Yield,
+                DiscountRate = m.DiscountRate,
+                BookingTransactionType = BookingTransactionType.SoloTrade,
+                ProductType = m.ProductType,
+                CounterPartyId = m.CounterPartyId.ToString(),
+                Depository = m.Depository,
+                 BuyConsideration = m.BuyConsideration,
+                SellConsideration = m.SellConsideration,
+            }).ToList();
+
+
+            var productIds = newBookingModels
+                .Where(m => m.ProductId.HasValue)
+                .Select(m => m.ProductId.Value)
+                .Distinct()
+                .ToList();
+
+            var products = await _repoProduct.GetAllQueryable(p => productIds.Contains(p.Id));
+
+            var productMap = products.ToDictionary(p => p.Id, p => p);
+
+            foreach (var model in newBookingModels)
+            {
+                try
+                {
+                    var product = await _repoProduct.GetByIdAsync(model.ProductId.Value);
+                    if (product == null)
+                    {
+                        errors.Add($"Product not found for trade {model.ProductId}");
+                        continue;
+                    }
+
+                    model.ProductType = product.ProductType;
+
+                    if (product.ProductType == ProductType.InterestBearing && model.Yield == null)
+                    {
+                        errors.Add($"Yield is required for Interest Bearing instrument {product.SecurityName}");
+                        continue;
+                    }
+
+                    if (product.ProductType == ProductType.NonInterestBearing && model.DiscountRate == null)
+                    {
+                        errors.Add($"Discount Rate is required for Discount instrument {product.SecurityName}");
+                        continue;
+                    }
+
+                    var (status, message, data) = model.IsDraft
+                        ? await SaveDraftRequest(null, model, RequestType.Create, "Purchase", user)
+                        : await SaveRequest(model, RequestType.Create, "Purchase", user, token);
+
+                    if (status)
+                        processedIds.Add(data.Id);
+                    else
+                        errors.Add($"Error processing trade for product {model.ProductId}: {message}");
+                }
+                catch (Exception ex)
+                {
+                    errors.Add($"Unexpected error for product {model.ProductId}: {ex.Message}");
+                }
+            }
+
+            var successMessage = $"Successfully processed {processedIds.Count} trades";
+            var errorMessage = errors.Any()
+                ? $"Processed {processedIds.Count} trades with {errors.Count} errors"
+                : null;
+
+            return new AppResponse<List<Guid>>(processedIds, errorMessage ?? successMessage, errors.Any() ? string.Join("; ", errors) : null);
+        }
+
     }
 }
