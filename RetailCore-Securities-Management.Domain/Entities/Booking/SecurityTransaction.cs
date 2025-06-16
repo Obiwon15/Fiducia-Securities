@@ -14,12 +14,11 @@ namespace RetailCore_Securities_Management.Domain.Entities.Booking
         public DateOnly ValueDate { get; set; }
 
         public decimal FaceValue { get; set; }
-        public decimal Price { get; set; }
+        public decimal Price { get; set; }// what is the different between faceValu and price
         public decimal Consideration { get; set; }
         public decimal DirtyPrice { get; set; }
         public decimal AccruedInterest { get; set; }
         public decimal Yield { get; set; }
-
 
         public decimal? FMDQCharge { get; set; }
         public decimal? CustodyFee { get; set; }
@@ -41,7 +40,11 @@ namespace RetailCore_Securities_Management.Domain.Entities.Booking
         public decimal Discount_Premium { get; set; }
         public decimal Mtm_Adjustment_Amount { get; set; }
         public string JournalPostingReference { get; set; }
-
-
+      ///Newly aded
+        public string TransactionId { get; set; }
+        public string DestinationCasaAccount { get; set; }
+        public string Narration { get; set; }
+        public bool IsCompleted { get; set; }
+        public bool IsJournalPosted { get; set; }
     }
 }

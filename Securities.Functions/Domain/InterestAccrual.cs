@@ -1,3 +1,4 @@
+using RetailCore_Securities_Management.Domain.Entities;
 using System;
 
 namespace Securities.Functions.Domain
@@ -10,41 +11,15 @@ namespace Securities.Functions.Domain
         public decimal DailyAccrualAmount { get; set; }
         public decimal CumulativeAccruedInterest { get; set; }
         public decimal FaceValue { get; set; }
-        public decimal CouponRate { get; set; }
+        public decimal? CouponRate { get; set; }
         public DateOnly NextCouponDate { get; set; }
         public DateOnly MaturityDate { get; set; }
         public string Portfolio { get; set; }
         public string TransactionReference { get; set; }
-        public string DayCountBasis { get; set; }
+        public CountBasis DayCountBasis { get; set; }
         public string Currency { get; set; }
         public Portfolio_Type_Category PortfolioTypeCategory { get; set; }
         public bool IsActive { get; set; }
-    }
-
-    public class SecurityInstrument
-    {
-        public Guid Id { get; set; }
-        public string SecurityCode { get; set; }
-        public string SecurityName { get; set; }
-        public string Issuer { get; set; }
-        public decimal FaceValue { get; set; }
-        public decimal CouponRate { get; set; }
-        public DateOnly IssueDate { get; set; }
-        public DateOnly MaturityDate { get; set; }
-        public DateOnly FirstSettlementDate { get; set; }
-        public int CouponInterval { get; set; }
-        public string DayCountBasis { get; set; }
-        public string Currency { get; set; }
-        public decimal? WithholdingTaxRate { get; set; }
-        public DateOnly? LastCouponDate { get; set; }
-        public DateOnly NextCouponDate { get; set; }
-        public decimal CurrentAccruedInterest { get; set; }
-        public string Portfolio { get; set; }
-        public Portfolio_Type_Category PortfolioTypeCategory { get; set; }
-        public Security_Category SecurityType { get; set; }
-        public ProductType ProductType { get; set; }
-        public bool IsActive => IssueDate <= DateOnly.FromDateTime(DateTime.Now) && 
-                              MaturityDate > DateOnly.FromDateTime(DateTime.Now);
     }
 
     public enum Portfolio_Type_Category

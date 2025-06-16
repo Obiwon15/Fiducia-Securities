@@ -1,6 +1,5 @@
-using Microsoft.Extensions.DependencyInjection;
-using Securities.Functions.Services;
 using Securities.Functions.Domain;
+using Securities.Functions.Services;
 
 namespace Securities_Coupon_Pay_Processing_Job
 {

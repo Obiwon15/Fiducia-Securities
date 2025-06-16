@@ -1,15 +1,13 @@
-using Microsoft.EntityFrameworkCore;
-using Microsoft.Extensions.Logging;
 using RepoDb;
 using RepoDb.Enumerations;
 using RetailCore_Securities_Management.Domain.Common;
+using RetailCore_Securities_Management.Domain.Entities;
+using RetailCore_Securities_Management.Domain.Entities.Booking;
 using RetailCore_Securities_Management.Service.Features.JournalPostingFeatures.Models;
 using Securities.Functions.Domain;
 using Securities.Functions.Features.Bonds;
-using Securities_Jobs.Persistence;
 using Securities_Jobs.Persistence.RepoDb;
 using System.ComponentModel;
-using System.ComponentModel.DataAnnotations;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 
@@ -17,15 +15,17 @@ namespace Securities_Jobs.DailyInterestAccrualsWorker1Services;
 
 public class InterestAccrualService
 {
-    private readonly IGenericRepoDb<SecurityInstrument> _securityInstrumentDb;
+    private readonly IGenericRepoDb<Product> _securityInstrumentDb;
     private readonly IGenericRepoDb<InterestAccrual> _interestAccruals;
+    private readonly IGenericRepoDb<SecurityTransaction> _securityTransaction;
     private readonly ILogger<InterestAccrualService> _logger;
 
-    public InterestAccrualService(IGenericRepoDb<SecurityInstrument> securityInstrumentDb, ILogger<InterestAccrualService> logger, IGenericRepoDb<InterestAccrual> interestAccruals)
+    public InterestAccrualService(IGenericRepoDb<Product> securityInstrumentDb, ILogger<InterestAccrualService> logger, IGenericRepoDb<InterestAccrual> interestAccruals, IGenericRepoDb<SecurityTransaction> securityTransaction)
     {
         _securityInstrumentDb = securityInstrumentDb;
         _logger = logger;
         _interestAccruals = interestAccruals;
+        _securityTransaction = securityTransaction;
     }
 
     public async Task ProcessDailyAccruals(DateOnly processingDate, CancellationToken cancellationToken)
@@ -72,22 +72,22 @@ public class InterestAccrualService
         }
     }
 
-    private async Task ProcessSecurityAccrual(SecurityInstrument security, DateOnly processingDate, CancellationToken cancellationToken)
+    private async Task ProcessSecurityAccrual(Product product, DateOnly processingDate, CancellationToken cancellationToken)
     {
         // Validate the security data
-        ValidateSecurityData(security);
+        ValidateSecurityData(product);
 
         // Get previous day's cumulative accrual
         var previousAccruals = await _interestAccruals.GetWhereAsync(
                        new QueryGroup(new List<QueryField>
                        {
-                            new("SecurityCode", Operation.LessThanOrEqual, security.SecurityCode),
+                            new("SecurityCode", Operation.LessThanOrEqual, product.SecurityCode),
                        }),
                        new List<OrderField> { new("AccrualDate", Order.Descending) });
         var previousAccrual = previousAccruals?.FirstOrDefault();
 
         // Calculate daily accrual
-        var dailyAccrual = CalculateDailyAccrual(security, processingDate);
+        var dailyAccrual = CalculateDailyAccrual(product, processingDate);
 
         // Calculate new cumulative accrual
         var cumulativeAccrual = (previousAccrual?.CumulativeAccruedInterest ?? 0) + dailyAccrual;
@@ -96,47 +96,47 @@ public class InterestAccrualService
         var accrualRecord = new InterestAccrual
         {
             Id = Guid.NewGuid(),
-            SecurityCode = security.SecurityCode,
+            SecurityCode = product.SecurityCode,
             AccrualDate = processingDate,
             DailyAccrualAmount = dailyAccrual,
             CumulativeAccruedInterest = cumulativeAccrual,
-            FaceValue = security.FaceValue,
-            CouponRate = security.CouponRate,
-            NextCouponDate = security.NextCouponDate,
-            MaturityDate = security.MaturityDate,
-            Portfolio = security.Portfolio,
-            DayCountBasis = security.DayCountBasis,
-            Currency = security.Currency,
-            PortfolioTypeCategory = security.PortfolioTypeCategory,
-            TransactionReference = GenerateTransactionReference(security.SecurityCode, processingDate),
+            //FaceValue = security.FaceValue,
+            CouponRate = product.CouponRate,
+            NextCouponDate = product.NextCouponDate.Value,
+            MaturityDate = product.MaturityDate,
+            //Portfolio = security.Portfolio,
+            DayCountBasis = product.CountBasis,
+            Currency = product.Currency,
+            //PortfolioTypeCategory = security.PortfolioTypeCategory,
+            TransactionReference = GenerateTransactionReference(product.SecurityCode, processingDate),
             IsActive = true
         };
 
         await _interestAccruals.InsertAsync(accrualRecord);
 
         // Handle coupon payment date
-        if (processingDate == security.NextCouponDate)
+        if (processingDate == product.NextCouponDate)
         {
-            security.LastCouponDate = security.NextCouponDate;
-            security.NextCouponDate = CouponDates.COUPNCDCalc(processingDate, security.MaturityDate, security.CouponInterval);
-            security.CurrentAccruedInterest = 0;
-            await _securityInstrumentDb.UpdateAsync(security);
+            product.LastCouponDate = product.NextCouponDate;
+            product.NextCouponDate = CouponDates.COUPNCDCalc(processingDate, product.MaturityDate, 1/*product.CouponInterval*/);
+            //product.CurrentAccruedInterest = 0;//add to product
+            await _securityInstrumentDb.UpdateAsync(product);
 
             _logger.LogInformation(
                 "Reset accrual for security {SecurityCode} on coupon date. New next coupon date: {NextCouponDate}",
-                security.SecurityCode,
-                security.NextCouponDate);
+                product.SecurityCode,
+                product.NextCouponDate);
         }
         else
         {
-            security.CurrentAccruedInterest = cumulativeAccrual;
-            await _securityInstrumentDb.UpdateAsync(security);
+            //product.CurrentAccruedInterest = cumulativeAccrual;
+            await _securityInstrumentDb.UpdateAsync(product);
         }
     }
 
     private async Task<JournalPostResponse> PostToLedgerForDailyInterestAccural(decimal interest, int days, string InterestAccount, string CustomerInvestmentAccount, string ExpenseAccount, string CurrencyCode, string producttype, string Approved_By_BranchName, string Created_By_Branch, string token, DateOnly coreBankingDate, DateOnly? startDateOnly)
     {
-       var result = new JournalPostResponse();
+        var result = new JournalPostResponse();
         string error = "";
         if (string.IsNullOrEmpty(InterestAccount))
         {
@@ -176,7 +176,7 @@ public class InterestAccrualService
         try
         {
             _logger.LogWarning("{booking.InvestmentId}|{booking.CustomerInvestmentAccount} Booking object  -- {JsonSerializer.Serialize(booking)} {booking.Id}");
-            result = await PostJournalDailyEOD(journalLedgerPost,Approved_By_BranchName,Created_By_Branch,CurrencyCode,token,coreBankingDate);
+            result = await PostJournalDailyEOD(journalLedgerPost, Approved_By_BranchName, Created_By_Branch, CurrencyCode, token, coreBankingDate);
             //if (result is not null)
             //    result.JournalPost = journalLedgerPost;
         }
@@ -187,61 +187,60 @@ public class InterestAccrualService
             //return (false, ex.Message ?? ex.InnerException?.Message ?? "An error occured", journalLedgerPost);
             return new JournalPostResponse { HasError = true, IsSuccess = false, ErrorMessage = ex.Message };
         }
-        await SaveAccrualTransaction(booking, investmentProduct, journalLedgerPost, interest, startDateOnly, result, false);
+        await SaveAccrualTransaction(journalLedgerPost, interest, startDateOnly, result, false, "CustomerId", Guid.Parse("bookinId"), "createdBy", "ApproveBy", "customer account");
 
         return result;
 
     }
 
-    public async Task SaveAccrualTransaction(JournalPostModel journalPost, decimal Interest, DateOnly? startDate, JournalPostResponse postResponse, bool reversal)
+    public async Task SaveAccrualTransaction(JournalPostModel journalPost, decimal Interest, DateOnly? startDate, JournalPostResponse postResponse, bool reversal, string CustomerId, Guid bookingId, string CreatedBy, string ApprovedBy, string CustomerAccount)
     {
         try
         {
-            var acrrualTransaction = new InvestmentTransaction();
-            acrrualTransaction.TransactionType = TransactionType.DailyIntrestAccrual;
-            acrrualTransaction.Amount = Interest;
+            var acrrualTransaction = new SecurityTransaction();
             acrrualTransaction.Id = Guid.NewGuid();
-
-            acrrualTransaction.CustomerId = booking.CustomerId;
-            acrrualTransaction.InvestmentBookingId = booking.Id;
+            acrrualTransaction.BookingTransactionType = BookingTransactionType.SoloTrade;
+            acrrualTransaction.CouponRate = Interest;
+            acrrualTransaction.OwnerId = CustomerId;
+            acrrualTransaction.SecurityBookingId = bookingId;
             if (postResponse is not null && postResponse.IsSuccess)
-                acrrualTransaction.TransactionId = postResponse.value.transactionId;
+                acrrualTransaction.TransactionId = postResponse.Value.TransactionId;
 
             if (journalPost is not null)
             {
                 acrrualTransaction.Narration = journalPost.reconciliationRemarks;
-                acrrualTransaction.JournalPostingPayLoad = System.Text.Json.JsonSerializer.Serialize(journalPost);
+                //acrrualTransaction.JournalPostingPayLoad = System.Text.Json.JsonSerializer.Serialize(journalPost);
                 if (startDate is not null)
-                    acrrualTransaction.TransactionDate = startDate;
+                    acrrualTransaction.ValueDate = startDate.Value;
                 else
-                    acrrualTransaction.TransactionDate = journalPost.valueDate;
+                    acrrualTransaction.ValueDate = journalPost.valueDate;
             }
             else
             {
                 // Handle the case where journalPost is null
                 acrrualTransaction.Narration = "No narration";
             }
+            /*
+                        if (reversal)
+                        {
+                            acrrualTransaction.Amount = -acrrualTransaction.Amount;
+                        }*/
 
-            if (reversal)
-            {
-                acrrualTransaction.Amount = -acrrualTransaction.Amount;
-            }
+            /*   if (investmentProduct.TermDepositType is not null && investmentProduct.TermDepositType == TermDepositType.Placement)
+                   acrrualTransaction.SourceCasaAccount = $"{investmentProduct.LiabilityAccount} {investmentProduct.LiabilityAccountName}";
+               else
+                   acrrualTransaction.SourceCasaAccount = booking.CustomerInvestmentAccount;
+   */
+            acrrualTransaction.Created_By = CreatedBy;
+            acrrualTransaction.Approved_By = ApprovedBy;
 
-            if (investmentProduct.TermDepositType is not null && investmentProduct.TermDepositType == TermDepositType.Placement)
-                acrrualTransaction.SourceCasaAccount = $"{investmentProduct.LiabilityAccount} {investmentProduct.LiabilityAccountName}";
-            else
-                acrrualTransaction.SourceCasaAccount = booking.CustomerInvestmentAccount;
+            acrrualTransaction.DestinationCasaAccount = $"{CustomerAccount}";
 
-            acrrualTransaction.Created_By = booking.Created_By;
-            acrrualTransaction.Approved_By = booking.Approved_By;
-
-            acrrualTransaction.DestinationCasaAccount = $"{booking.CustomerAccount}";
-
-            acrrualTransaction.JournalPostingStatus = true;
-            acrrualTransaction.Completed = true;
+            acrrualTransaction.IsJournalPosted = true;
+            acrrualTransaction.IsCompleted = true;
 
 
-            _eodRepository.AddInvestmentTransaction(acrrualTransaction);
+            await _securityTransaction.InsertAsync(acrrualTransaction);
         }
         catch (Exception ex)
         {
@@ -311,62 +310,61 @@ public class InterestAccrualService
     }
 
 
-    private decimal CalculateDailyAccrual(SecurityInstrument security, DateOnly processingDate)
+    private decimal CalculateDailyAccrual(Product security, DateOnly processingDate)
     {
-        var perCouponRate = security.CouponRate / 100;
+        var perCouponRate = security.CouponRate.Value / 100;
 
-        decimal dailyAccrual = security.DayCountBasis switch
+        decimal dailyAccrual = security.CountBasis switch
         {
-            "ACT/ACT" => CalculateActualActual(security, processingDate, perCouponRate),
-            "ACT/360" => CalculateActual360(security, perCouponRate),
-            "ACT/365" => CalculateActual365(security, perCouponRate),
-            "30/360-US" => Calculate30360US(security, processingDate, perCouponRate),
-            "30/360" => Calculate30360Euro(security, processingDate, perCouponRate),
-            _ => throw new ArgumentException($"Unsupported day count basis: {security.DayCountBasis}")
+            CountBasis.Actual_Actual => CalculateActualActual(security, processingDate, perCouponRate),
+            CountBasis.Actual_360 => CalculateActual360(security, perCouponRate),
+            CountBasis.Actual_365 => CalculateActual365(security, perCouponRate),
+            CountBasis.A360_360 => Calculate30360Euro(security, processingDate, perCouponRate),
+            _ => throw new ArgumentException($"Unsupported day count basis: {security.CountBasis}")
         };
 
         return Math.Round(dailyAccrual * security.FaceValue, 8);
     }
     #region CalculateActual
-    private decimal CalculateActualActual(SecurityInstrument security, DateOnly processingDate, decimal perCouponRate)
+    private decimal CalculateActualActual(Product security, DateOnly processingDate, decimal perCouponRate)
     {
         var daysInYear = DateTime.IsLeapYear(processingDate.Year) ? 366m : 365m;
-        return BondsCalculator.AccruedInterestCalc(processingDate, security.MaturityDate, perCouponRate, security.CouponInterval, 1);
+        return BondsCalculator.AccruedInterestCalc(processingDate, security.MaturityDate, perCouponRate, (int)security.CouponFrequency, 1);
     }
 
-    private decimal CalculateActual360(SecurityInstrument security, decimal perCouponRate)
+    private decimal CalculateActual360(Product security, decimal perCouponRate)
     {
         return perCouponRate / 360m;
     }
 
-    private decimal CalculateActual365(SecurityInstrument security, decimal perCouponRate)
+    private decimal CalculateActual365(Product security, decimal perCouponRate)
     {
         return perCouponRate / 365m;
     }
-
-    private decimal Calculate30360US(SecurityInstrument security, DateOnly processingDate, decimal perCouponRate)
+    /*
+        private decimal Calculate30360US(Product security, DateOnly processingDate, decimal perCouponRate)
+        {
+            return BondsCalculator.AccruedInterestCalc(processingDate, security.MaturityDate, perCouponRate, security.CouponInterval, 4);
+        }
+    */
+    private decimal Calculate30360Euro(Product security, DateOnly processingDate, decimal perCouponRate)
     {
-        return BondsCalculator.AccruedInterestCalc(processingDate, security.MaturityDate, perCouponRate, security.CouponInterval, 4);
-    }
-
-    private decimal Calculate30360Euro(SecurityInstrument security, DateOnly processingDate, decimal perCouponRate)
-    {
-        return BondsCalculator.AccruedInterestCalc(processingDate, security.MaturityDate, perCouponRate, security.CouponInterval, 4);
+        return BondsCalculator.AccruedInterestCalc(processingDate, security.MaturityDate, perCouponRate, (int)security.CouponFrequency, 4);
     }
     #endregion
-    private void ValidateSecurityData(SecurityInstrument security)
+    private void ValidateSecurityData(Product product)
     {
-        if (security.CouponRate <= 0)
-            throw new ArgumentException($"Invalid coupon rate for security {security.SecurityCode}");
+        if (product.CouponRate <= 0)
+            throw new ArgumentException($"Invalid coupon rate for security {product.SecurityCode}");
 
-        if (security.FaceValue <= 0)
-            throw new ArgumentException($"Invalid face value for security {security.SecurityCode}");
+        if (product.CouponRate/*.FaceValue*/ <= 0)
+            throw new ArgumentException($"Invalid face value for security {product.SecurityCode}");
 
-        if (security.MaturityDate <= security.IssueDate)
-            throw new ArgumentException($"Invalid maturity date for security {security.SecurityCode}");
+        if (product.MaturityDate <= product.IssueDate)
+            throw new ArgumentException($"Invalid maturity date for security {product.SecurityCode}");
 
-        if (security.CouponInterval <= 0)
-            throw new ArgumentException($"Invalid coupon interval for security {security.SecurityCode}");
+        if (product.CouponFrequency <= 0)
+            throw new ArgumentException($"Invalid coupon interval for security {product.SecurityCode}");
     }
 
     private string GenerateTransactionReference(string securityCode, DateOnly processingDate)

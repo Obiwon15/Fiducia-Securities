@@ -41,6 +41,8 @@ namespace RetailCore_Securities_Management.Domain.Entities
 
         public string SecurityName { get; set; }
         public string SecurityCode { get; set; }
+        //newly added
+        public decimal FaceValue { get; set; }
     }
 
     //public enum CouponFrequency

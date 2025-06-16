@@ -1,13 +1,13 @@
 namespace Securities_Jobs.DailyInterestAccrualsWorker1Services;
 
-public class DailyInterestAccrualsWorker1 : BackgroundService
+public class DailyInterestAccrualsWorker : BackgroundService
 {
-    private readonly ILogger<DailyInterestAccrualsWorker1> _logger;
+    private readonly ILogger<DailyInterestAccrualsWorker> _logger;
     private readonly IServiceProvider _serviceProvider;
 
-    public DailyInterestAccrualsWorker1(
+    public DailyInterestAccrualsWorker(
         IServiceProvider serviceProvider,
-        ILogger<DailyInterestAccrualsWorker1> logger)
+        ILogger<DailyInterestAccrualsWorker> logger)
     {
         _logger = logger;
         _serviceProvider = serviceProvider;
