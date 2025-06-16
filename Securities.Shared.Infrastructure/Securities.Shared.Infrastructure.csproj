@@ -15,4 +15,9 @@
     <PackageReference Include="RepoDb.PostgreSql" Version="1.13.1" />
   </ItemGroup>
 
+  <ItemGroup>
+    <ProjectReference Include="..\RetailCore-Securities-Management.Service\RetailCore-Securities-Management.Service.csproj" />
+    <ProjectReference Include="..\Securities.Functions\Securities.Functions.csproj" />
+  </ItemGroup>
+
 </Project>

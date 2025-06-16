@@ -1,4 +1,4 @@
-/*using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 
@@ -30,23 +30,26 @@ public class DailyInterestAccrualsWorker : BackgroundService
 
                 using (var scope = _serviceProvider.CreateScope())
                 {
-                    //var accrualService = scope.ServiceProvider.GetRequiredService<InterestAccrualService>();
-                    //await accrualService.ProcessDailyAccruals(processingDate, stoppingToken);
+                    var accrualService = scope.ServiceProvider.GetRequiredService<InterestAccrualService>();
+                    await accrualService.ProcessDailyAccruals(processingDate, stoppingToken);
                 }
 
-                _logger.LogInformation("Daily Interest Accrual job completed at: {time}", DateTimeOffset.Now);
+                _logger.LogInformation("Daily Interest Accrual job completed successfully at: {time}", DateTimeOffset.Now);
 
-                // Wait until next day
-                var nextRun = DateTime.Now.Date.AddDays(1).AddHours(1); // Run at 1 AM
+                // Calculate time until next run (1 AM next day)
+                var nextRun = DateTime.Now.Date.AddDays(1).AddHours(1);
                 var delay = nextRun - DateTime.Now;
+
+                _logger.LogInformation("Next run scheduled for: {time}", nextRun);
                 await Task.Delay(delay, stoppingToken);
             }
             catch (Exception ex)
             {
                 _logger.LogError(ex, "Error occurred in Daily Interest Accrual job");
-                await Task.Delay(TimeSpan.FromMinutes(5), stoppingToken); // Wait 5 minutes before retrying
+
+                // Wait 5 minutes before retrying on error
+                await Task.Delay(TimeSpan.FromMinutes(5), stoppingToken);
             }
         }
-    }
+  }
 }
-*/

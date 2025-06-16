@@ -10,7 +10,7 @@ using Securities.Shared.infrastructure.Persistence;
 using Securities.Shared.infrastructure.Persistence.RepoDb;
 using System.Text.Json;
 
-namespace Securities_Jobs.CouponPayProcessingWorkerServices;
+namespace Securities_Coupon_Pay_Processing_Job;
 
 public class CouponPaymentService
 {

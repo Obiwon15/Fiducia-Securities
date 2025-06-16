@@ -12,4 +12,8 @@
   <ItemGroup>
     <PackageReference Include="Microsoft.Extensions.Hosting" Version="8.0.1" />
   </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\Securities.Shared.infrastructure\Securities.Shared.infrastructure.csproj" />
+  </ItemGroup>
 </Project>
