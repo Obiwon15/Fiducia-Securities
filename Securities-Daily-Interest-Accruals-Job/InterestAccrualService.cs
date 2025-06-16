@@ -219,11 +219,11 @@ public class InterestAccrualService
             {
                 acrrualTransaction.Narration = "No narration";
             }
-            /*
-                        if (reversal)
-                        {
-                            acrrualTransaction.Amount = -acrrualTransaction.Amount;
-                        }*/
+            
+                        //if (reversal)
+                        //{
+                        //    acrrualTransaction.Amount = -acrrualTransaction.Amount;
+                        //}
 
             /*   if (investmentProduct.TermDepositType is not null && investmentProduct.TermDepositType == TermDepositType.Placement)
                    acrrualTransaction.SourceCasaAccount = $"{investmentProduct.LiabilityAccount} {investmentProduct.LiabilityAccountName}";
