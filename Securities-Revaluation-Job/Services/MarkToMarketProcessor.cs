@@ -1,12 +1,6 @@
 ﻿using Securities.Shared.infrastructure.Persistence.RepoDb;
 using Securities_Revaluation_Job.Data;
-using Securities_Revaluation_Job.Services;
-using System;
-using System.Collections.Generic;
 using System.Data;
-using System.Linq;
-using System.Text;
-using System.Threading.Tasks;
 
 namespace Securities_Revaluation_Job.Services
 {
