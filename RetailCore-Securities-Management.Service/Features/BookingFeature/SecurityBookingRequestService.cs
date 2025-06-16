@@ -379,7 +379,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
             var subAccountId = model.SubAccountId?.ToString();
             var fmdqCharge = st.FMDQCharge ?? 0;
 
-           var customerPortfolio = await _customerPortfolioService.GetDetails(securityBooking.CustomerPortfolioId.Value);
+            var customerPortfolio = await _customerPortfolioService.GetDetails(securityBooking.CustomerPortfolioId.Value);
             if (customerPortfolio?.Data == null)
             {
                 throw new ValidationException("Customer portfolio not found");
@@ -461,26 +461,26 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                 if (model.Price is null)
                     throw new ValidationException("Price is null");
 
-                
-                    if (model.TradeDirection == TradeDirection.Buy)
-                    {
-                        securityBooking.FaceValue = model.FaceValue.Value;
-                        securityBooking.Position = model.FaceValue.Value;
-                        securityBooking.Consideration = model.Consideration.Value;
-                        securityBooking.Commission = model.Commission.Value;
-                    }
-                    else
-                    {
-                        securityBooking.FaceValue = (-model.FaceValue.Value);
-                        securityBooking.Position = (-model.FaceValue.Value);
-                        securityBooking.Consideration = (-model.Consideration.Value);
-                        securityBooking.Commission = (-model.Commission.Value);
 
-                        st.FaceValue = (-model.FaceValue.Value);
-                        st.Consideration = (-model.Consideration.Value);
-                        st.Commission = (-model.Commission.Value);
-                    }
-                
+                if (model.TradeDirection == TradeDirection.Buy)
+                {
+                    securityBooking.FaceValue = model.FaceValue.Value;
+                    securityBooking.Position = model.FaceValue.Value;
+                    securityBooking.Consideration = model.Consideration.Value;
+                    securityBooking.Commission = model.Commission.Value;
+                }
+                else
+                {
+                    securityBooking.FaceValue = (-model.FaceValue.Value);
+                    securityBooking.Position = (-model.FaceValue.Value);
+                    securityBooking.Consideration = (-model.Consideration.Value);
+                    securityBooking.Commission = (-model.Commission.Value);
+
+                    st.FaceValue = (-model.FaceValue.Value);
+                    st.Consideration = (-model.Consideration.Value);
+                    st.Commission = (-model.Commission.Value);
+                }
+
 
                 securityBooking.Price = model.Price.Value;
                 securityBooking.DirtyPrice = model.DirtyPrice.Value;
@@ -564,125 +564,27 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
 
         //private async Task ApproveSettlement(SecurityBookingRequest request, AppUser user, string token)
         //{
-            //This contains the logic for settlement of securities
+        //This contains the logic for settlement of securities
 
-            //check for profit and loss booking for Settlement
+        //check for profit and loss booking for Settlement
 
-            //If Sell Contribution amount is greater than Buy Contribution amount, thats a PROFIT
-            //If Profit (debit Pool account and credit customers account)
-            //debit customer account for charges
-            //debit customers account for commission
+        //If Sell Contribution amount is greater than Buy Contribution amount, thats a PROFIT
+        //If Profit (debit Pool account and credit customers account)
+        //debit customer account for charges
+        //debit customers account for commission
 
-            //If BUY Contribution amount is greater than SELL Contribution amount, thats a LOSS
-            //If loss (debit customers account and credit Pool account)
-            //debit customer account for charges
-            //debit customers account for commission
+        //If BUY Contribution amount is greater than SELL Contribution amount, thats a LOSS
+        //If loss (debit customers account and credit Pool account)
+        //debit customer account for charges
+        //debit customers account for commission
 
-            //make API call to chart of account to fetch the Pool account for the security booking
-            //TBD by Ugo //make API call to fetch charges for the security booking
-            //make API call to Journal Posting to debit and credit the accounts
+        //make API call to chart of account to fetch the Pool account for the security booking
+        //TBD by Ugo //make API call to fetch charges for the security booking
+        //make API call to Journal Posting to debit and credit the accounts
 
-            private async Task ApproveSettlement(SecurityBookingRequest request, AppUser user, string token)
+        private async Task ApproveSettlement(SecurityBookingRequest request, AppUser user, string token)
         {
-            //var description = "";
-            //decimal profitOrLoss = request.SellConsideration - request.BuyConsideration;
 
-            //bool isProfit = profitOrLoss > 0;
-            //bool isLoss = profitOrLoss < 0;
-
-            //if (!isProfit && !isLoss && request.Commission == 0 && request.SECAndFMDQCharges == 0)
-            //    return; // nothing to post
-
-            //JournalPostModel journal = new()
-            //{
-            //    currencyCode = "NGN",//accountingInfo.product.Currency,
-            //    reconciliationRemarks = $"{(isProfit ? "Profit" : isLoss ? "Loss" : "Charges/Commission")} settlement for security Security Name",
-            //    transactionSubSource = isProfit ? TransactionSubSource.SALEOFSECURITIES : TransactionSubSource.PURCHASEOFSECURITIES,
-            //    requestId = request.Id.ToString()//transaction.JournalPostingReference
-            //};
-
-            //if (isProfit)
-            //{
-            //    // 1. Debit pool account (bank's gain)
-            //    journal.AddDebitEntry(new()
-            //    {
-            //        debitAccountNumber = "00000000000",//glMapping.PoolAccount
-            //        debitAmount = profitOrLoss,
-            //        debitNarration = $"Profit on sale of Security Name"
-            //    });
-
-            //    // 2. Credit customer account
-            //    journal.AddCreditEntry(new()
-            //    {
-            //        creditAccountNumber = "00000000000", //request.CustomerAccount,
-            //        creditAmount = profitOrLoss,
-            //        creditNarration = $"Customer credited for profit on Security Name"
-            //    });
-            //}
-
-            //if (isLoss)
-            //{
-            //    decimal lossAmount = Math.Abs(profitOrLoss);
-
-            //    // 1. Debit customer account
-            //    journal.AddDebitEntry(new()
-            //    {
-            //        debitAccountNumber = "00000000000",//request.CustomerAccount,
-            //        debitAmount = lossAmount,
-            //        debitNarration = $"Customer debited for loss on Security Name"
-            //    });
-
-            //    // 2. Credit pool account
-            //    journal.AddCreditEntry(new()
-            //    {
-            //        creditAccountNumber = "00000000000",//glMapping.PoolAccount,
-            //        creditAmount = lossAmount,
-            //        creditNarration = $"Loss credited to pool for Security Name"
-            //    });
-            //}
-
-            //// 3. Debit customer for SEC/FMDQ charges, credit SEC charges GL
-            //if (request.SECAndFMDQCharges > 0)
-            //{
-            //    journal.AddDebitEntry(new()
-            //    {
-            //        debitAccountNumber = "00000000000",//request.CustomerAccount,
-            //        debitAmount = request.SECAndFMDQCharges,
-            //        debitNarration = $"SEC & FMDQ charges for Security Name"
-            //    });
-
-            //    journal.AddCreditEntry(new()
-            //    {
-            //        creditAccountNumber = "00000000000",//glMapping.SecChargeGL,
-            //        creditAmount = request.SECAndFMDQCharges,
-            //        creditNarration = $"Credit SEC & FMDQ GL for Security Name"
-            //    });
-            //}
-
-            //// 4. Debit customer for Commission, credit commission GL
-            //if (request.Commission > 0)
-            //{
-            //    journal.AddDebitEntry(new()
-            //    {
-            //        debitAccountNumber = "00000000000",//request.CustomerAccount,
-            //        debitAmount = request.Commission,
-            //        debitNarration = $"Commission for Security Name"
-            //    });
-
-            //    journal.AddCreditEntry(new()
-            //    {
-            //        creditAccountNumber = "00000000000",//glMapping.CommissionGL,
-            //        creditAmount = request.Commission,
-            //        creditNarration = $"Credit commission GL for Security Name"
-            //    });
-            //}
-
-            //await _journalPostService.PostJournal(journal, user, token);
-            ////request.RequestStatus = RequestStatus.Approved;
-            ////var journalTransactionCode = GenerateJournalPostId(securityBooking, st, product, transactionCount);
-            ////request.JournalPostingReference = journalTransactionCode;
-            ////st.JournalPostingReference = journalTransactionCode;
-            ////await _repo.UpdateAsync(request);
 
 
             var options = new JsonSerializerOptions { PropertyNamingPolicy = JsonNamingPolicy.CamelCase };
@@ -769,7 +671,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
             st.SecurityCode = product.SecurityCode;
             st.SecurityName = product.SecurityName;
             st.Currency = product.Currency;
-            //st.Commission = model.Commission ?? 0;
+            st.Commission = model.Commission ?? 0;
             st.SellConsideration = model.SellConsideration;
             st.BuyConsideration = model.BuyConsideration;
 
@@ -813,12 +715,12 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
 
                 st.FaceValue = (model.FaceValue.Value);
                 st.Consideration = (model.Consideration.Value);
-                //st.Commission = (model.Commission.Value);
+                st.Commission = (model.Commission.Value);
 
                 securityBooking.FaceValue = model.FaceValue.Value;
                 securityBooking.Position = model.FaceValue.Value;
                 securityBooking.Consideration = model.Consideration.Value;
-                //securityBooking.Commission = model.Commission.Value;
+                securityBooking.Commission = model.Commission.Value;
 
                 securityBooking.Price = model.Price.Value;
                 securityBooking.DirtyPrice = model.DirtyPrice.Value;
@@ -863,7 +765,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                     bankCommissionAccount: portfolioAccountDetails.CBN_NostroAccount,
                     bankFmdqAccount: portfolioAccountDetails.CBN_NostroAccount,
                     consideration: st.Consideration,
-                    //commission: st.Commission,
+                    commission: st.Commission,
                     fmdqCharge: fmdqCharge,
                     buyConsideration: st.BuyConsideration,
                     sellConsideration: st.SellConsideration,
@@ -932,7 +834,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
             st.SecurityCode = product.SecurityCode;
             st.SecurityName = product.SecurityName;
             st.Currency = product.Currency;
-            //st.Commission = model.Commission ?? 0;
+            st.Commission = model.Commission ?? 0;
             st.SellConsideration = model.SellConsideration;
             st.BuyConsideration = model.BuyConsideration;
 
@@ -1021,7 +923,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                    bankCommissionAccount: portfolioAccountDetails.CBN_NostroAccount,
                    bankFmdqAccount: portfolioAccountDetails.CBN_NostroAccount,
                    consideration: st.Consideration,
-                   //commission: st.Commission,
+                   commission: st.Commission,
                    fmdqCharge: fmdqCharge,
                    buyConsideration: st.BuyConsideration,
                    sellConsideration: st.SellConsideration,
