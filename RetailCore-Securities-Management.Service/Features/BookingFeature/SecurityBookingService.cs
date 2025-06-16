@@ -1,4 +1,5 @@
-﻿using RetailCore_Securities_Management.Domain.Common;
+﻿using Microsoft.AspNetCore.Mvc;
+using RetailCore_Securities_Management.Domain.Common;
 using RetailCore_Securities_Management.Domain.Entities;
 using RetailCore_Securities_Management.Domain.Entities.Booking;
 using RetailCore_Securities_Management.Domain.Models;
@@ -7,8 +8,10 @@ using RetailCore_Securities_Management.Service.Features.AccountEntryFeature;
 using RetailCore_Securities_Management.Service.Features.ActivityLogFeatures;
 using RetailCore_Securities_Management.Service.Features.BondCalculationFeature;
 using RetailCore_Securities_Management.Service.Features.BookingFeature.Models;
+using RetailCore_Securities_Management.Service.Features.BookingFeature.Validators;
 using System.ComponentModel.DataAnnotations;
 using System.Text.Json;
+
 
 namespace RetailCore_Securities_Management.Service.Features.BookingFeature
 {
@@ -24,6 +27,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
         private readonly IGenericRepository<SecurityTransaction> _repoSecurityTransaction;
 
         private readonly IGenericRepository<CouponSchedule> _repoCouponSchedule;
+
         public SecurityBookingService(IGenericRepository<SecurityBooking> repo, IGenericRepository<SecurityBookingRequest> repoRequest, ISecurityActivityLogService activitylogService, IAccountEntry accountingEntry, IBondCalculationService calculator, IGenericRepository<Product> repoProduct, ISecurityBookingRequestService bookingRequestService, IGenericRepository<SecurityTransaction> repoSecurityTransaction, IGenericRepository<CouponSchedule> repoCouponSchedule)
         {
             _repo = repo;
@@ -35,6 +39,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
             _bookingRequestService = bookingRequestService;
             _repoSecurityTransaction = repoSecurityTransaction;
             _repoCouponSchedule = repoCouponSchedule;
+           
         }
 
         public async Task<AppResponse<Guid>> Add(NewBookingModel model, AppUser user, string token)
@@ -88,9 +93,8 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
             request.SecurityBookingId = bookingId;
             BookingMapper.RequestMapping(model, requestType, actiontype, user, options, request);
 
-            if (model.ProductId is not null)
+            if (model.ProductId is not null && model.BookingTransactionType is not (BookingTransactionType.SoloTrade or BookingTransactionType.Settlement))
             {
-
                 var product = await _repoProduct.GetByIdAsync(model.ProductId.Value);
 
                 if (product != null)
@@ -141,10 +145,37 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
             return request;
         }
 
+
         private async Task<(bool status, string message, SecurityBookingRequest data)> SaveRequest(NewBookingModel model, RequestType requestType, string actiontype, AppUser user, string token)
         {
             var options = new JsonSerializerOptions { PropertyNamingPolicy = JsonNamingPolicy.CamelCase };
             SecurityBookingRequest request = await GetOrCreateBookingRequest(model);
+
+
+            if (model.BookingTransactionType == BookingTransactionType.SoloTrade || model.BookingTransactionType == BookingTransactionType.ThirdParty)
+            {
+                if (model.ProductId == null)
+                    throw new ValidationException("Product is required for solo/third party trade");
+                var product = await _repoProduct.GetByIdAsync(model.ProductId.Value);
+                if (product == null)
+                    throw new ValidationException("Product not found");
+
+                var isIB = product.ProductType == ProductType.InterestBearing;
+                var isDI = product.ProductType == ProductType.NonInterestBearing;
+
+                if (isIB && model.Yield == null)
+                    throw new ValidationException("Yield is required for Interest-Bearing instrument");
+                if (isDI && model.DiscountRate == null)
+                    throw new ValidationException("Discount Rate is required for Discounted instrument");
+                if (model.FaceValue == null)
+                    throw new ValidationException("Face Value is required");
+                if (model.Consideration == null)
+                    throw new ValidationException("Consideration is required (should be calculated by frontend)");
+                if (model.Commission == null)
+                    throw new ValidationException("Commission is required (should be calculated by frontend)");
+                if (model.FMDQCharge == null)
+                    throw new ValidationException("SEC & FMDQ Charge is required (should be calculated by frontend)");
+            }
 
 
             BookingMapper.RequestMapping(model, requestType, actiontype, user, options, request);
@@ -164,13 +195,11 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
             if (user.Is_Super.ToLower() == "true")
             {
                 await _bookingRequestService.ApproveRequest(request.Id, user,token);
-                
             }
             else
             {
                 request.MetaInfo = JsonSerializer.Serialize<NewBookingModel>(model, options);
                 request.RequestStatus = RequestStatus.InReview;
-
                 description = $"Booking creation request submitted for {booking.BookingType.ToString()} by {user.FullName}";
                 await _activitylogService.AddLog(new() { Description = description, SecurityBookingId = null, SecurityBookingRequestId = request.Id });
             }
@@ -178,7 +207,27 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
             return (true, "Request saved", request);
         }
 
-       
+        private async Task<List<AppResponse<Guid>>> BulkAdd(
+            List<NewBookingModel> models,
+            AppUser user,
+            string token,
+            Func<NewBookingModel, AppUser, string, Task<AppResponse<Guid>>> singleAddMethod)
+        {
+            var responses = new List<AppResponse<Guid>>();
+            foreach (var model in models)
+            {
+                try
+                {
+                    var result = await singleAddMethod(model, user, token);
+                    responses.Add(result);
+                }
+                catch (Exception ex)
+                {
+                    responses.Add(new AppResponse<Guid>(Guid.Empty, $"Error: {ex.Message}", null));
+                }
+            }
+            return responses;
+        }
 
 
         private async Task<(bool status, string message, SecurityBookingRequest data)> SaveEditRequest(SecurityBooking booking, NewBookingModel model, RequestType requestType, string actiontype, AppUser user)
@@ -236,5 +285,195 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
             await _repoCouponSchedule.DeleteManyAsync(couponSechedule.ToList());
 
         }
+
+        public async Task<List<SoloTradeImportModel>> GetSoloTradeTemplateData()
+        {
+            return new List<SoloTradeImportModel>
+            {
+                new SoloTradeImportModel
+                {
+                    Instrument = "FGN Bond",
+                    TradeDirection = TradeDirection.Buy,
+                    CounterParty = "Sample Counterparty",
+                    CustomerPortfolio = "Portfolio123",
+                    CustomerSubPortfolio = "SubPortfolioA",
+                    TradeDate = DateOnly.FromDateTime(DateTime.Now),
+                    ValueDate = DateOnly.FromDateTime(DateTime.Now),
+                    Depository = "CSCS",
+                    FaceValue = 1000000,
+                    Price = 100,
+                    Yield = 12.5m,
+                    DiscountRate = 0,
+                    ProductType = ProductType.InterestBearing
+                }
+            };
+        }
+
+        public async Task<SoloTradeImportValidationSummary> ValidateSoloTradeImport(List<SoloTradeImportModel> models)
+        {
+            var validator = new SoloTradeImportValidator();
+            var results = new List<SoloTradeImportResponseModel>();
+
+            foreach (var model in models)
+            {
+                var response = new SoloTradeImportResponseModel
+                {
+                    Instrument = model.Instrument,
+                    TradeDirection = model.TradeDirection,
+                    CounterParty = model.CounterParty,
+                    CustomerPortfolio = model.CustomerPortfolio,
+                    CustomerSubPortfolio = model.CustomerSubPortfolio,
+                    TradeDate = model.TradeDate,
+                    ValueDate = model.ValueDate,
+                    Depository = model.Depository,
+                    FaceValue = model.FaceValue,
+                    Price = model.Price,
+                    Yield = model.Yield,
+                    DiscountRate = model.DiscountRate,
+                    Status = true,
+                    Errors = new List<string>()
+                };
+
+                if (string.IsNullOrWhiteSpace(model.Instrument))
+                    response.Errors.Add("Instrument is required.");
+                if (string.IsNullOrWhiteSpace(model.CounterParty))
+                    response.Errors.Add("Counter Party is required.");
+                if (string.IsNullOrWhiteSpace(model.Depository))
+                    response.Errors.Add("Depository is required.");
+                if (string.IsNullOrWhiteSpace(model.CustomerPortfolio))
+                    response.Errors.Add("Customer Portfolio is required.");
+                if (string.IsNullOrWhiteSpace(model.CustomerSubPortfolio))
+                    response.Errors.Add("Customer Sub Portfolio is required.");
+
+         
+                var checkInstrumentExist = (await _repo.GetAllQueryable(x => x.SecurityName == model.Instrument)).FirstOrDefault();
+                if (checkInstrumentExist is null)
+                {
+                    response.Errors.Add($"Instrument name {model.Instrument} does not exist in bookings");
+                }
+                else
+                {
+                    response.ProductId = checkInstrumentExist.Id;
+                    response.ProductType = checkInstrumentExist.ProductType;
+                }
+
+                var checkCounterPartyExist = (await _repo.GetAllQueryable(x => x.CounterPartyName == model.CounterParty)).FirstOrDefault();
+                if (checkCounterPartyExist is null)
+                {
+                    response.Errors.Add($"Counter Party {model.CounterParty} does not exist");
+                }
+                else
+                {
+                    response.CounterPartyId = checkCounterPartyExist.Id;
+                }
+
+                var checkDepositoryExist = (await _repo.GetAllQueryable(x => x.Depository == model.Depository)).FirstOrDefault();
+                if (checkDepositoryExist is null)
+                {
+                    response.Errors.Add($"Depository {model.Depository} does not exist");
+                }
+               
+
+                response.Status = response.Errors.Count == 0;
+                results.Add(response);
+            }
+
+            return new SoloTradeImportValidationSummary
+            {
+                Total = results.Count,
+                Successful = results.Count(x => x.Status),
+                Failed = results.Count(x => !x.Status),
+                Results = results
+            };
+        }
+
+        public async Task<AppResponse<List<Guid>>> AddSoloTradeBulk(List<SoloTradeImportResponseModel> models, AppUser user, string token)
+        {
+            var newBookingModels = models.Select(m => new NewBookingModel
+            {
+                ProductId = m.ProductId,
+                TradeDate = m.TradeDate,
+                ValueDate = m.ValueDate,
+                FaceValue = m.FaceValue,
+                Price = m.Price,
+                Consideration = m.Consideration,
+                Commission = m.Commission,
+                FMDQCharge = m.FMDQCharge,
+                Yield = m.Yield,
+                DiscountRate = m.DiscountRate,
+                BookingTransactionType = BookingTransactionType.SoloTrade,
+                ProductType = m.ProductType,
+                CounterPartyId = m.CounterPartyId.ToString(),
+                Depository = m.Depository
+            }).ToList();
+            var responses = new List<Guid>();
+            var errors = new List<string>();
+
+            foreach (var model in newBookingModels)
+            {
+                try
+                {
+                    var product = await _repoProduct.GetByIdAsync(model.ProductId.Value);
+                    if (product is null)
+                    {
+                        errors.Add($"Product not found for trade {model.ProductId}");
+                        continue;
+                    }
+
+                    if (product.ProductType == ProductType.InterestBearing)
+                    {
+                        if (model.Yield == null)
+                        {
+                            errors.Add($"Yield is required for Interest Bearing instrument {product.SecurityName}");
+                            continue;
+                        }
+                    }
+                    else 
+                    {
+                        if (model.DiscountRate == null)
+                        {
+                            errors.Add($"Discount Rate is required for Discount instrument {product.SecurityName}");
+                            continue;
+                        }
+                    }
+
+                    (bool status, string message, SecurityBookingRequest data) result;
+                    if (model.IsDraft)
+                    {
+                        result = await SaveDraftRequest(null, model, RequestType.Create, "Purchase", user);
+                    }
+                    else
+                    {
+                        result = await SaveRequest(model, RequestType.Create, "Purchase", user, token);
+                    }
+
+                    if (result.status)
+                    {
+                        responses.Add(result.data.Id);
+                    }
+                    else
+                    {
+                        errors.Add($"Error processing trade for product {model.ProductId}: {result.message}");
+                    }
+                }
+                catch (Exception ex)
+                {
+                    errors.Add($"Error processing trade for product {model.ProductId}: {ex.Message}");
+                }
+            }
+
+            if (errors.Any())
+            {
+                return new AppResponse<List<Guid>>(responses, 
+                    $"Processed {responses.Count} trades with {errors.Count} errors", 
+                    string.Join(", ", errors));
+            }
+
+            return new AppResponse<List<Guid>>(responses, 
+                $"Successfully processed {responses.Count} trades", 
+                null);
+        }
+
+       
     }
 }

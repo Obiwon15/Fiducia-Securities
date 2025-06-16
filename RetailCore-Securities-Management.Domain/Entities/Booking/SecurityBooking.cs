@@ -75,7 +75,8 @@ namespace RetailCore_Securities_Management.Domain.Entities.Booking
         Sell = 1,
         Pledge = 2,
         ThirdParty=3,
-        SoloTrade=4
+        SoloTrade=4,
+        Settlement=5
     }
 
     public enum RedemptionApprovalStatus
@@ -83,5 +84,11 @@ namespace RetailCore_Securities_Management.Domain.Entities.Booking
         Pending = 0,
         Approved,
         Rejected
+    }
+
+    public enum TradeDirection
+    {
+        Buy = 0,
+        Sell = 1
     }
 }
