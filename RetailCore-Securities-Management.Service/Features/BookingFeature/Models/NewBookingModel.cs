@@ -56,7 +56,8 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature.Model
 
         public bool IsDraft { get; set; }
         public Guid? RequestId { get; set; }
-
+        public TradeDirection? TradeDirection { get; set; }
+        public DateOnly? FirstCouponDate { get; set; }
         public IEnumerable<ValidationResult> Validate(ValidationContext validationContext)
         {
             var result = new List<ValidationResult>();

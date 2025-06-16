@@ -7,6 +7,8 @@ using RetailCore_Securities_Management.Domain.Models;
 using RetailCore_Securities_Management.Service.Features.ActivityLogFeatures;
 using RetailCore_Securities_Management.Service.Features.BookingFeature;
 using RetailCore_Securities_Management.Service.Features.BookingFeature.Models;
+using Microsoft.AspNetCore.Http;
+using Ganss.Excel;
 
 namespace RetailCore_Securities_Management.Api.Controllers.v1
 {
@@ -70,18 +72,16 @@ namespace RetailCore_Securities_Management.Api.Controllers.v1
             return Ok(result);
         }
 
-        //TODO: TO be removed before golive
         [HttpDelete("deleteall")]
         public async Task<IActionResult> Delete(string code)
         {
             if (code != "fordev")
                 return BadRequest("Invalid code");
 
-             await _service.DeleteAll();
+            await _service.DeleteAll();
             return Ok("deleted");
         }
 
-       // [Permission($"{InvestmentPermissions.CREATE_INVESTMENT_PRODUCT},{InvestmentPermissions.VIEW_ALL_INVESTMENT_PRODUCT_RECORDS},{InvestmentPermissions.AUTHORIZE_INVESTMENT_PRODUCT_REQUESTS},{InvestmentPermissions.LIQUIDATE_INVESTMENT},{InvestmentPermissions.BOOK_INVESTMENT},{InvestmentPermissions.LIQUIDATE_INVESTMENT},{InvestmentPermissions.AUTHORIZE_INVESTMENT_MANAGEMENT_REQUESTS}")]
         [HttpPost("trading-history")]
         [ProducesResponseType(typeof(PagedResponse<SecurityBooking>), 200)]
         public async Task<IActionResult> TradingHistory([FromBody] SecurityTransactionFilter filter)
@@ -92,7 +92,7 @@ namespace RetailCore_Securities_Management.Api.Controllers.v1
 
         [HttpGet("securitystats")]
         [ProducesResponseType(typeof(AppResponse<object>), 200)]
-        public async Task<IActionResult> SecurityStats( AppUser CurrentUser)
+        public async Task<IActionResult> SecurityStats(AppUser CurrentUser)
         {
             var result = await _service.GetSecurityBookingStats(CurrentUser);
             return Ok(result);
@@ -100,7 +100,7 @@ namespace RetailCore_Securities_Management.Api.Controllers.v1
 
         [HttpPost("securityinstrumentstats")]
         [ProducesResponseType(typeof(AppResponse<object>), 200)]
-        public async Task<IActionResult> GetSecurityInstrumentStats( SecurityStatsFilter filter, AppUser user)
+        public async Task<IActionResult> GetSecurityInstrumentStats(SecurityStatsFilter filter, AppUser user)
         {
             var result = await _service.GetSecurityInstrumentStats(filter, user);
             return Ok(result);
