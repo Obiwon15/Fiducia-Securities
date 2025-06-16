@@ -1,4 +1,6 @@
 ﻿using RepoDb;
+using Securities_Jobs.Persistence;
+using Securities_Jobs.Persistence.RepoDb;
 
 namespace Securities.Shared.infrastructure.Persistence.RepoDb;
 
