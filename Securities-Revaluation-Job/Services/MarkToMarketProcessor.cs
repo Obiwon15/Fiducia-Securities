@@ -91,6 +91,5 @@ namespace Securities_Revaluation_Job.Services
             return Task.CompletedTask;
         }
     }
-    
 }
 
