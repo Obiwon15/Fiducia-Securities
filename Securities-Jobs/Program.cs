@@ -1,11 +1,14 @@
 using Microsoft.EntityFrameworkCore;
 using Npgsql;
 using Securities.Shared.infrastructure.Persistence;
+using Securities.Shared.infrastructure.Persistence.RepoDb;
+using Securities.Shared.infrastructure.Utilitites;
 using Securities_Amortization;
 using Securities_Coupon_Pay_Processing_Job;
 using Securities_Daily_Interest_Accruals_Job;
 using Securities_Maturity_Processing;
 using Securities_Revaluation_Job;
+using Securities_Revaluation_Job.Services;
 using System.Data;
 
 var argsLower = args.Select(a => a.ToLower()).ToList();
@@ -31,6 +34,8 @@ var builder = Host.CreateDefaultBuilder(args)
 
         services.AddTransient<IDbConnection>(sp =>
             new NpgsqlConnection(connectionString));
+
+        services.AddSharedInfrastructure();
 
         if (runAll || argsLower.Contains("Securities-Amortization"))
             services.AddHostedService<AmortizationWorker>();
