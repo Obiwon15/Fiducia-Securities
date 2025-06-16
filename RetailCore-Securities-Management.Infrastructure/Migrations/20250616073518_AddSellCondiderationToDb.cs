@@ -18,24 +18,11 @@ namespace RetailCore_Securities_Management.Infrastructure.Migrations
                 defaultValue: 0m);
 
             migrationBuilder.AddColumn<decimal>(
-                name: "Commission",
-                table: "SecurityTransactions",
-                type: "numeric",
-                nullable: false,
-                defaultValue: 0m);
-
-            migrationBuilder.AddColumn<decimal>(
                 name: "SellConsideration",
                 table: "SecurityTransactions",
                 type: "numeric",
                 nullable: false,
                 defaultValue: 0m);
-
-            migrationBuilder.AddColumn<decimal>(
-                name: "Commission",
-                table: "SecurityBookings",
-                type: "numeric",
-                nullable: true);
 
             migrationBuilder.AddColumn<decimal>(
                 name: "BuyConsideration",
@@ -74,16 +61,8 @@ namespace RetailCore_Securities_Management.Infrastructure.Migrations
                 table: "SecurityTransactions");
 
             migrationBuilder.DropColumn(
-                name: "Commission",
-                table: "SecurityTransactions");
-
-            migrationBuilder.DropColumn(
                 name: "SellConsideration",
                 table: "SecurityTransactions");
-
-            migrationBuilder.DropColumn(
-                name: "Commission",
-                table: "SecurityBookings");
 
             migrationBuilder.DropColumn(
                 name: "BuyConsideration",

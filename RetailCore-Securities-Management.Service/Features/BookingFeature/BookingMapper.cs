@@ -48,7 +48,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
 
             if(model.BookingTransactionType==BookingTransactionType.SoloTrade)
             {
-                booking.Commission = model.Commission.Value;
+                //booking.Commission = model.Commission.Value;
             }
 
             return booking;

@@ -11,7 +11,7 @@ namespace RetailCore_Securities_Management.Api.Controllers.v1
     [Authorize]
     [ApiVersion("1.0")]
     public class ThirdPartyController : BaseApiController
-    {
+      {
         private readonly ISecurityBookingService _securityBookingService;
         private readonly ILogger<ThirdPartyController> _logger;
 

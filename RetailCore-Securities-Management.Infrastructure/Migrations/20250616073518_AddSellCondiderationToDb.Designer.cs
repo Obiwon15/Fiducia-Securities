@@ -12,7 +12,7 @@ using RetailCore_Securities_Management.Infrastructure;
 namespace RetailCore_Securities_Management.Infrastructure.Migrations
 {
     [DbContext(typeof(SecurityDbContext))]
-    [Migration("20250616065510_AddSellCondiderationToDb")]
+    [Migration("20250616073518_AddSellCondiderationToDb")]
     partial class AddSellCondiderationToDb
     {
         /// <inheritdoc />
@@ -446,9 +446,6 @@ namespace RetailCore_Securities_Management.Infrastructure.Migrations
                     b.Property<int>("BookingType")
                         .HasColumnType("integer");
 
-                    b.Property<decimal?>("Commission")
-                        .HasColumnType("numeric");
-
                     b.Property<decimal>("Consideration")
                         .HasColumnType("numeric");
 
@@ -738,9 +735,6 @@ namespace RetailCore_Securities_Management.Infrastructure.Migrations
                         .HasColumnType("integer");
 
                     b.Property<decimal>("BuyConsideration")
-                        .HasColumnType("numeric");
-
-                    b.Property<decimal>("Commission")
                         .HasColumnType("numeric");
 
                     b.Property<decimal>("Consideration")

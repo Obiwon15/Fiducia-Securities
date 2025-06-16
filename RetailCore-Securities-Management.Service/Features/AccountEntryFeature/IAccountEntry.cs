@@ -44,7 +44,7 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
             string bankCommissionAccount,
             string bankFmdqAccount,
             decimal consideration,
-            decimal commission,
+            //decimal commission,
             decimal fmdqCharge,
              decimal buyConsideration,
             decimal sellConsideration,

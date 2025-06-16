@@ -66,7 +66,7 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
             string bankCommissionAccount,
             string bankFmdqAccount,
             decimal consideration,
-            decimal commission,
+            //decimal commission,
             decimal fmdqCharge,
              decimal buyConsideration,
             decimal sellConsideration,
@@ -85,7 +85,7 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
                     bankCommissionAccount,
                     bankFmdqAccount,
                     //consideration,
-                    commission,
+                    //commission,
                     fmdqCharge,
                     buyConsideration,
                     sellConsideration,
@@ -102,7 +102,7 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
                     bankInternalAccount,
                     bankCommissionAccount,
                    // consideration,
-                    commission,
+                    //commission,
                      buyConsideration,
                     sellConsideration,
                     //tradeDirection,
@@ -119,7 +119,7 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
             string bankCommissionAccount,
             string bankFmdqAccount,
             //decimal consideration,
-            decimal commission,
+            //decimal commission,
             decimal fmdqCharge,
             decimal buyConsideration,
             decimal sellConsideration,
@@ -141,8 +141,8 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
                     reconciliationRemarks = $"Commission for {securityName} purchase - Ref: {transactionReference}",
                     transactionSubSource = TransactionSubSource.PURCHASEOFSECURITIES
                 };
-                commissionJournal.AddDebitEntry(new() { debitAccountNumber = customerAccountNumber, debitAmount = commission, debitNarration = $"Commission for {securityName} purchase" });
-                commissionJournal.AddCreditEntry(new() { creditAccountNumber = bankCommissionAccount, creditAmount = commission, creditNarration = $"Commission received for {securityName} purchase" });
+                commissionJournal.AddDebitEntry(new() { debitAccountNumber = customerAccountNumber, /*debitAmount = commission,*/ debitNarration = $"Commission for {securityName} purchase" });
+                commissionJournal.AddCreditEntry(new() { creditAccountNumber = bankCommissionAccount, /*creditAmount = commission,*/ creditNarration = $"Commission received for {securityName} purchase" });
                 commissionJournal.ValidateJournal(user);
                 await _journalPostService.PostJournal(commissionJournal, null, null);
 
@@ -176,8 +176,8 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
                     reconciliationRemarks = $"Commission for {securityName} sale - Ref: {transactionReference}",
                     transactionSubSource = TransactionSubSource.PURCHASEOFSECURITIES
                 };
-                commissionJournal.AddDebitEntry(new() { debitAccountNumber = customerAccountNumber, debitAmount = commission, debitNarration = $"Commission for {securityName} sale" });
-                commissionJournal.AddCreditEntry(new() { creditAccountNumber = bankCommissionAccount, creditAmount = commission, creditNarration = $"Commission received for {securityName} sale" });
+                commissionJournal.AddDebitEntry(new() { debitAccountNumber = customerAccountNumber, /*debitAmount = commission,*/ debitNarration = $"Commission for {securityName} sale" });
+                commissionJournal.AddCreditEntry(new() { creditAccountNumber = bankCommissionAccount, /*creditAmount = commission,*/ creditNarration = $"Commission received for {securityName} sale" });
                 commissionJournal.ValidateJournal(user);
                 await _journalPostService.PostJournal(commissionJournal, null, null);
 
@@ -210,7 +210,7 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
             string bankInternalAccount,
             string bankCommissionAccount,
             //decimal consideration,
-            decimal commission,
+            //decimal commission,
             //TradeDirection tradeDirection,
             decimal buyConsideration,
             decimal sellConsideration,
@@ -232,8 +232,8 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
                     reconciliationRemarks = $"Commission for {securityName} purchase - Ref: {transactionReference}",
                     transactionSubSource = TransactionSubSource.PURCHASEOFSECURITIES
                 };
-                commissionJournal.AddDebitEntry(new() { debitAccountNumber = customerAccountNumber, debitAmount = commission, debitNarration = $"Commission for {securityName} purchase" });
-                commissionJournal.AddCreditEntry(new() { creditAccountNumber = bankCommissionAccount, creditAmount = commission, creditNarration = $"Commission received for {securityName} purchase" });
+                commissionJournal.AddDebitEntry(new() { debitAccountNumber = customerAccountNumber, /*debitAmount = commission,*/ debitNarration = $"Commission for {securityName} purchase" });
+                commissionJournal.AddCreditEntry(new() { creditAccountNumber = bankCommissionAccount, /*creditAmount = commission,*/ creditNarration = $"Commission received for {securityName} purchase" });
                 commissionJournal.ValidateJournal(user);
                 await _journalPostService.PostJournal(commissionJournal, null, null);
 
@@ -256,8 +256,8 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
                     reconciliationRemarks = $"Commission for {securityName} sale - Ref: {transactionReference}",
                     transactionSubSource = TransactionSubSource.PURCHASEOFSECURITIES
                 };
-                commissionJournal.AddDebitEntry(new() { debitAccountNumber = customerAccountNumber, debitAmount = commission, debitNarration = $"Commission for {securityName}" });
-                commissionJournal.AddCreditEntry(new() { creditAccountNumber = bankCommissionAccount, creditAmount = commission, creditNarration = $"Commission received for {securityName}" });
+                commissionJournal.AddDebitEntry(new() { debitAccountNumber = customerAccountNumber, /*debitAmount = commission,*/ debitNarration = $"Commission for {securityName}" });
+                commissionJournal.AddCreditEntry(new() { creditAccountNumber = bankCommissionAccount, /*creditAmount = commission,*/ creditNarration = $"Commission received for {securityName}" });
                 commissionJournal.ValidateJournal(user);
                 await _journalPostService.PostJournal(commissionJournal, null, null);
 

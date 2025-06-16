@@ -467,7 +467,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
             st.SecurityCode = product.SecurityCode;
             st.SecurityName = product.SecurityName;
             st.Currency = product.Currency;
-            st.Commission = model.Commission ?? 0;
+            //st.Commission = model.Commission ?? 0;
             st.SellConsideration = model.SellConsideration;
             st.BuyConsideration = model.BuyConsideration;
 
@@ -511,12 +511,12 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
 
                 st.FaceValue = (model.FaceValue.Value);
                 st.Consideration = (model.Consideration.Value);
-                st.Commission = (model.Commission.Value);
+                //st.Commission = (model.Commission.Value);
 
                 securityBooking.FaceValue = model.FaceValue.Value;
                 securityBooking.Position = model.FaceValue.Value;
                 securityBooking.Consideration = model.Consideration.Value;
-                securityBooking.Commission = model.Commission.Value;
+                //securityBooking.Commission = model.Commission.Value;
 
                 securityBooking.Price = model.Price.Value;
                 securityBooking.DirtyPrice = model.DirtyPrice.Value;
@@ -561,7 +561,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                     bankCommissionAccount: portfolioAccountDetails.CBN_NostroAccount,
                     bankFmdqAccount: portfolioAccountDetails.CBN_NostroAccount,
                     consideration: st.Consideration,
-                    commission: st.Commission,
+                    //commission: st.Commission,
                     fmdqCharge: fmdqCharge,
                     buyConsideration: st.BuyConsideration,
                     sellConsideration: st.SellConsideration,
@@ -630,7 +630,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
             st.SecurityCode = product.SecurityCode;
             st.SecurityName = product.SecurityName;
             st.Currency = product.Currency;
-            st.Commission = model.Commission ?? 0;
+            //st.Commission = model.Commission ?? 0;
             st.SellConsideration = model.SellConsideration;
             st.BuyConsideration = model.BuyConsideration;
 
@@ -670,12 +670,12 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
 
                 st.FaceValue = (-model.FaceValue.Value);
                 st.Consideration = (-model.Consideration.Value);
-                st.Commission = (-model.Commission.Value);
+                //st.Commission = (-model.Commission.Value);
 
                 securityBooking.FaceValue = model.FaceValue.Value;
                 securityBooking.Position = model.FaceValue.Value;
                 securityBooking.Consideration = model.Consideration.Value;
-                securityBooking.Commission = model.Commission.Value;
+                //securityBooking.Commission = model.Commission.Value;
 
                 securityBooking.Price = model.Price.Value;
                 securityBooking.DirtyPrice = model.DirtyPrice.Value;
@@ -719,7 +719,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                    bankCommissionAccount: portfolioAccountDetails.CBN_NostroAccount,
                    bankFmdqAccount: portfolioAccountDetails.CBN_NostroAccount,
                    consideration: st.Consideration,
-                   commission: st.Commission,
+                   //commission: st.Commission,
                    fmdqCharge: fmdqCharge,
                    buyConsideration: st.BuyConsideration,
                    sellConsideration: st.SellConsideration,

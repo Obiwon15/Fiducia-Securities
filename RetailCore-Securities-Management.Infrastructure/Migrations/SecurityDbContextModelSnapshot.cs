@@ -443,9 +443,6 @@ namespace RetailCore_Securities_Management.Infrastructure.Migrations
                     b.Property<int>("BookingType")
                         .HasColumnType("integer");
 
-                    b.Property<decimal?>("Commission")
-                        .HasColumnType("numeric");
-
                     b.Property<decimal>("Consideration")
                         .HasColumnType("numeric");
 
@@ -735,9 +732,6 @@ namespace RetailCore_Securities_Management.Infrastructure.Migrations
                         .HasColumnType("integer");
 
                     b.Property<decimal>("BuyConsideration")
-                        .HasColumnType("numeric");
-
-                    b.Property<decimal>("Commission")
                         .HasColumnType("numeric");
 
                     b.Property<decimal>("Consideration")
