@@ -12,11 +12,12 @@ using System.IO;
 using System.Threading.Tasks;
 using System.Collections.Generic;
 using System.Linq;
+using Microsoft.AspNetCore.Authorization;
 
 namespace RetailCore_Securities_Management.Api.Controllers.v1
 {
-    [Route("api/[controller]")]
-    [ApiController]
+    [Authorize]
+    [ApiVersion("1.0")]
     public class ThirdPartyController : BaseApiController
     {
         private readonly ISecurityBookingService _securityBookingService;
