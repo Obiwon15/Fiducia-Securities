@@ -15,18 +15,15 @@ namespace Securities_Coupon_Pay_Processing_Job;
 public class CouponPaymentService
 {
     private readonly IGenericRepoDb<CouponSchedule> _couponSchedule;
-    //private readonly ApplicationDbContext _context;
     private readonly ILogger<CouponPaymentService> _logger;
     private readonly BondsCalculator _calculator;
     private readonly string _reportPath;
 
     public CouponPaymentService(
-        //ApplicationDbContext context,
         ILogger<CouponPaymentService> logger,
         IGenericRepoDb<CouponSchedule> couponSchedule,
         string reportPath = "Reports")
     {
-        //_context = context;
         _logger = logger;
         _calculator = new BondsCalculator();
         _reportPath = reportPath;
