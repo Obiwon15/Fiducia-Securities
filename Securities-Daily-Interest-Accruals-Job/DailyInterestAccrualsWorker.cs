@@ -36,7 +36,6 @@ public class DailyInterestAccrualsWorker : BackgroundService
 
                 _logger.LogInformation("Daily Interest Accrual job completed successfully at: {time}", DateTimeOffset.Now);
 
-                // Calculate time until next run (1 AM next day)
                 var nextRun = DateTime.Now.Date.AddDays(1).AddHours(1);
                 var delay = nextRun - DateTime.Now;
 
