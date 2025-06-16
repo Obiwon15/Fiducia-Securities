@@ -1,27 +1,36 @@
+using Microsoft.EntityFrameworkCore;
+using RepoDb;
+using RepoDb.Enumerations;
+using RetailCore_Securities_Management.Domain.Entities;
+using RetailCore_Securities_Management.Domain.Entities.Booking;
+using RetailCore_Securities_Management.Infrastructure.Migrations;
 using Securities.Functions.Domain;
 using Securities.Functions.Features.Bonds;
-using Microsoft.EntityFrameworkCore;
-using System.Text.Json;
 using Securities.Shared.infrastructure.Persistence;
+using Securities.Shared.infrastructure.Persistence.RepoDb;
+using System.Text.Json;
 
 namespace Securities_Jobs.CouponPayProcessingWorkerServices;
 
 public class CouponPaymentService
 {
-    private readonly ApplicationDbContext _context;
+    private readonly IGenericRepoDb<CouponSchedule> _couponSchedule;
+    //private readonly ApplicationDbContext _context;
     private readonly ILogger<CouponPaymentService> _logger;
     private readonly BondsCalculator _calculator;
     private readonly string _reportPath;
 
     public CouponPaymentService(
-        ApplicationDbContext context,
+        //ApplicationDbContext context,
         ILogger<CouponPaymentService> logger,
+        IGenericRepoDb<CouponSchedule> couponSchedule,
         string reportPath = "Reports")
     {
-        _context = context;
+        //_context = context;
         _logger = logger;
         _calculator = new BondsCalculator();
         _reportPath = reportPath;
+        _couponSchedule = couponSchedule;
     }
 
     public async Task<CouponPaymentSummary> ProcessCouponPayments(
@@ -30,33 +39,53 @@ public class CouponPaymentService
         CancellationToken cancellationToken = default)
     {
         var summary = new CouponPaymentSummary();
-        
+
         try
         {
             _logger.LogInformation("Starting coupon payment processing for date: {Date}", processingDate);
 
             // Get all coupon schedules due today for interest-bearing securities
-            var dueCoupons = await _context.CouponSchedules
-                .Include(cs => cs.SecurityBooking)
-                .Where(cs => cs.CouponDate == processingDate && !cs.IsProcessed)
-                .ToListAsync(cancellationToken);
+            var sql = """
+                    SELECT cs.*, sb.* 
+                    FROM "CouponSchedules" cs
+                    INNER JOIN "SecurityBookings" sb ON cs."SecurityBookingId" = sb."Id"
+                    WHERE cs."CouponDate" = @ProcessingDate
+                    AND cs."IsProcessed" = FALSE
+                """;
+
+            var dueCoupons = await _couponSchedule.QueryWithJoinAsync<CouponSchedule, SecurityBooking, CouponSchedule>(
+                sql,
+                (cs, sb) =>
+                {
+                    cs.SecurityBooking = sb;
+                    return cs;
+                },
+                new { ProcessingDate = processingDate }
+            );
 
             foreach (var coupon in dueCoupons)
             {
                 try
                 {
-                    var security = await _context.SecurityInstruments
+/*                    var security = await _context.SecurityInstruments
                         .FirstOrDefaultAsync(s => s.SecurityCode == coupon.SecurityCode, cancellationToken);
+*/
+                    var securityList = await _couponSchedule.GetWhereAsync(
+                        new QueryGroup(new List<QueryField>
+                        {
+                            new("SecurityCode", Operation.Equal, coupon.SecurityCode)
+                        }));
 
-                    if (security == null)
+                    var security = securityList?.FirstOrDefault();
+                    if (security is null)
                     {
                         LogError(summary, $"Security not found: {coupon.SecurityCode}");
                         continue;
                     }
 
                     // Get settled positions for this security
-                    var positions = await GetSettledPositions(security.SecurityCode, processingDate);
-                    
+                    var positions = new List<SecurityBooking> { };//await GetSettledPositions(security.SecurityCode, processingDate);
+
                     foreach (var position in positions)
                     {
                         try
@@ -66,7 +95,7 @@ public class CouponPaymentService
 
                             if (payment != null)
                             {
-                                if (position.HolderType == HolderType.Customer)
+                                if (position.BookingType == BookingType.Customer)
                                     summary.TotalCustomerPayments += payment.CouponAmount;
                                 else
                                     summary.TotalProprietaryIncome += payment.CouponAmount;
@@ -84,7 +113,7 @@ public class CouponPaymentService
                     {
                         coupon.IsProcessed = true;
                         coupon.ProcessedDate = processingDate;
-                        _context.CouponSchedules.Update(coupon);
+                        await _couponSchedule.UpdateAsync(coupon);
                     }
                 }
                 catch (Exception ex)
@@ -93,10 +122,10 @@ public class CouponPaymentService
                 }
             }
 
-            if (!isDryRun)
-                await _context.SaveChangesAsync(cancellationToken);
+            //if (!isDryRun)
+                //await _couponSchedule.SaveChangesAsync(cancellationToken);
 
-            await GeneratePaymentReport(processingDate, summary, isDryRun);
+            //await GeneratePaymentReport(processingDate, summary, isDryRun);
 
             _logger.LogInformation("Completed coupon payment processing for date: {Date}. Processed: {Count} payments",
                 processingDate, summary.ProcessedPaymentsCount);
@@ -112,18 +141,18 @@ public class CouponPaymentService
     }
 
     private async Task<CouponPayment> ProcessSingleCouponPayment(
-        Product security,
-        SecurityPosition position,
+        CouponSchedule security,
+        SecurityBooking position,
         CouponSchedule coupon,
         DateOnly processingDate,
         bool isDryRun)
     {
         // Calculate coupon amount based on day count basis
-        var daysInPeriod = GetDaysInPeriod(security.CouponInterval);
+        var daysInPeriod = GetDaysInPeriod(security.CouponFrequency);
         var dayCountDenominator = GetDayCountDenominator(security.DayCountBasis, processingDate);
-        
+
         var couponAmount = CalculateCouponAmount(
-            position.FaceValueHeld,
+            position.FaceValue,
             security.CouponRate,
             daysInPeriod,
             dayCountDenominator);
@@ -133,13 +162,13 @@ public class CouponPaymentService
             Id = Guid.NewGuid(),
             SecurityCode = security.SecurityCode,
             PaymentDate = processingDate,
-            FaceValueHeld = position.FaceValueHeld,
+            FaceValueHeld = position.FaceValue,
             CouponRate = security.CouponRate,
             CouponAmount = couponAmount,
-            BeneficiaryAccountId = position.HolderAccountId,
+            BeneficiaryAccountId = position.SubAccountId.Value,
             TransactionReference = GenerateTransactionReference(security.SecurityCode, processingDate),
             ProcessingDateTime = DateTime.UtcNow,
-            HolderType = position.HolderType,
+            //HolderType = position.HolderType,
             Currency = security.Currency,
             IsProcessed = !isDryRun,
             ProcessingStatus = isDryRun ? "Simulated" : "Processed",
@@ -151,11 +180,11 @@ public class CouponPaymentService
         {
             // Generate accounting entries
             await GenerateAccountingEntries(payment);
-            
+
             // Update portfolio balance
             await UpdatePortfolioBalance(position, couponAmount);
-            
-            _context.CouponPayments.Add(payment);
+
+            //_context.CouponPayments.Add(payment);
         }
 
         return payment;
@@ -177,9 +206,9 @@ public class CouponPaymentService
         var journalEntry = new
         {
             DebitAccount = "NOSTRO_ACCOUNT",
-            CreditAccount = payment.HolderType == HolderType.Customer 
-                ? payment.BeneficiaryAccountId 
-                : "BANK_INCOME_ACCOUNT",
+            //CreditAccount = payment.HolderType == HolderType.Customer
+            //    ? payment.BeneficiaryAccountId
+            //    : "BANK_INCOME_ACCOUNT",
             Amount = payment.CouponAmount,
             payment.Currency,
             ValueDate = payment.PaymentDate,
@@ -187,32 +216,32 @@ public class CouponPaymentService
         };
 
         // Log the journal entry for audit
-        _logger.LogInformation("Generated journal entry: {Entry}", 
+        _logger.LogInformation("Generated journal entry: {Entry}",
             JsonSerializer.Serialize(journalEntry));
     }
 
-    private async Task<List<SecurityPosition>> GetSettledPositions(
-        string securityCode, 
-        DateOnly processingDate)
-    {
-        // TODO: Implement actual query to get settled positions
-        // This is a placeholder implementation
-        return await _context.SecurityPositions
-            .Where(p => p.SecurityCode == securityCode && 
-                       p.SettlementDate <= processingDate &&
-                       p.FaceValueHeld > 0)
-            .ToListAsync();
-    }
+    //private async Task<List<SecurityBooking>> GetSettledPositions(
+    //    string securityCode,
+    //    DateOnly processingDate)
+    //{
+    //    // TODO: Implement actual query to get settled positions
+    //    // This is a placeholder implementation
+    //    return await _context.SecurityPositions
+    //        .Where(p => p.SecurityCode == securityCode &&
+    //                   p.SettlementDate <= processingDate &&
+    //                   p.FaceValueHeld > 0)
+    //        .ToListAsync();
+    //}
 
     private async Task UpdatePortfolioBalance(
-        SecurityPosition position,
+        SecurityBooking position,
         decimal couponAmount)
     {
         // TODO: Implement actual portfolio balance update
-        position.CouponIncome += couponAmount;
-        _context.SecurityPositions.Update(position);
+        position.AccruedInterest += couponAmount;
+        //_context.SecurityPositions.Update(position);
     }
-
+    /*
     private async Task GeneratePaymentReport(
         DateOnly processingDate,
         CouponPaymentSummary summary,
@@ -275,7 +304,7 @@ public class CouponPaymentService
             _logger.LogError(ex, "Error generating coupon payment report");
         }
     }
-
+*/
     private void LogError(CouponPaymentSummary summary, string error)
     {
         summary.ErrorCount++;

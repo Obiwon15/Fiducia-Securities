@@ -88,4 +88,16 @@ public interface IGenericRepoDb<T> where T : class
     /// <param name="where">The condition to filter entities.</param>
     /// <returns>A collection of filtered entities.</returns>
     Task<IEnumerable<T>> GetWhereAsync(object where, IEnumerable<OrderField>? orderBy = default);
+
+    /// <summary>
+    /// Executes a multi-mapping query joining two tables using RepoDb.
+    /// </summary>
+    /// <typeparam name="T1">The first entity type.</typeparam>
+    /// <typeparam name="T2">The second entity type.</typeparam>
+    /// <typeparam name="TResult">The result type (usually T1 with T2 loaded as property).</typeparam>
+    /// <param name="sql">The SQL query string.</param>
+    /// <param name="map">The mapping function to map T1 and T2 into TResult.</param>
+    /// <param name="param">Optional parameters for the SQL query.</param>
+    /// <returns>List of mapped result records.</returns>
+    Task<IEnumerable<TResult>> QueryWithJoinAsync<T1, T2, TResult>(string sql, Func<T1, T2, TResult> map, object? param = null);
 }

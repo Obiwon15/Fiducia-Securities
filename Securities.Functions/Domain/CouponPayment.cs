@@ -1,3 +1,4 @@
+using RetailCore_Securities_Management.Domain.Common;
 using System;
 
 namespace Securities.Functions.Domain;
@@ -10,7 +11,7 @@ public class CouponPayment
     public decimal FaceValueHeld { get; set; }
     public decimal CouponRate { get; set; }
     public decimal CouponAmount { get; set; }
-    public string BeneficiaryAccountId { get; set; }
+    public Guid BeneficiaryAccountId { get; set; }
     public string TransactionReference { get; set; }
     public DateTime ProcessingDateTime { get; set; }
     public HolderType HolderType { get; set; }
@@ -28,22 +29,7 @@ public enum HolderType
     Customer = 0,
     Proprietary = 1
 }
-
-public class CouponSchedule
-{
-    public Guid Id { get; set; }
-    public Guid SecurityBookingId { get; set; }
-    public string SecurityCode { get; set; }
-    public DateOnly CouponDate { get; set; }
-    public decimal CouponRate { get; set; }
-    public int CouponFrequency { get; set; }
-    public string DayCountBasis { get; set; }
-    public Portfolio_Type_Category Portfolio_Type_Category { get; set; }
-    public bool IsProcessed { get; set; }
-    public DateOnly? ProcessedDate { get; set; }
-    public decimal? ProcessedAmount { get; set; }
-}
-
+    
 public class CouponPaymentSummary
 {
     public decimal TotalCustomerPayments { get; set; }

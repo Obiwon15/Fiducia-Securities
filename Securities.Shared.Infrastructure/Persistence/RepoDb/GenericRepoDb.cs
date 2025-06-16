@@ -1,4 +1,5 @@
-﻿using RepoDb;
+﻿using Dapper;
+using RepoDb;
 
 namespace Securities.Shared.infrastructure.Persistence.RepoDb;
 
@@ -78,4 +79,16 @@ public class GenericRepoDb<T> : IGenericRepoDb<T> where T : class
         return count > 0;
     }
 
+    /// <inheritdoc />
+    public async Task<IEnumerable<TResult>> QueryWithJoinAsync<T1, T2, TResult>(
+    string sql,
+    Func<T1, T2, TResult> map,
+    object? param = null)
+    {
+        return await _dbContext.Connection.QueryAsync<T1, T2, TResult>(
+            sql,
+            map,
+            param
+        );
+    }
 }
