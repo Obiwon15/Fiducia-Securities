@@ -1,4 +1,4 @@
-<Project Sdk="Microsoft.NET.Sdk.Worker">
+﻿<Project Sdk="Microsoft.NET.Sdk.Worker">
 
   <PropertyGroup>
     <TargetFramework>net8.0</TargetFramework>
@@ -24,5 +24,6 @@
     <ProjectReference Include="..\Securities-Daily-Interest-Accruals-Job\Securities-Daily-Interest-Accruals.csproj" />
     <ProjectReference Include="..\Securities-Maturity-Processing\Securities-Maturity-Processing.csproj" />
     <ProjectReference Include="..\Securities-Revaluation-Job\Securities-Revaluation.csproj" />
+    <ProjectReference Include="..\Securities.Shared.infrastructure\Securities.Shared.infrastructure.csproj" />
   </ItemGroup>
 </Project>
