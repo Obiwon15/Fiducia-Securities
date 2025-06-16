@@ -59,7 +59,7 @@ namespace RetailCore_Securities_Management.Domain.Entities.Booking
         public decimal? DiscountValue { get; set; }
 
         //solo trade
-        public decimal? Commission { get; set; }
+       public decimal? Commission { get; set; }
 
     }
 
@@ -84,5 +84,11 @@ namespace RetailCore_Securities_Management.Domain.Entities.Booking
         Pending = 0,
         Approved,
         Rejected
+    }
+
+    public enum TradeDirection
+    {
+        Buy = 0,
+        Sell = 1
     }
 }

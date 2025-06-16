@@ -443,6 +443,9 @@ namespace RetailCore_Securities_Management.Infrastructure.Migrations
                     b.Property<int>("BookingType")
                         .HasColumnType("integer");
 
+                    b.Property<decimal?>("Commission")
+                        .HasColumnType("numeric");
+
                     b.Property<decimal>("Consideration")
                         .HasColumnType("numeric");
 
@@ -612,6 +615,12 @@ namespace RetailCore_Securities_Management.Infrastructure.Migrations
                     b.Property<int>("BookingTransactionType")
                         .HasColumnType("integer");
 
+                    b.Property<decimal>("BuyConsideration")
+                        .HasColumnType("numeric");
+
+                    b.Property<decimal>("Commission")
+                        .HasColumnType("numeric");
+
                     b.Property<DateTime>("Created_At")
                         .HasColumnType("timestamp with time zone");
 
@@ -672,8 +681,14 @@ namespace RetailCore_Securities_Management.Infrastructure.Migrations
                     b.Property<int>("RequestType")
                         .HasColumnType("integer");
 
+                    b.Property<decimal>("SECAndFMDQCharges")
+                        .HasColumnType("numeric");
+
                     b.Property<Guid?>("SecurityBookingId")
                         .HasColumnType("uuid");
+
+                    b.Property<decimal>("SellConsideration")
+                        .HasColumnType("numeric");
 
                     b.Property<DateTime>("Updated_At")
                         .HasColumnType("timestamp with time zone");
@@ -718,6 +733,12 @@ namespace RetailCore_Securities_Management.Infrastructure.Migrations
 
                     b.Property<int>("BookingType")
                         .HasColumnType("integer");
+
+                    b.Property<decimal>("Commission")
+                        .HasColumnType("numeric");
+
+                    b.Property<decimal>("BuyConsideration")
+                        .HasColumnType("numeric");
 
                     b.Property<decimal>("Consideration")
                         .HasColumnType("numeric");
@@ -800,11 +821,17 @@ namespace RetailCore_Securities_Management.Infrastructure.Migrations
                     b.Property<string>("SecurityName")
                         .HasColumnType("text");
 
+                    b.Property<decimal>("SellConsideration")
+                        .HasColumnType("numeric");
+
                     b.Property<string>("SubAccountId")
                         .HasColumnType("text");
 
                     b.Property<DateOnly>("TradeDate")
                         .HasColumnType("date");
+
+                    b.Property<int?>("TradeDirection")
+                        .HasColumnType("integer");
 
                     b.Property<DateTime>("Updated_At")
                         .HasColumnType("timestamp with time zone");
