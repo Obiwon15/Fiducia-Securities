@@ -1,7 +1,6 @@
 using Securities.Functions.Domain;
-using Securities.Functions.Services;
 
-namespace Securities_Coupon_Pay_Processing_Job
+namespace Securities_Jobs.CouponPayProcessingWorkerServices
 {
     public class CouponPayProcessingWorker : BackgroundService
     {

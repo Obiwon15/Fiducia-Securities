@@ -1,6 +1,6 @@
 ﻿using RepoDb;
 
-namespace Securities_Jobs.Persistence.RepoDb;
+namespace Securities.Shared.infrastructure.Persistence.RepoDb;
 /// <summary>
 /// Represents a generic repository interface for data access operations.
 /// </summary>

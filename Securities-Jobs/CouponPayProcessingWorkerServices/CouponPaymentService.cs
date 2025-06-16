@@ -1,10 +1,10 @@
 using Securities.Functions.Domain;
 using Securities.Functions.Features.Bonds;
-using Securities_Jobs.Persistence;
 using Microsoft.EntityFrameworkCore;
 using System.Text.Json;
+using Securities.Shared.infrastructure.Persistence;
 
-namespace Securities.Functions.Services;
+namespace Securities_Jobs.CouponPayProcessingWorkerServices;
 
 public class CouponPaymentService
 {
@@ -167,7 +167,7 @@ public class CouponPaymentService
         int daysInPeriod,
         decimal dayCountDenominator)
     {
-        return (faceValueHeld * (couponRate / 100m) * daysInPeriod) / dayCountDenominator;
+        return faceValueHeld * (couponRate / 100m) * daysInPeriod / dayCountDenominator;
     }
 
     private async Task GenerateAccountingEntries(CouponPayment payment)
@@ -181,7 +181,7 @@ public class CouponPaymentService
                 ? payment.BeneficiaryAccountId 
                 : "BANK_INCOME_ACCOUNT",
             Amount = payment.CouponAmount,
-            Currency = payment.Currency,
+            payment.Currency,
             ValueDate = payment.PaymentDate,
             Narrative = $"Coupon Payment for {payment.SecurityCode}"
         };

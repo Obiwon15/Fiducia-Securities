@@ -6,12 +6,12 @@ using RetailCore_Securities_Management.Domain.Entities.Booking;
 using RetailCore_Securities_Management.Service.Features.JournalPostingFeatures.Models;
 using Securities.Functions.Domain;
 using Securities.Functions.Features.Bonds;
-using Securities_Jobs.Persistence.RepoDb;
+using Securities.Shared.infrastructure.Persistence.RepoDb;
 using System.ComponentModel;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 
-namespace Securities_Jobs.DailyInterestAccrualsWorker1Services;
+namespace Securities_Jobs.DailyInterestAccrualsWorkerServices;
 
 public class InterestAccrualService
 {
@@ -288,7 +288,7 @@ public class InterestAccrualService
         model.approvedBy = Environment.GetEnvironmentVariable(EnvNames.EodUser);
         model.postedBy = Environment.GetEnvironmentVariable(EnvNames.EodUser);
         model.InitiatedBy = Environment.GetEnvironmentVariable(EnvNames.EodUser);
-        model.InitiatedByBranchCode = (string.IsNullOrEmpty(Created_By_Branch)) ? Guid.Empty.ToString() : Created_By_Branch;
+        model.InitiatedByBranchCode = string.IsNullOrEmpty(Created_By_Branch) ? Guid.Empty.ToString() : Created_By_Branch;
         model.PostedByBranchCode = model.InitiatedByBranchCode;
         // booking.Created_By_Branch ?? Guid.Empty.ToString();
         model.approvedBy = Environment.GetEnvironmentVariable(EnvNames.EodUser);

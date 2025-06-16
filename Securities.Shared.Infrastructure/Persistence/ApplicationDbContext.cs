@@ -1,7 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using System.Data;
 
-namespace Securities_Jobs.Persistence
+namespace Securities.Shared.infrastructure.Persistence
 {
     public class ApplicationDbContext : DbContext
     {

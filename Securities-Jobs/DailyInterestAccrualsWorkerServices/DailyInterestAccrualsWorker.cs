@@ -1,4 +1,4 @@
-namespace Securities_Jobs.DailyInterestAccrualsWorker1Services;
+namespace Securities_Jobs.DailyInterestAccrualsWorkerServices;
 
 public class DailyInterestAccrualsWorker : BackgroundService
 {

@@ -7,8 +7,7 @@ using Securities_Maturity_Processing;
 using Securities_Revaluation_Job;
 using System.Data;
 using Npgsql;
-using Securities_Jobs.DailyInterestAccrualsWorker1Services;
-using Securities_Jobs.Persistence;
+using Securities_Jobs.DailyInterestAccrualsWorkerServices;
 
 var argsLower = args.Select(a => a.ToLower()).ToList();
 var runAll = argsLower.Contains("all") || args.Length == 0;
