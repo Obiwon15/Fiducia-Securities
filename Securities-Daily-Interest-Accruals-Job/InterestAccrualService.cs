@@ -6,13 +6,12 @@ using RetailCore_Securities_Management.Domain.Common;
 using RetailCore_Securities_Management.Domain.Entities;
 using RetailCore_Securities_Management.Domain.Entities.Booking;
 using RetailCore_Securities_Management.Service.Features.JournalPostingFeatures.Models;
-using RetailCore_Securities_Management.Service.Util;
 using Securities.Functions.Features.Bonds;
 using Securities.Shared.infrastructure.Persistence.RepoDb;
 using Securities.Shared.infrastructure.Utilitites;
+using System;
 using System.ComponentModel;
 using System.ComponentModel.DataAnnotations;
-using System.Net.Http;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 namespace Securities_Daily_Interest_Accruals_Job;
@@ -41,10 +40,10 @@ public class InterestAccrualService
             _logger.LogInformation("Starting daily interest accrual processing for date: {ProcessingDate}", processingDate);
             //login to get JWT token for sending api request
             var loginstaus = await SystemUserLogin();
-            // string loginToken = loginstaus.access;
+            string loginToken = loginstaus.Access;
 
-            //IsHolidayResponseModel isHolidayData = await IsFiscalPeriodHoliday(startofday, loginToken);//api to call ($"https://qa-peerless-seabaas-accountmanagement.sterling.ng/api/v2/fiscal-periods/date-info";)
-
+            var hooidayDateBase = Environment.GetEnvironmentVariable(EnvNames.Fiscal_Period_Url) ?? "https://qa-api-seabaas.sterling.ng/fiscal-period/api/v2/fiscal-periods/date-info";
+            var isHolidayData = await _httpclient.Post<IsHolidayResponseModel>($"{hooidayDateBase}", new { date = processingDate.ToString("yyyy-MM-dd") }, loginToken);
 
             // Get all active interest-bearing securities
             var activeSecurities = await _securityInstrumentDb.GetWhereAsync(
@@ -321,7 +320,7 @@ public class InterestAccrualService
             Password = Environment.GetEnvironmentVariable(EnvNames.EodPassword)
         };
 
-        var baseUrl = Environment.GetEnvironmentVariable(EnvNames.AuthUrl);
+        var baseUrl = Environment.GetEnvironmentVariable(EnvNames.AuthUrl) ?? "https://qa-retailcore-auth-api.sterling.ng";
         var url = $"{baseUrl}/api/v1/auth/login/";
         try
         {
@@ -506,8 +505,10 @@ public class Value
 
 public class LoginResponse
 {
-    public string refresh { get; set; }
-    public string access { get; set; }
+    [JsonPropertyName("refresh")]
+    public string Refresh { get; set; }
+    [JsonPropertyName("access")]
+    public string Access { get; set; }
 }
 public class LoginModel
 {
