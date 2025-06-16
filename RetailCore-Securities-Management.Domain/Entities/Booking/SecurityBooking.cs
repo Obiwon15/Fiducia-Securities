@@ -85,4 +85,10 @@ namespace RetailCore_Securities_Management.Domain.Entities.Booking
         Approved,
         Rejected
     }
+
+    public enum TradeDirection
+    {
+        Buy = 0,
+        Sell = 1
+    }
 }

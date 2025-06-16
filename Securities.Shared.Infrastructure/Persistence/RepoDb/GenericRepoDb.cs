@@ -1,8 +1,6 @@
 ﻿using RepoDb;
-using RepoDb.Enumerations;
-using Securities_Jobs.Persistence;
 
-namespace Securities_Jobs.Persistence.RepoDb;
+namespace Securities.Shared.infrastructure.Persistence.RepoDb;
 
 public class GenericRepoDb<T> : IGenericRepoDb<T> where T : class
 {

@@ -1,12 +1,12 @@
+using Microsoft.EntityFrameworkCore;
+using Npgsql;
+using Securities.Shared.infrastructure.Persistence;
 using Securities_Amortization;
 using Securities_Coupon_Pay_Processing_Job;
 using Securities_Daily_Interest_Accruals_Job;
 using Securities_Maturity_Processing;
 using Securities_Revaluation_Job;
-using Securities_Jobs.Persistence;
-using Microsoft.EntityFrameworkCore;
 using System.Data;
-using Npgsql;
 
 var argsLower = args.Select(a => a.ToLower()).ToList();
 var runAll = argsLower.Contains("all") || args.Length == 0;
@@ -45,7 +45,7 @@ var builder = Host.CreateDefaultBuilder(args)
             services.AddHostedService<MaturityProcessingWorker>();
 
         if (runAll || argsLower.Contains("Securities-Revaluation"))
-            services.AddHostedService<RevaluationWorker>();
+            services.AddHostedService<MarketDataRefreshService>();
     })
     .ConfigureLogging(logging =>
     {
