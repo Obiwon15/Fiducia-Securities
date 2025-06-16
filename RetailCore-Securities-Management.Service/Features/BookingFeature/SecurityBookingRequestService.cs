@@ -283,104 +283,104 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
             private async Task ApproveSettlement(SecurityBookingRequest request, AppUser user, string token)
         {
             //var description = "";
-            decimal profitOrLoss = request.SellConsideration - request.BuyConsideration;
+            //decimal profitOrLoss = request.SellConsideration - request.BuyConsideration;
 
-            bool isProfit = profitOrLoss > 0;
-            bool isLoss = profitOrLoss < 0;
+            //bool isProfit = profitOrLoss > 0;
+            //bool isLoss = profitOrLoss < 0;
 
-            if (!isProfit && !isLoss && request.Commission == 0 && request.SECAndFMDQCharges == 0)
-                return; // nothing to post
+            //if (!isProfit && !isLoss && request.Commission == 0 && request.SECAndFMDQCharges == 0)
+            //    return; // nothing to post
 
-            JournalPostModel journal = new()
-            {
-                currencyCode = "NGN",//accountingInfo.product.Currency,
-                reconciliationRemarks = $"{(isProfit ? "Profit" : isLoss ? "Loss" : "Charges/Commission")} settlement for security Security Name",
-                transactionSubSource = isProfit ? TransactionSubSource.SALEOFSECURITIES : TransactionSubSource.PURCHASEOFSECURITIES,
-                requestId = request.Id.ToString()//transaction.JournalPostingReference
-            };
+            //JournalPostModel journal = new()
+            //{
+            //    currencyCode = "NGN",//accountingInfo.product.Currency,
+            //    reconciliationRemarks = $"{(isProfit ? "Profit" : isLoss ? "Loss" : "Charges/Commission")} settlement for security Security Name",
+            //    transactionSubSource = isProfit ? TransactionSubSource.SALEOFSECURITIES : TransactionSubSource.PURCHASEOFSECURITIES,
+            //    requestId = request.Id.ToString()//transaction.JournalPostingReference
+            //};
 
-            if (isProfit)
-            {
-                // 1. Debit pool account (bank's gain)
-                journal.AddDebitEntry(new()
-                {
-                    debitAccountNumber = "00000000000",//glMapping.PoolAccount
-                    debitAmount = profitOrLoss,
-                    debitNarration = $"Profit on sale of Security Name"
-                });
+            //if (isProfit)
+            //{
+            //    // 1. Debit pool account (bank's gain)
+            //    journal.AddDebitEntry(new()
+            //    {
+            //        debitAccountNumber = "00000000000",//glMapping.PoolAccount
+            //        debitAmount = profitOrLoss,
+            //        debitNarration = $"Profit on sale of Security Name"
+            //    });
 
-                // 2. Credit customer account
-                journal.AddCreditEntry(new()
-                {
-                    creditAccountNumber = "00000000000", //request.CustomerAccount,
-                    creditAmount = profitOrLoss,
-                    creditNarration = $"Customer credited for profit on Security Name"
-                });
-            }
+            //    // 2. Credit customer account
+            //    journal.AddCreditEntry(new()
+            //    {
+            //        creditAccountNumber = "00000000000", //request.CustomerAccount,
+            //        creditAmount = profitOrLoss,
+            //        creditNarration = $"Customer credited for profit on Security Name"
+            //    });
+            //}
 
-            if (isLoss)
-            {
-                decimal lossAmount = Math.Abs(profitOrLoss);
+            //if (isLoss)
+            //{
+            //    decimal lossAmount = Math.Abs(profitOrLoss);
 
-                // 1. Debit customer account
-                journal.AddDebitEntry(new()
-                {
-                    debitAccountNumber = "00000000000",//request.CustomerAccount,
-                    debitAmount = lossAmount,
-                    debitNarration = $"Customer debited for loss on Security Name"
-                });
+            //    // 1. Debit customer account
+            //    journal.AddDebitEntry(new()
+            //    {
+            //        debitAccountNumber = "00000000000",//request.CustomerAccount,
+            //        debitAmount = lossAmount,
+            //        debitNarration = $"Customer debited for loss on Security Name"
+            //    });
 
-                // 2. Credit pool account
-                journal.AddCreditEntry(new()
-                {
-                    creditAccountNumber = "00000000000",//glMapping.PoolAccount,
-                    creditAmount = lossAmount,
-                    creditNarration = $"Loss credited to pool for Security Name"
-                });
-            }
+            //    // 2. Credit pool account
+            //    journal.AddCreditEntry(new()
+            //    {
+            //        creditAccountNumber = "00000000000",//glMapping.PoolAccount,
+            //        creditAmount = lossAmount,
+            //        creditNarration = $"Loss credited to pool for Security Name"
+            //    });
+            //}
 
-            // 3. Debit customer for SEC/FMDQ charges, credit SEC charges GL
-            if (request.SECAndFMDQCharges > 0)
-            {
-                journal.AddDebitEntry(new()
-                {
-                    debitAccountNumber = "00000000000",//request.CustomerAccount,
-                    debitAmount = request.SECAndFMDQCharges,
-                    debitNarration = $"SEC & FMDQ charges for Security Name"
-                });
+            //// 3. Debit customer for SEC/FMDQ charges, credit SEC charges GL
+            //if (request.SECAndFMDQCharges > 0)
+            //{
+            //    journal.AddDebitEntry(new()
+            //    {
+            //        debitAccountNumber = "00000000000",//request.CustomerAccount,
+            //        debitAmount = request.SECAndFMDQCharges,
+            //        debitNarration = $"SEC & FMDQ charges for Security Name"
+            //    });
 
-                journal.AddCreditEntry(new()
-                {
-                    creditAccountNumber = "00000000000",//glMapping.SecChargeGL,
-                    creditAmount = request.SECAndFMDQCharges,
-                    creditNarration = $"Credit SEC & FMDQ GL for Security Name"
-                });
-            }
+            //    journal.AddCreditEntry(new()
+            //    {
+            //        creditAccountNumber = "00000000000",//glMapping.SecChargeGL,
+            //        creditAmount = request.SECAndFMDQCharges,
+            //        creditNarration = $"Credit SEC & FMDQ GL for Security Name"
+            //    });
+            //}
 
-            // 4. Debit customer for Commission, credit commission GL
-            if (request.Commission > 0)
-            {
-                journal.AddDebitEntry(new()
-                {
-                    debitAccountNumber = "00000000000",//request.CustomerAccount,
-                    debitAmount = request.Commission,
-                    debitNarration = $"Commission for Security Name"
-                });
+            //// 4. Debit customer for Commission, credit commission GL
+            //if (request.Commission > 0)
+            //{
+            //    journal.AddDebitEntry(new()
+            //    {
+            //        debitAccountNumber = "00000000000",//request.CustomerAccount,
+            //        debitAmount = request.Commission,
+            //        debitNarration = $"Commission for Security Name"
+            //    });
 
-                journal.AddCreditEntry(new()
-                {
-                    creditAccountNumber = "00000000000",//glMapping.CommissionGL,
-                    creditAmount = request.Commission,
-                    creditNarration = $"Credit commission GL for Security Name"
-                });
-            }
+            //    journal.AddCreditEntry(new()
+            //    {
+            //        creditAccountNumber = "00000000000",//glMapping.CommissionGL,
+            //        creditAmount = request.Commission,
+            //        creditNarration = $"Credit commission GL for Security Name"
+            //    });
+            //}
 
-            await _journalPostService.PostJournal(journal, user, token);
-            //request.RequestStatus = RequestStatus.Approved;
-            //var journalTransactionCode = GenerateJournalPostId(securityBooking, st, product, transactionCount);
-            //request.JournalPostingReference = journalTransactionCode;
-            //st.JournalPostingReference = journalTransactionCode;
-            //await _repo.UpdateAsync(request);
+            //await _journalPostService.PostJournal(journal, user, token);
+            ////request.RequestStatus = RequestStatus.Approved;
+            ////var journalTransactionCode = GenerateJournalPostId(securityBooking, st, product, transactionCount);
+            ////request.JournalPostingReference = journalTransactionCode;
+            ////st.JournalPostingReference = journalTransactionCode;
+            ////await _repo.UpdateAsync(request);
 
 
             var options = new JsonSerializerOptions { PropertyNamingPolicy = JsonNamingPolicy.CamelCase };
