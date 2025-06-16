@@ -53,6 +53,12 @@ namespace RetailCore_Securities_Management.Service.Features.MarkToMarketFeature.
             {
                 response.Errors.Add($"Instrument name {response.InstrumentName} does not exist in bookings");
             }
+            else
+            {
+                response.PreviousPrice = checkBookingExist.Price;
+                response.PreviousYield = checkBookingExist.Yield;
+                response.PreviousRate = checkBookingExist.DiscountRate;
+            }
 
             response.ProductType = checkBookingExist.ProductType;
 
@@ -84,7 +90,7 @@ namespace RetailCore_Securities_Management.Service.Features.MarkToMarketFeature.
             return response;
         }
 
-        public async Task<AppResponse<Guid>> AddMtmBulkUpload(List<BulkMtmImportResponseModel> request, ProductType productType, AppUser user)
+        public async Task<AppResponse<Guid>> AddMtmBulkUpload(List<BulkMtmImportResponseModel> request, ProductType productType, AppUser user, string comment)
         {
             var mtmList = new List<MarkToMarketModel>();
             foreach (var item in request)
@@ -106,7 +112,8 @@ namespace RetailCore_Securities_Management.Service.Features.MarkToMarketFeature.
             {
                 ProductType = productType,
                 IsDraft = false,
-                markToMarketModel = mtmList
+                markToMarketModel = mtmList,
+                Comment = comment
             };
 
             var result = await _markToMarketService.UpdatePriceMTM(model, user);
