@@ -2,15 +2,19 @@
 using Microsoft.Extensions.Logging;
 using RepoDb;
 using RepoDb.Enumerations;
+using RetailCore_Securities_Management.Domain.Common;
 using RetailCore_Securities_Management.Domain.Entities;
 using RetailCore_Securities_Management.Domain.Entities.Booking;
+using RetailCore_Securities_Management.Service.Features.JournalPostingFeatures.Models;
+using RetailCore_Securities_Management.Service.Util;
+using Securities.Functions.Features.Bonds;
 using Securities.Shared.infrastructure.Persistence.RepoDb;
+using Securities.Shared.infrastructure.Utilitites;
 using System.ComponentModel;
+using System.ComponentModel.DataAnnotations;
+using System.Net.Http;
 using System.Text.Json;
 using System.Text.Json.Serialization;
-using Securities.Functions.Features.Bonds;
-using RetailCore_Securities_Management.Domain.Common;
-using RetailCore_Securities_Management.Service.Features.JournalPostingFeatures.Models;
 namespace Securities_Daily_Interest_Accruals_Job;
 
 public class InterestAccrualService
@@ -19,13 +23,15 @@ public class InterestAccrualService
     private readonly IGenericRepoDb<InterestAccrual> _interestAccruals;
     private readonly IGenericRepoDb<SecurityTransaction> _securityTransaction;
     private readonly ILogger<InterestAccrualService> _logger;
+    private readonly IHttpClientHelper _httpclient;
 
-    public InterestAccrualService(IGenericRepoDb<Product> securityInstrumentDb, ILogger<InterestAccrualService> logger, IGenericRepoDb<InterestAccrual> interestAccruals, IGenericRepoDb<SecurityTransaction> securityTransaction)
+    public InterestAccrualService(IGenericRepoDb<Product> securityInstrumentDb, ILogger<InterestAccrualService> logger, IGenericRepoDb<InterestAccrual> interestAccruals, IGenericRepoDb<SecurityTransaction> securityTransaction, IHttpClientHelper httpHelper)
     {
         _securityInstrumentDb = securityInstrumentDb;
         _logger = logger;
         _interestAccruals = interestAccruals;
         _securityTransaction = securityTransaction;
+        _httpclient = httpHelper;
     }
 
     public async Task ProcessDailyAccruals(DateOnly processingDate, CancellationToken cancellationToken)
@@ -34,7 +40,7 @@ public class InterestAccrualService
         {
             _logger.LogInformation("Starting daily interest accrual processing for date: {ProcessingDate}", processingDate);
             //login to get JWT token for sending api request
-            //var loginstaus = await SystemUserLogin(string email);//API(https://qa-peerless-seabaas-accountmanagement.sterling.ng/systemlogin)
+            var loginstaus = await SystemUserLogin();
             // string loginToken = loginstaus.access;
 
             //IsHolidayResponseModel isHolidayData = await IsFiscalPeriodHoliday(startofday, loginToken);//api to call ($"https://qa-peerless-seabaas-accountmanagement.sterling.ng/api/v2/fiscal-periods/date-info";)
@@ -219,11 +225,11 @@ public class InterestAccrualService
             {
                 acrrualTransaction.Narration = "No narration";
             }
-            
-                        //if (reversal)
-                        //{
-                        //    acrrualTransaction.Amount = -acrrualTransaction.Amount;
-                        //}
+
+            //if (reversal)
+            //{
+            //    acrrualTransaction.Amount = -acrrualTransaction.Amount;
+            //}
 
             /*   if (investmentProduct.TermDepositType is not null && investmentProduct.TermDepositType == TermDepositType.Placement)
                    acrrualTransaction.SourceCasaAccount = $"{investmentProduct.LiabilityAccount} {investmentProduct.LiabilityAccountName}";
@@ -305,9 +311,37 @@ public class InterestAccrualService
         model.approvedDate = new DateTime(DateTime.UtcNow.Date.Year, DateTime.UtcNow.Date.Month, DateTime.UtcNow.Date.Day, 2, 0, 0, DateTimeKind.Utc);
         model.postedDate = new DateTime(DateTime.UtcNow.Date.Year, DateTime.UtcNow.Date.Month, DateTime.UtcNow.Date.Day, 2, 0, 0, DateTimeKind.Utc);
         model.InitiatedDate = new DateTime(DateTime.UtcNow.Date.Year, DateTime.UtcNow.Date.Month, DateTime.UtcNow.Date.Day, 2, 0, 0, DateTimeKind.Utc);
-
     }
 
+    public async Task<LoginResponse> SystemUserLogin()
+    {
+        LoginModel model = new()
+        {
+            Email = Environment.GetEnvironmentVariable(EnvNames.EodUser) ?? "admin@appquest.com",
+            Password = Environment.GetEnvironmentVariable(EnvNames.EodPassword)
+        };
+
+        var baseUrl = Environment.GetEnvironmentVariable(EnvNames.AuthUrl);
+        var url = $"{baseUrl}/api/v1/auth/login/";
+        try
+        {
+            var data = await _httpclient.Post<LoginResponse>(url, model);
+            if (!data.IsSuccess)
+            {
+                var logError = $"Login failed for {model.Email}, background processing aborted";
+                //await PublishEocLogMaturity(requestModel, null, null, 0, false, true, logError, logError, "");
+                throw new ValidationException(logError);
+            }
+
+            return data.Data;
+        }
+        catch (Exception ex)
+        {
+            var logError = $"Login failed for {model.Email}, background processing aborted,{ex.Message ?? ex.InnerException?.Message}";
+            //await PublishEocLogMaturity(requestModel, null, null, 0, false, true, logError, logError, "");
+            throw new ValidationException(logError);
+        }
+    }
 
     private decimal CalculateDailyAccrual(Product security, DateOnly processingDate)
     {
@@ -469,3 +503,16 @@ public class Value
     public string TransactionId { get; set; }
 }
 #endregion
+
+public class LoginResponse
+{
+    public string refresh { get; set; }
+    public string access { get; set; }
+}
+public class LoginModel
+{
+    [JsonPropertyName("email")]
+    public string Email { get; set; }
+    [JsonPropertyName("password")]
+    public string Password { get; set; }
+}
