@@ -51,6 +51,23 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
             string transactionReference,
             AppUser user,
             string currency = "NGN");
+        Task HandleTPSettlementTradeAccounting(
+            string customerAccountNumber,
+            string bankInternalAccount,
+            string bankCommissionAccount,
+            string bankFmdqAccount,
+            decimal consideration,
+            decimal commission,
+            decimal fmdqCharge,
+             decimal buyConsideration,
+            decimal sellConsideration,
+            // TradeDirection tradeDirection,
+            string securityName,
+            bool isInterestBearing,
+            string transactionReference,
+            AppUser user,
+            string currency = "NGN");
+
         #endregion
 
         #region Treasury bills
