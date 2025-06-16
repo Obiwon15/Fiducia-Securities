@@ -498,11 +498,14 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
             request.JournalPostingReference = journalTransactionCode;
             st.JournalPostingReference = journalTransactionCode;
 
-            var portfolioAccountDetails = await _repoPortfolioCategory.GetBy(c => c.Category == Portfolio_Type_Category.FVPL && c.Sub_Category == product.InterestBearingInstrumentType.Value);
-            if (portfolioAccountDetails is null)
-            {
-                throw new ValidationException($"Portfolio mapping not found for {Portfolio_Type_Category.FVPL} and {product.InterestBearingInstrumentType}");
-            }
+            //var portfolioAccountDetails = await _repoPortfolioCategory.GetBy(c => c.Category == Portfolio_Type_Category.FVPL && c.Sub_Category == product.InterestBearingInstrumentType.Value);
+            //if (portfolioAccountDetails is null)
+            //{
+            //    throw new ValidationException($"Portfolio mapping not found for {Portfolio_Type_Category.FVPL} and {product.InterestBearingInstrumentType}");
+            //}
+
+            //TODO remove hardcoded values
+            var ledgerAccountNumber = "NGN100ASP1001004";
             var subAccountId = model.SubAccountId?.ToString();
             var fmdqCharge = st.FMDQCharge ?? 0;
 
@@ -518,9 +521,9 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
             {
                 await _accountingEntry.HandleSoloTradeAccounting(
                     customerAccountNumber: customerAccountNumber,
-                    bankInternalAccount: portfolioAccountDetails.CBN_NostroAccount,
-                    bankCommissionAccount: portfolioAccountDetails.CBN_NostroAccount,
-                    bankFmdqAccount: portfolioAccountDetails.CBN_NostroAccount,
+                    bankInternalAccount: ledgerAccountNumber,
+                    bankCommissionAccount: ledgerAccountNumber,
+                    bankFmdqAccount: ledgerAccountNumber,
                     consideration: st.Consideration,
                     commission: st.Commission,
                     fmdqCharge: fmdqCharge,
@@ -536,9 +539,9 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
             {
                 await _accountingEntry.HandleSoloTradeAccounting(
                     customerAccountNumber: customerAccountNumber,
-                    bankInternalAccount: portfolioAccountDetails.CBN_NostroAccount,
-                    bankCommissionAccount: portfolioAccountDetails.CBN_NostroAccount,
-                    bankFmdqAccount: portfolioAccountDetails.CBN_NostroAccount,
+                    bankInternalAccount: ledgerAccountNumber,
+                    bankCommissionAccount: ledgerAccountNumber,
+                    bankFmdqAccount: ledgerAccountNumber,
                     consideration: st.Consideration,
                     commission: st.Commission,
                     fmdqCharge: fmdqCharge,
