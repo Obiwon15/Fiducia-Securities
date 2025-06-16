@@ -1,4 +1,5 @@
 ﻿using Ganss.Excel;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.Logging;
@@ -15,8 +16,8 @@ using System.Linq;
 
 namespace RetailCore_Securities_Management.Api.Controllers.v1
 {
-    [Route("api/[controller]")]
-    [ApiController]
+    [Authorize]
+    [ApiVersion("1.0")]
     public class ThirdPartyController : BaseApiController
     {
         private readonly ISecurityBookingService _securityBookingService;
@@ -45,6 +46,22 @@ namespace RetailCore_Securities_Management.Api.Controllers.v1
 
         }
 
+        [HttpGet("tps/template")]
+        [ProducesResponseType(typeof(FileContentResult), StatusCodes.Status200OK)]
+        [ProducesResponseType(StatusCodes.Status400BadRequest)]
+        public async Task<IActionResult> DownloadTPSTradeTemplate()
+        {
+            var template = await _securityBookingService.GetTPSTradeTemplateData();
+            using var stream = new MemoryStream();
+            var excelMapper = new ExcelMapper();
+            excelMapper.Save(stream, template, "TPSTradeTemplate");
+            stream.Position = 0;
+            var fileName = $"TPSTradeTemplate_{DateTime.UtcNow:yyyyMMddHHmmss}.xlsx";
+            var fileBytes = stream.ToArray();
+            return File(fileBytes, "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", fileName);
+
+        }
+
         [HttpPost("solo-trade/bulk-import")]
         [Permission(InvestmentPermissions.CREATE_PURCHASE_AND_SALE_SECURITIES)]
         public async Task<IActionResult> BulkSoloTrade(IFormFile file)
@@ -56,11 +73,30 @@ namespace RetailCore_Securities_Management.Api.Controllers.v1
             return Ok(new AppResponse<object>(response, "items", ""));
         }
 
+        [HttpPost("tps/bulk-import")]
+        [Permission(InvestmentPermissions.CREATE_PURCHASE_AND_SALE_SECURITIES)]
+        public async Task<IActionResult> BulkTPSTrade(IFormFile file)
+        {
+            var filstream = file.OpenReadStream();
+            var mapper = new ExcelMapper(filstream);
+            var items = mapper.Fetch<TPSImportModel>();
+            var response = await _securityBookingService.ValidateTPSTradeImport(items.ToList());
+            return Ok(new AppResponse<object>(response, "items", ""));
+        }
+
         [HttpPost("solo-trade/bulk-upload")]
         [Permission(InvestmentPermissions.CREATE_PURCHASE_AND_SALE_SECURITIES)]
         public async Task<IActionResult> BulkSoloTradeUpload(List<SoloTradeImportResponseModel> model)
-        {
+        { 
             var result = await _securityBookingService.AddSoloTradeBulk(model, CurrentUser, GetBearerToken());
+            return Ok(result);
+        }
+
+        [HttpPost("tps/bulk-upload")]
+        [Permission(InvestmentPermissions.CREATE_PURCHASE_AND_SALE_SECURITIES)]
+        public async Task<IActionResult> BulkTPSTradeUpload(List<TPSImportResponseModel> model)
+        {
+            var result = await _securityBookingService.AddTPSTradeBulk(model, CurrentUser, GetBearerToken());
             return Ok(result);
         }
     }

@@ -19,6 +19,10 @@ namespace RetailCore_Securities_Management.Domain.Entities.Booking
 
         public BookingTransactionType BookingTransactionType { get; set; }
         public string JournalPostingReference { get; set; }
+        public decimal BuyConsideration { get; set; }
+        public decimal SellConsideration { get; set; }
+        public decimal Commission { get; set; }
+        public decimal SECAndFMDQCharges { get; set; }
 
 
     }

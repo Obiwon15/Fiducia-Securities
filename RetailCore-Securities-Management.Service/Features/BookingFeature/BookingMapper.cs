@@ -71,6 +71,8 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
             request.Request = $"{ActionText(model.BookingTransactionType)} of {model.Issuer}";
             request.Department = user.Department;
             request.BookingTransactionType= model.BookingTransactionType;
+            request.BuyConsideration = model.BuyConsideration;
+            request.SellConsideration = model.SellConsideration;
         }
 
         private static string ActionText(BookingTransactionType bookingTransactionType)
