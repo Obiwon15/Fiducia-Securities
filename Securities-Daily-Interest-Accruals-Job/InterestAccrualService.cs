@@ -217,7 +217,6 @@ public class InterestAccrualService
             }
             else
             {
-                // Handle the case where journalPost is null
                 acrrualTransaction.Narration = "No narration";
             }
             /*
