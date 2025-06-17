@@ -86,13 +86,12 @@ public class InterestAccrualService : IInterestAccrualService
 
             var previousAccrual = await GetPreviousAccrual(security.SecurityCode, processingDate);
 
-            // Calculate accrual for the period
-            var dailyAccrual = CalculateDailyAccrual(security, processingDate, processingInfo.AccrualDays);
+            var dailyAccrual = CalculateDailyAccrual(security, processingDate, processingInfo.AccrualDays); 
 
             // Calculate new cumulative accrual
             var cumulativeAccrual = (previousAccrual?.CumulativeAccruedInterest ?? 0) + dailyAccrual;
 
-            // Create accrual record with holiday period tracking
+            // Create accrual record with holiday period tracking 
             var accrualRecord = new InterestAccrual
             {
                 Id = Guid.NewGuid(),
@@ -298,7 +297,7 @@ public class InterestAccrualService : IInterestAccrualService
             if (journalPost is not null)
             {
                 acrrualTransaction.Narration = journalPost.reconciliationRemarks;
-                //acrrualTransaction.JournalPostingPayLoad = System.Text.Json.JsonSerializer.Serialize(journalPost);
+                //acrrualTransaction.JournalPostingPayLoad = JsonSerializer.Serialize(journalPost);
                 if (startDate is not null)
                     acrrualTransaction.ValueDate = startDate.Value;
                 else
@@ -436,14 +435,6 @@ public class InterestAccrualService : IInterestAccrualService
         }
     }
 
-    /// <summary>
-    ///     Calculates the daily interest accrual for a given financial product based on its coupon rate,
-    ///     day count basis, and the provided processing date.
-    /// </summary>
-    /// <param name="security">The financial product for which the daily interest accrual is calculated.</param>
-    /// <param name="processingDate">The date for which the daily accrual is being calculated.</param>
-    /// <param name="daysToAccrue">The number of days to accrue interest for. Defaults to 1.</param>
-    /// <returns>The calculated daily accrual amount as a decimal value.</returns>
     private decimal CalculateDailyAccrual(Product security, DateOnly processingDate, int daysToAccrue = 1)
     {
         var perCouponRate = security.CouponRate.Value / 100;
