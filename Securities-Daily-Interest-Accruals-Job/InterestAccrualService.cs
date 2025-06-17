@@ -12,7 +12,7 @@ using System.Text.Json;
 
 namespace Securities_Daily_Interest_Accruals_Job;
 
-public class InterestAccrualService
+public class InterestAccrualService : IInterestAccrualService
 {
     private readonly IHttpHelper _httpclient;
     private readonly IGenericRepository<InterestAccrual> _interestAccruals;
@@ -31,7 +31,7 @@ public class InterestAccrualService
         _httpclient = httpHelper;
     }
 
-    public async Task ProcessDailyAccruals(DateOnly processingDate, CancellationToken cancellationToken)
+    public async Task ProcessDailyAccruals(DateOnly processingDate)
     {
         try
         {
@@ -64,7 +64,7 @@ public class InterestAccrualService
 
             foreach (var security in activeSecurities)
             {
-                await ProcessSecurityAccrual(security, processingDate, processingInfo, loginToken, cancellationToken);
+                await ProcessSecurityAccrual(security, processingDate, processingInfo, loginToken);
             }
 
             _logger.LogInformation("Completed daily interest accrual processing for date: {ProcessingDate}",
@@ -78,7 +78,7 @@ public class InterestAccrualService
     }
 
     private async Task ProcessSecurityAccrual(Product security, DateOnly processingDate,
-        AccrualProcessingInfo processingInfo, string loginToken, CancellationToken cancellationToken)
+        AccrualProcessingInfo processingInfo, string loginToken)
     {
         try
         {
@@ -153,11 +153,11 @@ public class InterestAccrualService
 
     private async Task<InterestAccrual> GetPreviousAccrual(string securityCode, DateOnly beforeDate)
     {
-        var previousAccruals = await _interestAccruals.GetAllQueryable(x => 
-                                    x.SecurityCode == securityCode && 
-                                    x.AccrualDate <= beforeDate, 
+        var previousAccruals = await _interestAccruals.GetAllQueryable(x =>
+                                    x.SecurityCode == securityCode &&
+                                    x.AccrualDate <= beforeDate,
                                     p => p.OrderByDescending(x => x.AccrualDate));
-       
+
         return previousAccruals?.FirstOrDefault();
     }
 
@@ -280,7 +280,7 @@ public class InterestAccrualService
         return result;
     }
 
-    public async Task SaveAccrualTransaction(JournalPostModel journalPost, decimal Interest, DateOnly? startDate,
+    private async Task SaveAccrualTransaction(JournalPostModel journalPost, decimal Interest, DateOnly? startDate,
         JournalPostResponse postResponse, bool reversal, string CustomerId, Guid bookingId, string CreatedBy,
         string ApprovedBy, string CustomerAccount)
     {
@@ -337,7 +337,7 @@ public class InterestAccrualService
     }
 
 
-    public async Task<JournalPostResponse> PostJournalDailyEOD(JournalPostModel model, string Approved_By_BranchName,
+    private async Task<JournalPostResponse> PostJournalDailyEOD(JournalPostModel model, string Approved_By_BranchName,
         string Created_By_Branch, string CurrencyCode, string token, DateOnly coreBankingDate)
     {
         model.valueDate = coreBankingDate;
@@ -377,7 +377,7 @@ public class InterestAccrualService
         return result;
     }
 
-    public static void JournalDefaultsforEod(JournalPostModel model, string Approved_By_BranchName,
+    private static void JournalDefaultsforEod(JournalPostModel model, string Approved_By_BranchName,
         string Created_By_Branch, string CurrencyCode, DateOnly coreBankingDate)
     {
         model.approvedBy = Environment.GetEnvironmentVariable(EnvNames.EodUser);
@@ -404,7 +404,7 @@ public class InterestAccrualService
             DateTime.UtcNow.Date.Day, 2, 0, 0, DateTimeKind.Utc);
     }
 
-    public async Task<LoginResponse> SystemUserLogin()
+    private async Task<LoginResponse> SystemUserLogin()
     {
         LoginModel model = new()
         {
@@ -417,7 +417,7 @@ public class InterestAccrualService
         var url = $"{baseUrl}/api/v1/auth/login/";
         try
         {
-            var data = await _httpclient.PostData<LoginResponse>(model, url,"");
+            var data = await _httpclient.PostData<LoginResponse>(model, url, "");
             if (!data.status)
             {
                 var logError = $"Login failed for {model.Email}, background processing aborted";

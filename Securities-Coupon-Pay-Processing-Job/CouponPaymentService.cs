@@ -6,7 +6,7 @@ using System.Text.Json;
 
 namespace Securities_Coupon_Pay_Processing_Job;
 
-public class CouponPaymentService
+public class CouponPaymentService : ICouponPaymentService
 {
     private readonly IGenericRepository<CouponSchedule> _couponSchedule;
     private readonly ILogger<CouponPaymentService> _logger;
@@ -44,30 +44,14 @@ public class CouponPaymentService
                     AND cs."IsProcessed" = FALSE
                 """;
 
-            var dueCoupons = await _couponSchedule.QueryWithJoinAsync<CouponSchedule, SecurityBooking, CouponSchedule>(
-                sql,
-                (cs, sb) =>
-                {
-                    cs.SecurityBooking = sb;
-                    return cs;
-                },
-                new { ProcessingDate = processingDate }
-            );
+            var dueCoupons = await _couponSchedule.GetAllQueryable(x => x.ProcessedDate == processingDate, null, x => x.SecurityBooking);
 
             foreach (var coupon in dueCoupons)
             {
                 try
                 {
-/*                    var security = await _context.SecurityInstruments
-                        .FirstOrDefaultAsync(s => s.SecurityCode == coupon.SecurityCode, cancellationToken);
-*/
-                    var securityList = await _couponSchedule.GetWhereAsync(
-                        new QueryGroup(new List<QueryField>
-                        {
-                            new("SecurityCode", Operation.Equal, coupon.SecurityCode)
-                        }));
+                    var security = await _couponSchedule.GetBy(x => x.SecurityCode == coupon.SecurityCode);
 
-                    var security = securityList?.FirstOrDefault();
                     if (security is null)
                     {
                         LogError(summary, $"Security not found: {coupon.SecurityCode}");
@@ -114,7 +98,7 @@ public class CouponPaymentService
             }
 
             //if (!isDryRun)
-                //await _couponSchedule.SaveChangesAsync(cancellationToken);
+            //await _couponSchedule.SaveChangesAsync(cancellationToken);
 
             //await GeneratePaymentReport(processingDate, summary, isDryRun);
 
