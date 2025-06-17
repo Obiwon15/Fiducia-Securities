@@ -104,7 +104,7 @@ public class InterestAccrualService
         // Calculate new cumulative accrual
         var cumulativeAccrual = (previousAccrual?.CumulativeAccruedInterest ?? 0) + dailyAccrual;
 
-        // Create accrual record
+        // Create an accrual record
         var accrualRecord = new InterestAccrual
         {
             Id = Guid.NewGuid(),
@@ -112,7 +112,7 @@ public class InterestAccrualService
             AccrualDate = processingDate,
             DailyAccrualAmount = dailyAccrual,
             CumulativeAccruedInterest = cumulativeAccrual,
-            //FaceValue = security.FaceValue,
+            // FaceValue = security.FaceValue,
             CouponRate = product.CouponRate,
             NextCouponDate = product.NextCouponDate.Value,
             MaturityDate = product.MaturityDate,
@@ -132,7 +132,7 @@ public class InterestAccrualService
             product.LastCouponDate = product.NextCouponDate;
             product.NextCouponDate =
                 CouponDates.COUPNCDCalc(processingDate, product.MaturityDate, 1 /*product.CouponInterval*/);
-            //product.CurrentAccruedInterest = 0;//add to product
+            product.CurrentAccruedInterest = 0;//add to product
             await _securityInstrumentDb.UpdateAsync(product);
 
             _logger.LogInformation(
