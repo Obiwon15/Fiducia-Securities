@@ -87,7 +87,7 @@ public interface IGenericRepoDb<T> where T : class
     /// </summary>
     /// <param name="where">The condition to filter entities.</param>
     /// <returns>A collection of filtered entities.</returns>
-    Task<IEnumerable<T>> GetWhereAsync(object where, IEnumerable<OrderField>? orderBy = default);
+    Task<IEnumerable<T>> GetWhereAsync(object where, IEnumerable<OrderField>? orderBy = default, int limit = 0);
 
     /// <summary>
     /// Executes a multi-mapping query joining two tables using RepoDb.

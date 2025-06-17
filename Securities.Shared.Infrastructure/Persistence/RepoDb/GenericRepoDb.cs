@@ -39,9 +39,9 @@ public class GenericRepoDb<T> : IGenericRepoDb<T> where T : class
     }
 
     /// <inheritdoc />
-    public async Task<IEnumerable<T>> GetWhereAsync(object where, IEnumerable<OrderField> orderBy = default)
+    public async Task<IEnumerable<T>> GetWhereAsync(object where, IEnumerable<OrderField> orderBy = default, int limit = 0)
     {
-        return await _dbContext.Connection.QueryAsync<T>(where,orderBy: orderBy);
+        return await _dbContext.Connection.QueryAsync<T>(where, orderBy: orderBy, top: limit);
     }
 
     /// <inheritdoc />
@@ -64,7 +64,7 @@ public class GenericRepoDb<T> : IGenericRepoDb<T> where T : class
         var rowsAffected = await _dbContext.Connection.ExecuteNonQueryAsync(sql, param);
         return rowsAffected;
     }
-    
+
     /// <inheritdoc />
     public async Task<bool> ExistsAsync(object where)
     {

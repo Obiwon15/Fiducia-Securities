@@ -90,13 +90,7 @@ public class InterestAccrualService
         ValidateSecurityData(product);
 
         // Get previous day's cumulative accrual
-        var previousAccruals = await _interestAccruals.GetWhereAsync(
-            new QueryGroup(new List<QueryField>
-            {
-                new("SecurityCode", Operation.LessThanOrEqual, product.SecurityCode)
-            }),
-            new List<OrderField> { new("AccrualDate", Order.Descending) });
-        var previousAccrual = previousAccruals?.FirstOrDefault();
+        var previousAccrual = await GetPreviousAccrual(product.SecurityCode, processingDate);
 
         // Calculate daily accrual
         var dailyAccrual = CalculateDailyAccrual(product, processingDate);
@@ -145,6 +139,20 @@ public class InterestAccrualService
             //product.CurrentAccruedInterest = cumulativeAccrual;
             await _securityInstrumentDb.UpdateAsync(product);
         }
+    }
+
+    private async Task<InterestAccrual> GetPreviousAccrual(string securityCode, DateOnly beforeDate)
+    {
+        var previousAccruals = await _interestAccruals.GetWhereAsync(
+            new QueryGroup(new List<QueryField>
+            {
+                new("SecurityCode", Operation.Equal, securityCode),
+                new("AccrualDate", Operation.LessThan, beforeDate)
+            }),
+            new List<OrderField> { new("AccrualDate", Order.Descending) },
+            limit: 1); // Get only the most recent record
+
+        return previousAccruals?.FirstOrDefault();
     }
 
     private async Task<JournalPostResponse> PostToLedgerForDailyInterestAccural(decimal interest, int days,
