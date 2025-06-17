@@ -607,8 +607,8 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                 if (model.DiscountRate is null)
                     throw new ValidationException("Discount rate is required");
 
-                if (model.DiscountValue is null)
-                    throw new ValidationException("Discount Value is required");
+                //if (model.DiscountValue is null)
+                    //throw new ValidationException("Discount Value is required");
 
             }
 
@@ -739,9 +739,11 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
             request.RequestStatus = RequestStatus.Approved;
 
             var transactionCount = await _repoTransaction.Count(c => c.Deleted == false);
-            var journalTransactionCode = GenerateJournalPostId(securityBooking, st, product, transactionCount);
+            var journalTransactionCode = GenerateJournalPostIdTPSTrade(securityBooking, st, product, transactionCount);
             request.JournalPostingReference = journalTransactionCode;
             st.JournalPostingReference = journalTransactionCode;
+
+
 
             //TODO: Replace the code below with the actual code to get the account details to credit and debit
             var portfolioAccountDetails = await _repoPortfolioCategory.GetBy(c => c.Category == Portfolio_Type_Category.FVPL);
@@ -749,6 +751,9 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
             {
                 throw new ValidationException($"Portfolio mapping not found for {Portfolio_Type_Category.FVPL} and {product.InterestBearingInstrumentType}");
             }
+
+            //TODO remove hardcoded values
+            var ledgerAccountNumber = "NGN100ASP1001004";
             var subAccountId = model.SubAccountId?.ToString();
             var fmdqCharge = st.FMDQCharge ?? 0;
 
@@ -762,9 +767,9 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
 
             await _accountingEntry.HandleTPSettlementTradeAccounting(
                     customerAccountNumber: customerAccountNumber,
-                    bankInternalAccount: portfolioAccountDetails.CBN_NostroAccount,
-                    bankCommissionAccount: portfolioAccountDetails.CBN_NostroAccount,
-                    bankFmdqAccount: portfolioAccountDetails.CBN_NostroAccount,
+                    bankInternalAccount: ledgerAccountNumber,
+                    bankCommissionAccount: ledgerAccountNumber,
+                    bankFmdqAccount: ledgerAccountNumber,
                     consideration: st.Consideration,
                     commission: st.Commission,
                     fmdqCharge: fmdqCharge,
@@ -898,7 +903,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
             request.RequestStatus = RequestStatus.Approved;
 
             var transactionCount = await _repoTransaction.Count(c => c.Deleted == false);
-            var journalTransactionCode = GenerateJournalPostId(securityBooking, st, product, transactionCount);
+            var journalTransactionCode = GenerateJournalPostIdTPSTrade(securityBooking, st, product, transactionCount);
             request.JournalPostingReference = journalTransactionCode;
             st.JournalPostingReference = journalTransactionCode;
 
@@ -907,6 +912,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
             {
                 throw new ValidationException($"Portfolio mapping not found for {Portfolio_Type_Category.FVPL} and {product.InterestBearingInstrumentType}");
             }
+            var ledgerAccountNumber = "NGN100ASP1001004";
             var subAccountId = model.SubAccountId?.ToString();
             var fmdqCharge = st.FMDQCharge ?? 0;
 
@@ -920,9 +926,9 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
 
             await _accountingEntry.HandleTPSettlementTradeAccounting(
                    customerAccountNumber: customerAccountNumber,
-                   bankInternalAccount: portfolioAccountDetails.CBN_NostroAccount,
-                   bankCommissionAccount: portfolioAccountDetails.CBN_NostroAccount,
-                   bankFmdqAccount: portfolioAccountDetails.CBN_NostroAccount,
+                   bankInternalAccount: ledgerAccountNumber,
+                   bankCommissionAccount: ledgerAccountNumber,
+                   bankFmdqAccount: ledgerAccountNumber,
                    consideration: st.Consideration,
                    commission: st.Commission,
                    fmdqCharge: fmdqCharge,
@@ -1907,6 +1913,20 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
             var sequenceNumber = (1 + count).ToString();
 
             var postingRef = $"STTPS-{type}-{instrumentName}-{counterParty}-{maturityDate}-{sequenceNumber}";
+
+            return postingRef;
+        }
+
+        private string GenerateJournalPostIdTPSTrade(SecurityBooking booking, SecurityTransaction transaction, Product product, int count)
+        {
+            var transactiontypeCode = GetTransactType(transaction.BookingTransactionType);
+            var type = GenerateBearingTypeCode(product.ProductType);
+            var instrumentName = product.ProductName.Replace(" ", "");
+            var counterParty = FirstLetters(booking.CounterPartyName);
+            var maturityDate = product.MaturityDate.ToString("MMMMyyyy");
+            var sequenceNumber = (1 + count).ToString("D5");
+
+            var postingRef = $"{transactiontypeCode}-{type}-{instrumentName}-{booking.BuyCounterParty}-{booking.SellCounterParty}-{maturityDate}-{sequenceNumber}";
 
             return postingRef;
         }

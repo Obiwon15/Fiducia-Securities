@@ -21,7 +21,6 @@ namespace Securities_Revaluation_Job
             {
                 using var scope = _services.CreateScope();
 
-
                 var trigger = scope.ServiceProvider.GetRequiredService<IMarkToMarketTriggerService>();
                 var validator = scope.ServiceProvider.GetRequiredService<IMarkToMarketValidationService>();
                 var processor = scope.ServiceProvider.GetRequiredService<IMarkToMarketProcessor>();

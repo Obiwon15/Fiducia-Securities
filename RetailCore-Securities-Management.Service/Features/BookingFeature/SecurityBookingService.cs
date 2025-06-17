@@ -505,7 +505,13 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                     DiscountRate = 0,
                     ProductType = ProductType.InterestBearing,
                     BuyConsideration = 0,
-                    SellConsideration = 0
+                    SellConsideration = 0,
+                    CounterPartyId = Guid.NewGuid(),
+                    CustomerPortfolioId = Guid.NewGuid(),
+                    SubAccountId = Guid.NewGuid(),
+                    Portfolio_Type_Category = Portfolio_Type_Category.FVPL,
+                    ProductId = Guid.NewGuid(), // This should be set to a valid product ID if available
+                    DirtyPrice = 0,
                 }
             };
         }
@@ -609,12 +615,15 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                 FMDQCharge = m.FMDQCharge,
                 Yield = m.Yield,
                 DiscountRate = m.DiscountRate,
-                BookingTransactionType = BookingTransactionType.SoloTrade,
+                BookingTransactionType = BookingTransactionType.Settlement,
                 ProductType = m.ProductType,
                 CounterPartyId = m.CounterPartyId.ToString(),
                 Depository = m.Depository,
+                SubAccountId = m.SubAccountId,
+                Portfolio_Type_Category = m.Portfolio_Type_Category,
                  BuyConsideration = m.BuyConsideration,
                 SellConsideration = m.SellConsideration,
+                DirtyPrice = m.DirtyPrice
             }).ToList();
 
 
