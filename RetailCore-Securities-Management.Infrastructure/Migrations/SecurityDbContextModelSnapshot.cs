@@ -1736,6 +1736,38 @@ namespace RetailCore_Securities_Management.Infrastructure.Migrations
                     b.ToTable("MarkToMarketRequests");
                 });
 
+            modelBuilder.Entity("RetailCore_Securities_Management.Domain.Entities.MarkToMarket.MarketDataSnapshot", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateOnly>("EffectiveDate")
+                        .HasColumnType("date");
+
+                    b.Property<Guid>("InstrumentId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("InstrumentName")
+                        .HasColumnType("text");
+
+                    b.Property<bool>("IsValidated")
+                        .HasColumnType("boolean");
+
+                    b.Property<decimal?>("LatestPrice")
+                        .HasColumnType("numeric");
+
+                    b.Property<decimal?>("Yield")
+                        .HasColumnType("numeric");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("MarketDataSnapshots");
+                });
+
             modelBuilder.Entity("RetailCore_Securities_Management.Domain.Entities.Product", b =>
                 {
                     b.Property<Guid>("Id")

@@ -1,5 +1,5 @@
-﻿using RetailCore_Securities_Management.Infrastructure;
-using Securities_Revaluation_Job.Data;
+﻿using RetailCore_Securities_Management.Domain.Entities.MarkToMarket;
+using RetailCore_Securities_Management.Infrastructure;
 using System.Data;
 
 namespace Securities_Revaluation_Job.Services
@@ -17,67 +17,69 @@ namespace Securities_Revaluation_Job.Services
             _snapshotRepo = snapshotRepo;
         }
 
-        public async Task<List<MarkToMarketValuationDto>> ProcessAsync()
+        public async Task ProcessAsync()
         {
-            var today = DateOnly.FromDateTime(DateTime.UtcNow.Date);
+            _logger.LogInformation("MarkToMarketProcessor triggered at {Time}.", DateTime.UtcNow);
 
-            // Fetch instruments requiring revaluation
-            var instruments = await _instrumentRepo.GetAllAsync();
-            var filtered = instruments
-                .Where(x => x.RevaluationDate == today && !x.IsValidated)
-                .Where(x => (x.NewPrice != null || x.NewYield != null) &&
-                            (x.NewPrice != x.PreviousPrice || x.NewYield != x.PreviousYield))
-                .ToList();
+            // Fetch all instruments with new price or yield changes
+            var instruments = await _instrumentRepo.GetAsync(x =>
+                (x.NewPrice != null || x.NewYield != null) &&
+                (x.NewPrice != x.PreviousPrice || x.NewYield != x.PreviousYield)
+            );
 
-            var snapshots = new List<MarketDataSnapshot>();
-            var valuationData = new List<MarkToMarketValuationDto>();
-
-            foreach (var instrument in filtered)
+            if (!instruments.Any())
             {
-                snapshots.Add(new MarketDataSnapshot
-                {
-                    InstrumentId = instrument.Id,
-                    InstrumentName = instrument.InstrumentName,
-                    EffectiveDate = instrument.RevaluationDate,
-                    LatestPrice = instrument.NewPrice,
-                    Yield = instrument.NewYield
-                });
-
-                valuationData.Add(new MarkToMarketValuationDto
-                {
-                    InstrumentName = instrument.InstrumentName,
-                    LatestPrice = instrument.NewPrice ?? 0,
-                    Yield = instrument.NewYield ?? 0,
-                    EffectiveDate = instrument.RevaluationDate.ToDateTime(TimeOnly.MinValue)
-                });
-
-                instrument.IsValidated = true;
+                _logger.LogInformation("No instruments found with new price or yield changes.");
+                return;
             }
 
-            if (snapshots.Any())
+            var instrumentIds = instruments.Select(x => x.Id).ToList();
+            var existingSnapshots = await _snapshotRepo.GetAsync(s =>
+                instrumentIds.Contains(s.InstrumentId)
+            );
+
+            var snapshotsToInsert = new List<MarketDataSnapshot>();
+            var snapshotsToUpdate = new List<MarketDataSnapshot>();
+
+            foreach (var instrument in instruments)
             {
-                await _snapshotRepo.AddManyAsync(snapshots);
-                await _instrumentRepo.UpdateRangeAsync(filtered);
-            }
+                var snapshot = existingSnapshots.FirstOrDefault(s => s.InstrumentId == instrument.Id);
 
-            return valuationData;
-        }
-
-        public class ValuationService : IMarkToMarketValuer
-        {
-            private readonly ILogger<ValuationService> _logger;
-            public ValuationService(ILogger<ValuationService> logger) => _logger = logger;
-
-            public Task ApplyValuationsAsync(List<MarkToMarketValuationDto> data)
-            {
-                foreach (var entry in data)
+                if (snapshot != null)
                 {
-                    _logger.LogInformation("Valuation applied - Instrument: {InstrumentName}, Price: {Price}, Yield: {Yield}, Date: {Date}",
-                        entry.InstrumentName, entry.LatestPrice, entry.Yield, entry.EffectiveDate.ToString("yyyy-MM-dd"));
+                    snapshot.LatestPrice = instrument.NewPrice;
+                    snapshot.Yield = instrument.NewYield;
+                    snapshot.IsValidated = true;
+                    snapshot.CreatedAt = DateTime.UtcNow;
+
+                    snapshotsToUpdate.Add(snapshot);
+                    _logger.LogInformation("Updated snapshot for {Instrument}", instrument.InstrumentName);
                 }
+                else
+                {
+                    snapshotsToInsert.Add(new MarketDataSnapshot
+                    {
+                        InstrumentId = instrument.Id,
+                        InstrumentName = instrument.InstrumentName,
+                        EffectiveDate = DateOnly.FromDateTime(DateTime.UtcNow),
+                        LatestPrice = instrument.NewPrice,
+                        Yield = instrument.NewYield,
+                        IsValidated = true,
+                        CreatedAt = DateTime.UtcNow
+                    });
 
-                return Task.CompletedTask;
+                    _logger.LogInformation("Inserted new snapshot for {Instrument}", instrument.InstrumentName);
+                }
             }
+
+            if (snapshotsToInsert.Any())
+                await _snapshotRepo.AddManyAsync(snapshotsToInsert);
+
+            if (snapshotsToUpdate.Any())
+                await _snapshotRepo.UpdateRangeAsync(snapshotsToUpdate);
+
+            _logger.LogInformation("MarkToMarketProcessor completed for {Count} instruments at {Time}.",
+                instruments.Count, DateTime.UtcNow);
         }
     }
 }
