@@ -391,21 +391,49 @@ public class InterestAccrualService
     /// </summary>
     /// <param name="security">The financial product for which the daily interest accrual is calculated.</param>
     /// <param name="processingDate">The date for which the daily accrual is being calculated.</param>
+    /// <param name="daysToAccrue">The number of days to accrue interest for. Defaults to 1.</param>
     /// <returns>The calculated daily accrual amount as a decimal value.</returns>
-    private decimal CalculateDailyAccrual(Product security, DateOnly processingDate)
+    private decimal CalculateDailyAccrual(Product security, DateOnly processingDate, int daysToAccrue = 1)
     {
         var perCouponRate = security.CouponRate.Value / 100;
+        var faceValue = security.FaceValue;
 
-        var dailyAccrual = security.CountBasis switch
+        // Basic daily interest formula: (Face Value × Annual Coupon Rate) / Day Count Denominator
+        var denominator = security.CountBasis switch
         {
-            CountBasis.Actual_Actual => CalculateActualActual(security, processingDate, perCouponRate),
-            CountBasis.Actual_360 => CalculateActual360(security, processingDate, perCouponRate),
-            CountBasis.Actual_365 => CalculateActual365(security, processingDate, perCouponRate),
-            CountBasis.A360_360 => Calculate30360Euro(security, processingDate, perCouponRate),
+            CountBasis.Actual_Actual => DateTime.IsLeapYear(processingDate.Year) ? 366m : 365m,
+            CountBasis.Actual_360 => 360m,
+            CountBasis.Actual_365 => 365m,
+            CountBasis.A360_360 => 360m,
             _ => throw new ArgumentException($"Unsupported day count basis: {security.CountBasis}")
         };
 
-        return Math.Round(dailyAccrual * security.FaceValue, 8);
+        var dailyAccrual = (faceValue * perCouponRate) / denominator;
+        return Math.Round(dailyAccrual * daysToAccrue, 8);
+    }
+
+    /// <summary>
+    ///     Calculates the accrued interest for a given financial product between two dates.
+    /// </summary>
+    /// <param name="security">The financial product for which the accrued interest is calculated.</param>
+    /// <param name="startDate">The start date of the accrual period.</param>
+    /// <param name="endDate">The end date of the accrual period.</param>
+    /// <returns>The calculated accrued interest as a decimal value.</returns>
+    private async Task<decimal> CalculateAccruedInterest(Product security, DateOnly startDate, DateOnly endDate)
+    {
+        var daysElapsed = (endDate.DayNumber - startDate.DayNumber) + 1; // Include both start and end dates
+
+        var denominator = security.CountBasis switch
+        {
+            CountBasis.Actual_Actual => DateTime.IsLeapYear(startDate.Year) ? 366m : 365m,
+            CountBasis.Actual_360 => 360m,
+            CountBasis.Actual_365 => 365m,
+            CountBasis.A360_360 => 360m,
+            _ => throw new ArgumentException($"Unsupported day count basis: {security.CountBasis}")
+        };
+
+        var perCouponRate = security.CouponRate.Value / 100;
+        return Math.Round((security.FaceValue * perCouponRate * daysElapsed) / denominator, 8);
     }
 
     private void ValidateSecurityData(Product product)
@@ -567,4 +595,18 @@ public class LoginModel
 {
     [JsonPropertyName("email")] public string Email { get; set; }
     [JsonPropertyName("password")] public string Password { get; set; }
+}
+
+public class AccrualProcessingInfo
+{
+    public Guid JobId { get; } = Guid.NewGuid();
+    public DateOnly ProcessingDate { get; set; }
+    public DateOnly? NextBusinessDay { get; set; }
+    public int AccrualDays { get; set; } = 1;
+    public bool IsHolidayPeriod { get; set; }
+    public string Status { get; set; }
+    public DateTime StartTime { get; set; } = DateTime.UtcNow;
+    public int ProcessedCount { get; set; }
+    public int ErrorCount { get; set; }
+    public List<string> Errors { get; } = new();
 }
