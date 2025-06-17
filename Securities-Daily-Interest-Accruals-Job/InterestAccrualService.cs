@@ -217,7 +217,7 @@ public class InterestAccrualService
             error =
                 "{booking.InvestmentId}|{booking.CustomerInvestmentAccount} ledger for booking {booking.CustomerName} or product {investmentProduct.ProductName} is null empty {booking.Id}";
             _logger.LogWarning(error);
-            return new JournalPostResponse { HasError = true, IsSuccess = false, ErrorMessage = error };
+            return new JournalPostResponse { hasError = true, IsSuccess = false, ErrorMessage = error };
         }
 
         if (string.IsNullOrEmpty(ExpenseAccount))
@@ -225,7 +225,7 @@ public class InterestAccrualService
             error =
                 "{booking.InvestmentId}|{booking.CustomerInvestmentAccount} ledger for booking {booking.CustomerName} or product {investmentProduct.ProductName} is null or empty {booking.Id}";
             _logger.LogError(error);
-            return new JournalPostResponse { HasError = true, IsSuccess = false, ErrorMessage = error };
+            return new JournalPostResponse { hasError = true, IsSuccess = false, ErrorMessage = error };
         }
 
         //var coreBankingDateModel = await _repocams.GetEocDateEntity();
@@ -279,7 +279,7 @@ public class InterestAccrualService
                 "{booking.InvestmentId}|{booking.CustomerInvestmentAccount} PostToLedgerForDailyInterestAccural - PostJournalDailyEOD {ex} {booking.Id}");
 
             //return (false, ex.Message ?? ex.InnerException?.Message ?? "An error occured", journalLedgerPost);
-            return new JournalPostResponse { HasError = true, IsSuccess = false, ErrorMessage = ex.Message };
+            return new JournalPostResponse { hasError = true, IsSuccess = false, ErrorMessage = ex.Message };
         }
 
         await SaveAccrualTransaction(journalLedgerPost, interest, startDateOnly, result, false, "CustomerId",
@@ -301,7 +301,7 @@ public class InterestAccrualService
             acrrualTransaction.OwnerId = CustomerId;
             acrrualTransaction.SecurityBookingId = bookingId;
             if (postResponse is not null && postResponse.IsSuccess)
-                acrrualTransaction.TransactionId = postResponse.Value.TransactionId;
+                acrrualTransaction.TransactionId = postResponse.value.transactionId;
 
             if (journalPost is not null)
             {
@@ -359,7 +359,7 @@ public class InterestAccrualService
         {
             _logger.LogWarning("{investmentProduct.ProductCode} does not have a currency code, {booking.InvestmentId}");
             return new JournalPostResponse
-            { HasError = true, IsSuccess = false, ErrorMessage = $"does not have a currency code: {jsonModel}" };
+            { hasError = true, IsSuccess = false, ErrorMessage = $"does not have a currency code: {jsonModel}" };
         }
 
         var baseUrl = Environment.GetEnvironmentVariable(EnvNames.AccountingUrl);
@@ -372,14 +372,14 @@ public class InterestAccrualService
 
         if (result is null)
             return new JournalPostResponse
-            { HasError = true, IsSuccess = false, ErrorMessage = $"Journal Posting Returned Null: {jsonModel}" };
+            { hasError = true, IsSuccess = false, ErrorMessage = $"Journal Posting Returned Null: {jsonModel}" };
 
-        if (!result.IsSuccess && result.HasError)
+        if (!result.IsSuccess && result.hasError)
             return new JournalPostResponse
             {
                 ErrorMessage =
-                    $"{result.ErrorMessage} {string.Join(",", result.Errors?.Values.SelectMany(e => e).Select(er => er).ToArray())}",
-                HasError = true,
+                    $"{result.ErrorMessage} {string.Join(",", result.errors?.Values.SelectMany(e => e).Select(er => er).ToArray())}",
+                hasError = true,
                 IsSuccess = false
             };
         return result;
