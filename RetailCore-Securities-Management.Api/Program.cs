@@ -7,8 +7,10 @@ using RetailCore_Securities_Management.Api.Extentions;
 using RetailCore_Securities_Management.Api.Middlewares;
 using RetailCore_Securities_Management.Domain.Models;
 using RetailCore_Securities_Management.Infrastructure;
+using RetailCore_Securities_Management.Infrastructure.Data;
 using RetailCore_Securities_Management.Service;
 using RetailCore_Securities_Management.Service.Util;
+using Securities_Amortization.Services;
 using Securities_Revaluation_Job.Services;
 using Serilog;
 using System.Net;
@@ -131,7 +133,8 @@ builder.Services.AddHangfireServer();
 
 //background Jobs DI
 builder.Services.AddScoped<IMarkToMarketProcessor, MarkToMarketProcessor>();
-
+builder.Services.AddScoped<IAmortizationService, AmortizationService>();
+builder.Services.AddScoped<IEodRepository, EodRepository>();
 // NOTE: SSL and Build are called by the build-in services already.
 
 

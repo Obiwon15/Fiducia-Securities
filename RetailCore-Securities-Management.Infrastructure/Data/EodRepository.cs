@@ -15,9 +15,9 @@ namespace RetailCore_Securities_Management.Infrastructure.Data
 {
     public class EodRepository : IEodRepository
     {
-        private readonly ILogger _logger;
+        private readonly ILogger<EodRepository> _logger;
         private readonly string _connectionString;
-        public EodRepository(ILogger logger, IConfiguration configuration)
+        public EodRepository(ILogger<EodRepository> logger, IConfiguration configuration)
         {
             _logger = logger;
             _connectionString = configuration.GetConnectionString("DefaultConnection")
@@ -30,56 +30,7 @@ namespace RetailCore_Securities_Management.Infrastructure.Data
                 using var connection4 = new NpgsqlConnection(_connectionString);
                 connection4.Open();
 
-                string query = @"WITH initial_tx AS (
-                    SELECT DISTINCT ON (""SecurityName"")
-                        ""SecurityName"",
-                        ""FaceValue"" AS ""InitialFaceValue"",
-                        ""Price"" AS ""PurchasePriceOrInitialCarryingValue""
-                    FROM public.""SecurityTransactions""
-                    WHERE ""Deleted"" = false
-                    ORDER BY ""SecurityName"", ""Created_At"" ASC
-                ),
-                latest_tx AS (
-                    SELECT DISTINCT ON (""SecurityName"")
-                        ""SecurityName"",
-                        ""FaceValue"" AS ""LatestFaceValue"",
-                        ""Discount_Premium"",
-                        ""Consideration""
-                    FROM public.""SecurityTransactions""
-                    WHERE ""Deleted"" = false
-                    ORDER BY ""SecurityName"", ""Created_At"" DESC
-                ),
-                latest_price AS (
-                    SELECT DISTINCT ON (""InstrumentName"")
-                        ""InstrumentName"",
-                        ""NewPrice"" AS ""InitialPrice""
-                    FROM public.""MarkToMarketInstruments""
-                    ORDER BY ""InstrumentName"", ""Created_At""  DESC
-                )
-
-                SELECT 
-                    p.""SecurityName"",
-                    p.""MaturityDate"", 
-                    p.""CouponRate"", 
-                    p.""FirstSettlementDate"",
-
-                    lt.""LatestFaceValue"" AS ""FaceValue"",
-                    it.""InitialFaceValue"",
-                    it.""PurchasePriceOrInitialCarryingValue"",
-                    lp.""InitialPrice"",
-
-                    lt.""Discount_Premium"" AS ""InitialPremiumOrDiscountAmount"",
-                    lt.""Discount_Premium"" AS ""PremiumOrDiscountAmount"",
-                    lt.""Consideration"" AS ""CurrentCarryingValue""
-
-                FROM 
-                    public.""Products"" p
-                INNER JOIN initial_tx it ON p.""SecurityName"" = it.""SecurityName""
-                INNER JOIN latest_tx lt ON p.""SecurityName"" = lt.""SecurityName""
-                INNER JOIN latest_price lp ON p.""SecurityName"" = lp.""InstrumentName""
-
-                WHERE 
-                    p.""MaturityDate""::DATE >= @eocDate::DATE;";
+                string query = @"SELECT * FROM public.""SecurityAmortization""";
 
                 _logger.LogInformation("Executing query to fetch Security Amortization ");
 
@@ -92,7 +43,7 @@ namespace RetailCore_Securities_Management.Infrastructure.Data
             }
         }
 
-        public int InsertAmortization(DateTime eocDate)
+        public int InsertAmortization(DateTime LastAmortizationDate)
         {
             try
             {
@@ -102,15 +53,15 @@ namespace RetailCore_Securities_Management.Infrastructure.Data
                 string checkQuery = @"
             SELECT COUNT(*) 
             FROM public.""SecurityAmortization"" 
-            WHERE DATE(""LastAmortizationDate"") = @eocDate;";
+            WHERE DATE(""LastAmortizationDate"") = @LastAmortizationDate;";
 
 
 
-                int existingRecords = connection5.ExecuteScalar<int>(checkQuery, new { LastAmortizationDate = eocDate });
+                int existingRecords = connection5.ExecuteScalar<int>(checkQuery, new { LastAmortizationDate = @LastAmortizationDate });
 
                 if (existingRecords > 0)
                 {
-                    _logger.LogInformation("Skipping insert: Record with EOCDATE {LastAmortizationDate} already exists.", eocDate);
+                    _logger.LogInformation("Skipping insert: Record with EOCDATE {LastAmortizationDate} already exists.", LastAmortizationDate);
                     return 0;
                 }
 
@@ -170,7 +121,7 @@ namespace RetailCore_Securities_Management.Infrastructure.Data
                     p.""CouponRate"",
                     p.""MaturityDate"",
                     p.""FirstSettlementDate"",
-                    @eocDate AS ""LastAmortizationDate"", 
+                    @LastAmortizationDate AS ""LastAmortizationDate"", 
                     lt.""Consideration"" AS ""CurrentCarryingValue"",
                     CURRENT_TIMESTAMP AS ""CreatedAt""
 
@@ -180,10 +131,10 @@ namespace RetailCore_Securities_Management.Infrastructure.Data
                 INNER JOIN latest_tx lt ON p.""SecurityName"" = lt.""SecurityName""
                 INNER JOIN latest_price lp ON p.""SecurityName"" = lp.""InstrumentName""
                 WHERE 
-                    p.""MaturityDate""::DATE >= '2025-06-17'::DATE;";
+                    p.""MaturityDate""::DATE >= @LastAmortizationDate::DATE;";
 
-                _logger.LogInformation("Inserting Amortization records for LastAmortizationDate: {LastAmortizationDate}", eocDate);
-                int rowsInserted = connection5.Execute(insertQuery, new { LastAmortizationDate = eocDate });
+                _logger.LogInformation("Inserting Amortization records for LastAmortizationDate: {LastAmortizationDate}", LastAmortizationDate);
+                int rowsInserted = connection5.Execute(insertQuery, new { LastAmortizationDate = @LastAmortizationDate });
 
                 _logger.LogInformation("Inserted {Rows} records successfully.", rowsInserted);
                 return rowsInserted;

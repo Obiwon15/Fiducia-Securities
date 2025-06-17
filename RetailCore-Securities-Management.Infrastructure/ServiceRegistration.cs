@@ -2,6 +2,7 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using RetailCore_Securities_Management.Infrastructure.Data;
 using RetailCore_Securities_Management.Infrastructure.Notifications.EmailSender;
 using System;
 using System.Collections.Generic;
