@@ -135,7 +135,6 @@ builder.Services.AddHangfireServer();
 
 //background Jobs DI
 builder.Services.AddScoped<IMarkToMarketProcessor, MarkToMarketProcessor>();
-builder.Services.AddSharedInfrastructure();
 
 // NOTE: SSL and Build are called by the build-in services already.
 
