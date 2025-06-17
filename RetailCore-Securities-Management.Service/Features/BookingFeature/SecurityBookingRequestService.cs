@@ -757,7 +757,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
             var subAccountId = model.SubAccountId?.ToString();
             var fmdqCharge = st.FMDQCharge ?? 0;
 
-            var customerPortfolio = await _customerPortfolioService.GetDetails(securityBooking.CustomerPortfolioId.Value);
+            var customerPortfolio = await _customerPortfolioService.GetDetails(securityBooking.CustomerPortfolioId.Value); 
             if (customerPortfolio?.Data == null)
             {
                 throw new ValidationException("Customer portfolio not found");
