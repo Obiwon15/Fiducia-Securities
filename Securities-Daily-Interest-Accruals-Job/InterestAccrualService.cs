@@ -49,6 +49,13 @@ public class InterestAccrualService
             var isHolidayData = await _httpclient.Post<IsHolidayResponseModel>($"{hooidayDateBase}",
                 new { date = processingDate.ToString("yyyy-MM-dd") }, loginToken);
 
+            var processingInfo = new AccrualProcessingInfo
+            {
+                ProcessingDate = processingDate,
+                IsHolidayPeriod = isHolidayData.Data.Data.IsHoliday,
+                NextBusinessDay = isHolidayData.Data.Data.IsHoliday ? DateOnly.Parse(isHolidayData.Data.Data.NextBusinessDay) : null
+            };
+
             // Get all active interest-bearing securities
             var activeSecurities = await _securityInstrumentDb.GetWhereAsync(
                 new QueryGroup(new List<QueryField>
@@ -62,17 +69,9 @@ public class InterestAccrualService
 
             foreach (var security in activeSecurities)
             {
-                try
-                {
-                    await ProcessSecurityAccrual(security, processingDate, cancellationToken);
-                }
-                catch (Exception ex)
-                {
-                    _logger.LogError(ex, "Error processing accrual for security {SecurityCode}", security.SecurityCode);
-                }
+                await ProcessSecurityAccrual(security, processingDate, processingInfo, cancellationToken);
             }
 
-            //await _context.SaveChangesAsync(cancellationToken);
             _logger.LogInformation("Completed daily interest accrual processing for date: {ProcessingDate}",
                 processingDate);
         }
@@ -83,62 +82,86 @@ public class InterestAccrualService
         }
     }
 
-    private async Task ProcessSecurityAccrual(Product product, DateOnly processingDate,
-        CancellationToken cancellationToken)
+    private async Task ProcessSecurityAccrual(Product security, DateOnly processingDate, 
+        AccrualProcessingInfo processingInfo, CancellationToken cancellationToken)
     {
-        // Validate the security data
-        ValidateSecurityData(product);
-
-        // Get previous day's cumulative accrual
-        var previousAccrual = await GetPreviousAccrual(product.SecurityCode, processingDate);
-
-        // Calculate daily accrual
-        var dailyAccrual = CalculateDailyAccrual(product, processingDate);
-
-        // Calculate new cumulative accrual
-        var cumulativeAccrual = (previousAccrual?.CumulativeAccruedInterest ?? 0) + dailyAccrual;
-
-        // Create an accrual record
-        var accrualRecord = new InterestAccrual
+        try
         {
-            Id = Guid.NewGuid(),
-            SecurityCode = product.SecurityCode,
-            AccrualDate = processingDate,
-            DailyAccrualAmount = dailyAccrual,
-            CumulativeAccruedInterest = cumulativeAccrual,
-            // FaceValue = security.FaceValue,
-            CouponRate = product.CouponRate,
-            NextCouponDate = product.NextCouponDate.Value,
-            MaturityDate = product.MaturityDate,
-            //Portfolio = security.Portfolio,
-            DayCountBasis = product.CountBasis,
-            Currency = product.Currency,
-            //PortfolioTypeCategory = security.PortfolioTypeCategory,
-            TransactionReference = GenerateTransactionReference(product.SecurityCode, processingDate),
-            IsActive = true
-        };
+            // Validate the security data
+            ValidateSecurityData(security);
 
-        await _interestAccruals.InsertAsync(accrualRecord);
+            // Get previous day's cumulative accrual
+            var previousAccrual = await GetPreviousAccrual(security.SecurityCode, processingDate);
 
-        // Handle coupon payment date
-        if (processingDate == product.NextCouponDate)
-        {
-            product.LastCouponDate = product.NextCouponDate;
-            product.NextCouponDate =
-                CouponDates.COUPNCDCalc(processingDate, product.MaturityDate, 1 /*product.CouponInterval*/);
-            product.CurrentAccruedInterest = 0;//add to product
-            await _securityInstrumentDb.UpdateAsync(product);
+            // Calculate accrual for the period
+            var dailyAccrual = CalculateDailyAccrual(security, processingDate, processingInfo.AccrualDays);
 
-            _logger.LogInformation(
-                "Reset accrual for security {SecurityCode} on coupon date. New next coupon date: {NextCouponDate}",
-                product.SecurityCode,
-                product.NextCouponDate);
+            // Calculate new cumulative accrual
+            var cumulativeAccrual = (previousAccrual?.CumulativeAccruedInterest ?? 0) + dailyAccrual;
+
+            // Create accrual record with holiday period tracking
+            var accrualRecord = new InterestAccrual
+            {
+                Id = Guid.NewGuid(),
+                SecurityCode = security.SecurityCode,
+                AccrualDate = processingDate,
+                DailyAccrualAmount = dailyAccrual,
+                CumulativeAccruedInterest = cumulativeAccrual,
+                CouponRate = security.CouponRate,
+                NextCouponDate = security.NextCouponDate.Value,
+                MaturityDate = security.MaturityDate,
+                DayCountBasis = security.CountBasis,
+                Currency = security.Currency,
+                TransactionReference = GenerateTransactionReference(security.SecurityCode, processingDate),
+                IsActive = true,
+                ProcessingJobId = processingInfo.JobId,
+                DaysAccrued = processingInfo.AccrualDays,
+                IsHolidayPeriod = processingInfo.IsHolidayPeriod,
+                NextBusinessDay = processingInfo.NextBusinessDay
+            };
+
+            // Save the accrual record
+            await _interestAccruals.InsertAsync(accrualRecord);
+
+            // Handle coupon payment date correctly using configured frequency
+            if (processingDate == security.NextCouponDate)
+            {
+                await HandleCouponDate(security, processingDate);
+            }
+
+            // Post to ledger
+            await PostAccrualToLedger(security, accrualRecord, processingInfo);
+
+            processingInfo.ProcessedCount++;
         }
-        else
+        catch (Exception ex)
         {
-            //product.CurrentAccruedInterest = cumulativeAccrual;
-            await _securityInstrumentDb.UpdateAsync(product);
+            processingInfo.ErrorCount++;
+            processingInfo.Errors.Add($"Error processing {security.SecurityCode}: {ex.Message}");
+            _logger.LogError(ex, "Error processing accrual for security {SecurityCode}", security.SecurityCode);
+            
+            // Don't throw - we want to continue processing other securities
         }
+    }
+
+    private async Task HandleCouponDate(Product security, DateOnly processingDate)
+    {
+        security.LastCouponDate = security.NextCouponDate;
+        
+        // Use correct coupon frequency instead of hardcoded value
+        security.NextCouponDate = CouponDates.COUPNCDCalc(
+            processingDate, 
+            security.MaturityDate,
+            (int)security.CouponFrequency);
+        
+        security.CurrentAccruedInterest = 0; // Reset accrued interest on coupon date
+        
+        await _securityInstrumentDb.UpdateAsync(security);
+
+        _logger.LogInformation(
+            "Reset accrual for security {SecurityCode} on coupon date. New next coupon date: {NextCouponDate}",
+            security.SecurityCode,
+            security.NextCouponDate);
     }
 
     private async Task<InterestAccrual> GetPreviousAccrual(string securityCode, DateOnly beforeDate)
@@ -153,6 +176,42 @@ public class InterestAccrualService
             limit: 1); // Get only the most recent record
 
         return previousAccruals?.FirstOrDefault();
+    }
+
+    private async Task PostAccrualToLedger(Product security, InterestAccrual accrual, AccrualProcessingInfo processingInfo)
+    {
+        try
+        {
+           /* var journalResponse = await PostToLedgerForDailyInterestAccural(
+                accrual.DailyAccrualAmount,
+                processingInfo.AccrualDays,
+                security.InterestAccount,
+                security.CustomerInvestmentAccount,
+                security.ExpenseAccount,
+                security.Currency,
+                security.ProductType.ToString(),
+                security.BranchName,
+                security.Created_By_Branch,
+                processingInfo.Token,
+                processingInfo.ProcessingDate,
+                null);
+
+            if (!journalResponse.IsSuccess)
+            {
+                _logger.LogError("Failed to post journal for {SecurityCode}: {Error}",
+                    security.SecurityCode, journalResponse.ErrorMessage);
+                
+                // Update accrual record with posting status
+                accrual.JournalPostingStatus = "Failed";
+                accrual.JournalPostingError = journalResponse.ErrorMessage;
+                await _interestAccruals.UpdateAsync(accrual);
+            }*/
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Error posting journal for security {SecurityCode}", security.SecurityCode);
+            throw; // Rethrow to mark security processing as failed
+        }
     }
 
     private async Task<JournalPostResponse> PostToLedgerForDailyInterestAccural(decimal interest, int days,

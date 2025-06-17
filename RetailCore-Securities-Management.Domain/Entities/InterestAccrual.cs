@@ -19,5 +19,11 @@ namespace RetailCore_Securities_Management.Domain.Entities
         public string Currency { get; set; }
         public Portfolio_Type_Category PortfolioTypeCategory { get; set; }
         public bool IsActive { get; set; }
+
+        public Guid ProcessingJobId { get; set; } = Guid.NewGuid();
+        public DateOnly ProcessingDate { get; set; }
+        public DateOnly? NextBusinessDay { get; set; }
+        public int DaysAccrued { get; set; } = 1;
+        public bool IsHolidayPeriod { get; set; }
     }
 }
