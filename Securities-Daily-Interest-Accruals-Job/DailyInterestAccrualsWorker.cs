@@ -31,7 +31,7 @@ public class DailyInterestAccrualsWorker : BackgroundService
                 using (var scope = _serviceProvider.CreateScope())
                 {
                     var accrualService = scope.ServiceProvider.GetRequiredService<InterestAccrualService>();
-                    await accrualService.ProcessDailyAccruals(processingDate, stoppingToken);
+                    await accrualService.ProcessDailyAccruals(processingDate);
                 }
 
                 _logger.LogInformation("Daily Interest Accrual job completed successfully at: {time}",
