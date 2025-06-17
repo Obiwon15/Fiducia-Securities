@@ -447,29 +447,13 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                 if (model.Price is null)
                     throw new ValidationException("Price is null");
 
-
-                if (model.TradeDirection == TradeDirection.Buy)
-                {
-                    securityBooking.FaceValue = model.FaceValue.Value;
-                    securityBooking.Position = model.FaceValue.Value;
-                    securityBooking.Consideration = model.Consideration.Value;
-                    securityBooking.Commission = model.Commission.Value;
-                }
-                else
-                {
-                    securityBooking.FaceValue = (-model.FaceValue.Value);
-                    securityBooking.Position = (-model.FaceValue.Value);
-                    securityBooking.Consideration = (-model.Consideration.Value);
-                    securityBooking.Commission = (-model.Commission.Value);
-
-                    st.FaceValue = (-model.FaceValue.Value);
-                    st.Consideration = (-model.Consideration.Value);
-                    st.Commission = (-model.Commission.Value);
-                }
-
+                securityBooking.FaceValue = model.FaceValue.Value;
+                securityBooking.Position = model.FaceValue.Value;
+                securityBooking.Consideration = model.Consideration.Value;
+                securityBooking.Commission = model.Commission.Value;  
 
                 securityBooking.Price = model.Price.Value;
-                securityBooking.DirtyPrice = model.DirtyPrice.Value;
+
                 securityBooking.DiscountRate = model.DiscountRate.Value;
                 await _securityBookingRepository.AddAsync(securityBooking);
                 request.SecurityBookingId = securityBooking.Id;
