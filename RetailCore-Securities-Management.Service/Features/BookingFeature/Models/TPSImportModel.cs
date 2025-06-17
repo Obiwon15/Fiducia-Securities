@@ -1,4 +1,5 @@
-﻿using RetailCore_Securities_Management.Domain.Entities;
+﻿using RetailCore_Securities_Management.Domain.Common;
+using RetailCore_Securities_Management.Domain.Entities;
 using System;
 using System.Collections.Generic;
 using System.ComponentModel.DataAnnotations.Schema;
@@ -60,6 +61,8 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature.Model
         public Guid? CounterPartyId { get; set; }
         public Guid? CustomerPortfolioId { get; set; }
         public Guid? SubAccountId { get; set; }
+        public Portfolio_Type_Category? Portfolio_Type_Category { get; set; }
+        public decimal? DirtyPrice { get; set; }
 
     }
 

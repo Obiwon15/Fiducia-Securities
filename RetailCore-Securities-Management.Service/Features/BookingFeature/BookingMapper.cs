@@ -31,8 +31,9 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
             booking.SubAccountId = model.SubAccountId;
             booking.CounterPartyId = model.CounterPartyId;
             booking.CounterPartyName = model.CounterPartyName;
+           
 
-            if(model.BookingTransactionType != BookingTransactionType.Pledge)
+            if (model.BookingTransactionType != BookingTransactionType.Pledge)
             {
                 booking.ValueDate = model.ValueDate.Value;
                 booking.Consideration = model.Consideration.Value;
@@ -48,6 +49,16 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
 
             if(model.BookingTransactionType==BookingTransactionType.SoloTrade)
             {
+                booking.Commission = model.Commission.Value;
+                booking.FMDQCharge = model.FMDQCharge.Value;
+                booking.Consideration = model.Consideration.Value;
+            }
+            if (model.BookingTransactionType == BookingTransactionType.Settlement)
+            {
+                booking.BuyCounterParty = model.BuyCounterParty;
+                booking.SellCounterParty = model.SellCounterParty;
+                booking.SellConsideration = model.SellConsideration;
+                booking.BuyConsideration = model.BuyConsideration;
                 booking.Commission = model.Commission.Value;
                 booking.FMDQCharge = model.FMDQCharge.Value;
                 booking.Consideration = model.Consideration.Value;
@@ -73,6 +84,8 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
             request.BookingTransactionType= model.BookingTransactionType;
             request.BuyConsideration = model.BuyConsideration;
             request.SellConsideration = model.SellConsideration;
+            request.BuyCounterParty = model.BuyCounterParty;
+            request.SellCounterParty = model.SellCounterParty;
         }
 
         private static string ActionText(BookingTransactionType bookingTransactionType)

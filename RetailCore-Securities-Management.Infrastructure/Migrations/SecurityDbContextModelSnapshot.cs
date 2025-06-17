@@ -443,6 +443,12 @@ namespace RetailCore_Securities_Management.Infrastructure.Migrations
                     b.Property<int>("BookingType")
                         .HasColumnType("integer");
 
+                    b.Property<decimal>("BuyConsideration")
+                        .HasColumnType("numeric");
+
+                    b.Property<string>("BuyCounterParty")
+                        .HasColumnType("text");
+
                     b.Property<decimal?>("Commission")
                         .HasColumnType("numeric");
 
@@ -560,6 +566,12 @@ namespace RetailCore_Securities_Management.Infrastructure.Migrations
                     b.Property<string>("SecurityName")
                         .HasColumnType("text");
 
+                    b.Property<decimal>("SellConsideration")
+                        .HasColumnType("numeric");
+
+                    b.Property<string>("SellCounterParty")
+                        .HasColumnType("text");
+
                     b.Property<Guid?>("SubAccountId")
                         .HasColumnType("uuid");
 
@@ -617,6 +629,9 @@ namespace RetailCore_Securities_Management.Infrastructure.Migrations
 
                     b.Property<decimal>("BuyConsideration")
                         .HasColumnType("numeric");
+
+                    b.Property<string>("BuyCounterParty")
+                        .HasColumnType("text");
 
                     b.Property<decimal>("Commission")
                         .HasColumnType("numeric");
@@ -690,6 +705,9 @@ namespace RetailCore_Securities_Management.Infrastructure.Migrations
                     b.Property<decimal>("SellConsideration")
                         .HasColumnType("numeric");
 
+                    b.Property<string>("SellCounterParty")
+                        .HasColumnType("text");
+
                     b.Property<DateTime>("Updated_At")
                         .HasColumnType("timestamp with time zone");
 
@@ -734,10 +752,10 @@ namespace RetailCore_Securities_Management.Infrastructure.Migrations
                     b.Property<int>("BookingType")
                         .HasColumnType("integer");
 
-                    b.Property<decimal>("Commission")
+                    b.Property<decimal>("BuyConsideration")
                         .HasColumnType("numeric");
 
-                    b.Property<decimal>("BuyConsideration")
+                    b.Property<decimal>("Commission")
                         .HasColumnType("numeric");
 
                     b.Property<decimal>("Consideration")

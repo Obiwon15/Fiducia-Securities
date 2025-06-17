@@ -21,6 +21,9 @@ namespace RetailCore_Securities_Management.Domain.Entities.Booking
         public string JournalPostingReference { get; set; }
         public decimal BuyConsideration { get; set; }
         public decimal SellConsideration { get; set; }
+        public string BuyCounterParty { get; set; }
+        public string SellCounterParty { get; set; }
+
         public decimal Commission { get; set; }
         public decimal SECAndFMDQCharges { get; set; }
 
