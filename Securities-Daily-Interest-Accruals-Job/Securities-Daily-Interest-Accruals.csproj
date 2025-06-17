@@ -13,7 +13,7 @@
     </ItemGroup>
 
     <ItemGroup>
-        <ProjectReference Include="..\Securities.Shared.infrastructure\Securities.Shared.infrastructure.csproj" />
+      <ProjectReference Include="..\RetailCore-Securities-Management.Service\RetailCore-Securities-Management.Service.csproj" />
     </ItemGroup>
 
 </Project>

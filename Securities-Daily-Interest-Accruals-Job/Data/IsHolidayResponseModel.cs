@@ -11,6 +11,4 @@ public class IsHolidayResponseModel
 }
 
 #endregion
-#region JournalPostResponse
 
-#endregion

@@ -1,30 +1,28 @@
-using System.ComponentModel.DataAnnotations;
-using System.Text.Json;
 using Microsoft.Extensions.Logging;
-using RepoDb;
-using RepoDb.Enumerations;
 using RetailCore_Securities_Management.Domain.Common;
 using RetailCore_Securities_Management.Domain.Entities;
 using RetailCore_Securities_Management.Domain.Entities.Booking;
+using RetailCore_Securities_Management.Infrastructure;
 using RetailCore_Securities_Management.Service.Features.JournalPostingFeatures.Models;
+using RetailCore_Securities_Management.Service.Util;
 using Securities.Functions.Features.Bonds;
-using Securities.Shared.infrastructure.Persistence.RepoDb;
-using Securities.Shared.infrastructure.Utilitites;
 using Securities_Daily_Interest_Accruals_Job.Data;
+using System.ComponentModel.DataAnnotations;
+using System.Text.Json;
 
 namespace Securities_Daily_Interest_Accruals_Job;
 
 public class InterestAccrualService
 {
-    private readonly IHttpClientHelper _httpclient;
-    private readonly IGenericRepoDb<InterestAccrual> _interestAccruals;
+    private readonly IHttpHelper _httpclient;
+    private readonly IGenericRepository<InterestAccrual> _interestAccruals;
     private readonly ILogger<InterestAccrualService> _logger;
-    private readonly IGenericRepoDb<Product> _securityInstrumentDb;
-    private readonly IGenericRepoDb<SecurityTransaction> _securityTransaction;
+    private readonly IGenericRepository<Product> _securityInstrumentDb;
+    private readonly IGenericRepository<SecurityTransaction> _securityTransaction;
 
-    public InterestAccrualService(IGenericRepoDb<Product> securityInstrumentDb, ILogger<InterestAccrualService> logger,
-        IGenericRepoDb<InterestAccrual> interestAccruals, IGenericRepoDb<SecurityTransaction> securityTransaction,
-        IHttpClientHelper httpHelper)
+    public InterestAccrualService(IGenericRepository<Product> securityInstrumentDb, ILogger<InterestAccrualService> logger,
+        IGenericRepository<InterestAccrual> interestAccruals, IGenericRepository<SecurityTransaction> securityTransaction,
+        IHttpHelper httpHelper)
     {
         _securityInstrumentDb = securityInstrumentDb;
         _logger = logger;
@@ -45,23 +43,21 @@ public class InterestAccrualService
 
             var hooidayDateBase = Environment.GetEnvironmentVariable(EnvNames.Fiscal_Period_Url) ??
                                   "https://qa-api-seabaas.sterling.ng/fiscal-period/api/v2/fiscal-periods/date-info";
-            var isHolidayData = await _httpclient.Post<IsHolidayResponseModel>($"{hooidayDateBase}",
-                new { date = processingDate.ToString("yyyy-MM-dd") }, loginToken);
+            var isHolidayData = await _httpclient.PostData<IsHolidayResponseModel>(
+                                        new { date = processingDate.ToString("yyyy-MM-dd") },
+                                        hooidayDateBase,
+                                        loginToken);
 
             var processingInfo = new AccrualProcessingInfo
             {
                 ProcessingDate = processingDate,
-                IsHolidayPeriod = isHolidayData.Data.Data.IsHoliday,
-                NextBusinessDay = isHolidayData.Data.Data.IsHoliday ? DateOnly.Parse(isHolidayData.Data.Data.NextBusinessDay) : null
+                IsHolidayPeriod = isHolidayData.data.Data.IsHoliday,
+                NextBusinessDay = isHolidayData.data.Data.IsHoliday ? DateOnly.Parse(isHolidayData.data.Data.NextBusinessDay) : null
             };
 
-            // Get all active interest-bearing securities
-            var activeSecurities = await _securityInstrumentDb.GetWhereAsync(
-                new QueryGroup(new List<QueryField>
-                {
-                    new("IssueDate", Operation.LessThanOrEqual, processingDate),
-                    new("MaturityDate", Operation.GreaterThan, processingDate)
-                }));
+            var activeSecurities = await _securityInstrumentDb.GetAllQueryable(x =>
+                                        x.IssueDate <= processingDate &&
+                                        x.MaturityDate >= processingDate);
 
             _logger.LogInformation("Found {activeSecurities} active securities for processing",
                 activeSecurities.Count());
@@ -82,7 +78,7 @@ public class InterestAccrualService
     }
 
     private async Task ProcessSecurityAccrual(Product security, DateOnly processingDate,
-        AccrualProcessingInfo processingInfo,string loginToken, CancellationToken cancellationToken)
+        AccrualProcessingInfo processingInfo, string loginToken, CancellationToken cancellationToken)
     {
         try
         {
@@ -117,7 +113,7 @@ public class InterestAccrualService
                 NextBusinessDay = processingInfo.NextBusinessDay
             };
 
-            await _interestAccruals.InsertAsync(accrualRecord);
+            await _interestAccruals.AddAsync(accrualRecord);
 
             if (processingDate == security.NextCouponDate)
             {
@@ -157,15 +153,11 @@ public class InterestAccrualService
 
     private async Task<InterestAccrual> GetPreviousAccrual(string securityCode, DateOnly beforeDate)
     {
-        var previousAccruals = await _interestAccruals.GetWhereAsync(
-            new QueryGroup(new List<QueryField>
-            {
-                new("SecurityCode", Operation.Equal, securityCode),
-                new("AccrualDate", Operation.LessThan, beforeDate)
-            }),
-            new List<OrderField> { new("AccrualDate", Order.Descending) },
-            limit: 1); 
-
+        var previousAccruals = await _interestAccruals.GetAllQueryable(x => 
+                                    x.SecurityCode == securityCode && 
+                                    x.AccrualDate <= beforeDate, 
+                                    p => p.OrderByDescending(x => x.AccrualDate));
+       
         return previousAccruals?.FirstOrDefault();
     }
 
@@ -187,21 +179,21 @@ public class InterestAccrualService
                  processingInfo.ProcessingDate,
                  null);
 
-             if (!journalResponse.IsSuccess)
-             {
-                 _logger.LogError("Failed to post journal for {SecurityCode}: {Error}",
-                     security.SecurityCode, journalResponse.ErrorMessage);
+            if (!journalResponse.IsSuccess)
+            {
+                _logger.LogError("Failed to post journal for {SecurityCode}: {Error}",
+                    security.SecurityCode, journalResponse.ErrorMessage);
 
-                 // Update accrual record with posting status
-                 accrual.JournalPostingStatus = "Failed";
-                 accrual.JournalPostingError = journalResponse.ErrorMessage;
-                 await _interestAccruals.UpdateAsync(accrual);
-             }
+                // Update accrual record with posting status
+                accrual.JournalPostingStatus = "Failed";
+                accrual.JournalPostingError = journalResponse.ErrorMessage;
+                await _interestAccruals.UpdateAsync(accrual);
+            }
         }
         catch (Exception ex)
         {
             _logger.LogError(ex, "Error posting journal for security {SecurityCode}", security.SecurityCode);
-            throw; // Rethrow to mark security processing as failed
+            //throw; 
         }
     }
 
@@ -336,7 +328,7 @@ public class InterestAccrualService
             acrrualTransaction.IsCompleted = true;
 
 
-            await _securityTransaction.InsertAsync(acrrualTransaction);
+            await _securityTransaction.AddAsync(acrrualTransaction);
         }
         catch (Exception ex)
         {
@@ -425,15 +417,15 @@ public class InterestAccrualService
         var url = $"{baseUrl}/api/v1/auth/login/";
         try
         {
-            var data = await _httpclient.Post<LoginResponse>(url, model);
-            if (!data.IsSuccess)
+            var data = await _httpclient.PostData<LoginResponse>(model, url,"");
+            if (!data.status)
             {
                 var logError = $"Login failed for {model.Email}, background processing aborted";
                 //await PublishEocLogMaturity(requestModel, null, null, 0, false, true, logError, logError, "");
                 throw new ValidationException(logError);
             }
 
-            return data.Data;
+            return data.data;
         }
         catch (Exception ex)
         {
@@ -471,30 +463,6 @@ public class InterestAccrualService
         return Math.Round(dailyAccrual * daysToAccrue, 8);
     }
 
-    /// <summary>
-    ///     Calculates the accrued interest for a given financial product between two dates.
-    /// </summary>
-    /// <param name="security">The financial product for which the accrued interest is calculated.</param>
-    /// <param name="startDate">The start date of the accrual period.</param>
-    /// <param name="endDate">The end date of the accrual period.</param>
-    /// <returns>The calculated accrued interest as a decimal value.</returns>
-    private async Task<decimal> CalculateAccruedInterest(Product security, DateOnly startDate, DateOnly endDate)
-    {
-        var daysElapsed = (endDate.DayNumber - startDate.DayNumber) + 1; // Include both start and end dates
-
-        var denominator = security.CountBasis switch
-        {
-            CountBasis.Actual_Actual => DateTime.IsLeapYear(startDate.Year) ? 366m : 365m,
-            CountBasis.Actual_360 => 360m,
-            CountBasis.Actual_365 => 365m,
-            CountBasis.A360_360 => 360m,
-            _ => throw new ArgumentException($"Unsupported day count basis: {security.CountBasis}")
-        };
-
-        var perCouponRate = security.CouponRate.Value / 100;
-        return Math.Round((security.FaceValue * perCouponRate * daysElapsed) / denominator, 8);
-    }
-
     private void ValidateSecurityData(Product product)
     {
         if (product.CouponRate <= 0)
@@ -514,51 +482,4 @@ public class InterestAccrualService
     {
         return $"ACCR_{securityCode}_{processingDate:yyyyMMdd}_{Guid.NewGuid().ToString("N").Substring(0, 8)}";
     }
-
-    #region CalculateActual
-
-    private decimal CalculateActualActual(Product security, DateOnly processingDate, decimal perCouponRate)
-    {
-        var daysInYear = DateTime.IsLeapYear(processingDate.Year) ? 366m : 365m;
-        return BondsCalculator.AccruedInterestCalc(
-            processingDate,
-            security.MaturityDate,
-            perCouponRate,
-            (int)security.CouponFrequency,
-            (int)CountBasis.Actual_Actual);
-    }
-
-    private decimal CalculateActual360(Product security, DateOnly processingDate, decimal perCouponRate)
-    {
-        return BondsCalculator.AccruedInterestCalc(
-            processingDate,
-            security.MaturityDate,
-            perCouponRate,
-            (int)security.CouponFrequency,
-            (int)CountBasis.Actual_360
-        );
-    }
-
-    private decimal CalculateActual365(Product security, DateOnly processingDate, decimal perCouponRate)
-    {
-        return BondsCalculator.AccruedInterestCalc(
-            processingDate,
-            security.MaturityDate,
-            perCouponRate,
-            (int)security.CouponFrequency,
-            (int)CountBasis.Actual_365
-        );
-    }
-
-    private decimal Calculate30360Euro(Product security, DateOnly processingDate, decimal perCouponRate)
-    {
-        return BondsCalculator.AccruedInterestCalc(
-            processingDate,
-            security.MaturityDate,
-            perCouponRate,
-            (int)security.CouponFrequency,
-            (int)CountBasis.A360_360);
-    }
-
-    #endregion
 }

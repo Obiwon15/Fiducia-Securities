@@ -1,27 +1,21 @@
-using Microsoft.EntityFrameworkCore;
-using RepoDb;
-using RepoDb.Enumerations;
-using RetailCore_Securities_Management.Domain.Entities;
 using RetailCore_Securities_Management.Domain.Entities.Booking;
-using RetailCore_Securities_Management.Infrastructure.Migrations;
+using RetailCore_Securities_Management.Infrastructure;
 using Securities.Functions.Domain;
 using Securities.Functions.Features.Bonds;
-using Securities.Shared.infrastructure.Persistence;
-using Securities.Shared.infrastructure.Persistence.RepoDb;
 using System.Text.Json;
 
 namespace Securities_Coupon_Pay_Processing_Job;
 
 public class CouponPaymentService
 {
-    private readonly IGenericRepoDb<CouponSchedule> _couponSchedule;
+    private readonly IGenericRepository<CouponSchedule> _couponSchedule;
     private readonly ILogger<CouponPaymentService> _logger;
     private readonly BondsCalculator _calculator;
     private readonly string _reportPath;
 
     public CouponPaymentService(
         ILogger<CouponPaymentService> logger,
-        IGenericRepoDb<CouponSchedule> couponSchedule,
+        IGenericRepository<CouponSchedule> couponSchedule,
         string reportPath = "Reports")
     {
         _logger = logger;

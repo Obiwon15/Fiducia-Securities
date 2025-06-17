@@ -30,6 +30,3 @@ public class IsHolidayDataContent
 }
 
 #endregion
-#region JournalPostResponse
-
-#endregion
