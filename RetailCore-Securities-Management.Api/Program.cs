@@ -2,7 +2,6 @@ using Hangfire;
 using Microsoft.AspNetCore.Diagnostics.HealthChecks;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.Extensions.Configuration;
 using RetailCore_Securities_Management.Api;
 using RetailCore_Securities_Management.Api.Extentions;
 using RetailCore_Securities_Management.Api.Middlewares;
@@ -12,10 +11,7 @@ using RetailCore_Securities_Management.Service;
 using RetailCore_Securities_Management.Service.Util;
 using Securities_Revaluation_Job.Services;
 using Serilog;
-using Serilog.Sinks.Elasticsearch;
 using System.Net;
-using System.Reflection;
-using Securities.Shared.infrastructure.Utilitites;
 
 var builder = WebApplication.CreateBuilder(args);
 
