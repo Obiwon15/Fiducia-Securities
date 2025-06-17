@@ -14,6 +14,7 @@
   </ItemGroup>
 
   <ItemGroup>
-    <ProjectReference Include="..\Securities.Shared.infrastructure\Securities.Shared.infrastructure.csproj" />
+    <ProjectReference Include="..\RetailCore-Securities-Management.Domain\RetailCore-Securities-Management.Domain.csproj" />
+    <ProjectReference Include="..\RetailCore-Securities-Management.Infrastructure\RetailCore-Securities-Management.Infrastructure.csproj" />
   </ItemGroup>
 </Project>
