@@ -49,7 +49,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
             return new PagedResponse<IReadOnlyList<SecurityBookingRequest>>("Success", pagedResult.ToList(), count, filter.Page, filter.Page_Size);
         }
 
-        public async Task<AppResponse<object>> GetStats(string filterBy, Portfolio_Type_Category? category, AppUser user)
+        public async Task<AppResponse<object>> GetStats(string filterBy, AppUser user ,Portfolio_Type_Category? category)
         {
             var records = await _repo.GetAllQueryable(null, null, null);
             records = records.OrderByDescending(c => c.Updated_At).AsQueryable();
@@ -57,7 +57,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
             if (category is not null)
                 records = records.Where(c => c.BookingTransactionType == (BookingTransactionType)category);
 
-            records = records.Where(c => c.RequestStatus == RequestStatus.InReview || c.RequestStatus == RequestStatus.Approved);
+            records = records.Where(c => c.RequestStatus == RequestStatus.InReview || c.RequestStatus == RequestStatus.Approved || c.RequestStatus == RequestStatus.Draft || c.RequestStatus == RequestStatus.InIssue);
 
             records = GenericFilters<SecurityBookingRequest>
                    .ApplyOwnerFilter(filterBy, user, records);
