@@ -1,4 +1,5 @@
 ﻿using Microsoft.AspNetCore.Mvc;
+using Microsoft.EntityFrameworkCore;
 using RetailCore_Securities_Management.Domain.Common;
 using RetailCore_Securities_Management.Domain.Entities;
 using RetailCore_Securities_Management.Domain.Entities.Booking;
@@ -351,20 +352,11 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                 {
                     response.Errors.Add($"Instrument name {model.Instrument} does not exist in bookings");
                 }
-                else
-                {
-                    response.ProductId = checkInstrumentExist.Id;
-                    response.ProductType = checkInstrumentExist.ProductType;
-                }
 
                 var checkCounterPartyExist = (await _repo.GetAllQueryable(x => x.CounterPartyName == model.CounterParty)).FirstOrDefault();
                 if (checkCounterPartyExist is null)
                 {
                     response.Errors.Add($"Counter Party {model.CounterParty} does not exist");
-                }
-                else
-                {
-                    response.CounterPartyId = checkCounterPartyExist.Id;
                 }
 
                 var checkDepositoryExist = (await _repo.GetAllQueryable(x => x.Depository == model.Depository)).FirstOrDefault();
@@ -372,7 +364,6 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                 {
                     response.Errors.Add($"Depository {model.Depository} does not exist");
                 }
-               
 
                 response.Status = response.Errors.Count == 0;
                 results.Add(response);
@@ -389,40 +380,58 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
 
         public async Task<AppResponse<List<Guid>>> AddSoloTradeBulk(List<SoloTradeImportResponseModel> models, AppUser user, string token)
         {
-            var newBookingModels = models.Select(m => new NewBookingModel
-            {
-                ProductId = m.ProductId,
-                TradeDate = m.TradeDate,
-                ValueDate = m.ValueDate,
-                FaceValue = m.FaceValue,
-                Price = m.Price,
-                Consideration = m.Consideration,
-                Commission = m.Commission,
-                FMDQCharge = m.FMDQCharge,
-                Yield = m.Yield,
-                DiscountRate = m.DiscountRate,
-                BookingTransactionType = BookingTransactionType.SoloTrade,
-                ProductType = m.ProductType,
-                CounterPartyId = m.CounterPartyId.ToString(),
-                Depository = m.Depository
-            }).ToList();
             var responses = new List<Guid>();
             var errors = new List<string>();
 
-            foreach (var model in newBookingModels)
+            foreach (var model in models)
             {
                 try
                 {
-                    var product = await _repoProduct.GetByIdAsync(model.ProductId.Value);
+                    var productQuery = await _repo.GetAllQueryable(x => x.SecurityName == model.Instrument);
+                    var product = await productQuery.FirstOrDefaultAsync();
                     if (product is null)
                     {
-                        errors.Add($"Product not found for trade {model.ProductId}");
+                        errors.Add($"Product not found for trade {model.Instrument}");
                         continue;
                     }
 
+                    var counterPartyQuery = await _repo.GetAllQueryable(x => x.CounterPartyName == model.CounterParty);
+                    var counterParty = await counterPartyQuery.FirstOrDefaultAsync();
+                    if (counterParty is null)
+                    {
+                        errors.Add($"Counter Party not found for trade {model.CounterParty}");
+                        continue;
+                    }
+
+                    var depositoryQuery = await _repo.GetAllQueryable(x => x.Depository == model.Depository);
+                    var depository = await depositoryQuery.FirstOrDefaultAsync();
+                    if (depository is null)
+                    {
+                        errors.Add($"Depository not found for trade {model.Depository}");
+                        continue;
+                    }
+
+                    var newBookingModel = new NewBookingModel
+                    {
+                        ProductId = product.Id,
+                        TradeDate = model.TradeDate,
+                        ValueDate = model.ValueDate,
+                        FaceValue = model.FaceValue,
+                        Price = model.Price,
+                        Consideration = model.Consideration,
+                        Commission = model.Commission,
+                        FMDQCharge = model.FMDQCharge,
+                        Yield = model.Yield,
+                        DiscountRate = model.DiscountRate,
+                        BookingTransactionType = BookingTransactionType.SoloTrade,
+                        ProductType = product.ProductType,
+                        CounterPartyId = counterParty.Id.ToString(),
+                        Depository = depository.Depository
+                    };
+
                     if (product.ProductType == ProductType.InterestBearing)
                     {
-                        if (model.Yield == null)
+                        if (newBookingModel.Yield == null)
                         {
                             errors.Add($"Yield is required for Interest Bearing instrument {product.SecurityName}");
                             continue;
@@ -430,7 +439,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                     }
                     else 
                     {
-                        if (model.DiscountRate == null)
+                        if (newBookingModel.DiscountRate == null)
                         {
                             errors.Add($"Discount Rate is required for Discount instrument {product.SecurityName}");
                             continue;
@@ -438,13 +447,13 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                     }
 
                     (bool status, string message, SecurityBookingRequest data) result;
-                    if (model.IsDraft)
+                    if (newBookingModel.IsDraft)
                     {
-                        result = await SaveDraftRequest(null, model, RequestType.Create, "Purchase", user);
+                        result = await SaveDraftRequest(null, newBookingModel, RequestType.Create, "Purchase", user);
                     }
                     else
                     {
-                        result = await SaveRequest(model, RequestType.Create, "Purchase", user, token);
+                        result = await SaveRequest(newBookingModel, RequestType.Create, "Purchase", user, token);
                     }
 
                     if (result.status)
@@ -453,12 +462,12 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                     }
                     else
                     {
-                        errors.Add($"Error processing trade for product {model.ProductId}: {result.message}");
+                        errors.Add($"Error processing trade for product {product.SecurityName}: {result.message}");
                     }
                 }
                 catch (Exception ex)
                 {
-                    errors.Add($"Error processing trade for product {model.ProductId}: {ex.Message}");
+                    errors.Add($"Error processing trade for instrument {model.Instrument}: {ex.Message}");
                 }
             }
 
@@ -496,7 +505,13 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                     DiscountRate = 0,
                     ProductType = ProductType.InterestBearing,
                     BuyConsideration = 0,
-                    SellConsideration = 0
+                    SellConsideration = 0,
+                    CounterPartyId = Guid.NewGuid(),
+                    CustomerPortfolioId = Guid.NewGuid(),
+                    SubAccountId = Guid.NewGuid(),
+                    Portfolio_Type_Category = Portfolio_Type_Category.FVPL,
+                    ProductId = Guid.NewGuid(), // This should be set to a valid product ID if available
+                    DirtyPrice = 0,
                 }
             };
         }
@@ -600,12 +615,15 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                 FMDQCharge = m.FMDQCharge,
                 Yield = m.Yield,
                 DiscountRate = m.DiscountRate,
-                BookingTransactionType = BookingTransactionType.SoloTrade,
+                BookingTransactionType = BookingTransactionType.Settlement,
                 ProductType = m.ProductType,
                 CounterPartyId = m.CounterPartyId.ToString(),
                 Depository = m.Depository,
+                SubAccountId = m.SubAccountId,
+                Portfolio_Type_Category = m.Portfolio_Type_Category,
                  BuyConsideration = m.BuyConsideration,
                 SellConsideration = m.SellConsideration,
+                DirtyPrice = m.DirtyPrice
             }).ToList();
 
 

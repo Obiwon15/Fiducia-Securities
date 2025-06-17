@@ -1,6 +1,5 @@
 using Microsoft.EntityFrameworkCore;
 using Npgsql;
-using Securities.Shared.infrastructure.Persistence;
 using Securities_Amortization;
 using Securities_Maturity_Processing;
 using Securities_Revaluation_Job;
@@ -20,21 +19,6 @@ var builder = Host.CreateDefaultBuilder(args)
         var dataSource = new NpgsqlDataSourceBuilder(connectionString)
             .EnableDynamicJson()
             .Build();
-
-        services.AddDbContext<ApplicationDbContext>(options =>
-            options.UseNpgsql(dataSource, npgsqlOptions =>
-            {
-                npgsqlOptions
-                    .EnableRetryOnFailure(maxRetryCount: 3, maxRetryDelay: TimeSpan.FromSeconds(5), errorCodesToAdd: null)
-                    .MigrationsAssembly("Securities_Jobs.Persistence");
-            }),
-            ServiceLifetime.Transient);
-
-        services.AddTransient<IDbConnection>(sp =>
-            new NpgsqlConnection(connectionString));
-
-        // Register services
-        services.AddScoped<InterestAccrualService>();
 
         if (runAll || argsLower.Contains("Securities-Amortization"))
             services.AddHostedService<AmortizationWorker>();

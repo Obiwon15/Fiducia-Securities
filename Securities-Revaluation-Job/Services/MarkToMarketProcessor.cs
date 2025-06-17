@@ -1,22 +1,16 @@
-﻿using Securities.Shared.infrastructure.Persistence.RepoDb;
+﻿using RetailCore_Securities_Management.Infrastructure;
 using Securities_Revaluation_Job.Data;
-using Securities_Revaluation_Job.Services;
-using System;
-using System.Collections.Generic;
 using System.Data;
-using System.Linq;
-using System.Text;
-using System.Threading.Tasks;
 
 namespace Securities_Revaluation_Job.Services
 {
     public class MarkToMarketProcessor : IMarkToMarketProcessor
     {
         private readonly ILogger<MarkToMarketProcessor> _logger;
-        private readonly IGenericRepoDb<MarkToMarketInstrument> _instrumentRepo;
-        private readonly IGenericRepoDb<MarketDataSnapshot> _snapshotRepo;
+        private readonly IGenericRepository<MarkToMarketInstrument> _instrumentRepo;
+        private readonly IGenericRepository<MarketDataSnapshot> _snapshotRepo;
 
-        public MarkToMarketProcessor(ILogger<MarkToMarketProcessor> logger, IGenericRepoDb<MarkToMarketInstrument> repo, IGenericRepoDb<MarketDataSnapshot> snapshotRepo)
+        public MarkToMarketProcessor(ILogger<MarkToMarketProcessor> logger, IGenericRepository<MarkToMarketInstrument> repo, IGenericRepository<MarketDataSnapshot> snapshotRepo)
         {
             _logger = logger;
             _instrumentRepo = repo;
@@ -27,15 +21,13 @@ namespace Securities_Revaluation_Job.Services
         {
             var today = DateOnly.FromDateTime(DateTime.UtcNow.Date);
 
-            var instruments = await _instrumentRepo.GetWhereAsync(new
-            {
-                IsValidated = false,
-                RevaluationDate = today
-            });
-
-            var filtered = instruments.Where(x =>
-                (x.NewPrice != null || x.NewYield != null) &&
-                (x.NewPrice != x.PreviousPrice || x.NewYield != x.PreviousYield)).ToList();
+            // Fetch instruments requiring revaluation
+            var instruments = await _instrumentRepo.GetAllAsync();
+            var filtered = instruments
+                .Where(x => x.RevaluationDate == today && !x.IsValidated)
+                .Where(x => (x.NewPrice != null || x.NewYield != null) &&
+                            (x.NewPrice != x.PreviousPrice || x.NewYield != x.PreviousYield))
+                .ToList();
 
             var snapshots = new List<MarketDataSnapshot>();
             var valuationData = new List<MarkToMarketValuationDto>();
@@ -64,33 +56,29 @@ namespace Securities_Revaluation_Job.Services
 
             if (snapshots.Any())
             {
-                foreach (var snapshot in snapshots)
-                    await _snapshotRepo.InsertAsync(snapshot);
-
-                foreach (var instrument in filtered)
-                    await _instrumentRepo.UpdateAsync(instrument);
+                await _snapshotRepo.AddManyAsync(snapshots);
+                await _instrumentRepo.UpdateRangeAsync(filtered);
             }
 
             return valuationData;
         }
-    }
 
-    public class ValuationService : IMarkToMarketValuer
-    {
-        private readonly ILogger<ValuationService> _logger;
-        public ValuationService(ILogger<ValuationService> logger) => _logger = logger;
-
-        public Task ApplyValuationsAsync(List<MarkToMarketValuationDto> data)
+        public class ValuationService : IMarkToMarketValuer
         {
-            foreach (var entry in data)
-            {
-                _logger.LogInformation("Valuation applied - Instrument: {InstrumentName}, Price: {Price}, Yield: {Yield}, Date: {Date}",
-                    entry.InstrumentName, entry.LatestPrice, entry.Yield, entry.EffectiveDate.ToString("yyyy-MM-dd"));
-            }
+            private readonly ILogger<ValuationService> _logger;
+            public ValuationService(ILogger<ValuationService> logger) => _logger = logger;
 
-            return Task.CompletedTask;
+            public Task ApplyValuationsAsync(List<MarkToMarketValuationDto> data)
+            {
+                foreach (var entry in data)
+                {
+                    _logger.LogInformation("Valuation applied - Instrument: {InstrumentName}, Price: {Price}, Yield: {Yield}, Date: {Date}",
+                        entry.InstrumentName, entry.LatestPrice, entry.Yield, entry.EffectiveDate.ToString("yyyy-MM-dd"));
+                }
+
+                return Task.CompletedTask;
+            }
         }
     }
-    
 }
 

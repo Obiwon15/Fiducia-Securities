@@ -1,18 +1,17 @@
+using Hangfire;
 using Microsoft.AspNetCore.Diagnostics.HealthChecks;
 using Microsoft.AspNetCore.Mvc;
-using RetailCore_Securities_Management.Api.Middlewares;
-using RetailCore_Securities_Management.Api;
-using RetailCore_Securities_Management.Service.Util;
-using RetailCore_Securities_Management.Service;
-using Serilog;
-using Serilog.Sinks.Elasticsearch;
-using System.Reflection;
-using System.Net;
-using RetailCore_Securities_Management.Domain.Models;
-using RetailCore_Securities_Management.Api.Extentions;
-using RetailCore_Securities_Management.Infrastructure;
-using Microsoft.Extensions.Configuration;
 using Microsoft.EntityFrameworkCore;
+using RetailCore_Securities_Management.Api;
+using RetailCore_Securities_Management.Api.Extentions;
+using RetailCore_Securities_Management.Api.Middlewares;
+using RetailCore_Securities_Management.Domain.Models;
+using RetailCore_Securities_Management.Infrastructure;
+using RetailCore_Securities_Management.Service;
+using RetailCore_Securities_Management.Service.Util;
+using Securities_Revaluation_Job.Services;
+using Serilog;
+using System.Net;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -122,6 +121,16 @@ builder.Services.AddPersistenceInfrastructure(builder.Configuration);
 builder.Services.AddLogicServices(builder.Configuration);
 
 
+//hangfire
+builder.Services.AddHangfire(configuration => configuration
+.SetDataCompatibilityLevel(CompatibilityLevel.Version_180)
+.UseSimpleAssemblyNameTypeSerializer()
+.UseRecommendedSerializerSettings().UseInMemoryStorage());
+
+builder.Services.AddHangfireServer();
+
+//background Jobs DI
+builder.Services.AddScoped<IMarkToMarketProcessor, MarkToMarketProcessor>();
 
 // NOTE: SSL and Build are called by the build-in services already.
 
