@@ -753,11 +753,11 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
             }
 
             //TODO remove hardcoded values
-            var ledgerAccountNumber = "NGN100ASP1001004";
+            var ledgerAccountNumber = "NGN1LPL04A255";
             var subAccountId = model.SubAccountId?.ToString();
             var fmdqCharge = st.FMDQCharge ?? 0;
 
-            var customerPortfolio = await _customerPortfolioService.GetDetails(securityBooking.CustomerPortfolioId.Value);
+            var customerPortfolio = await _customerPortfolioService.GetDetails(securityBooking.CustomerPortfolioId.Value); 
             if (customerPortfolio?.Data == null)
             {
                 throw new ValidationException("Customer portfolio not found");
@@ -912,7 +912,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
             {
                 throw new ValidationException($"Portfolio mapping not found for {Portfolio_Type_Category.FVPL} and {product.InterestBearingInstrumentType}");
             }
-            var ledgerAccountNumber = "NGN100ASP1001004";
+            var ledgerAccountNumber = "NGN1LPL04A255";
             var subAccountId = model.SubAccountId?.ToString();
             var fmdqCharge = st.FMDQCharge ?? 0;
 
