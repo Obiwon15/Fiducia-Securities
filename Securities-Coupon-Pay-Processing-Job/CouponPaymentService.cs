@@ -195,18 +195,6 @@ public class CouponPaymentService : ICouponPaymentService
             JsonSerializer.Serialize(journalEntry));
     }
 
-    //private async Task<List<SecurityBooking>> GetSettledPositions(
-    //    string securityCode,
-    //    DateOnly processingDate)
-    //{
-    //    // TODO: Implement actual query to get settled positions
-    //    // This is a placeholder implementation
-    //    return await _context.SecurityPositions
-    //        .Where(p => p.SecurityCode == securityCode &&
-    //                   p.SettlementDate <= processingDate &&
-    //                   p.FaceValueHeld > 0)
-    //        .ToListAsync();
-    //}
 
     private async Task UpdatePortfolioBalance(
         SecurityBooking position,
@@ -216,70 +204,7 @@ public class CouponPaymentService : ICouponPaymentService
         position.AccruedInterest += couponAmount;
         //_context.SecurityPositions.Update(position);
     }
-    /*
-    private async Task GeneratePaymentReport(
-        DateOnly processingDate,
-        CouponPaymentSummary summary,
-        bool isDryRun)
-    {
-        try
-        {
-            var reportFileName = $"CouponPayments_{processingDate:yyyyMMdd}_{(isDryRun ? "DryRun" : "Actual")}.xlsx";
-            var reportPath = Path.Combine(_reportPath, reportFileName);
-
-            Directory.CreateDirectory(_reportPath);
-
-            using var workbook = new XLWorkbook();
-            var worksheet = workbook.Worksheets.Add("Coupon Payments");
-
-            // Add headers
-            worksheet.Cell(1, 1).Value = "Security Code";
-            worksheet.Cell(1, 2).Value = "Payment Date";
-            worksheet.Cell(1, 3).Value = "Face Value";
-            worksheet.Cell(1, 4).Value = "Coupon Amount";
-            worksheet.Cell(1, 5).Value = "Beneficiary";
-            worksheet.Cell(1, 6).Value = "Status";
-
-            // Add data
-            var payments = await _context.CouponPayments
-                .Where(p => p.PaymentDate == processingDate)
-                .OrderBy(p => p.SecurityCode)
-                .ToListAsync();
-
-            var row = 2;
-            foreach (var payment in payments)
-            {
-                worksheet.Cell(row, 1).Value = payment.SecurityCode;
-                worksheet.Cell(row, 2).Value = payment.PaymentDate.ToString("yyyy-MM-dd");
-                worksheet.Cell(row, 3).Value = payment.FaceValueHeld;
-                worksheet.Cell(row, 4).Value = payment.CouponAmount;
-                worksheet.Cell(row, 5).Value = payment.BeneficiaryAccountId;
-                worksheet.Cell(row, 6).Value = payment.ProcessingStatus;
-                row++;
-            }
-
-            // Add summary
-            worksheet.Cell(row + 2, 1).Value = "Summary";
-            worksheet.Cell(row + 3, 1).Value = "Total Customer Payments:";
-            worksheet.Cell(row + 3, 2).Value = summary.TotalCustomerPayments;
-            worksheet.Cell(row + 4, 1).Value = "Total Proprietary Income:";
-            worksheet.Cell(row + 4, 2).Value = summary.TotalProprietaryIncome;
-            worksheet.Cell(row + 5, 1).Value = "Processed Payments:";
-            worksheet.Cell(row + 5, 2).Value = summary.ProcessedPaymentsCount;
-            worksheet.Cell(row + 6, 1).Value = "Skipped Payments:";
-            worksheet.Cell(row + 6, 2).Value = summary.SkippedPaymentsCount;
-            worksheet.Cell(row + 7, 1).Value = "Errors:";
-            worksheet.Cell(row + 7, 2).Value = summary.ErrorCount;
-
-            workbook.SaveAs(reportPath);
-            _logger.LogInformation("Generated coupon payment report: {Path}", reportPath);
-        }
-        catch (Exception ex)
-        {
-            _logger.LogError(ex, "Error generating coupon payment report");
-        }
-    }
-*/
+ 
     private void LogError(CouponPaymentSummary summary, string error)
     {
         summary.ErrorCount++;
