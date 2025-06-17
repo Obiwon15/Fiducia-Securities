@@ -361,7 +361,7 @@ public class InterestAccrualService
     private decimal CalculateActualActual(Product security, DateOnly processingDate, decimal perCouponRate)
     {
         var daysInYear = DateTime.IsLeapYear(processingDate.Year) ? 366m : 365m;
-        return BondsCalculator.AccruedInterestCalc(processingDate, security.MaturityDate, perCouponRate, (int)security.CouponFrequency, 1);
+        return BondsCalculator.AccruedInterestCalc(processingDate, security.MaturityDate, perCouponRate, (int)security.CouponFrequency, (int)security.CountBasis);
     }
 
     private decimal CalculateActual360(Product security, decimal perCouponRate)
@@ -373,12 +373,7 @@ public class InterestAccrualService
     {
         return perCouponRate / 365m;
     }
-    /*
-        private decimal Calculate30360US(Product security, DateOnly processingDate, decimal perCouponRate)
-        {
-            return BondsCalculator.AccruedInterestCalc(processingDate, security.MaturityDate, perCouponRate, security.CouponInterval, 4);
-        }
-    */
+
     private decimal Calculate30360Euro(Product security, DateOnly processingDate, decimal perCouponRate)
     {
         return BondsCalculator.AccruedInterestCalc(processingDate, security.MaturityDate, perCouponRate, (int)security.CouponFrequency, 4);
@@ -389,7 +384,7 @@ public class InterestAccrualService
         if (product.CouponRate <= 0)
             throw new ArgumentException($"Invalid coupon rate for security {product.SecurityCode}");
 
-        if (product.CouponRate/*.FaceValue*/ <= 0)
+        if (product.FaceValue <= 0)
             throw new ArgumentException($"Invalid face value for security {product.SecurityCode}");
 
         if (product.MaturityDate <= product.IssueDate)
