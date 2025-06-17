@@ -45,6 +45,8 @@ namespace RetailCore_Securities_Management.Domain.Entities
         //(Day Count Basis)Depends on security’s method (360, 365, or actual days in year)
         public CountBasis CountBasis { get; set; }
 
+        public string InterestAccount { get; set; }
+        public string ExpenseAccount { get; set; }
         public string SecurityName { get; set; }
         public string SecurityCode { get; set; }
         //The nominal amount of the bond/security

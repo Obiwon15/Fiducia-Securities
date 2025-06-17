@@ -25,5 +25,7 @@ namespace RetailCore_Securities_Management.Domain.Entities
         public DateOnly? NextBusinessDay { get; set; }
         public int DaysAccrued { get; set; } = 1;
         public bool IsHolidayPeriod { get; set; }
+        public string JournalPostingStatus { get; set; }
+        public string JournalPostingError { get; set; }
     }
 }
