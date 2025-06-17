@@ -6,8 +6,6 @@ using Securities_Revaluation_Job.Services;
 
 namespace RetailCore_Securities_Management.Api.Controllers.v1
 {
-    //[Route("api/[controller]")]
-    //[ApiController]
     [ApiVersion("1.0")]
     public class EodController : BaseApiController
     {
