@@ -1,3 +1,7 @@
+using System.ComponentModel;
+using System.ComponentModel.DataAnnotations;
+using System.Text.Json;
+using System.Text.Json.Serialization;
 using Microsoft.Extensions.Logging;
 using RepoDb;
 using RepoDb.Enumerations;
@@ -8,21 +12,16 @@ using RetailCore_Securities_Management.Service.Features.JournalPostingFeatures.M
 using Securities.Functions.Features.Bonds;
 using Securities.Shared.infrastructure.Persistence.RepoDb;
 using Securities.Shared.infrastructure.Utilitites;
-using System;
-using System.ComponentModel;
-using System.ComponentModel.DataAnnotations;
-using System.Text.Json;
-using System.Text.Json.Serialization;
 
 namespace Securities_Daily_Interest_Accruals_Job;
 
 public class InterestAccrualService
 {
-    private readonly IGenericRepoDb<Product> _securityInstrumentDb;
-    private readonly IGenericRepoDb<InterestAccrual> _interestAccruals;
-    private readonly IGenericRepoDb<SecurityTransaction> _securityTransaction;
-    private readonly ILogger<InterestAccrualService> _logger;
     private readonly IHttpClientHelper _httpclient;
+    private readonly IGenericRepoDb<InterestAccrual> _interestAccruals;
+    private readonly ILogger<InterestAccrualService> _logger;
+    private readonly IGenericRepoDb<Product> _securityInstrumentDb;
+    private readonly IGenericRepoDb<SecurityTransaction> _securityTransaction;
 
     public InterestAccrualService(IGenericRepoDb<Product> securityInstrumentDb, ILogger<InterestAccrualService> logger,
         IGenericRepoDb<InterestAccrual> interestAccruals, IGenericRepoDb<SecurityTransaction> securityTransaction,
@@ -43,7 +42,7 @@ public class InterestAccrualService
                 processingDate);
             //login to get JWT token for sending api request
             var loginstaus = await SystemUserLogin();
-            string loginToken = loginstaus.Access;
+            var loginToken = loginstaus.Access;
 
             var hooidayDateBase = Environment.GetEnvironmentVariable(EnvNames.Fiscal_Period_Url) ??
                                   "https://qa-api-seabaas.sterling.ng/fiscal-period/api/v2/fiscal-periods/date-info";
@@ -55,7 +54,7 @@ public class InterestAccrualService
                 new QueryGroup(new List<QueryField>
                 {
                     new("IssueDate", Operation.LessThanOrEqual, processingDate),
-                    new("MaturityDate", Operation.GreaterThan, processingDate),
+                    new("MaturityDate", Operation.GreaterThan, processingDate)
                 }));
 
             _logger.LogInformation("Found {activeSecurities} active securities for processing",
@@ -94,7 +93,7 @@ public class InterestAccrualService
         var previousAccruals = await _interestAccruals.GetWhereAsync(
             new QueryGroup(new List<QueryField>
             {
-                new("SecurityCode", Operation.LessThanOrEqual, product.SecurityCode),
+                new("SecurityCode", Operation.LessThanOrEqual, product.SecurityCode)
             }),
             new List<OrderField> { new("AccrualDate", Order.Descending) });
         var previousAccrual = previousAccruals?.FirstOrDefault();
@@ -154,7 +153,7 @@ public class InterestAccrualService
         DateOnly coreBankingDate, DateOnly? startDateOnly)
     {
         var result = new JournalPostResponse();
-        string error = "";
+        var error = "";
         if (string.IsNullOrEmpty(InterestAccount))
         {
             error =
@@ -176,21 +175,21 @@ public class InterestAccrualService
 
         _logger.LogInformation(
             "{booking.InvestmentId}|{booking.CustomerInvestmentAccount} Starting daily interest posting {booking.Id}");
-        var journalLedgerPost = new JournalPostModel()
+        var journalLedgerPost = new JournalPostModel
         {
-            creditEntries = new List<Creditentry>()
+            creditEntries = new List<Creditentry>
             {
-                new Creditentry()
+                new()
                 {
-                    creditAmount = interest, creditAccountNumber = InterestAccount.ToString(),
+                    creditAmount = interest, creditAccountNumber = InterestAccount,
                     creditNarration = "{booking.InvestmentId} daily interest accural"
                 }
             },
-            debitEntries = new List<Debitentry>()
+            debitEntries = new List<Debitentry>
             {
-                new Debitentry()
+                new()
                 {
-                    debitAmount = interest, debitAccountNumber = ExpenseAccount.ToString(),
+                    debitAmount = interest, debitAccountNumber = ExpenseAccount,
                     debitNarration = "{booking.InvestmentId} daily interest accural"
                 }
             },
@@ -200,14 +199,12 @@ public class InterestAccrualService
             transactionSubSource = TransactionSubSource.DEPOSITINTERESTACCRUAL,
             valueDate = coreBankingDate,
             transactionCategory = TransactionCategory.SI,
-            ChannelId = "EOC_001",
+            ChannelId = "EOC_001"
         };
 
         if (string.IsNullOrEmpty(token))
-        {
             _logger.LogWarning(
                 "{booking.InvestmentId}|{booking.CustomerInvestmentAccount} token is empty {booking.Id}");
-        }
 
         try
         {
@@ -316,10 +313,8 @@ public class InterestAccrualService
             result = default; // await _client.PostDatawithkey<JournalPostResponse>(model, url, $"Bearer {token}", getservicekey.data.key, true);
 
         if (result is null)
-        {
             return new JournalPostResponse
                 { HasError = true, IsSuccess = false, ErrorMessage = $"Journal Posting Returned Null: {jsonModel}" };
-        }
 
         if (!result.IsSuccess && result.HasError)
             return new JournalPostResponse
@@ -343,13 +338,9 @@ public class InterestAccrualService
         // booking.Created_By_Branch ?? Guid.Empty.ToString();
         model.approvedBy = Environment.GetEnvironmentVariable(EnvNames.EodUser);
         if (!string.IsNullOrEmpty(Approved_By_BranchName))
-        {
             model.ApprovedByBranchCode = Approved_By_BranchName;
-        }
         else
-        {
             model.ApprovedByBranchCode = Guid.Empty.ToString();
-        }
 
         model.currencyCode = CurrencyCode;
         model.valueDate = coreBankingDate;
@@ -395,8 +386,8 @@ public class InterestAccrualService
     }
 
     /// <summary>
-    /// Calculates the daily interest accrual for a given financial product based on its coupon rate,
-    /// day count basis, and the provided processing date.
+    ///     Calculates the daily interest accrual for a given financial product based on its coupon rate,
+    ///     day count basis, and the provided processing date.
     /// </summary>
     /// <param name="security">The financial product for which the daily interest accrual is calculated.</param>
     /// <param name="processingDate">The date for which the daily accrual is being calculated.</param>
@@ -417,53 +408,6 @@ public class InterestAccrualService
         return Math.Round(dailyAccrual * security.FaceValue, 8);
     }
 
-    #region CalculateActual
-
-    private decimal CalculateActualActual(Product security, DateOnly processingDate, decimal perCouponRate)
-    {
-        var daysInYear = DateTime.IsLeapYear(processingDate.Year) ? 366m : 365m;
-        return BondsCalculator.AccruedInterestCalc(
-                processingDate, 
-                security.MaturityDate, 
-                perCouponRate,
-                (int)security.CouponFrequency, 
-                (int)CountBasis.Actual_Actual);
-    }
-
-    private decimal CalculateActual360(Product security, DateOnly processingDate, decimal perCouponRate)
-    {
-        return BondsCalculator.AccruedInterestCalc(
-            processingDate,
-            security.MaturityDate,
-            perCouponRate,
-            (int)security.CouponFrequency,
-            (int)CountBasis.Actual_360
-        );
-    }
-
-    private decimal CalculateActual365(Product security, DateOnly processingDate, decimal perCouponRate)
-    {
-        return BondsCalculator.AccruedInterestCalc(
-                processingDate,
-                security.MaturityDate,
-                perCouponRate,
-                (int)security.CouponFrequency,
-                (int)CountBasis.Actual_365 
-            );
-    }
-
-    private decimal Calculate30360Euro(Product security, DateOnly processingDate, decimal perCouponRate)
-    {
-        return BondsCalculator.AccruedInterestCalc(
-                processingDate, 
-                security.MaturityDate, 
-                perCouponRate,
-                (int)security.CouponFrequency, 
-                (int)CountBasis.A360_360);
-    }
-
-    #endregion
-
     private void ValidateSecurityData(Product product)
     {
         if (product.CouponRate <= 0)
@@ -483,6 +427,53 @@ public class InterestAccrualService
     {
         return $"ACCR_{securityCode}_{processingDate:yyyyMMdd}_{Guid.NewGuid().ToString("N").Substring(0, 8)}";
     }
+
+    #region CalculateActual
+
+    private decimal CalculateActualActual(Product security, DateOnly processingDate, decimal perCouponRate)
+    {
+        var daysInYear = DateTime.IsLeapYear(processingDate.Year) ? 366m : 365m;
+        return BondsCalculator.AccruedInterestCalc(
+            processingDate,
+            security.MaturityDate,
+            perCouponRate,
+            (int)security.CouponFrequency,
+            (int)CountBasis.Actual_Actual);
+    }
+
+    private decimal CalculateActual360(Product security, DateOnly processingDate, decimal perCouponRate)
+    {
+        return BondsCalculator.AccruedInterestCalc(
+            processingDate,
+            security.MaturityDate,
+            perCouponRate,
+            (int)security.CouponFrequency,
+            (int)CountBasis.Actual_360
+        );
+    }
+
+    private decimal CalculateActual365(Product security, DateOnly processingDate, decimal perCouponRate)
+    {
+        return BondsCalculator.AccruedInterestCalc(
+            processingDate,
+            security.MaturityDate,
+            perCouponRate,
+            (int)security.CouponFrequency,
+            (int)CountBasis.Actual_365
+        );
+    }
+
+    private decimal Calculate30360Euro(Product security, DateOnly processingDate, decimal perCouponRate)
+    {
+        return BondsCalculator.AccruedInterestCalc(
+            processingDate,
+            security.MaturityDate,
+            perCouponRate,
+            (int)security.CouponFrequency,
+            (int)CountBasis.A360_360);
+    }
+
+    #endregion
 }
 
 #region FiscalPeriodHolidayModel

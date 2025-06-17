@@ -34,7 +34,8 @@ public class DailyInterestAccrualsWorker : BackgroundService
                     await accrualService.ProcessDailyAccruals(processingDate, stoppingToken);
                 }
 
-                _logger.LogInformation("Daily Interest Accrual job completed successfully at: {time}", DateTimeOffset.Now);
+                _logger.LogInformation("Daily Interest Accrual job completed successfully at: {time}",
+                    DateTimeOffset.Now);
 
                 var nextRun = DateTime.Now.Date.AddDays(1).AddHours(1);
                 var delay = nextRun - DateTime.Now;
@@ -50,5 +51,5 @@ public class DailyInterestAccrualsWorker : BackgroundService
                 await Task.Delay(TimeSpan.FromMinutes(5), stoppingToken);
             }
         }
-  }
+    }
 }
