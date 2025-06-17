@@ -1,7 +1,5 @@
-using System.ComponentModel;
 using System.ComponentModel.DataAnnotations;
 using System.Text.Json;
-using System.Text.Json.Serialization;
 using Microsoft.Extensions.Logging;
 using RepoDb;
 using RepoDb.Enumerations;
@@ -12,6 +10,7 @@ using RetailCore_Securities_Management.Service.Features.JournalPostingFeatures.M
 using Securities.Functions.Features.Bonds;
 using Securities.Shared.infrastructure.Persistence.RepoDb;
 using Securities.Shared.infrastructure.Utilitites;
+using Securities_Daily_Interest_Accruals_Job.Data;
 
 namespace Securities_Daily_Interest_Accruals_Job;
 
@@ -206,7 +205,7 @@ public class InterestAccrualService
         }
     }
 
-    private async Task<JournalPostResponse> PostToLedgerForDailyInterestAccural(decimal interest, int days,
+    private async Task<RetailCore_Securities_Management.Service.Features.JournalPostingFeatures.Models.JournalPostResponse> PostToLedgerForDailyInterestAccural(decimal interest, int days,
         string InterestAccount, string CustomerInvestmentAccount, string ExpenseAccount, string CurrencyCode,
         string producttype, string Approved_By_BranchName, string Created_By_Branch, string token,
         DateOnly coreBankingDate, DateOnly? startDateOnly)
@@ -562,111 +561,4 @@ public class InterestAccrualService
     }
 
     #endregion
-}
-
-#region FiscalPeriodHolidayModel
-
-public class FiscalPeriodHolidayModel
-{
-    [DefaultValue("2024-01-15")] public string Date { get; set; }
-}
-
-public class IsHolidayDataContent
-{
-    [JsonPropertyName("date")] public string Date { get; set; }
-
-    [JsonPropertyName("next_business_day")]
-    public string NextBusinessDay { get; set; }
-
-    [JsonPropertyName("is_holiday")] public bool IsHoliday { get; set; }
-
-    [JsonPropertyName("is_business_day")] public bool IsBusinessDay { get; set; }
-
-    [JsonPropertyName("is_weekend")] public bool IsWeekend { get; set; }
-
-    [JsonPropertyName("is_grace_period")] public bool IsGracePeriod { get; set; }
-
-    [JsonPropertyName("fiscal_period_code")]
-    public string FiscalPeriodCode { get; set; }
-
-    [JsonPropertyName("is_within_current_fiscal")]
-    public bool IsWithinCurrentFiscal { get; set; }
-
-    [JsonPropertyName("week_ends")] public object WeekEnds { get; set; }
-
-    [JsonPropertyName("week_begins")] public object WeekBegins { get; set; }
-}
-
-public class IsHolidayResponseModel
-{
-    [JsonPropertyName("success")] public bool Success { get; set; }
-
-    [JsonPropertyName("data")] public IsHolidayDataContent Data { get; set; }
-}
-
-#endregion
-
-#region JournalPostResponse
-
-public class JournalPostResponse
-{
-    [JsonPropertyName("value")] public Value Value { get; set; }
-
-    [JsonPropertyName("requestId")] public string RequestId { get; set; }
-
-    [JsonPropertyName("errorMessage")] public string ErrorMessage { get; set; }
-
-    [JsonPropertyName("errors")]
-    public IDictionary<string, string[]> Errors { get; set; } = new Dictionary<string, string[]>();
-
-    [JsonPropertyName("hasError")] public bool HasError { get; set; }
-
-    [JsonPropertyName("responseCode")] public string ResponseCode { get; set; }
-
-    [JsonPropertyName("responseDescription")]
-    public string ResponseDescription { get; set; }
-
-    [JsonPropertyName("requestTime")] public DateTime RequestTime { get; set; }
-
-    [JsonPropertyName("responseTime")] public DateTime ResponseTime { get; set; }
-
-    [JsonPropertyName("activityTime")] public decimal ActivityTime { get; set; }
-
-    [JsonPropertyName("isSuccess")] public bool IsSuccess { get; set; }
-
-    //[JsonPropertyName("journalPost")]
-    //public JournalPostModel? JournalPost { get; set; }
-}
-
-public class Value
-{
-    [JsonPropertyName("transactionId")] public string TransactionId { get; set; }
-}
-
-#endregion
-
-public class LoginResponse
-{
-    [JsonPropertyName("refresh")] public string Refresh { get; set; }
-    [JsonPropertyName("access")] public string Access { get; set; }
-}
-
-public class LoginModel
-{
-    [JsonPropertyName("email")] public string Email { get; set; }
-    [JsonPropertyName("password")] public string Password { get; set; }
-}
-
-public class AccrualProcessingInfo
-{
-    public Guid JobId { get; } = Guid.NewGuid();
-    public DateOnly ProcessingDate { get; set; }
-    public DateOnly? NextBusinessDay { get; set; }
-    public int AccrualDays { get; set; } = 1;
-    public bool IsHolidayPeriod { get; set; }
-    public string Status { get; set; }
-    public DateTime StartTime { get; set; } = DateTime.UtcNow;
-    public int ProcessedCount { get; set; }
-    public int ErrorCount { get; set; }
-    public List<string> Errors { get; } = new();
 }
