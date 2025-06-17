@@ -29,6 +29,10 @@ namespace RetailCore_Securities_Management.Domain.Entities.Booking
         #region for coutner party
         public string CounterPartyId { get; set; }
         public string CounterPartyName { get; set; }
+        public decimal BuyConsideration { get; set; }
+        public decimal SellConsideration { get; set; }
+        public string BuyCounterParty { get; set; }
+        public string SellCounterParty { get; set; }
         #endregion
 
         public decimal Position { get; set; }
