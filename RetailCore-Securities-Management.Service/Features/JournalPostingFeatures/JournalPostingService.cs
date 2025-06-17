@@ -24,19 +24,20 @@ namespace RetailCore_Securities_Management.Service.Features.JournalPostingFeatur
         }
         public async Task<JournalPostResponse> PostJournal(JournalPostModel model, AppUser user, string token)
         {
-           
-           // model.JournalDefaults(user,user);
-            var baseUrl = Environment.GetEnvironmentVariable(EnvNames.AccountingUrl);
+
+            // model.JournalDefaults(user,user);
+            var baseUrl = "https://dev-peerless-seabaas-centraljournalposting.sterling.ng";
+            //var baseUrl = Environment.GetEnvironmentVariable(EnvNames.AccountingUrl);
 
             var url = $"{baseUrl}/postjournal/investment";
 
 
 
 
-#if DEBUG
+//#if DEBUG
 
-            return new JournalPostResponse() { hasError = false, IsSuccess = true };
-#endif
+//            return new JournalPostResponse() { hasError = false, IsSuccess = true };
+//#endif
 
 
             //     var getservicekey = await _serviceKey.GetSavedKey(token, user, "Journal posting");
