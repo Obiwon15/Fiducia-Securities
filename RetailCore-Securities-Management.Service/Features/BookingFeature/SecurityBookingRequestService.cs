@@ -453,7 +453,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                 securityBooking.Commission = model.Commission.Value;  
 
                 securityBooking.Price = model.Price.Value;
-
+                securityBooking.DiscountValue = model.DiscountValue.Value;
                 securityBooking.DiscountRate = model.DiscountRate.Value;
                 await _securityBookingRepository.AddAsync(securityBooking);
                 request.SecurityBookingId = securityBooking.Id;
