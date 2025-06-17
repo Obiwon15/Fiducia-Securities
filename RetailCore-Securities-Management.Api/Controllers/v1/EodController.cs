@@ -2,6 +2,8 @@
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using RetailCore_Securities_Management.Service.Features.BookingFeature.Models;
+using Securities_Coupon_Pay_Processing_Job;
+using Securities_Daily_Interest_Accruals_Job;
 using Securities_Revaluation_Job.Services;
 
 namespace RetailCore_Securities_Management.Api.Controllers.v1
@@ -10,22 +12,26 @@ namespace RetailCore_Securities_Management.Api.Controllers.v1
     public class EodController : BaseApiController
     {
         private readonly IMarkToMarketProcessor _markToMarketProcessor;
-        public EodController(IMarkToMarketProcessor markToMarketProcessor)
+        private readonly IInterestAccrualService _interestAccrualService;
+        private readonly ICouponPaymentService _couponPaymentService;
+        public EodController(IMarkToMarketProcessor markToMarketProcessor, IInterestAccrualService interestAccrualService, ICouponPaymentService couponPaymentService)
         {
             _markToMarketProcessor = markToMarketProcessor;
+            _interestAccrualService = interestAccrualService;
+            _couponPaymentService = couponPaymentService;
         }
 
         [HttpPost("daily-interest-accruals")]
-        public async Task<IActionResult> DailyInterestAccruals()
+        public async Task<IActionResult> DailyInterestAccruals(DateTime processingDate)
         {
-            BackgroundJob.Enqueue(() => _markToMarketProcessor.ProcessAsync());
+            BackgroundJob.Enqueue(() => _interestAccrualService.ProcessDailyAccruals(DateOnly.FromDateTime(processingDate)));
             return Ok("Processing...");
         }
 
         [HttpPost("coupon-pay-processing")]
-        public async Task<IActionResult> CouponPay()
+        public async Task<IActionResult> CouponPay(DateTime processingDate, CancellationToken cancellationToken)
         {
-            BackgroundJob.Enqueue(() => _markToMarketProcessor.ProcessAsync());
+            BackgroundJob.Enqueue(() => _couponPaymentService.ProcessCouponPayments(DateOnly.FromDateTime(processingDate), false, cancellationToken));
             return Ok("Processing...");
         }
 

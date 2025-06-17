@@ -32,6 +32,7 @@
         public const string KAFKA_URL = "KAFKA_URL";
 
         public const string Allowed_Domains = "ALLOWED_DOMAINS";
+        public const string Fiscal_Period_Url = "Fiscal_Period_Url";
 
 
 

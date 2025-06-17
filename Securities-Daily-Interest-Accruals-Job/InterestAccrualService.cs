@@ -1,0 +1,485 @@
+using Microsoft.Extensions.Logging;
+using RetailCore_Securities_Management.Domain.Common;
+using RetailCore_Securities_Management.Domain.Entities;
+using RetailCore_Securities_Management.Domain.Entities.Booking;
+using RetailCore_Securities_Management.Infrastructure;
+using RetailCore_Securities_Management.Service.Features.JournalPostingFeatures.Models;
+using RetailCore_Securities_Management.Service.Util;
+using Securities.Functions.Features.Bonds;
+using Securities_Daily_Interest_Accruals_Job.Data;
+using System.ComponentModel.DataAnnotations;
+using System.Text.Json;
+
+namespace Securities_Daily_Interest_Accruals_Job;
+
+public class InterestAccrualService : IInterestAccrualService
+{
+    private readonly IHttpHelper _httpclient;
+    private readonly IGenericRepository<InterestAccrual> _interestAccruals;
+    private readonly ILogger<InterestAccrualService> _logger;
+    private readonly IGenericRepository<Product> _securityInstrumentDb;
+    private readonly IGenericRepository<SecurityTransaction> _securityTransaction;
+
+    public InterestAccrualService(IGenericRepository<Product> securityInstrumentDb, ILogger<InterestAccrualService> logger,
+        IGenericRepository<InterestAccrual> interestAccruals, IGenericRepository<SecurityTransaction> securityTransaction,
+        IHttpHelper httpHelper)
+    {
+        _securityInstrumentDb = securityInstrumentDb;
+        _logger = logger;
+        _interestAccruals = interestAccruals;
+        _securityTransaction = securityTransaction;
+        _httpclient = httpHelper;
+    }
+
+    public async Task ProcessDailyAccruals(DateOnly processingDate)
+    {
+        try
+        {
+            _logger.LogInformation("Starting daily interest accrual processing for date: {ProcessingDate}",
+                processingDate);
+
+            var loginstaus = await SystemUserLogin();
+            var loginToken = loginstaus.Access;
+
+            var hooidayDateBase = Environment.GetEnvironmentVariable(EnvNames.Fiscal_Period_Url) ??
+                                  "https://qa-api-seabaas.sterling.ng/fiscal-period/api/v2/fiscal-periods/date-info";
+            var isHolidayData = await _httpclient.PostData<IsHolidayResponseModel>(
+                                        new { date = processingDate.ToString("yyyy-MM-dd") },
+                                        hooidayDateBase,
+                                        loginToken);
+
+            var processingInfo = new AccrualProcessingInfo
+            {
+                ProcessingDate = processingDate,
+                IsHolidayPeriod = isHolidayData.data.Data.IsHoliday,
+                NextBusinessDay = isHolidayData.data.Data.IsHoliday ? DateOnly.Parse(isHolidayData.data.Data.NextBusinessDay) : null
+            };
+
+            var activeSecurities = await _securityInstrumentDb.GetAllQueryable(x =>
+                                        x.IssueDate <= processingDate &&
+                                        x.MaturityDate >= processingDate);
+
+            _logger.LogInformation("Found {activeSecurities} active securities for processing",
+                activeSecurities.Count());
+
+            foreach (var security in activeSecurities)
+            {
+                await ProcessSecurityAccrual(security, processingDate, processingInfo, loginToken);
+            }
+
+            _logger.LogInformation("Completed daily interest accrual processing for date: {ProcessingDate}",
+                processingDate);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Error processing daily accruals for date {ProcessingDate}", processingDate);
+            throw;
+        }
+    }
+
+    private async Task ProcessSecurityAccrual(Product security, DateOnly processingDate,
+        AccrualProcessingInfo processingInfo, string loginToken)
+    {
+        try
+        {
+            ValidateSecurityData(security);
+
+            var previousAccrual = await GetPreviousAccrual(security.SecurityCode, processingDate);
+
+            // Calculate accrual for the period
+            var dailyAccrual = CalculateDailyAccrual(security, processingDate, processingInfo.AccrualDays);
+
+            // Calculate new cumulative accrual
+            var cumulativeAccrual = (previousAccrual?.CumulativeAccruedInterest ?? 0) + dailyAccrual;
+
+            // Create accrual record with holiday period tracking
+            var accrualRecord = new InterestAccrual
+            {
+                Id = Guid.NewGuid(),
+                SecurityCode = security.SecurityCode,
+                AccrualDate = processingDate,
+                DailyAccrualAmount = dailyAccrual,
+                CumulativeAccruedInterest = cumulativeAccrual,
+                CouponRate = security.CouponRate,
+                NextCouponDate = security.NextCouponDate.Value,
+                MaturityDate = security.MaturityDate,
+                DayCountBasis = security.CountBasis,
+                Currency = security.Currency,
+                TransactionReference = GenerateTransactionReference(security.SecurityCode, processingDate),
+                IsActive = true,
+                ProcessingJobId = processingInfo.JobId,
+                DaysAccrued = processingInfo.AccrualDays,
+                IsHolidayPeriod = processingInfo.IsHolidayPeriod,
+                NextBusinessDay = processingInfo.NextBusinessDay
+            };
+
+            await _interestAccruals.AddAsync(accrualRecord);
+
+            if (processingDate == security.NextCouponDate)
+            {
+                await HandleCouponDate(security, processingDate);
+            }
+
+            await PostAccrualToLedger(security, accrualRecord, processingInfo, loginToken);
+
+            processingInfo.ProcessedCount++;
+        }
+        catch (Exception ex)
+        {
+            processingInfo.ErrorCount++;
+            processingInfo.Errors.Add($"Error processing {security.SecurityCode}: {ex.Message}");
+            _logger.LogError(ex, "Error processing accrual for security {SecurityCode}", security.SecurityCode);
+        }
+    }
+
+    private async Task HandleCouponDate(Product security, DateOnly processingDate)
+    {
+        security.LastCouponDate = security.NextCouponDate;
+
+        security.NextCouponDate = CouponDates.COUPNCDCalc(
+            processingDate,
+            security.MaturityDate,
+            (int)security.CouponFrequency);
+
+        security.CurrentAccruedInterest = 0;
+
+        await _securityInstrumentDb.UpdateAsync(security);
+
+        _logger.LogInformation(
+            "Reset accrual for security {SecurityCode} on coupon date. New next coupon date: {NextCouponDate}",
+            security.SecurityCode,
+            security.NextCouponDate);
+    }
+
+    private async Task<InterestAccrual> GetPreviousAccrual(string securityCode, DateOnly beforeDate)
+    {
+        var previousAccruals = await _interestAccruals.GetAllQueryable(x =>
+                                    x.SecurityCode == securityCode &&
+                                    x.AccrualDate <= beforeDate,
+                                    p => p.OrderByDescending(x => x.AccrualDate));
+
+        return previousAccruals?.FirstOrDefault();
+    }
+
+    private async Task PostAccrualToLedger(Product security, InterestAccrual accrual, AccrualProcessingInfo processingInfo, string loginToken)
+    {
+        try
+        {
+            var journalResponse = await PostToLedgerForDailyInterestAccural(
+                 accrual.DailyAccrualAmount,
+                 processingInfo.AccrualDays,
+                 security.InterestAccount,
+                 "security.CustomerInvestmentAccount",
+                 security.ExpenseAccount,
+                 security.Currency,
+                 security.ProductType.ToString(),
+                 security.Approved_By_BranchName,
+                 security.Created_By_Branch,
+                 loginToken,
+                 processingInfo.ProcessingDate,
+                 null);
+
+            if (!journalResponse.IsSuccess)
+            {
+                _logger.LogError("Failed to post journal for {SecurityCode}: {Error}",
+                    security.SecurityCode, journalResponse.ErrorMessage);
+
+                // Update accrual record with posting status
+                accrual.JournalPostingStatus = "Failed";
+                accrual.JournalPostingError = journalResponse.ErrorMessage;
+                await _interestAccruals.UpdateAsync(accrual);
+            }
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Error posting journal for security {SecurityCode}", security.SecurityCode);
+            //throw; 
+        }
+    }
+
+    private async Task<RetailCore_Securities_Management.Service.Features.JournalPostingFeatures.Models.JournalPostResponse> PostToLedgerForDailyInterestAccural(decimal interest, int days,
+        string InterestAccount, string CustomerInvestmentAccount, string ExpenseAccount, string CurrencyCode,
+        string producttype, string Approved_By_BranchName, string Created_By_Branch, string token,
+        DateOnly coreBankingDate, DateOnly? startDateOnly)
+    {
+        var result = new JournalPostResponse();
+        var error = "";
+        if (string.IsNullOrEmpty(InterestAccount))
+        {
+            error =
+                "{booking.InvestmentId}|{booking.CustomerInvestmentAccount} ledger for booking {booking.CustomerName} or product {investmentProduct.ProductName} is null empty {booking.Id}";
+            _logger.LogWarning(error);
+            return new JournalPostResponse { hasError = true, IsSuccess = false, ErrorMessage = error };
+        }
+
+        if (string.IsNullOrEmpty(ExpenseAccount))
+        {
+            error =
+                "{booking.InvestmentId}|{booking.CustomerInvestmentAccount} ledger for booking {booking.CustomerName} or product {investmentProduct.ProductName} is null or empty {booking.Id}";
+            _logger.LogError(error);
+            return new JournalPostResponse { hasError = true, IsSuccess = false, ErrorMessage = error };
+        }
+
+        //var coreBankingDateModel = await _repocams.GetEocDateEntity();
+        //coreBankingDate = (DateOnly)coreBankingDateModel.CoreBankingDate;
+
+        _logger.LogInformation(
+            "{booking.InvestmentId}|{booking.CustomerInvestmentAccount} Starting daily interest posting {booking.Id}");
+        var journalLedgerPost = new JournalPostModel
+        {
+            creditEntries = new List<Creditentry>
+            {
+                new()
+                {
+                    creditAmount = interest, creditAccountNumber = InterestAccount,
+                    creditNarration = "{booking.InvestmentId} daily interest accural"
+                }
+            },
+            debitEntries = new List<Debitentry>
+            {
+                new()
+                {
+                    debitAmount = interest, debitAccountNumber = ExpenseAccount,
+                    debitNarration = "{booking.InvestmentId} daily interest accural"
+                }
+            },
+            currencyCode = CurrencyCode,
+            reconciliationRemarks =
+                "{booking.InvestmentId} Investment Daily interest of {days} days for {producttype} product {investmentProduct.ProductName}",
+            transactionSubSource = TransactionSubSource.DEPOSITINTERESTACCRUAL,
+            valueDate = coreBankingDate,
+            transactionCategory = TransactionCategory.SI,
+            ChannelId = "EOC_001"
+        };
+
+        if (string.IsNullOrEmpty(token))
+            _logger.LogWarning(
+                "{booking.InvestmentId}|{booking.CustomerInvestmentAccount} token is empty {booking.Id}");
+
+        try
+        {
+            _logger.LogWarning(
+                "{booking.InvestmentId}|{booking.CustomerInvestmentAccount} Booking object  -- {JsonSerializer.Serialize(booking)} {booking.Id}");
+            result = await PostJournalDailyEOD(journalLedgerPost, Approved_By_BranchName, Created_By_Branch,
+                CurrencyCode, token, coreBankingDate);
+            //if (result is not null)
+            //    result.JournalPost = journalLedgerPost;
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(
+                "{booking.InvestmentId}|{booking.CustomerInvestmentAccount} PostToLedgerForDailyInterestAccural - PostJournalDailyEOD {ex} {booking.Id}");
+
+            //return (false, ex.Message ?? ex.InnerException?.Message ?? "An error occured", journalLedgerPost);
+            return new JournalPostResponse { hasError = true, IsSuccess = false, ErrorMessage = ex.Message };
+        }
+
+        await SaveAccrualTransaction(journalLedgerPost, interest, startDateOnly, result, false, "CustomerId",
+            Guid.Parse("bookinId"), "createdBy", "ApproveBy", "customer account");
+
+        return result;
+    }
+
+    private async Task SaveAccrualTransaction(JournalPostModel journalPost, decimal Interest, DateOnly? startDate,
+        JournalPostResponse postResponse, bool reversal, string CustomerId, Guid bookingId, string CreatedBy,
+        string ApprovedBy, string CustomerAccount)
+    {
+        try
+        {
+            var acrrualTransaction = new SecurityTransaction();
+            acrrualTransaction.Id = Guid.NewGuid();
+            acrrualTransaction.BookingTransactionType = BookingTransactionType.SoloTrade;
+            acrrualTransaction.CouponRate = Interest;
+            acrrualTransaction.OwnerId = CustomerId;
+            acrrualTransaction.SecurityBookingId = bookingId;
+            if (postResponse is not null && postResponse.IsSuccess)
+                acrrualTransaction.TransactionId = postResponse.value.transactionId;
+
+            if (journalPost is not null)
+            {
+                acrrualTransaction.Narration = journalPost.reconciliationRemarks;
+                //acrrualTransaction.JournalPostingPayLoad = System.Text.Json.JsonSerializer.Serialize(journalPost);
+                if (startDate is not null)
+                    acrrualTransaction.ValueDate = startDate.Value;
+                else
+                    acrrualTransaction.ValueDate = journalPost.valueDate;
+            }
+            else
+            {
+                acrrualTransaction.Narration = "No narration";
+            }
+
+            //if (reversal)
+            //{
+            //    acrrualTransaction.Amount = -acrrualTransaction.Amount;
+            //}
+
+            /*   if (investmentProduct.TermDepositType is not null && investmentProduct.TermDepositType == TermDepositType.Placement)
+                   acrrualTransaction.SourceCasaAccount = $"{investmentProduct.LiabilityAccount} {investmentProduct.LiabilityAccountName}";
+               else
+                   acrrualTransaction.SourceCasaAccount = booking.CustomerInvestmentAccount;
+   */
+            acrrualTransaction.Created_By = CreatedBy;
+            acrrualTransaction.Approved_By = ApprovedBy;
+
+            acrrualTransaction.DestinationCasaAccount = $"{CustomerAccount}";
+
+            acrrualTransaction.IsJournalPosted = true;
+            acrrualTransaction.IsCompleted = true;
+
+
+            await _securityTransaction.AddAsync(acrrualTransaction);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, ex.Message ?? ex.InnerException?.Message);
+        }
+    }
+
+
+    private async Task<JournalPostResponse> PostJournalDailyEOD(JournalPostModel model, string Approved_By_BranchName,
+        string Created_By_Branch, string CurrencyCode, string token, DateOnly coreBankingDate)
+    {
+        model.valueDate = coreBankingDate;
+
+        JournalDefaultsforEod(model, Approved_By_BranchName, Created_By_Branch, CurrencyCode, coreBankingDate);
+        //#if DEBUG
+        //            return;
+        //#endif
+        var jsonModel = JsonSerializer.Serialize(model);
+        if (string.IsNullOrEmpty(model.currencyCode))
+        {
+            _logger.LogWarning("{investmentProduct.ProductCode} does not have a currency code, {booking.InvestmentId}");
+            return new JournalPostResponse
+            { hasError = true, IsSuccess = false, ErrorMessage = $"does not have a currency code: {jsonModel}" };
+        }
+
+        var baseUrl = Environment.GetEnvironmentVariable(EnvNames.AccountingUrl);
+
+        var url = $"{baseUrl}/postjournal/investment";
+
+        //var getservicekey = await _serviceKey.GetSavedKeyOnly();
+        JournalPostResponse
+            result = default; // await _client.PostDatawithkey<JournalPostResponse>(model, url, $"Bearer {token}", getservicekey.data.key, true);
+
+        if (result is null)
+            return new JournalPostResponse
+            { hasError = true, IsSuccess = false, ErrorMessage = $"Journal Posting Returned Null: {jsonModel}" };
+
+        if (!result.IsSuccess && result.hasError)
+            return new JournalPostResponse
+            {
+                ErrorMessage =
+                    $"{result.ErrorMessage} {string.Join(",", result.errors?.Values.SelectMany(e => e).Select(er => er).ToArray())}",
+                hasError = true,
+                IsSuccess = false
+            };
+        return result;
+    }
+
+    private static void JournalDefaultsforEod(JournalPostModel model, string Approved_By_BranchName,
+        string Created_By_Branch, string CurrencyCode, DateOnly coreBankingDate)
+    {
+        model.approvedBy = Environment.GetEnvironmentVariable(EnvNames.EodUser);
+        model.postedBy = Environment.GetEnvironmentVariable(EnvNames.EodUser);
+        model.InitiatedBy = Environment.GetEnvironmentVariable(EnvNames.EodUser);
+        model.InitiatedByBranchCode =
+            string.IsNullOrEmpty(Created_By_Branch) ? Guid.Empty.ToString() : Created_By_Branch;
+        model.PostedByBranchCode = model.InitiatedByBranchCode;
+        // booking.Created_By_Branch ?? Guid.Empty.ToString();
+        model.approvedBy = Environment.GetEnvironmentVariable(EnvNames.EodUser);
+        if (!string.IsNullOrEmpty(Approved_By_BranchName))
+            model.ApprovedByBranchCode = Approved_By_BranchName;
+        else
+            model.ApprovedByBranchCode = Guid.Empty.ToString();
+
+        model.currencyCode = CurrencyCode;
+        model.valueDate = coreBankingDate;
+
+        model.approvedDate = new DateTime(DateTime.UtcNow.Date.Year, DateTime.UtcNow.Date.Month,
+            DateTime.UtcNow.Date.Day, 2, 0, 0, DateTimeKind.Utc);
+        model.postedDate = new DateTime(DateTime.UtcNow.Date.Year, DateTime.UtcNow.Date.Month, DateTime.UtcNow.Date.Day,
+            2, 0, 0, DateTimeKind.Utc);
+        model.InitiatedDate = new DateTime(DateTime.UtcNow.Date.Year, DateTime.UtcNow.Date.Month,
+            DateTime.UtcNow.Date.Day, 2, 0, 0, DateTimeKind.Utc);
+    }
+
+    private async Task<LoginResponse> SystemUserLogin()
+    {
+        LoginModel model = new()
+        {
+            Email = Environment.GetEnvironmentVariable(EnvNames.EodUser) ?? "admin@appquest.com",
+            Password = Environment.GetEnvironmentVariable(EnvNames.EodPassword)
+        };
+
+        var baseUrl = Environment.GetEnvironmentVariable(EnvNames.AuthUrl) ??
+                      "https://qa-retailcore-auth-api.sterling.ng";
+        var url = $"{baseUrl}/api/v1/auth/login/";
+        try
+        {
+            var data = await _httpclient.PostData<LoginResponse>(model, url, "");
+            if (!data.status)
+            {
+                var logError = $"Login failed for {model.Email}, background processing aborted";
+                //await PublishEocLogMaturity(requestModel, null, null, 0, false, true, logError, logError, "");
+                throw new ValidationException(logError);
+            }
+
+            return data.data;
+        }
+        catch (Exception ex)
+        {
+            var logError =
+                $"Login failed for {model.Email}, background processing aborted,{ex.Message ?? ex.InnerException?.Message}";
+            //await PublishEocLogMaturity(requestModel, null, null, 0, false, true, logError, logError, "");
+            throw new ValidationException(logError);
+        }
+    }
+
+    /// <summary>
+    ///     Calculates the daily interest accrual for a given financial product based on its coupon rate,
+    ///     day count basis, and the provided processing date.
+    /// </summary>
+    /// <param name="security">The financial product for which the daily interest accrual is calculated.</param>
+    /// <param name="processingDate">The date for which the daily accrual is being calculated.</param>
+    /// <param name="daysToAccrue">The number of days to accrue interest for. Defaults to 1.</param>
+    /// <returns>The calculated daily accrual amount as a decimal value.</returns>
+    private decimal CalculateDailyAccrual(Product security, DateOnly processingDate, int daysToAccrue = 1)
+    {
+        var perCouponRate = security.CouponRate.Value / 100;
+        var faceValue = security.FaceValue;
+
+        // Basic daily interest formula: (Face Value × Annual Coupon Rate) / Day Count Denominator
+        var denominator = security.CountBasis switch
+        {
+            CountBasis.Actual_Actual => DateTime.IsLeapYear(processingDate.Year) ? 366m : 365m,
+            CountBasis.Actual_360 => 360m,
+            CountBasis.Actual_365 => 365m,
+            CountBasis.A360_360 => 360m,
+            _ => throw new ArgumentException($"Unsupported day count basis: {security.CountBasis}")
+        };
+
+        var dailyAccrual = (faceValue * perCouponRate) / denominator;
+        return Math.Round(dailyAccrual * daysToAccrue, 8);
+    }
+
+    private void ValidateSecurityData(Product product)
+    {
+        if (product.CouponRate <= 0)
+            throw new ArgumentException($"Invalid coupon rate for security {product.SecurityCode}");
+
+        if (product.FaceValue <= 0)
+            throw new ArgumentException($"Invalid face value for security {product.SecurityCode}");
+
+        if (product.MaturityDate <= product.IssueDate)
+            throw new ArgumentException($"Invalid maturity date for security {product.SecurityCode}");
+
+        if (product.CouponFrequency <= 0)
+            throw new ArgumentException($"Invalid coupon interval for security {product.SecurityCode}");
+    }
+
+    private string GenerateTransactionReference(string securityCode, DateOnly processingDate)
+    {
+        return $"ACCR_{securityCode}_{processingDate:yyyyMMdd}_{Guid.NewGuid().ToString("N").Substring(0, 8)}";
+    }
+}
