@@ -15,7 +15,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
             var records = await _repo.GetAllQueryable(null, null, null);
             records = records.OrderByDescending(c => c.Updated_At).AsQueryable();
 
-            records = records.Where(c => c.RequestStatus == RequestStatus.InReview || c.RequestStatus == RequestStatus.Approved);
+            records = records.Where(c => c.RequestStatus == RequestStatus.InReview || c.RequestStatus == RequestStatus.Approved || c.RequestStatus == RequestStatus.Draft);
 
             //if (!string.IsNullOrEmpty(filter.Search))
             //{
