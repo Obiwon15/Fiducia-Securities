@@ -38,7 +38,6 @@ public class InterestAccrualService : IInterestAccrualService
             var loginstaus = await SystemUserLogin();
             var loginToken = loginstaus.Access;
 
-            // Get holiday information and set up processing info
             var isHolidayData = await _httpclient.PostData<IsHolidayResponseModel>(
                 new { date = processingDate.ToString("yyyy-MM-dd") },
                 Environment.GetEnvironmentVariable(EnvNames.Fiscal_Period_Url) ?? 
@@ -60,7 +59,7 @@ public class InterestAccrualService : IInterestAccrualService
             var activeBookings = await _securityBooking.GetAllQueryable(booking =>
                 booking.ValueDate <= processingDate && // Only settled positions
                 booking.ProductType == ProductType.InterestBearing && // Only interest bearing
-                !booking.Deleted && // Not deleted
+                !booking.Deleted && 
                 booking.Position != 0 && // Has position
                 booking.MaturityDate > processingDate); // Not matured
 

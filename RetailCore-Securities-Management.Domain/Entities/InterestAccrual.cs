@@ -3,9 +3,8 @@ using RetailCore_Securities_Management.Domain.Entities.Booking;
 
 namespace RetailCore_Securities_Management.Domain.Entities
 {
-    public class InterestAccrual
+    public class InterestAccrual : BaseEntity
     {
-        public Guid Id { get; set; }
         public Guid SecurityBookingId { get; set; }
         public string SecurityCode { get; set; }
         public DateOnly AccrualDate { get; set; }
