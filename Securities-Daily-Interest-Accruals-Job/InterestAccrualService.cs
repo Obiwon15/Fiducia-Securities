@@ -18,17 +18,19 @@ public class InterestAccrualService : IInterestAccrualService
     private readonly IGenericRepository<InterestAccrual> _interestAccruals;
     private readonly ILogger<InterestAccrualService> _logger;
     private readonly IGenericRepository<Product> _securityInstrumentDb;
+    private readonly IGenericRepository<SecurityBooking> _securityBooking;
     private readonly IGenericRepository<SecurityTransaction> _securityTransaction;
 
     public InterestAccrualService(IGenericRepository<Product> securityInstrumentDb, ILogger<InterestAccrualService> logger,
         IGenericRepository<InterestAccrual> interestAccruals, IGenericRepository<SecurityTransaction> securityTransaction,
-        IHttpHelper httpHelper)
+        IHttpHelper httpHelper, IGenericRepository<SecurityBooking> securityBooking)
     {
         _securityInstrumentDb = securityInstrumentDb;
         _logger = logger;
         _interestAccruals = interestAccruals;
         _securityTransaction = securityTransaction;
         _httpclient = httpHelper;
+        _securityBooking = securityBooking;
     }
 
     public async Task ProcessDailyAccruals(DateOnly processingDate)
