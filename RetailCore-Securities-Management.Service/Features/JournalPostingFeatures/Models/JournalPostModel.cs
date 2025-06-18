@@ -10,13 +10,14 @@ namespace RetailCore_Securities_Management.Service.Features.JournalPostingFeatur
         public string currencyCode { get; set; }
         public string postedBy { get; set; }
         public string approvedBy { get; set; }
-        public string approvedDate { get; set; } = DateTime.Now.AddHours(1).ToString("yyyy'-'MM'-'dd'T'HH':'mm':'ss'.'fff'Z'");
-        public string postedDate { get; set; } = DateTime.Now.AddHours(1).ToString("yyyy'-'MM'-'dd'T'HH':'mm':'ss'.'fff'Z'");
+        public DateTime approvedDate { get; set; } = new DateTime(DateTime.UtcNow.Date.Year, DateTime.UtcNow.Date.Month, DateTime.UtcNow.Date.Day, 2, 0, 0, DateTimeKind.Utc);
+        public DateTime postedDate { get; set; } = new DateTime(DateTime.UtcNow.Date.Year, DateTime.UtcNow.Date.Month, DateTime.UtcNow.Date.Day, 2, 0, 0, DateTimeKind.Utc);
         public int multipleDebit { get; set; }
         public DateOnly valueDate { get; set; } = DateOnly.FromDateTime(DateTime.Now);
         public string reconciliationRemarks { get; set; }
+        public string ChannelId { get; set; }
         public bool isFuture { get; set; } = false;
-        public int transactionCategory { get; set; }
+        public TransactionCategory transactionCategory { get; set; }
         public TransactionSource transactionSource { get; set; } = TransactionSource.ThirdParty;
         public TransactionSubSource transactionSubSource { get; set; } = TransactionSubSource.WithinBankTransfer;
         public string thirdPartySource { get; set; } = "Internal posting";
@@ -26,7 +27,7 @@ namespace RetailCore_Securities_Management.Service.Features.JournalPostingFeatur
         public string InitiatedByBranchCode { get; set; }
         public string PostedByBranchCode { get; set; }
         public string ApprovedByBranchCode { get; set; }
-        public string InitiatedDate { get; set; } = DateTime.Now.AddHours(1).ToString("yyyy'-'MM'-'dd'T'HH':'mm':'ss'.'fff'Z'");
+        public DateTime InitiatedDate { get; set; } = new DateTime(DateTime.UtcNow.Date.Year, DateTime.UtcNow.Date.Month, DateTime.UtcNow.Date.Day, 2, 0, 0, DateTimeKind.Utc);
 
         //public JournalPostModel(string requestId)
         //{
@@ -36,6 +37,13 @@ namespace RetailCore_Securities_Management.Service.Features.JournalPostingFeatur
 
     }
 
+
+    public enum TransactionCategory
+    {
+        BI,
+        CI,
+        SI
+    }
 
     public static class JournalPostModelExtensions
     {
