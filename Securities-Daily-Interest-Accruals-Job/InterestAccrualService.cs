@@ -440,7 +440,7 @@ public class InterestAccrualService : IInterestAccrualService
         var perCouponRate = security.CouponRate.Value / 100;
         var faceValue = security.FaceValue;
 
-        // Basic daily interest formula: (Face Value × Annual Coupon Rate) / Day Count Denominator
+        // Basic daily interest formula: (Face Value Annual Coupon Rate) / Day Count Denominator
         var denominator = security.CountBasis switch
         {
             CountBasis.Actual_Actual => DateTime.IsLeapYear(processingDate.Year) ? 366m : 365m,
