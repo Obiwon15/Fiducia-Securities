@@ -7,10 +7,15 @@ using RetailCore_Securities_Management.Api.Extentions;
 using RetailCore_Securities_Management.Api.Middlewares;
 using RetailCore_Securities_Management.Domain.Models;
 using RetailCore_Securities_Management.Infrastructure;
+using RetailCore_Securities_Management.Infrastructure.Data;
 using RetailCore_Securities_Management.Service;
 using RetailCore_Securities_Management.Service.Util;
+<<<<<<< PPO-720-Securities-Amortization
+using Securities_Amortization.Services;
+=======
 using Securities_Coupon_Pay_Processing_Job;
 using Securities_Daily_Interest_Accruals_Job;
+>>>>>>> dev
 using Securities_Revaluation_Job.Services;
 using Serilog;
 using System.Net;
@@ -133,9 +138,14 @@ builder.Services.AddHangfireServer();
 
 //background Jobs DI
 builder.Services.AddScoped<IMarkToMarketProcessor, MarkToMarketProcessor>();
+<<<<<<< PPO-720-Securities-Amortization
+builder.Services.AddScoped<IAmortizationService, AmortizationService>();
+builder.Services.AddScoped<IEodRepository, EodRepository>();
+=======
 builder.Services.AddScoped<IInterestAccrualService, InterestAccrualService>();
 builder.Services.AddScoped<ICouponPaymentService, CouponPaymentService>();
 
+>>>>>>> dev
 // NOTE: SSL and Build are called by the build-in services already.
 
 

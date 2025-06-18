@@ -68,6 +68,7 @@ namespace RetailCore_Securities_Management.Service
             services.AddTransient<IDiscountCalculatorService, DiscountCalculatorService>();
             services.AddTransient<IMarkToMarketService, MarkToMarketService>();
             services.AddTransient<IBulkUploadMtmService, BulkUploadMtmService>();
+           
 
 
 
