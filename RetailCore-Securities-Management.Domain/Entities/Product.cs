@@ -50,7 +50,6 @@ namespace RetailCore_Securities_Management.Domain.Entities
         public string SecurityName { get; set; }
         public string SecurityCode { get; set; }
         //The nominal amount of the bond/security
-        public decimal FaceValue { get; set; }
         public decimal CurrentAccruedInterest { get; set; }
     }
 
