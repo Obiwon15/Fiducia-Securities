@@ -47,6 +47,11 @@ namespace RetailCore_Securities_Management.Domain.Entities
 
         public string InterestAccount { get; set; }
         public string ExpenseAccount { get; set; }
+        public string SecurityName { get; set; }
+        public string SecurityCode { get; set; }
+        //The nominal amount of the bond/security
+        public decimal FaceValue { get; set; }
+        public decimal CurrentAccruedInterest { get; set; }
     }
 
     public enum CountBasis

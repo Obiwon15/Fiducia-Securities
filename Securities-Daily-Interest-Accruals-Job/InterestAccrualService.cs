@@ -23,14 +23,13 @@ public class InterestAccrualService : IInterestAccrualService
 
     public InterestAccrualService(IGenericRepository<Product> securityInstrumentDb, ILogger<InterestAccrualService> logger,
         IGenericRepository<InterestAccrual> interestAccruals, IGenericRepository<SecurityTransaction> securityTransaction,
-        IHttpHelper httpHelper, IGenericRepository<SecurityBooking> securityBooking)
+        IHttpHelper httpHelper)
     {
         _securityInstrumentDb = securityInstrumentDb;
         _logger = logger;
         _interestAccruals = interestAccruals;
         _securityTransaction = securityTransaction;
         _httpclient = httpHelper;
-        _securityBooking = securityBooking;
     }
 
     public async Task ProcessDailyAccruals(DateOnly processingDate)
