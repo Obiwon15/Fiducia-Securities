@@ -52,6 +52,7 @@ namespace RetailCore_Securities_Management.Infrastructure
         public DbSet<MarkToMarketInstrument> MarkToMarketInstruments { get; set; }
 
         public DbSet<PledgeInstrument> PledgeInstruments { get; set; }
+        public DbSet<InterestAccrual> InterestAccruals { get; set; }
 
 
         public override Task<int> SaveChangesAsync(CancellationToken cancellationToken = new CancellationToken())

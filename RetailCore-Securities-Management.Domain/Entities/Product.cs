@@ -16,15 +16,21 @@ namespace RetailCore_Securities_Management.Domain.Entities
         public string BloombergRefNo { get; set; }
         public string Description { get; set; }
         public string Currency { get; set; }
+        //Start point of coupon calendar
         public DateOnly IssueDate { get; set; }
         public DateOnly MaturityDate { get; set; }
+        //First Settlement Date
         public DateOnly FirstSettlementDate { get; set; }
 
 
         #region specific to interest bearing
+        //Coupon Rate= Annual interest rate (e.g., 10% = 0.10)
         public decimal? CouponRate { get; set; }
+        //Coupon Interval(CouponInterval)
         public SecurityPurchaseIntervals? CouponFrequency { get; set; }
+        //Based on system-generated coupon calendar from Issue Date using frequency
         public DateOnly? LastCouponDate { get; set; }
+        //Next entry in the same coupon calendar
         public DateOnly? NextCouponDate { get; set; }
         public decimal? WithouholdingTax { get; set; }
 
@@ -36,21 +42,16 @@ namespace RetailCore_Securities_Management.Domain.Entities
 
         public bool RecentlyUpdated { get; set; }
         public string RecentlyUpdatedMeta { get; set; }
+        //(Day Count Basis)Depends on security’s method (360, 365, or actual days in year)
+        public CountBasis CountBasis { get; set; }
 
-        public  CountBasis CountBasis { get; set; }
-
+        public string InterestAccount { get; set; }
+        public string ExpenseAccount { get; set; }
         public string SecurityName { get; set; }
         public string SecurityCode { get; set; }
+        //The nominal amount of the bond/security
+        public decimal CurrentAccruedInterest { get; set; }
     }
-
-    //public enum CouponFrequency
-    //{
-    //    Daily = 0,
-    //    Weekly=1,
-    //    Monthly=2,
-    //    Quaterly=3,
-    //    ByAnnually=4
-    //}
 
     public enum CountBasis
     {
@@ -65,8 +66,6 @@ namespace RetailCore_Securities_Management.Domain.Entities
 
         [Description("Actual/360")]
         Actual_360 = 3,
-
-
     }
 
     public enum ProductType
@@ -75,9 +74,7 @@ namespace RetailCore_Securities_Management.Domain.Entities
         InterestBearing = 0,
         [Description("Non Interest Bearing")]
         NonInterestBearing = 1
-    }
-
- 
+    }    
 
     public enum DiscountInstrubmentType
     {
@@ -87,15 +84,4 @@ namespace RetailCore_Securities_Management.Domain.Entities
         CP=3,
         NGSPEG
     }
-
-    //public enum InterestBearingInstrumentType
-    //{
-    //    FGN_BOND=0,
-    //    FGN_EURO_BOND=1,
-    //    EURO_BOND=2,
-    //    STATE_BOND=3,
-    //    PROMISSORY_BOND=4,
-    //    CORP_BOND=5,
-    //    CORP_EURO_BOND=6,
-    //}
 }

@@ -1,23 +1,54 @@
-namespace Securities_Daily_Interest_Accruals_Job
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Hosting;
+using Microsoft.Extensions.Logging;
+
+namespace Securities_Daily_Interest_Accruals_Job;
+
+public class DailyInterestAccrualsWorker : BackgroundService
 {
-    public class DailyInterestAccrualsWorker : BackgroundService
+    private readonly ILogger<DailyInterestAccrualsWorker> _logger;
+    private readonly IServiceProvider _serviceProvider;
+
+    public DailyInterestAccrualsWorker(
+        IServiceProvider serviceProvider,
+        ILogger<DailyInterestAccrualsWorker> logger)
     {
-        private readonly ILogger<DailyInterestAccrualsWorker> _logger;
+        _logger = logger;
+        _serviceProvider = serviceProvider;
+    }
 
-        public DailyInterestAccrualsWorker(ILogger<DailyInterestAccrualsWorker> logger)
+    protected override async Task ExecuteAsync(CancellationToken stoppingToken)
+    {
+        while (!stoppingToken.IsCancellationRequested)
         {
-            _logger = logger;
-        }
-
-        protected override async Task ExecuteAsync(CancellationToken stoppingToken)
-        {
-            while (!stoppingToken.IsCancellationRequested)
+            try
             {
-                if (_logger.IsEnabled(LogLevel.Information))
+                _logger.LogInformation("Daily Interest Accrual job starting at: {time}", DateTimeOffset.Now);
+
+                // Process for previous business day
+                var processingDate = DateOnly.FromDateTime(DateTime.Now.AddDays(-1));
+
+                using (var scope = _serviceProvider.CreateScope())
                 {
-                    _logger.LogInformation("Worker running at: {time}", DateTimeOffset.Now);
+                    var accrualService = scope.ServiceProvider.GetRequiredService<InterestAccrualService>();
+                    await accrualService.ProcessDailyAccruals(processingDate);
                 }
-                await Task.Delay(1000, stoppingToken);
+
+                _logger.LogInformation("Daily Interest Accrual job completed successfully at: {time}",
+                    DateTimeOffset.Now);
+
+                var nextRun = DateTime.Now.Date.AddDays(1).AddHours(1);
+                var delay = nextRun - DateTime.Now;
+
+                _logger.LogInformation("Next run scheduled for: {time}", nextRun);
+                await Task.Delay(delay, stoppingToken);
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "Error occurred in Daily Interest Accrual job");
+
+                // Wait 5 minutes before retrying on error
+                await Task.Delay(TimeSpan.FromMinutes(5), stoppingToken);
             }
         }
     }
