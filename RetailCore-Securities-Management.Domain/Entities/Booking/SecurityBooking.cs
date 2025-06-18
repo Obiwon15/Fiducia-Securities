@@ -63,7 +63,10 @@ namespace RetailCore_Securities_Management.Domain.Entities.Booking
         public decimal? DiscountValue { get; set; }
 
         //solo trade
-       public decimal? Commission { get; set; }
+        public decimal? Commission { get; set; }
+        public string Currency { get; set; }
+        public string CustomerInvestmentAccount { get; set; }
+        public decimal CurrentAccruedInterest { get; set; }
 
     }
 
@@ -75,12 +78,22 @@ namespace RetailCore_Securities_Management.Domain.Entities.Booking
 
     public enum BookingTransactionType
     {
+        // Trade-Related
         Buy = 0,
         Sell = 1,
         Pledge = 2,
         ThirdParty=3,
         SoloTrade=4,
-        Settlement=5
+        Settlement=5,
+
+        // Interest-Related
+        DailyAccrual = 10,
+        CouponPayment = 11,
+
+        // Reversals & Corrections
+        AccrualReversal = 30,
+        CouponReversal = 31,
+        ManualCorrection = 32,
     }
 
     public enum RedemptionApprovalStatus

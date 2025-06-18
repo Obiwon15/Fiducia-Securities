@@ -9,6 +9,7 @@ using RetailCore_Securities_Management.Domain.Models;
 using RetailCore_Securities_Management.Infrastructure;
 using RetailCore_Securities_Management.Service;
 using RetailCore_Securities_Management.Service.Util;
+using Securities_Daily_Interest_Accruals_Job;
 using Securities_Revaluation_Job.Services;
 using Serilog;
 using System.Net;
@@ -131,6 +132,7 @@ builder.Services.AddHangfireServer();
 
 //background Jobs DI
 builder.Services.AddScoped<IMarkToMarketProcessor, MarkToMarketProcessor>();
+builder.Services.AddScoped<IInterestAccrualService, InterestAccrualService>();
 
 // NOTE: SSL and Build are called by the build-in services already.
 
