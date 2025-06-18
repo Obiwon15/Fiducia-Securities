@@ -1,4 +1,5 @@
 using Microsoft.Extensions.Logging;
+using RetailCore_Securities_Management.Domain.Entities.GLMapping;
 using System.ComponentModel.DataAnnotations;
 using System.Text.Json;
 
@@ -12,12 +13,16 @@ public class InterestAccrualService : IInterestAccrualService
     private readonly IGenericRepository<Product> _productRepository;
     private readonly IGenericRepository<SecurityBooking> _securityBooking;
     private readonly IGenericRepository<SecurityTransaction> _securityTransaction;
+    private readonly IGenericRepository<PortfolioCategory> _portfolioCategoryRepository;
+    private const int MAX_RETRY_ATTEMPTS = 3;
+    private const int RETRY_DELAY_MS = 1000;
 
     public InterestAccrualService(
         IGenericRepository<SecurityBooking> securityBooking,
         IGenericRepository<Product> productRepository,
         IGenericRepository<InterestAccrual> interestAccruals,
         IGenericRepository<SecurityTransaction> securityTransaction,
+        IGenericRepository<PortfolioCategory> portfolioCategoryRepository,
         IHttpHelper httpHelper,
         ILogger<InterestAccrualService> logger)
     {
@@ -26,6 +31,7 @@ public class InterestAccrualService : IInterestAccrualService
         _logger = logger;
         _interestAccruals = interestAccruals;
         _securityTransaction = securityTransaction;
+        _portfolioCategoryRepository = portfolioCategoryRepository;
         _httpclient = httpHelper;
     }
 
@@ -118,7 +124,6 @@ public class InterestAccrualService : IInterestAccrualService
         {
             ValidateBookingData(booking, product);
 
-            // Get previous accrual for this booking
             var previousAccrual = await GetPreviousAccrual(booking.Id, processingInfo.ProcessingDate);
 
             // Calculate daily accrual based on actual position
@@ -277,38 +282,164 @@ public class InterestAccrualService : IInterestAccrualService
         }
     }
 
-    private async Task PostAccrualToLedger(SecurityBooking booking, Product product, InterestAccrual accrual, AccrualProcessingInfo processingInfo, string loginToken)
+    private async Task PostAccrualToLedger(
+        SecurityBooking booking,
+        Product product,
+        InterestAccrual accrual,
+        AccrualProcessingInfo processingInfo,
+        string loginToken)
     {
         try
         {
-            var journalResponse = await PostToLedgerForDailyInterestAccural(
-                 accrual.DailyAccrualAmount,
-                 processingInfo.AccrualDays,
-                 product.InterestAccount,
-                 booking.CustomerInvestmentAccount,
-                 product.ExpenseAccount,
-                 booking.Currency,
-                 product.ProductType.ToString(),
-                 product.Approved_By_BranchName,
-                 product.Created_By_Branch,
-                 loginToken,
-                 processingInfo.ProcessingDate,
-                 null);
+            // Check for duplicate posting
+            var existingPosting = await _securityTransaction.GetBy(t =>
+                t.SecurityBookingId == booking.Id &&
+                t.ValueDate == processingInfo.ProcessingDate &&
+                t.TransactionType == BookingTransactionType.DailyAccrual &&
+                t.IsJournalPosted);
+
+            if (existingPosting != null)
+            {
+                _logger.LogWarning("Accrual already posted for booking {BookingId} on {Date}",
+                    booking.Id, processingInfo.ProcessingDate);
+                return;
+            }
+
+            // Get portfolio GL accounts
+            var portfolioCategory = await _portfolioCategoryRepository.GetBy(p =>
+                p.Category == booking.Portfolio_Type_Category &&
+                p.Sub_Category == product.InterestBearingInstrumentType &&
+                !p.Deleted);
+
+            if (portfolioCategory == null)
+            {
+                throw new ValidationException($"Portfolio category GL mapping not found for {booking.Portfolio_Type_Category}");
+            }
+
+            // Validate accrual amount
+            if (accrual.DailyAccrualAmount <= 0)
+            {
+                _logger.LogWarning("Skipping zero or negative accrual amount for booking {BookingId}", booking.Id);
+                return;
+            }
+
+            var retryCount = 0;
+            JournalPostResponse journalResponse;
+
+            do
+            {
+                if (retryCount > 0)
+                {
+                    await Task.Delay(RETRY_DELAY_MS * retryCount);
+                    _logger.LogInformation("Retry attempt {RetryCount} for booking {BookingId}", 
+                        retryCount, booking.Id);
+                }
+
+                // Prepare journal entries using portfolio accounts
+                journalResponse = await PostToLedgerForDailyInterestAccural(
+                    accrual.DailyAccrualAmount,
+                    processingInfo.AccrualDays,
+                    portfolioCategory.CouponRecievableAccount,  // Debit - Accrued Interest Receivable
+                    booking.CustomerInvestmentAccount,
+                    portfolioCategory.PorLAccount,  // Credit - Interest Income Account
+                    booking.Currency,
+                    $"Daily Interest Accrual - {booking.Portfolio_Type_Category} - {booking.BookingType}",
+                    booking.Approved_By_BranchName,
+                    booking.Created_By_Branch,
+                    loginToken,
+                    processingInfo.ProcessingDate,
+                    null);
+
+                retryCount++;
+
+            } while (!journalResponse.IsSuccess && retryCount < MAX_RETRY_ATTEMPTS);
 
             if (!journalResponse.IsSuccess)
             {
-                _logger.LogError("Failed to post journal for booking {BookingId}: {Error}",
-                    booking.Id, journalResponse.ErrorMessage);
+                _logger.LogError("Failed to post journal for booking {BookingId} after {RetryCount} attempts: {Error}",
+                    booking.Id, retryCount, journalResponse.ErrorMessage);
 
-                // Update accrual record with posting status
                 accrual.JournalPostingStatus = "Failed";
                 accrual.JournalPostingError = journalResponse.ErrorMessage;
                 await _interestAccruals.UpdateAsync(accrual);
+                return;
             }
+
+            // Record transaction with portfolio information
+            await SaveAccrualTransaction(
+                booking,
+                portfolioCategory,
+                accrual,
+                journalResponse,
+                processingInfo);
+
+            // Update booking's accrued interest
+            booking.CurrentAccruedInterest = (booking?.CurrentAccruedInterest ?? 0) + accrual.DailyAccrualAmount;
+            await _securityBooking.UpdateAsync(booking);
+
+            _logger.LogInformation(
+                "Successfully posted accrual for booking {BookingId}, Amount: {Amount}, Portfolio: {Portfolio}",
+                booking.Id,
+                accrual.DailyAccrualAmount,
+                booking.Portfolio_Type_Category);
         }
         catch (Exception ex)
         {
             _logger.LogError(ex, "Error posting journal for booking {BookingId}", booking.Id);
+            throw; // Rethrow to mark the entire booking processing as failed
+        }
+    }
+
+    private async Task SaveAccrualTransaction(
+        SecurityBooking booking,
+        PortfolioCategory portfolioCategory,
+        InterestAccrual accrual,
+        JournalPostResponse journalResponse,
+        AccrualProcessingInfo processingInfo)
+    {
+        try
+        {
+            var transaction = new SecurityTransaction
+            {
+                Id = Guid.NewGuid(),
+                SecurityBookingId = booking.Id,
+                SecurityCode = booking.SecurityCode,
+                BookingTransactionType = BookingTransactionType.DailyAccrual,
+                TransactionType = BookingTransactionType.DailyAccrual,
+                //Amount = accrual.DailyAccrualAmount,
+                CouponRate = accrual.CouponRate ?? 0,
+                ValueDate = processingInfo.ProcessingDate,
+                Currency = booking.Currency,
+                //Portfolio_Type_Category = booking.Portfolio_Type_Category,
+                //Portfolio_Type_Sub_Category = booking.Portfolio_Type_Sub_Category,
+                //TransactionReference = accrual.TransactionReference,
+                //TransactionId = journalResponse.TransactionId,
+                IsJournalPosted = true,
+                IsCompleted = true,
+                Created_By = Environment.GetEnvironmentVariable(EnvNames.EodUser),
+                Approved_By = Environment.GetEnvironmentVariable(EnvNames.EodUser),
+                Created_By_Branch = booking.Created_By_Branch,
+                //Approved_By_Branch = booking.Approved_By_Branch,
+                //Narration = $"Daily Interest Accrual for {booking.SecurityCode} - {booking.Portfolio_Type_Category} - {booking.BookingType}",
+                //SourceAccount = portfolioCategory.CouponRecievableAccount,
+                //DestinationAccount = portfolioCategory.PorLAccount,
+                //ProcessingJobId = processingInfo.JobId,
+                //IsHolidayPeriod = processingInfo.IsHolidayPeriod,
+                //AccrualDays = processingInfo.AccrualDays,
+                //Position = booking.Position
+            };
+
+            await _securityTransaction.AddAsync(transaction);
+
+            _logger.LogInformation(
+                "Saved accrual transaction for booking {BookingId}, TransactionId: {TransactionId}",
+                booking.Id,
+                transaction.Id);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Error saving accrual transaction for booking {BookingId}", booking.Id);
+            throw; // Rethrow to rollback the entire posting
         }
     }
 
