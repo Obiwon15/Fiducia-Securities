@@ -2,7 +2,7 @@ namespace Securities_Daily_Interest_Accruals_Job.Data;
 
 public class AccrualProcessingInfo
 {
-    public Guid JobId { get; } = Guid.NewGuid();
+    public Guid JobId { get; set; } = Guid.NewGuid();
     public DateOnly ProcessingDate { get; set; }
     public DateOnly? NextBusinessDay { get; set; }
     public int AccrualDays { get; set; } = 1;

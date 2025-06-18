@@ -63,7 +63,9 @@ namespace RetailCore_Securities_Management.Domain.Entities.Booking
         public decimal? DiscountValue { get; set; }
 
         //solo trade
-       public decimal? Commission { get; set; }
+        public decimal? Commission { get; set; }
+        public string Currency { get; set; }
+        public string CustomerInvestmentAccount { get; set; }
 
     }
 

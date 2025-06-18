@@ -1,10 +1,12 @@
 ﻿using RetailCore_Securities_Management.Domain.Common;
+using RetailCore_Securities_Management.Domain.Entities.Booking;
 
 namespace RetailCore_Securities_Management.Domain.Entities
 {
     public class InterestAccrual
     {
         public Guid Id { get; set; }
+        public Guid SecurityBookingId { get; set; }
         public string SecurityCode { get; set; }
         public DateOnly AccrualDate { get; set; }
         public decimal DailyAccrualAmount { get; set; }
@@ -26,6 +28,8 @@ namespace RetailCore_Securities_Management.Domain.Entities
         public int DaysAccrued { get; set; } = 1;
         public bool IsHolidayPeriod { get; set; }
         public string JournalPostingStatus { get; set; }
+        public BookingType BookingType { get; set; }
+        public decimal Position { get; set; }
         public string JournalPostingError { get; set; }
     }
 }
