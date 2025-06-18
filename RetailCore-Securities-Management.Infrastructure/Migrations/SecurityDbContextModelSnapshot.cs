@@ -434,7 +434,7 @@ namespace RetailCore_Securities_Management.Infrastructure.Migrations
 
                     b.HasKey("Id");
 
-                    b.ToTable("PledgeInstrument");
+                    b.ToTable("PledgeInstruments");
                 });
 
             modelBuilder.Entity("RetailCore_Securities_Management.Domain.Entities.Booking.SecurityBooking", b =>
@@ -1577,6 +1577,80 @@ namespace RetailCore_Securities_Management.Infrastructure.Migrations
                     b.HasKey("Id");
 
                     b.ToTable("PortfolioCategoryRequests");
+                });
+
+            modelBuilder.Entity("RetailCore_Securities_Management.Domain.Entities.InterestAccrual", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<DateOnly>("AccrualDate")
+                        .HasColumnType("date");
+
+                    b.Property<decimal?>("CouponRate")
+                        .HasColumnType("numeric");
+
+                    b.Property<decimal>("CumulativeAccruedInterest")
+                        .HasColumnType("numeric");
+
+                    b.Property<string>("Currency")
+                        .HasColumnType("text");
+
+                    b.Property<decimal>("DailyAccrualAmount")
+                        .HasColumnType("numeric");
+
+                    b.Property<int>("DayCountBasis")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("DaysAccrued")
+                        .HasColumnType("integer");
+
+                    b.Property<decimal>("FaceValue")
+                        .HasColumnType("numeric");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("boolean");
+
+                    b.Property<bool>("IsHolidayPeriod")
+                        .HasColumnType("boolean");
+
+                    b.Property<string>("JournalPostingError")
+                        .HasColumnType("text");
+
+                    b.Property<string>("JournalPostingStatus")
+                        .HasColumnType("text");
+
+                    b.Property<DateOnly>("MaturityDate")
+                        .HasColumnType("date");
+
+                    b.Property<DateOnly?>("NextBusinessDay")
+                        .HasColumnType("date");
+
+                    b.Property<DateOnly>("NextCouponDate")
+                        .HasColumnType("date");
+
+                    b.Property<string>("Portfolio")
+                        .HasColumnType("text");
+
+                    b.Property<int>("PortfolioTypeCategory")
+                        .HasColumnType("integer");
+
+                    b.Property<DateOnly>("ProcessingDate")
+                        .HasColumnType("date");
+
+                    b.Property<Guid>("ProcessingJobId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("SecurityCode")
+                        .HasColumnType("text");
+
+                    b.Property<string>("TransactionReference")
+                        .HasColumnType("text");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("InterestAccruals");
                 });
 
             modelBuilder.Entity("RetailCore_Securities_Management.Domain.Entities.MarkToMarket.MarkToMarketInstrument", b =>
