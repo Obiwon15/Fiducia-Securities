@@ -55,6 +55,8 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
             }
             if (model.BookingTransactionType == BookingTransactionType.Settlement)
             {
+                booking.BuyPrice = model.BuyPrice;
+                booking.SellPrice = model.SellPrice;
                 booking.BuyCounterParty = model.BuyCounterParty;
                 booking.SellCounterParty = model.SellCounterParty;
                 booking.SellConsideration = model.SellConsideration;
@@ -86,6 +88,8 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
             request.SellConsideration = model.SellConsideration;
             request.BuyCounterParty = model.BuyCounterParty;
             request.SellCounterParty = model.SellCounterParty;
+            request.BuyPrice = model.BuyPrice;
+            request.SellPrice = model.SellPrice;
         }
 
         private static string ActionText(BookingTransactionType bookingTransactionType)

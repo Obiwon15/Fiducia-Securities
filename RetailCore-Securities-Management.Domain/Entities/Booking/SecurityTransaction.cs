@@ -45,8 +45,12 @@ namespace RetailCore_Securities_Management.Domain.Entities.Booking
         public TradeDirection? TradeDirection { get; set; }
 
         //public decimal Commission { get; set; }
+        public string BuyCounterParty { get; set; }
+        public string SellCounterParty { get; set; }
         public decimal BuyConsideration { get; set; }
         public decimal SellConsideration { get; set; }
+        public string BuyPrice { get; set; }
+        public string SellPrice { get; set; }
 
 
       ///Newly aded

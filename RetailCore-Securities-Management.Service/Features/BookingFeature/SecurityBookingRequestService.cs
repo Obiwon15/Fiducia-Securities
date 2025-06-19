@@ -644,6 +644,10 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
             st.Commission = model.Commission ?? 0;
             st.SellConsideration = model.SellConsideration;
             st.BuyConsideration = model.BuyConsideration;
+            st.BuyCounterParty = model.BuyCounterParty;
+            st.SellCounterParty = model.SellCounterParty;
+            st.BuyPrice = model.BuyPrice;
+            st.SellPrice = model.SellPrice;
 
             if (product.CouponRate.HasValue)
                 st.CouponRate = product.CouponRate.Value;
@@ -654,7 +658,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
             st.SubAccountId = model.SubAccountId?.ToString();
             st.CustomerTransactionType = BookingTransactionType.Settlement;
 
-            await SubAccountChecks(model.SubAccountId.Value, st.Consideration, st.BookingType, st.BookingTransactionType);
+            await SubAccountChecks(model.SubAccountId.Value, st.Consideration, st.BookingType, st.BookingTransactionType); 
 
 
 
