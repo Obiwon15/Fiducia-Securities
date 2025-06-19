@@ -1,7 +1,7 @@
 using Microsoft.Extensions.Logging;
 using RetailCore_Securities_Management.Domain.Entities.GLMapping;
 using System.ComponentModel.DataAnnotations;
-using Microsoft.EntityFrameworkCore; // Add this for ToListAsync
+using Microsoft.EntityFrameworkCore; 
 
 namespace Securities_Daily_Interest_Accruals_Job;
 
@@ -92,7 +92,6 @@ public class InterestAccrualService : IInterestAccrualService
                     booking.Position != 0 && // Has position
                     booking.MaturityDate > processingDate); // Not matured
 
-            // Execute query and materialize results
             var activeBookings = await activeBookingsQuery.ToListAsync();
 
             _logger.LogInformation("Found {Count} active security bookings for processing",
@@ -522,61 +521,90 @@ public class InterestAccrualService : IInterestAccrualService
         DateOnly coreBankingDate, 
         DateOnly? startDateOnly)
     {
+        var transactionId = Guid.NewGuid().ToString(); // Unique identifier for this posting attempt
         var result = new JournalPostResponse();
-        var error = "";
-        
-        if (string.IsNullOrEmpty(interestAccount))
+        var context = new Dictionary<string, object>
         {
-            error = "Interest account is null or empty";
-            _logger.LogWarning(error);
-            return new JournalPostResponse { hasError = true, IsSuccess = false, ErrorMessage = error };
-        }
-
-        if (string.IsNullOrEmpty(expenseAccount))
-        {
-            error = "Expense account is null or empty";
-            _logger.LogError(error);
-            return new JournalPostResponse { hasError = true, IsSuccess = false, ErrorMessage = error };
-        }
-
-        _logger.LogInformation("Starting daily interest posting for {Amount} {Currency}", 
-            interest, currencyCode);
-
-        var journalLedgerPost = new JournalPostModel
-        {
-            creditEntries = new List<Creditentry>
-            {
-                new()
-                {
-                    creditAmount = interest,
-                    creditAccountNumber = interestAccount,
-                    creditNarration = $"Daily interest accrual for {producttype}"
-                }
-            },
-            debitEntries = new List<Debitentry>
-            {
-                new()
-                {
-                    debitAmount = interest,
-                    debitAccountNumber = expenseAccount,
-                    debitNarration = $"Daily interest accrual for {producttype}"
-                }
-            },
-            currencyCode = currencyCode,
-            reconciliationRemarks = $"Investment Daily interest of {days} days for {producttype}",
-            transactionSubSource = TransactionSubSource.DEPOSITINTERESTACCRUAL,
-            valueDate = coreBankingDate,
-            transactionCategory = TransactionCategory.SI,
-            ChannelId = "EOC_001"
+            ["TransactionId"] = transactionId,
+            ["InterestAccount"] = interestAccount,
+            ["CustomerAccount"] = customerInvestmentAccount,
+            ["ExpenseAccount"] = expenseAccount,
+            ["Amount"] = interest,
+            ["Currency"] = currencyCode,
+            ["ValueDate"] = coreBankingDate,
+            ["ProductType"] = producttype
         };
-
-        if (string.IsNullOrEmpty(token))
-        {
-            _logger.LogWarning("Authentication token is empty");
-        }
 
         try
         {
+            // Validate accounts
+            if (string.IsNullOrEmpty(interestAccount))
+            {
+                var error = "Interest account is null or empty";
+                _logger.LogWarning("{Error} - Transaction: {TransactionId}, Account: {Account}", 
+                    error, transactionId, interestAccount);
+                return new JournalPostResponse 
+                { 
+                    hasError = true, 
+                    IsSuccess = false, 
+                    ErrorMessage = error,
+                    requestId = transactionId 
+                };
+            }
+
+            if (string.IsNullOrEmpty(expenseAccount))
+            {
+                var error = "Expense account is null or empty";
+                _logger.LogError("{Error} - Transaction: {TransactionId}, Account: {Account}", 
+                    error, transactionId, expenseAccount);
+                return new JournalPostResponse 
+                { 
+                    hasError = true, 
+                    IsSuccess = false, 
+                    ErrorMessage = error,
+                    requestId = transactionId
+                };
+            }
+
+            _logger.LogInformation(
+                "Starting daily interest posting - Transaction: {TransactionId}, Amount: {Amount}, Currency: {Currency}, Product: {Product}", 
+                transactionId, interest, currencyCode, producttype);
+
+            var journalLedgerPost = new JournalPostModel
+            {
+                requestId = transactionId,
+                creditEntries = new List<Creditentry>
+                {
+                    new()
+                    {
+                        creditAmount = interest,
+                        creditAccountNumber = interestAccount,
+                        creditNarration = $"Daily interest accrual for {producttype} - {transactionId}"
+                    }
+                },
+                debitEntries = new List<Debitentry>
+                {
+                    new()
+                    {
+                        debitAmount = interest,
+                        debitAccountNumber = expenseAccount,
+                        debitNarration = $"Daily interest accrual for {producttype} - {transactionId}"
+                    }
+                },
+                currencyCode = currencyCode,
+                reconciliationRemarks = $"Investment Daily interest of {days} days for {producttype} - {transactionId}",
+                transactionSubSource = TransactionSubSource.DEPOSITINTERESTACCRUAL,
+                valueDate = coreBankingDate,
+                transactionCategory = TransactionCategory.SI,
+                ChannelId = "EOC_001"
+            };
+
+            if (string.IsNullOrEmpty(token))
+            {
+                _logger.LogWarning("Authentication token is empty - Transaction: {TransactionId}", transactionId);
+            }
+
+            // Post journal entry
             result = await PostJournalDailyEOD(
                 journalLedgerPost, 
                 approved_By_BranchName, 
@@ -584,75 +612,163 @@ public class InterestAccrualService : IInterestAccrualService
                 currencyCode, 
                 token, 
                 coreBankingDate);
+
+            if (!result.IsSuccess)
+            {
+                _logger.LogError(
+                    "Journal posting failed - Transaction: {TransactionId}, Error: {Error}, Context: {@Context}", 
+                    transactionId, 
+                    result.ErrorMessage,
+                    context);
+            }
+            else
+            {
+                _logger.LogInformation(
+                    "Journal posted successfully - Transaction: {TransactionId}, JournalId: {JournalId}", 
+                    transactionId,
+                    result.value?.transactionId);
+            }
+
+            // Ensure we have a request ID
+            result.requestId = transactionId;
+            return result;
         }
         catch (Exception ex)
         {
-            _logger.LogError(ex, "Error in PostToLedgerForDailyInterestAccural - PostJournalDailyEOD");
-            return new JournalPostResponse { hasError = true, IsSuccess = false, ErrorMessage = ex.Message };
-        }
+            _logger.LogError(ex, 
+                "Error in PostToLedgerForDailyInterestAccural - Transaction: {TransactionId}, Context: {@Context}", 
+                transactionId,
+                context);
 
-        return result;
+            return new JournalPostResponse 
+            { 
+                hasError = true, 
+                IsSuccess = false, 
+                ErrorMessage = ex.Message,
+                requestId = transactionId
+            };
+        }
     }
 
-    private async Task<JournalPostResponse> PostJournalDailyEOD(JournalPostModel model, string approved_By_BranchName,
-        string created_By_Branch, string currencyCode, string token, DateOnly coreBankingDate)
+    private async Task<JournalPostResponse> PostJournalDailyEOD(
+        JournalPostModel model, 
+        string approved_By_BranchName,
+        string created_By_Branch, 
+        string currencyCode, 
+        string token, 
+        DateOnly coreBankingDate)
     {
-        model.valueDate = coreBankingDate;
-
-        JournalDefaultsforEod(model, approved_By_BranchName, created_By_Branch, currencyCode, coreBankingDate);
-
-        var jsonModel = JsonConvert.SerializeObject(model);
-        if (string.IsNullOrEmpty(model.currencyCode))
+        try
         {
-            _logger.LogWarning("{investmentProduct.ProductCode} does not have a currency code, {booking.InvestmentId}");
-            return new JournalPostResponse
-            { hasError = true, IsSuccess = false, ErrorMessage = $"does not have a currency code: {jsonModel}" };
+            model.valueDate = coreBankingDate;
+
+            JournalDefaultsforEod(model, approved_By_BranchName, created_By_Branch, currencyCode, coreBankingDate);
+
+            var jsonModel = JsonConvert.SerializeObject(model);
+            
+            if (string.IsNullOrEmpty(model.currencyCode))
+            {
+                _logger.LogWarning(
+                    "Missing currency code - Transaction: {TransactionId}, Request: {Request}", 
+                    model.requestId, 
+                    jsonModel);
+
+                return new JournalPostResponse
+                { 
+                    hasError = true, 
+                    IsSuccess = false, 
+                    ErrorMessage = $"Currency code is required",
+                    requestId = model.requestId
+                };
+            }
+
+            var baseUrl = Environment.GetEnvironmentVariable(EnvNames.AccountingUrl);
+            var url = $"{baseUrl}/postjournal/investment";
+
+            _logger.LogInformation(
+                "Posting journal - Transaction: {TransactionId}, URL: {Url}", 
+                model.requestId, 
+                url);
+
+            var result = await _httpclient.PostDatawithkey<JournalPostResponse>(
+                model, 
+                url, 
+                token, 
+                "api-key", // TODO: Get from configuration
+                true);
+
+            if (!result.status)
+            {
+                _logger.LogError(
+                    "Journal posting failed - Transaction: {TransactionId}, Error: {Error}, Request: {Request}", 
+                    model.requestId,
+                    result.message,
+                    jsonModel);
+
+                return new JournalPostResponse
+                {
+                    hasError = true,
+                    IsSuccess = false,
+                    ErrorMessage = result.message,
+                    requestId = model.requestId
+                };
+            }
+
+            return result.data;
         }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex,
+                "Error posting journal - Transaction: {TransactionId}, Model: {@Model}",
+                model.requestId,
+                model);
 
-        var baseUrl = Environment.GetEnvironmentVariable(EnvNames.AccountingUrl);
-
-        var url = $"{baseUrl}/postjournal/investment";
-
-        JournalPostResponse result = default;
-
-        if (result is null)
-            return new JournalPostResponse
-            { hasError = true, IsSuccess = false, ErrorMessage = $"Journal Posting Returned Null: {jsonModel}" };
-
-        if (!result.IsSuccess && result.hasError)
             return new JournalPostResponse
             {
-                ErrorMessage =
-                    $"{result.ErrorMessage} {string.Join(",", result.errors?.Values.SelectMany(e => e).Select(er => er).ToArray())}",
                 hasError = true,
-                IsSuccess = false
+                IsSuccess = false,
+                ErrorMessage = ex.Message,
+                requestId = model.requestId
             };
-        return result;
+        }
     }
 
-    private static void JournalDefaultsforEod(JournalPostModel model, string approved_By_BranchName,
-        string created_By_Branch, string currencyCode, DateOnly coreBankingDate)
+    private static void JournalDefaultsforEod(
+        JournalPostModel model, 
+        string approved_By_BranchName,
+        string created_By_Branch, 
+        string currencyCode, 
+        DateOnly coreBankingDate)
     {
-        model.approvedBy = Environment.GetEnvironmentVariable(EnvNames.EodUser);
-        model.postedBy = Environment.GetEnvironmentVariable(EnvNames.EodUser);
-        model.InitiatedBy = Environment.GetEnvironmentVariable(EnvNames.EodUser);
-        model.InitiatedByBranchCode =
-            string.IsNullOrEmpty(created_By_Branch) ? Guid.Empty.ToString() : created_By_Branch;
-        model.PostedByBranchCode = model.InitiatedByBranchCode;
-        model.approvedBy = Environment.GetEnvironmentVariable(EnvNames.EodUser);
-        if (!string.IsNullOrEmpty(approved_By_BranchName))
-            model.ApprovedByBranchCode = approved_By_BranchName;
-        else
-            model.ApprovedByBranchCode = Guid.Empty.ToString();
+        try
+        {
+            model.approvedBy = Environment.GetEnvironmentVariable(EnvNames.EodUser);
+            model.postedBy = Environment.GetEnvironmentVariable(EnvNames.EodUser);
+            model.InitiatedBy = Environment.GetEnvironmentVariable(EnvNames.EodUser);
+            model.InitiatedByBranchCode = string.IsNullOrEmpty(created_By_Branch) ? 
+                Guid.Empty.ToString() : 
+                created_By_Branch;
+            model.PostedByBranchCode = model.InitiatedByBranchCode;
+            model.ApprovedByBranchCode = string.IsNullOrEmpty(approved_By_BranchName) ? 
+                Guid.Empty.ToString() : 
+                approved_By_BranchName;
 
-        model.currencyCode = currencyCode;
-        model.valueDate = coreBankingDate;
+            model.currencyCode = currencyCode;
+            model.valueDate = coreBankingDate;
 
-        model.approvedDate = new DateTime(DateTime.UtcNow.Date.Year, DateTime.UtcNow.Date.Month,
-            DateTime.UtcNow.Date.Day, 2, 0, 0, DateTimeKind.Utc);
-        model.postedDate = new DateTime(DateTime.UtcNow.Date.Year, DateTime.UtcNow.Date.Month, DateTime.UtcNow.Date.Day,
-            2, 0, 0, DateTimeKind.Utc);
-        model.InitiatedDate = new DateTime(DateTime.UtcNow.Date.Year, DateTime.UtcNow.Date.Month,
-            DateTime.UtcNow.Date.Day, 2, 0, 0, DateTimeKind.Utc);
+            var processingTime = new DateTime(DateTime.UtcNow.Date.Year, 
+                DateTime.UtcNow.Date.Month,
+                DateTime.UtcNow.Date.Day, 
+                2, 0, 0, 
+                DateTimeKind.Utc);
+
+            model.approvedDate = processingTime;
+            model.postedDate = processingTime;
+            model.InitiatedDate = processingTime;
+        }
+        catch (Exception ex)
+        {
+            throw new Exception($"Error setting journal defaults - Transaction: {model.requestId}", ex);
+        }
     }
 }
