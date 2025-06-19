@@ -449,6 +449,9 @@ namespace RetailCore_Securities_Management.Infrastructure.Migrations
                     b.Property<string>("BuyCounterParty")
                         .HasColumnType("text");
 
+                    b.Property<decimal>("BuyPrice")
+                        .HasColumnType("numeric");
+
                     b.Property<decimal?>("Commission")
                         .HasColumnType("numeric");
 
@@ -572,6 +575,9 @@ namespace RetailCore_Securities_Management.Infrastructure.Migrations
                     b.Property<string>("SellCounterParty")
                         .HasColumnType("text");
 
+                    b.Property<decimal>("SellPrice")
+                        .HasColumnType("numeric");
+
                     b.Property<Guid?>("SubAccountId")
                         .HasColumnType("uuid");
 
@@ -632,6 +638,9 @@ namespace RetailCore_Securities_Management.Infrastructure.Migrations
 
                     b.Property<string>("BuyCounterParty")
                         .HasColumnType("text");
+
+                    b.Property<decimal>("BuyPrice")
+                        .HasColumnType("numeric");
 
                     b.Property<decimal>("Commission")
                         .HasColumnType("numeric");
@@ -708,6 +717,9 @@ namespace RetailCore_Securities_Management.Infrastructure.Migrations
                     b.Property<string>("SellCounterParty")
                         .HasColumnType("text");
 
+                    b.Property<decimal>("SellPrice")
+                        .HasColumnType("numeric");
+
                     b.Property<DateTime>("Updated_At")
                         .HasColumnType("timestamp with time zone");
 
@@ -753,6 +765,12 @@ namespace RetailCore_Securities_Management.Infrastructure.Migrations
                         .HasColumnType("integer");
 
                     b.Property<decimal>("BuyConsideration")
+                        .HasColumnType("numeric");
+
+                    b.Property<string>("BuyCounterParty")
+                        .HasColumnType("text");
+
+                    b.Property<decimal>("BuyPrice")
                         .HasColumnType("numeric");
 
                     b.Property<decimal>("Commission")
@@ -840,6 +858,12 @@ namespace RetailCore_Securities_Management.Infrastructure.Migrations
                         .HasColumnType("text");
 
                     b.Property<decimal>("SellConsideration")
+                        .HasColumnType("numeric");
+
+                    b.Property<string>("SellCounterParty")
+                        .HasColumnType("text");
+
+                    b.Property<decimal>("SellPrice")
                         .HasColumnType("numeric");
 
                     b.Property<string>("SubAccountId")

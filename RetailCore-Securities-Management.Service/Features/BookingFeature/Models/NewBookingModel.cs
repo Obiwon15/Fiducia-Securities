@@ -26,6 +26,8 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature.Model
         public decimal SellConsideration { get; set; }
         public string BuyCounterParty { get; set; }
         public string SellCounterParty { get; set; }
+        public decimal BuyPrice { get; set; }
+        public decimal SellPrice { get; set; } 
 
         #region for customers
         public Guid? CustomerPortfolioId { get; set; }
