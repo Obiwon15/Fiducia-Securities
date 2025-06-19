@@ -49,8 +49,11 @@ namespace RetailCore_Securities_Management.Domain.Entities.Booking
         public string SellCounterParty { get; set; }
         public decimal BuyConsideration { get; set; }
         public decimal SellConsideration { get; set; }
-        public decimal BuyPrice { get; set; }
-        public decimal SellPrice { get; set; }
+        public decimal? BuyPrice { get; set; }
+        public decimal? SellPrice { get; set; }
+        public decimal? BuyYield { get; set; }
+        public decimal? SellYield { get; set; }
+        public decimal? NetSettlement { get; set; }
 
 
     }
