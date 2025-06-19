@@ -1,7 +1,7 @@
 using Microsoft.Extensions.Logging;
 using RetailCore_Securities_Management.Domain.Entities.GLMapping;
 using System.ComponentModel.DataAnnotations;
-using System.Text.Json;
+using Microsoft.EntityFrameworkCore; // Add this for ToListAsync
 
 namespace Securities_Daily_Interest_Accruals_Job;
 
@@ -47,9 +47,8 @@ public class InterestAccrualService : IInterestAccrualService
             var isHolidayData = await _httpclient.PostData<IsHolidayResponseModel>(
                 new { date = processingDate.ToString("yyyy-MM-dd") },
                 Environment.GetEnvironmentVariable(EnvNames.Fiscal_Period_Url) ?? 
-                "https://qa-api-seabaas.sterling.ng/fiscal-period/api/v2/fiscal-periods/date-info",
+                "https://dev-api-seabaas.sterling.ng/fiscal-period/api/v2/fiscal-periods/date-info",
                 loginToken);
-
             var processingInfo = new AccrualProcessingInfo
             {
                 ProcessingDate = processingDate,
@@ -61,22 +60,25 @@ public class InterestAccrualService : IInterestAccrualService
                 JobId = Guid.NewGuid()
             };
 
-            // Get all active interest-bearing security bookings
-            var activeBookings = await _securityBooking.GetAllQueryable(booking =>
-                booking.ValueDate <= processingDate && // Only settled positions
-                booking.ProductType == ProductType.InterestBearing && // Only interest bearing
-                !booking.Deleted && 
-                booking.Position != 0 && // Has position
-                booking.MaturityDate > processingDate); // Not matured
+            // Get active securities query
+            var activeBookingsQuery = await _securityBooking.GetAllQueryable(
+                filter: booking => 
+                    booking.ValueDate <= processingDate && // Only settled positions
+                    booking.ProductType == ProductType.InterestBearing && // Only interest bearing
+                    !booking.Deleted && 
+                    booking.Position != 0 && // Has position
+                    booking.MaturityDate > processingDate); // Not matured
+
+            // Execute query and materialize results
+            var activeBookings = await activeBookingsQuery.ToListAsync();
 
             _logger.LogInformation("Found {Count} active security bookings for processing", 
-                activeBookings.Count());
+                activeBookings.Count);
 
             foreach (var booking in activeBookings)
             {
                 try
                 {
-                    // Get product info for reference data
                     var product = await _productRepository.GetByIdAsync(booking.ProductId);
                     if (product == null)
                     {
@@ -126,7 +128,6 @@ public class InterestAccrualService : IInterestAccrualService
 
             var previousAccrual = await GetPreviousAccrual(booking.Id, processingInfo.ProcessingDate);
 
-            // Calculate daily accrual based on actual position
             var dailyAccrual = CalculateDailyAccrual(
                 Math.Abs(booking.Position), // Use absolute position value
                 product.CouponRate.Value,
@@ -137,7 +138,6 @@ public class InterestAccrualService : IInterestAccrualService
             // Calculate new cumulative accrual
             var cumulativeAccrual = (previousAccrual?.CumulativeAccruedInterest ?? 0) + dailyAccrual;
 
-            // Create accrual record
             var accrualRecord = new InterestAccrual
             {
                 Id = Guid.NewGuid(),
@@ -159,7 +159,7 @@ public class InterestAccrualService : IInterestAccrualService
                 IsHolidayPeriod = processingInfo.IsHolidayPeriod,
                 NextBusinessDay = processingInfo.NextBusinessDay,
                 BookingType = booking.BookingType,
-                Position = booking.Position
+                Position = booking.Position,
             };
 
             await _interestAccruals.AddAsync(accrualRecord);
@@ -224,7 +224,7 @@ public class InterestAccrualService : IInterestAccrualService
             CountBasis.Actual_Actual => DateTime.IsLeapYear(processingDate.Year) ? 366m : 365m,
             CountBasis.Actual_360 => 360m,
             CountBasis.Actual_365 => 365m,
-            CountBasis.A360_360 => 360m,
+            CountBasis.Thirty_360 => 360m,
             _ => throw new ArgumentException($"Unsupported day count basis: {dayCountBasis}")
         };
 
@@ -256,12 +256,12 @@ public class InterestAccrualService : IInterestAccrualService
     {
         LoginModel model = new()
         {
-            Email = Environment.GetEnvironmentVariable(EnvNames.EodUser) ?? "admin@appquest.com",
-            Password = Environment.GetEnvironmentVariable(EnvNames.EodPassword)
+            Email = Environment.GetEnvironmentVariable(EnvNames.EodUser) ?? "admin@peerless.com",
+            Password = Environment.GetEnvironmentVariable(EnvNames.EodPassword) ?? "Password@@1"
         };
 
         var baseUrl = Environment.GetEnvironmentVariable(EnvNames.AuthUrl) ??
-                      "https://qa-retailcore-auth-api.sterling.ng";
+                      "https://dev-retailcore-auth-api.sterling.ng";
         var url = $"{baseUrl}/api/v1/auth/login/";
         try
         {
@@ -406,27 +406,27 @@ public class InterestAccrualService : IInterestAccrualService
                 SecurityCode = booking.SecurityCode,
                 BookingTransactionType = BookingTransactionType.DailyAccrual,
                 TransactionType = BookingTransactionType.DailyAccrual,
-                //Amount = accrual.DailyAccrualAmount,
+                AccruedInterest = accrual.DailyAccrualAmount,
                 CouponRate = accrual.CouponRate ?? 0,
                 ValueDate = processingInfo.ProcessingDate,
                 Currency = booking.Currency,
-                //Portfolio_Type_Category = booking.Portfolio_Type_Category,
-                //Portfolio_Type_Sub_Category = booking.Portfolio_Type_Sub_Category,
-                //TransactionReference = accrual.TransactionReference,
-                //TransactionId = journalResponse.TransactionId,
+                JournalPostingReference = journalResponse.value.transactionId,
+                TransactionId = journalResponse.value.transactionId,
                 IsJournalPosted = true,
                 IsCompleted = true,
                 Created_By = Environment.GetEnvironmentVariable(EnvNames.EodUser),
                 Approved_By = Environment.GetEnvironmentVariable(EnvNames.EodUser),
                 Created_By_Branch = booking.Created_By_Branch,
-                //Approved_By_Branch = booking.Approved_By_Branch,
-                //Narration = $"Daily Interest Accrual for {booking.SecurityCode} - {booking.Portfolio_Type_Category} - {booking.BookingType}",
-                //SourceAccount = portfolioCategory.CouponRecievableAccount,
+                Approved_By_BranchName = booking.Approved_By_BranchName,
+                Narration = $"Daily Interest Accrual for {booking.SecurityCode} - {booking.Portfolio_Type_Category} - {booking.BookingType}",
+                DestinationCasaAccount = portfolioCategory.CouponRecievableAccount,
+                AccrualDays = processingInfo.AccrualDays,
+                //Portfolio_Type_Category = booking.Portfolio_Type_Category,
+                //Portfolio_Type_Sub_Category = booking.Portfolio_Type_Sub_Category,
                 //DestinationAccount = portfolioCategory.PorLAccount,
                 //ProcessingJobId = processingInfo.JobId,
                 //IsHolidayPeriod = processingInfo.IsHolidayPeriod,
-                //AccrualDays = processingInfo.AccrualDays,
-                //Position = booking.Position
+                //Position = booking.Positiony
             };
 
             await _securityTransaction.AddAsync(transaction);
@@ -571,7 +571,7 @@ public class InterestAccrualService : IInterestAccrualService
 
         JournalDefaultsforEod(model, Approved_By_BranchName, Created_By_Branch, CurrencyCode, coreBankingDate);
 
-        var jsonModel = JsonSerializer.Serialize(model);
+        var jsonModel = JsonConvert.SerializeObject(model);
         if (string.IsNullOrEmpty(model.currencyCode))
         {
             _logger.LogWarning("{investmentProduct.ProductCode} does not have a currency code, {booking.InvestmentId}");
