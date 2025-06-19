@@ -689,7 +689,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
             st.SubAccountId = model.SubAccountId?.ToString();
             st.CustomerTransactionType = BookingTransactionType.Settlement;
 
-            await SubAccountChecks(model.SubAccountId.Value, st.Consideration, st.BookingType, st.BookingTransactionType);
+            await SubAccountChecks(model.SubAccountId.Value, st.Consideration, st.BookingType, st.BookingTransactionType); 
 
 
 
