@@ -58,6 +58,7 @@ namespace RetailCore_Securities_Management.Domain.Entities.Booking
 
         ///new
         public int AccrualDays { get; set; }
+        public decimal Position { get; set; }
         
     }
 }
