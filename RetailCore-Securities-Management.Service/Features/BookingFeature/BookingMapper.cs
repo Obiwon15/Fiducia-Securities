@@ -114,5 +114,6 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
 
             request.LastComment = $"{ActionText(request.BookingTransactionType)}  Approved";
         }
+
     }
 }

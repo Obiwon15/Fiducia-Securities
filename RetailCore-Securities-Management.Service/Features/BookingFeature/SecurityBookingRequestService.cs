@@ -1,3 +1,4 @@
+using Azure.Core;
 using Excel.FinancialFunctions;
 using RetailCore_Securities_Management.Domain.Common;
 using RetailCore_Securities_Management.Domain.Entities;
@@ -124,7 +125,24 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
 
             return new AppResponse<bool>(true, $"Booking {record.RequestType.ToString()} approved", null);
         }
+        public async Task<AppResponse<Guid>> Edit(Guid bookingId, NewBookingModel model, AppUser user)
+        {
+            var record = await _repo.GetByIdAsync(bookingId);
+            if (record is null)
+                throw new ValidationException("Booking not found");
+            if (record.RequestStatus != RequestStatus.InReview)
+            {
+                throw new ValidationException("Booking not In Review Status");
+            }
+           
+            record.Updated_At = DateTime.UtcNow;
+            record.RequestStatus = RequestStatus.Draft;
 
+            await _repo.UpdateAsync(record);
+           
+
+            return new AppResponse<Guid>(record.Id, "Request saved as draft", null);
+        }
         public async Task<AppResponse<bool>> RejectRequest(Guid requestId, AppUser user, RejectRequestModel model)
         {
             var rejectrecord = await _repo.GetByIdAsync(requestId);
