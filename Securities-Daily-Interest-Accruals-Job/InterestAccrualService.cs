@@ -151,7 +151,7 @@ public class InterestAccrualService : IInterestAccrualService
             var previousAccrual = await GetPreviousAccrual(booking.Id, processingInfo.ProcessingDate);
 
             var dailyAccrual = CalculateDailyAccrual(
-                Math.Abs(booking.Position), // Use absolute position value
+                Math.Abs(booking.Position), 
                 product.CouponRate.Value,
                 product.CountBasis,
                 processingInfo.ProcessingDate,
@@ -239,8 +239,6 @@ public class InterestAccrualService : IInterestAccrualService
         int daysToAccrue = 1)
     {
         var perCouponRate = couponRate / 100;
-
-        // Daily Interest = (Position × Annual Coupon Rate) / Day Count Denominator
         var denominator = dayCountBasis switch
         {
             CountBasis.Actual_Actual => DateTime.IsLeapYear(processingDate.Year) ? 366m : 365m,
@@ -338,7 +336,6 @@ public class InterestAccrualService : IInterestAccrualService
                 throw new ValidationException($"Portfolio category GL mapping not found for {booking.Portfolio_Type_Category}");
             }
 
-            // Validate accrual amount
             if (accrual.DailyAccrualAmount <= 0)
             {
                 _logger.LogWarning("Skipping zero or negative accrual amount for booking {BookingId}", booking.Id);
@@ -369,8 +366,7 @@ public class InterestAccrualService : IInterestAccrualService
                     booking.Approved_By_BranchName,
                     booking.Created_By_Branch,
                     loginToken,
-                    processingInfo.ProcessingDate,
-                    null);
+                    processingInfo.ProcessingDate);
 
                 retryCount++;
 
@@ -408,7 +404,7 @@ public class InterestAccrualService : IInterestAccrualService
         catch (Exception ex)
         {
             _logger.LogError(ex, "Error posting journal for booking {BookingId}", booking.Id);
-            throw; // Rethrow to mark the entire booking processing as failed
+            throw; 
         }
     }
 
@@ -482,14 +478,10 @@ public class InterestAccrualService : IInterestAccrualService
 
             // Validate critical fields
             if (string.IsNullOrEmpty(transaction.SecurityCode))
-            {
                 throw new ValidationException($"Security code is required for booking {booking.Id}");
-            }
 
             if (transaction.AccruedInterest <= 0)
-            {
                 throw new ValidationException($"Invalid accrued interest amount for booking {booking.Id}");
-            }
 
             await _securityTransaction.AddAsync(transaction);
 
@@ -503,7 +495,7 @@ public class InterestAccrualService : IInterestAccrualService
         catch (Exception ex)
         {
             _logger.LogError(ex, "Error saving accrual transaction for booking {BookingId}", booking.Id);
-            throw; // Rethrow to rollback the entire posting
+            throw; 
         }
     }
 
@@ -518,12 +510,11 @@ public class InterestAccrualService : IInterestAccrualService
         string approved_By_BranchName, 
         string created_By_Branch, 
         string token,
-        DateOnly coreBankingDate, 
-        DateOnly? startDateOnly)
+        DateOnly coreBankingDate)
     {
-        var transactionId = Guid.NewGuid().ToString(); // Unique identifier for this posting attempt
+        var transactionId = Guid.NewGuid().ToString(); 
         var result = new JournalPostResponse();
-        var context = new Dictionary<string, object>
+        var postingLogInfo = new Dictionary<string, object>
         {
             ["TransactionId"] = transactionId,
             ["InterestAccount"] = interestAccount,
@@ -537,7 +528,6 @@ public class InterestAccrualService : IInterestAccrualService
 
         try
         {
-            // Validate accounts
             if (string.IsNullOrEmpty(interestAccount))
             {
                 var error = "Interest account is null or empty";
@@ -600,9 +590,7 @@ public class InterestAccrualService : IInterestAccrualService
             };
 
             if (string.IsNullOrEmpty(token))
-            {
                 _logger.LogWarning("Authentication token is empty - Transaction: {TransactionId}", transactionId);
-            }
 
             // Post journal entry
             result = await PostJournalDailyEOD(
@@ -619,7 +607,7 @@ public class InterestAccrualService : IInterestAccrualService
                     "Journal posting failed - Transaction: {TransactionId}, Error: {Error}, Context: {@Context}", 
                     transactionId, 
                     result.ErrorMessage,
-                    context);
+                    postingLogInfo);
             }
             else
             {
@@ -629,7 +617,6 @@ public class InterestAccrualService : IInterestAccrualService
                     result.value?.transactionId);
             }
 
-            // Ensure we have a request ID
             result.requestId = transactionId;
             return result;
         }
@@ -638,7 +625,7 @@ public class InterestAccrualService : IInterestAccrualService
             _logger.LogError(ex, 
                 "Error in PostToLedgerForDailyInterestAccural - Transaction: {TransactionId}, Context: {@Context}", 
                 transactionId,
-                context);
+                postingLogInfo);
 
             return new JournalPostResponse 
             { 
