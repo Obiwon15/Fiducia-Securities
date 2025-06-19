@@ -46,7 +46,7 @@ public class InterestAccrualService : IInterestAccrualService
 
             var isHolidayData = await _httpclient.PostData<IsHolidayResponseModel>(
                 new { date = processingDate.ToString("yyyy-MM-dd") },
-                Environment.GetEnvironmentVariable(EnvNames.Fiscal_Period_Url) ?? 
+                Environment.GetEnvironmentVariable(EnvNames.Fiscal_Period_Url) ??
                 "https://dev-api-seabaas.sterling.ng/fiscal-period/api/v2/fiscal-periods/date-info",
                 loginToken);
 
@@ -76,26 +76,26 @@ public class InterestAccrualService : IInterestAccrualService
             {
                 ProcessingDate = processingDate,
                 IsHolidayPeriod = isHolidayData.data.Data.IsHoliday,
-                NextBusinessDay = isHolidayData.data.Data.IsHoliday ? 
+                NextBusinessDay = isHolidayData.data.Data.IsHoliday ?
                     DateOnly.Parse(isHolidayData.data.Data.NextBusinessDay) : null,
-                AccrualDays = isHolidayData.data.Data.IsHoliday ? 
+                AccrualDays = isHolidayData.data.Data.IsHoliday ?
                     (DateOnly.Parse(isHolidayData.data.Data.NextBusinessDay).DayNumber - processingDate.DayNumber) : 1,
                 JobId = Guid.NewGuid()
             };
 
             // Get active securities query
             var activeBookingsQuery = await _securityBooking.GetAllQueryable(
-                filter: booking => 
+                filter: booking =>
                     booking.ValueDate <= processingDate && // Only settled positions
                     booking.ProductType == ProductType.InterestBearing && // Only interest bearing
-                    !booking.Deleted && 
+                    !booking.Deleted &&
                     booking.Position != 0 && // Has position
                     booking.MaturityDate > processingDate); // Not matured
 
             // Execute query and materialize results
             var activeBookings = await activeBookingsQuery.ToListAsync();
 
-            _logger.LogInformation("Found {Count} active security bookings for processing", 
+            _logger.LogInformation("Found {Count} active security bookings for processing",
                 activeBookings.Count);
 
             foreach (var booking in activeBookings)
@@ -354,7 +354,7 @@ public class InterestAccrualService : IInterestAccrualService
                 if (retryCount > 0)
                 {
                     await Task.Delay(RETRY_DELAY_MS * retryCount);
-                    _logger.LogInformation("Retry attempt {RetryCount} for booking {BookingId}", 
+                    _logger.LogInformation("Retry attempt {RetryCount} for booking {BookingId}",
                         retryCount, booking.Id);
                 }
 
@@ -466,7 +466,7 @@ public class InterestAccrualService : IInterestAccrualService
         }
     }
 
-    private async Task<RetailCore_Securities_Management.Service.Features.JournalPostingFeatures.Models.JournalPostResponse> PostToLedgerForDailyInterestAccural(decimal interest, int days,
+    private async Task<JournalPostResponse> PostToLedgerForDailyInterestAccural(decimal interest, int days,
         string InterestAccount, string CustomerInvestmentAccount, string ExpenseAccount, string CurrencyCode,
         string producttype, string Approved_By_BranchName, string Created_By_Branch, string token,
         DateOnly coreBankingDate, DateOnly? startDateOnly)
