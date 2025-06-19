@@ -1,14 +1,11 @@
 ﻿using Microsoft.Extensions.Configuration;
 using Newtonsoft.Json;
-using System;
-using System.Collections.Generic;
+using Newtonsoft.Json.Converters;
+using Newtonsoft.Json.Serialization;
 using System.ComponentModel.DataAnnotations;
 using System.Diagnostics.CodeAnalysis;
-using System.Linq;
-using System.Net.Http;
 using System.Net.Http.Json;
 using System.Text;
-using System.Threading.Tasks;
 
 namespace RetailCore_Securities_Management.Service.Util
 {
@@ -31,17 +28,19 @@ namespace RetailCore_Securities_Management.Service.Util
             {
                 var _client = _httpClientFactory.CreateClient();
 
-                if (_client.DefaultRequestHeaders.Authorization == null && token is not null)
+                if (_client.DefaultRequestHeaders.Authorization == null && !string.IsNullOrWhiteSpace(token))
                 {
+                    token = token.StartsWith("Bearer ", StringComparison.OrdinalIgnoreCase)
+                       ? token : $"Bearer {token}";
                     _client.DefaultRequestHeaders.Add("Authorization", $"{token}");
                 }
 
-                var payload = System.Text.Json.JsonSerializer.Serialize(model);
-                var serverresponse = await _client.PostAsync(url, new StringContent(System.Text.Json.JsonSerializer.Serialize(model), Encoding.UTF8, "application/json"));
+                var payload = JsonConvert.SerializeObject(model);
+                var serverresponse = await _client.PostAsync(url, new StringContent(JsonConvert.SerializeObject(model), Encoding.UTF8, "application/json"));
                 // var serverresponse = await _client.PostAsJsonAsync(url, model);
                 var datastring = await serverresponse.Content.ReadAsStringAsync();
 
-                _logger.Information("path: {path}, payload: {payload}, response:{response}", url, System.Text.Json.JsonSerializer.Serialize(model), datastring);
+                _logger.Information("path: {path}, payload: {payload}, response:{response}", url, JsonConvert.SerializeObject(model), datastring);
 
                 if (serverresponse.StatusCode == System.Net.HttpStatusCode.Unauthorized)
                     throw new ValidationException("You are not authorised");
@@ -63,7 +62,11 @@ namespace RetailCore_Securities_Management.Service.Util
                 {
                     var data = JsonConvert.DeserializeObject<T>(datastring, new JsonSerializerSettings()
                     {
-                        Error = (sender, error) => error.ErrorContext.Handled = true
+                        ContractResolver = new CamelCasePropertyNamesContractResolver(),
+                        DateTimeZoneHandling = DateTimeZoneHandling.Utc,
+                        NullValueHandling = NullValueHandling.Ignore,
+                        Converters = { new StringEnumConverter(new CamelCaseNamingStrategy()) },
+                        Error = (sender, args) => args.ErrorContext.Handled = true
 
                     }) ?? default;
                     return (true, "Success", data!);

@@ -57,7 +57,7 @@ namespace Securities.Functions.Features.Discounts
                 case CountBasis.Actual_360:
                     days = 360;
                     break;
-                case CountBasis.A360_360:
+                case CountBasis.Thirty_360:
                     days = 360;
                     break;
                 default:
