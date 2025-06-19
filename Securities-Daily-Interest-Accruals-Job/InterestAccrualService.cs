@@ -511,49 +511,6 @@ public class InterestAccrualService : IInterestAccrualService
         }
     }
 
-    private async Task SaveAccrualTransactionTemp(JournalPostModel journalPost, decimal Interest, DateOnly? startDate,
-    JournalPostResponse postResponse, bool reversal, string CustomerId, Guid bookingId, string CreatedBy,
-    string ApprovedBy, string CustomerAccount)
-    {
-        try
-        {
-            var acrrualTransaction = new SecurityTransaction();
-            acrrualTransaction.Id = Guid.NewGuid();
-            acrrualTransaction.BookingTransactionType = BookingTransactionType.SoloTrade;
-            acrrualTransaction.CouponRate = Interest;
-            acrrualTransaction.OwnerId = CustomerId;
-            acrrualTransaction.SecurityBookingId = bookingId;
-            if (postResponse is not null && postResponse.IsSuccess)
-                acrrualTransaction.TransactionId = postResponse.value.transactionId;
-
-            if (journalPost is not null)
-            {
-                acrrualTransaction.Narration = journalPost.reconciliationRemarks;
-                if (startDate is not null)
-                    acrrualTransaction.ValueDate = startDate.Value;
-                else
-                    acrrualTransaction.ValueDate = journalPost.valueDate;
-            }
-            else
-            {
-                acrrualTransaction.Narration = "No narration";
-            }
-
-            acrrualTransaction.Created_By = CreatedBy;
-            acrrualTransaction.Approved_By = ApprovedBy;
-
-            acrrualTransaction.DestinationCasaAccount = $"{CustomerAccount}";
-
-            acrrualTransaction.IsJournalPosted = true;
-            acrrualTransaction.IsCompleted = true;
-
-            await _securityTransaction.AddAsync(acrrualTransaction);
-        }
-        catch (Exception ex)
-        {
-            _logger.LogError(ex, ex.Message ?? ex.InnerException?.Message);
-        }
-    }
     private async Task<JournalPostResponse> PostToLedgerForDailyInterestAccural(
         decimal interest, 
         int days,
