@@ -422,11 +422,8 @@ public class InterestAccrualService : IInterestAccrualService
     {
         try
         {
-            // Validate required data
             if (journalResponse?.value == null)
-            {
                 throw new ValidationException("Journal response or transaction ID is null");
-            }
 
             var transaction = new SecurityTransaction
             {
