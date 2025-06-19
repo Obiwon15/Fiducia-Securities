@@ -64,6 +64,8 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                 booking.Commission = model.Commission.Value;
                 booking.FMDQCharge = model.FMDQCharge.Value;
                 booking.Consideration = model.Consideration.Value;
+                booking.BuyYield = model.BuyYield;
+                booking.SellYield = model.SellYield;
             }
 
             return booking;
@@ -90,6 +92,8 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
             request.SellCounterParty = model.SellCounterParty;
             request.BuyPrice = model.BuyPrice;
             request.SellPrice = model.SellPrice;
+            request.BuyYield = model.BuyYield;
+            request.SellYield = model.SellYield;
         }
 
         private static string ActionText(BookingTransactionType bookingTransactionType)
