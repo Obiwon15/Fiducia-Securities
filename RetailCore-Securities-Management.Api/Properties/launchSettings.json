@@ -34,7 +34,13 @@
       "launchBrowser": true,
       "launchUrl": "swagger",
       "environmentVariables": {
-        "ASPNETCORE_ENVIRONMENT": "Development"
+        "ASPNETCORE_ENVIRONMENT": "Development",
+        "AUTH_SERVICE_API_URL": "https://dev-retailcore-auth-api.sterling.ng",
+        "EodUser": "admin@peerless.com",
+        "EodPassword": "Password@@1",
+        "Fiscal_Period_Url": "https://dev-api-seabaas.sterling.ng/fiscal-period/api/v2/fiscal-periods/date-info",
+        "CAMS_POST_JOURNAL_API_URL": "https://dev-peerless-seabaas-centraljournalposting.sterling.ng"
+
       }
     }
   }
