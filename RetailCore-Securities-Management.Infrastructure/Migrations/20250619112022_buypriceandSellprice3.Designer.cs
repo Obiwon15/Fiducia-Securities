@@ -12,8 +12,8 @@ using RetailCore_Securities_Management.Infrastructure;
 namespace RetailCore_Securities_Management.Infrastructure.Migrations
 {
     [DbContext(typeof(SecurityDbContext))]
-    [Migration("20250619102645_buypriceandSellprice")]
-    partial class buypriceandSellprice
+    [Migration("20250619112022_buypriceandSellprice3")]
+    partial class buypriceandSellprice3
     {
         /// <inheritdoc />
         protected override void BuildTargetModel(ModelBuilder modelBuilder)
@@ -452,8 +452,8 @@ namespace RetailCore_Securities_Management.Infrastructure.Migrations
                     b.Property<string>("BuyCounterParty")
                         .HasColumnType("text");
 
-                    b.Property<string>("BuyPrice")
-                        .HasColumnType("text");
+                    b.Property<decimal>("BuyPrice")
+                        .HasColumnType("numeric");
 
                     b.Property<decimal?>("Commission")
                         .HasColumnType("numeric");
@@ -578,8 +578,8 @@ namespace RetailCore_Securities_Management.Infrastructure.Migrations
                     b.Property<string>("SellCounterParty")
                         .HasColumnType("text");
 
-                    b.Property<string>("SellPrice")
-                        .HasColumnType("text");
+                    b.Property<decimal>("SellPrice")
+                        .HasColumnType("numeric");
 
                     b.Property<Guid?>("SubAccountId")
                         .HasColumnType("uuid");
@@ -642,8 +642,8 @@ namespace RetailCore_Securities_Management.Infrastructure.Migrations
                     b.Property<string>("BuyCounterParty")
                         .HasColumnType("text");
 
-                    b.Property<string>("BuyPrice")
-                        .HasColumnType("text");
+                    b.Property<decimal>("BuyPrice")
+                        .HasColumnType("numeric");
 
                     b.Property<decimal>("Commission")
                         .HasColumnType("numeric");
@@ -720,8 +720,8 @@ namespace RetailCore_Securities_Management.Infrastructure.Migrations
                     b.Property<string>("SellCounterParty")
                         .HasColumnType("text");
 
-                    b.Property<string>("SellPrice")
-                        .HasColumnType("text");
+                    b.Property<decimal>("SellPrice")
+                        .HasColumnType("numeric");
 
                     b.Property<DateTime>("Updated_At")
                         .HasColumnType("timestamp with time zone");
@@ -773,8 +773,8 @@ namespace RetailCore_Securities_Management.Infrastructure.Migrations
                     b.Property<string>("BuyCounterParty")
                         .HasColumnType("text");
 
-                    b.Property<string>("BuyPrice")
-                        .HasColumnType("text");
+                    b.Property<decimal>("BuyPrice")
+                        .HasColumnType("numeric");
 
                     b.Property<decimal>("Commission")
                         .HasColumnType("numeric");
@@ -866,8 +866,8 @@ namespace RetailCore_Securities_Management.Infrastructure.Migrations
                     b.Property<string>("SellCounterParty")
                         .HasColumnType("text");
 
-                    b.Property<string>("SellPrice")
-                        .HasColumnType("text");
+                    b.Property<decimal>("SellPrice")
+                        .HasColumnType("numeric");
 
                     b.Property<string>("SubAccountId")
                         .HasColumnType("text");
