@@ -67,9 +67,9 @@ namespace RetailCore_Securities_Management.Api.Controllers.v1
             return Ok(result);
         }
         [HttpPut("edit/{id}")]
-        public async Task<IActionResult> Edit([FromBody] NewBookingModel model, [FromRoute] Guid id)
+        public async Task<IActionResult> Edit([FromRoute] Guid id)
         {
-            var result = await _service.Edit(id, model, CurrentUser);
+            var result = await _service.Edit(id,CurrentUser);
             return Ok(result);
         }
 

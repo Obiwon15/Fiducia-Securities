@@ -125,7 +125,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
 
             return new AppResponse<bool>(true, $"Booking {record.RequestType.ToString()} approved", null);
         }
-        public async Task<AppResponse<Guid>> Edit(Guid bookingId, NewBookingModel model, AppUser user)
+        public async Task<AppResponse<Guid>> Edit(Guid bookingId, AppUser user)
         {
             var record = await _repo.GetByIdAsync(bookingId);
             if (record is null)
