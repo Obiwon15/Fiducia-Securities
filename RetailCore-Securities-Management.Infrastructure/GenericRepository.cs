@@ -15,6 +15,11 @@ namespace RetailCore_Securities_Management.Infrastructure
 
         }
 
+        public async Task<List<T>> GetAsync(Expression<Func<T, bool>> predicate)
+        {
+            return await _dbContext.Set<T>().Where(predicate).AsNoTracking().ToListAsync();
+        }
+
         public virtual async Task<T> GetByIdAsync(Guid id)
         {
             var entity = await _dbContext.Set<T>().FindAsync(id);

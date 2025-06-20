@@ -1,4 +1,5 @@
 using Securities_Revaluation_Job.Services;
+using static System.Formats.Asn1.AsnWriter;
 
 namespace Securities_Revaluation_Job
 {
@@ -17,48 +18,22 @@ namespace Securities_Revaluation_Job
         {
             _logger.LogInformation("MarketDataRefreshService started.");
 
+            using var scope = _services.CreateScope();
+
+            var processor = scope.ServiceProvider.GetRequiredService<IMarkToMarketProcessor>();
+
             while (!stoppingToken.IsCancellationRequested)
             {
-                using var scope = _services.CreateScope();
-
-                var trigger = scope.ServiceProvider.GetRequiredService<IMarkToMarketTriggerService>();
-                var validator = scope.ServiceProvider.GetRequiredService<IMarkToMarketValidationService>();
-                var processor = scope.ServiceProvider.GetRequiredService<IMarkToMarketProcessor>();
-                var valuer = scope.ServiceProvider.GetRequiredService<IMarkToMarketValuer>();
-
-                if (!await trigger.ShouldRunAsync())
-                {
-                    await Task.Delay(TimeSpan.FromMinutes(5), stoppingToken);
-                    continue;
-                }
-
-                if (!await validator.IsValidatedAsync())
-                {
-                    _logger.LogWarning("MTM data not validated.");
-                    await Task.Delay(TimeSpan.FromMinutes(5), stoppingToken);
-                    continue;
-                }
-
                 try
                 {
-                    var valuations = await processor.ProcessAsync();
-
-                    if (valuations.Any())
-                    {
-                        await valuer.ApplyValuationsAsync(valuations);
-                        _logger.LogInformation("Market data refreshed and valuations applied.");
-                    }
-                    else
-                    {
-                        _logger.LogInformation("No market data updates found.");
-                    }
+                    _logger.LogInformation("Starting MarkToMarketProcessor...");
+                    await processor.ProcessAsync();
+                    await Task.Delay(TimeSpan.FromHours(1), stoppingToken); //run hourly
                 }
                 catch (Exception ex)
                 {
                     _logger.LogError(ex, "Market data refresh failed.");
                 }
-
-                await Task.Delay(TimeSpan.FromMinutes(5), stoppingToken);
             }
         }
     }

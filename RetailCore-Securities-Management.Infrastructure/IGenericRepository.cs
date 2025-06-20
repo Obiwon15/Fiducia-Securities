@@ -9,6 +9,7 @@ namespace RetailCore_Securities_Management.Infrastructure
 {
     public interface IGenericRepository<T> : IDisposable where T : class
     {
+        Task<List<T>> GetAsync(Expression<Func<T, bool>> predicate);
         Task<T> GetByIdAsync(Guid id);
         Task<IReadOnlyList<T>> GetPagedReponseAsync(int pageNumber, int pageSize);
         Task<T> AddAsync(T entity);
