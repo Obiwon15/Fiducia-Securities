@@ -773,6 +773,9 @@ namespace RetailCore_Securities_Management.Infrastructure.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("uuid");
 
+                    b.Property<int>("AccrualDays")
+                        .HasColumnType("integer");
+
                     b.Property<decimal>("AccruedInterest")
                         .HasColumnType("numeric");
 
@@ -886,6 +889,9 @@ namespace RetailCore_Securities_Management.Infrastructure.Migrations
 
                     b.Property<string>("OwnerId")
                         .HasColumnType("text");
+
+                    b.Property<decimal>("Position")
+                        .HasColumnType("numeric");
 
                     b.Property<decimal>("Price")
                         .HasColumnType("numeric");
