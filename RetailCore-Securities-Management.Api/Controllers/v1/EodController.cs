@@ -1,6 +1,7 @@
 ﻿using Hangfire;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.CodeAnalysis.CSharp.Syntax;
 using RetailCore_Securities_Management.Domain.Models;
 using RetailCore_Securities_Management.Service.Features.BookingFeature.Models;
 using Securities_Amortization.Services;
@@ -43,9 +44,11 @@ namespace RetailCore_Securities_Management.Api.Controllers.v1
         [HttpPost("mark-to-market-revaluation")]
         public async Task<IActionResult> Revaluation()
         {
+            var a = _markToMarketProcessor.ProcessAsync();
+            return Ok("processing");
 
-            BackgroundJob.Enqueue(() => _markToMarketProcessor.ProcessAsync());
-            return Ok("Processing...");
+//            BackgroundJob.Enqueue(() => _markToMarketProcessor.ProcessAsync());
+//            return Ok("Processing...");
         }
 
         [HttpPost("maturity-processing")]
