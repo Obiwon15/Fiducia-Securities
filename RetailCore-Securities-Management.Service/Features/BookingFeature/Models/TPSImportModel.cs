@@ -63,6 +63,13 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature.Model
         public Guid? SubAccountId { get; set; }
         public Portfolio_Type_Category? Portfolio_Type_Category { get; set; }
         public decimal? DirtyPrice { get; set; }
+        public string BuyCounterParty { get; set; }
+        public string SellCounterParty { get; set; }
+        public decimal? BuyPrice { get; set; }
+        public decimal? SellPrice { get; set; }
+        public decimal? BuyYield { get; set; }
+        public decimal? SellYield { get; set; }
+        public decimal? NetSettlement { get; set; }
 
     }
 
