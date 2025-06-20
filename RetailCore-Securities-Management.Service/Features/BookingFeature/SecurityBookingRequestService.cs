@@ -660,12 +660,14 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
             st.SecurityName = product.SecurityName;
             st.Currency = product.Currency;
             st.Commission = model.Commission ?? 0;
-            st.SellConsideration = model.SellConsideration;
-            st.BuyConsideration = model.BuyConsideration;
+            st.SellConsideration = model.SellConsideration ?? 0;
+            st.BuyConsideration = model.BuyConsideration ?? 0;
             st.BuyCounterParty = model.BuyCounterParty;
             st.SellCounterParty = model.SellCounterParty;
             st.BuyPrice = model.BuyPrice;
             st.SellPrice = model.SellPrice;
+            st.BuyYield = model.BuyYield;
+            st.SellYield = model.SellYield;
 
             if (product.CouponRate.HasValue)
                 st.CouponRate = product.CouponRate.Value;
@@ -832,8 +834,14 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
             st.SecurityName = product.SecurityName;
             st.Currency = product.Currency;
             st.Commission = model.Commission ?? 0;
-            st.SellConsideration = model.SellConsideration;
-            st.BuyConsideration = model.BuyConsideration;
+            st.SellConsideration = model.SellConsideration ?? 0;
+            st.BuyConsideration = model.BuyConsideration ?? 0;
+            st.BuyCounterParty = model.BuyCounterParty;
+            st.SellCounterParty = model.SellCounterParty;
+            st.BuyPrice = model.BuyPrice ?? 0;
+            st.SellPrice = model.SellPrice ?? 0;
+            st.BuyYield = model.BuyYield ?? 0;
+            st.SellYield = model.SellYield;
 
 
             st.CustomerPortfolioId = securityBooking.CustomerPortfolioId.ToString();
