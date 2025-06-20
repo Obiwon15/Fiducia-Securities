@@ -37,7 +37,7 @@ namespace RetailCore_Securities_Management.Service.Features.BondCalculationFeatu
                     return 2;
                 case CountBasis.Actual_365:
                     return 3;
-                case CountBasis.A360_360:
+                case CountBasis.Thirty_360:
                     return 4;
                 default:
                     return 1;

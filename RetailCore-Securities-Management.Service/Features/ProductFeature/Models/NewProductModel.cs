@@ -41,8 +41,10 @@ namespace RetailCore_Securities_Management.Service.Features.ProductFeature.Model
         public CountBasis? CountBasis { get; set; }
 
         public bool IsDraft { get; set; }
+        public Guid SecAndFmdqCharge { get; set; }
+        public Guid Commsission { get; set; }
 
-        public  IEnumerable<ValidationResult> Validate(ValidationContext validationContext)
+        public IEnumerable<ValidationResult> Validate(ValidationContext validationContext)
         {
             var result = new List<ValidationResult>();
             if (!IsDraft)

@@ -51,6 +51,8 @@ namespace RetailCore_Securities_Management.Domain.Entities
         public string SecurityCode { get; set; }
         //The nominal amount of the bond/security
         public decimal CurrentAccruedInterest { get; set; }
+        public Guid SecAndFmdqCharge { get; set; }
+        public Guid Commsission { get; set; }
     }
 
     public enum CountBasis
@@ -61,11 +63,11 @@ namespace RetailCore_Securities_Management.Domain.Entities
         [Description("Actual/365")]
         Actual_365 = 1,
 
-        [Description("Actual/365")]
-        A360_360 = 2,
+        [Description("30/360")]
+        Thirty_360 = 2, // a.k.a. A360/360 or Bond Basis
 
         [Description("Actual/360")]
-        Actual_360 = 3,
+        Actual_360 = 3
     }
 
     public enum ProductType

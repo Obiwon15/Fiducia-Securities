@@ -18,6 +18,7 @@ namespace RetailCore_Securities_Management.Domain.Entities.GLMapping
         public string CouponRecievableAccountName { get; set; }
         public string Discount_PremiumAccount { get; set; }
         public string Discount_PremiumAccountName { get; set; }
+        //Profit or Loss Account
         public string PorLAccount { get; set; }
         public string PorLAccountName { get; set; }
         public string NewInvestmentAccount { get; set; }

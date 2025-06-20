@@ -54,6 +54,8 @@ namespace RetailCore_Securities_Management.Domain.Entities.Booking
         public decimal? BuyYield { get; set; }
         public decimal? SellYield { get; set; }
         public decimal? NetSettlement { get; set; }
+        public decimal? BuyDiscountRate { get; set; }
+        public decimal? SellDiscountRate { get; set; }
 
 
       ///Newly aded
@@ -62,5 +64,8 @@ namespace RetailCore_Securities_Management.Domain.Entities.Booking
         public string Narration { get; set; }
         public bool IsCompleted { get; set; }
         public bool IsJournalPosted { get; set; }
+
+        public int AccrualDays { get; set; }
+        public decimal Position { get; set; }
     }
 }

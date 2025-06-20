@@ -1,9 +1,7 @@
 ﻿using Hangfire;
-using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
-using Microsoft.CodeAnalysis.CSharp.Syntax;
+using RetailCore_Securities_Management.Domain.Common;
 using RetailCore_Securities_Management.Domain.Models;
-using RetailCore_Securities_Management.Service.Features.BookingFeature.Models;
 using Securities_Amortization.Services;
 using Securities_Coupon_Pay_Processing_Job;
 using Securities_Daily_Interest_Accruals_Job;
@@ -18,8 +16,12 @@ namespace RetailCore_Securities_Management.Api.Controllers.v1
         private readonly IAmortizationService _amortizationService;
         private readonly IInterestAccrualService _interestAccrualService;
         private readonly ICouponPaymentService _couponPaymentService;
-        
-        public EodController(IMarkToMarketProcessor markToMarketProcessor, IInterestAccrualService interestAccrualService, ICouponPaymentService couponPaymentService, IAmortizationService amortizationService)
+
+        public EodController(
+            IMarkToMarketProcessor markToMarketProcessor,
+            IInterestAccrualService interestAccrualService,
+            ICouponPaymentService couponPaymentService,
+            IAmortizationService amortizationService)
         {
             _markToMarketProcessor = markToMarketProcessor;
             _interestAccrualService = interestAccrualService;
@@ -32,6 +34,29 @@ namespace RetailCore_Securities_Management.Api.Controllers.v1
         {
             BackgroundJob.Enqueue(() => _interestAccrualService.ProcessDailyAccruals(DateOnly.FromDateTime(processingDate)));
             return Ok("Processing...");
+        }
+
+        [HttpGet("accruals")]
+        [ProducesResponseType(typeof(PagedResponse<AccrualDetailsResponse>), StatusCodes.Status200OK)]
+        public async Task<IActionResult> GetAccruals(
+            [FromQuery] DateTime? startDate,
+            [FromQuery] DateTime? endDate,
+            [FromQuery] string? securityCode,
+            [FromQuery] Portfolio_Type_Category? portfolioType,
+            [FromQuery] string? status,
+            [FromQuery] int pageNumber = 1,
+            [FromQuery] int pageSize = 20)
+        {
+            try
+            {
+                var response = await _interestAccrualService.GetAccruals(startDate, endDate, securityCode, portfolioType, status, pageNumber, pageSize);
+
+                return Ok(response);
+            }
+            catch (Exception ex)
+            {
+                return BadRequest(new { error = ex.Message });
+            }
         }
 
         [HttpPost("coupon-pay-processing")]

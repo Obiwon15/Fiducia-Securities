@@ -89,8 +89,7 @@ namespace RetailCore_Securities_Management.Infrastructure
                 }
             }
             if (orderBy is not null)
-                query = query.OrderBy(c => c.Equals(orderBy));
-
+                query = orderBy(query);
 
             return Task.FromResult(query);
         }
