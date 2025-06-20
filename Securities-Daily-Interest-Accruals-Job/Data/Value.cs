@@ -5,7 +5,7 @@ namespace Securities_Daily_Interest_Accruals_Job.Data;
 
 public class Value
 {
-    [JsonPropertyName("transactionId")] public string TransactionId { get; set; }
+    [JsonProperty("transactionId")] public string TransactionId { get; set; }
 }
 
 #endregion
