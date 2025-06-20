@@ -458,6 +458,24 @@ public class InterestAccrualService : IInterestAccrualService
                 Mtm_Adjustment_Amount = booking?.Mtm_Adjustment_Amount ?? 0,
                 Commission = 0, // No commission for accruals
                 TradeDirection = null, // Not applicable for accruals,
+                BuyPrice = booking?.BuyPrice ?? booking.Price, // confirm this logic and know why Buyg Price is not nullable
+                SellPrice = booking.SellPrice,
+                BuyYield = booking?.BuyYield ?? booking.Yield, 
+                SellYield = booking.SellYield,
+                NetSettlement = booking.NetSettlement,
+                BuyConsideration = booking.BuyConsideration ?? 0,
+                SellConsideration = booking.SellConsideration ?? 0,
+                WithHoldingTax = booking.WithHoldingTax ?? 0,
+                SellCounterParty = booking.SellCounterParty ?? string.Empty,
+                BuyCounterParty = booking.BuyCounterParty ?? string.Empty,
+                SecurityBookingRequestId = booking.SecurityBookingRequestId ?? Guid.Empty,
+                BookingType = booking.BookingType,
+                FMDQCharge = booking.FMDQCharge ?? 0,
+                CustodyFee = booking.CustodyFee ?? 0,
+                Created_By_BranchName = booking.Created_By_BranchName ?? string.Empty,
+                Department = booking.Department ?? string.Empty,
+                Created_By_Id = booking.Created_By_Id ?? string.Empty,
+                Created_At = DateTime.UtcNow,
             };
 
             // Validate critical fields
