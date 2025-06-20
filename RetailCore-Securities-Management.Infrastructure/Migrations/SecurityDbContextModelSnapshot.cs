@@ -473,6 +473,9 @@ namespace RetailCore_Securities_Management.Infrastructure.Migrations
                     b.Property<string>("BuyCounterParty")
                         .HasColumnType("text");
 
+                    b.Property<decimal?>("BuyDiscountRate")
+                        .HasColumnType("numeric");
+
                     b.Property<decimal?>("BuyPrice")
                         .HasColumnType("numeric");
 
@@ -614,6 +617,9 @@ namespace RetailCore_Securities_Management.Infrastructure.Migrations
                     b.Property<string>("SellCounterParty")
                         .HasColumnType("text");
 
+                    b.Property<decimal?>("SellDiscountRate")
+                        .HasColumnType("numeric");
+
                     b.Property<decimal?>("SellPrice")
                         .HasColumnType("numeric");
 
@@ -680,6 +686,9 @@ namespace RetailCore_Securities_Management.Infrastructure.Migrations
 
                     b.Property<string>("BuyCounterParty")
                         .HasColumnType("text");
+
+                    b.Property<decimal?>("BuyDiscountRate")
+                        .HasColumnType("numeric");
 
                     b.Property<decimal?>("BuyPrice")
                         .HasColumnType("numeric");
@@ -765,6 +774,9 @@ namespace RetailCore_Securities_Management.Infrastructure.Migrations
                     b.Property<string>("SellCounterParty")
                         .HasColumnType("text");
 
+                    b.Property<decimal?>("SellDiscountRate")
+                        .HasColumnType("numeric");
+
                     b.Property<decimal?>("SellPrice")
                         .HasColumnType("numeric");
 
@@ -823,6 +835,9 @@ namespace RetailCore_Securities_Management.Infrastructure.Migrations
 
                     b.Property<string>("BuyCounterParty")
                         .HasColumnType("text");
+
+                    b.Property<decimal?>("BuyDiscountRate")
+                        .HasColumnType("numeric");
 
                     b.Property<decimal?>("BuyPrice")
                         .HasColumnType("numeric");
@@ -934,6 +949,9 @@ namespace RetailCore_Securities_Management.Infrastructure.Migrations
 
                     b.Property<string>("SellCounterParty")
                         .HasColumnType("text");
+
+                    b.Property<decimal?>("SellDiscountRate")
+                        .HasColumnType("numeric");
 
                     b.Property<decimal?>("SellPrice")
                         .HasColumnType("numeric");
