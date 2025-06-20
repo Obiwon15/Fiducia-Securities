@@ -38,6 +38,7 @@
         "AUTH_SERVICE_API_URL": "https://dev-retailcore-auth-api.sterling.ng",
         "EodUser": "admin@peerless.com",
         "EodPassword": "Password@@1",
+        "Service_Key": "",
         "Fiscal_Period_Url": "https://dev-api-seabaas.sterling.ng/fiscal-period/api/v2/fiscal-periods/date-info",
         "CAMS_POST_JOURNAL_API_URL": "https://dev-peerless-seabaas-centraljournalposting.sterling.ng"
 
