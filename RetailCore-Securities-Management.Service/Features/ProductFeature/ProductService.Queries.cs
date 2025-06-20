@@ -151,6 +151,8 @@ namespace RetailCore_Securities_Management.Service.Features.ProductFeature
                 SecurityName = record.SecurityName,
 
                 InterestBearingInstrumentType = record.InterestBearingInstrumentType,
+                SecAndFmdqCharge = record.SecAndFmdqCharge, 
+                Commsission = record.Commsission  
             };
 
             if (record.ProductType == ProductType.InterestBearing)

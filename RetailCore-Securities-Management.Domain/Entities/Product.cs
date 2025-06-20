@@ -51,6 +51,8 @@ namespace RetailCore_Securities_Management.Domain.Entities
         public string SecurityCode { get; set; }
         //The nominal amount of the bond/security
         public decimal CurrentAccruedInterest { get; set; }
+        public Guid SecAndFmdqCharge { get; set; }
+        public Guid Commsission { get; set; }
     }
 
     public enum CountBasis
