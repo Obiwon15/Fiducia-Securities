@@ -11,5 +11,6 @@ namespace RetailCore_Securities_Management.Infrastructure.Data
     {
         IEnumerable<SecurityAmortization> GetSecurityAmortizations();
         int InsertAmortization(DateTime eocDate);
+        Task<int> AddSecurityAmortizationProcessing(SecurityAmortizationProcessing amortizationProcessing);
     }
 }

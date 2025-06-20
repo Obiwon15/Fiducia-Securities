@@ -17,7 +17,9 @@ namespace RetailCore_Securities_Management.Domain.Entities
         public decimal InitialPremiumOrDiscountAmount { get; set; } // (SecurityTransactions fisrt Discount_Premium for a SecurityName)
         public decimal PremiumOrDiscountAmount { get; set; } // (SecurityTransactions last Discount_Premium for a SecurityName)
         public decimal CouponRate { get; set; }
-        public DateTime MaturityDate { get; set; }
+        public int CouponFrequency { get; set; }
+        public DateOnly ValueDate { get; set; }
+        public DateOnly MaturityDate { get; set; }
         public DateTime FirstSettlementDate { get; set; }
         public DateTime LastAmortizationDate { get; set; } // Last Time Amortization is ran. Last EOC Date
         public decimal CurrentCarryingValue { get; set; } // Last consideration value
