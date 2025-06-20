@@ -23,17 +23,10 @@ namespace Securities_Revaluation_Job.Services
 
             try
             {
-                // Fetch all instruments with new price or yield changes
-                //var instruments = await _instrumentRepo.GetAsync(x =>
-                //    (x.NewPrice != null || x.NewYield != null) &&
-                //    (x.NewPrice != x.PreviousPrice || x.NewYield != x.PreviousYield)
-                //);
-
                 var instruments = await _instrumentRepo.GetAsync(x =>
                     (x.NewPrice != null && x.NewPrice != x.PreviousPrice) ||
                     (x.NewYield != null && x.NewYield != x.PreviousYield)
                 );
-
 
                 if (!instruments.Any())
                 {
