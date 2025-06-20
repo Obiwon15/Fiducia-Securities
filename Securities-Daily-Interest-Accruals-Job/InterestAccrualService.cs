@@ -457,7 +457,7 @@ public class InterestAccrualService : IInterestAccrualService
                 Discount_Premium = booking.Discount_Premium,
                 Mtm_Adjustment_Amount = booking?.Mtm_Adjustment_Amount ?? 0,
                 Commission = 0, // No commission for accruals
-                TradeDirection = null // Not applicable for accruals
+                TradeDirection = null, // Not applicable for accruals,
             };
 
             // Validate critical fields
