@@ -48,31 +48,8 @@ public class InterestAccrualService : IInterestAccrualService
 
             var isHolidayData = await _httpclient.PostData<IsHolidayResponseModel>(
                 new { date = processingDate.ToString("yyyy-MM-dd") },
-                Environment.GetEnvironmentVariable(EnvNames.Fiscal_Period_Url) ??
-                "https://dev-api-seabaas.sterling.ng/fiscal-period/api/v2/fiscal-periods/date-info",
+                Environment.GetEnvironmentVariable(EnvNames.Fiscal_Period_Url),
                 loginToken);
-
-            //test data for isHolidayData
-            isHolidayData = isHolidayData.status ? isHolidayData : new(true, "Successfully fetched holiday info", new IsHolidayResponseModel
-            {
-                Data = new IsHolidayDataContent
-                {
-                    Date = "2025-06-09",
-                    NextBusinessDay = "2025-06-10",
-                    IsHoliday = false,
-                    IsBusinessDay = false,
-                    IsWeekend = true,
-                    IsGracePeriod = false,
-                    FiscalPeriodCode = "FZ-2025",
-                    IsWithinCurrentFiscal = true,
-                    WeekBegins = "2025-06-10",
-                    WeekEnds = "2025-06-14"
-                }
-            })
-            {
-                status = true,
-                message = "Successfully fetched holiday info"
-            };
 
             var processingInfo = new AccrualProcessingInfo
             {
@@ -282,8 +259,7 @@ public class InterestAccrualService : IInterestAccrualService
             Password = Environment.GetEnvironmentVariable(EnvNames.EodPassword) ?? "Password@@1"
         };
 
-        var baseUrl = Environment.GetEnvironmentVariable(EnvNames.AuthUrl) ??
-                      "https://dev-retailcore-auth-api.sterling.ng";
+        var baseUrl = Environment.GetEnvironmentVariable(EnvNames.AuthUrl);
         var url = $"{baseUrl}/api/v1/auth/login/";
         try
         {
