@@ -10,6 +10,7 @@ namespace RetailCore_Securities_Management.Domain.Entities
     {
         public Guid Id { get; set; } 
         public string SecurityName { get; set; } // Products (SecurityName)
+        public string SecurityCode { get; set; } // Products (SecurityCode)
         public decimal InitialFaceValue { get; set; } // (SecurityTransactions First FaceValue for a SecurityName)
         public decimal FaceValue { get; set; } // (SecurityTransactions Last FaceValue for a SecurityName)
         public decimal InitialPrice { get; set; } // (SecurityBookings First Price for a SecurityName)
@@ -18,6 +19,7 @@ namespace RetailCore_Securities_Management.Domain.Entities
         public decimal PremiumOrDiscountAmount { get; set; } // (SecurityTransactions last Discount_Premium for a SecurityName)
         public decimal CouponRate { get; set; }
         public int CouponFrequency { get; set; }
+        public string Currency { get; set; }
         public DateOnly ValueDate { get; set; }
         public DateOnly MaturityDate { get; set; }
         public DateTime FirstSettlementDate { get; set; }

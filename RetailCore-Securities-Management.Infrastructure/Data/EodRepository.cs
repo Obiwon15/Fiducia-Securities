@@ -10,6 +10,7 @@ using Microsoft.Extensions.Logging;
 using Npgsql;
 using RetailCore_Securities_Management.Domain.Common;
 using RetailCore_Securities_Management.Domain.Entities;
+using static Dapper.SqlMapper;
 
 namespace RetailCore_Securities_Management.Infrastructure.Data
 {
@@ -23,6 +24,61 @@ namespace RetailCore_Securities_Management.Infrastructure.Data
             _connectionString = configuration.GetConnectionString("DefaultConnection")
                            ?? throw new Exception("Database connection string not found in environment variables.");
         }
+
+        public async Task<int> AddSecurityAmortizationProcessing(SecurityAmortizationProcessing amortizationProcessing)
+        {
+            const string sql = @"
+            INSERT INTO public.""SecurityAmortizationProcessing"" (
+                ""Id"",
+                ""SecurityName"",
+                ""Consideration"",
+                ""FaceValue"",
+                ""PurchasePrice"",
+                ""Price"",
+                ""DailyAmortizationAmount"",
+                ""CouponRate"",
+                ""TotalDiscount"",
+                ""Request"",
+                ""Response"",
+                ""Message"",
+                ""MaturityDate"",
+                ""PurchaseDate"",
+                ""LastAmortizationDate"",
+                ""CreatedAt""
+            )
+            VALUES (
+                @Id,
+                @SecurityName,
+                @Consideration,
+                @FaceValue,
+                @PurchasePrice,
+                @Price,
+                @DailyAmortizationAmount,
+                @CouponRate,
+                @TotalDiscount,
+                @Request,
+                @Response,
+                @Message,
+                @MaturityDate,
+                @PurchaseDate,
+                @LastAmortizationDate,
+                @CreatedAt
+            );";
+
+            try
+            {
+                using var connection = new NpgsqlConnection(_connectionString);
+                return await connection.ExecuteAsync(sql, amortizationProcessing);
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError($"Error inserting Amortization Processing record records: {ex}", ex.Message);
+                return 0;
+            }
+        }
+
+
+
         public IEnumerable<SecurityAmortization> GetSecurityAmortizations()
         {
             try
@@ -70,6 +126,7 @@ namespace RetailCore_Securities_Management.Infrastructure.Data
                 string insertQuery = @"INSERT INTO public.""SecurityAmortization"" (
                     ""Id"",
                     ""SecurityName"",
+                    ""SecurityCode"",
                     ""InitialFaceValue"",
                     ""FaceValue"",
                     ""InitialPrice"",
@@ -77,6 +134,8 @@ namespace RetailCore_Securities_Management.Infrastructure.Data
                     ""InitialPremiumOrDiscountAmount"",
                     ""PremiumOrDiscountAmount"",
                     ""CouponRate"",
+                    ""CouponFrequency"",
+                    ""Currency"",
                     ""MaturityDate"",
                     ""FirstSettlementDate"",
                     ""LastAmortizationDate"",
@@ -90,6 +149,7 @@ namespace RetailCore_Securities_Management.Infrastructure.Data
                         ""Price"" AS ""PurchasePriceOrInitialCarryingValue""
                     FROM public.""SecurityTransactions""
                     WHERE ""Deleted"" = false
+                    AND """" = 
                     ORDER BY ""SecurityName"", ""Created_At"" ASC
                 ),
                 latest_tx AS (
@@ -112,6 +172,7 @@ namespace RetailCore_Securities_Management.Infrastructure.Data
                 SELECT 
                     gen_random_uuid() AS ""Id"",  
                     p.""SecurityName"",
+                    p.""SecurityCode"",
                     it.""InitialFaceValue"",
                     lt.""LatestFaceValue"" AS ""FaceValue"",
                     lp.""InitialPrice"",
@@ -119,6 +180,8 @@ namespace RetailCore_Securities_Management.Infrastructure.Data
                     lt.""Discount_Premium"" AS ""InitialPremiumOrDiscountAmount"",
                     lt.""Discount_Premium"" AS ""PremiumOrDiscountAmount"",
                     p.""CouponRate"",
+                    p.""Currency"",  
+                    p.""CouponFrequency"",
                     p.""MaturityDate"",
                     p.""FirstSettlementDate"",
                     @LastAmortizationDate AS ""LastAmortizationDate"", 

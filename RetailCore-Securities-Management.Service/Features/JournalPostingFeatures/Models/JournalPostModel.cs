@@ -30,6 +30,8 @@ namespace RetailCore_Securities_Management.Service.Features.JournalPostingFeatur
         public string ApprovedByBranchCode { get; set; }
         public DateTime InitiatedDate { get; set; } = new DateTime(DateTime.UtcNow.Date.Year, DateTime.UtcNow.Date.Month, DateTime.UtcNow.Date.Day, 2, 0, 0, DateTimeKind.Utc);
 
+       
+
         //public JournalPostModel(string requestId)
         //{
         //    if (!string.IsNullOrEmpty(requestId))
@@ -74,7 +76,7 @@ namespace RetailCore_Securities_Management.Service.Features.JournalPostingFeatur
             JournalDefaults(journalPost, user);
 
         }
-        public static void ValidateJournalEod(JournalPostModel journalPost)
+        public static void ValidateJournalEod(this JournalPostModel journalPost)
         {
             var totalCredits = journalPost.creditEntries.Sum(c => c.creditAmount);
             var totalDebits = journalPost.debitEntries.Sum(c => c.debitAmount);
@@ -88,6 +90,7 @@ namespace RetailCore_Securities_Management.Service.Features.JournalPostingFeatur
             JournalDefaultsforEod(journalPost);
 
         }
+
 
         public static void JournalDefaults( JournalPostModel model, AppUser user)
         {
