@@ -36,14 +36,6 @@ public class CouponPaymentService : ICouponPaymentService
             _logger.LogInformation("Starting coupon payment processing for date: {Date}", processingDate);
 
             // Get all coupon schedules due today for interest-bearing securities
-            var sql = """
-                    SELECT cs.*, sb.* 
-                    FROM "CouponSchedules" cs
-                    INNER JOIN "SecurityBookings" sb ON cs."SecurityBookingId" = sb."Id"
-                    WHERE cs."CouponDate" = @ProcessingDate
-                    AND cs."IsProcessed" = FALSE
-                """;
-
             var dueCoupons = await _couponSchedule.GetAllQueryable(x => x.ProcessedDate == processingDate, null, x => x.SecurityBooking);
 
             foreach (var coupon in dueCoupons)
