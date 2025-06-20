@@ -685,8 +685,8 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
 
             if (!existed)
             {
-                if (model.Price is null)
-                    throw new ValidationException("Price is null");
+                //if (model.Price ?? 0 is null)
+                //    throw new ValidationException("Price is null");
 
                 //if (model.TradeDirection == TradeDirection.Buy)
                 //{
