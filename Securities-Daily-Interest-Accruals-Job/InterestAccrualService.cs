@@ -41,7 +41,7 @@ public class InterestAccrualService : IInterestAccrualService
     {
         try
         {
-            _logger.LogInformation("Starting daily interest accrual processing for date: {ProcessingDate}", processingDate);
+            _logger.LogInformation("Starting daily interest accrual processing for Date: {ProcessingDate}", processingDate);
 
             var loginstaus = await SystemUserLogin();
             var loginToken = loginstaus.Access;
