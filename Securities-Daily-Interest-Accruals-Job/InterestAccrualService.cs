@@ -43,13 +43,19 @@ public class InterestAccrualService : IInterestAccrualService
         {
             _logger.LogInformation("Starting daily interest accrual processing for Date: {ProcessingDate}", processingDate);
 
-            var loginstaus = await SystemUserLogin();
-            var loginToken = loginstaus.Access;
+            var loginResponse = await SystemUserLogin();
+            var loginToken = loginResponse.Access;
 
             var isHolidayData = await _httpclient.PostData<IsHolidayResponseModel>(
                 new { date = processingDate.ToString("yyyy-MM-dd") },
                 Environment.GetEnvironmentVariable(EnvNames.Fiscal_Period_Url),
                 loginToken);
+            if (!isHolidayData.status)
+            {
+                _logger.LogWarning("Failed to retrieve holiday info for Date: {ProcessingDate}. Message: {Message}",
+                    processingDate, isHolidayData.message);
+                throw new ValidationException(isHolidayData.message);
+            }
 
             var processingInfo = new AccrualProcessingInfo
             {
@@ -87,7 +93,7 @@ public class InterestAccrualService : IInterestAccrualService
                         continue;
                     }
 
-                    await ProcessSecurityBookingAccrual(booking, product, processingInfo, loginToken);
+                    await ProcessSecurityBookingAccrual(booking, product, processingInfo, loginResponse);
                 }
                 catch (Exception ex)
                 {
@@ -121,7 +127,7 @@ public class InterestAccrualService : IInterestAccrualService
         SecurityBooking booking,
         Product product,
         AccrualProcessingInfo processingInfo,
-        string loginToken)
+        LoginResponse loginToken)
     {
         try
         {
@@ -253,13 +259,13 @@ public class InterestAccrualService : IInterestAccrualService
 
     private async Task<LoginResponse> SystemUserLogin()
     {
+        var baseUrl = Environment.GetEnvironmentVariable(EnvNames.AuthUrl);
         LoginModel model = new()
         {
             Email = Environment.GetEnvironmentVariable(EnvNames.EodUser) ?? "admin@peerless.com",
             Password = Environment.GetEnvironmentVariable(EnvNames.EodPassword) ?? "Password@@1"
         };
 
-        var baseUrl = Environment.GetEnvironmentVariable(EnvNames.AuthUrl);
         var url = $"{baseUrl}/api/v1/auth/login/";
         try
         {
@@ -285,7 +291,7 @@ public class InterestAccrualService : IInterestAccrualService
         Product product,
         InterestAccrual accrual,
         AccrualProcessingInfo processingInfo,
-        string loginToken)
+        LoginResponse loginToken)
     {
         try
         {
@@ -487,7 +493,7 @@ public class InterestAccrualService : IInterestAccrualService
         string producttype,
         string approved_By_BranchName,
         string created_By_Branch,
-        string token,
+        LoginResponse token,
         DateOnly coreBankingDate)
     {
         var transactionId = Guid.NewGuid().ToString();
@@ -559,7 +565,7 @@ public class InterestAccrualService : IInterestAccrualService
                         debitNarration = $"Daily interest accrual for {producttype} - {transactionId}"
                     }
                 },
-                currencyCode = currencyCode,
+                currencyCode = currencyCode ?? "NGN",//TODO: Remove before , just for test
                 reconciliationRemarks = $"Investment Daily interest of {days} days for {producttype} - {transactionId}",
                 transactionSubSource = TransactionSubSource.DEPOSITINTERESTACCRUAL,
                 valueDate = coreBankingDate,
@@ -567,7 +573,7 @@ public class InterestAccrualService : IInterestAccrualService
                 ChannelId = "EOC_001"
             };
 
-            if (string.IsNullOrEmpty(token))
+            if (string.IsNullOrEmpty(token?.Access))
                 _logger.LogWarning("Authentication token is empty - Transaction: {TransactionId}", transactionId);
 
             // Post journal entry
@@ -620,7 +626,7 @@ public class InterestAccrualService : IInterestAccrualService
         string approved_By_BranchName,
         string created_By_Branch,
         string currencyCode,
-        string token,
+        LoginResponse token,
         DateOnly coreBankingDate)
     {
         try
@@ -658,9 +664,26 @@ public class InterestAccrualService : IInterestAccrualService
             var result = await _httpclient.PostDatawithkey<JournalPostResponse>(
                 model,
                 url,
-                token,
+                token.Access,
                 EnvNames.ServiceKey,
                 true);
+
+            // If token expired, retry once with a new token
+            if (!result.status && result.message != null && result.message.Contains("ERROR401", StringComparison.OrdinalIgnoreCase))
+            {
+                _logger.LogWarning("Token expired or unauthorized. Attempting to re-login and retry journal posting. Transaction: {TransactionId}", model.requestId);
+
+                token = await SystemUserLogin();
+                result = await _httpclient.PostDatawithkey<JournalPostResponse>(
+                    model,
+                    url,
+                    token.Access,
+                    EnvNames.ServiceKey,
+                    true);
+            }
+
+
+
 
             if (!result.status)
             {
@@ -718,7 +741,7 @@ public class InterestAccrualService : IInterestAccrualService
                 Guid.Empty.ToString() :
                 approved_By_BranchName;
 
-            model.currencyCode = currencyCode;
+            model.currencyCode = currencyCode ?? "NGN";
             model.valueDate = coreBankingDate;
 
             var processingTime = new DateTime(DateTime.UtcNow.Date.Year,
@@ -746,7 +769,7 @@ public class InterestAccrualService : IInterestAccrualService
            int pageNumber = 1,
            int pageSize = 20)
     {
-      
+
         var query = await _interestAccruals.GetAllQueryable(
             filter: x =>
             (!startDate.HasValue || x.AccrualDate >= DateOnly.FromDateTime(startDate.Value)) &&

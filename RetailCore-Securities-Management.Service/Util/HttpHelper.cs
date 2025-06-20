@@ -242,7 +242,7 @@ namespace RetailCore_Securities_Management.Service.Util
                 if (response.StatusCode == System.Net.HttpStatusCode.Unauthorized)
                 {
                     _logger.Warning("Unauthorized, path: {Path}, payload: {@Payload}, response:{Pesponse}", url, model, datastring);
-                    return (false, "You are not authorised", default);
+                    return (false, "You are not authorised. (ERROR401)", default);
 
                 }
 
