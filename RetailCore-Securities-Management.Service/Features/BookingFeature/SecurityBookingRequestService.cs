@@ -667,7 +667,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
             //st.CustodyFee = model.CustodyFee;
             st.FMDQCharge = model.FMDQCharge;
             st.Yield = model.Yield ?? 0;
-            st.Price = model.Price.Value;
+            st.Price = model.Price ?? 0;
             st.FaceValue = model.FaceValue.Value;
             st.SecurityCode = product.SecurityCode;
             st.SecurityName = product.SecurityName;
@@ -677,10 +677,11 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
             st.BuyConsideration = model.BuyConsideration ?? 0;
             st.BuyCounterParty = model.BuyCounterParty;
             st.SellCounterParty = model.SellCounterParty;
-            st.BuyPrice = model.BuyPrice;
-            st.SellPrice = model.SellPrice;
-            st.BuyYield = model.BuyYield;
-            st.SellYield = model.SellYield;
+            st.BuyPrice = model.BuyPrice ?? 0;
+            st.SellPrice = model.SellPrice ?? 0;
+            st.BuyYield = model.BuyYield ?? 0;
+            st.SellYield = model.SellYield ?? 0;
+            st.NetSettlement = model.NetSettlement ?? 0;
 
             if (product.CouponRate.HasValue)
                 st.CouponRate = product.CouponRate.Value;
@@ -721,15 +722,15 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                 //}
 
                 st.FaceValue = (model.FaceValue.Value);
-                st.Consideration = (model.Consideration.Value);
+                st.Consideration = (model.Consideration ?? 0);
                 st.Commission = (model.Commission.Value);
 
                 securityBooking.FaceValue = model.FaceValue.Value;
                 securityBooking.Position = model.FaceValue.Value;
-                securityBooking.Consideration = model.Consideration.Value;
+                securityBooking.Consideration = model.Consideration ?? 0;
                 securityBooking.Commission = model.Commission.Value;
 
-                securityBooking.Price = model.Price.Value;
+                securityBooking.Price = model.Price ?? 0;
                 securityBooking.DirtyPrice = model.DirtyPrice.Value;
                 securityBooking.AccruedInterest = model.AccruedInterest.Value;
                 await _securityBookingRepository.AddAsync(securityBooking);
@@ -855,6 +856,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
             st.SellPrice = model.SellPrice ?? 0;
             st.BuyYield = model.BuyYield ?? 0;
             st.SellYield = model.SellYield;
+            st.NetSettlement = model.NetSettlement ?? 0;
 
 
             st.CustomerPortfolioId = securityBooking.CustomerPortfolioId.ToString();

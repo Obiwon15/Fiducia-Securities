@@ -36,7 +36,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
             if (model.BookingTransactionType != BookingTransactionType.Pledge)
             {
                 booking.ValueDate = model.ValueDate.Value;
-                booking.Consideration = model.Consideration.Value;
+                booking.Consideration = model.Consideration ?? 0;
             }
 
             if (model.BookingTransactionType == BookingTransactionType.Sell && model.BookingType == BookingType.Customer)
@@ -55,17 +55,18 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
             }
             if (model.BookingTransactionType == BookingTransactionType.Settlement)
             {
-                booking.BuyPrice = model.BuyPrice;
-                booking.SellPrice = model.SellPrice;
+                booking.BuyPrice = model.BuyPrice ?? 0;
+                booking.SellPrice = model.SellPrice ?? 0;
                 booking.BuyCounterParty = model.BuyCounterParty;
                 booking.SellCounterParty = model.SellCounterParty;
-                booking.SellConsideration = model.SellConsideration;
-                booking.BuyConsideration = model.BuyConsideration;
-                booking.Commission = model.Commission.Value;
-                booking.FMDQCharge = model.FMDQCharge.Value;
-                booking.Consideration = model.Consideration.Value;
-                booking.BuyYield = model.BuyYield;
-                booking.SellYield = model.SellYield;
+                booking.SellConsideration = model.SellConsideration ?? 0;
+                booking.BuyConsideration = model.BuyConsideration ?? 0;
+                booking.Commission = model.Commission ?? 0;
+                booking.FMDQCharge = model.FMDQCharge ?? 0;
+                booking.Consideration = model.Consideration ?? 0;
+                booking.BuyYield = model.BuyYield ?? 0;
+                booking.SellYield = model.SellYield ?? 0;
+                booking.NetSettlement = model.NetSettlement ?? 0;
             }
 
             return booking;
