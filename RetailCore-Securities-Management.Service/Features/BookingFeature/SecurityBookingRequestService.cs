@@ -1,3 +1,4 @@
+using Azure.Core;
 using Excel.FinancialFunctions;
 using RetailCore_Securities_Management.Domain.Common;
 using RetailCore_Securities_Management.Domain.Entities;
@@ -124,7 +125,24 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
 
             return new AppResponse<bool>(true, $"Booking {record.RequestType.ToString()} approved", null);
         }
+        public async Task<AppResponse<Guid>> Edit(Guid bookingId, AppUser user)
+        {
+            var record = await _repo.GetByIdAsync(bookingId);
+            if (record is null)
+                throw new ValidationException("Booking not found");
+            if (record.RequestStatus != RequestStatus.InReview)
+            {
+                throw new ValidationException("Booking not In Review Status");
+            }
+           
+            record.Updated_At = DateTime.UtcNow;
+            record.RequestStatus = RequestStatus.Draft;
 
+            await _repo.UpdateAsync(record);
+           
+
+            return new AppResponse<Guid>(record.Id, "Request saved as draft", null);
+        }
         public async Task<AppResponse<bool>> RejectRequest(Guid requestId, AppUser user, RejectRequestModel model)
         {
             var rejectrecord = await _repo.GetByIdAsync(requestId);
@@ -636,14 +654,21 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
             //st.CustodyFee = model.CustodyFee;
             st.FMDQCharge = model.FMDQCharge;
             st.Yield = model.Yield ?? 0;
-            st.Price = model.Price.Value;
+            st.Price = model.Price ?? 0;
             st.FaceValue = model.FaceValue.Value;
             st.SecurityCode = product.SecurityCode;
             st.SecurityName = product.SecurityName;
             st.Currency = product.Currency;
             st.Commission = model.Commission ?? 0;
-            st.SellConsideration = model.SellConsideration;
-            st.BuyConsideration = model.BuyConsideration;
+            st.SellConsideration = model.SellConsideration ?? 0;
+            st.BuyConsideration = model.BuyConsideration ?? 0;
+            st.BuyCounterParty = model.BuyCounterParty;
+            st.SellCounterParty = model.SellCounterParty;
+            st.BuyPrice = model.BuyPrice ?? 0;
+            st.SellPrice = model.SellPrice ?? 0;
+            st.BuyYield = model.BuyYield ?? 0;
+            st.SellYield = model.SellYield ?? 0;
+            st.NetSettlement = model.NetSettlement ?? 0;
 
             if (product.CouponRate.HasValue)
                 st.CouponRate = product.CouponRate.Value;
@@ -654,14 +679,14 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
             st.SubAccountId = model.SubAccountId?.ToString();
             st.CustomerTransactionType = BookingTransactionType.Settlement;
 
-            await SubAccountChecks(model.SubAccountId.Value, st.Consideration, st.BookingType, st.BookingTransactionType);
+            await SubAccountChecks(model.SubAccountId.Value, st.Consideration, st.BookingType, st.BookingTransactionType); 
 
 
 
             if (!existed)
             {
-                if (model.Price is null)
-                    throw new ValidationException("Price is null");
+                //if (model.Price ?? 0 is null)
+                //    throw new ValidationException("Price is null");
 
                 //if (model.TradeDirection == TradeDirection.Buy)
                 //{
@@ -684,15 +709,15 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                 //}
 
                 st.FaceValue = (model.FaceValue.Value);
-                st.Consideration = (model.Consideration.Value);
+                st.Consideration = (model.Consideration ?? 0);
                 st.Commission = (model.Commission.Value);
 
                 securityBooking.FaceValue = model.FaceValue.Value;
                 securityBooking.Position = model.FaceValue.Value;
-                securityBooking.Consideration = model.Consideration.Value;
+                securityBooking.Consideration = model.Consideration ?? 0;
                 securityBooking.Commission = model.Commission.Value;
 
-                securityBooking.Price = model.Price.Value;
+                securityBooking.Price = model.Price ?? 0;
                 securityBooking.DirtyPrice = model.DirtyPrice.Value;
                 securityBooking.AccruedInterest = model.AccruedInterest.Value;
                 await _securityBookingRepository.AddAsync(securityBooking);
@@ -810,8 +835,15 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
             st.SecurityName = product.SecurityName;
             st.Currency = product.Currency;
             st.Commission = model.Commission ?? 0;
-            st.SellConsideration = model.SellConsideration;
-            st.BuyConsideration = model.BuyConsideration;
+            st.SellConsideration = model.SellConsideration ?? 0;
+            st.BuyConsideration = model.BuyConsideration ?? 0;
+            st.BuyCounterParty = model.BuyCounterParty;
+            st.SellCounterParty = model.SellCounterParty;
+            st.BuyPrice = model.BuyPrice ?? 0;
+            st.SellPrice = model.SellPrice ?? 0;
+            st.BuyYield = model.BuyYield ?? 0;
+            st.SellYield = model.SellYield;
+            st.NetSettlement = model.NetSettlement ?? 0;
 
 
             st.CustomerPortfolioId = securityBooking.CustomerPortfolioId.ToString();

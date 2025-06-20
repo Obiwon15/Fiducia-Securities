@@ -66,5 +66,12 @@ namespace RetailCore_Securities_Management.Api.Controllers.v1
             var result = await _service.Delete(id, CurrentUser);
             return Ok(result);
         }
+        [HttpPut("edit/{id}")]
+        public async Task<IActionResult> Edit([FromRoute] Guid id)
+        {
+            var result = await _service.Edit(id,CurrentUser);
+            return Ok(result);
+        }
+
     }
 }

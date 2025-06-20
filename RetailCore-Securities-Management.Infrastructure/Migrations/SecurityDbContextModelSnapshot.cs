@@ -443,11 +443,17 @@ namespace RetailCore_Securities_Management.Infrastructure.Migrations
                     b.Property<int>("BookingType")
                         .HasColumnType("integer");
 
-                    b.Property<decimal>("BuyConsideration")
+                    b.Property<decimal?>("BuyConsideration")
                         .HasColumnType("numeric");
 
                     b.Property<string>("BuyCounterParty")
                         .HasColumnType("text");
+
+                    b.Property<decimal?>("BuyPrice")
+                        .HasColumnType("numeric");
+
+                    b.Property<decimal?>("BuyYield")
+                        .HasColumnType("numeric");
 
                     b.Property<decimal?>("Commission")
                         .HasColumnType("numeric");
@@ -527,6 +533,9 @@ namespace RetailCore_Securities_Management.Infrastructure.Migrations
                     b.Property<string>("Narration")
                         .HasColumnType("text");
 
+                    b.Property<decimal?>("NetSettlement")
+                        .HasColumnType("numeric");
+
                     b.Property<int>("Portfolio_Type_Category")
                         .HasColumnType("integer");
 
@@ -566,11 +575,17 @@ namespace RetailCore_Securities_Management.Infrastructure.Migrations
                     b.Property<string>("SecurityName")
                         .HasColumnType("text");
 
-                    b.Property<decimal>("SellConsideration")
+                    b.Property<decimal?>("SellConsideration")
                         .HasColumnType("numeric");
 
                     b.Property<string>("SellCounterParty")
                         .HasColumnType("text");
+
+                    b.Property<decimal?>("SellPrice")
+                        .HasColumnType("numeric");
+
+                    b.Property<decimal?>("SellYield")
+                        .HasColumnType("numeric");
 
                     b.Property<Guid?>("SubAccountId")
                         .HasColumnType("uuid");
@@ -627,13 +642,19 @@ namespace RetailCore_Securities_Management.Infrastructure.Migrations
                     b.Property<int>("BookingTransactionType")
                         .HasColumnType("integer");
 
-                    b.Property<decimal>("BuyConsideration")
+                    b.Property<decimal?>("BuyConsideration")
                         .HasColumnType("numeric");
 
                     b.Property<string>("BuyCounterParty")
                         .HasColumnType("text");
 
-                    b.Property<decimal>("Commission")
+                    b.Property<decimal?>("BuyPrice")
+                        .HasColumnType("numeric");
+
+                    b.Property<decimal?>("BuyYield")
+                        .HasColumnType("numeric");
+
+                    b.Property<decimal?>("Commission")
                         .HasColumnType("numeric");
 
                     b.Property<DateTime>("Created_At")
@@ -678,6 +699,9 @@ namespace RetailCore_Securities_Management.Infrastructure.Migrations
                     b.Property<string>("MetaInfo")
                         .HasColumnType("text");
 
+                    b.Property<decimal?>("NetSettlement")
+                        .HasColumnType("numeric");
+
                     b.Property<string>("Reason")
                         .HasColumnType("text");
 
@@ -696,17 +720,23 @@ namespace RetailCore_Securities_Management.Infrastructure.Migrations
                     b.Property<int>("RequestType")
                         .HasColumnType("integer");
 
-                    b.Property<decimal>("SECAndFMDQCharges")
+                    b.Property<decimal?>("SECAndFMDQCharges")
                         .HasColumnType("numeric");
 
                     b.Property<Guid?>("SecurityBookingId")
                         .HasColumnType("uuid");
 
-                    b.Property<decimal>("SellConsideration")
+                    b.Property<decimal?>("SellConsideration")
                         .HasColumnType("numeric");
 
                     b.Property<string>("SellCounterParty")
                         .HasColumnType("text");
+
+                    b.Property<decimal?>("SellPrice")
+                        .HasColumnType("numeric");
+
+                    b.Property<decimal?>("SellYield")
+                        .HasColumnType("numeric");
 
                     b.Property<DateTime>("Updated_At")
                         .HasColumnType("timestamp with time zone");
@@ -753,6 +783,15 @@ namespace RetailCore_Securities_Management.Infrastructure.Migrations
                         .HasColumnType("integer");
 
                     b.Property<decimal>("BuyConsideration")
+                        .HasColumnType("numeric");
+
+                    b.Property<string>("BuyCounterParty")
+                        .HasColumnType("text");
+
+                    b.Property<decimal?>("BuyPrice")
+                        .HasColumnType("numeric");
+
+                    b.Property<decimal?>("BuyYield")
                         .HasColumnType("numeric");
 
                     b.Property<decimal>("Commission")
@@ -821,6 +860,9 @@ namespace RetailCore_Securities_Management.Infrastructure.Migrations
                     b.Property<decimal>("Mtm_Adjustment_Amount")
                         .HasColumnType("numeric");
 
+                    b.Property<decimal?>("NetSettlement")
+                        .HasColumnType("numeric");
+
                     b.Property<string>("OwnerId")
                         .HasColumnType("text");
 
@@ -840,6 +882,15 @@ namespace RetailCore_Securities_Management.Infrastructure.Migrations
                         .HasColumnType("text");
 
                     b.Property<decimal>("SellConsideration")
+                        .HasColumnType("numeric");
+
+                    b.Property<string>("SellCounterParty")
+                        .HasColumnType("text");
+
+                    b.Property<decimal?>("SellPrice")
+                        .HasColumnType("numeric");
+
+                    b.Property<decimal?>("SellYield")
                         .HasColumnType("numeric");
 
                     b.Property<string>("SubAccountId")

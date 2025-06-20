@@ -1,7 +1,9 @@
 ﻿using Hangfire;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
+using RetailCore_Securities_Management.Domain.Models;
 using RetailCore_Securities_Management.Service.Features.BookingFeature.Models;
+using Securities_Amortization.Services;
 using Securities_Coupon_Pay_Processing_Job;
 using Securities_Daily_Interest_Accruals_Job;
 using Securities_Revaluation_Job.Services;
@@ -12,13 +14,16 @@ namespace RetailCore_Securities_Management.Api.Controllers.v1
     public class EodController : BaseApiController
     {
         private readonly IMarkToMarketProcessor _markToMarketProcessor;
+        private readonly IAmortizationService _amortizationService;
         private readonly IInterestAccrualService _interestAccrualService;
         private readonly ICouponPaymentService _couponPaymentService;
-        public EodController(IMarkToMarketProcessor markToMarketProcessor, IInterestAccrualService interestAccrualService, ICouponPaymentService couponPaymentService)
+        
+        public EodController(IMarkToMarketProcessor markToMarketProcessor, IInterestAccrualService interestAccrualService, ICouponPaymentService couponPaymentService, IAmortizationService amortizationService)
         {
             _markToMarketProcessor = markToMarketProcessor;
             _interestAccrualService = interestAccrualService;
             _couponPaymentService = couponPaymentService;
+            _amortizationService = amortizationService;
         }
 
         [HttpPost("daily-interest-accruals")]
@@ -51,9 +56,9 @@ namespace RetailCore_Securities_Management.Api.Controllers.v1
         }
 
         [HttpPost("armortization")]
-        public async Task<IActionResult> Armortization()
+        public async Task<IActionResult> Armortization(EocRequestModel model)
         {
-            BackgroundJob.Enqueue(() => _markToMarketProcessor.ProcessAsync());
+            BackgroundJob.Enqueue(() => _amortizationService.ProcessAmortization(model));
             return Ok("Processing...");
         }
     }
