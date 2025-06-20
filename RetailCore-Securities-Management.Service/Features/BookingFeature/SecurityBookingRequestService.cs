@@ -682,6 +682,8 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
             st.BuyYield = model.BuyYield ?? 0;
             st.SellYield = model.SellYield ?? 0;
             st.NetSettlement = model.NetSettlement ?? 0;
+            st.BuyDiscountRate = model.BuyDiscountRate ?? 0;
+            st.SellDiscountRate = model.SellDiscountRate ?? 0;
 
             if (product.CouponRate.HasValue)
                 st.CouponRate = product.CouponRate.Value;
@@ -857,6 +859,8 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
             st.BuyYield = model.BuyYield ?? 0;
             st.SellYield = model.SellYield;
             st.NetSettlement = model.NetSettlement ?? 0;
+            st.BuyDiscountRate = model.BuyDiscountRate ?? 0;
+            st.SellDiscountRate = model.SellDiscountRate ?? 0;
 
 
             st.CustomerPortfolioId = securityBooking.CustomerPortfolioId.ToString();

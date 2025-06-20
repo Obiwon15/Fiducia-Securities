@@ -38,6 +38,8 @@ namespace RetailCore_Securities_Management.Domain.Entities.Booking
         public decimal? BuyYield { get; set; }
         public decimal? SellYield { get; set; }
         public decimal? NetSettlement { get; set; }
+        public decimal? BuyDiscountRate { get; set; }
+        public decimal? SellDiscountRate { get; set; }
         #endregion
 
         public decimal Position { get; set; }

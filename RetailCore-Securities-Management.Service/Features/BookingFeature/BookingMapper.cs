@@ -67,6 +67,8 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                 booking.BuyYield = model.BuyYield ?? 0;
                 booking.SellYield = model.SellYield ?? 0;
                 booking.NetSettlement = model.NetSettlement ?? 0;
+                booking.BuyDiscountRate = model.BuyDiscountRate ?? 0;
+                booking.SellDiscountRate = model.SellDiscountRate ?? 0;
             }
 
             return booking;
@@ -87,14 +89,15 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
             request.Request = $"{ActionText(model.BookingTransactionType)} of {model.Issuer}";
             request.Department = user.Department;
             request.BookingTransactionType= model.BookingTransactionType;
-            request.BuyConsideration = model.BuyConsideration;
-            request.SellConsideration = model.SellConsideration;
+            request.BuyConsideration = model.BuyConsideration ?? 0;
+            request.SellConsideration = model.SellConsideration ?? 0;
             request.BuyCounterParty = model.BuyCounterParty;
             request.SellCounterParty = model.SellCounterParty;
-            request.BuyPrice = model.BuyPrice;
-            request.SellPrice = model.SellPrice;
-            request.BuyYield = model.BuyYield;
-            request.SellYield = model.SellYield;
+            request.BuyPrice = model.BuyPrice ?? 0;
+            request.SellPrice = model.SellPrice ?? 0;
+            request.BuyYield = model.BuyYield ?? 0;
+            request.SellYield = model.SellYield ?? 0;
+            request.NetSettlement = model.NetSettlement ?? 0;
         }
 
         private static string ActionText(BookingTransactionType bookingTransactionType)
