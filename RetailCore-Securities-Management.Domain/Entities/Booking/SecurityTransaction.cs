@@ -63,9 +63,7 @@ namespace RetailCore_Securities_Management.Domain.Entities.Booking
         public bool IsCompleted { get; set; }
         public bool IsJournalPosted { get; set; }
 
-        ///new
         public int AccrualDays { get; set; }
         public decimal Position { get; set; }
-        
     }
 }

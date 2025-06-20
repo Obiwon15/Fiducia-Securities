@@ -58,9 +58,6 @@ namespace RetailCore_Securities_Management.Service.Features.ProductFeature
             return new AppResponse<Guid>(result.data.Id, result.message, null);
         }
 
-
-
-
         private async Task<(bool status, string message, ProductRequest data)> SaveDraftRequest(Guid? productId, NewProductModel model, RequestType requestType, string actiontype, AppUser user)
         {
             var options = new JsonSerializerOptions { PropertyNamingPolicy = JsonNamingPolicy.CamelCase };
@@ -109,15 +106,12 @@ namespace RetailCore_Securities_Management.Service.Features.ProductFeature
             
             var product = ProductMapper.MapToProduct(model, new Product(), true, user, ProductMapper.GenerateSecurityName(model.InstrumentName, model.MaturityDate.Value), ProductMapper.GenerateSecurityCode(model.InstrumentName, model.MaturityDate.Value));
 
-
             if (request.Id == Guid.Empty)
                 await _repoRequest.AddAsync(request);
             else
                 await _repoRequest.UpdateAsync(request);
 
             description = $"Product {actiontype} submitted for {model.ProductName} by {user.FullName}";
-
-
 
             if (user.Is_Super.ToLower() == "true")
             {

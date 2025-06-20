@@ -28,6 +28,9 @@ namespace RetailCore_Securities_Management.Service.Features.ProductFeature
            
             product.CountBasis = model.CountBasis.Value;
 
+            product.SecAndFmdqCharge = model.SecAndFmdqCharge;  
+            product.Commsission = model.Commsission;    
+
             if (model.ProductType == ProductType.InterestBearing)
             {
                 product.CouponRate = model.CouponRate;

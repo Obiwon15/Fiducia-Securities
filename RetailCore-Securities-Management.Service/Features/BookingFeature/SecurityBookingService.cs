@@ -512,6 +512,13 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                     Portfolio_Type_Category = Portfolio_Type_Category.FVPL,
                     ProductId = Guid.NewGuid(), // This should be set to a valid product ID if available
                     DirtyPrice = 0,
+                    BuyCounterParty = "Buy CounerParty",
+                    SellCounterParty = "Sell CounterParty",
+                    BuyPrice = 0,
+                    SellPrice = 0,
+                    BuyYield = 0,
+                    SellYield = 0,
+                    NetSettlement = 0
                 }
             };
         }
@@ -623,7 +630,14 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                 Portfolio_Type_Category = m.Portfolio_Type_Category,
                  BuyConsideration = m.BuyConsideration,
                 SellConsideration = m.SellConsideration,
-                DirtyPrice = m.DirtyPrice
+                DirtyPrice = m.DirtyPrice,
+                BuyCounterParty = m.BuyCounterParty,
+                SellCounterParty = m.SellCounterParty,
+                BuyPrice = m.BuyPrice,
+                SellPrice = m.SellPrice,
+                BuyYield = m.BuyYield,
+                SellYield = m.SellYield,
+                NetSettlement = m.NetSettlement
             }).ToList();
 
 
