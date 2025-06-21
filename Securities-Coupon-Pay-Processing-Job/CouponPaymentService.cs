@@ -1,7 +1,15 @@
+using Microsoft.EntityFrameworkCore;
+using RetailCore_Securities_Management.Domain.Common;
+using RetailCore_Securities_Management.Domain.Entities;
 using RetailCore_Securities_Management.Domain.Entities.Booking;
+using RetailCore_Securities_Management.Domain.Entities.GLMapping;
 using RetailCore_Securities_Management.Infrastructure;
+using RetailCore_Securities_Management.Service.Features.JobModels;
+using RetailCore_Securities_Management.Service.Features.JournalPostingFeatures.Models;
+using RetailCore_Securities_Management.Service.Util;
 using Securities.Functions.Domain;
 using Securities.Functions.Features.Bonds;
+using System.ComponentModel.DataAnnotations;
 using System.Text.Json;
 
 namespace Securities_Coupon_Pay_Processing_Job;
@@ -9,19 +17,33 @@ namespace Securities_Coupon_Pay_Processing_Job;
 public class CouponPaymentService : ICouponPaymentService
 {
     private readonly IGenericRepository<CouponSchedule> _couponSchedule;
+    private readonly IGenericRepository<SecurityBooking> _securityBookings;
+    private readonly IGenericRepository<Product> _productRepository;
+    private readonly IGenericRepository<SecurityTransaction> _securityTransactions;
+    private readonly IGenericRepository<PortfolioCategory> _portfolioCategories;
+    private readonly IHttpHelper _httpClient;
     private readonly ILogger<CouponPaymentService> _logger;
     private readonly BondsCalculator _calculator;
-    private readonly string _reportPath;
+    private const int MAX_RETRY_ATTEMPTS = 3;
+    private const int RETRY_DELAY_MS = 1000;
 
     public CouponPaymentService(
         ILogger<CouponPaymentService> logger,
         IGenericRepository<CouponSchedule> couponSchedule,
-        string reportPath = "Reports")
+        IGenericRepository<SecurityBooking> securityBookings,
+        IGenericRepository<SecurityTransaction> securityTransactions,
+        IGenericRepository<PortfolioCategory> portfolioCategories,
+        IHttpHelper httpClient,
+        IGenericRepository<Product> productRepository)
     {
         _logger = logger;
         _calculator = new BondsCalculator();
-        _reportPath = reportPath;
         _couponSchedule = couponSchedule;
+        _securityBookings = securityBookings;
+        _securityTransactions = securityTransactions;
+        _portfolioCategories = portfolioCategories;
+        _httpClient = httpClient;
+        _productRepository = productRepository;
     }
 
     public async Task<CouponPaymentSummary> ProcessCouponPayments(
@@ -30,35 +52,56 @@ public class CouponPaymentService : ICouponPaymentService
         CancellationToken cancellationToken = default)
     {
         var summary = new CouponPaymentSummary();
+        var jobId = Guid.NewGuid();
 
         try
         {
-            _logger.LogInformation("Starting coupon payment processing for date: {Date}", processingDate);
+            _logger.LogInformation("Starting coupon payment processing - Date: {ProcessingDate}, JobId: {JobId}", 
+                processingDate, jobId);
+
+            var loginResponse = await SystemUserLogin();
 
             // Get all coupon schedules due today for interest-bearing securities
-            var dueCoupons = await _couponSchedule.GetAllQueryable(x => x.ProcessedDate == processingDate, null, x => x.SecurityBooking);
+            var dueCoupons = await _couponSchedule.GetAllQueryable(
+                x => x.CouponDate == processingDate && !x.IsProcessed,
+                null,
+                x => x.SecurityBooking);
 
-            foreach (var coupon in dueCoupons)
+            _logger.LogInformation("Found {Count} coupon schedules due for processing - JobId: {JobId}", 
+                await dueCoupons.CountAsync(), jobId);
+
+            foreach (var couponSchedule in dueCoupons)
             {
                 try
                 {
-                    var security = await _couponSchedule.GetBy(x => x.SecurityCode == coupon.SecurityCode);
-
-                    if (security is null)
-                    {
-                        LogError(summary, $"Security not found: {coupon.SecurityCode}");
-                        continue;
-                    }
-
                     // Get settled positions for this security
-                    var positions = new List<SecurityBooking> { };//await GetSettledPositions(security.SecurityCode, processingDate);
+                    var positions = await _securityBookings.GetAllQueryable(
+                        booking =>
+                            booking.SecurityCode == couponSchedule.SecurityCode &&
+                            booking.ValueDate <= processingDate &&
+                            !booking.Deleted &&
+                            booking.Position > 0 &&
+                            booking.MaturityDate > processingDate);
 
                     foreach (var position in positions)
                     {
                         try
                         {
+                            // Check for duplicate payment
+                            if (await HasExistingPayment(position.Id, processingDate))
+                            {
+                                _logger.LogWarning(
+                                    "Skipping duplicate payment - Booking: {BookingId}, Security: {SecurityCode}, Date: {ProcessingDate}",
+                                    position.Id, position.SecurityCode, processingDate);
+                                continue;
+                            }
+
                             var payment = await ProcessSingleCouponPayment(
-                                security, position, coupon, processingDate, isDryRun);
+                                position, 
+                                couponSchedule, 
+                                processingDate,
+                                loginResponse,
+                                isDryRun);
 
                             if (payment != null)
                             {
@@ -72,131 +115,332 @@ public class CouponPaymentService : ICouponPaymentService
                         }
                         catch (Exception ex)
                         {
-                            LogError(summary, $"Error processing position {position.Id} for security {security.SecurityCode}: {ex.Message}");
+                            LogError(summary, 
+                                $"Error processing position {position.Id} for security {position.SecurityCode}: {ex.Message}");
                         }
                     }
 
                     if (!isDryRun)
                     {
-                        coupon.IsProcessed = true;
-                        coupon.ProcessedDate = processingDate;
-                        await _couponSchedule.UpdateAsync(coupon);
+                        couponSchedule.IsProcessed = true;
+                        couponSchedule.ProcessedDate = processingDate;
+                        await _couponSchedule.UpdateAsync(couponSchedule);
                     }
                 }
                 catch (Exception ex)
                 {
-                    LogError(summary, $"Error processing coupon schedule {coupon.Id}: {ex.Message}");
+                    LogError(summary, 
+                        $"Error processing coupon schedule {couponSchedule.Id}: {ex.Message}");
                 }
             }
 
-            //if (!isDryRun)
-            //await _couponSchedule.SaveChangesAsync(cancellationToken);
-
-            //await GeneratePaymentReport(processingDate, summary, isDryRun);
-
-            _logger.LogInformation("Completed coupon payment processing for date: {Date}. Processed: {Count} payments",
-                processingDate, summary.ProcessedPaymentsCount);
+            _logger.LogInformation(
+                "Completed coupon payment processing - Date: {ProcessingDate}, JobId: {JobId}, " +
+                "Processed: {ProcessedCount}, CustomerPayments: {CustomerPayments}, ProprietaryIncome: {ProprietaryIncome}, Errors: {ErrorCount}",
+                processingDate, jobId, summary.ProcessedPaymentsCount, 
+                summary.TotalCustomerPayments, summary.TotalProprietaryIncome, summary.ErrorCount);
         }
         catch (Exception ex)
         {
             LogError(summary, $"Fatal error in coupon payment processing: {ex.Message}");
-            _logger.LogError(ex, "Fatal error in coupon payment processing");
+            _logger.LogError(ex, "Fatal error in coupon payment processing - JobId: {JobId}", jobId);
             throw;
         }
 
         return summary;
     }
 
+    private async Task<bool> HasExistingPayment(Guid bookingId, DateOnly processingDate)
+    {
+        return await _securityTransactions.GetBy(t =>
+            t.SecurityBookingId == bookingId &&
+            t.ValueDate == processingDate &&
+            t.TransactionType == BookingTransactionType.CouponPayment &&
+            t.IsJournalPosted) != null;
+    }
+
     private async Task<CouponPayment> ProcessSingleCouponPayment(
-        CouponSchedule security,
-        SecurityBooking position,
+        SecurityBooking booking,
         CouponSchedule coupon,
         DateOnly processingDate,
+        LoginResponse loginToken,
         bool isDryRun)
     {
-        // Calculate coupon amount based on day count basis
-        var daysInPeriod = GetDaysInPeriod(security.CouponFrequency);
-        var dayCountDenominator = GetDayCountDenominator(security.DayCountBasis, processingDate);
+        var product = await _productRepository.GetByIdAsync(booking.ProductId);
+        if (product == null)
+        {
+            _logger.LogError("Product not found for booking {BookingId}", booking.Id);
+            throw new Exception($"Product not found for booking {booking.Id}");
+        }
+        var transactionId = GenerateTransactionReference(booking.SecurityCode, processingDate);
+        var portfolioCategory = await GetPortfolioCategory(booking, coupon, product);
 
+        // Calculate coupon amount
         var couponAmount = CalculateCouponAmount(
-            position.FaceValue,
-            security.CouponRate,
-            daysInPeriod,
-            dayCountDenominator);
+            booking.FaceValue,
+            coupon.CouponRate,
+            GetDaysInPeriod(coupon.CouponFrequency),
+            GetDayCountDenominator(coupon.DayCountBasis, processingDate));
 
         var payment = new CouponPayment
         {
             Id = Guid.NewGuid(),
-            SecurityCode = security.SecurityCode,
+            SecurityCode = booking.SecurityCode,
             PaymentDate = processingDate,
-            FaceValueHeld = position.FaceValue,
-            CouponRate = security.CouponRate,
+            FaceValueHeld = booking.FaceValue,
+            CouponRate = coupon.CouponRate,
             CouponAmount = couponAmount,
-            BeneficiaryAccountId = position.SubAccountId.Value,
-            TransactionReference = GenerateTransactionReference(security.SecurityCode, processingDate),
+            BeneficiaryAccountId = booking.SubAccountId.Value,
+            TransactionReference = transactionId,
             ProcessingDateTime = DateTime.UtcNow,
-            //HolderType = position.HolderType,
-            Currency = security.Currency,
+            Currency = booking.Currency,
             IsProcessed = !isDryRun,
             ProcessingStatus = isDryRun ? "Simulated" : "Processed",
-            PortfolioType = coupon.Portfolio_Type_Category,
+            PortfolioType = booking.Portfolio_Type_Category,
             IsDryRun = isDryRun
         };
 
         if (!isDryRun)
         {
-            // Generate accounting entries
-            await GenerateAccountingEntries(payment);
+            // Post to GL
+            var journalResponse = await PostToLedger(
+                payment,
+                booking,
+                portfolioCategory,
+                loginToken,
+                processingDate);
 
-            // Update portfolio balance
-            await UpdatePortfolioBalance(position, couponAmount);
+            if (!journalResponse.IsSuccess)
+            {
+                throw new Exception($"Failed to post journal: {journalResponse.ErrorMessage}");
+            }
 
-            //_context.CouponPayments.Add(payment);
+            // Record transaction
+            await SaveCouponTransaction(
+                booking,
+                payment,
+                journalResponse,
+                portfolioCategory);
+
+            // Update booking's interest
+            booking.AccruedInterest = 0; // Reset accrued interest after coupon payment
+            await _securityBookings.UpdateAsync(booking);
         }
 
         return payment;
     }
 
+    private async Task<PortfolioCategory> GetPortfolioCategory(SecurityBooking booking, CouponSchedule coupon , Product product)
+    {
+        var portfolioCategory = await _portfolioCategories.GetBy(p =>
+            p.Category == booking.Portfolio_Type_Category &&
+            p.Sub_Category == product.InterestBearingInstrumentType &&
+            !p.Deleted);
+
+        if (portfolioCategory == null)
+            throw new Exception($"Portfolio category not found for {booking.Portfolio_Type_Category}");
+
+        return portfolioCategory;
+    }
+
     private decimal CalculateCouponAmount(
-        decimal faceValueHeld,
+        decimal faceValue,
         decimal couponRate,
         int daysInPeriod,
         decimal dayCountDenominator)
     {
-        return faceValueHeld * (couponRate / 100m) * daysInPeriod / dayCountDenominator;
+        return Math.Round(
+            faceValue * (couponRate / 100m) * daysInPeriod / dayCountDenominator,
+            2);
     }
 
-    private async Task GenerateAccountingEntries(CouponPayment payment)
+    private async Task<JournalPostResponse> PostToLedger(
+        CouponPayment payment,
+        SecurityBooking booking,
+        PortfolioCategory portfolioCategory,
+        LoginResponse token,
+        DateOnly processingDate)
     {
-        // TODO: Implement actual accounting entries based on your GL system
-        // This is a placeholder for the actual implementation
-        var journalEntry = new
+        var transactionId = payment.TransactionReference;
+        var retryCount = 0;
+        (bool status, string message, JournalPostResponse data) result;
+
+        // Create base journal model
+        var model = new JournalPostModel
         {
-            DebitAccount = "NOSTRO_ACCOUNT",
-            //CreditAccount = payment.HolderType == HolderType.Customer
-            //    ? payment.BeneficiaryAccountId
-            //    : "BANK_INCOME_ACCOUNT",
-            Amount = payment.CouponAmount,
-            payment.Currency,
-            ValueDate = payment.PaymentDate,
-            Narrative = $"Coupon Payment for {payment.SecurityCode}"
+            requestId = transactionId,
+            currencyCode = booking.Currency,
+            reconciliationRemarks = $"Coupon payment for {booking.SecurityCode} - {booking.Portfolio_Type_Category}",
+            transactionCategory = TransactionCategory.SI,
+            // Use PURCHASEOFSECURITIES as fallback if COUPONPAYMENT does not exist
+            transactionSubSource = TransactionSubSource.PURCHASEOFSECURITIES,
+            valueDate = processingDate,
+            ChannelId = "EOC_001"
         };
 
-        // Log the journal entry for audit
-        _logger.LogInformation("Generated journal entry: {Entry}",
-            JsonSerializer.Serialize(journalEntry));
+        // Add journal entries based on portfolio type
+        AddCouponPaymentJournalEntries(model, payment, booking, portfolioCategory);
+
+        // Validate and set defaults
+        SetJournalDefaults(model, booking);
+
+        do
+        {
+            if (retryCount > 0)
+            {
+                await Task.Delay(RETRY_DELAY_MS * retryCount);
+                _logger.LogInformation("Retry attempt {RetryCount} for booking {BookingId}, TransactionId: {TransactionId}",
+                    retryCount, booking.Id, transactionId);
+            }
+
+            var baseUrl = Environment.GetEnvironmentVariable(EnvNames.AccountingUrl);
+            var url = $"{baseUrl}/postjournal/investment";
+
+            _logger.LogInformation(
+                "Posting coupon payment journal - Booking: {BookingId}, Amount: {Amount}, TransactionId: {TransactionId}",
+                booking.Id, payment.CouponAmount, transactionId);
+
+            result = await _httpClient.PostDatawithkey<JournalPostResponse>(
+                model,
+                url,
+                token.Access,
+                EnvNames.ServiceKey,
+                true);
+
+            if (!result.status && result.message?.Contains("ERROR401", StringComparison.OrdinalIgnoreCase) == true)
+            {
+                _logger.LogWarning("Token expired, attempting to refresh - TransactionId: {TransactionId}", transactionId);
+                token = await SystemUserLogin();
+                continue;
+            }
+
+            retryCount++;
+
+        } while (!result.status && retryCount < MAX_RETRY_ATTEMPTS);
+
+        if (!result.status || result.data == null || !result.data.IsSuccess)
+        {
+            _logger.LogError(
+                "Journal posting failed after {RetryCount} attempts - Booking: {BookingId}, Error: {Error}, TransactionId: {TransactionId}",
+                retryCount, booking.Id, result.message ?? result.data?.ErrorMessage, transactionId);
+        }
+
+        return result.data;
     }
 
-
-    private async Task UpdatePortfolioBalance(
-        SecurityBooking position,
-        decimal couponAmount)
+    private static void AddCouponPaymentJournalEntries(
+        JournalPostModel journal,
+        CouponPayment payment,
+        SecurityBooking booking,
+        PortfolioCategory portfolioCategory)
     {
-        // TODO: Implement actual portfolio balance update
-        position.AccruedInterest += couponAmount;
-        //_context.SecurityPositions.Update(position);
+        // Credit customer/income account
+        journal.AddCreditEntry(new()
+        {
+            creditAmount = payment.CouponAmount,
+            creditAccountNumber = booking.BookingType == BookingType.Customer 
+                ? booking.CustomerInvestmentAccount // Credit customer for customer bookings
+                : portfolioCategory.PorLAccount,    // Credit income for bank's own portfolio
+            creditNarration = $"Coupon payment for {booking.SecurityCode} - {payment.TransactionReference}"
+        });
+
+        // Debit coupon receivable account (as PortfolioCategory does not have CouponPayableAccount)
+        journal.AddDebitEntry(new()
+        {
+            debitAmount = payment.CouponAmount,
+            debitAccountNumber = portfolioCategory.CouponRecievableAccount,
+            debitNarration = $"Coupon payment for {booking.SecurityCode} - {payment.TransactionReference}"
+        });
     }
- 
+
+    private static void SetJournalDefaults(JournalPostModel journal, SecurityBooking booking)
+    {
+        journal.approvedBy = Environment.GetEnvironmentVariable(EnvNames.EodUser);
+        journal.postedBy = Environment.GetEnvironmentVariable(EnvNames.EodUser);
+        journal.InitiatedBy = Environment.GetEnvironmentVariable(EnvNames.EodUser);
+        
+        journal.InitiatedByBranchCode = booking.Created_By_Branch ?? Guid.Empty.ToString();
+        journal.PostedByBranchCode = journal.InitiatedByBranchCode;
+        journal.ApprovedByBranchCode = booking.Approved_By_BranchName ?? Guid.Empty.ToString();
+
+        var processingTime = DateTime.UtcNow.Date.Add(new TimeSpan(2, 0, 0));
+        journal.approvedDate = processingTime;
+        journal.postedDate = processingTime;
+        journal.InitiatedDate = processingTime;
+    }
+
+    private async Task SaveCouponTransaction(
+        SecurityBooking booking,
+        CouponPayment payment,
+        JournalPostResponse journalResponse,
+        PortfolioCategory portfolioCategory)
+    {
+        var transaction = new SecurityTransaction
+        {
+            Id = Guid.NewGuid(),
+            SecurityBookingId = booking.Id,
+            SecurityCode = booking.SecurityCode,
+            SecurityName = booking.SecurityName,
+            BookingTransactionType = BookingTransactionType.CouponPayment,
+            TransactionType = BookingTransactionType.CouponPayment,
+            CustomerTransactionType = BookingTransactionType.CouponPayment,
+            AccruedInterest = payment.CouponAmount,
+            CouponRate = payment.CouponRate,
+            ValueDate = payment.PaymentDate,
+            TradeDate = payment.PaymentDate,
+            Currency = booking.Currency,
+            JournalPostingReference = journalResponse.value.transactionId,
+            TransactionId = payment.TransactionReference,
+            IsJournalPosted = true,
+            IsCompleted = true,
+            CustomerPortfolioId = booking.CustomerPortfolioId?.ToString(),
+            SubAccountId = booking.SubAccountId?.ToString(),
+            FaceValue = booking.FaceValue,
+            Price = booking.Price,
+            Consideration = payment.CouponAmount,
+            DirtyPrice = booking.DirtyPrice,
+            Position = booking.Position,
+            DestinationCasaAccount = portfolioCategory.CouponRecievableAccount,
+            Created_By = Environment.GetEnvironmentVariable(EnvNames.EodUser),
+            Approved_By = Environment.GetEnvironmentVariable(EnvNames.EodUser),
+            Created_By_Branch = booking.Created_By_Branch,
+            Approved_By_BranchName = booking.Approved_By_BranchName,
+            BuyPrice = booking.BuyPrice ?? booking.Price, // Use BuyPrice if available, fallback to Price
+            SellPrice = null, // Not applicable for coupon payments
+        };
+
+        await _securityTransactions.AddAsync(transaction);
+    }
+
+    private async Task<LoginResponse> SystemUserLogin()
+    {
+        var model = new LoginModel
+        {
+            Email = Environment.GetEnvironmentVariable(EnvNames.EodUser) ?? "admin@peerless.com",
+            Password = Environment.GetEnvironmentVariable(EnvNames.EodPassword) ?? "Password@@1"
+        };
+
+        var baseUrl = Environment.GetEnvironmentVariable(EnvNames.AuthUrl);
+        var url = $"{baseUrl}/api/v1/auth/login/";
+
+        try
+        {
+            var data = await _httpClient.PostData<LoginResponse>(model, url, "");
+            if (!data.status)
+            {
+                var logError = $"Login failed for {model.Email}, background processing aborted";
+                throw new ValidationException(logError);
+            }
+
+            return data.data;
+        }
+        catch (Exception ex)
+        {
+            var logError = $"Login failed for {model.Email}, background processing aborted: {ex.Message ?? ex.InnerException?.Message}";
+            throw new ValidationException(logError);
+        }
+    }
+
     private void LogError(CouponPaymentSummary summary, string error)
     {
         summary.ErrorCount++;
