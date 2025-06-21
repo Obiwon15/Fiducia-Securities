@@ -10,7 +10,6 @@ using RetailCore_Securities_Management.Service.Util;
 using Securities.Functions.Domain;
 using Securities.Functions.Features.Bonds;
 using System.ComponentModel.DataAnnotations;
-using System.Text.Json;
 
 namespace Securities_Coupon_Pay_Processing_Job;
 
