@@ -41,87 +41,112 @@ public class InterestAccrualService : IInterestAccrualService
 
     public async Task ProcessDailyAccruals(DateOnly processingDate)
     {
+        _logger.LogInformation("Starting daily interest accrual processing for Date: {ProcessingDate}", processingDate);
+        AccrualProcessingInfo processingInfo = null;
         try
         {
-            _logger.LogInformation("Starting daily interest accrual processing for Date: {ProcessingDate}", processingDate);
-
             var loginResponse = await SystemUserLogin();
             var loginToken = loginResponse.Access;
 
-            var isHolidayData = await _httpclient.PostData<IsHolidayResponseModel>(
+            var isHolidayResult = await _httpclient.PostData<IsHolidayResponseModel>(
                 new { date = processingDate.ToString("yyyy-MM-dd") },
                 Environment.GetEnvironmentVariable(EnvNames.Fiscal_Period_Url),
                 loginToken);
-            if (!isHolidayData.status)
-            {
-                _logger.LogWarning("Failed to retrieve holiday info for Date: {ProcessingDate}. Message: {Message}",
-                    processingDate, isHolidayData.message);
-                throw new ValidationException(isHolidayData.message);
-            }
+            ValidateHolidayData(isHolidayResult, processingDate);
 
-            var processingInfo = new AccrualProcessingInfo
-            {
-                ProcessingDate = processingDate,
-                IsHolidayPeriod = isHolidayData.data.Data.IsHoliday,
-                NextBusinessDay = isHolidayData.data.Data.IsHoliday ?
-                    DateOnly.Parse(isHolidayData.data.Data.NextBusinessDay) : null,
-                AccrualDays = isHolidayData.data.Data.IsHoliday ?
-                    (DateOnly.Parse(isHolidayData.data.Data.NextBusinessDay).DayNumber - processingDate.DayNumber) : 1,
-                JobId = Guid.NewGuid()
-            };
-
-            // Get active securities query
-            var activeBookingsQuery = await _securityBooking.GetAllQueryable(
-                filter: booking =>
-                    booking.ValueDate <= processingDate && // Only settled positions
-                    booking.ProductType == ProductType.InterestBearing && // Only interest bearing
-                    !booking.Deleted &&
-                    booking.Position != 0 && // Has position
-                    booking.MaturityDate > processingDate); // Not matured
-
-            var activeBookings = await activeBookingsQuery.ToListAsync();
-
-            _logger.LogInformation("Found {Count} active security bookings for processing",
-                activeBookings.Count);
+            processingInfo = CreateProcessingInfo(isHolidayResult, processingDate);
+            var activeBookings = await GetActiveBookings(processingDate);
+            _logger.LogInformation("Found {Count} active security bookings for processing", activeBookings.Count);
 
             foreach (var booking in activeBookings)
-            {
-                try
-                {
-                    var product = await _productRepository.GetByIdAsync(booking.ProductId);
-                    if (product == null)
-                    {
-                        _logger.LogError("Product not found for booking {BookingId}", booking.Id);
-                        continue;
-                    }
+                await ProcessBookingWithHandling(booking, processingInfo, loginResponse);
 
-                    await ProcessSecurityBookingAccrual(booking, product, processingInfo, loginResponse);
-                }
-                catch (Exception ex)
-                {
-                    processingInfo.ErrorCount++;
-                    processingInfo.Errors.Add($"Error processing booking {booking.Id}: {ex.Message}");
-                    _logger.LogError(ex, "Error processing accrual for booking {BookingId}", booking.Id);
-                }
-            }
-
-            _logger.LogInformation(
-                "Completed daily interest accrual processing for date: {ProcessingDate}. " +
-                "Processed: {ProcessedCount}, Errors: {ErrorCount}",
-                processingDate, processingInfo.ProcessedCount, processingInfo.ErrorCount);
-
-            // If holiday period, log next processing date
-            if (processingInfo.IsHolidayPeriod)
-            {
-                _logger.LogInformation(
-                    "Holiday period detected. Next processing date: {NextBusinessDay}",
-                    processingInfo.NextBusinessDay);
-            }
+            LogProcessingSummary(processingDate, processingInfo);
+            LogHolidayInfoIfNeeded(processingInfo);
         }
         catch (Exception ex)
         {
             _logger.LogError(ex, "Error processing daily accruals for date {ProcessingDate}", processingDate);
+            if (processingInfo != null)
+                LogProcessingSummary(processingDate, processingInfo);
             throw;
+        }
+    }
+
+    private void ValidateHolidayData((bool status, string message, IsHolidayResponseModel? data) isHolidayResult, DateOnly processingDate)
+    {
+        if (!isHolidayResult.status)
+        {
+            _logger.LogWarning("Failed to retrieve holiday info for Date: {ProcessingDate}. Message: {Message}",
+                processingDate, isHolidayResult.message);
+            throw new ValidationException(isHolidayResult.message);
+        }
+        if (isHolidayResult.data == null)
+        {
+            _logger.LogWarning("Holiday data is null for Date: {ProcessingDate}", processingDate);
+            throw new ValidationException("Holiday data is null");
+        }
+    }
+
+    private AccrualProcessingInfo CreateProcessingInfo((bool status, string message, IsHolidayResponseModel? data) isHolidayResult, DateOnly processingDate)
+    {
+        var data = isHolidayResult.data!.Data;
+        return new AccrualProcessingInfo
+        {
+            ProcessingDate = processingDate,
+            IsHolidayPeriod = data.IsHoliday,
+            NextBusinessDay = data.IsHoliday ? DateOnly.Parse(data.NextBusinessDay) : null,
+            AccrualDays = data.IsHoliday ? (DateOnly.Parse(data.NextBusinessDay).DayNumber - processingDate.DayNumber) : 1,
+            JobId = Guid.NewGuid()
+        };
+    }
+
+    private async Task<List<SecurityBooking>> GetActiveBookings(DateOnly processingDate)
+    {
+        var activeBookingsQuery = await _securityBooking.GetAllQueryable(
+            filter: booking =>
+                booking.ValueDate <= processingDate &&
+                booking.ProductType == ProductType.InterestBearing &&
+                !booking.Deleted &&
+                booking.Position != 0 &&
+                booking.MaturityDate > processingDate);
+        return await activeBookingsQuery.ToListAsync();
+    }
+
+    private async Task ProcessBookingWithHandling(SecurityBooking booking, AccrualProcessingInfo processingInfo, LoginResponse loginResponse)
+    {
+        try
+        {
+            var product = await _productRepository.GetByIdAsync(booking.ProductId);
+            if (product == null)
+            {
+                _logger.LogError("Product not found for booking {BookingId}", booking.Id);
+                return;
+            }
+            await ProcessSecurityBookingAccrual(booking, product, processingInfo, loginResponse);
+        }
+        catch (Exception ex)
+        {
+            processingInfo.ErrorCount++;
+            processingInfo.Errors.Add($"Error processing booking {booking.Id}: {ex.Message}");
+            _logger.LogError(ex, "Error processing accrual for booking {BookingId}", booking.Id);
+        }
+    }
+
+    private void LogProcessingSummary(DateOnly processingDate, AccrualProcessingInfo processingInfo)
+    {
+        _logger.LogInformation(
+            "Completed daily interest accrual processing for date: {ProcessingDate}. Processed: {ProcessedCount}, Errors: {ErrorCount}",
+            processingDate, processingInfo.ProcessedCount, processingInfo.ErrorCount);
+    }
+
+    private void LogHolidayInfoIfNeeded(AccrualProcessingInfo processingInfo)
+    {
+        if (processingInfo.IsHolidayPeriod)
+        {
+            _logger.LogInformation(
+                "Holiday period detected. Next processing date: {NextBusinessDay}",
+                processingInfo.NextBusinessDay);
         }
     }
 
