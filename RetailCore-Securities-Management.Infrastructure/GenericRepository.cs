@@ -99,6 +99,21 @@ namespace RetailCore_Securities_Management.Infrastructure
                 .ToListAsync();
         }
 
+        public async Task<IReadOnlyList<T>> GetByRawSqlAsync(string sql, params object[] parameters)
+        {
+            return await _dbContext.Set<T>()
+                .FromSqlRaw(sql, parameters)
+                .AsNoTracking()
+                .ToListAsync();
+        }
+
+        public async Task<IReadOnlyList<T>> GetByInterpolatedSqlAsync(FormattableString sql)
+        {
+            return await _dbContext.Set<T>()
+                .FromSqlInterpolated(sql)
+                .AsNoTracking()
+                .ToListAsync();
+        }
 
         public async Task<T> GetBy(Expression<Func<T, bool>> predicate)
         {

@@ -17,6 +17,8 @@ namespace RetailCore_Securities_Management.Infrastructure
         Task<IReadOnlyList<T>> GetAllAsync();
         Task<IQueryable<T>> GetAllQueryable(Expression<Func<T, bool>> filter, Func<IQueryable<T>, IOrderedQueryable<T>> orderBy = null, params Expression<Func<T, object>>[] includes);
         Task<IReadOnlyList<T>> GetPaginatedReponseAsync(IQueryable<T> query, int pageNumber, int pageSize);
+        Task<IReadOnlyList<T>> GetByInterpolatedSqlAsync(FormattableString sql);
+        Task<IReadOnlyList<T>> GetByRawSqlAsync(string sql, params object[] parameters);
         Task<T> GetBy(Expression<Func<T, bool>> predicate);
         Task<int> Count(Expression<Func<T, bool>> predicate);
         Task<int> AddManyAsync(List<T> entities);
