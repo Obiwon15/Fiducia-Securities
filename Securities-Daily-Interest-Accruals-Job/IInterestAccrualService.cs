@@ -10,6 +10,6 @@ public interface IInterestAccrualService
 
 public interface IInterestAccrualRepository
 {
-    List<AccrualBatchBookingDto> GetAccrualBatchBooking(DateOnly processingDate);
+    Task<List<AccrualBatchBookingDto>> GetAccrualBatchBooking(DateOnly processingDate);
     Dictionary<Guid, decimal> PrevAccruals(List<Guid> bookingIds);
 }

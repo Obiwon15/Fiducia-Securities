@@ -122,84 +122,9 @@ public partial class InterestAccrualService : IInterestAccrualService
 
     private async Task<List<AccrualBatchBookingDto>> GetActiveBookingDtos(DateOnly processingDate)
     {
-        //do not tampere with this comment i will handle it myself later
-        /*   var query = _securityBooking.Query()
-               .AsNoTracking()
-               .Where(booking =>
-                   booking.ValueDate <= processingDate &&
-                   booking.ProductType == ProductType.InterestBearing &&
-                   !booking.Deleted &&
-                   booking.Position != 0 &&
-                   booking.MaturityDate > processingDate)
-               .Join(_productRepository.Query().AsNoTracking(),
-                   booking => booking.ProductId,
-                   product => product.Id,
-                   (booking, product) => new { booking, product })
-               .Join(_portfolioCategoryRepository.Query().AsNoTracking(),
-                   bp => new { Category = bp.booking.Portfolio_Type_Category, Sub_Category = bp.product.InterestBearingInstrumentType },
-                   pc => new { Category = pc.Category, Sub_Category = pc.Sub_Category },
-                   (bp, pc) => new { bp.booking, bp.product, pc })
-               .Select(x => new AccrualBatchBookingDto
-               {
-                   BookingId = x.booking.Id,
-                   ProductId = x.product.Id,
-                   SecurityCode = x.product.SecurityCode,
-                   Currency = x.booking.Currency,
-                   Position = x.booking.Position,
-                   FaceValue = x.booking.FaceValue,
-                   Price = x.booking.Price,
-                   CurrentAccruedInterest = x.booking.CurrentAccruedInterest,
-                   ValueDate = x.booking.ValueDate,
-                   MaturityDate = x.booking.MaturityDate,
-                   PortfolioTypeCategory = x.booking.Portfolio_Type_Category,
-                   CustomerInvestmentAccount = x.booking.CustomerInvestmentAccount,
-                   Approved_By_BranchName = x.booking.Approved_By_BranchName,
-                   Created_By_Branch = x.booking.Created_By_Branch,
-                   BookingType = x.booking.BookingType,
-                   Discount_Premium = x.booking.Discount_Premium,
-                   DirtyPrice = x.booking.DirtyPrice,
-                   Yield = x.booking.Yield,
-                   BuyPrice = x.booking.BuyPrice,
-                   SellPrice = x.booking.SellPrice,
-                   BuyYield = x.booking.BuyYield,
-                   SellYield = x.booking.SellYield,
-                   NetSettlement = x.booking.NetSettlement,
-                   BuyConsideration = x.booking.BuyConsideration,
-                   SellConsideration = x.booking.SellConsideration,
-                   WithHoldingTax = x.booking.WithHoldingTax,
-                   SellCounterParty = x.booking.SellCounterParty,
-                   BuyCounterParty = x.booking.BuyCounterParty,
-                   SecurityBookingRequestId = x.booking.SecurityBookingRequestId,
-                   FMDQCharge = x.booking.FMDQCharge,
-                   CustodyFee = x.booking.CustodyFee,
-                   Created_By_BranchName = x.booking.Created_By_BranchName,
-                   Department = x.booking.Department,
-                   Created_By_Id = x.booking.Created_By_Id,
-                   CustomerPortfolioId = x.booking.CustomerPortfolioId,
-                   SubAccountId = x.booking.SubAccountId,
-                   CouponRate = x.product.CouponRate ?? 0,
-                   CouponFrequency = (int)x.product.CouponFrequency,
-                   CountBasis = x.product.CountBasis,
-                   NextCouponDate = x.product.NextCouponDate,
-                   LastCouponDate = x.product.LastCouponDate ?? DateOnly.MinValue,
-                   ProductMaturityDate = x.product.MaturityDate,
-                   InterestBearingInstrumentType = x.product.InterestBearingInstrumentType,
-                   CouponRecievableAccount = x.pc.CouponRecievableAccount,
-                   PorLAccount = x.pc.PorLAccount,
-                   PreviousCumulativeAccruedInterest = null // Will be filled in next step
-               });*/
-
-        // To get previous accruals, fetch in a separate query and join in memory
-        var dtos = _interestAccrualRepository.GetAccrualBatchBooking(processingDate); // await query.ToListAsync();
-                                                                                      //do not tampere with this comment i will handle it myself later
-        /*    var bookingIds = dtos.Select(x => x.BookingId).ToList();
-            var prevAccruals = await _interestAccruals.AsNoTracking()
-                .Where(x => bookingIds.Contains(x.SecurityBookingId) && x.AccrualDate < processingDate)
-                .GroupBy(x => x.SecurityBookingId)
-                .Select(g => new { BookingId = g.Key, PrevCumulative = g.OrderByDescending(x => x.AccrualDate).FirstOrDefault().CumulativeAccruedInterest })
-                .ToListAsync();*/
+        var dtos = await _interestAccrualRepository.GetAccrualBatchBooking(processingDate);
         var bookingIds = dtos.Select(x => x.BookingId).ToList();
-        var prevAccrualDict = _interestAccrualRepository.PrevAccruals(bookingIds);// prevAccruals.ToDictionary(x => x.BookingId, x => x.PrevCumulative);
+        var prevAccrualDict = _interestAccrualRepository.PrevAccruals(bookingIds);
         foreach (var dto in dtos)
         {
             if (prevAccrualDict.TryGetValue(dto.BookingId, out var prev))
