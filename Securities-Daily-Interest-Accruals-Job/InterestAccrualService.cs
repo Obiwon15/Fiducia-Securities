@@ -122,6 +122,7 @@ public partial class InterestAccrualService : IInterestAccrualService
 
     private async Task<List<AccrualBatchBookingDto>> GetActiveBookingDtos(DateOnly processingDate)
     {
+        //implement method that fetch the batch booking 
         var dtos = await _interestAccrualRepository.GetAccrualBatchBooking(processingDate);
         var bookingIds = dtos.Select(x => x.BookingId).ToList();
         var prevAccrualDict = _interestAccrualRepository.PrevAccruals(bookingIds);
