@@ -1,6 +1,7 @@
+using Newtonsoft.Json;
 using System.Text.Json.Serialization;
 
-namespace Securities_Daily_Interest_Accruals_Job.Data;
+namespace RetailCore_Securities_Management.Service.Features.JobModels;
 
 public class LoginModel
 {
