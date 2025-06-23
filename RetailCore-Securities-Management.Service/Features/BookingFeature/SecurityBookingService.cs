@@ -354,7 +354,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                 if (response.Errors.Count == 0)
                 {
                    
-                    var productQuery = await _repoProduct.GetAllQueryable(x => x.SecurityName == model.Instrument);
+                    var productQuery = await _repo.GetAllQueryable(x => x.SecurityName == model.Instrument);
                     var product = productQuery.FirstOrDefault();
                     if (product == null)
                     {
@@ -463,7 +463,8 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                         ProductType = product.ProductType,
                         CounterPartyId = counterParty.Id.ToString(),
                         CustomerPortfolioId = model.CustomerPortfolioId,
-                        Depository = depository.Depository
+                        Depository = depository.Depository,
+                        SubAccountId =Guid.Parse(model.CustomerSubPortfolio)
                     };
 
                     if (product.ProductType == ProductType.InterestBearing)

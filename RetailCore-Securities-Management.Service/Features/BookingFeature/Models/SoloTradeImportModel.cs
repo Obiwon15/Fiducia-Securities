@@ -54,7 +54,6 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature.Model
 
     public class SoloTradeImportModel
     {
-        public Guid ProductId { get; set; }
 
         [Column("TradeDate")]
         public DateOnly TradeDate { get; set; }
@@ -102,8 +101,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature.Model
 
         [Column("Depository")]
         public string Depository { get; set; }
-        public Guid? CounterPartyId { get; set; }
-        public Guid? SubAccountId { get; set; }
+       
 
     }
     public class SoloTradeImportResponseModel
