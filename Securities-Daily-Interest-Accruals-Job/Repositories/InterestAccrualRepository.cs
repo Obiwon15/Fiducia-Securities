@@ -9,12 +9,13 @@ public class InterestAccrualRepository : IInterestAccrualRepository
         _interestAccruals = interestAccruals;
     }
 
-    public Task<List<AccrualBatchBookingDto>> GetAccrualBatchBooking(DateOnly processingDate)
+    public Task<IEnumerable<AccrualBatchBookingDto>> GetAccrualBatchBooking(DateOnly processingDate)
     {
         var sql = """
 
             """;
         var result = _interestAccruals.ExecuteSqlQueryAsync<AccrualBatchBookingDto>(sql);
+        return result;
     }
 
     public Dictionary<Guid, decimal> PrevAccruals(List<Guid> bookingIds)
