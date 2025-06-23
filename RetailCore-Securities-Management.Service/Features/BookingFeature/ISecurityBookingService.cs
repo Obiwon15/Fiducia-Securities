@@ -24,9 +24,9 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
         Task<List<TPSImportModel>> GetTPSTradeTemplateData();
         Task<TPSTradeImportValidationSummary> ValidateTPSTradeImport(List<TPSImportModel> models);
         Task<AppResponse<List<Guid>>> AddTPSTradeBulk(List<TPSImportResponseModel> models, AppUser user, string token);
-        Task<AppResponse<List<Guid>>> AddSoloTradeBulk(List<SoloTradeImportResponseModel> models, AppUser user, string token);
+        Task<AppResponse<List<Guid>>> AddSoloTradeBulk(List<SoloTradeImportModel> models, AppUser user, string token);
        
-        Task<List<SoloTradeImportModel>> GetSoloTradeTemplateData();
+        Task<List<SoloTradeTemplateModel>> GetSoloTradeTemplateData();
         Task<SoloTradeImportValidationSummary> ValidateSoloTradeImport(List<SoloTradeImportModel> models);
     }
 }
