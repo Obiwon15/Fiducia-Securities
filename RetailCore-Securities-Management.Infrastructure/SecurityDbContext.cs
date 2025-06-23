@@ -9,6 +9,7 @@ using RetailCore_Securities_Management.Domain.Entities.GLMapping;
 using RetailCore_Securities_Management.Domain.Entities.MarkToMarket;
 using System;
 using System.Collections.Generic;
+using System.Data;
 using System.Linq;
 using System.Text;
 using System.Text.Json;
@@ -53,6 +54,7 @@ namespace RetailCore_Securities_Management.Infrastructure
 
         public DbSet<PledgeInstrument> PledgeInstruments { get; set; }
         public DbSet<InterestAccrual> InterestAccruals { get; set; }
+        public IDbConnection Connection => Database.GetDbConnection();
 
 
         public override Task<int> SaveChangesAsync(CancellationToken cancellationToken = new CancellationToken())

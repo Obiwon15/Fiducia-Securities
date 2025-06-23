@@ -1,4 +1,5 @@
 ﻿using Microsoft.EntityFrameworkCore;
+using RepoDb;
 using System.Linq.Expressions;
 
 namespace RetailCore_Securities_Management.Infrastructure
@@ -143,6 +144,12 @@ namespace RetailCore_Securities_Management.Infrastructure
             _dbContext.Set<T>().UpdateRange(entities);
             return await _dbContext.SaveChangesAsync();
 
+        }
+
+        public async Task<IEnumerable<TResult>> ExecuteSqlQueryAsync<TResult>(string sql, object param = null, CancellationToken cancellationToken = default)
+        {
+            var results = await _dbContext.Connection.ExecuteQueryAsync<TResult>(sql, param, cancellationToken: cancellationToken);
+            return results;
         }
 
         public void ClearChanges()
