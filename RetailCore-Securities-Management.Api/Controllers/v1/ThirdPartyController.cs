@@ -87,7 +87,7 @@ namespace RetailCore_Securities_Management.Api.Controllers.v1
 
         [HttpPost("solo-trade/bulk-upload")]
         [Permission(InvestmentPermissions.CREATE_PURCHASE_AND_SALE_SECURITIES)]
-        public async Task<IActionResult> BulkSoloTradeUpload(List<SoloTradeImportResponseModel> model)
+        public async Task<IActionResult> BulkSoloTradeUpload(List<SoloTradeImportModel> model)
         { 
             var result = await _securityBookingService.AddSoloTradeBulk(model, CurrentUser, GetBearerToken());
             return Ok(result);

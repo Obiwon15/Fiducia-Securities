@@ -26,10 +26,10 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
         private readonly IGenericRepository<Product> _repoProduct;
         private readonly ISecurityBookingRequestService _bookingRequestService;
         private readonly IGenericRepository<SecurityTransaction> _repoSecurityTransaction;
-
         private readonly IGenericRepository<CouponSchedule> _repoCouponSchedule;
+        private readonly IGenericRepository<CustomerPortfolio> _repoCustomerPortfolio;
 
-        public SecurityBookingService(IGenericRepository<SecurityBooking> repo, IGenericRepository<SecurityBookingRequest> repoRequest, ISecurityActivityLogService activitylogService, IAccountEntry accountingEntry, IBondCalculationService calculator, IGenericRepository<Product> repoProduct, ISecurityBookingRequestService bookingRequestService, IGenericRepository<SecurityTransaction> repoSecurityTransaction, IGenericRepository<CouponSchedule> repoCouponSchedule)
+        public SecurityBookingService(IGenericRepository<SecurityBooking> repo, IGenericRepository<SecurityBookingRequest> repoRequest, ISecurityActivityLogService activitylogService, IAccountEntry accountingEntry, IBondCalculationService calculator, IGenericRepository<Product> repoProduct, ISecurityBookingRequestService bookingRequestService, IGenericRepository<SecurityTransaction> repoSecurityTransaction, IGenericRepository<CouponSchedule> repoCouponSchedule, IGenericRepository<CustomerPortfolio> repoCustomerPortfolio)
         {
             _repo = repo;
             _repoRequest = repoRequest;
@@ -40,7 +40,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
             _bookingRequestService = bookingRequestService;
             _repoSecurityTransaction = repoSecurityTransaction;
             _repoCouponSchedule = repoCouponSchedule;
-           
+            _repoCustomerPortfolio = repoCustomerPortfolio;
         }
 
         public async Task<AppResponse<Guid>> Add(NewBookingModel model, AppUser user, string token)
@@ -287,32 +287,33 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
 
         }
 
-        public async Task<List<SoloTradeImportModel>> GetSoloTradeTemplateData()
+        public async Task<List<SoloTradeTemplateModel>> GetSoloTradeTemplateData()
         {
-            return new List<SoloTradeImportModel>
+            return new List<SoloTradeTemplateModel>
             {
-                new SoloTradeImportModel
+                new SoloTradeTemplateModel
                 {
                     Instrument = "FGN Bond",
                     TradeDirection = TradeDirection.Buy,
                     CounterParty = "Sample Counterparty",
-                    CustomerPortfolio = "Portfolio123",
+                    CustomerPortfolioId = Guid.NewGuid(),
                     CustomerSubPortfolio = "SubPortfolioA",
                     TradeDate = DateOnly.FromDateTime(DateTime.Now),
                     ValueDate = DateOnly.FromDateTime(DateTime.Now),
                     Depository = "CSCS",
                     FaceValue = 1000000,
                     Price = 100,
+                    Consideration = 1000000,
+                    Commission = 5000,
+                    FMDQCharge = 1000,
                     Yield = 12.5m,
-                    DiscountRate = 0,
-                    ProductType = ProductType.InterestBearing
+                    DiscountRate = 0
                 }
             };
         }
 
         public async Task<SoloTradeImportValidationSummary> ValidateSoloTradeImport(List<SoloTradeImportModel> models)
         {
-            var validator = new SoloTradeImportValidator();
             var results = new List<SoloTradeImportResponseModel>();
 
             foreach (var model in models)
@@ -322,13 +323,16 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                     Instrument = model.Instrument,
                     TradeDirection = model.TradeDirection,
                     CounterParty = model.CounterParty,
-                    CustomerPortfolio = model.CustomerPortfolio,
+                    CustomerPortfolioId = model.CustomerPortfolioId,
                     CustomerSubPortfolio = model.CustomerSubPortfolio,
                     TradeDate = model.TradeDate,
                     ValueDate = model.ValueDate,
                     Depository = model.Depository,
                     FaceValue = model.FaceValue,
                     Price = model.Price,
+                    Consideration = model.Consideration,
+                    Commission = model.Commission,
+                    FMDQCharge = model.FMDQCharge,
                     Yield = model.Yield,
                     DiscountRate = model.DiscountRate,
                     Status = true,
@@ -341,28 +345,60 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                     response.Errors.Add("Counter Party is required.");
                 if (string.IsNullOrWhiteSpace(model.Depository))
                     response.Errors.Add("Depository is required.");
-                if (string.IsNullOrWhiteSpace(model.CustomerPortfolio))
-                    response.Errors.Add("Customer Portfolio is required.");
                 if (string.IsNullOrWhiteSpace(model.CustomerSubPortfolio))
                     response.Errors.Add("Customer Sub Portfolio is required.");
+                if (model.CustomerPortfolioId == null)
+                    response.Errors.Add("Customer Portfolio Id is required.");
 
-         
-                var checkInstrumentExist = (await _repo.GetAllQueryable(x => x.SecurityName == model.Instrument)).FirstOrDefault();
-                if (checkInstrumentExist is null)
+              
+                if (response.Errors.Count == 0)
                 {
-                    response.Errors.Add($"Instrument name {model.Instrument} does not exist in bookings");
-                }
+                   
+                    var productQuery = await _repoProduct.GetAllQueryable(x => x.SecurityName == model.Instrument);
+                    var product = productQuery.FirstOrDefault();
+                    if (product == null)
+                    {
+                        response.Errors.Add($"Instrument name '{model.Instrument}' does not exist in products");
+                    }
 
-                var checkCounterPartyExist = (await _repo.GetAllQueryable(x => x.CounterPartyName == model.CounterParty)).FirstOrDefault();
-                if (checkCounterPartyExist is null)
-                {
-                    response.Errors.Add($"Counter Party {model.CounterParty} does not exist");
-                }
+                   
+                    var counterPartyQuery = await _repo.GetAllQueryable(x => x.CounterPartyName == model.CounterParty);
+                    var counterParty = counterPartyQuery.FirstOrDefault();
+                    if (counterParty == null)
+                    {
+                        response.Errors.Add($"Counter Party '{model.CounterParty}' does not exist");
+                    }
 
-                var checkDepositoryExist = (await _repo.GetAllQueryable(x => x.Depository == model.Depository)).FirstOrDefault();
-                if (checkDepositoryExist is null)
-                {
-                    response.Errors.Add($"Depository {model.Depository} does not exist");
+                    
+                    var depositoryQuery = await _repo.GetAllQueryable(x => x.Depository == model.Depository);
+                    var depository = depositoryQuery.FirstOrDefault();
+                    if (depository == null)
+                    {
+                        response.Errors.Add($"Depository '{model.Depository}' does not exist");
+                    }
+
+                   
+                    if (model.CustomerPortfolioId.HasValue)
+                    {
+                        var customerPortfolio = await _repoCustomerPortfolio.GetByIdAsync(model.CustomerPortfolioId.Value);
+                        if (customerPortfolio == null)
+                        {
+                            response.Errors.Add($"Customer Portfolio ID '{model.CustomerPortfolioId.Value}' does not exist");
+                        }
+                    }
+
+                  
+                    if (product != null)
+                    {
+                        if (product.ProductType == ProductType.InterestBearing && model.Yield == null)
+                        {
+                            response.Errors.Add($"Yield is required for Interest Bearing instrument '{model.Instrument}'");
+                        }
+                        else if (product.ProductType == ProductType.NonInterestBearing && model.DiscountRate == null)
+                        {
+                            response.Errors.Add($"Discount Rate is required for Discount instrument '{model.Instrument}'");
+                        }
+                    }
                 }
 
                 response.Status = response.Errors.Count == 0;
@@ -378,7 +414,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
             };
         }
 
-        public async Task<AppResponse<List<Guid>>> AddSoloTradeBulk(List<SoloTradeImportResponseModel> models, AppUser user, string token)
+        public async Task<AppResponse<List<Guid>>> AddSoloTradeBulk(List<SoloTradeImportModel> models, AppUser user, string token)
         {
             var responses = new List<Guid>();
             var errors = new List<string>();
@@ -387,8 +423,8 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
             {
                 try
                 {
-                    var productQuery = await _repo.GetAllQueryable(x => x.SecurityName == model.Instrument);
-                    var product = await productQuery.FirstOrDefaultAsync();
+                    var productQuery = await _repoProduct.GetAllQueryable(x => x.SecurityName == model.Instrument);
+                    var product = productQuery.FirstOrDefault();
                     if (product is null)
                     {
                         errors.Add($"Product not found for trade {model.Instrument}");
@@ -396,7 +432,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                     }
 
                     var counterPartyQuery = await _repo.GetAllQueryable(x => x.CounterPartyName == model.CounterParty);
-                    var counterParty = await counterPartyQuery.FirstOrDefaultAsync();
+                    var counterParty = counterPartyQuery.FirstOrDefault();
                     if (counterParty is null)
                     {
                         errors.Add($"Counter Party not found for trade {model.CounterParty}");
@@ -404,7 +440,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                     }
 
                     var depositoryQuery = await _repo.GetAllQueryable(x => x.Depository == model.Depository);
-                    var depository = await depositoryQuery.FirstOrDefaultAsync();
+                    var depository = depositoryQuery.FirstOrDefault();
                     if (depository is null)
                     {
                         errors.Add($"Depository not found for trade {model.Depository}");
@@ -426,6 +462,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                         BookingTransactionType = BookingTransactionType.SoloTrade,
                         ProductType = product.ProductType,
                         CounterPartyId = counterParty.Id.ToString(),
+                        CustomerPortfolioId = model.CustomerPortfolioId,
                         Depository = depository.Depository
                     };
 
@@ -556,8 +593,6 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                     response.Errors.Add("Counter Party is required.");
                 if (string.IsNullOrWhiteSpace(model.Depository))
                     response.Errors.Add("Depository is required.");
-                if (string.IsNullOrWhiteSpace(model.CustomerPortfolio))
-                    response.Errors.Add("Customer Portfolio is required.");
                 if (string.IsNullOrWhiteSpace(model.CustomerSubPortfolio))
                     response.Errors.Add("Customer Sub Portfolio is required.");
 
@@ -588,6 +623,34 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                     response.Errors.Add($"Depository {model.Depository} does not exist");
                 }
 
+                if (model.CustomerPortfolioId.HasValue)
+                {
+                    var customerPortfolio = await _repoCustomerPortfolio.GetByIdAsync(model.CustomerPortfolioId.Value);
+                    if (customerPortfolio == null)
+                    {
+                        response.Errors.Add($"Customer Portfolio ID '{model.CustomerPortfolioId.Value}' does not exist");
+                    }
+                    else
+                    {
+                        response.CustomerPortfolioId = customerPortfolio.Id;
+                    }
+                }
+                else
+                {
+                    response.Errors.Add("Customer Portfolio Id is required.");
+                }
+
+                if (checkInstrumentExist != null)
+                {
+                    if (checkInstrumentExist.ProductType == ProductType.InterestBearing && model.Yield == null)
+                    {
+                        response.Errors.Add($"Yield is required for Interest Bearing instrument '{model.Instrument}'");
+                    }
+                    else if (checkInstrumentExist.ProductType == ProductType.NonInterestBearing && model.DiscountRate == null)
+                    {
+                        response.Errors.Add($"Discount Rate is required for Discount instrument '{model.Instrument}'");
+                    }
+                }
 
                 response.Status = response.Errors.Count == 0;
                 results.Add(response);
