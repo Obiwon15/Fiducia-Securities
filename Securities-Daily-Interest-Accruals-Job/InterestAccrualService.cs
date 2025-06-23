@@ -1,18 +1,17 @@
-global using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using Newtonsoft.Json;
 using RetailCore_Securities_Management.Domain.Entities.GLMapping;
 using RetailCore_Securities_Management.Domain.Models;
 using RetailCore_Securities_Management.Service.Features.JobModels;
-using Securities_Daily_Interest_Accruals_Job.Repositories;
 using System.ComponentModel.DataAnnotations;
+using System.Linq.Expressions;
 
 namespace Securities_Daily_Interest_Accruals_Job;
 
-public partial class InterestAccrualService : IInterestAccrualService
+public class InterestAccrualService : IInterestAccrualService
 {
     private readonly IHttpHelper _httpclient;
-    private readonly IInterestAccrualRepository _interestAccrualRepository;
     private readonly IGenericRepository<InterestAccrual> _interestAccruals;
     private readonly ILogger<InterestAccrualService> _logger;
     private readonly IGenericRepository<Product> _productRepository;
@@ -29,8 +28,7 @@ public partial class InterestAccrualService : IInterestAccrualService
         IGenericRepository<SecurityTransaction> securityTransaction,
         IGenericRepository<PortfolioCategory> portfolioCategoryRepository,
         IHttpHelper httpHelper,
-        ILogger<InterestAccrualService> logger,
-        IInterestAccrualRepository interestAccrualRepository)
+        ILogger<InterestAccrualService> logger)
     {
         _securityBooking = securityBooking;
         _productRepository = productRepository;
@@ -39,132 +37,131 @@ public partial class InterestAccrualService : IInterestAccrualService
         _securityTransaction = securityTransaction;
         _portfolioCategoryRepository = portfolioCategoryRepository;
         _httpclient = httpHelper;
-        _interestAccrualRepository = interestAccrualRepository;
     }
 
     public async Task ProcessDailyAccruals(DateOnly processingDate)
     {
-        _logger.LogInformation("Starting daily interest accrual processing for Date: {ProcessingDate}", processingDate);
-        AccrualProcessingInfo processingInfo = null;
         try
         {
+            _logger.LogInformation("Starting daily interest accrual processing for Date: {ProcessingDate}", processingDate);
+
             var loginResponse = await SystemUserLogin();
             var loginToken = loginResponse.Access;
 
-            var isHolidayResult = await _httpclient.PostData<IsHolidayResponseModel>(
+            var isHolidayData = await _httpclient.PostData<IsHolidayResponseModel>(
                 new { date = processingDate.ToString("yyyy-MM-dd") },
                 Environment.GetEnvironmentVariable(EnvNames.Fiscal_Period_Url),
                 loginToken);
-            ValidateHolidayData(isHolidayResult, processingDate);
+            if (!isHolidayData.status)
+            {
+                _logger.LogWarning("Failed to retrieve holiday info for Date: {ProcessingDate}. Message: {Message}",
+                    processingDate, isHolidayData.message);
+                throw new ValidationException(isHolidayData.message);
+            }
 
-            processingInfo = CreateProcessingInfo(isHolidayResult.data, processingDate);
-            var activeBookings = await GetActiveBookingDtos(processingDate);
-            _logger.LogInformation("Found {Count} active security bookings for processing", activeBookings.Count);
+            var processingInfo = new AccrualProcessingInfo
+            {
+                ProcessingDate = processingDate,
+                IsHolidayPeriod = isHolidayData.data.Data.IsHoliday,
+                NextBusinessDay = isHolidayData.data.Data.IsHoliday ?
+                    DateOnly.Parse(isHolidayData.data.Data.NextBusinessDay) : null,
+                AccrualDays = isHolidayData.data.Data.IsHoliday ?
+                    (DateOnly.Parse(isHolidayData.data.Data.NextBusinessDay).DayNumber - processingDate.DayNumber) : 1,
+                JobId = Guid.NewGuid()
+            };
+
+            // Get active securities query
+            var activeBookingsQuery = await _securityBooking.GetAllQueryable(
+                filter: booking =>
+                    booking.ValueDate <= processingDate && // Only settled positions
+                    booking.ProductType == ProductType.InterestBearing && // Only interest bearing
+                    !booking.Deleted &&
+                    booking.Position != 0 && // Has position
+                    booking.MaturityDate > processingDate); // Not matured
+
+            var activeBookings = await activeBookingsQuery.ToListAsync();
+
+            _logger.LogInformation("Found {Count} active security bookings for processing",
+                activeBookings.Count);
 
             foreach (var booking in activeBookings)
-                await ProcessBookingWithHandling(booking, processingInfo, loginResponse);
+            {
+                try
+                {
+                    var product = await _productRepository.GetByIdAsync(booking.ProductId);
+                    if (product == null)
+                    {
+                        _logger.LogError("Product not found for booking {BookingId}", booking.Id);
+                        continue;
+                    }
 
-            LogProcessingSummary(processingDate, processingInfo);
-            LogHolidayInfoIfNeeded(processingInfo);
+                    await ProcessSecurityBookingAccrual(booking, product, processingInfo, loginResponse);
+                }
+                catch (Exception ex)
+                {
+                    processingInfo.ErrorCount++;
+                    processingInfo.Errors.Add($"Error processing booking {booking.Id}: {ex.Message}");
+                    _logger.LogError(ex, "Error processing accrual for booking {BookingId}", booking.Id);
+                }
+            }
+
+            _logger.LogInformation(
+                "Completed daily interest accrual processing for date: {ProcessingDate}. " +
+                "Processed: {ProcessedCount}, Errors: {ErrorCount}",
+                processingDate, processingInfo.ProcessedCount, processingInfo.ErrorCount);
+
+            // If holiday period, log next processing date
+            if (processingInfo.IsHolidayPeriod)
+            {
+                _logger.LogInformation(
+                    "Holiday period detected. Next processing date: {NextBusinessDay}",
+                    processingInfo.NextBusinessDay);
+            }
         }
         catch (Exception ex)
         {
             _logger.LogError(ex, "Error processing daily accruals for date {ProcessingDate}", processingDate);
-            if (processingInfo != null)
-                LogProcessingSummary(processingDate, processingInfo);
             throw;
         }
     }
 
-    private void LogProcessingSummary(DateOnly processingDate, AccrualProcessingInfo processingInfo)
-    {
-        _logger.LogInformation(
-            "Completed daily interest accrual processing for date: {ProcessingDate}. Processed: {ProcessedCount}, Errors: {ErrorCount}",
-            processingDate, processingInfo.ProcessedCount, processingInfo.ErrorCount);
-    }
-
-    private void LogHolidayInfoIfNeeded(AccrualProcessingInfo processingInfo)
-    {
-        if (processingInfo.IsHolidayPeriod)
-        {
-            _logger.LogInformation(
-                "Holiday period detected. Next processing date: {NextBusinessDay}",
-                processingInfo.NextBusinessDay);
-        }
-    }
-
-    private void ValidateHolidayData((bool status, string message, IsHolidayResponseModel? data) isHolidayResult, DateOnly processingDate)
-    {
-        if (!isHolidayResult.status)
-        {
-            _logger.LogWarning("Failed to retrieve holiday info for Date: {ProcessingDate}. Message: {Message}",
-                processingDate, isHolidayResult.message);
-            throw new ValidationException(isHolidayResult.message);
-        }
-        if (isHolidayResult.data == null)
-        {
-            _logger.LogWarning("Holiday data is null for Date: {ProcessingDate}", processingDate);
-            throw new ValidationException("Holiday data is null");
-        }
-    }
-
-    private AccrualProcessingInfo CreateProcessingInfo(IsHolidayResponseModel? data, DateOnly processingDate)
-    {
-        return new AccrualProcessingInfo
-        {
-            ProcessingDate = processingDate,
-            IsHolidayPeriod = data.Data.IsHoliday,
-            NextBusinessDay = data.Data.IsHoliday ? DateOnly.Parse(data.Data.NextBusinessDay) : null,
-            AccrualDays = data.Data.IsHoliday ? (DateOnly.Parse(data.Data.NextBusinessDay).DayNumber - processingDate.DayNumber) : 1,
-            JobId = Guid.NewGuid()
-        };
-    }
-
-    private async Task<List<AccrualBatchBookingDto>> GetActiveBookingDtos(DateOnly processingDate)
-    {
-        //implement method that fetch the batch booking 
-        var dtos = await _interestAccrualRepository.GetAccrualBatchBooking(processingDate);
-        var bookingIds = dtos.Select(x => x.BookingId).ToList();
-        var prevAccrualDict = _interestAccrualRepository.PrevAccruals(bookingIds);
-        foreach (var dto in dtos)
-        {
-            if (prevAccrualDict.TryGetValue(dto.BookingId, out var prev))
-                dto.PreviousCumulativeAccruedInterest = prev;
-        }
-        return dtos;
-    }
-
-    private async Task ProcessBookingWithHandling(AccrualBatchBookingDto booking, AccrualProcessingInfo processingInfo, LoginResponse loginResponse)
+    private async Task ProcessSecurityBookingAccrual(
+        SecurityBooking booking,
+        Product product,
+        AccrualProcessingInfo processingInfo,
+        LoginResponse loginToken)
     {
         try
         {
-            ValidateBookingData(booking);
+            ValidateBookingData(booking, product);
+
+            var previousAccrual = await GetPreviousAccrual(booking.Id, processingInfo.ProcessingDate);
 
             var dailyAccrual = CalculateDailyAccrual(
                 Math.Abs(booking.Position),
-                booking.CouponRate,
-                booking.CountBasis,
+                product.CouponRate.Value,
+                product.CountBasis,
                 processingInfo.ProcessingDate,
                 processingInfo.AccrualDays);
 
             // Calculate new cumulative accrual
-            var cumulativeAccrual = (booking.PreviousCumulativeAccruedInterest ?? 0) + dailyAccrual;
+            var cumulativeAccrual = (previousAccrual?.CumulativeAccruedInterest ?? 0) + dailyAccrual;
 
             var accrualRecord = new InterestAccrual
             {
                 Id = Guid.NewGuid(),
-                SecurityBookingId = booking.BookingId,
-                SecurityCode = booking.SecurityCode,
+                SecurityBookingId = booking.Id,
+                SecurityCode = product.SecurityCode,
                 AccrualDate = processingInfo.ProcessingDate,
                 DailyAccrualAmount = dailyAccrual,
                 CumulativeAccruedInterest = cumulativeAccrual,
-                CouponRate = booking.CouponRate,
-                NextCouponDate = booking.NextCouponDate.Value,
-                MaturityDate = booking.ProductMaturityDate,
-                PortfolioTypeCategory = Enum.Parse<Portfolio_Type_Category>(booking.PortfolioTypeCategory),
-                DayCountBasis = booking.CountBasis,
+                CouponRate = product.CouponRate,
+                NextCouponDate = product.NextCouponDate.Value,
+                MaturityDate = product.MaturityDate,
+                PortfolioTypeCategory = booking.Portfolio_Type_Category,
+                DayCountBasis = product.CountBasis,
                 Currency = booking.Currency,
-                TransactionReference = GenerateTransactionReference(booking.BookingId.ToString(), processingInfo.ProcessingDate),
+                TransactionReference = GenerateTransactionReference(booking.Id.ToString(), processingInfo.ProcessingDate),
                 IsActive = true,
                 ProcessingJobId = processingInfo.JobId,
                 DaysAccrued = processingInfo.AccrualDays,
@@ -177,36 +174,48 @@ public partial class InterestAccrualService : IInterestAccrualService
             await _interestAccruals.AddAsync(accrualRecord);
 
             // Handle coupon payment date
-            if (processingInfo.ProcessingDate == booking.NextCouponDate)
+            if (processingInfo.ProcessingDate == product.NextCouponDate)
             {
-                await HandleCouponDate(booking, processingInfo.ProcessingDate);
+                await HandleCouponDate(booking, product, processingInfo.ProcessingDate);
             }
 
             // Post to ledger based on booking type
-            await PostAccrualToLedger(booking, accrualRecord, processingInfo, loginResponse);
+            await PostAccrualToLedger(booking, product, accrualRecord, processingInfo, loginToken);
 
             processingInfo.ProcessedCount++;
         }
         catch (Exception ex)
         {
             processingInfo.ErrorCount++;
-            processingInfo.Errors.Add($"Error processing {booking.BookingId}: {ex.Message}");
-            _logger.LogError(ex, "Error processing accrual for booking {BookingId}", booking.BookingId);
+            processingInfo.Errors.Add($"Error processing {booking.Id}: {ex.Message}");
+            _logger.LogError(ex, "Error processing accrual for booking {BookingId}", booking.Id);
         }
     }
 
-    private async Task HandleCouponDate(AccrualBatchBookingDto booking, DateOnly processingDate)
+    private async Task HandleCouponDate(SecurityBooking booking, Product product, DateOnly processingDate)
     {
-        booking.LastCouponDate = booking.NextCouponDate.Value;
-        booking.NextCouponDate = CouponDates.COUPNCDCalc(
+        product.LastCouponDate = product.NextCouponDate;
+        product.NextCouponDate = CouponDates.COUPNCDCalc(
             processingDate,
-            booking.ProductMaturityDate,
-            booking.CouponFrequency); // Use correct frequency
+            product.MaturityDate,
+            (int)product.CouponFrequency); // Use correct frequency
+
+        await _productRepository.UpdateAsync(product);
 
         _logger.LogInformation(
             "Reset accrual for booking {BookingId} on coupon date. New next coupon date: {NextCouponDate}",
-            booking.BookingId,
-            booking.NextCouponDate);
+            booking.Id,
+            product.NextCouponDate);
+    }
+
+    private async Task<InterestAccrual> GetPreviousAccrual(Guid bookingId, DateOnly beforeDate)
+    {
+        var previousAccruals = await _interestAccruals.GetAllQueryable(x =>
+            x.SecurityBookingId == bookingId &&
+            x.AccrualDate < beforeDate,
+            q => q.OrderByDescending(x => x.AccrualDate));
+
+        return previousAccruals?.FirstOrDefault();
     }
 
     private decimal CalculateDailyAccrual(
@@ -230,19 +239,19 @@ public partial class InterestAccrualService : IInterestAccrualService
         return Math.Round(dailyAccrual * daysToAccrue, 8);
     }
 
-    private void ValidateBookingData(AccrualBatchBookingDto booking)
+    private void ValidateBookingData(SecurityBooking booking, Product product)
     {
-        if (booking.CouponRate <= 0)
-            throw new ArgumentException($"Invalid coupon rate for booking {booking.BookingId}");
+        if (product.CouponRate <= 0)
+            throw new ArgumentException($"Invalid coupon rate for booking {booking.Id}");
 
         if (booking.Position == 0)
-            throw new ArgumentException($"Zero position for booking {booking.BookingId}");
+            throw new ArgumentException($"Zero position for booking {booking.Id}");
 
         if (booking.MaturityDate <= booking.ValueDate)
-            throw new ArgumentException($"Invalid maturity date for booking {booking.BookingId}");
+            throw new ArgumentException($"Invalid maturity date for booking {booking.Id}");
 
-        if (booking.CouponFrequency <= 0)
-            throw new ArgumentException($"Invalid coupon frequency for booking {booking.BookingId}");
+        if (product.CouponFrequency <= 0)
+            throw new ArgumentException($"Invalid coupon frequency for booking {booking.Id}");
     }
 
     private string GenerateTransactionReference(string bookingId, DateOnly processingDate)
@@ -280,7 +289,8 @@ public partial class InterestAccrualService : IInterestAccrualService
     }
 
     private async Task PostAccrualToLedger(
-        AccrualBatchBookingDto booking,
+        SecurityBooking booking,
+        Product product,
         InterestAccrual accrual,
         AccrualProcessingInfo processingInfo,
         LoginResponse loginToken)
@@ -289,7 +299,7 @@ public partial class InterestAccrualService : IInterestAccrualService
         {
             // Check for duplicate posting
             var existingPosting = await _securityTransaction.GetBy(t =>
-                t.SecurityBookingId == booking.BookingId &&
+                t.SecurityBookingId == booking.Id &&
                 t.ValueDate == processingInfo.ProcessingDate &&
                 t.TransactionType == BookingTransactionType.DailyAccrual &&
                 t.IsJournalPosted);
@@ -297,13 +307,24 @@ public partial class InterestAccrualService : IInterestAccrualService
             if (existingPosting != null)
             {
                 _logger.LogWarning("Accrual already posted for booking {BookingId} on {Date}",
-                    booking.BookingId, processingInfo.ProcessingDate);
+                    booking.Id, processingInfo.ProcessingDate);
                 return;
+            }
+
+            // Get portfolio GL accounts
+            var portfolioCategory = await _portfolioCategoryRepository.GetBy(p =>
+                p.Category == booking.Portfolio_Type_Category &&
+                p.Sub_Category == product.InterestBearingInstrumentType &&
+                !p.Deleted);
+
+            if (portfolioCategory == null)
+            {
+                throw new ValidationException($"Portfolio category GL mapping not found for {booking.Portfolio_Type_Category}");
             }
 
             if (accrual.DailyAccrualAmount <= 0)
             {
-                _logger.LogWarning("Skipping zero or negative accrual amount for booking {BookingId}", booking.BookingId);
+                _logger.LogWarning("Skipping zero or negative accrual amount for booking {BookingId}", booking.Id);
                 return;
             }
 
@@ -316,18 +337,18 @@ public partial class InterestAccrualService : IInterestAccrualService
                 {
                     await Task.Delay(RETRY_DELAY_MS * retryCount);
                     _logger.LogInformation("Retry attempt {RetryCount} for booking {BookingId}",
-                        retryCount, booking.BookingId);
+                        retryCount, booking.Id);
                 }
 
                 // Prepare journal entries using portfolio accounts
                 journalResponse = await PostToLedgerForDailyInterestAccural(
                     accrual.DailyAccrualAmount,
                     processingInfo.AccrualDays,
-                    booking.CouponRecievableAccount,  // Debit - Accrued Interest Receivable
+                    portfolioCategory.CouponRecievableAccount,  // Debit - Accrued Interest Receivable
                     booking.CustomerInvestmentAccount,
-                    booking.PorLAccount,  // Credit - Interest Income Account
+                    portfolioCategory.PorLAccount,  // Credit - Interest Income Account
                     booking.Currency,
-                    $"Daily Interest Accrual - {booking.PortfolioTypeCategory} - {booking.BookingType}",
+                    $"Daily Interest Accrual - {booking.Portfolio_Type_Category} - {booking.BookingType}",
                     booking.Approved_By_BranchName,
                     booking.Created_By_Branch,
                     loginToken,
@@ -340,7 +361,7 @@ public partial class InterestAccrualService : IInterestAccrualService
             if (!journalResponse.IsSuccess)
             {
                 _logger.LogError("Failed to post journal for booking {BookingId} after {RetryCount} attempts: {Error}",
-                    booking.BookingId, retryCount, journalResponse.ErrorMessage);
+                    booking.Id, retryCount, journalResponse.ErrorMessage);
 
                 accrual.JournalPostingStatus = "Failed";
                 accrual.JournalPostingError = journalResponse.ErrorMessage;
@@ -351,25 +372,31 @@ public partial class InterestAccrualService : IInterestAccrualService
             // Record transaction with portfolio information
             await SaveAccrualTransaction(
                 booking,
+                portfolioCategory,
                 accrual,
                 journalResponse,
                 processingInfo);
 
+            // Update booking's accrued interest
+            booking.CurrentAccruedInterest = (booking?.CurrentAccruedInterest ?? 0) + accrual.DailyAccrualAmount;
+            await _securityBooking.UpdateAsync(booking);
+
             _logger.LogInformation(
                 "Successfully posted accrual for booking {BookingId}, Amount: {Amount}, Portfolio: {Portfolio}",
-                booking.BookingId,
+                booking.Id,
                 accrual.DailyAccrualAmount,
-                booking.PortfolioTypeCategory);
+                booking.Portfolio_Type_Category);
         }
         catch (Exception ex)
         {
-            _logger.LogError(ex, "Error posting journal for booking {BookingId}", booking.BookingId);
+            _logger.LogError(ex, "Error posting journal for booking {BookingId}", booking.Id);
             throw;
         }
     }
 
     private async Task SaveAccrualTransaction(
-        AccrualBatchBookingDto booking,
+        SecurityBooking booking,
+        PortfolioCategory portfolioCategory,
         InterestAccrual accrual,
         JournalPostResponse journalResponse,
         AccrualProcessingInfo processingInfo)
@@ -382,9 +409,9 @@ public partial class InterestAccrualService : IInterestAccrualService
             var transaction = new SecurityTransaction
             {
                 Id = Guid.NewGuid(),
-                SecurityBookingId = booking.BookingId,
+                SecurityBookingId = booking.Id,
                 SecurityCode = booking.SecurityCode,
-                SecurityName = booking.SecurityCode, // Assuming SecurityName is same as SecurityCode for DTO
+                SecurityName = booking.SecurityName,
                 BookingTransactionType = BookingTransactionType.DailyAccrual,
                 TransactionType = BookingTransactionType.DailyAccrual,
                 CustomerTransactionType = BookingTransactionType.DailyAccrual,
@@ -399,6 +426,7 @@ public partial class InterestAccrualService : IInterestAccrualService
                 IsCompleted = true,
 
                 // Customer/Owner Information
+                //OwnerId = booking.OwnerId,
                 CustomerPortfolioId = booking.CustomerPortfolioId?.ToString(),
                 SubAccountId = booking.SubAccountId?.ToString(),
 
@@ -410,8 +438,12 @@ public partial class InterestAccrualService : IInterestAccrualService
                 Yield = booking.Yield,
                 Position = booking.Position,
 
+                //// Portfolio Information
+                //Portfolio_Type_Category = booking.Portfolio_Type_Category,
+                //Portfolio_Type_Sub_Category = booking.Portfolio_Type_Sub_Category,
+
                 // GL Accounts
-                DestinationCasaAccount = booking.CouponRecievableAccount,
+                DestinationCasaAccount = portfolioCategory.CouponRecievableAccount,
 
                 // Processing Information
                 Created_By = Environment.GetEnvironmentVariable(EnvNames.EodUser),
@@ -421,16 +453,16 @@ public partial class InterestAccrualService : IInterestAccrualService
 
                 // Accrual Specific
                 AccrualDays = processingInfo.AccrualDays,
-                Narration = $"Daily Interest Accrual for {booking.SecurityCode} - {booking.PortfolioTypeCategory} - {booking.BookingType}",
+                Narration = $"Daily Interest Accrual for {booking.SecurityCode} - {booking.Portfolio_Type_Category} - {booking.BookingType}",
 
                 // Additional Fields
                 Discount_Premium = booking.Discount_Premium,
-                Mtm_Adjustment_Amount = 0, // Assuming no MTM adjustment for DTO
+                Mtm_Adjustment_Amount = booking?.Mtm_Adjustment_Amount ?? 0,
                 Commission = 0, // No commission for accruals
                 TradeDirection = null, // Not applicable for accruals,
-                BuyPrice = booking.BuyPrice ?? booking.Price,
+                BuyPrice = booking?.BuyPrice ?? booking.Price, // confirm this logic and know why Buyg Price is not nullable
                 SellPrice = booking.SellPrice,
-                BuyYield = booking.BuyYield ?? booking.Yield,
+                BuyYield = booking?.BuyYield ?? booking.Yield,
                 SellYield = booking.SellYield,
                 NetSettlement = booking.NetSettlement,
                 BuyConsideration = booking.BuyConsideration ?? 0,
@@ -450,23 +482,23 @@ public partial class InterestAccrualService : IInterestAccrualService
 
             // Validate critical fields
             if (string.IsNullOrEmpty(transaction.SecurityCode))
-                throw new ValidationException($"Security code is required for booking {booking.BookingId}");
+                throw new ValidationException($"Security code is required for booking {booking.Id}");
 
             if (transaction.AccruedInterest <= 0)
-                throw new ValidationException($"Invalid accrued interest amount for booking {booking.BookingId}");
+                throw new ValidationException($"Invalid accrued interest amount for booking {booking.Id}");
 
             await _securityTransaction.AddAsync(transaction);
 
             _logger.LogInformation(
                 "Saved accrual transaction for booking {BookingId}, Amount: {Amount}, Portfolio: {Portfolio}, TransactionId: {TransactionId}",
-                booking.BookingId,
+                booking.Id,
                 transaction.AccruedInterest,
                 transaction.CustomerPortfolioId,
                 transaction.TransactionId);
         }
         catch (Exception ex)
         {
-            _logger.LogError(ex, "Error saving accrual transaction for booking {BookingId}", booking.BookingId);
+            _logger.LogError(ex, "Error saving accrual transaction for booking {BookingId}", booking.Id);
             throw;
         }
     }
