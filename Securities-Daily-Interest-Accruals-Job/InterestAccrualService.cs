@@ -4,6 +4,7 @@ using Newtonsoft.Json;
 using RetailCore_Securities_Management.Domain.Entities.GLMapping;
 using RetailCore_Securities_Management.Domain.Models;
 using RetailCore_Securities_Management.Service.Features.JobModels;
+using Securities_Daily_Interest_Accruals_Job.Repositories;
 using System.ComponentModel.DataAnnotations;
 
 namespace Securities_Daily_Interest_Accruals_Job;
@@ -56,7 +57,7 @@ public partial class InterestAccrualService : IInterestAccrualService
                 loginToken);
             ValidateHolidayData(isHolidayResult, processingDate);
 
-            processingInfo = CreateProcessingInfo(isHolidayResult, processingDate);
+            processingInfo = CreateProcessingInfo(isHolidayResult.data, processingDate);
             var activeBookings = await GetActiveBookingDtos(processingDate);
             _logger.LogInformation("Found {Count} active security bookings for processing", activeBookings.Count);
 
@@ -107,15 +108,14 @@ public partial class InterestAccrualService : IInterestAccrualService
         }
     }
 
-    private AccrualProcessingInfo CreateProcessingInfo((bool status, string message, IsHolidayResponseModel? data) isHolidayResult, DateOnly processingDate)
+    private AccrualProcessingInfo CreateProcessingInfo(IsHolidayResponseModel? data, DateOnly processingDate)
     {
-        var data = isHolidayResult.data!.Data;
         return new AccrualProcessingInfo
         {
             ProcessingDate = processingDate,
-            IsHolidayPeriod = data.IsHoliday,
-            NextBusinessDay = data.IsHoliday ? DateOnly.Parse(data.NextBusinessDay) : null,
-            AccrualDays = data.IsHoliday ? (DateOnly.Parse(data.NextBusinessDay).DayNumber - processingDate.DayNumber) : 1,
+            IsHolidayPeriod = data.Data.IsHoliday,
+            NextBusinessDay = data.Data.IsHoliday ? DateOnly.Parse(data.Data.NextBusinessDay) : null,
+            AccrualDays = data.Data.IsHoliday ? (DateOnly.Parse(data.Data.NextBusinessDay).DayNumber - processingDate.DayNumber) : 1,
             JobId = Guid.NewGuid()
         };
     }
