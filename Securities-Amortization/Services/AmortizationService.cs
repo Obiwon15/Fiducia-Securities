@@ -166,7 +166,7 @@ namespace Securities_Amortization.Services
                     securityAmortizationProcessing.TotalDiscount = totalDiscount;
 
                     
-                    postJournal = await JournalPostAmortizationsed(record, dailyAmortizationAmount, bondcal.Data.BondConsideration);
+                    postJournal = await JournalPostAmortizationsed(record, dailyAmortizationAmount, bondcal.Data.BondConsideration, model.branchCode);
                     if (postJournal != null && postJournal.value != null && postJournal.IsSuccess && !postJournal.hasError)
                     {
 
@@ -208,7 +208,7 @@ namespace Securities_Amortization.Services
             }
 
         }
-        public async Task<JournalPostResponse> JournalPostAmortizationsed(SecurityAmortization amortization, decimal amount, decimal Consideration)
+        public async Task<JournalPostResponse> JournalPostAmortizationsed(SecurityAmortization amortization, decimal amount, decimal Consideration, string branchCode)
         {
             
 
@@ -234,7 +234,7 @@ namespace Securities_Amortization.Services
             });
 
             //journal.ValidateJournal(user);
-            journal.ValidateJournalEod();
+            journal.ValidateJournalEod(branchCode);
 
             return await _postService.PostJournal(journal, null, null);          
 
