@@ -60,7 +60,7 @@ public class CouponPaymentService : ICouponPaymentService
             _logger.LogInformation("Starting coupon payment processing - Date: {ProcessingDate}, JobId: {JobId}", 
                 processingDate, jobId);
 
-            var loginResponse = await SystemUserLogin();
+            LoginResponse loginResponse = default; //await SystemUserLogin();
 
             // Get all coupon schedules due today for interest-bearing securities
             var dueCouponsQuery = await _couponSchedule.GetAllQueryable(
@@ -454,21 +454,21 @@ public class CouponPaymentService : ICouponPaymentService
         return $"CPN_{securityCode}_{processingDate:yyyyMMdd}_{Guid.NewGuid().ToString("N").Substring(0, 8)}";
     }
 
-    private static int GetDaysInPeriod(int couponFrequency) => couponFrequency switch
+    private static int GetDaysInPeriod(SecurityPurchaseIntervals couponFrequency) => couponFrequency switch
     {
-        1 => 365, // Annual
-        2 => 180, // Semi-annual
-        4 => 90,  // Quarterly
-        12 => 30, // Monthly
+        SecurityPurchaseIntervals.Annually => 365, // Annual
+        SecurityPurchaseIntervals.SemiAnnually => 180, // Semi-annual
+        SecurityPurchaseIntervals.Quaterly => 90,  // Quarterly
+        SecurityPurchaseIntervals.Monthly => 30, // Monthly
         _ => throw new ArgumentException($"Unsupported coupon frequency: {couponFrequency}")
     };
 
-    private static decimal GetDayCountDenominator(string dayCountBasis, DateOnly processingDate) => dayCountBasis switch
+    private static decimal GetDayCountDenominator(CountBasis dayCountBasis, DateOnly processingDate) => dayCountBasis switch
     {
-        "ACT/ACT" => DateTime.IsLeapYear(processingDate.Year) ? 366m : 365m,
-        "ACT/360" => 360m,
-        "ACT/365" => 365m,
-        "30/360-US" or "30/360" => 360m,
+        CountBasis.Actual_Actual => DateTime.IsLeapYear(processingDate.Year) ? 366m : 365m,
+        CountBasis.Actual_360 => 360m,
+        CountBasis.Actual_365 => 365m,
+        CountBasis.Thirty_360 => 360m,
         _ => throw new ArgumentException($"Unsupported day count basis: {dayCountBasis}")
     };
 }
