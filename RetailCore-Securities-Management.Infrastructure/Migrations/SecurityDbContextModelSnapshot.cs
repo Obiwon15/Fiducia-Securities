@@ -70,8 +70,8 @@ namespace RetailCore_Securities_Management.Infrastructure.Migrations
                     b.Property<string>("Currency")
                         .HasColumnType("text");
 
-                    b.Property<string>("DayCountBasis")
-                        .HasColumnType("text");
+                    b.Property<int>("DayCountBasis")
+                        .HasColumnType("integer");
 
                     b.Property<bool>("Deleted")
                         .HasColumnType("boolean");
@@ -919,6 +919,9 @@ namespace RetailCore_Securities_Management.Infrastructure.Migrations
 
                     b.Property<decimal>("Mtm_Adjustment_Amount")
                         .HasColumnType("numeric");
+
+                    b.Property<string>("Narration")
+                        .HasColumnType("text");
 
                     b.Property<decimal?>("NetSettlement")
                         .HasColumnType("numeric");
