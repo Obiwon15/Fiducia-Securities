@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Text;
 using System.Threading.Tasks;
+using RetailCore_Securities_Management.Domain.Common;
 
 namespace RetailCore_Securities_Management.Domain.Entities
 {
@@ -20,11 +21,12 @@ namespace RetailCore_Securities_Management.Domain.Entities
         public decimal CouponRate { get; set; }
         public int CouponFrequency { get; set; }
         public string Currency { get; set; }
-        public DateOnly ValueDate { get; set; }
-        public DateOnly MaturityDate { get; set; }
+        public DateTime ValueDate { get; set; }
+        public DateTime MaturityDate { get; set; }
         public DateTime FirstSettlementDate { get; set; }
         public DateTime LastAmortizationDate { get; set; } // Last Time Amortization is ran. Last EOC Date
         public decimal CurrentCarryingValue { get; set; } // Last consideration value
+        public Portfolio_Type_Category Portfolio_Type_Category { get; set; }
         //public string SecurityAssetGl { get; set; } // NGN1LPL06A255 // to be added as env
         //public string InterestIncomeGl { get; set; } // PROD1NGNGT3XA126104A255  // to be addede as env
         public DateTime CreatedAt { get; set; }

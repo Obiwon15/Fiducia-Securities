@@ -35,8 +35,8 @@
         public const string Fiscal_Period_Url = "Fiscal_Period_Url";
         public const string SecurityAssetGl = "SecurityAssetGl";
         public const string InterestIncomeGl = "InterestIncomeGl";
-
-
+        
+        public const string FiscalPeriodUrl = "FiscalPeriodUrl";
 
     }
 

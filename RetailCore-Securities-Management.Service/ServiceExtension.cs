@@ -10,9 +10,11 @@ using RetailCore_Securities_Management.Service.Features.CustomerCouponFeature;
 using RetailCore_Securities_Management.Service.Features.CustomerPortfolioFeature;
 using RetailCore_Securities_Management.Service.Features.CustomerPortfolioRequestFeature;
 using RetailCore_Securities_Management.Service.Features.DiscountCalculationFeature.cs;
+using RetailCore_Securities_Management.Service.Features.FiscalPeriodFeature;
 using RetailCore_Securities_Management.Service.Features.GLMappingFeature.PortfolioCategoryRequestServices;
 using RetailCore_Securities_Management.Service.Features.GLMappingFeature.PortfolioCategoryServices;
 using RetailCore_Securities_Management.Service.Features.JournalPostingFeatures;
+using RetailCore_Securities_Management.Service.Features.LoginFeature;
 using RetailCore_Securities_Management.Service.Features.MarkToMarketFeature;
 using RetailCore_Securities_Management.Service.Features.MarkToMarketFeature.BulkUploadMtm;
 using RetailCore_Securities_Management.Service.Features.NotificationFeature;
@@ -68,7 +70,9 @@ namespace RetailCore_Securities_Management.Service
             services.AddTransient<IDiscountCalculatorService, DiscountCalculatorService>();
             services.AddTransient<IMarkToMarketService, MarkToMarketService>();
             services.AddTransient<IBulkUploadMtmService, BulkUploadMtmService>();
-           
+            services.AddTransient<IFiscalPeriod, FiscalPeriod>();
+            services.AddTransient<ILoginService, LoginService>();
+
 
 
 

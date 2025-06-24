@@ -124,77 +124,89 @@ namespace RetailCore_Securities_Management.Infrastructure.Data
                 string trancatequery = @"TRUNCATE TABLE public.""SecurityAmortization"" RESTART IDENTITY";
                 int truncate = connection5.Execute(trancatequery);
                 string insertQuery = @"INSERT INTO public.""SecurityAmortization"" (
-                    ""Id"",
-                    ""SecurityName"",
-                    ""SecurityCode"",
-                    ""InitialFaceValue"",
-                    ""FaceValue"",
-                    ""InitialPrice"",
-                    ""PurchasePriceOrInitailCarryingValue"",
-                    ""InitialPremiumOrDiscountAmount"",
-                    ""PremiumOrDiscountAmount"",
-                    ""CouponRate"",
-                    ""CouponFrequency"",
-                    ""Currency"",
-                    ""MaturityDate"",
-                    ""FirstSettlementDate"",
-                    ""LastAmortizationDate"",
-                    ""CurrentCarryingValue"",
-                    ""CreatedAt""
-                )
-                WITH initial_tx AS (
-                    SELECT DISTINCT ON (""SecurityName"")
+                        ""Id"",
                         ""SecurityName"",
-                        ""FaceValue"" AS ""InitialFaceValue"",
-                        ""Price"" AS ""PurchasePriceOrInitialCarryingValue""
-                    FROM public.""SecurityTransactions""
-                    WHERE ""Deleted"" = false
-                    AND """" = 
-                    ORDER BY ""SecurityName"", ""Created_At"" ASC
-                ),
-                latest_tx AS (
-                    SELECT DISTINCT ON (""SecurityName"")
-                        ""SecurityName"",
-                        ""FaceValue"" AS ""LatestFaceValue"",
-                        ""Discount_Premium"",
-                        ""Consideration""
-                    FROM public.""SecurityTransactions""
-                    WHERE ""Deleted"" = false
-                    ORDER BY ""SecurityName"", ""Created_At"" DESC
-                ),
-                latest_price AS (
-                    SELECT DISTINCT ON (""InstrumentName"")
-                        ""InstrumentName"",
-                        ""NewPrice"" AS ""InitialPrice""
-                    FROM public.""MarkToMarketInstruments""
-                    ORDER BY ""InstrumentName"", ""Created_At"" DESC
-                )
-                SELECT 
-                    gen_random_uuid() AS ""Id"",  
-                    p.""SecurityName"",
-                    p.""SecurityCode"",
-                    it.""InitialFaceValue"",
-                    lt.""LatestFaceValue"" AS ""FaceValue"",
-                    lp.""InitialPrice"",
-                    it.""PurchasePriceOrInitialCarryingValue"",
-                    lt.""Discount_Premium"" AS ""InitialPremiumOrDiscountAmount"",
-                    lt.""Discount_Premium"" AS ""PremiumOrDiscountAmount"",
-                    p.""CouponRate"",
-                    p.""Currency"",  
-                    p.""CouponFrequency"",
-                    p.""MaturityDate"",
-                    p.""FirstSettlementDate"",
-                    @LastAmortizationDate AS ""LastAmortizationDate"", 
-                    lt.""Consideration"" AS ""CurrentCarryingValue"",
-                    CURRENT_TIMESTAMP AS ""CreatedAt""
-
-                FROM 
-                    public.""Products"" p
-                INNER JOIN initial_tx it ON p.""SecurityName"" = it.""SecurityName""
-                INNER JOIN latest_tx lt ON p.""SecurityName"" = lt.""SecurityName""
-                INNER JOIN latest_price lp ON p.""SecurityName"" = lp.""InstrumentName""
-                WHERE 
-                    p.""MaturityDate""::DATE >= @LastAmortizationDate::DATE;";
+                        ""SecurityCode"",
+                        ""InitialFaceValue"",
+                        ""FaceValue"",
+                        ""InitialPrice"",
+                        ""PurchasePriceOrInitailCarryingValue"",
+                        ""InitialPremiumOrDiscountAmount"",
+                        ""PremiumOrDiscountAmount"",
+                        ""CouponRate"",
+                        ""CouponFrequency"",
+                        ""Currency"",
+                        ""MaturityDate"",
+                        ""ValueDate"",
+                        ""FirstSettlementDate"",
+                        ""LastAmortizationDate"",
+                        ""CurrentCarryingValue"",
+                        ""CreatedAt"",
+                        ""Portfolio_Type_Category""
+                    )
+                    WITH initial_tx AS (
+                        SELECT DISTINCT ON (""SecurityName"")
+                            ""SecurityName"",
+                            ""FaceValue"" AS ""InitialFaceValue"",
+                            ""Price"" AS ""PurchasePriceOrInitialCarryingValue"",
+                            ""ValueDate"",
+                            ""Created_At""
+                        FROM public.""SecurityTransactions""
+                        WHERE ""Deleted"" = false
+                            AND ""BookingTransactionType"" = 0
+                        ORDER BY ""SecurityName"", ""Created_At"" ASC
+                    ),
+                    latest_tx AS (
+                        SELECT DISTINCT ON (""SecurityName"")
+                            ""SecurityName"",
+                            ""FaceValue"" AS ""LatestFaceValue"",
+                            ""Discount_Premium"",
+                            ""Consideration""
+                        FROM public.""SecurityTransactions""
+                        WHERE ""Deleted"" = false
+                            AND (""BookingTransactionType"" = 0 OR ""BookingTransactionType"" = 1)
+                        ORDER BY ""SecurityName"", ""Created_At"" DESC
+                    ),
+                    latest_price AS (
+                        SELECT DISTINCT ON (""InstrumentName"")
+                            ""InstrumentName"",
+                            ""NewPrice"" AS ""InitialPrice""
+                        FROM public.""MarkToMarketInstruments""
+                        ORDER BY ""InstrumentName"", ""Created_At"" DESC
+                    ),
+                    portfolio_filter AS (
+                        SELECT DISTINCT ""SecurityName"",""Portfolio_Type_Category""
+                        FROM public.""SecurityBookings""
+                        WHERE ""Portfolio_Type_Category"" IN (1, 2)
+                    )
+                    SELECT 
+                        gen_random_uuid() AS ""Id"",
+                        p.""SecurityName"",
+                        p.""SecurityCode"",
+                        it.""InitialFaceValue"",
+                        lt.""LatestFaceValue"" AS ""FaceValue"",
+                        lp.""InitialPrice"",
+                        it.""PurchasePriceOrInitialCarryingValue"",
+                        lt.""Discount_Premium"" AS ""InitialPremiumOrDiscountAmount"",
+                        lt.""Discount_Premium"" AS ""PremiumOrDiscountAmount"",
+                        p.""CouponRate"",
+                        p.""CouponFrequency"",
+                        p.""Currency"",
+                        p.""MaturityDate"",
+                        it.""ValueDate"",
+                        p.""FirstSettlementDate"",
+                        @LastAmortizationDate AS ""LastAmortizationDate"",
+                        lt.""Consideration"" AS ""CurrentCarryingValue"",
+                        it.""Created_At"" AS ""Created_At"",
+                        pf.""Portfolio_Type_Category""
+                    FROM 
+                        public.""Products"" p
+                    INNER JOIN initial_tx it ON p.""SecurityName"" = it.""SecurityName""
+                    INNER JOIN latest_tx lt ON p.""SecurityName"" = lt.""SecurityName""
+                    INNER JOIN latest_price lp ON p.""SecurityName"" = lp.""InstrumentName""
+                    INNER JOIN portfolio_filter pf ON p.""SecurityName"" = pf.""SecurityName""
+                    WHERE 
+                        p.""MaturityDate""::DATE >= @LastAmortizationDate::DATE;";
 
                 _logger.LogInformation("Inserting Amortization records for LastAmortizationDate: {LastAmortizationDate}", LastAmortizationDate);
                 int rowsInserted = connection5.Execute(insertQuery, new { LastAmortizationDate = @LastAmortizationDate });
