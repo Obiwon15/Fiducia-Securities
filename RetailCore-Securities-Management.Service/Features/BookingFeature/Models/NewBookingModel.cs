@@ -32,7 +32,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature.Model
         public decimal? SellYield { get; set; }
         public decimal? NetSettlement { get; set; }
         public decimal? BuyDiscountRate { get; set; }
-        public decimal? SellDiscountRate { get; set; }
+        public decimal? SellDiscountRate { get; set; } 
 
         #region for customers
         public Guid? CustomerPortfolioId { get; set; }
