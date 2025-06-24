@@ -336,10 +336,10 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
             st.CustomerPortfolioId = securityBooking.CustomerPortfolioId.ToString();
             st.OwnerId = securityBooking.CounterPartyId;
             st.SubAccountId = model.SubAccountId?.ToString();
-            st.CustomerTransactionType = model.TradeDirection == TradeDirection.Buy ? BookingTransactionType.Buy : BookingTransactionType.Sell;
-
-            await SubAccountChecks(model.SubAccountId.Value, st.Consideration, st.BookingType, st.BookingTransactionType);
-
+           
+            var record = await _repoSubAccount.GetBy(c => c.Id == model.SubAccountId);
+            if (record is null)
+                throw new ValidationException("Sub Account not found");
 
 
             if (!existed)
@@ -456,10 +456,11 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
             st.OwnerId = securityBooking.CounterPartyId?.ToString();
             st.SubAccountId = model.SubAccountId?.ToString();
             st.CustomerTransactionType = model.TradeDirection == TradeDirection.Buy ? BookingTransactionType.Buy : BookingTransactionType.Sell;
-
-            await SubAccountChecks(model.SubAccountId.Value, st.Consideration, st.BookingType, st.BookingTransactionType);
-
-
+            
+            var record = await _repoSubAccount.GetBy(c => c.Id == model.SubAccountId);
+            if (record is null)
+                throw new ValidationException("Sub Account not found");
+            
             if (!existed)
             {
                 if (model.Price is null)
@@ -669,6 +670,8 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
             st.BuyYield = model.BuyYield ?? 0;
             st.SellYield = model.SellYield ?? 0;
             st.NetSettlement = model.NetSettlement ?? 0;
+            st.BuyDiscountRate = model.BuyDiscountRate ?? 0;
+            st.SellDiscountRate = model.SellDiscountRate ?? 0;
 
             if (product.CouponRate.HasValue)
                 st.CouponRate = product.CouponRate.Value;
@@ -844,6 +847,8 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
             st.BuyYield = model.BuyYield ?? 0;
             st.SellYield = model.SellYield;
             st.NetSettlement = model.NetSettlement ?? 0;
+            st.BuyDiscountRate = model.BuyDiscountRate ?? 0;
+            st.SellDiscountRate = model.SellDiscountRate ?? 0;
 
 
             st.CustomerPortfolioId = securityBooking.CustomerPortfolioId.ToString();

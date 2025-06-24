@@ -51,7 +51,7 @@ namespace RetailCore_Securities_Management.Infrastructure
         public DbSet<CustomerSecurityBooking> CustomerSecurityBookings { get; set; }
         public DbSet<MarkToMarketRequest> MarkToMarketRequests { get; set; }
         public DbSet<MarkToMarketInstrument> MarkToMarketInstruments { get; set; }
-
+        public DbSet<MarketDataSnapshot> MarketDataSnapshots { get; set; }
         public DbSet<PledgeInstrument> PledgeInstruments { get; set; }
         public DbSet<InterestAccrual> InterestAccruals { get; set; }
         public IDbConnection Connection => Database.GetDbConnection();

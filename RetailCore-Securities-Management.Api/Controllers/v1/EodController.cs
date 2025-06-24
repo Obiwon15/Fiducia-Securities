@@ -69,6 +69,9 @@ namespace RetailCore_Securities_Management.Api.Controllers.v1
         [HttpPost("mark-to-market-revaluation")]
         public async Task<IActionResult> Revaluation()
         {
+            //var a = _markToMarketProcessor.ProcessAsync();
+            //return Ok("processing");
+
             BackgroundJob.Enqueue(() => _markToMarketProcessor.ProcessAsync());
             return Ok("Processing...");
         }
