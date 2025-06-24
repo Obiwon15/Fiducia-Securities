@@ -1,6 +1,5 @@
 ﻿using System.Linq.Expressions;
 
-namespace RetailCore_Securities_Management.Infrastructure;
 
 namespace RetailCore_Securities_Management.Infrastructure
 {
