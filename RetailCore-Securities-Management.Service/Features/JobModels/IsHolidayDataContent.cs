@@ -1,7 +1,7 @@
 
 using Newtonsoft.Json;
 
-namespace Securities_Daily_Interest_Accruals_Job.Data;
+namespace RetailCore_Securities_Management.Service.Features.JobModels;
 #region FiscalPeriodHolidayModel
 
 public class IsHolidayDataContent

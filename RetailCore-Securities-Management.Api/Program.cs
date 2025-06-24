@@ -15,6 +15,7 @@ using Securities_Coupon_Pay_Processing_Job;
 using Securities_Daily_Interest_Accruals_Job;
 using Securities_Revaluation_Job.Services;
 using Serilog;
+using Swashbuckle.AspNetCore.SwaggerUI;
 using System.Net;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -150,7 +151,12 @@ int isSwaggerEnabled = builder.Configuration.GetValue<int>("PUBLISH_API_SWAGGER"
 //if (isSwaggerEnabled == 1)
 //{
     app.UseSwagger();
-    app.UseSwaggerUI();
+    app.UseSwaggerUI(options =>
+    {
+        options.DefaultModelsExpandDepth(1);
+        options.DocExpansion(DocExpansion.None);
+        options.EnableTryItOutByDefault();
+    });
 //}
 
 

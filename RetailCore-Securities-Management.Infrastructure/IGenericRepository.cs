@@ -1,9 +1,5 @@
-﻿using System;
-using System.Collections.Generic;
-using System.Linq;
-using System.Linq.Expressions;
-using System.Text;
-using System.Threading.Tasks;
+﻿using System.Linq.Expressions;
+
 
 namespace RetailCore_Securities_Management.Infrastructure
 {
@@ -23,6 +19,7 @@ namespace RetailCore_Securities_Management.Infrastructure
         Task<int> AddManyAsync(List<T> entities);
         Task<int> DeleteManyAsync(List<T> entities);
         Task<int> UpdateRangeAsync(List<T> entities);
+        Task<IEnumerable<TResult>> ExecuteSqlQueryAsync<TResult>(string sql, object param = null, CancellationToken cancellationToken = default);
         void ClearChanges();
     }
 }
