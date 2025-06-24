@@ -63,27 +63,27 @@ public class CouponPaymentService : ICouponPaymentService
             var loginResponse = await SystemUserLogin();
 
             // Get all coupon schedules due today for interest-bearing securities
-            var dueCoupons = await _couponSchedule.GetAllQueryable(
+            var dueCouponsQuery = await _couponSchedule.GetAllQueryable(
                 x => x.CouponDate == processingDate && !x.IsProcessed,
                 null,
                 x => x.SecurityBooking);
-
+            var dueCoupons = await dueCouponsQuery.ToListAsync(cancellationToken);
             _logger.LogInformation("Found {Count} coupon schedules due for processing - JobId: {JobId}", 
-                await dueCoupons.CountAsync(), jobId);
+                  dueCoupons.Count(), jobId);
 
             foreach (var couponSchedule in dueCoupons)
             {
                 try
                 {
                     // Get settled positions for this security
-                    var positions = await _securityBookings.GetAllQueryable(
+                    var positionsQuery = await _securityBookings.GetAllQueryable(
                         booking =>
                             booking.SecurityCode == couponSchedule.SecurityCode &&
                             booking.ValueDate <= processingDate &&
                             !booking.Deleted &&
                             booking.Position > 0 &&
                             booking.MaturityDate > processingDate);
-
+                    var positions = await positionsQuery.ToListAsync(cancellationToken);
                     foreach (var position in positions)
                     {
                         try

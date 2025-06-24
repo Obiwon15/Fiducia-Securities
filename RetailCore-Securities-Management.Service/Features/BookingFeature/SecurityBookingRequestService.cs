@@ -1771,7 +1771,8 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                 {
                     SecurityBookingId = bookinig.Id,
                     CouponDate = DateOnly.FromDateTime(nextCouponDate),
-                    Portfolio_Type_Category = portfolio_Type_Category
+                    Portfolio_Type_Category = portfolio_Type_Category,
+                    SecurityCode = bookinig.SecurityCode,
                 };
 
                 couponDates.Add(securityCouponDates);
