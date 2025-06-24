@@ -3,6 +3,7 @@ using RetailCore_Securities_Management.Domain.Common;
 using RetailCore_Securities_Management.Domain.Entities;
 using RetailCore_Securities_Management.Domain.Entities.Booking;
 using RetailCore_Securities_Management.Domain.Entities.GLMapping;
+using RetailCore_Securities_Management.Domain.Models;
 using RetailCore_Securities_Management.Infrastructure;
 using RetailCore_Securities_Management.Service.Features.JobModels;
 using RetailCore_Securities_Management.Service.Features.JournalPostingFeatures.Models;
@@ -10,6 +11,7 @@ using RetailCore_Securities_Management.Service.Util;
 using Securities.Functions.Domain;
 using Securities.Functions.Features.Bonds;
 using System.ComponentModel.DataAnnotations;
+using LoginModel = RetailCore_Securities_Management.Domain.Models.LoginModel;
 
 namespace Securities_Coupon_Pay_Processing_Job;
 
@@ -162,7 +164,7 @@ public class CouponPaymentService : ICouponPaymentService
         SecurityBooking booking,
         CouponSchedule coupon,
         DateOnly processingDate,
-        LoginResponse loginToken,
+        RetailCore_Securities_Management.Domain.Models.LoginResponse loginToken,
         bool isDryRun)
     {
         var product = await _productRepository.GetByIdAsync(booking.ProductId);
@@ -302,7 +304,7 @@ public class CouponPaymentService : ICouponPaymentService
             result = await _httpClient.PostDatawithkey<JournalPostResponse>(
                 model,
                 url,
-                token.Access,
+                token.access,
                 EnvNames.ServiceKey,
                 true);
 
@@ -415,8 +417,8 @@ public class CouponPaymentService : ICouponPaymentService
     {
         var model = new LoginModel
         {
-            Email = Environment.GetEnvironmentVariable(EnvNames.EodUser) ?? "admin@peerless.com",
-            Password = Environment.GetEnvironmentVariable(EnvNames.EodPassword) ?? "Password@@1"
+            email = Environment.GetEnvironmentVariable(EnvNames.EodUser) ?? "admin@peerless.com",
+            password = Environment.GetEnvironmentVariable(EnvNames.EodPassword) ?? "Password@@1"
         };
 
         var baseUrl = Environment.GetEnvironmentVariable(EnvNames.AuthUrl);
@@ -427,7 +429,7 @@ public class CouponPaymentService : ICouponPaymentService
             var data = await _httpClient.PostData<LoginResponse>(model, url, "");
             if (!data.status)
             {
-                var logError = $"Login failed for {model.Email}, background processing aborted";
+                var logError = $"Login failed for {model.email}, background processing aborted";
                 throw new ValidationException(logError);
             }
 
@@ -435,7 +437,7 @@ public class CouponPaymentService : ICouponPaymentService
         }
         catch (Exception ex)
         {
-            var logError = $"Login failed for {model.Email}, background processing aborted: {ex.Message ?? ex.InnerException?.Message}";
+            var logError = $"Login failed for {model.email}, background processing aborted: {ex.Message ?? ex.InnerException?.Message}";
             throw new ValidationException(logError);
         }
     }
