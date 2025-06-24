@@ -1,9 +1,13 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using Newtonsoft.Json;
+using Newtonsoft.Json.Linq;
 using RetailCore_Securities_Management.Domain.Entities.GLMapping;
 using RetailCore_Securities_Management.Domain.Models;
+using RetailCore_Securities_Management.Service.Features.FiscalPeriodFeature;
 using RetailCore_Securities_Management.Service.Features.JobModels;
+using RetailCore_Securities_Management.Service.Features.LoginFeature;
+using System;
 using System.ComponentModel.DataAnnotations;
 using System.Linq.Expressions;
 
@@ -11,7 +15,8 @@ namespace Securities_Daily_Interest_Accruals_Job;
 
 public class InterestAccrualService : IInterestAccrualService
 {
-    private readonly IHttpHelper _httpclient;
+    private readonly ILoginService _loginService;
+    private readonly IFiscalPeriod _fiscalPeriod;
     private readonly IGenericRepository<InterestAccrual> _interestAccruals;
     private readonly ILogger<InterestAccrualService> _logger;
     private readonly IGenericRepository<Product> _productRepository;
@@ -20,6 +25,7 @@ public class InterestAccrualService : IInterestAccrualService
     private readonly IGenericRepository<PortfolioCategory> _portfolioCategoryRepository;
     private const int MAX_RETRY_ATTEMPTS = 3;
     private const int RETRY_DELAY_MS = 1000;
+    private readonly IHttpHelper _httpHelper;
 
     public InterestAccrualService(
         IGenericRepository<SecurityBooking> securityBooking,
@@ -27,6 +33,8 @@ public class InterestAccrualService : IInterestAccrualService
         IGenericRepository<InterestAccrual> interestAccruals,
         IGenericRepository<SecurityTransaction> securityTransaction,
         IGenericRepository<PortfolioCategory> portfolioCategoryRepository,
+        ILoginService loginService,
+        IFiscalPeriod fiscalPeriod,
         IHttpHelper httpHelper,
         ILogger<InterestAccrualService> logger)
     {
@@ -36,7 +44,9 @@ public class InterestAccrualService : IInterestAccrualService
         _interestAccruals = interestAccruals;
         _securityTransaction = securityTransaction;
         _portfolioCategoryRepository = portfolioCategoryRepository;
-        _httpclient = httpHelper;
+        _loginService = loginService;
+        _fiscalPeriod = fiscalPeriod;
+        _httpHelper = httpHelper;
     }
 
     public async Task ProcessDailyAccruals(DateOnly processingDate)
@@ -45,28 +55,27 @@ public class InterestAccrualService : IInterestAccrualService
         {
             _logger.LogInformation("Starting daily interest accrual processing for Date: {ProcessingDate}", processingDate);
 
-            var loginResponse = await SystemUserLogin();
-            var loginToken = loginResponse.Access;
-
-            var isHolidayData = await _httpclient.PostData<IsHolidayResponseModel>(
-                new { date = processingDate.ToString("yyyy-MM-dd") },
-                Environment.GetEnvironmentVariable(EnvNames.Fiscal_Period_Url),
-                loginToken);
-            if (!isHolidayData.status)
+            var loginResponse = await _loginService.SystemUserLogin();
+            var loginToken = loginResponse.access;
+           
+            var startofday = processingDate.ToDateTime(TimeOnly.MinValue);
+            var isHolidayData = await _fiscalPeriod.isFiscalPeriodHoliday(startofday, loginToken);
+            if (isHolidayData == null || isHolidayData.data == null || !isHolidayData.success )
             {
+                var message = $"Failed to retrieve holiday info for Date: {processingDate}";
                 _logger.LogWarning("Failed to retrieve holiday info for Date: {ProcessingDate}. Message: {Message}",
-                    processingDate, isHolidayData.message);
-                throw new ValidationException(isHolidayData.message);
+                    processingDate, message);
+                throw new ValidationException(message);
             }
 
             var processingInfo = new AccrualProcessingInfo
             {
                 ProcessingDate = processingDate,
-                IsHolidayPeriod = isHolidayData.data.Data.IsHoliday,
-                NextBusinessDay = isHolidayData.data.Data.IsHoliday ?
-                    DateOnly.Parse(isHolidayData.data.Data.NextBusinessDay) : null,
-                AccrualDays = isHolidayData.data.Data.IsHoliday ?
-                    (DateOnly.Parse(isHolidayData.data.Data.NextBusinessDay).DayNumber - processingDate.DayNumber) : 1,
+                IsHolidayPeriod = isHolidayData.data.is_holiday,
+                NextBusinessDay = isHolidayData.data.is_holiday ?
+                    DateOnly.Parse(isHolidayData.data.next_business_day) : null,
+                AccrualDays = isHolidayData.data.is_holiday ?
+                    (DateOnly.Parse(isHolidayData.data.next_business_day).DayNumber - processingDate.DayNumber) : 1,
                 JobId = Guid.NewGuid()
             };
 
@@ -259,34 +268,34 @@ public class InterestAccrualService : IInterestAccrualService
         return $"ACCR_{bookingId}_{processingDate:yyyyMMdd}_{Guid.NewGuid().ToString("N").Substring(0, 8)}";
     }
 
-    private async Task<LoginResponse> SystemUserLogin()
-    {
-        var baseUrl = Environment.GetEnvironmentVariable(EnvNames.AuthUrl);
-        LoginModel model = new()
-        {
-            Email = Environment.GetEnvironmentVariable(EnvNames.EodUser) ?? "admin@peerless.com",
-            Password = Environment.GetEnvironmentVariable(EnvNames.EodPassword) ?? "Password@@1"
-        };
+    //private async Task<LoginResponse> SystemUserLogin()
+    //{
+    //    var baseUrl = Environment.GetEnvironmentVariable(EnvNames.AuthUrl);
+    //    LoginModel model = new()
+    //    {
+    //        Email = Environment.GetEnvironmentVariable(EnvNames.EodUser) ?? "admin@peerless.com",
+    //        Password = Environment.GetEnvironmentVariable(EnvNames.EodPassword) ?? "Password@@1"
+    //    };
 
-        var url = $"{baseUrl}/api/v1/auth/login/";
-        try
-        {
-            var data = await _httpclient.PostData<LoginResponse>(model, url, "");
-            if (!data.status)
-            {
-                var logError = $"Login failed for {model.Email}, background processing aborted";
-                throw new ValidationException(logError);
-            }
+    //    var url = $"{baseUrl}/api/v1/auth/login/";
+    //    try
+    //    {
+    //        var data = await _httpclient.PostData<LoginResponse>(model, url, "");
+    //        if (!data.status)
+    //        {
+    //            var logError = $"Login failed for {model.Email}, background processing aborted";
+    //            throw new ValidationException(logError);
+    //        }
 
-            return data.data;
-        }
-        catch (Exception ex)
-        {
-            var logError =
-                $"Login failed for {model.Email}, background processing aborted,{ex.Message ?? ex.InnerException?.Message}";
-            throw new ValidationException(logError);
-        }
-    }
+    //        return data.data;
+    //    }
+    //    catch (Exception ex)
+    //    {
+    //        var logError =
+    //            $"Login failed for {model.Email}, background processing aborted,{ex.Message ?? ex.InnerException?.Message}";
+    //        throw new ValidationException(logError);
+    //    }
+    //}
 
     private async Task PostAccrualToLedger(
         SecurityBooking booking,
@@ -593,7 +602,7 @@ public class InterestAccrualService : IInterestAccrualService
                 ChannelId = "EOC_001"
             };
 
-            if (string.IsNullOrEmpty(token?.Access))
+            if (string.IsNullOrEmpty(token?.access))
                 _logger.LogWarning("Authentication token is empty - Transaction: {TransactionId}", transactionId);
 
             // Post journal entry
@@ -681,10 +690,10 @@ public class InterestAccrualService : IInterestAccrualService
                 model.requestId,
                 url);
 
-            var result = await _httpclient.PostDatawithkey<JournalPostResponse>(
+            var result = await _httpHelper.PostDatawithkey<JournalPostResponse>(
                 model,
                 url,
-                token.Access,
+                token.access,
                 EnvNames.ServiceKey,
                 true);
 
@@ -693,11 +702,11 @@ public class InterestAccrualService : IInterestAccrualService
             {
                 _logger.LogWarning("Token expired or unauthorized. Attempting to re-login and retry journal posting. Transaction: {TransactionId}", model.requestId);
 
-                token = await SystemUserLogin();
-                result = await _httpclient.PostDatawithkey<JournalPostResponse>(
+                token = await _loginService.SystemUserLogin();
+                result = await _httpHelper.PostDatawithkey<JournalPostResponse>(
                     model,
                     url,
-                    token.Access,
+                    token.access,
                     EnvNames.ServiceKey,
                     true);
             }
