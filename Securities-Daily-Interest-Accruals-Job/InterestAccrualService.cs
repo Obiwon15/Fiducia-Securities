@@ -1,7 +1,9 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
+using Newtonsoft.Json;
 using RetailCore_Securities_Management.Domain.Entities.GLMapping;
 using RetailCore_Securities_Management.Domain.Models;
+using RetailCore_Securities_Management.Service.Features.JobModels;
 using System.ComponentModel.DataAnnotations;
 using System.Linq.Expressions;
 
@@ -460,7 +462,7 @@ public class InterestAccrualService : IInterestAccrualService
                 TradeDirection = null, // Not applicable for accruals,
                 BuyPrice = booking?.BuyPrice ?? booking.Price, // confirm this logic and know why Buyg Price is not nullable
                 SellPrice = booking.SellPrice,
-                BuyYield = booking?.BuyYield ?? booking.Yield, 
+                BuyYield = booking?.BuyYield ?? booking.Yield,
                 SellYield = booking.SellYield,
                 NetSettlement = booking.NetSettlement,
                 BuyConsideration = booking.BuyConsideration ?? 0,

@@ -1,4 +1,5 @@
-﻿using RetailCore_Securities_Management.Domain.Models;
+﻿using RetailCore_Securities_Management.Domain.Common;
+using RetailCore_Securities_Management.Domain.Models;
 using System.ComponentModel.DataAnnotations;
 
 namespace RetailCore_Securities_Management.Service.Features.JournalPostingFeatures.Models
@@ -28,6 +29,8 @@ namespace RetailCore_Securities_Management.Service.Features.JournalPostingFeatur
         public string PostedByBranchCode { get; set; }
         public string ApprovedByBranchCode { get; set; }
         public DateTime InitiatedDate { get; set; } = new DateTime(DateTime.UtcNow.Date.Year, DateTime.UtcNow.Date.Month, DateTime.UtcNow.Date.Day, 2, 0, 0, DateTimeKind.Utc);
+
+       
 
         //public JournalPostModel(string requestId)
         //{
@@ -73,6 +76,21 @@ namespace RetailCore_Securities_Management.Service.Features.JournalPostingFeatur
             JournalDefaults(journalPost, user);
 
         }
+        public static void ValidateJournalEod(this JournalPostModel journalPost)
+        {
+            var totalCredits = journalPost.creditEntries.Sum(c => c.creditAmount);
+            var totalDebits = journalPost.debitEntries.Sum(c => c.debitAmount);
+            decimal tolerance = 0.000001m;
+
+            if (Math.Abs(totalCredits - totalDebits) > tolerance)
+            // if (totalCredits != totalDebits)
+            {
+                throw new ValidationException($"Total Debits {totalDebits} not equal to total credits {totalCredits}");
+            }
+            JournalDefaultsforEod(journalPost);
+
+        }
+
 
         public static void JournalDefaults( JournalPostModel model, AppUser user)
         {
@@ -83,6 +101,22 @@ namespace RetailCore_Securities_Management.Service.Features.JournalPostingFeatur
             model.PostedByBranchCode = (string.IsNullOrEmpty(user.Branch)) ? Guid.Empty.ToString() : user.Branch;
             model.approvedBy = (string.IsNullOrEmpty(user.Branch)) ? Guid.Empty.ToString() : user.Branch;
             model.ApprovedByBranchCode = (string.IsNullOrEmpty(user.Branch)) ? Guid.Empty.ToString() : user.Branch;
+        }
+        public static void JournalDefaultsforEod(JournalPostModel model)
+        {
+            model.approvedBy = Environment.GetEnvironmentVariable(EnvNames.EodUser);
+            model.postedBy = Environment.GetEnvironmentVariable(EnvNames.EodUser);
+            model.InitiatedBy = Environment.GetEnvironmentVariable(EnvNames.EodUser);
+            model.InitiatedByBranchCode = model.InitiatedByBranchCode; 
+            model.PostedByBranchCode = model.InitiatedByBranchCode;
+            model.approvedBy = Environment.GetEnvironmentVariable(EnvNames.EodUser);
+            model.ApprovedByBranchCode = Guid.Empty.ToString();
+            model.currencyCode = model.currencyCode;
+            model.valueDate = model.valueDate;
+            model.approvedDate = new DateTime(DateTime.UtcNow.Date.Year, DateTime.UtcNow.Date.Month, DateTime.UtcNow.Date.Day, 2, 0, 0, DateTimeKind.Utc);
+            model.postedDate = new DateTime(DateTime.UtcNow.Date.Year, DateTime.UtcNow.Date.Month, DateTime.UtcNow.Date.Day, 2, 0, 0, DateTimeKind.Utc);
+            model.InitiatedDate = new DateTime(DateTime.UtcNow.Date.Year, DateTime.UtcNow.Date.Month, DateTime.UtcNow.Date.Day, 2, 0, 0, DateTimeKind.Utc);
+
         }
     }
 
@@ -132,6 +166,7 @@ namespace RetailCore_Securities_Management.Service.Features.JournalPostingFeatur
         PLACEMENT = 58,
         REVERSALS = 66,
         FX_TAKINGS = 71
+
     }
 
 
