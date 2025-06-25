@@ -37,7 +37,7 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
         #region Solo Trade
         Task DebitAccount(string accountNumber, decimal amount, string narration, string currency = "NGN");
         Task CreditAccount(string accountNumber, decimal amount, string narration, string currency = "NGN");
-        Task HandleSoloTradeAccounting(
+        Task<SoloTradeJournalDetails> HandleSoloTradeAccounting(
             string customerAccountNumber,
             string bankInternalAccount,
             string bankCommissionAccount,

@@ -67,5 +67,23 @@ namespace RetailCore_Securities_Management.Domain.Entities.Booking
 
         public int AccrualDays { get; set; }
         public decimal Position { get; set; }
+
+
+        public string CommissionJournalRemarks { get; set; }
+        public string CommissionDebitNarration { get; set; }
+        public string CommissionCreditNarration { get; set; }
+        
+        public string FmdqJournalRemarks { get; set; }
+        public string FmdqDebitNarration { get; set; }
+        public string FmdqCreditNarration { get; set; }
+        
+        public string ConsiderationJournalRemarks { get; set; }
+        public string ConsiderationDebitNarration { get; set; }
+        public string ConsiderationCreditNarration { get; set; }
+        
+        public string CustomerAccountNumber { get; set; }
+        public string BankInternalAccount { get; set; }
+        public string BankCommissionAccount { get; set; }
+        public string BankFmdqAccount { get; set; }
     }
 }
