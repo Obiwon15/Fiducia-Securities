@@ -12,7 +12,11 @@ namespace RetailCore_Securities_Management.Domain.Common
         Inactive = 1,
         Active = 2
     }
-
+    public enum HolderType
+    {
+        Customer = 0,
+        Proprietary = 1
+    }
     public enum RequestStatus
     {
         Draft = 0,

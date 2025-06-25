@@ -54,6 +54,7 @@ namespace RetailCore_Securities_Management.Infrastructure
         public DbSet<MarketDataSnapshot> MarketDataSnapshots { get; set; }
         public DbSet<PledgeInstrument> PledgeInstruments { get; set; }
         public DbSet<InterestAccrual> InterestAccruals { get; set; }
+        public DbSet<CouponPayment> CouponPayments { get; set; }
         public IDbConnection Connection => Database.GetDbConnection();
 
 
