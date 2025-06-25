@@ -57,10 +57,10 @@ public class CouponPaymentService : ICouponPaymentService
 
         try
         {
-            _logger.LogInformation("Starting coupon payment processing - Date: {ProcessingDate}, JobId: {JobId}", 
+            _logger.LogInformation("Starting coupon payment processing - Date: {ProcessingDate}, JobId: {JobId}",
                 processingDate, jobId);
 
-            LoginResponse loginResponse = default; //await SystemUserLogin();
+            LoginResponse loginResponse = await SystemUserLogin();
 
             // Get all coupon schedules due today for interest-bearing securities
             var dueCouponsQuery = await _couponSchedule.GetAllQueryable(
@@ -68,7 +68,7 @@ public class CouponPaymentService : ICouponPaymentService
                 null,
                 x => x.SecurityBooking);
             var dueCoupons = await dueCouponsQuery.ToListAsync(cancellationToken);
-            _logger.LogInformation("Found {Count} coupon schedules due for processing - JobId: {JobId}", 
+            _logger.LogInformation("Found {Count} coupon schedules due for processing - JobId: {JobId}",
                   dueCoupons.Count(), jobId);
 
             foreach (var couponSchedule in dueCoupons)
@@ -98,11 +98,10 @@ public class CouponPaymentService : ICouponPaymentService
                             }
 
                             var payment = await ProcessSingleCouponPayment(
-                                position, 
-                                couponSchedule, 
+                                position,
+                                couponSchedule,
                                 processingDate,
-                                loginResponse,
-                                isDryRun);
+                                loginResponse);
 
                             if (payment != null)
                             {
@@ -116,21 +115,19 @@ public class CouponPaymentService : ICouponPaymentService
                         }
                         catch (Exception ex)
                         {
-                            LogError(summary, 
+                            LogError(summary,
                                 $"Error processing position {position.Id} for security {position.SecurityCode}: {ex.Message}");
                         }
                     }
 
-                    if (!isDryRun)
-                    {
-                        couponSchedule.IsProcessed = true;
-                        couponSchedule.ProcessedDate = processingDate;
-                        await _couponSchedule.UpdateAsync(couponSchedule);
-                    }
+                    couponSchedule.IsProcessed = true;
+                    couponSchedule.ProcessedDate = processingDate;
+                    await _couponSchedule.UpdateAsync(couponSchedule);
+
                 }
                 catch (Exception ex)
                 {
-                    LogError(summary, 
+                    LogError(summary,
                         $"Error processing coupon schedule {couponSchedule.Id}: {ex.Message}");
                 }
             }
@@ -138,7 +135,7 @@ public class CouponPaymentService : ICouponPaymentService
             _logger.LogInformation(
                 "Completed coupon payment processing - Date: {ProcessingDate}, JobId: {JobId}, " +
                 "Processed: {ProcessedCount}, CustomerPayments: {CustomerPayments}, ProprietaryIncome: {ProprietaryIncome}, Errors: {ErrorCount}",
-                processingDate, jobId, summary.ProcessedPaymentsCount, 
+                processingDate, jobId, summary.ProcessedPaymentsCount,
                 summary.TotalCustomerPayments, summary.TotalProprietaryIncome, summary.ErrorCount);
         }
         catch (Exception ex)
@@ -164,8 +161,7 @@ public class CouponPaymentService : ICouponPaymentService
         SecurityBooking booking,
         CouponSchedule coupon,
         DateOnly processingDate,
-        RetailCore_Securities_Management.Domain.Models.LoginResponse loginToken,
-        bool isDryRun)
+        LoginResponse loginToken)
     {
         var product = await _productRepository.GetByIdAsync(booking.ProductId);
         if (product == null)
@@ -191,47 +187,43 @@ public class CouponPaymentService : ICouponPaymentService
             FaceValueHeld = booking.FaceValue,
             CouponRate = coupon.CouponRate,
             CouponAmount = couponAmount,
-            BeneficiaryAccountId = booking.SubAccountId.Value,
+            //BeneficiaryAccountId = booking.SubAccountId.Value,
             TransactionReference = transactionId,
             ProcessingDateTime = DateTime.UtcNow,
             Currency = booking.Currency,
-            IsProcessed = !isDryRun,
-            ProcessingStatus = isDryRun ? "Simulated" : "Processed",
+            IsProcessed = true,
+            ProcessingStatus = "Processed",
             PortfolioType = booking.Portfolio_Type_Category,
-            IsDryRun = isDryRun
         };
 
-        if (!isDryRun)
+        // Post to GL
+        var journalResponse = await PostToLedger(
+            payment,
+            booking,
+            portfolioCategory,
+            loginToken,
+            processingDate);
+
+        if (!journalResponse.IsSuccess)
         {
-            // Post to GL
-            var journalResponse = await PostToLedger(
-                payment,
-                booking,
-                portfolioCategory,
-                loginToken,
-                processingDate);
-
-            if (!journalResponse.IsSuccess)
-            {
-                throw new Exception($"Failed to post journal: {journalResponse.ErrorMessage}");
-            }
-
-            // Record transaction
-            await SaveCouponTransaction(
-                booking,
-                payment,
-                journalResponse,
-                portfolioCategory);
-
-            // Update booking's interest
-            booking.AccruedInterest = 0; // Reset accrued interest after coupon payment
-            await _securityBookings.UpdateAsync(booking);
+            throw new Exception($"Failed to post journal: {journalResponse.ErrorMessage}");
         }
+
+        // Record transaction
+        await SaveCouponTransaction(
+            booking,
+            payment,
+            journalResponse,
+            portfolioCategory);
+
+        // Update booking's interest
+        booking.AccruedInterest = 0; // Reset accrued interest after coupon payment
+        await _securityBookings.UpdateAsync(booking);
 
         return payment;
     }
 
-    private async Task<PortfolioCategory> GetPortfolioCategory(SecurityBooking booking, CouponSchedule coupon , Product product)
+    private async Task<PortfolioCategory> GetPortfolioCategory(SecurityBooking booking, CouponSchedule coupon, Product product)
     {
         var portfolioCategory = await _portfolioCategories.GetBy(p =>
             p.Category == booking.Portfolio_Type_Category &&
@@ -270,7 +262,7 @@ public class CouponPaymentService : ICouponPaymentService
         var model = new JournalPostModel
         {
             requestId = transactionId,
-            currencyCode = booking.Currency,
+            currencyCode = booking.Currency ?? "NG",//TODO: Remove before prod , just for test
             reconciliationRemarks = $"Coupon payment for {booking.SecurityCode} - {booking.Portfolio_Type_Category}",
             transactionCategory = TransactionCategory.SI,
             // Use PURCHASEOFSECURITIES as fallback if COUPONPAYMENT does not exist
@@ -279,10 +271,8 @@ public class CouponPaymentService : ICouponPaymentService
             ChannelId = "EOC_001"
         };
 
-        // Add journal entries based on portfolio type
         AddCouponPaymentJournalEntries(model, payment, booking, portfolioCategory);
 
-        // Validate and set defaults
         SetJournalDefaults(model, booking);
 
         do
@@ -339,7 +329,7 @@ public class CouponPaymentService : ICouponPaymentService
         journal.AddCreditEntry(new()
         {
             creditAmount = payment.CouponAmount,
-            creditAccountNumber = booking.BookingType == BookingType.Customer 
+            creditAccountNumber = booking.BookingType == BookingType.Customer
                 ? booking.CustomerInvestmentAccount // Credit customer for customer bookings
                 : portfolioCategory.PorLAccount,    // Credit income for bank's own portfolio
             creditNarration = $"Coupon payment for {booking.SecurityCode} - {payment.TransactionReference}"
@@ -359,7 +349,7 @@ public class CouponPaymentService : ICouponPaymentService
         journal.approvedBy = Environment.GetEnvironmentVariable(EnvNames.EodUser);
         journal.postedBy = Environment.GetEnvironmentVariable(EnvNames.EodUser);
         journal.InitiatedBy = Environment.GetEnvironmentVariable(EnvNames.EodUser);
-        
+
         journal.InitiatedByBranchCode = booking.Created_By_Branch ?? Guid.Empty.ToString();
         journal.PostedByBranchCode = journal.InitiatedByBranchCode;
         journal.ApprovedByBranchCode = booking.Approved_By_BranchName ?? Guid.Empty.ToString();
@@ -408,6 +398,27 @@ public class CouponPaymentService : ICouponPaymentService
             Approved_By_BranchName = booking.Approved_By_BranchName,
             BuyPrice = booking.BuyPrice ?? booking.Price, // Use BuyPrice if available, fallback to Price
             SellPrice = null, // Not applicable for coupon payments
+                              // Additional Fields
+            Discount_Premium = booking.Discount_Premium,
+            Mtm_Adjustment_Amount = booking?.Mtm_Adjustment_Amount ?? 0,
+            Commission = 0, // No commission for accruals
+            TradeDirection = null, // Not applicable for accruals,
+            BuyYield = booking?.BuyYield ?? booking.Yield,
+            SellYield = booking.SellYield,
+            NetSettlement = booking.NetSettlement,
+            BuyConsideration = booking.BuyConsideration ?? 0,
+            SellConsideration = booking.SellConsideration ?? 0,
+            WithHoldingTax = booking.WithHoldingTax ?? 0,
+            SellCounterParty = booking.SellCounterParty ?? string.Empty,
+            BuyCounterParty = booking.BuyCounterParty ?? string.Empty,
+            SecurityBookingRequestId = booking.SecurityBookingRequestId ?? Guid.Empty,
+            BookingType = booking.BookingType,
+            FMDQCharge = booking.FMDQCharge ?? 0,
+            CustodyFee = booking.CustodyFee ?? 0,
+            Created_By_BranchName = booking.Created_By_BranchName ?? string.Empty,
+            Department = booking.Department ?? string.Empty,
+            Created_By_Id = booking.Created_By_Id ?? string.Empty,
+            Created_At = DateTime.UtcNow,
         };
 
         await _securityTransactions.AddAsync(transaction);

@@ -11,7 +11,7 @@ public class CouponPayment
     public decimal FaceValueHeld { get; set; }
     public decimal CouponRate { get; set; }
     public decimal CouponAmount { get; set; }
-    public Guid BeneficiaryAccountId { get; set; }
+    //public Guid BeneficiaryAccountId { get; set; }
     public string TransactionReference { get; set; }
     public DateTime ProcessingDateTime { get; set; }
     public HolderType HolderType { get; set; }
@@ -20,7 +20,6 @@ public class CouponPayment
     public string ProcessingStatus { get; set; }
     public string ErrorMessage { get; set; }
     public Portfolio_Type_Category PortfolioType { get; set; }
-    public bool IsDryRun { get; set; }
     public string ProcessedBy { get; set; }
 }
 
