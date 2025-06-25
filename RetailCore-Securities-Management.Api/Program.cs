@@ -13,6 +13,7 @@ using RetailCore_Securities_Management.Service.Util;
 using Securities_Amortization.Services;
 using Securities_Coupon_Pay_Processing_Job;
 using Securities_Daily_Interest_Accruals_Job;
+using Securities_Maturity_Processing.Services;
 using Securities_Revaluation_Job.Services;
 using Serilog;
 using Swashbuckle.AspNetCore.SwaggerUI;
@@ -140,6 +141,8 @@ builder.Services.AddScoped<IAmortizationService, AmortizationService>();
 builder.Services.AddScoped<IEodRepository, EodRepository>();
 builder.Services.AddScoped<IInterestAccrualService, InterestAccrualService>();
 builder.Services.AddScoped<ICouponPaymentService, CouponPaymentService>();
+builder.Services.AddScoped<IMaturityProcessorService, MaturityProcessingService>();
+
 // NOTE: SSL and Build are called by the build-in services already.
 
 
