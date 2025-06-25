@@ -18,4 +18,5 @@ namespace RetailCore_Securities_Management.Domain.Entities.Booking
         public decimal? ProcessedAmount { get; set; }
         public string Currency { get; set; }
     }
+
 }
