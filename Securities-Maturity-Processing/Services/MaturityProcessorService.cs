@@ -40,6 +40,14 @@ namespace Securities_Maturity_Processing.Services
 
         public async Task ProcessMaturingSecuritiesAsync()
         {
+            //fiscal period
+            //Pick all reords from different tables
+            //insert into maturity table
+            //process each records from the maturoty table
+            //insert into transactions table 
+            //update maturity table : status, retries
+
+           
             var today = DateOnly.FromDateTime(DateTime.UtcNow);
 
             var maturingProducts = await _productRepo.GetAsync(x => x.MaturityDate == today && x.State == ProductState.Active);
