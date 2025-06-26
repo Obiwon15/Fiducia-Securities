@@ -183,6 +183,12 @@ namespace RetailCore_Securities_Management.Infrastructure.Migrations
                     b.Property<string>("Department")
                         .HasColumnType("text");
 
+                    b.Property<string>("ErrorMessage")
+                        .HasColumnType("text");
+
+                    b.Property<int>("FailedPayments")
+                        .HasColumnType("integer");
+
                     b.Property<bool>("IsProcessed")
                         .HasColumnType("boolean");
 
@@ -195,11 +201,20 @@ namespace RetailCore_Securities_Management.Infrastructure.Migrations
                     b.Property<DateOnly?>("ProcessedDate")
                         .HasColumnType("date");
 
+                    b.Property<int>("ProcessingStatus")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("RetryCount")
+                        .HasColumnType("integer");
+
                     b.Property<Guid>("SecurityBookingId")
                         .HasColumnType("uuid");
 
                     b.Property<string>("SecurityCode")
                         .HasColumnType("text");
+
+                    b.Property<int>("SuccessfulPayments")
+                        .HasColumnType("integer");
 
                     b.Property<DateTime>("Updated_At")
                         .HasColumnType("timestamp with time zone");
