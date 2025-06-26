@@ -76,7 +76,7 @@ namespace RetailCore_Securities_Management.Service.Features.JournalPostingFeatur
             JournalDefaults(journalPost, user);
 
         }
-        public static void ValidateJournalEod(this JournalPostModel journalPost)
+        public static void ValidateJournalEod(this JournalPostModel journalPost, string branchCode)
         {
             var totalCredits = journalPost.creditEntries.Sum(c => c.creditAmount);
             var totalDebits = journalPost.debitEntries.Sum(c => c.debitAmount);
@@ -87,7 +87,7 @@ namespace RetailCore_Securities_Management.Service.Features.JournalPostingFeatur
             {
                 throw new ValidationException($"Total Debits {totalDebits} not equal to total credits {totalCredits}");
             }
-            JournalDefaultsforEod(journalPost);
+            JournalDefaultsforEod(journalPost, branchCode);
 
         }
 
@@ -102,13 +102,13 @@ namespace RetailCore_Securities_Management.Service.Features.JournalPostingFeatur
             model.approvedBy = (string.IsNullOrEmpty(user.Branch)) ? Guid.Empty.ToString() : user.Branch;
             model.ApprovedByBranchCode = (string.IsNullOrEmpty(user.Branch)) ? Guid.Empty.ToString() : user.Branch;
         }
-        public static void JournalDefaultsforEod(JournalPostModel model)
+        public static void JournalDefaultsforEod(JournalPostModel model, string branchCode)
         {
             model.approvedBy = Environment.GetEnvironmentVariable(EnvNames.EodUser);
             model.postedBy = Environment.GetEnvironmentVariable(EnvNames.EodUser);
             model.InitiatedBy = Environment.GetEnvironmentVariable(EnvNames.EodUser);
-            model.InitiatedByBranchCode = model.InitiatedByBranchCode; 
-            model.PostedByBranchCode = model.InitiatedByBranchCode;
+            model.InitiatedByBranchCode = branchCode; 
+            model.PostedByBranchCode = branchCode;
             model.approvedBy = Environment.GetEnvironmentVariable(EnvNames.EodUser);
             model.ApprovedByBranchCode = Guid.Empty.ToString();
             model.currencyCode = model.currencyCode;

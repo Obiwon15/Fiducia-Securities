@@ -111,32 +111,28 @@ namespace Securities_Amortization.Services
             var postJournal = new JournalPostResponse();
             try
             {
+                var bondcal = new AppResponse<CalcInvestmentBondResponse>();
                 //var maturitydateValue = DateOnly.FromDateTime(DateTime.Now);
                 // maturitydateValue = record.MaturityDate.ToDateTime(TimeOnly.MinValue);
                 //DateTime Maturitydate = record.MaturityDate.ToDateTime(TimeOnly.MinValue);
                 CalcInvestmentBondModel calbond = new();
-                if (record.Portfolio_Type_Category == Portfolio_Type_Category.FVOCI)
+                if (record.Portfolio_Type_Category == Portfolio_Type_Category.Amortized_Cost)
                 {
+                    if(record.InitialFaceValue == record.FaceValue)
+                        calbond.CleanPrice = record.InitialPrice;
+                    else
+                        calbond.CleanPrice = record.PurchasePriceOrInitailCarryingValue;
                     calbond.FaceValue = record.InitialFaceValue;
                     calbond.ValueDate = DateOnly.FromDateTime(record.ValueDate);
                     calbond.MaturityDate = DateOnly.FromDateTime(record.MaturityDate);
                     calbond.CouponRate = record.CouponRate;
-                    calbond.CleanPrice = record.PurchasePriceOrInitailCarryingValue;
                     calbond.Interval = (SecurityPurchaseIntervals)record.CouponFrequency;
+                    bondcal = _bondCalculationService.AllBondCalc(calbond);
                 }
+                if (record.Portfolio_Type_Category == Portfolio_Type_Category.Amortized_Cost)
+                    securityAmortizationProcessing.Consideration = bondcal.Data.BondConsideration;
                 else
-                {
-                    calbond.FaceValue = record.FaceValue;
-                    calbond.ValueDate = DateOnly.FromDateTime(record.ValueDate);
-                    calbond.MaturityDate = DateOnly.FromDateTime(record.MaturityDate);
-                    calbond.CouponRate = record.CouponRate;
-                    calbond.CleanPrice = record.InitialPrice;
-                    calbond.Interval = (SecurityPurchaseIntervals)record.CouponFrequency;
-                }
-                   
-                    
-                
-                var bondcal =  _bondCalculationService.AllBondCalc(calbond);
+                    securityAmortizationProcessing.Consideration = record.CurrentCarryingValue;
 
                 securityAmortizationProcessing.Id = Guid.NewGuid();
                 securityAmortizationProcessing.SecurityName = record.SecurityName;
@@ -149,42 +145,7 @@ namespace Securities_Amortization.Services
                 securityAmortizationProcessing.LastAmortizationDate = coreBankingDate.ToDateTime(TimeOnly.MinValue);
                 securityAmortizationProcessing.CreatedAt = DateTime.UtcNow;
 
-                if (bondcal != null && bondcal.Data != null) 
-                {
-                    var days = (record.MaturityDate - startofday).Days;
-                    var purchasePrice = calbond.CleanPrice;
-                    var purchaseDate = record.CreatedAt;
-                    var totalDiscount = record.InitialFaceValue - bondcal.Data.BondConsideration;
-
-                    var dailyAmortizationAmount = totalDiscount / days;
-
-                    decimal Is_holiday_weekend = expectedNoofAccruals * dailyAmortizationAmount;
-                    dailyAmortizationAmount += Is_holiday_weekend;
-
-                   securityAmortizationProcessing.PurchasePrice = calbond.CleanPrice.Value;
-                    securityAmortizationProcessing.DailyAmortizationAmount = dailyAmortizationAmount;
-                    securityAmortizationProcessing.TotalDiscount = totalDiscount;
-
-                    
-                    postJournal = await JournalPostAmortizationsed(record, dailyAmortizationAmount, bondcal.Data.BondConsideration);
-                    if (postJournal != null && postJournal.value != null && postJournal.IsSuccess && !postJournal.hasError)
-                    {
-
-                        message = $"{record.SecurityName}, Daily Amortization accrual for booking {record.SecurityCode} is {dailyAmortizationAmount}";
-
-                    }
-                    else
-                    {
-                        message = $"{record.SecurityName} {postJournal?.ErrorMessage}";
-                    }
-                    securityAmortizationProcessing.Message = message;
-                    securityAmortizationProcessing.Request = JsonConvert.SerializeObject(model);
-                    securityAmortizationProcessing.Response = JsonConvert.SerializeObject(postJournal);
-                    await _repo.AddSecurityAmortizationProcessing(securityAmortizationProcessing);
-
-                   
-                }
-                else
+                if (bondcal == null|| bondcal.Data == null) 
                 {
                     message = $"{record.SecurityName} AllBondCal Failed";
                     securityAmortizationProcessing.Message = message;
@@ -193,8 +154,39 @@ namespace Securities_Amortization.Services
                     securityAmortizationProcessing.TotalDiscount = 0M;
                     await _repo.AddSecurityAmortizationProcessing(securityAmortizationProcessing);
                 }
-
                 
+                var days = (record.MaturityDate - startofday).Days;
+                var purchasePrice = calbond.CleanPrice;
+                var purchaseDate = record.CreatedAt;
+                var totalDiscount = record.InitialFaceValue - record.CurrentCarryingValue;
+
+                var dailyAmortizationAmount = totalDiscount / days;
+
+                decimal Is_holiday_weekend = expectedNoofAccruals * dailyAmortizationAmount;
+                dailyAmortizationAmount += Is_holiday_weekend;
+
+                securityAmortizationProcessing.PurchasePrice = calbond.CleanPrice.Value;
+                securityAmortizationProcessing.DailyAmortizationAmount = dailyAmortizationAmount;
+                securityAmortizationProcessing.TotalDiscount = totalDiscount;
+
+
+                postJournal = await JournalPostAmortizationsed(record, dailyAmortizationAmount, bondcal.Data.BondConsideration, model.branchCode);
+                if (postJournal != null && postJournal.value != null && postJournal.IsSuccess && !postJournal.hasError)
+                {
+
+                    message = $"{record.SecurityName}, Daily Amortization accrual for booking {record.SecurityCode} is {dailyAmortizationAmount}";
+
+                }
+                else
+                {
+                    message = $"{record.SecurityName} {postJournal?.ErrorMessage}";
+                }
+                securityAmortizationProcessing.Message = message;
+                securityAmortizationProcessing.Request = JsonConvert.SerializeObject(model);
+                securityAmortizationProcessing.Response = JsonConvert.SerializeObject(postJournal);
+                await _repo.AddSecurityAmortizationProcessing(securityAmortizationProcessing);
+
+
 
             }
             catch (Exception ex)
@@ -208,7 +200,7 @@ namespace Securities_Amortization.Services
             }
 
         }
-        public async Task<JournalPostResponse> JournalPostAmortizationsed(SecurityAmortization amortization, decimal amount, decimal Consideration)
+        public async Task<JournalPostResponse> JournalPostAmortizationsed(SecurityAmortization amortization, decimal amount, decimal Consideration, string branchCode)
         {
             
 
@@ -234,7 +226,7 @@ namespace Securities_Amortization.Services
             });
 
             //journal.ValidateJournal(user);
-            journal.ValidateJournalEod();
+            journal.ValidateJournalEod(branchCode);
 
             return await _postService.PostJournal(journal, null, null);          
 
