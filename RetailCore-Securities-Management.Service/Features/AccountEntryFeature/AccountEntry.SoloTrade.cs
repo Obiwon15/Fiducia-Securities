@@ -30,6 +30,7 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
         public string BankInternalAccount { get; set; }
         public string BankCommissionAccount { get; set; }
         public string BankFmdqAccount { get; set; }
+        public string TransactionId { get; set; }
     }
 
     public partial class AccountEntry
@@ -172,6 +173,7 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
                     journalDetails.CommissionJournalRemarks = commissionJournal.reconciliationRemarks;
                     journalDetails.CommissionDebitNarration = commissionJournal.debitEntries.FirstOrDefault()?.debitNarration;
                     journalDetails.CommissionCreditNarration = commissionJournal.creditEntries.FirstOrDefault()?.creditNarration;
+                    journalDetails.TransactionId = commissionResponse.value.transactionId;
                 }
 
                 if (fmdqCharge > 0)
@@ -194,6 +196,7 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
                     journalDetails.FmdqJournalRemarks = fmdqJournal.reconciliationRemarks;
                     journalDetails.FmdqDebitNarration = fmdqJournal.debitEntries.FirstOrDefault()?.debitNarration;
                     journalDetails.FmdqCreditNarration = fmdqJournal.creditEntries.FirstOrDefault()?.creditNarration;
+                    journalDetails.TransactionId = fmdqResponse.value.transactionId;
                 }
 
                 JournalPostModel considerationJournal = new()
@@ -214,6 +217,7 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
                 journalDetails.ConsiderationJournalRemarks = considerationJournal.reconciliationRemarks;
                 journalDetails.ConsiderationDebitNarration = considerationJournal.debitEntries.FirstOrDefault()?.debitNarration;
                 journalDetails.ConsiderationCreditNarration = considerationJournal.creditEntries.FirstOrDefault()?.creditNarration;
+                journalDetails.TransactionId = considerationResponse.value.transactionId;
             }
             else 
             {
@@ -237,6 +241,7 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
                     journalDetails.CommissionJournalRemarks = commissionJournal.reconciliationRemarks;
                     journalDetails.CommissionDebitNarration = commissionJournal.debitEntries.FirstOrDefault()?.debitNarration;
                     journalDetails.CommissionCreditNarration = commissionJournal.creditEntries.FirstOrDefault()?.creditNarration;
+                    journalDetails.TransactionId = commissionResponse.value.transactionId;
                 }
 
                 if (fmdqCharge > 0)
@@ -259,6 +264,7 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
                     journalDetails.FmdqJournalRemarks = fmdqJournal.reconciliationRemarks;
                     journalDetails.FmdqDebitNarration = fmdqJournal.debitEntries.FirstOrDefault()?.debitNarration;
                     journalDetails.FmdqCreditNarration = fmdqJournal.creditEntries.FirstOrDefault()?.creditNarration;
+                    journalDetails.TransactionId = fmdqResponse.value.transactionId;
                 }
 
                
@@ -280,6 +286,7 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
                 journalDetails.ConsiderationJournalRemarks = considerationJournal.reconciliationRemarks;
                 journalDetails.ConsiderationDebitNarration = considerationJournal.debitEntries.FirstOrDefault()?.debitNarration;
                 journalDetails.ConsiderationCreditNarration = considerationJournal.creditEntries.FirstOrDefault()?.creditNarration;
+                journalDetails.TransactionId = considerationResponse.value.transactionId;
             }
 
             return journalDetails;
@@ -329,6 +336,7 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
                     journalDetails.CommissionJournalRemarks = commissionJournal.reconciliationRemarks;
                     journalDetails.CommissionDebitNarration = commissionJournal.debitEntries.FirstOrDefault()?.debitNarration;
                     journalDetails.CommissionCreditNarration = commissionJournal.creditEntries.FirstOrDefault()?.creditNarration;
+                    journalDetails.TransactionId = commissionResponse.value.transactionId;
                 }
 
                
@@ -350,6 +358,7 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
                 journalDetails.ConsiderationJournalRemarks = considerationJournal.reconciliationRemarks;
                 journalDetails.ConsiderationDebitNarration = considerationJournal.debitEntries.FirstOrDefault()?.debitNarration;
                 journalDetails.ConsiderationCreditNarration = considerationJournal.creditEntries.FirstOrDefault()?.creditNarration;
+                journalDetails.TransactionId = considerationResponse.value.transactionId;
             }
             else 
             {
@@ -374,6 +383,7 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
                     journalDetails.CommissionJournalRemarks = commissionJournal.reconciliationRemarks;
                     journalDetails.CommissionDebitNarration = commissionJournal.debitEntries.FirstOrDefault()?.debitNarration;
                     journalDetails.CommissionCreditNarration = commissionJournal.creditEntries.FirstOrDefault()?.creditNarration;
+                    journalDetails.TransactionId = commissionResponse.value.transactionId;
                 }
 
                 
@@ -395,6 +405,7 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
                 journalDetails.ConsiderationJournalRemarks = considerationJournal.reconciliationRemarks;
                 journalDetails.ConsiderationDebitNarration = considerationJournal.debitEntries.FirstOrDefault()?.debitNarration;
                 journalDetails.ConsiderationCreditNarration = considerationJournal.creditEntries.FirstOrDefault()?.creditNarration;
+                journalDetails.TransactionId = considerationResponse.value.transactionId;
             }
 
             return journalDetails;

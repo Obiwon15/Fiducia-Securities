@@ -388,7 +388,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
             var customerAccountNumber = customerPortfolio.Data.AccountNumber;
 
             
-            st.TransactionId = journalTransactionCode;
+            
             st.IsCompleted = false;
             st.IsJournalPosted = false;
             st.DestinationCasaAccount = customerAccountNumber; 
@@ -459,7 +459,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                     st.BankInternalAccount = journalDetails.BankInternalAccount;
                     st.BankCommissionAccount = journalDetails.BankCommissionAccount;
                     st.BankFmdqAccount = journalDetails.BankFmdqAccount;
-
+                    st.TransactionId = journalDetails.TransactionId;
                     var allJournalPayloads = new List<string>();
                     var allJournalResponses = new List<string>();
 
@@ -645,8 +645,8 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                     st.BankInternalAccount = journalDetails.BankInternalAccount;
                     st.BankCommissionAccount = journalDetails.BankCommissionAccount;
                     st.BankFmdqAccount = journalDetails.BankFmdqAccount;
+                    st.TransactionId = journalDetails.TransactionId;
 
-                  
                     var allJournalPayloads = new List<string>();
                     var allJournalResponses = new List<string>();
 
@@ -654,11 +654,6 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                         allJournalPayloads.Add($"Commission: {journalDetails.CommissionJournalPayload}");
                     if (!string.IsNullOrEmpty(journalDetails.CommissionJournalResponse))
                         allJournalResponses.Add($"Commission: {journalDetails.CommissionJournalResponse}");
-
-                    if (!string.IsNullOrEmpty(journalDetails.FmdqJournalPayload))
-                        allJournalPayloads.Add($"FMDQ: {journalDetails.FmdqJournalPayload}");
-                    if (!string.IsNullOrEmpty(journalDetails.FmdqJournalResponse))
-                        allJournalResponses.Add($"FMDQ: {journalDetails.FmdqJournalResponse}");
 
                     if (!string.IsNullOrEmpty(journalDetails.ConsiderationJournalPayload))
                         allJournalPayloads.Add($"Consideration: {journalDetails.ConsiderationJournalPayload}");

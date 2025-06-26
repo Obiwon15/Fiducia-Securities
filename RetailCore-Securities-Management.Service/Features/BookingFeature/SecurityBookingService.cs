@@ -185,10 +185,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                     throw new ValidationException("Face Value is required");
                 if (model.Consideration == null)
                     throw new ValidationException("Consideration is required (should be calculated by frontend)");
-                if (model.Commission == null)
-                    throw new ValidationException("Commission is required (should be calculated by frontend)");
-                if (model.FMDQCharge == null)
-                    throw new ValidationException("SEC & FMDQ Charge is required (should be calculated by frontend)");
+                
             }
 
 
