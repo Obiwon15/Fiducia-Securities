@@ -86,9 +86,20 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
             return new AppResponse<Guid>(result.data.Id, result.message, null);
         }
 
+        private void NormalizeBookingModel(NewBookingModel model)
+        {
+            model.Commission ??= 0;
+            model.FMDQCharge ??= 0;
+            model.DiscountRate ??= 0;
+            model.Consideration ??= 0;
+            model.Yield ??= 0;
+        }
+
         private async Task<(bool status, string message, SecurityBookingRequest data)> SaveDraftRequest(Guid? bookingId, NewBookingModel model, RequestType requestType, string actiontype, AppUser user)
         {
             var options = new JsonSerializerOptions { PropertyNamingPolicy = JsonNamingPolicy.CamelCase };
+
+            NormalizeBookingModel(model);
 
             SecurityBookingRequest request = await GetOrCreateBookingRequest(model);
             request.SecurityBookingId = bookingId;
@@ -150,8 +161,10 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
         private async Task<(bool status, string message, SecurityBookingRequest data)> SaveRequest(NewBookingModel model, RequestType requestType, string actiontype, AppUser user, string token)
         {
             var options = new JsonSerializerOptions { PropertyNamingPolicy = JsonNamingPolicy.CamelCase };
-            SecurityBookingRequest request = await GetOrCreateBookingRequest(model);
 
+            NormalizeBookingModel(model);
+
+            SecurityBookingRequest request = await GetOrCreateBookingRequest(model);
 
             if (model.BookingTransactionType == BookingTransactionType.SoloTrade || model.BookingTransactionType == BookingTransactionType.ThirdParty)
             {
