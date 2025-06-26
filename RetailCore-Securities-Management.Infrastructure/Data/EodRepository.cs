@@ -162,7 +162,7 @@ namespace RetailCore_Securities_Management.Infrastructure.Data
                             ""FaceValue"" AS ""LatestFaceValue"",
                             ""Discount_Premium"",
                             ""Consideration""
-                        FROM public.""SecurityTransactions""
+                        FROM public.""SecurityBookings""
                         WHERE ""Deleted"" = false
                             AND (""BookingTransactionType"" = 0 OR ""BookingTransactionType"" = 1)
                         ORDER BY ""SecurityName"", ""Created_At"" DESC
