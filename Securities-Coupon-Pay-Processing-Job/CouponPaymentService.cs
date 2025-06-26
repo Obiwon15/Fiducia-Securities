@@ -58,6 +58,8 @@ public class CouponPaymentService : ICouponPaymentService
     {
         var summary = new CouponPaymentSummary();
         var jobId = Guid.NewGuid();
+        const int batchSize = 2000;
+        var batchNumber = 1;
 
         try
         {
@@ -66,91 +68,148 @@ public class CouponPaymentService : ICouponPaymentService
 
             var loginResponse = await SystemUserLogin();
 
-            // Get all coupon schedules due today for interest-bearing securities
-            var dueCouponsQuery = await _couponSchedule.GetAllQueryable(
+            // Get base query for coupon schedules
+            var baseQuery = await _couponSchedule.GetAllQueryable(
                 x => x.CouponDate == processingDate &&
                      x.ProcessingStatus != CouponProcessingStatus.Completed &&
                      x.RetryCount < MAX_RETRY_ATTEMPTS,
                 null,
                 x => x.SecurityBooking);
 
-            var dueCoupons = await dueCouponsQuery.ToListAsync(cancellationToken);
-            _logger.LogInformation("Found {Count} coupon schedules due for processing - JobId: {JobId}",
-                  dueCoupons.Count(), jobId);
+            // Get total count for progress tracking
+            var totalSchedules = await baseQuery.CountAsync(cancellationToken);
+            _logger.LogInformation("Found total {Count} coupon schedules for processing - JobId: {JobId}",
+                totalSchedules, jobId);
 
-            foreach (var couponSchedule in dueCoupons)
+            var processedCount = 0;
+            bool hasMoreRecords;
+
+            do
             {
-                await using var transaction = await _dbContext.Database.BeginTransactionAsync(cancellationToken);
-                try
+                var batchStart = DateTime.UtcNow;
+                var batchErrors = new List<string>();
+
+                // Get next batch of schedules
+                var dueCoupons = await baseQuery
+                    .Skip((batchNumber - 1) * batchSize)
+                    .Take(batchSize)
+                    .ToListAsync(cancellationToken);
+
+                hasMoreRecords = dueCoupons.Count == batchSize;
+
+                _logger.LogInformation(
+                    "Processing batch {BatchNumber} with {Count} schedules - JobId: {JobId}",
+                    batchNumber, dueCoupons.Count, jobId);
+
+                foreach (var couponSchedule in dueCoupons)
                 {
-                    // Mark schedule as processing
-                    couponSchedule.ProcessingStatus = CouponProcessingStatus.Processing;
-                    await _couponSchedule.UpdateAsync(couponSchedule);
-                    await transaction.CommitAsync(cancellationToken);
-
-                    // Get and process positions
-                    var (success, error) = await ProcessScheduleWithPositions(
-                        couponSchedule,
-                        processingDate,
-                        loginResponse,
-                        summary,
-                        cancellationToken);
-
-                    // Start new transaction for status update
-                    await using var updateTransaction = await _dbContext.Database.BeginTransactionAsync(cancellationToken);
+                    await using var transaction = await _dbContext.Database.BeginTransactionAsync(cancellationToken);
                     try
                     {
-                        // Update schedule status based on processing results
-                        if (success)
-                        {
-                            couponSchedule.ProcessingStatus = CouponProcessingStatus.Completed;
-                            couponSchedule.IsProcessed = true;
-                            couponSchedule.ProcessedDate = processingDate;
-                        }
-                        else
-                        {
-                            couponSchedule.ProcessingStatus = CouponProcessingStatus.Failed;
-                            couponSchedule.ErrorMessage = error;
-                            couponSchedule.RetryCount++;
-                        }
-
+                        // Mark schedule as processing
+                        couponSchedule.ProcessingStatus = CouponProcessingStatus.Processing;
                         await _couponSchedule.UpdateAsync(couponSchedule);
-                        await updateTransaction.CommitAsync(cancellationToken);
+                        await transaction.CommitAsync(cancellationToken);
+
+                        // Get and process positions
+                        var (success, error) = await ProcessScheduleWithPositions(
+                            couponSchedule,
+                            processingDate,
+                            loginResponse,
+                            summary,
+                            cancellationToken);
+
+                        // Start new transaction for status update
+                        await using var updateTransaction = await _dbContext.Database.BeginTransactionAsync(cancellationToken);
+                        try
+                        {
+                            // Update schedule status based on processing results
+                            if (success)
+                            {
+                                couponSchedule.ProcessingStatus = CouponProcessingStatus.Completed;
+                                couponSchedule.IsProcessed = true;
+                                couponSchedule.ProcessedDate = processingDate;
+                            }
+                            else
+                            {
+                                couponSchedule.ProcessingStatus = CouponProcessingStatus.Failed;
+                                couponSchedule.ErrorMessage = error;
+                                couponSchedule.RetryCount++;
+                                batchErrors.Add($"Schedule {couponSchedule.Id}: {error}");
+                            }
+
+                            await _couponSchedule.UpdateAsync(couponSchedule);
+                            await updateTransaction.CommitAsync(cancellationToken);
+                            processedCount++;
+                        }
+                        catch (Exception ex)
+                        {
+                            await updateTransaction.RollbackAsync(cancellationToken);
+                            var errorMsg = $"Failed to update schedule status: {ex.Message}";
+                            LogError(summary, errorMsg);
+                            batchErrors.Add($"Schedule {couponSchedule.Id}: {errorMsg}");
+                        }
                     }
                     catch (Exception ex)
                     {
-                        await updateTransaction.RollbackAsync(cancellationToken);
-                        LogError(summary, $"Failed to update schedule status: {ex.Message}");
-                    }
-                }
-                catch (Exception ex)
-                {
-                    await transaction.RollbackAsync(cancellationToken);
-                    LogError(summary, $"Error processing coupon schedule {couponSchedule.Id}: {ex.Message}");
+                        await transaction.RollbackAsync(cancellationToken);
+                        var errorMsg = $"Error processing coupon schedule {couponSchedule.Id}: {ex.Message}";
+                        LogError(summary, errorMsg);
+                        batchErrors.Add(errorMsg);
 
-                    // Update schedule status in new transaction
-                    await using var errorTransaction = await _dbContext.Database.BeginTransactionAsync(cancellationToken);
-                    try
-                    {
-                        couponSchedule.ProcessingStatus = CouponProcessingStatus.Failed;
-                        couponSchedule.ErrorMessage = ex.Message;
-                        couponSchedule.RetryCount++;
-                        await _couponSchedule.UpdateAsync(couponSchedule);
-                        await errorTransaction.CommitAsync(cancellationToken);
-                    }
-                    catch (Exception updateEx)
-                    {
-                        await errorTransaction.RollbackAsync(cancellationToken);
-                        LogError(summary, $"Failed to update error status: {updateEx.Message}");
+                        // Update schedule status in new transaction
+                        await using var errorTransaction = await _dbContext.Database.BeginTransactionAsync(cancellationToken);
+                        try
+                        {
+                            couponSchedule.ProcessingStatus = CouponProcessingStatus.Failed;
+                            couponSchedule.ErrorMessage = ex.Message;
+                            couponSchedule.RetryCount++;
+                            await _couponSchedule.UpdateAsync(couponSchedule);
+                            await errorTransaction.CommitAsync(cancellationToken);
+                        }
+                        catch (Exception updateEx)
+                        {
+                            await errorTransaction.RollbackAsync(cancellationToken);
+                            var updateErrorMsg = $"Failed to update error status: {updateEx.Message}";
+                            LogError(summary, updateErrorMsg);
+                            batchErrors.Add($"Schedule {couponSchedule.Id}: {updateErrorMsg}");
+                        }
                     }
                 }
-            }
+
+                var batchDuration = DateTime.UtcNow - batchStart;
+                _logger.LogInformation(
+                    "Completed batch {BatchNumber} - Processed: {ProcessedInBatch}, Errors: {ErrorCount}, Duration: {Duration:g}, Progress: {Progress}% - JobId: {JobId}",
+                    batchNumber,
+                    dueCoupons.Count,
+                    batchErrors.Count,
+                    batchDuration,
+                    Math.Round((double)processedCount / totalSchedules * 100, 1),
+                    jobId);
+
+                if (batchErrors.Any())
+                {
+                    _logger.LogWarning(
+                        "Batch {BatchNumber} completed with {ErrorCount} errors:\n{Errors}",
+                        batchNumber,
+                        batchErrors.Count,
+                        string.Join("\n", batchErrors));
+                }
+
+                batchNumber++;
+
+            } while (hasMoreRecords && !cancellationToken.IsCancellationRequested);
 
             _logger.LogInformation(
                 "Completed coupon payment processing - Date: {ProcessingDate}, JobId: {JobId}, " +
-                "Processed: {ProcessedCount}, CustomerPayments: {CustomerPayments}, ProprietaryIncome: {ProprietaryIncome}, Errors: {ErrorCount}",
-                processingDate, jobId, summary.ProcessedPaymentsCount,
-                summary.TotalCustomerPayments, summary.TotalProprietaryIncome, summary.ErrorCount);
+                "Total Batches: {BatchCount}, Processed: {ProcessedCount}, CustomerPayments: {CustomerPayments}, ProprietaryIncome: {ProprietaryIncome}, Errors: {ErrorCount}",
+                processingDate,
+                jobId,
+                batchNumber - 1,
+                summary.ProcessedPaymentsCount,
+                summary.TotalCustomerPayments,
+                summary.TotalProprietaryIncome,
+                summary.ErrorCount);
         }
         catch (Exception ex)
         {
