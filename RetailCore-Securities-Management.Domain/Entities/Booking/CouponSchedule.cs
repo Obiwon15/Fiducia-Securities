@@ -11,11 +11,17 @@ namespace RetailCore_Securities_Management.Domain.Entities.Booking
 
         public string SecurityCode { get; set; }
         public decimal CouponRate { get; set; }
-        public int CouponFrequency { get; set; }
-        public string DayCountBasis { get; set; }
+        public SecurityPurchaseIntervals CouponFrequency { get; set; }
+        public CountBasis DayCountBasis { get; set; }
         public bool IsProcessed { get; set; }
         public DateOnly? ProcessedDate { get; set; }
+        public CouponProcessingStatus ProcessingStatus { get; set; } = CouponProcessingStatus.Pending;
+        public string? ErrorMessage { get; set; }
+        public int SuccessfulPayments { get; set; }
+        public int FailedPayments { get; set; }
         public decimal? ProcessedAmount { get; set; }
+        public int RetryCount { get; set; }
         public string Currency { get; set; }
     }
+
 }

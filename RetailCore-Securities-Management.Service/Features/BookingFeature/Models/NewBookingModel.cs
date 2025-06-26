@@ -27,12 +27,12 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature.Model
         public string BuyCounterParty { get; set; }
         public string SellCounterParty { get; set; }
         public decimal? BuyPrice { get; set; }
-        public decimal? SellPrice { get; set; }
+        public decimal? SellPrice { get; set; } 
         public decimal? BuyYield { get; set; }
         public decimal? SellYield { get; set; }
         public decimal? NetSettlement { get; set; }
         public decimal? BuyDiscountRate { get; set; }
-        public decimal? SellDiscountRate { get; set; }
+        public decimal? SellDiscountRate { get; set; } 
 
         #region for customers
         public Guid? CustomerPortfolioId { get; set; }
@@ -167,10 +167,6 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature.Model
 
                 if (BookingTransactionType == BookingTransactionType.SoloTrade)
                 {
-                    if (Commission is null)
-                    {
-                        result.Add(new ValidationResult("Commission is required", new[] { nameof(Commission) }));
-                    }
 
                     if (ProductType == Domain.Entities.ProductType.NonInterestBearing)
                     {

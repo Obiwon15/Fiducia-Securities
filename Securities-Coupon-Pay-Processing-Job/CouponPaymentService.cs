@@ -5,13 +5,11 @@ using RetailCore_Securities_Management.Domain.Entities.Booking;
 using RetailCore_Securities_Management.Domain.Entities.GLMapping;
 using RetailCore_Securities_Management.Domain.Models;
 using RetailCore_Securities_Management.Infrastructure;
-using RetailCore_Securities_Management.Service.Features.JobModels;
 using RetailCore_Securities_Management.Service.Features.JournalPostingFeatures.Models;
 using RetailCore_Securities_Management.Service.Util;
 using Securities.Functions.Domain;
 using Securities.Functions.Features.Bonds;
 using System.ComponentModel.DataAnnotations;
-using LoginModel = RetailCore_Securities_Management.Domain.Models.LoginModel;
 
 namespace Securities_Coupon_Pay_Processing_Job;
 
@@ -22,9 +20,11 @@ public class CouponPaymentService : ICouponPaymentService
     private readonly IGenericRepository<Product> _productRepository;
     private readonly IGenericRepository<SecurityTransaction> _securityTransactions;
     private readonly IGenericRepository<PortfolioCategory> _portfolioCategories;
+    private readonly IGenericRepository<CouponPayment> _couponPayments;
     private readonly IHttpHelper _httpClient;
     private readonly ILogger<CouponPaymentService> _logger;
     private readonly BondsCalculator _calculator;
+    private readonly SecurityDbContext _dbContext;
     private const int MAX_RETRY_ATTEMPTS = 3;
     private const int RETRY_DELAY_MS = 1000;
 
@@ -34,8 +34,10 @@ public class CouponPaymentService : ICouponPaymentService
         IGenericRepository<SecurityBooking> securityBookings,
         IGenericRepository<SecurityTransaction> securityTransactions,
         IGenericRepository<PortfolioCategory> portfolioCategories,
+        IGenericRepository<CouponPayment> couponPayments,
         IHttpHelper httpClient,
-        IGenericRepository<Product> productRepository)
+        IGenericRepository<Product> productRepository,
+        SecurityDbContext dbContext)
     {
         _logger = logger;
         _calculator = new BondsCalculator();
@@ -43,8 +45,10 @@ public class CouponPaymentService : ICouponPaymentService
         _securityBookings = securityBookings;
         _securityTransactions = securityTransactions;
         _portfolioCategories = portfolioCategories;
+        _couponPayments = couponPayments;
         _httpClient = httpClient;
         _productRepository = productRepository;
+        _dbContext = dbContext;
     }
 
     public async Task<CouponPaymentSummary> ProcessCouponPayments(
@@ -54,92 +58,158 @@ public class CouponPaymentService : ICouponPaymentService
     {
         var summary = new CouponPaymentSummary();
         var jobId = Guid.NewGuid();
+        const int batchSize = 2000;
+        var batchNumber = 1;
 
         try
         {
-            _logger.LogInformation("Starting coupon payment processing - Date: {ProcessingDate}, JobId: {JobId}", 
+            _logger.LogInformation("Starting coupon payment processing - Date: {ProcessingDate}, JobId: {JobId}",
                 processingDate, jobId);
 
             var loginResponse = await SystemUserLogin();
 
-            // Get all coupon schedules due today for interest-bearing securities
-            var dueCoupons = await _couponSchedule.GetAllQueryable(
-                x => x.CouponDate == processingDate && !x.IsProcessed,
+            // Get base query for coupon schedules
+            var baseQuery = await _couponSchedule.GetAllQueryable(
+                x => x.CouponDate == processingDate &&
+                     x.ProcessingStatus != CouponProcessingStatus.Completed &&
+                     x.RetryCount < MAX_RETRY_ATTEMPTS,
                 null,
                 x => x.SecurityBooking);
 
-            _logger.LogInformation("Found {Count} coupon schedules due for processing - JobId: {JobId}", 
-                await dueCoupons.CountAsync(), jobId);
+            // Get total count for progress tracking
+            var totalSchedules = await baseQuery.CountAsync(cancellationToken);
+            _logger.LogInformation("Found total {Count} coupon schedules for processing - JobId: {JobId}",
+                totalSchedules, jobId);
 
-            foreach (var couponSchedule in dueCoupons)
+            var processedCount = 0;
+            bool hasMoreRecords;
+
+            do
             {
-                try
-                {
-                    // Get settled positions for this security
-                    var positions = await _securityBookings.GetAllQueryable(
-                        booking =>
-                            booking.SecurityCode == couponSchedule.SecurityCode &&
-                            booking.ValueDate <= processingDate &&
-                            !booking.Deleted &&
-                            booking.Position > 0 &&
-                            booking.MaturityDate > processingDate);
+                var batchStart = DateTime.UtcNow;
+                var batchErrors = new List<string>();
 
-                    foreach (var position in positions)
+                // Get next batch of schedules
+                var dueCoupons = await baseQuery
+                    .Skip((batchNumber - 1) * batchSize)
+                    .Take(batchSize)
+                    .ToListAsync(cancellationToken);
+
+                hasMoreRecords = dueCoupons.Count == batchSize;
+
+                _logger.LogInformation(
+                    "Processing batch {BatchNumber} with {Count} schedules - JobId: {JobId}",
+                    batchNumber, dueCoupons.Count, jobId);
+
+                foreach (var couponSchedule in dueCoupons)
+                {
+                    await using var transaction = await _dbContext.Database.BeginTransactionAsync(cancellationToken);
+                    try
                     {
+                        // Mark schedule as processing
+                        couponSchedule.ProcessingStatus = CouponProcessingStatus.Processing;
+                        await _couponSchedule.UpdateAsync(couponSchedule);
+                        await transaction.CommitAsync(cancellationToken);
+
+                        // Get and process positions
+                        var (success, error) = await ProcessScheduleWithPositions(
+                            couponSchedule,
+                            processingDate,
+                            loginResponse,
+                            summary,
+                            cancellationToken);
+
+                        // Start new transaction for status update
+                        await using var updateTransaction = await _dbContext.Database.BeginTransactionAsync(cancellationToken);
                         try
                         {
-                            // Check for duplicate payment
-                            if (await HasExistingPayment(position.Id, processingDate))
+                            // Update schedule status based on processing results
+                            if (success)
                             {
-                                _logger.LogWarning(
-                                    "Skipping duplicate payment - Booking: {BookingId}, Security: {SecurityCode}, Date: {ProcessingDate}",
-                                    position.Id, position.SecurityCode, processingDate);
-                                continue;
+                                couponSchedule.ProcessingStatus = CouponProcessingStatus.Completed;
+                                couponSchedule.IsProcessed = true;
+                                couponSchedule.ProcessedDate = processingDate;
+                            }
+                            else
+                            {
+                                couponSchedule.ProcessingStatus = CouponProcessingStatus.Failed;
+                                couponSchedule.ErrorMessage = error;
+                                couponSchedule.RetryCount++;
+                                batchErrors.Add($"Schedule {couponSchedule.Id}: {error}");
                             }
 
-                            var payment = await ProcessSingleCouponPayment(
-                                position, 
-                                couponSchedule, 
-                                processingDate,
-                                loginResponse,
-                                isDryRun);
-
-                            if (payment != null)
-                            {
-                                if (position.BookingType == BookingType.Customer)
-                                    summary.TotalCustomerPayments += payment.CouponAmount;
-                                else
-                                    summary.TotalProprietaryIncome += payment.CouponAmount;
-
-                                summary.ProcessedPaymentsCount++;
-                            }
+                            await _couponSchedule.UpdateAsync(couponSchedule);
+                            await updateTransaction.CommitAsync(cancellationToken);
+                            processedCount++;
                         }
                         catch (Exception ex)
                         {
-                            LogError(summary, 
-                                $"Error processing position {position.Id} for security {position.SecurityCode}: {ex.Message}");
+                            await updateTransaction.RollbackAsync(cancellationToken);
+                            var errorMsg = $"Failed to update schedule status: {ex.Message}";
+                            LogError(summary, errorMsg);
+                            batchErrors.Add($"Schedule {couponSchedule.Id}: {errorMsg}");
                         }
                     }
-
-                    if (!isDryRun)
+                    catch (Exception ex)
                     {
-                        couponSchedule.IsProcessed = true;
-                        couponSchedule.ProcessedDate = processingDate;
-                        await _couponSchedule.UpdateAsync(couponSchedule);
+                        await transaction.RollbackAsync(cancellationToken);
+                        var errorMsg = $"Error processing coupon schedule {couponSchedule.Id}: {ex.Message}";
+                        LogError(summary, errorMsg);
+                        batchErrors.Add(errorMsg);
+
+                        // Update schedule status in new transaction
+                        await using var errorTransaction = await _dbContext.Database.BeginTransactionAsync(cancellationToken);
+                        try
+                        {
+                            couponSchedule.ProcessingStatus = CouponProcessingStatus.Failed;
+                            couponSchedule.ErrorMessage = ex.Message;
+                            couponSchedule.RetryCount++;
+                            await _couponSchedule.UpdateAsync(couponSchedule);
+                            await errorTransaction.CommitAsync(cancellationToken);
+                        }
+                        catch (Exception updateEx)
+                        {
+                            await errorTransaction.RollbackAsync(cancellationToken);
+                            var updateErrorMsg = $"Failed to update error status: {updateEx.Message}";
+                            LogError(summary, updateErrorMsg);
+                            batchErrors.Add($"Schedule {couponSchedule.Id}: {updateErrorMsg}");
+                        }
                     }
                 }
-                catch (Exception ex)
+
+                var batchDuration = DateTime.UtcNow - batchStart;
+                _logger.LogInformation(
+                    "Completed batch {BatchNumber} - Processed: {ProcessedInBatch}, Errors: {ErrorCount}, Duration: {Duration:g}, Progress: {Progress}% - JobId: {JobId}",
+                    batchNumber,
+                    dueCoupons.Count,
+                    batchErrors.Count,
+                    batchDuration,
+                    Math.Round((double)processedCount / totalSchedules * 100, 1),
+                    jobId);
+
+                if (batchErrors.Any())
                 {
-                    LogError(summary, 
-                        $"Error processing coupon schedule {couponSchedule.Id}: {ex.Message}");
+                    _logger.LogWarning(
+                        "Batch {BatchNumber} completed with {ErrorCount} errors:\n{Errors}",
+                        batchNumber,
+                        batchErrors.Count,
+                        string.Join("\n", batchErrors));
                 }
-            }
+
+                batchNumber++;
+
+            } while (hasMoreRecords && !cancellationToken.IsCancellationRequested);
 
             _logger.LogInformation(
                 "Completed coupon payment processing - Date: {ProcessingDate}, JobId: {JobId}, " +
-                "Processed: {ProcessedCount}, CustomerPayments: {CustomerPayments}, ProprietaryIncome: {ProprietaryIncome}, Errors: {ErrorCount}",
-                processingDate, jobId, summary.ProcessedPaymentsCount, 
-                summary.TotalCustomerPayments, summary.TotalProprietaryIncome, summary.ErrorCount);
+                "Total Batches: {BatchCount}, Processed: {ProcessedCount}, CustomerPayments: {CustomerPayments}, ProprietaryIncome: {ProprietaryIncome}, Errors: {ErrorCount}",
+                processingDate,
+                jobId,
+                batchNumber - 1,
+                summary.ProcessedPaymentsCount,
+                summary.TotalCustomerPayments,
+                summary.TotalProprietaryIncome,
+                summary.ErrorCount);
         }
         catch (Exception ex)
         {
@@ -164,8 +234,7 @@ public class CouponPaymentService : ICouponPaymentService
         SecurityBooking booking,
         CouponSchedule coupon,
         DateOnly processingDate,
-        RetailCore_Securities_Management.Domain.Models.LoginResponse loginToken,
-        bool isDryRun)
+        LoginResponse loginToken)
     {
         var product = await _productRepository.GetByIdAsync(booking.ProductId);
         if (product == null)
@@ -191,47 +260,43 @@ public class CouponPaymentService : ICouponPaymentService
             FaceValueHeld = booking.FaceValue,
             CouponRate = coupon.CouponRate,
             CouponAmount = couponAmount,
-            BeneficiaryAccountId = booking.SubAccountId.Value,
+            //BeneficiaryAccountId = booking.SubAccountId.Value,
             TransactionReference = transactionId,
             ProcessingDateTime = DateTime.UtcNow,
             Currency = booking.Currency,
-            IsProcessed = !isDryRun,
-            ProcessingStatus = isDryRun ? "Simulated" : "Processed",
+            IsProcessed = true,
+            ProcessingStatus = "Processed",
             PortfolioType = booking.Portfolio_Type_Category,
-            IsDryRun = isDryRun
         };
 
-        if (!isDryRun)
+        // Post to GL
+        var journalResponse = await PostToLedger(
+            payment,
+            booking,
+            portfolioCategory,
+            loginToken,
+            processingDate);
+
+        if (!journalResponse.IsSuccess)
         {
-            // Post to GL
-            var journalResponse = await PostToLedger(
-                payment,
-                booking,
-                portfolioCategory,
-                loginToken,
-                processingDate);
-
-            if (!journalResponse.IsSuccess)
-            {
-                throw new Exception($"Failed to post journal: {journalResponse.ErrorMessage}");
-            }
-
-            // Record transaction
-            await SaveCouponTransaction(
-                booking,
-                payment,
-                journalResponse,
-                portfolioCategory);
-
-            // Update booking's interest
-            booking.AccruedInterest = 0; // Reset accrued interest after coupon payment
-            await _securityBookings.UpdateAsync(booking);
+            throw new Exception($"Failed to post journal: {journalResponse.ErrorMessage}");
         }
+
+        // Record transaction
+        await SaveCouponTransaction(
+            booking,
+            payment,
+            journalResponse,
+            portfolioCategory);
+
+        // Update booking's interest
+        booking.AccruedInterest = 0; // Reset accrued interest after coupon payment
+        await _securityBookings.UpdateAsync(booking);
 
         return payment;
     }
 
-    private async Task<PortfolioCategory> GetPortfolioCategory(SecurityBooking booking, CouponSchedule coupon , Product product)
+    private async Task<PortfolioCategory> GetPortfolioCategory(SecurityBooking booking, CouponSchedule coupon, Product product)
     {
         var portfolioCategory = await _portfolioCategories.GetBy(p =>
             p.Category == booking.Portfolio_Type_Category &&
@@ -270,7 +335,7 @@ public class CouponPaymentService : ICouponPaymentService
         var model = new JournalPostModel
         {
             requestId = transactionId,
-            currencyCode = booking.Currency,
+            currencyCode = booking.Currency ?? "NG",//TODO: Remove before prod , just for test
             reconciliationRemarks = $"Coupon payment for {booking.SecurityCode} - {booking.Portfolio_Type_Category}",
             transactionCategory = TransactionCategory.SI,
             // Use PURCHASEOFSECURITIES as fallback if COUPONPAYMENT does not exist
@@ -279,10 +344,8 @@ public class CouponPaymentService : ICouponPaymentService
             ChannelId = "EOC_001"
         };
 
-        // Add journal entries based on portfolio type
         AddCouponPaymentJournalEntries(model, payment, booking, portfolioCategory);
 
-        // Validate and set defaults
         SetJournalDefaults(model, booking);
 
         do
@@ -339,7 +402,7 @@ public class CouponPaymentService : ICouponPaymentService
         journal.AddCreditEntry(new()
         {
             creditAmount = payment.CouponAmount,
-            creditAccountNumber = booking.BookingType == BookingType.Customer 
+            creditAccountNumber = booking.BookingType == BookingType.Customer
                 ? booking.CustomerInvestmentAccount // Credit customer for customer bookings
                 : portfolioCategory.PorLAccount,    // Credit income for bank's own portfolio
             creditNarration = $"Coupon payment for {booking.SecurityCode} - {payment.TransactionReference}"
@@ -359,7 +422,7 @@ public class CouponPaymentService : ICouponPaymentService
         journal.approvedBy = Environment.GetEnvironmentVariable(EnvNames.EodUser);
         journal.postedBy = Environment.GetEnvironmentVariable(EnvNames.EodUser);
         journal.InitiatedBy = Environment.GetEnvironmentVariable(EnvNames.EodUser);
-        
+
         journal.InitiatedByBranchCode = booking.Created_By_Branch ?? Guid.Empty.ToString();
         journal.PostedByBranchCode = journal.InitiatedByBranchCode;
         journal.ApprovedByBranchCode = booking.Approved_By_BranchName ?? Guid.Empty.ToString();
@@ -408,6 +471,27 @@ public class CouponPaymentService : ICouponPaymentService
             Approved_By_BranchName = booking.Approved_By_BranchName,
             BuyPrice = booking.BuyPrice ?? booking.Price, // Use BuyPrice if available, fallback to Price
             SellPrice = null, // Not applicable for coupon payments
+                              // Additional Fields
+            Discount_Premium = booking.Discount_Premium,
+            Mtm_Adjustment_Amount = booking?.Mtm_Adjustment_Amount ?? 0,
+            Commission = 0, // No commission for accruals
+            TradeDirection = null, // Not applicable for accruals,
+            BuyYield = booking?.BuyYield ?? booking.Yield,
+            SellYield = booking.SellYield,
+            NetSettlement = booking.NetSettlement,
+            BuyConsideration = booking.BuyConsideration ?? 0,
+            SellConsideration = booking.SellConsideration ?? 0,
+            WithHoldingTax = booking.WithHoldingTax ?? 0,
+            SellCounterParty = booking.SellCounterParty ?? string.Empty,
+            BuyCounterParty = booking.BuyCounterParty ?? string.Empty,
+            SecurityBookingRequestId = booking.SecurityBookingRequestId ?? Guid.Empty,
+            BookingType = booking.BookingType,
+            FMDQCharge = booking.FMDQCharge ?? 0,
+            CustodyFee = booking.CustodyFee ?? 0,
+            Created_By_BranchName = booking.Created_By_BranchName ?? string.Empty,
+            Department = booking.Department ?? string.Empty,
+            Created_By_Id = booking.Created_By_Id ?? string.Empty,
+            Created_At = DateTime.UtcNow,
         };
 
         await _securityTransactions.AddAsync(transaction);
@@ -454,21 +538,147 @@ public class CouponPaymentService : ICouponPaymentService
         return $"CPN_{securityCode}_{processingDate:yyyyMMdd}_{Guid.NewGuid().ToString("N").Substring(0, 8)}";
     }
 
-    private static int GetDaysInPeriod(int couponFrequency) => couponFrequency switch
+    private static int GetDaysInPeriod(SecurityPurchaseIntervals couponFrequency) => couponFrequency switch
     {
-        1 => 365, // Annual
-        2 => 180, // Semi-annual
-        4 => 90,  // Quarterly
-        12 => 30, // Monthly
+        SecurityPurchaseIntervals.Annually => 365, // Annual
+        SecurityPurchaseIntervals.SemiAnnually => 180, // Semi-annual
+        SecurityPurchaseIntervals.Quaterly => 90,  // Quarterly
+        SecurityPurchaseIntervals.Monthly => 30, // Monthly
         _ => throw new ArgumentException($"Unsupported coupon frequency: {couponFrequency}")
     };
 
-    private static decimal GetDayCountDenominator(string dayCountBasis, DateOnly processingDate) => dayCountBasis switch
+    private static decimal GetDayCountDenominator(CountBasis dayCountBasis, DateOnly processingDate) => dayCountBasis switch
     {
-        "ACT/ACT" => DateTime.IsLeapYear(processingDate.Year) ? 366m : 365m,
-        "ACT/360" => 360m,
-        "ACT/365" => 365m,
-        "30/360-US" or "30/360" => 360m,
+        CountBasis.Actual_Actual => DateTime.IsLeapYear(processingDate.Year) ? 366m : 365m,
+        CountBasis.Actual_360 => 360m,
+        CountBasis.Actual_365 => 365m,
+        CountBasis.Thirty_360 => 360m,
         _ => throw new ArgumentException($"Unsupported day count basis: {dayCountBasis}")
     };
+
+    private async Task<(bool success, string? error)> ProcessScheduleWithPositions(
+        CouponSchedule schedule,
+        DateOnly processingDate,
+        LoginResponse loginToken,
+        CouponPaymentSummary summary,
+        CancellationToken cancellationToken)
+    {
+        var successCount = 0;
+        var failureCount = 0;
+        var errors = new List<string>();
+        decimal totalProcessedAmount = 0;
+
+        // Get settled positions for this security
+        var positionsQuery = await _securityBookings.GetAllQueryable(
+            booking =>
+                booking.SecurityCode == schedule.SecurityCode &&
+                booking.ValueDate <= processingDate &&
+                !booking.Deleted &&
+                booking.Position > 0 &&
+                booking.MaturityDate > processingDate);
+
+        var positions = await positionsQuery.ToListAsync(cancellationToken);
+
+        if (!positions.Any())
+        {
+            return (true, null); // No positions to process is considered success
+        }
+
+        foreach (var position in positions)
+        {
+            await using var positionTransaction = await _dbContext.Database.BeginTransactionAsync(cancellationToken);
+            try
+            {
+                // Check for duplicate payment
+                if (await HasExistingPayment(position.Id, processingDate))
+                {
+                    successCount++; // Count as success since already processed
+                    continue;
+                }
+
+                var payment = await ProcessSingleCouponPayment(
+                    position,
+                    schedule,
+                    processingDate,
+                    loginToken);
+
+                if (payment != null)
+                {
+                    await _couponPayments.AddAsync(payment);
+
+                    if (position.BookingType == BookingType.Customer)
+                        summary.TotalCustomerPayments += payment.CouponAmount;
+                    else
+                        summary.TotalProprietaryIncome += payment.CouponAmount;
+
+                    totalProcessedAmount += payment.CouponAmount;
+                    successCount++;
+                    summary.ProcessedPaymentsCount++;
+
+                    await positionTransaction.CommitAsync(cancellationToken);
+                }
+            }
+            catch (Exception ex)
+            {
+                await positionTransaction.RollbackAsync(cancellationToken);
+                failureCount++;
+                errors.Add($"Error processing position {position.Id}: {ex.Message}");
+                LogError(summary, errors.Last());
+
+                // Save failed payment record if not dry run
+
+                    try
+                    {
+                        var failedPayment = CreateFailedPaymentRecord(position, schedule, processingDate, ex.Message);
+                        await _couponPayments.AddAsync(failedPayment);
+                    }
+                    catch (Exception saveEx)
+                    {
+                        LogError(summary, $"Failed to save failed payment record: {saveEx.Message}");
+                    }
+            }
+        }
+
+        // Update schedule with processing results
+        schedule.SuccessfulPayments = successCount;
+        schedule.FailedPayments = failureCount;
+        schedule.ProcessedAmount = totalProcessedAmount;
+
+        if (failureCount == 0)
+            return (true, null);
+
+        if (successCount == 0)
+            return (false, string.Join(Environment.NewLine, errors));
+
+        return (true, $"Partially processed. Successes: {successCount}, Failures: {failureCount}");
+    }
+
+    private CouponPayment CreateFailedPaymentRecord(
+        SecurityBooking booking,
+        CouponSchedule schedule,
+        DateOnly processingDate,
+        string errorMessage)
+    {
+        return new CouponPayment
+        {
+            Id = Guid.NewGuid(),
+            SecurityCode = booking.SecurityCode,
+            PaymentDate = processingDate,
+            FaceValueHeld = booking.FaceValue,
+            CouponRate = schedule.CouponRate,
+            CouponAmount = CalculateCouponAmount(
+                booking.FaceValue,
+                schedule.CouponRate,
+                GetDaysInPeriod(schedule.CouponFrequency),
+                GetDayCountDenominator(schedule.DayCountBasis, processingDate)),
+            TransactionReference = GenerateTransactionReference(booking.SecurityCode, processingDate),
+            ProcessingDateTime = DateTime.UtcNow,
+            Currency = booking.Currency,
+            IsProcessed = false,
+            ProcessingStatus = "Failed",
+            ErrorMessage = errorMessage,
+            PortfolioType = booking.Portfolio_Type_Category,
+            ProcessedBy = Environment.GetEnvironmentVariable(EnvNames.EodUser)
+        };
+    }
 }

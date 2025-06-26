@@ -5,6 +5,7 @@ using RetailCore_Securities_Management.Domain.Models;
 using Securities_Amortization.Services;
 using Securities_Coupon_Pay_Processing_Job;
 using Securities_Daily_Interest_Accruals_Job;
+using Securities_Maturity_Processing.Services;
 using Securities_Revaluation_Job.Services;
 
 namespace RetailCore_Securities_Management.Api.Controllers.v1
@@ -16,17 +17,19 @@ namespace RetailCore_Securities_Management.Api.Controllers.v1
         private readonly IAmortizationService _amortizationService;
         private readonly IInterestAccrualService _interestAccrualService;
         private readonly ICouponPaymentService _couponPaymentService;
-
+        private readonly IMaturityProcessorService _maturityProcessorService;
         public EodController(
             IMarkToMarketProcessor markToMarketProcessor,
             IInterestAccrualService interestAccrualService,
             ICouponPaymentService couponPaymentService,
-            IAmortizationService amortizationService)
+            IAmortizationService amortizationService,
+            IMaturityProcessorService maturityProcessorService)
         {
             _markToMarketProcessor = markToMarketProcessor;
             _interestAccrualService = interestAccrualService;
             _couponPaymentService = couponPaymentService;
             _amortizationService = amortizationService;
+            _maturityProcessorService = maturityProcessorService;
         }
 
         [HttpPost("daily-interest-accruals")]
@@ -79,7 +82,7 @@ namespace RetailCore_Securities_Management.Api.Controllers.v1
         [HttpPost("maturity-processing")]
         public async Task<IActionResult> Maturity()
         {
-            BackgroundJob.Enqueue(() => _markToMarketProcessor.ProcessAsync());
+            BackgroundJob.Enqueue(() => _maturityProcessorService.ProcessMaturingSecuritiesAsync());
             return Ok("Processing...");
         }
 

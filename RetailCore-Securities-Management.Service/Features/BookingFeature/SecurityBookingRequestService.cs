@@ -332,7 +332,6 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
             if (product.CouponRate.HasValue)
                 st.CouponRate = product.CouponRate.Value;
 
-
             st.CustomerPortfolioId = securityBooking.CustomerPortfolioId.ToString();
             st.OwnerId = securityBooking.CounterPartyId;
             st.SubAccountId = model.SubAccountId?.ToString();
@@ -340,7 +339,6 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
             var record = await _repoSubAccount.GetBy(c => c.Id == model.SubAccountId);
             if (record is null)
                 throw new ValidationException("Sub Account not found");
-
 
             if (!existed)
             {
@@ -351,8 +349,6 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                 securityBooking.Consideration = model.Consideration.Value;
                 securityBooking.Commission = model.Commission.Value;
                 
-
-
                 securityBooking.Price = model.Price.Value;
                 securityBooking.DirtyPrice = model.DirtyPrice.Value;
                 securityBooking.AccruedInterest = model.AccruedInterest.Value;
@@ -391,41 +387,110 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
 
             var customerAccountNumber = customerPortfolio.Data.AccountNumber;
 
-            if (model.TradeDirection == TradeDirection.Buy)
+            
+            
+            st.IsCompleted = false;
+            st.IsJournalPosted = false;
+            st.DestinationCasaAccount = customerAccountNumber; 
+
+            st.Approved_By = user.FullName;
+            st.Approved_By_Id = user.UserId;
+            st.Approved_By_Branch_Id = user.BranchCode;
+            st.ApprovedOn = DateTime.UtcNow;
+
+   
+            try
             {
-                await _accountingEntry.HandleSoloTradeAccounting(
-                    customerAccountNumber: customerAccountNumber,
-                    bankInternalAccount: ledgerAccountNumber,
-                    bankCommissionAccount: ledgerAccountNumber,
-                    bankFmdqAccount: ledgerAccountNumber,
-                    consideration: st.Consideration,
-                    commission: st.Commission,
-                    fmdqCharge: fmdqCharge,
-                    tradeDirection: TradeDirection.Buy,
-                    securityName: st.SecurityName,
-                    isInterestBearing: true,
-                    transactionReference: journalTransactionCode,
-                    user: user,
-                    currency: st.Currency
-                );
+                SoloTradeJournalDetails journalDetails = null;
+                
+                if (model.TradeDirection == TradeDirection.Buy)
+                {
+                    journalDetails = await _accountingEntry.HandleSoloTradeAccounting(
+                        customerAccountNumber: customerAccountNumber,
+                        bankInternalAccount: ledgerAccountNumber,
+                        bankCommissionAccount: ledgerAccountNumber,
+                        bankFmdqAccount: ledgerAccountNumber,
+                        consideration: st.Consideration,
+                        commission: st.Commission,
+                        fmdqCharge: fmdqCharge,
+                        tradeDirection: TradeDirection.Buy,
+                        securityName: st.SecurityName,
+                        isInterestBearing: true,
+                        transactionReference: journalTransactionCode,
+                        user: user,
+                        currency: st.Currency
+                    );
+                }
+                else
+                {
+                    journalDetails = await _accountingEntry.HandleSoloTradeAccounting(
+                        customerAccountNumber: customerAccountNumber,
+                        bankInternalAccount: ledgerAccountNumber,
+                        bankCommissionAccount: ledgerAccountNumber,
+                        bankFmdqAccount: ledgerAccountNumber,
+                        consideration: st.Consideration,
+                        commission: st.Commission,
+                        fmdqCharge: fmdqCharge,
+                        tradeDirection: TradeDirection.Sell,
+                        securityName: st.SecurityName,
+                        isInterestBearing: true,
+                        transactionReference: journalTransactionCode,
+                        user: user,
+                        currency: st.Currency
+                    );
+                }
+
+                
+                if (journalDetails != null)
+                {
+                    st.CommissionJournalRemarks = journalDetails.CommissionJournalRemarks;
+                    st.CommissionDebitNarration = journalDetails.CommissionDebitNarration;
+                    st.CommissionCreditNarration = journalDetails.CommissionCreditNarration;
+                    
+                    st.FmdqJournalRemarks = journalDetails.FmdqJournalRemarks;
+                    st.FmdqDebitNarration = journalDetails.FmdqDebitNarration;
+                    st.FmdqCreditNarration = journalDetails.FmdqCreditNarration;
+                    
+                    st.ConsiderationJournalRemarks = journalDetails.ConsiderationJournalRemarks;
+                    st.ConsiderationDebitNarration = journalDetails.ConsiderationDebitNarration;
+                    st.ConsiderationCreditNarration = journalDetails.ConsiderationCreditNarration;
+                    
+                    st.CustomerAccountNumber = journalDetails.CustomerAccountNumber;
+                    st.BankInternalAccount = journalDetails.BankInternalAccount;
+                    st.BankCommissionAccount = journalDetails.BankCommissionAccount;
+                    st.BankFmdqAccount = journalDetails.BankFmdqAccount;
+                    st.TransactionId = journalDetails.TransactionId;
+                    var allJournalPayloads = new List<string>();
+                    var allJournalResponses = new List<string>();
+
+                    if (!string.IsNullOrEmpty(journalDetails.CommissionJournalPayload))
+                        allJournalPayloads.Add($"Commission: {journalDetails.CommissionJournalPayload}");
+                    if (!string.IsNullOrEmpty(journalDetails.CommissionJournalResponse))
+                        allJournalResponses.Add($"Commission: {journalDetails.CommissionJournalResponse}");
+
+                    if (!string.IsNullOrEmpty(journalDetails.FmdqJournalPayload))
+                        allJournalPayloads.Add($"FMDQ: {journalDetails.FmdqJournalPayload}");
+                    if (!string.IsNullOrEmpty(journalDetails.FmdqJournalResponse))
+                        allJournalResponses.Add($"FMDQ: {journalDetails.FmdqJournalResponse}");
+
+                    if (!string.IsNullOrEmpty(journalDetails.ConsiderationJournalPayload))
+                        allJournalPayloads.Add($"Consideration: {journalDetails.ConsiderationJournalPayload}");
+                    if (!string.IsNullOrEmpty(journalDetails.ConsiderationJournalResponse))
+                        allJournalResponses.Add($"Consideration: {journalDetails.ConsiderationJournalResponse}");
+
+                    st.JournalPayload = string.Join(" | ", allJournalPayloads);
+                    st.JournalResponse = string.Join(" | ", allJournalResponses);
+                }
+
+                st.IsCompleted = true;
+                st.IsJournalPosted = true;
             }
-            else
+            catch (Exception ex)
             {
-                await _accountingEntry.HandleSoloTradeAccounting(
-                    customerAccountNumber: customerAccountNumber,
-                    bankInternalAccount: ledgerAccountNumber,
-                    bankCommissionAccount: ledgerAccountNumber,
-                    bankFmdqAccount: ledgerAccountNumber,
-                    consideration: st.Consideration,
-                    commission: st.Commission,
-                    fmdqCharge: fmdqCharge,
-                    tradeDirection: TradeDirection.Sell,
-                    securityName: st.SecurityName,
-                    isInterestBearing: true,
-                    transactionReference: journalTransactionCode,
-                    user: user,
-                    currency: st.Currency
-                );
+               
+                st.IsCompleted = false;
+                st.IsJournalPosted = false;
+                throw; 
             }
 
             await _repoTransaction.AddAsync(st);
@@ -451,7 +516,6 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
             st.Commission = model.Commission ?? 0;
             st.TradeDirection = model.TradeDirection;
 
-
             st.CustomerPortfolioId = securityBooking.CustomerPortfolioId.ToString();
             st.OwnerId = securityBooking.CounterPartyId?.ToString();
             st.SubAccountId = model.SubAccountId?.ToString();
@@ -472,6 +536,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                 securityBooking.Commission = model.Commission.Value;  
 
                 securityBooking.Price = model.Price.Value;
+               // securityBooking.DirtyPrice = model.DirtyPrice.Value;
                 securityBooking.DiscountValue = model.DiscountValue.Value;
                 securityBooking.DiscountRate = model.DiscountRate.Value;
                 await _securityBookingRepository.AddAsync(securityBooking);
@@ -510,41 +575,102 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
 
             var customerAccountNumber = customerPortfolio.Data.AccountNumber;
 
-            if (model.TradeDirection == TradeDirection.Buy)
+            
+            st.TransactionId = journalTransactionCode;
+            st.IsCompleted = false;
+            st.IsJournalPosted = false;
+            st.DestinationCasaAccount = customerAccountNumber; 
+            st.Approved_By = user.FullName;
+            st.Approved_By_Id = user.UserId;
+            st.Approved_By_Branch_Id = user.BranchCode;
+            st.ApprovedOn = DateTime.UtcNow;
+
+           
+            
+            try
             {
-                await _accountingEntry.HandleSoloTradeAccounting(
-                    customerAccountNumber: customerAccountNumber,
-                    bankInternalAccount: ledgerAccountNumber,
-                    bankCommissionAccount: ledgerAccountNumber,
-                    bankFmdqAccount: ledgerAccountNumber,
-                    consideration: st.Consideration,
-                    commission: st.Commission,
-                    fmdqCharge: fmdqCharge,
-                    tradeDirection: TradeDirection.Buy,
-                    securityName: st.SecurityName,
-                    isInterestBearing: false,
-                    transactionReference: journalTransactionCode,
-                    user: user,
-                    currency: st.Currency
-                );
+                SoloTradeJournalDetails journalDetails = null;
+                if (model.TradeDirection == TradeDirection.Buy)
+                {
+                    journalDetails = await _accountingEntry.HandleSoloTradeAccounting(
+                        customerAccountNumber: customerAccountNumber,
+                        bankInternalAccount: ledgerAccountNumber,
+                        bankCommissionAccount: ledgerAccountNumber,
+                        bankFmdqAccount: ledgerAccountNumber,
+                        consideration: st.Consideration,
+                        commission: st.Commission,
+                        fmdqCharge: fmdqCharge,
+                        tradeDirection: TradeDirection.Buy,
+                        securityName: st.SecurityName,
+                        isInterestBearing: false,
+                        transactionReference: journalTransactionCode,
+                        user: user,
+                        currency: st.Currency
+                    );
+                }
+                else
+                {
+                    journalDetails = await _accountingEntry.HandleSoloTradeAccounting(
+                        customerAccountNumber: customerAccountNumber,
+                        bankInternalAccount: ledgerAccountNumber,
+                        bankCommissionAccount: ledgerAccountNumber,
+                        bankFmdqAccount: ledgerAccountNumber,
+                        consideration: st.Consideration,
+                        commission: st.Commission,
+                        fmdqCharge: fmdqCharge,
+                        tradeDirection: TradeDirection.Sell,
+                        securityName: st.SecurityName,
+                        isInterestBearing: false,
+                        transactionReference: journalTransactionCode,
+                        user: user,
+                        currency: st.Currency
+                    );
+                }
+
+                if (journalDetails != null)
+                {
+                    st.CommissionJournalRemarks = journalDetails.CommissionJournalRemarks;
+                    st.CommissionDebitNarration = journalDetails.CommissionDebitNarration;
+                    st.CommissionCreditNarration = journalDetails.CommissionCreditNarration;
+
+                    st.FmdqJournalRemarks = journalDetails.FmdqJournalRemarks;
+                    st.FmdqDebitNarration = journalDetails.FmdqDebitNarration;
+                    st.FmdqCreditNarration = journalDetails.FmdqCreditNarration;
+
+                    st.ConsiderationJournalRemarks = journalDetails.ConsiderationJournalRemarks;
+                    st.ConsiderationDebitNarration = journalDetails.ConsiderationDebitNarration;
+                    st.ConsiderationCreditNarration = journalDetails.ConsiderationCreditNarration;
+
+                    st.CustomerAccountNumber = journalDetails.CustomerAccountNumber;
+                    st.BankInternalAccount = journalDetails.BankInternalAccount;
+                    st.BankCommissionAccount = journalDetails.BankCommissionAccount;
+                    st.BankFmdqAccount = journalDetails.BankFmdqAccount;
+                    st.TransactionId = journalDetails.TransactionId;
+
+                    var allJournalPayloads = new List<string>();
+                    var allJournalResponses = new List<string>();
+
+                    if (!string.IsNullOrEmpty(journalDetails.CommissionJournalPayload))
+                        allJournalPayloads.Add($"Commission: {journalDetails.CommissionJournalPayload}");
+                    if (!string.IsNullOrEmpty(journalDetails.CommissionJournalResponse))
+                        allJournalResponses.Add($"Commission: {journalDetails.CommissionJournalResponse}");
+
+                    if (!string.IsNullOrEmpty(journalDetails.ConsiderationJournalPayload))
+                        allJournalPayloads.Add($"Consideration: {journalDetails.ConsiderationJournalPayload}");
+                    if (!string.IsNullOrEmpty(journalDetails.ConsiderationJournalResponse))
+                        allJournalResponses.Add($"Consideration: {journalDetails.ConsiderationJournalResponse}");
+
+                    st.JournalPayload = string.Join(" | ", allJournalPayloads);
+                    st.JournalResponse = string.Join(" | ", allJournalResponses);
+                }
+                st.IsCompleted = true;
+                st.IsJournalPosted = true;
             }
-            else
+            catch (Exception ex)
             {
-                await _accountingEntry.HandleSoloTradeAccounting(
-                    customerAccountNumber: customerAccountNumber,
-                    bankInternalAccount: ledgerAccountNumber,
-                    bankCommissionAccount: ledgerAccountNumber,
-                    bankFmdqAccount: ledgerAccountNumber,
-                    consideration: st.Consideration,
-                    commission: st.Commission,
-                    fmdqCharge: fmdqCharge,
-                    tradeDirection: TradeDirection.Sell,
-                    securityName: st.SecurityName,
-                    isInterestBearing: false,
-                    transactionReference: journalTransactionCode,
-                    user: user,
-                    currency: st.Currency
-                );
+                st.IsCompleted = false;
+                st.IsJournalPosted = false;
+                throw; 
             }
 
             await _repoTransaction.AddAsync(st);
@@ -762,7 +888,13 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
 
             var customerAccountNumber = customerPortfolio.Data.AccountNumber;
 
-            await _accountingEntry.HandleTPSettlementTradeAccounting(
+            
+
+            try
+            {
+                TPSTradeJournalDetails journalDetails = null;
+
+                journalDetails = await _accountingEntry.HandleTPSettlementTradeAccounting(
                     customerAccountNumber: customerAccountNumber,
                     bankInternalAccount: ledgerAccountNumber,
                     bankCommissionAccount: ledgerAccountNumber,
@@ -780,42 +912,36 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                     currency: st.Currency
                     );
 
-            //if (model.TradeDirection == TradeDirection.Buy)
-            //{
-            //    await _accountingEntry.HandleSoloTradeAccounting(
-            //        customerAccountNumber: customerAccountNumber,
-            //        bankInternalAccount: portfolioAccountDetails.CBN_NostroAccount,
-            //        bankCommissionAccount: portfolioAccountDetails.CBN_NostroAccount,
-            //        bankFmdqAccount: portfolioAccountDetails.CBN_NostroAccount,
-            //        consideration: st.Consideration,
-            //        commission: st.Commission,
-            //        fmdqCharge: fmdqCharge,
-            //        tradeDirection: TradeDirection.Buy,
-            //        securityName: st.SecurityName,
-            //        isInterestBearing: true,
-            //        transactionReference: journalTransactionCode,
-            //        user: user,
-            //        currency: st.Currency
-            //    );
-            //}
-            //else
-            //{
-            //    await _accountingEntry.HandleSoloTradeAccounting(
-            //        customerAccountNumber: customerAccountNumber,
-            //        bankInternalAccount: portfolioAccountDetails.CBN_NostroAccount,
-            //        bankCommissionAccount: portfolioAccountDetails.CBN_NostroAccount,
-            //        bankFmdqAccount: portfolioAccountDetails.CBN_NostroAccount,
-            //        consideration: st.Consideration,
-            //        commission: st.Commission,
-            //        fmdqCharge: fmdqCharge,
-            //        tradeDirection: TradeDirection.Sell,
-            //        securityName: st.SecurityName,
-            //        isInterestBearing: true,
-            //        transactionReference: journalTransactionCode,
-            //        user: user,
-            //        currency: st.Currency
-            //    );
-            //}
+                if (journalDetails != null)
+                {
+                    st.CommissionJournalRemarks = journalDetails.CommissionJournalRemarks;
+                    st.CommissionDebitNarration = journalDetails.CommissionDebitNarration;
+                    st.CommissionCreditNarration = journalDetails.CommissionCreditNarration;
+
+                    st.FmdqJournalRemarks = journalDetails.FmdqJournalRemarks;
+                    st.FmdqDebitNarration = journalDetails.FmdqDebitNarration;
+                    st.FmdqCreditNarration = journalDetails.FmdqCreditNarration;
+
+                    st.ConsiderationJournalRemarks = journalDetails.ConsiderationJournalRemarks;
+                    st.ConsiderationDebitNarration = journalDetails.ConsiderationDebitNarration;
+                    st.ConsiderationCreditNarration = journalDetails.ConsiderationCreditNarration;
+
+                    st.CustomerAccountNumber = journalDetails.CustomerAccountNumber;
+                    st.BankInternalAccount = journalDetails.BankInternalAccount;
+                    st.BankCommissionAccount = journalDetails.BankCommissionAccount;
+                    st.BankFmdqAccount = journalDetails.BankFmdqAccount;
+                }
+
+
+                st.IsCompleted = true;
+                st.IsJournalPosted = true;
+            }
+            catch (Exception)
+            {
+                st.IsCompleted = false;
+                st.IsJournalPosted = false;
+                throw;
+            }
 
             await _repoTransaction.AddAsync(st);
             return journalTransactionCode;
@@ -1626,7 +1752,6 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                                         break;
                                 }
 
-
                             }
 
 
@@ -1771,7 +1896,12 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                 {
                     SecurityBookingId = bookinig.Id,
                     CouponDate = DateOnly.FromDateTime(nextCouponDate),
-                    Portfolio_Type_Category = portfolio_Type_Category
+                    Portfolio_Type_Category = portfolio_Type_Category,
+                    SecurityCode = bookinig.SecurityCode,
+                    CouponFrequency = product.CouponFrequency.Value,
+                    Currency = bookinig.Currency,
+                    CouponRate = product.CouponRate.Value,
+                    DayCountBasis = product.CountBasis,
                 };
 
                 couponDates.Add(securityCouponDates);
