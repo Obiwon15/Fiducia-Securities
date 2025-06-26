@@ -1,10 +1,7 @@
 using RetailCore_Securities_Management.Domain.Common;
 using System;
 
-namespace Securities.Functions.Domain;
-
-
-    
+namespace Securities.Functions.Domain;  
 public class CouponPaymentSummary
 {
     public decimal TotalCustomerPayments { get; set; }
