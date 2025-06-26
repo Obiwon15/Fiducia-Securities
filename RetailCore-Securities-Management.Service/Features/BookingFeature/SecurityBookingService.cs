@@ -714,7 +714,8 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                 SellPrice = m.SellPrice,
                 BuyYield = m.BuyYield,
                 SellYield = m.SellYield,
-                NetSettlement = m.NetSettlement
+                NetSettlement = m.NetSettlement,
+                IsDraft = m.IsDraft
             }).ToList();
 
 
