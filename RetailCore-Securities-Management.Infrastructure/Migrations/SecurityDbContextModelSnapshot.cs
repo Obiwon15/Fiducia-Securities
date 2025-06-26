@@ -1012,7 +1012,13 @@ namespace RetailCore_Securities_Management.Infrastructure.Migrations
                     b.Property<bool>("IsJournalPosted")
                         .HasColumnType("boolean");
 
+                    b.Property<string>("JournalPayload")
+                        .HasColumnType("text");
+
                     b.Property<string>("JournalPostingReference")
+                        .HasColumnType("text");
+
+                    b.Property<string>("JournalResponse")
                         .HasColumnType("text");
 
                     b.Property<decimal>("Mtm_Adjustment_Amount")
@@ -2493,6 +2499,107 @@ namespace RetailCore_Securities_Management.Infrastructure.Migrations
                     b.HasKey("Id");
 
                     b.ToTable("SecurityBookingActivityLogs");
+                });
+
+            modelBuilder.Entity("RetailCore_Securities_Management.Domain.Entities.SecurityMaturityEodJob", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime?>("ApprovedOn")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Approved_By")
+                        .HasColumnType("text");
+
+                    b.Property<string>("Approved_By_BranchName")
+                        .HasColumnType("text");
+
+                    b.Property<string>("Approved_By_Branch_Id")
+                        .HasColumnType("text");
+
+                    b.Property<string>("Approved_By_Id")
+                        .HasColumnType("text");
+
+                    b.Property<string>("CBN_NostroAccount")
+                        .HasColumnType("text");
+
+                    b.Property<DateTime>("Created_At")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Created_By")
+                        .HasColumnType("text");
+
+                    b.Property<string>("Created_By_Branch")
+                        .HasColumnType("text");
+
+                    b.Property<string>("Created_By_BranchName")
+                        .HasColumnType("text");
+
+                    b.Property<string>("Created_By_Id")
+                        .HasColumnType("text");
+
+                    b.Property<bool>("Deleted")
+                        .HasColumnType("boolean");
+
+                    b.Property<DateTime?>("Deleted_At")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Deleted_By_Id")
+                        .HasColumnType("text");
+
+                    b.Property<string>("Department")
+                        .HasColumnType("text");
+
+                    b.Property<decimal>("FaceValue")
+                        .HasColumnType("numeric");
+
+                    b.Property<string>("FaceValueAccount")
+                        .HasColumnType("text");
+
+                    b.Property<string>("FailureReason")
+                        .HasColumnType("text");
+
+                    b.Property<string>("InstrumentName")
+                        .HasColumnType("text");
+
+                    b.Property<bool>("IsFinalFailure")
+                        .HasColumnType("boolean");
+
+                    b.Property<bool>("IsSuccessful")
+                        .HasColumnType("boolean");
+
+                    b.Property<string>("JournalPayload")
+                        .HasColumnType("text");
+
+                    b.Property<string>("JournalResponse")
+                        .HasColumnType("text");
+
+                    b.Property<DateOnly>("MaturityDate")
+                        .HasColumnType("date");
+
+                    b.Property<Guid>("ProductId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Remarks")
+                        .HasColumnType("text");
+
+                    b.Property<int>("RetryCount")
+                        .HasColumnType("integer");
+
+                    b.Property<Guid>("SecurityBookingId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("TransactionReference")
+                        .HasColumnType("text");
+
+                    b.Property<DateTime>("Updated_At")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("SecurityMaturityEodJobs");
                 });
 
             modelBuilder.Entity("RetailCore_Securities_Management.Domain.Entities.SubAccount", b =>
