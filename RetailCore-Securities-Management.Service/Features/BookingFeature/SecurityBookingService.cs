@@ -681,7 +681,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
         public async Task<AppResponse<List<Guid>>> AddTPSTradeBulk(List<TPSImportResponseModel> models, AppUser user, string token)
         {
             var processedIds = new List<Guid>();
-            var errors = new List<string>();
+            var errors = new List<string>(); 
 
 
             var newBookingModels = models.Select(m => new NewBookingModel
@@ -711,7 +711,8 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                 SellPrice = m.SellPrice,
                 BuyYield = m.BuyYield,
                 SellYield = m.SellYield,
-                NetSettlement = m.NetSettlement
+                NetSettlement = m.NetSettlement,
+                IsDraft = m.IsDraft
             }).ToList();
 
 
