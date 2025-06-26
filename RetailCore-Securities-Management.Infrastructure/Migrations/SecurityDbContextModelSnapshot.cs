@@ -922,6 +922,15 @@ namespace RetailCore_Securities_Management.Infrastructure.Migrations
                     b.Property<string>("Approved_By_Id")
                         .HasColumnType("text");
 
+                    b.Property<string>("BankCommissionAccount")
+                        .HasColumnType("text");
+
+                    b.Property<string>("BankFmdqAccount")
+                        .HasColumnType("text");
+
+                    b.Property<string>("BankInternalAccount")
+                        .HasColumnType("text");
+
                     b.Property<int>("BookingTransactionType")
                         .HasColumnType("integer");
 
@@ -946,8 +955,26 @@ namespace RetailCore_Securities_Management.Infrastructure.Migrations
                     b.Property<decimal>("Commission")
                         .HasColumnType("numeric");
 
+                    b.Property<string>("CommissionCreditNarration")
+                        .HasColumnType("text");
+
+                    b.Property<string>("CommissionDebitNarration")
+                        .HasColumnType("text");
+
+                    b.Property<string>("CommissionJournalRemarks")
+                        .HasColumnType("text");
+
                     b.Property<decimal>("Consideration")
                         .HasColumnType("numeric");
+
+                    b.Property<string>("ConsiderationCreditNarration")
+                        .HasColumnType("text");
+
+                    b.Property<string>("ConsiderationDebitNarration")
+                        .HasColumnType("text");
+
+                    b.Property<string>("ConsiderationJournalRemarks")
+                        .HasColumnType("text");
 
                     b.Property<decimal>("CouponRate")
                         .HasColumnType("numeric");
@@ -972,6 +999,9 @@ namespace RetailCore_Securities_Management.Infrastructure.Migrations
 
                     b.Property<decimal?>("CustodyFee")
                         .HasColumnType("numeric");
+
+                    b.Property<string>("CustomerAccountNumber")
+                        .HasColumnType("text");
 
                     b.Property<string>("CustomerPortfolioId")
                         .HasColumnType("text");
@@ -1005,6 +1035,15 @@ namespace RetailCore_Securities_Management.Infrastructure.Migrations
 
                     b.Property<decimal>("FaceValue")
                         .HasColumnType("numeric");
+
+                    b.Property<string>("FmdqCreditNarration")
+                        .HasColumnType("text");
+
+                    b.Property<string>("FmdqDebitNarration")
+                        .HasColumnType("text");
+
+                    b.Property<string>("FmdqJournalRemarks")
+                        .HasColumnType("text");
 
                     b.Property<bool>("IsCompleted")
                         .HasColumnType("boolean");
