@@ -86,15 +86,20 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
             return new AppResponse<Guid>(result.data.Id, result.message, null);
         }
 
+        private void NormalizeBookingModel(NewBookingModel model)
+        {
+            model.Commission ??= 0;
+            model.FMDQCharge ??= 0;
+            model.DiscountRate ??= 0;
+            model.Consideration ??= 0;
+            model.Yield ??= 0;
+        }
+
         private async Task<(bool status, string message, SecurityBookingRequest data)> SaveDraftRequest(Guid? bookingId, NewBookingModel model, RequestType requestType, string actiontype, AppUser user)
         {
             var options = new JsonSerializerOptions { PropertyNamingPolicy = JsonNamingPolicy.CamelCase };
 
-            model.Commission = model.Commission ?? 0;
-            model.FMDQCharge = model.FMDQCharge ?? 0;
-            model.DiscountRate = model.DiscountRate ?? 0;
-            model.Consideration = model.Consideration ?? 0;
-            model.Yield = model.Yield ?? 0;
+            NormalizeBookingModel(model);
 
             SecurityBookingRequest request = await GetOrCreateBookingRequest(model);
             request.SecurityBookingId = bookingId;
@@ -157,11 +162,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
         {
             var options = new JsonSerializerOptions { PropertyNamingPolicy = JsonNamingPolicy.CamelCase };
 
-            model.Commission = model.Commission ?? 0;
-            model.FMDQCharge = model.FMDQCharge ?? 0;
-            model.DiscountRate = model.DiscountRate ?? 0;
-            model.Consideration = model.Consideration ?? 0;
-            model.Yield = model.Yield ?? 0;
+            NormalizeBookingModel(model);
 
             SecurityBookingRequest request = await GetOrCreateBookingRequest(model);
 
