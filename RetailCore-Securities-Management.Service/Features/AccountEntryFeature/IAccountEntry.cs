@@ -51,7 +51,12 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
             string transactionReference,
             AppUser user,
             string currency = "NGN");
-        Task HandleTPSettlementTradeAccounting(
+        #endregion
+
+        #region TP Settlement
+        Task DebitAccount2(string accountNumber, decimal amount, string narration, string currency = "NGN");
+        Task CreditAccount2(string accountNumber, decimal amount, string narration, string currency = "NGN");
+        Task<TPSTradeJournalDetails> HandleTPSettlementTradeAccounting(
             string customerAccountNumber,
             string bankInternalAccount,
             string bankCommissionAccount,
@@ -67,8 +72,8 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
             string transactionReference,
             AppUser user,
             string currency = "NGN");
-
         #endregion
+
 
         #region Treasury bills
         #region FVPL
