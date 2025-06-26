@@ -90,6 +90,12 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
         {
             var options = new JsonSerializerOptions { PropertyNamingPolicy = JsonNamingPolicy.CamelCase };
 
+            model.Commission = model.Commission ?? 0;
+            model.FMDQCharge = model.FMDQCharge ?? 0;
+            model.DiscountRate = model.DiscountRate ?? 0;
+            model.Consideration = model.Consideration ?? 0;
+            model.Yield = model.Yield ?? 0;
+
             SecurityBookingRequest request = await GetOrCreateBookingRequest(model);
             request.SecurityBookingId = bookingId;
             BookingMapper.RequestMapping(model, requestType, actiontype, user, options, request);
@@ -150,8 +156,14 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
         private async Task<(bool status, string message, SecurityBookingRequest data)> SaveRequest(NewBookingModel model, RequestType requestType, string actiontype, AppUser user, string token)
         {
             var options = new JsonSerializerOptions { PropertyNamingPolicy = JsonNamingPolicy.CamelCase };
-            SecurityBookingRequest request = await GetOrCreateBookingRequest(model);
 
+            model.Commission = model.Commission ?? 0;
+            model.FMDQCharge = model.FMDQCharge ?? 0;
+            model.DiscountRate = model.DiscountRate ?? 0;
+            model.Consideration = model.Consideration ?? 0;
+            model.Yield = model.Yield ?? 0;
+
+            SecurityBookingRequest request = await GetOrCreateBookingRequest(model);
 
             if (model.BookingTransactionType == BookingTransactionType.SoloTrade || model.BookingTransactionType == BookingTransactionType.ThirdParty)
             {
