@@ -5,6 +5,26 @@ using System.ComponentModel.DataAnnotations;
 
 namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
 {
+    public class SoloTradeJournalDetails
+    {
+        public string CommissionJournalRemarks { get; set; }
+        public string CommissionDebitNarration { get; set; }
+        public string CommissionCreditNarration { get; set; }
+        
+        public string FmdqJournalRemarks { get; set; }
+        public string FmdqDebitNarration { get; set; }
+        public string FmdqCreditNarration { get; set; }
+        
+        public string ConsiderationJournalRemarks { get; set; }
+        public string ConsiderationDebitNarration { get; set; }
+        public string ConsiderationCreditNarration { get; set; }
+        
+        public string CustomerAccountNumber { get; set; }
+        public string BankInternalAccount { get; set; }
+        public string BankCommissionAccount { get; set; }
+        public string BankFmdqAccount { get; set; }
+    }
+
     public partial class AccountEntry
     {
         public async Task DebitAccount(string accountNumber, decimal amount, string narration, string currency = "NGN")
@@ -53,7 +73,7 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
             await _journalPostService.PostJournal(journal, null, null);
         }
 
-        public async Task HandleSoloTradeAccounting(
+        public async Task<SoloTradeJournalDetails> HandleSoloTradeAccounting(
             string customerAccountNumber,
             string bankInternalAccount,      
             string bankCommissionAccount,    
@@ -70,7 +90,7 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
         {
             if (isInterestBearing)
             {
-                await HandleInterestBearingSoloTrade(
+                return await HandleInterestBearingSoloTrade(
                     customerAccountNumber,
                     bankInternalAccount,
                     bankCommissionAccount,
@@ -86,7 +106,7 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
             }
             else
             {
-                await HandleDiscountSoloTrade(
+                return await HandleDiscountSoloTrade(
                     customerAccountNumber,
                     bankInternalAccount,
                     bankCommissionAccount,
@@ -100,7 +120,7 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
             }
         }
 
-        private async Task HandleInterestBearingSoloTrade(
+        private async Task<SoloTradeJournalDetails> HandleInterestBearingSoloTrade(
             string customerAccountNumber,
             string bankInternalAccount,
             string bankCommissionAccount,
@@ -114,6 +134,14 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
             AppUser user,
             string currency)
         {
+            var journalDetails = new SoloTradeJournalDetails
+            {
+                CustomerAccountNumber = customerAccountNumber,
+                BankInternalAccount = bankInternalAccount,
+                BankCommissionAccount = bankCommissionAccount,
+                BankFmdqAccount = bankFmdqAccount
+            };
+
             if (tradeDirection == TradeDirection.Buy)
             {
                 JournalPostModel commissionJournal = new()
@@ -126,6 +154,10 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
                 commissionJournal.AddCreditEntry(new() { creditAccountNumber = bankCommissionAccount, creditAmount = commission, creditNarration = $"Commission received for {securityName} purchase" });
                 commissionJournal.ValidateJournal(user);
                 await _journalPostService.PostJournal(commissionJournal, null, null);
+
+                journalDetails.CommissionJournalRemarks = commissionJournal.reconciliationRemarks;
+                journalDetails.CommissionDebitNarration = commissionJournal.debitEntries.FirstOrDefault()?.debitNarration;
+                journalDetails.CommissionCreditNarration = commissionJournal.creditEntries.FirstOrDefault()?.creditNarration;
 
                 JournalPostModel fmdqJournal = new()
                 {
@@ -138,6 +170,10 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
                 fmdqJournal.ValidateJournal(user);
                 await _journalPostService.PostJournal(fmdqJournal, null, null);
 
+                journalDetails.FmdqJournalRemarks = fmdqJournal.reconciliationRemarks;
+                journalDetails.FmdqDebitNarration = fmdqJournal.debitEntries.FirstOrDefault()?.debitNarration;
+                journalDetails.FmdqCreditNarration = fmdqJournal.creditEntries.FirstOrDefault()?.creditNarration;
+
                 JournalPostModel considerationJournal = new()
                 {
                     currencyCode = currency,
@@ -148,6 +184,10 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
                 considerationJournal.AddCreditEntry(new() { creditAccountNumber = bankInternalAccount, creditAmount = consideration, creditNarration = $"Consideration received for {securityName} purchase" });
                 considerationJournal.ValidateJournal(user);
                 await _journalPostService.PostJournal(considerationJournal, null, null);
+
+                journalDetails.ConsiderationJournalRemarks = considerationJournal.reconciliationRemarks;
+                journalDetails.ConsiderationDebitNarration = considerationJournal.debitEntries.FirstOrDefault()?.debitNarration;
+                journalDetails.ConsiderationCreditNarration = considerationJournal.creditEntries.FirstOrDefault()?.creditNarration;
             }
             else 
             {
@@ -162,6 +202,10 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
                 commissionJournal.ValidateJournal(user);
                 await _journalPostService.PostJournal(commissionJournal, null, null);
 
+                journalDetails.CommissionJournalRemarks = commissionJournal.reconciliationRemarks;
+                journalDetails.CommissionDebitNarration = commissionJournal.debitEntries.FirstOrDefault()?.debitNarration;
+                journalDetails.CommissionCreditNarration = commissionJournal.creditEntries.FirstOrDefault()?.creditNarration;
+
                 JournalPostModel fmdqJournal = new()
                 {
                     currencyCode = currency,
@@ -173,6 +217,10 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
                 fmdqJournal.ValidateJournal(user);
                 await _journalPostService.PostJournal(fmdqJournal, null, null);
 
+                journalDetails.FmdqJournalRemarks = fmdqJournal.reconciliationRemarks;
+                journalDetails.FmdqDebitNarration = fmdqJournal.debitEntries.FirstOrDefault()?.debitNarration;
+                journalDetails.FmdqCreditNarration = fmdqJournal.creditEntries.FirstOrDefault()?.creditNarration;
+
                 JournalPostModel considerationJournal = new()
                 {
                     currencyCode = currency,
@@ -183,10 +231,16 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
                 considerationJournal.AddCreditEntry(new() { creditAccountNumber = customerAccountNumber, creditAmount = consideration, creditNarration = $"Consideration received for {securityName} sale" });
                 considerationJournal.ValidateJournal(user);
                 await _journalPostService.PostJournal(considerationJournal, null, null);
+
+                journalDetails.ConsiderationJournalRemarks = considerationJournal.reconciliationRemarks;
+                journalDetails.ConsiderationDebitNarration = considerationJournal.debitEntries.FirstOrDefault()?.debitNarration;
+                journalDetails.ConsiderationCreditNarration = considerationJournal.creditEntries.FirstOrDefault()?.creditNarration;
             }
+
+            return journalDetails;
         }
 
-        private async Task HandleDiscountSoloTrade(
+        private async Task<SoloTradeJournalDetails> HandleDiscountSoloTrade(
             string customerAccountNumber,
             string bankInternalAccount,
             string bankCommissionAccount,
@@ -198,6 +252,14 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
             AppUser user,
             string currency)
         {
+            var journalDetails = new SoloTradeJournalDetails
+            {
+                CustomerAccountNumber = customerAccountNumber,
+                BankInternalAccount = bankInternalAccount,
+                BankCommissionAccount = bankCommissionAccount,
+                BankFmdqAccount = null 
+            };
+
             if (tradeDirection == TradeDirection.Buy)
             {
                 JournalPostModel commissionJournal = new()
@@ -211,6 +273,10 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
                 commissionJournal.ValidateJournal(user);
                 await _journalPostService.PostJournal(commissionJournal, null, null);
 
+                journalDetails.CommissionJournalRemarks = commissionJournal.reconciliationRemarks;
+                journalDetails.CommissionDebitNarration = commissionJournal.debitEntries.FirstOrDefault()?.debitNarration;
+                journalDetails.CommissionCreditNarration = commissionJournal.creditEntries.FirstOrDefault()?.creditNarration;
+
                 JournalPostModel considerationJournal = new()
                 {
                     currencyCode = currency,
@@ -221,6 +287,10 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
                 considerationJournal.AddCreditEntry(new() { creditAccountNumber = bankInternalAccount, creditAmount = consideration, creditNarration = $"Consideration received for {securityName} purchase" });
                 considerationJournal.ValidateJournal(user);
                 await _journalPostService.PostJournal(considerationJournal, null, null);
+
+                journalDetails.ConsiderationJournalRemarks = considerationJournal.reconciliationRemarks;
+                journalDetails.ConsiderationDebitNarration = considerationJournal.debitEntries.FirstOrDefault()?.debitNarration;
+                journalDetails.ConsiderationCreditNarration = considerationJournal.creditEntries.FirstOrDefault()?.creditNarration;
             }
             else 
             {
@@ -235,6 +305,10 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
                 commissionJournal.ValidateJournal(user);
                 await _journalPostService.PostJournal(commissionJournal, null, null);
 
+                journalDetails.CommissionJournalRemarks = commissionJournal.reconciliationRemarks;
+                journalDetails.CommissionDebitNarration = commissionJournal.debitEntries.FirstOrDefault()?.debitNarration;
+                journalDetails.CommissionCreditNarration = commissionJournal.creditEntries.FirstOrDefault()?.creditNarration;
+
                 JournalPostModel considerationJournal = new()
                 {
                     currencyCode = currency,
@@ -245,7 +319,13 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
                 considerationJournal.AddCreditEntry(new() { creditAccountNumber = customerAccountNumber, creditAmount = consideration, creditNarration = $"Consideration received for {securityName} sale" });
                 considerationJournal.ValidateJournal(user);
                 await _journalPostService.PostJournal(considerationJournal, null, null);
+
+                journalDetails.ConsiderationJournalRemarks = considerationJournal.reconciliationRemarks;
+                journalDetails.ConsiderationDebitNarration = considerationJournal.debitEntries.FirstOrDefault()?.debitNarration;
+                journalDetails.ConsiderationCreditNarration = considerationJournal.creditEntries.FirstOrDefault()?.creditNarration;
             }
+
+            return journalDetails;
         }
     }
 } 

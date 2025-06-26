@@ -55,6 +55,8 @@ namespace RetailCore_Securities_Management.Infrastructure
         public DbSet<PledgeInstrument> PledgeInstruments { get; set; }
         public DbSet<InterestAccrual> InterestAccruals { get; set; }
         public DbSet<CouponPayment> CouponPayments { get; set; }
+        public DbSet<SecurityMaturityEodJob> SecurityMaturityEodJobs { get; set; }
+
         public IDbConnection Connection => Database.GetDbConnection();
 
 
