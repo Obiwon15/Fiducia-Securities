@@ -167,10 +167,6 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature.Model
 
                 if (BookingTransactionType == BookingTransactionType.SoloTrade)
                 {
-                    if (Commission is null)
-                    {
-                        result.Add(new ValidationResult("Commission is required", new[] { nameof(Commission) }));
-                    }
 
                     if (ProductType == Domain.Entities.ProductType.NonInterestBearing)
                     {
