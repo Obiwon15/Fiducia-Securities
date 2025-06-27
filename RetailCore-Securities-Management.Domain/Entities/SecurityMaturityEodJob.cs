@@ -25,6 +25,7 @@ namespace RetailCore_Securities_Management.Domain.Entities
         public string FailureReason { get; set; }
         public int RetryCount { get; set; }
         public bool IsFinalFailure { get; set; }
+        public string EocRequestModel { get; set; }
         public Status Status { get; set; }
 
     }

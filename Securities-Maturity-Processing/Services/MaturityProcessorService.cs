@@ -4,10 +4,14 @@ using RetailCore_Securities_Management.Domain.Common;
 using RetailCore_Securities_Management.Domain.Entities;
 using RetailCore_Securities_Management.Domain.Entities.Booking;
 using RetailCore_Securities_Management.Domain.Entities.GLMapping;
+using RetailCore_Securities_Management.Domain.Models;
 using RetailCore_Securities_Management.Infrastructure;
+using RetailCore_Securities_Management.Service.Features.FiscalPeriodFeature;
 using RetailCore_Securities_Management.Service.Features.JournalPostingFeatures;
 using RetailCore_Securities_Management.Service.Features.JournalPostingFeatures.Models;
+using RetailCore_Securities_Management.Service.Features.LoginFeature;
 using RetailCore_Securities_Management.Service.Features.NotificationFeature.Model;
+using RetailCore_Securities_Management.Service.Util;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -27,8 +31,10 @@ namespace Securities_Maturity_Processing.Services
         private readonly IGenericRepository<SecurityMaturityEodJob> _maturityJobRepo;
         private readonly IJournalPostService _journalService;
         private readonly ILogger<MaturityProcessingService> _logger;
+        private readonly IFiscalPeriod _fiscalPeriod;
+        private readonly ILoginService _loginService;
 
-        public MaturityProcessingService(IGenericRepository<Product> productRepo, IGenericRepository<SecurityBooking> bookingRepo,IGenericRepository<PortfolioCategory> portfolioRepo,IGenericRepository<SecurityTransaction> transactionRepo,IGenericRepository<SecurityMaturityEodJob> maturityJobRepo, IJournalPostService journalService,ILogger<MaturityProcessingService> logger)
+        public MaturityProcessingService(IGenericRepository<Product> productRepo, IGenericRepository<SecurityBooking> bookingRepo, IGenericRepository<PortfolioCategory> portfolioRepo, IGenericRepository<SecurityTransaction> transactionRepo, IGenericRepository<SecurityMaturityEodJob> maturityJobRepo, IJournalPostService journalService, ILogger<MaturityProcessingService> logger, IFiscalPeriod fiscalPeriod, ILoginService loginService)
         {
             _productRepo = productRepo;
             _bookingRepo = bookingRepo;
@@ -37,13 +43,27 @@ namespace Securities_Maturity_Processing.Services
             _maturityJobRepo = maturityJobRepo;
             _journalService = journalService;
             _logger = logger;
+            _fiscalPeriod = fiscalPeriod;
+            _loginService = loginService;
         }
 
-        public async Task ProcessMaturingSecuritiesAsync()
+        public async Task ProcessMaturingSecuritiesAsync(EocRequestModel model)
         {
-            var today = DateOnly.FromDateTime(DateTime.UtcNow);
+            var coreBankingDate = DateOnly.Parse(model.coreBankingDate);
+            var dateFrom = DateTime.Parse(model.coreBankingDate);
+            var startofday = DateTime.SpecifyKind(dateFrom, DateTimeKind.Utc).StartofDay();
+            var loginstaus = await _loginService.SystemUserLogin();
+            string token = loginstaus.access;
 
-            var maturingProducts = await _productRepo.GetAsync(x => x.MaturityDate == today && x.State == ProductState.Active);
+            var isHolidayData = await _fiscalPeriod.isFiscalPeriodHoliday(startofday, token);
+            
+            if (isHolidayData.data.is_holiday)
+            {
+                _logger.LogInformation($"Core Banking Date {coreBankingDate} is a holiday. Skipping maturity processing.");
+                return;
+            }
+
+            var maturingProducts = await _productRepo.GetAsync(x => x.MaturityDate == coreBankingDate && x.State == ProductState.Active);
 
             var maturityJobEntries = new List<SecurityMaturityEodJob>();
 
@@ -51,7 +71,7 @@ namespace Securities_Maturity_Processing.Services
             {
                 var bookings = await _bookingRepo.GetAsync(b =>
                     b.SecurityName == product.InstrumentName &&
-                    b.MaturityDate == today);
+                    b.MaturityDate == coreBankingDate);
 
                 if (!bookings.Any())
                 {
@@ -75,14 +95,19 @@ namespace Securities_Maturity_Processing.Services
                         ProductId = product.Id,
                         SecurityBookingId = booking.Id,
                         InstrumentName = booking.SecurityName,
-                        MaturityDate = today,
+                        MaturityDate = coreBankingDate,
                         FaceValue = booking.FaceValue,
                         CBN_NostroAccount = portfolio.CBN_NostroAccount,
                         FaceValueAccount = portfolio.FaceValueAccount,
                         IsSuccessful = false,
                         RetryCount = 0,
                         IsFinalFailure = false,
-                        Created_At = DateTime.UtcNow
+                        Created_At = DateTime.UtcNow,
+                        Created_By = model.eocRunName,
+                        Created_By_Branch = model.branchCode,
+                        Created_By_BranchName = model.branchName,    
+                        Created_By_Id = model.id,
+                        EocRequestModel = JsonConvert.SerializeObject(model)
                     });
                 }
             }
@@ -90,10 +115,10 @@ namespace Securities_Maturity_Processing.Services
             if (maturityJobEntries.Any())
                 await _maturityJobRepo.AddManyAsync(maturityJobEntries);
 
-            await ProcessMaturity();
+            await ExecuteTransaction();
         }
 
-        public async Task ProcessMaturity()
+        public async Task ExecuteTransaction()
         {
             var unprocessedJobs = await _maturityJobRepo.GetAsync(x => !x.IsSuccessful && !x.IsFinalFailure && x.Status == Status.Pending);
 
@@ -104,13 +129,14 @@ namespace Securities_Maturity_Processing.Services
                     var journalRsp = new JournalPostResponse();
                     var journalReq = new JournalPostModel();
 
-                    journalRsp = await MaturityJournalPosting(job);
+                    journalRsp = await PostJournal(job);
 
                     if (journalRsp.IsSuccess)
                     {
                         job.IsSuccessful = true;
                         job.TransactionReference = journalRsp.value?.transactionId;
                         job.Remarks = journalRsp.responseDescription;
+                        job.Status = Status.Completed;
 
                         await _productRepo.UpdateAsync(new Product
                         {
@@ -155,7 +181,7 @@ namespace Securities_Maturity_Processing.Services
             }
         }
        
-        public async Task<JournalPostResponse> MaturityJournalPosting(SecurityMaturityEodJob job)
+        public async Task<JournalPostResponse> PostJournal(SecurityMaturityEodJob job)
         {
             var journal = new JournalPostModel
             {
@@ -179,7 +205,7 @@ namespace Securities_Maturity_Processing.Services
                 creditNarration = $"Maturity payment for {job.InstrumentName}"
             });
 
-            journal.ValidateJournalEod(booking.Created_By_Branch);
+            journal.ValidateJournalEod(job.Created_By_Branch);
 
             return await _journalService.PostJournal(journal, null, null);
         }
