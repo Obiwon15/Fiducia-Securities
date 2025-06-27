@@ -74,6 +74,7 @@ namespace RetailCore_Securities_Management.Service
             services.AddTransient<IFiscalPeriod, FiscalPeriod>();
             services.AddTransient<ILoginService, LoginService>();
             services.AddTransient<IEodAuditLogService, EodAuditLogService>();
+            services.AddTransient<IAuditLog, AuditLogService>();
             services.AddTransient<IEocLogService, EocLogService>();
 
             

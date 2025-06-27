@@ -13,13 +13,12 @@ namespace RetailCore_Securities_Management.Service.Features.EocLogFeature
     {
 
         private readonly IEodAuditLogService _eodAuditLogService;
-        private readonly IEocLogService _eocLogService;
         private readonly ILogger<AuditLogService> _logger;
 
-        public EocLogService(IEodAuditLogService eodAuditLogService, ILogger<AuditLogService> logger, IEocLogService eocLogService)
+        public EocLogService(IEodAuditLogService eodAuditLogService, ILogger<AuditLogService> logger)
         {
             _eodAuditLogService = eodAuditLogService;
-            _eocLogService = eocLogService;
+           
             _logger = logger;
         }
         public async Task PublishFirstEocLog(EocRequestModel requestModel, int total, string auditLogToken)
@@ -56,7 +55,7 @@ namespace RetailCore_Securities_Management.Service.Features.EocLogFeature
 
             await _eodAuditLogService.AuditLogEODValues(log.eocRunId.ToString() ?? "", log, "", auditLogToken);
 
-            await _eocLogService.PublishEocLog(eocLogModel);
+            await PublishEocLog(eocLogModel);
         }
 
         //public async Task PublishEocLogInterest(EocRequestModel requestModel, InvestmentBooking booking, InvestmentProduct? product, decimal? dailyInterest, bool isSuccess, bool isLastActivity, string message, string auditLogToken)
@@ -192,7 +191,7 @@ namespace RetailCore_Securities_Management.Service.Features.EocLogFeature
 
                 await _eodAuditLogService.AuditLogEODValues(log.eocRunId.ToString() ?? "", log, errors, auditLogToken);
 
-                await _eocLogService.PublishEocLog(eocLogModel);
+                await PublishEocLog(eocLogModel);
             }
             catch (Exception ex)
             {
@@ -300,7 +299,7 @@ namespace RetailCore_Securities_Management.Service.Features.EocLogFeature
 
             await _eodAuditLogService.AuditLogEODValues(log.eocRunId.ToString() ?? "", log, "", auditLogToken);
 
-            await _eocLogService.PublishEocLog(eocLogModel);
+            await PublishEocLog(eocLogModel);
         }
 
         public async Task PublishEocLogSecuritySell(EocRequestModel requestModel, bool isSuccess, bool isLastActivity, string errors, string message, string auditLogToken)
@@ -344,7 +343,7 @@ namespace RetailCore_Securities_Management.Service.Features.EocLogFeature
 
             await _eodAuditLogService.AuditLogEODValues(log.eocRunId.ToString() ?? "", log, errors, auditLogToken);
 
-            await _eocLogService.PublishEocLog(eocLogModel);
+            await PublishEocLog(eocLogModel);
 
             //if (log.hasActivityRunEnded == true)
             //{
@@ -450,7 +449,7 @@ namespace RetailCore_Securities_Management.Service.Features.EocLogFeature
             log.isRetry = requestModel.isRetry;
             eocLogModel.logData.Add(log);
 
-            await _eocLogService.PublishEocLog(eocLogModel);
+            await PublishEocLog(eocLogModel);
         }
 
         public async Task PublishNoRecordEocLogSecuritySell(EocRequestModel requestModel, int total)
@@ -484,7 +483,7 @@ namespace RetailCore_Securities_Management.Service.Features.EocLogFeature
             log.isRetry = requestModel.isRetry;
             eocLogModel.logData.Add(log);
 
-            await _eocLogService.PublishEocLog(eocLogModel);
+            await PublishEocLog(eocLogModel);
         }
 
         public Task PublishEocLog(PublishActivityLogModel model)

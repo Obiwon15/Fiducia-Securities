@@ -145,7 +145,7 @@ namespace Securities_Maturity_Processing.Services
                 creditNarration = $"Maturity payment for {booking.SecurityName}"
             });
 
-            journal.ValidateJournalEod();
+            journal.ValidateJournalEod(booking.Created_By_Branch);
 
             return await _journalService.PostJournal(journal, null, null);
         }
