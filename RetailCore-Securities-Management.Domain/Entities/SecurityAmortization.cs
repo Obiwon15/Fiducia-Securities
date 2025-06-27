@@ -27,8 +27,8 @@ namespace RetailCore_Securities_Management.Domain.Entities
         public DateTime LastAmortizationDate { get; set; } // Last Time Amortization is ran. Last EOC Date
         public decimal CurrentCarryingValue { get; set; } // Last consideration value
         public Portfolio_Type_Category Portfolio_Type_Category { get; set; }
-        //public string SecurityAssetGl { get; set; } // NGN1LPL06A255 // to be added as env
-        //public string InterestIncomeGl { get; set; } // PROD1NGNGT3XA126104A255  // to be addede as env
+        //public string SecurityAssetGl { get; set; } // NGN1LPL06A255 // to be added as env credit
+        //public string InterestIncomeGl { get; set; } // PROD1NGNGT3XA126104A255  // to be addede as env debit
         public DateTime CreatedAt { get; set; }
     }
 }
