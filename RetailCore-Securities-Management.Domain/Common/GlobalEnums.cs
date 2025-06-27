@@ -100,4 +100,11 @@ namespace RetailCore_Securities_Management.Domain.Common
         PartiallyProcessed = 3,
         Failed = 4
     }
+
+    public enum Status
+    {
+        Pending = 0,
+        Completed = 1,
+        Failed = 2
+    }
 }

@@ -2594,6 +2594,9 @@ namespace RetailCore_Securities_Management.Infrastructure.Migrations
                     b.Property<string>("Created_By_Id")
                         .HasColumnType("text");
 
+                    b.Property<string>("Currency")
+                        .HasColumnType("text");
+
                     b.Property<bool>("Deleted")
                         .HasColumnType("boolean");
 
@@ -2604,6 +2607,9 @@ namespace RetailCore_Securities_Management.Infrastructure.Migrations
                         .HasColumnType("text");
 
                     b.Property<string>("Department")
+                        .HasColumnType("text");
+
+                    b.Property<string>("EocRequestModel")
                         .HasColumnType("text");
 
                     b.Property<decimal>("FaceValue")
@@ -2644,6 +2650,9 @@ namespace RetailCore_Securities_Management.Infrastructure.Migrations
 
                     b.Property<Guid>("SecurityBookingId")
                         .HasColumnType("uuid");
+
+                    b.Property<int>("Status")
+                        .HasColumnType("integer");
 
                     b.Property<string>("TransactionReference")
                         .HasColumnType("text");

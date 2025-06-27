@@ -1,4 +1,5 @@
-﻿using System;
+﻿using RetailCore_Securities_Management.Domain.Common;
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text;
@@ -15,6 +16,7 @@ namespace RetailCore_Securities_Management.Domain.Entities
         public decimal FaceValue { get; set; }
         public string CBN_NostroAccount { get; set; }
         public string FaceValueAccount { get; set; }
+        public string Currency { get; set; }
         public string JournalPayload { get; set; }
         public string JournalResponse { get; set; }
         public string TransactionReference { get; set; }
@@ -23,5 +25,8 @@ namespace RetailCore_Securities_Management.Domain.Entities
         public string FailureReason { get; set; }
         public int RetryCount { get; set; }
         public bool IsFinalFailure { get; set; }
+        public string EocRequestModel { get; set; }
+        public Status Status { get; set; }
+
     }
 }
