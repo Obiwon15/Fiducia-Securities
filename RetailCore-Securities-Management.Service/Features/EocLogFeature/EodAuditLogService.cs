@@ -15,9 +15,8 @@ namespace RetailCore_Securities_Management.Service.Features.EocLogFeature
     public class EodAuditLogService : IEodAuditLogService
     {
         private readonly IAuditLog _auditLogService;
-        private readonly ILogger<AuditLogService> _logger;
-
-        public EodAuditLogService(IAuditLog auditLogService, ILogger<AuditLogService> logger)
+        private readonly ILogger<EodAuditLogService> _logger;
+        public EodAuditLogService(IAuditLog auditLogService, ILogger<EodAuditLogService> logger)
         {
             _auditLogService = auditLogService;
             _logger = logger;
