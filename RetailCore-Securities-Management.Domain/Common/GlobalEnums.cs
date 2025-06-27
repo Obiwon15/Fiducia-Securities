@@ -92,6 +92,15 @@ namespace RetailCore_Securities_Management.Domain.Common
         
     }
 
+    public enum CouponProcessingStatus
+    {
+        Pending = 0,
+        Processing = 1,
+        Completed = 2,
+        PartiallyProcessed = 3,
+        Failed = 4
+    }
+
     public enum Status
     {
         Pending = 0,

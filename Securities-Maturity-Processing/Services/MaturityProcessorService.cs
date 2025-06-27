@@ -179,7 +179,7 @@ namespace Securities_Maturity_Processing.Services
                 creditNarration = $"Maturity payment for {job.InstrumentName}"
             });
 
-            journal.ValidateJournalEod();
+            journal.ValidateJournalEod(booking.Created_By_Branch);
 
             return await _journalService.PostJournal(journal, null, null);
         }

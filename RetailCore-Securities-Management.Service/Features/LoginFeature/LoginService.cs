@@ -21,16 +21,17 @@ namespace RetailCore_Securities_Management.Service.Features.LoginFeature
         }
         public async Task<LoginResponse> SystemUserLogin()
         {
-            LoginModel model = new() { email = Environment.GetEnvironmentVariable(EnvNames.EodUser) ?? "admin@appquest.com", password = Environment.GetEnvironmentVariable(EnvNames.EodPassword) };
-
+            
+            //LoginModel model = new() { email = "admin@appquest.com", password = "Password@@1" };
             //var baseUrl = Environment.GetEnvironmentVariable(EnvNames.AuthUrl);
             //var baseUrl = "https://dev-retailcore-auth-api.sterling.ng";
 #if (DEBUG)
-            //var baseUrl = Environment.GetEnvironmentVariable(EnvNames.AuthUrl);
-            //LoginModel model = new() { email = "admin@appquest.com", password = Environment.GetEnvironmentVariable(EnvNames.EodPassword) };
-            var baseUrl = "https://dev-retailcore-auth-api.sterling.ng";
+            var baseUrl = Environment.GetEnvironmentVariable(EnvNames.AuthUrl);
+            LoginModel model = new() { email = "admin@appquest.com", password = "Password@@1" };
+            //var baseUrl = "https://dev-retailcore-auth-api.sterling.ng";
 
 #elif (RELEASE)
+           LoginModel model = new() { email = Environment.GetEnvironmentVariable(EnvNames.EodUser) ?? "admin@appquest.com", password = Environment.GetEnvironmentVariable(EnvNames.EodPassword) };
            var baseUrl = Environment.GetEnvironmentVariable(EnvNames.AuthUrl);                      
 
 #endif

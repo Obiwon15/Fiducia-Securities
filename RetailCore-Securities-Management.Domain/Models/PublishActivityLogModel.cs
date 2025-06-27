@@ -1,0 +1,54 @@
+﻿using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Text;
+using System.Threading.Tasks;
+
+namespace RetailCore_Securities_Management.Domain.Models
+{
+    public class PublishActivityLogModel
+    {
+        public List<LogData> logData { get; set; } = new();
+    }
+    public class LogData
+    {
+        public Guid eocRunId { get; set; }
+        public string eocRunName { get; set; }
+        public Guid stageId { get; set; }
+        public string stageName { get; set; }
+        public Guid activityId { get; set; }
+        public string activityName { get; set; }
+        public string module { get; set; }
+        public string branchCode { get; set; }
+        public string branchName { get; set; }
+        public List<string> impactedDatabaseTables { get; set; }
+        public string logLevel { get; set; }
+        public string logMessage { get; set; }
+        public List<LogObject> logObjects { get; set; }
+        public string activityStatus { get; set; }
+        public string activityProgress { get; set; }
+        public string timeStamp { get; set; }
+        public bool? hasActivityRunEnded { get; set; }
+        public bool? hasStageRunEnded { get; set; }
+        public bool? hasEocRunEnded { get; set; }
+        public bool? isRunning { get; set; }
+        public int? totalNumberOfStages { get; set; }
+        public int? totalNumberOfActivities { get; set; }
+        public string sortCode { get; set; }
+        public int? totalSuccessful { get; set; }
+        public int? totalFailed { get; set; }
+        public int? totalCount { get; set; }
+        public bool isRetry { get; set; }
+    }
+
+    public class LogObject
+    {
+        public string accountNumber { get; set; }
+        public decimal? calculatedInterest { get; set; }
+        public decimal? availableBalance { get; set; }
+        public decimal? amountToAccrue { get; set; }
+        public string interestAccrualLedgerCode { get; set; }
+        public string reasonForFailure { get; set; }
+        public string interestExpenseLedgerCode { get; set; }
+    }
+}

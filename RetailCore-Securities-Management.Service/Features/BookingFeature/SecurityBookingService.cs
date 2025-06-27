@@ -86,9 +86,20 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
             return new AppResponse<Guid>(result.data.Id, result.message, null);
         }
 
+        private void NormalizeBookingModel(NewBookingModel model)
+        {
+            model.Commission ??= 0;
+            model.FMDQCharge ??= 0;
+            model.DiscountRate ??= 0;
+            model.Consideration ??= 0;
+            model.Yield ??= 0;
+        }
+
         private async Task<(bool status, string message, SecurityBookingRequest data)> SaveDraftRequest(Guid? bookingId, NewBookingModel model, RequestType requestType, string actiontype, AppUser user)
         {
             var options = new JsonSerializerOptions { PropertyNamingPolicy = JsonNamingPolicy.CamelCase };
+
+            NormalizeBookingModel(model);
 
             SecurityBookingRequest request = await GetOrCreateBookingRequest(model);
             request.SecurityBookingId = bookingId;
@@ -150,8 +161,10 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
         private async Task<(bool status, string message, SecurityBookingRequest data)> SaveRequest(NewBookingModel model, RequestType requestType, string actiontype, AppUser user, string token)
         {
             var options = new JsonSerializerOptions { PropertyNamingPolicy = JsonNamingPolicy.CamelCase };
-            SecurityBookingRequest request = await GetOrCreateBookingRequest(model);
 
+            NormalizeBookingModel(model);
+
+            SecurityBookingRequest request = await GetOrCreateBookingRequest(model);
 
             if (model.BookingTransactionType == BookingTransactionType.SoloTrade || model.BookingTransactionType == BookingTransactionType.ThirdParty)
             {
@@ -172,10 +185,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                     throw new ValidationException("Face Value is required");
                 if (model.Consideration == null)
                     throw new ValidationException("Consideration is required (should be calculated by frontend)");
-                if (model.Commission == null)
-                    throw new ValidationException("Commission is required (should be calculated by frontend)");
-                if (model.FMDQCharge == null)
-                    throw new ValidationException("SEC & FMDQ Charge is required (should be calculated by frontend)");
+                
             }
 
 
@@ -671,7 +681,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
         public async Task<AppResponse<List<Guid>>> AddTPSTradeBulk(List<TPSImportResponseModel> models, AppUser user, string token)
         {
             var processedIds = new List<Guid>();
-            var errors = new List<string>();
+            var errors = new List<string>(); 
 
 
             var newBookingModels = models.Select(m => new NewBookingModel
@@ -701,7 +711,8 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                 SellPrice = m.SellPrice,
                 BuyYield = m.BuyYield,
                 SellYield = m.SellYield,
-                NetSettlement = m.NetSettlement
+                NetSettlement = m.NetSettlement,
+                IsDraft = m.IsDraft
             }).ToList();
 
 
