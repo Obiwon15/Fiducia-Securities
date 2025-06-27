@@ -91,4 +91,11 @@ namespace RetailCore_Securities_Management.Domain.Common
         Quaterly = 4,
         
     }
+
+    public enum Status
+    {
+        Pending = 0,
+        Completed = 1,
+        Failed = 2
+    }
 }

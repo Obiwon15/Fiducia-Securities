@@ -1,4 +1,5 @@
-﻿using Newtonsoft.Json;
+﻿using Microsoft.Identity.Client;
+using Newtonsoft.Json;
 using RetailCore_Securities_Management.Domain.Common;
 using RetailCore_Securities_Management.Domain.Entities;
 using RetailCore_Securities_Management.Domain.Entities.Booking;
@@ -40,109 +41,142 @@ namespace Securities_Maturity_Processing.Services
 
         public async Task ProcessMaturingSecuritiesAsync()
         {
-            //fiscal period
-            //Pick all reords from different tables
-            //insert into maturity table
-            //process each records from the maturoty table
-            //insert into transactions table 
-            //update maturity table : status, retries
-
-           
             var today = DateOnly.FromDateTime(DateTime.UtcNow);
 
             var maturingProducts = await _productRepo.GetAsync(x => x.MaturityDate == today && x.State == ProductState.Active);
 
+            var maturityJobEntries = new List<SecurityMaturityEodJob>();
+
             foreach (var product in maturingProducts)
             {
-                try
+                var bookings = await _bookingRepo.GetAsync(b =>
+                    b.SecurityName == product.InstrumentName &&
+                    b.MaturityDate == today);
+
+                if (!bookings.Any())
                 {
-                    var relatedBookings = await _bookingRepo.GetAsync(b =>
-                        b.SecurityName == product.InstrumentName &&
-                        b.MaturityDate == today    /*&&
-                     b.State == ProductState.Active*/);
-
-                    if (!relatedBookings.Any())
-                    {
-                        _logger.LogWarning($"No active bookings found for product {product.InstrumentName} on maturity date {today}");
-                        continue;
-                    }
-
-                    var portfolio = await _portfolioRepo.GetBy(x => x.Category == relatedBookings.First().Portfolio_Type_Category);
-
-                    if (portfolio == null)
-                    {
-                        _logger.LogError($"Portfolio mapping not found for category {relatedBookings.First().Portfolio_Type_Category}");
-                        continue;
-                    }
-
-                    foreach (var booking in relatedBookings)
-                    {
-                        var maturityAmount = booking.FaceValue;
-
-                        var journalPosting = await MaturityJournalPosting(booking, portfolio, product);
-
-                        if (journalPosting == null)
-                        {
-                            _logger.LogError($"Journal Posting returned null");
-                            continue;
-                        }
-
-                        if (journalPosting.hasError)
-                        {
-                            _logger.LogError($"Journal Posting Response Error Message: {journalPosting.ErrorMessage}");
-                            continue;
-                        }
-
-                        if (journalPosting.IsSuccess)
-                        {
-                            product.State = ProductState.Inactive;
-                            
-                            await _productRepo.UpdateAsync(product);
-                        }
-
-                        await InsertTransactionRecord(booking, journalPosting, today);
-                       
-                        await InsertJobTransactionRecord(product, booking, portfolio, journalPosting, today);
-
-                        _logger.LogInformation($"Successfully processed maturity for security {booking.SecurityName}");
-                    }
+                    _logger.LogWarning($"No bookings found for {product.InstrumentName}");
+                    continue;
                 }
-                catch (Exception ex)
-                {
-                    _logger.LogError(ex, $"Error processing maturity for product {product.ProductName}");
 
-                    await _maturityJobRepo.AddAsync(new SecurityMaturityEodJob
+                var portfolio = await _portfolioRepo.GetBy(x => x.Category == bookings.First().Portfolio_Type_Category);
+               
+                if (portfolio == null)
+                {
+                    _logger.LogError($"Missing portfolio for {bookings.First().Portfolio_Type_Category}");
+                    continue;
+                }
+
+                foreach (var booking in bookings)
+                {
+                    maturityJobEntries.Add(new SecurityMaturityEodJob
                     {
+                        Id = Guid.NewGuid(),
                         ProductId = product.Id,
-                        SecurityBookingId = Guid.Empty,
+                        SecurityBookingId = booking.Id,
+                        InstrumentName = booking.SecurityName,
+                        MaturityDate = today,
+                        FaceValue = booking.FaceValue,
+                        CBN_NostroAccount = portfolio.CBN_NostroAccount,
+                        FaceValueAccount = portfolio.FaceValueAccount,
                         IsSuccessful = false,
-                        Remarks = $"Error: {ex.Message}"
+                        RetryCount = 0,
+                        IsFinalFailure = false,
+                        Created_At = DateTime.UtcNow
                     });
                 }
             }
+
+            if (maturityJobEntries.Any())
+                await _maturityJobRepo.AddManyAsync(maturityJobEntries);
+
+            await ProcessMaturity();
         }
-   
-        public async Task<JournalPostResponse> MaturityJournalPosting(SecurityBooking booking, PortfolioCategory portfolio, Product product)
+
+        public async Task ProcessMaturity()
         {
-            JournalPostModel journal = new()
+            var unprocessedJobs = await _maturityJobRepo.GetAsync(x => !x.IsSuccessful && !x.IsFinalFailure && x.Status == Status.Pending);
+
+            foreach (var job in unprocessedJobs)
             {
-                currencyCode = product.Currency,
-                reconciliationRemarks = $"Maturity payment for {booking.SecurityName}",
+                try
+                {
+                    var journalRsp = new JournalPostResponse();
+                    var journalReq = new JournalPostModel();
+
+                    journalRsp = await MaturityJournalPosting(job);
+
+                    if (journalRsp.IsSuccess)
+                    {
+                        job.IsSuccessful = true;
+                        job.TransactionReference = journalRsp.value?.transactionId;
+                        job.Remarks = journalRsp.responseDescription;
+
+                        await _productRepo.UpdateAsync(new Product
+                        {
+                            State = ProductState.Inactive
+                        });
+                    }
+                    else if (journalRsp.hasError)
+                    {
+                        job.FailureReason = journalRsp.ErrorMessage;
+                        job.Remarks = $"Failed: {journalRsp.ErrorMessage}";
+                        job.IsFinalFailure = journalRsp.hasError;
+
+                        _logger.LogInformation(journalRsp?.ErrorMessage ?? $"Journal Posting error {journalRsp.ErrorMessage} for {job.Id} | {job.InstrumentName}");
+                    }
+                    else
+                    {
+                        job.FailureReason = journalRsp.ErrorMessage ?? "unable to process journal posting";
+                        job.Remarks = $"Failed: {journalRsp.ErrorMessage}";
+                        job.IsFinalFailure = true;
+
+                        _logger.LogInformation(journalRsp?.ErrorMessage ?? $"Journal Posting returned Null for {job.Id} | {job.InstrumentName}");
+                    }
+
+                    job.JournalPayload = JsonConvert.SerializeObject(journalReq);
+                    job.JournalResponse = JsonConvert.SerializeObject(journalRsp);
+                    job.Updated_At = DateTime.UtcNow;
+
+                    await InsertTransactionRecordFromJob(job, journalRsp);
+
+                    _logger.LogInformation($"Maturity processed for {job.InstrumentName}");
+                }
+                catch (Exception ex)
+                {
+                    job.RetryCount += 1;
+                    job.FailureReason = ex.Message;
+                    job.Remarks = $"Failed: {ex.Message}";
+                    job.IsFinalFailure = job.RetryCount >= 3;
+                    _logger.LogError(ex, $"Failed processing {job.InstrumentName}");
+                }
+
+                await _maturityJobRepo.UpdateAsync(job);
+            }
+        }
+       
+        public async Task<JournalPostResponse> MaturityJournalPosting(SecurityMaturityEodJob job)
+        {
+            var journal = new JournalPostModel
+            {
+                currencyCode = job.Currency,
+                reconciliationRemarks = $"Maturity payment for {job.InstrumentName}",
                 transactionSubSource = TransactionSubSource.PURCHASEOFSECURITIES,
                 requestId = Guid.NewGuid().ToString(),
             };
+
             journal.AddDebitEntry(new()
             {
-                debitAccountNumber = portfolio.CBN_NostroAccount,
-                debitAmount = booking.FaceValue,
-                debitNarration = $"Maturity payment for {booking.SecurityName}"
+                debitAccountNumber = job.CBN_NostroAccount,
+                debitAmount = job.FaceValue,
+                debitNarration = $"Maturity payment for {job.InstrumentName}"
             });
 
             journal.AddCreditEntry(new()
             {
-                creditAccountNumber = portfolio.FaceValueAccount,
-                creditAmount = booking.FaceValue,
-                creditNarration = $"Maturity payment for {booking.SecurityName}"
+                creditAccountNumber = job.FaceValueAccount,
+                creditAmount = job.FaceValue,
+                creditNarration = $"Maturity payment for {job.InstrumentName}"
             });
 
             journal.ValidateJournalEod();
@@ -150,209 +184,192 @@ namespace Securities_Maturity_Processing.Services
             return await _journalService.PostJournal(journal, null, null);
         }
 
-        public async Task InsertTransactionRecord(SecurityBooking booking, JournalPostResponse journalPosting, DateOnly date)
+        public async Task InsertTransactionRecordFromJob(SecurityMaturityEodJob job, JournalPostResponse journalPosting)
         {
             var transaction = new SecurityTransaction
             {
-                SecurityBookingId = booking.Id,
-                TradeDate = date,
-                ValueDate = date,
-                FaceValue = booking.FaceValue,
-                Price = booking.Price,
-                Consideration = booking.Consideration,
-                DirtyPrice = booking.DirtyPrice,
-                AccruedInterest = booking.AccruedInterest,
-                Yield = booking.Yield,
-                SecurityName = booking.SecurityName,
-                SecurityCode = booking.SecurityCode,
-                Currency = booking.Currency,
-                JournalPostingReference = journalPosting.value.transactionId,
-                Narration = $"Journal posted for maturity of {booking.SecurityName}",
-                IsCompleted = journalPosting.IsSuccess ? true : false,
-                IsJournalPosted = journalPosting.IsSuccess ? true : false,
-                Position = booking.Position
+                SecurityBookingId = job.SecurityBookingId,
+                TradeDate = job.MaturityDate,
+                ValueDate = job.MaturityDate,
+                FaceValue = job.FaceValue,
+                SecurityName = job.InstrumentName,
+                Currency = job.Currency,
+                JournalPostingReference = journalPosting.value?.transactionId,
+                Narration = $"Journal posted for maturity of {job.InstrumentName}",
+                IsCompleted = journalPosting.IsSuccess,
+                IsJournalPosted = journalPosting.IsSuccess,
+                JournalPayload = job.JournalPayload,
+                JournalResponse = JsonConvert.SerializeObject(journalPosting),  
             };
 
             await _transactionRepo.AddAsync(transaction);
-        }
-
-        public async Task InsertJobTransactionRecord(Product product, SecurityBooking booking, PortfolioCategory portfolio, JournalPostResponse journalPosting, DateOnly date)
-        {
-            var jobAudit = new SecurityMaturityEodJob
-            {
-                ProductId = product.Id,
-                SecurityBookingId = booking.Id,
-                InstrumentName = booking.SecurityName,
-                MaturityDate = date,
-                FaceValue = booking.FaceValue,
-                CBN_NostroAccount = portfolio.CBN_NostroAccount,
-                FaceValueAccount = portfolio.FaceValueAccount,
-                JournalPayload = "",
-                JournalResponse = JsonConvert.SerializeObject(journalPosting),
-                TransactionReference = journalPosting.value.transactionId,
-                IsSuccessful = journalPosting.IsSuccess ? true : false,
-                Remarks = journalPosting.responseDescription,
-                FailureReason = journalPosting.ErrorMessage,
-                RetryCount = 0,
-                IsFinalFailure = journalPosting.hasError ? true : false,
-            };
-
-            await _maturityJobRepo.AddAsync(jobAudit);
         }
     }
 }
 
 
 
-/*
-   public class MaturityProcessorService
-   {
-       private readonly IJournalService _journalService;
-       private readonly ICustomerService _customerService;
-       private readonly IInvestmentTransactionService _transactionService;
-       private readonly IEodRepository _eodRepo;
-       private readonly INotificationService _notificationService;
-       private readonly IEocLogService _eocLogService;
-       private readonly IEodAuditLogService _auditLogService;
-       private readonly ILogger _logger;
 
-       public MaturityProcessorService( IJournalService journalService,ICustomerService customerService,IInvestmentTransactionService transactionService,IEodRepository eodRepo,INotificationService notificationService,IEocLogService eocLogService,IEodAuditLogService auditLogService,ILogger logger)
-       {
-           _journalService = journalService;
-           _customerService = customerService;
-           _transactionService = transactionService;
-           _eodRepo = eodRepo;
-           _notificationService = notificationService;
-           _eocLogService = eocLogService;
-           _auditLogService = auditLogService;
-           _logger = logger;
-       }
 
-       public async Task<JournalPostResponse> ProcessMaturityAsync(InvestmentBooking booking,InvestmentProduct product,string token,EOD eod)
-       {
-           if (!ValidateBooking(booking, product, out var validationError))
-               return FailedResponse(validationError);
 
-           var response = await PostPrincipalAsync(booking, product, token, eod);
+//public async Task ProcessMaturingSecuritiesAsync()
+//{
+//    //fiscal period
+//    //Pick all reords from different tables
+//    //insert into maturity table
+//    //process each records from the maturoty table
+//    //insert into transactions table 
+//    //update maturity table : status, retries
 
-           if (!response.IsSuccess) 
-               return response;
 
-           var interestResult = await PostInterestAsync(booking, product, token, eod);
+//    var today = DateOnly.FromDateTime(DateTime.UtcNow);
 
-           if (!interestResult.IsSuccess) 
-               return interestResult;
+//    var maturingProducts = await _productRepo.GetAsync(x => x.MaturityDate == today && x.State == ProductState.Active);
 
-           var taxResult = await PostTaxChargesAsync(booking, product, token, eod);
+//    foreach (var product in maturingProducts)
+//    {
+//        try
+//        {
+//            var relatedBookings = await _bookingRepo.GetAsync(b =>
+//                b.SecurityName == product.InstrumentName &&
+//                b.MaturityDate == today    /*&&
+//                     b.State == ProductState.Active*/);
 
-           if (!taxResult.IsSuccess) 
-               return taxResult;
+//            if (!relatedBookings.Any())
+//            {
+//                _logger.LogWarning($"No active bookings found for product {product.InstrumentName} on maturity date {today}");
+//                continue;
+//            }
 
-           await FinalizeBookingAsync(booking, product, response, eod);
-           await SendNotificationAsync(booking, product, token);
+//            var portfolio = await _portfolioRepo.GetBy(x => x.Category == relatedBookings.First().Portfolio_Type_Category);
 
-           return SuccessResponse(response);
-       }
+//            if (portfolio == null)
+//            {
+//                _logger.LogError($"Portfolio mapping not found for category {relatedBookings.First().Portfolio_Type_Category}");
+//                continue;
+//            }
 
-       private bool ValidateBooking(InvestmentBooking booking, InvestmentProduct product, out string error)
-       {
-           if (string.IsNullOrWhiteSpace(booking.CustomerInvestmentAccount))
-           {
-               error = "Customer investment account is empty.";
-               return false;
-           }
+//            foreach (var booking in relatedBookings)
+//            {
+//                var maturityAmount = booking.FaceValue;
 
-           if (string.IsNullOrWhiteSpace(booking.AccountforLiquidation))
-           {
-               error = "Liquidation account not set.";
-               return false;
-           }
+//                var journalPosting = await MaturityJournalPosting(booking, portfolio, product);
 
-           if (string.IsNullOrWhiteSpace(product.LiabilityAccount))
-           {
-               error = "Liability account not set in product.";
-               return false;
-           }
+//                if (journalPosting == null)
+//                {
+//                    _logger.LogError($"Journal Posting returned null");
+//                    continue;
+//                }
 
-           error = null;
-           return true;
-       }
+//                if (journalPosting.hasError)
+//                {
+//                    _logger.LogError($"Journal Posting Response Error Message: {journalPosting.ErrorMessage}");
+//                    continue;
+//                }
 
-       private async Task<JournalPostResponse> PostPrincipalAsync(InvestmentBooking booking, InvestmentProduct product, string token,EOD eod)
-       {
-           var result = await _journalService.PostPrincipalAsync(booking, product, token, eod);
+//                if (journalPosting.IsSuccess)
+//                {
+//                    product.State = ProductState.Inactive;
 
-           if (result.IsSuccess)
-               await _transactionService.SaveJournalTransaction(booking, result.journalPost, TransactionType.Maturity, result.TransactionRef);
+//                    await _productRepo.UpdateAsync(product);
+//                }
 
-           return result;
-       }
+//                await InsertTransactionRecord(booking, journalPosting, today);
 
-       private async Task<JournalPostResponse> PostInterestAsync( InvestmentBooking booking,InvestmentProduct product,string token, EOD eod)
-       {
-           if (booking.CapitalizationMethod == CapitalizationMethod.UponBooking) return SuccessResponse();
+//                await InsertJobTransactionRecord(product, booking, portfolio, journalPosting, today);
 
-           var result = await _journalService.PostInterestAsync(booking, product, token, eod);
+//                _logger.LogInformation($"Successfully processed maturity for security {booking.SecurityName}");
+//            }
+//        }
+//        catch (Exception ex)
+//        {
+//            _logger.LogError(ex, $"Error processing maturity for product {product.ProductName}");
 
-           if (result.IsSuccess)
-               await _transactionService.SaveJournalTransaction(booking, result.journalPost, TransactionType.MaturityInterest, result.TransactionRef);
+//            await _maturityJobRepo.AddAsync(new SecurityMaturityEodJob
+//            {
+//                ProductId = product.Id,
+//                SecurityBookingId = Guid.Empty,
+//                IsSuccessful = false,
+//                Remarks = $"Error: {ex.Message}"
+//            });
+//        }
+//    }
+//}
 
-           return result;
-       }
+//public async Task<JournalPostResponse> MaturityJournalPosting(SecurityBooking booking, PortfolioCategory portfolio, Product product)
+//{
+//    JournalPostModel journal = new()
+//    {
+//        currencyCode = product.Currency,
+//        reconciliationRemarks = $"Maturity payment for {booking.SecurityName}",
+//        transactionSubSource = TransactionSubSource.PURCHASEOFSECURITIES,
+//        requestId = Guid.NewGuid().ToString(),
+//    };
+//    journal.AddDebitEntry(new()
+//    {
+//        debitAccountNumber = portfolio.CBN_NostroAccount,
+//        debitAmount = booking.FaceValue,
+//        debitNarration = $"Maturity payment for {booking.SecurityName}"
+//    });
 
-       private async Task<JournalPostResponse> PostTaxChargesAsync( InvestmentBooking booking,InvestmentProduct product,string token,EOD eod)
-       {
-           var result = await _journalService.PostTaxChargesAsync(booking, product, token, eod);
+//    journal.AddCreditEntry(new()
+//    {
+//        creditAccountNumber = portfolio.FaceValueAccount,
+//        creditAmount = booking.FaceValue,
+//        creditNarration = $"Maturity payment for {booking.SecurityName}"
+//    });
 
-           if (result.IsSuccess)
-               await _transactionService.SaveJournalTransaction(booking, result.journalPost, TransactionType.MaturityTaxandCharges, result.TransactionRef);
+//    journal.ValidateJournalEod();
 
-           return result;
-       }
+//    return await _journalService.PostJournal(journal, null, null);
+//}
 
-       private async Task FinalizeBookingAsync(InvestmentBooking booking, InvestmentProduct product,JournalPostResponse journalResponse,EOD eod)
-       {
-           booking.Principal = 0;
-           booking.InvestmentBookingStatus = InvestmentBookingStatus.Liquidated;
+//public async Task InsertTransactionRecord(SecurityBooking booking, JournalPostResponse journalPosting, DateOnly date)
+//{
+//    var transaction = new SecurityTransaction
+//    {
+//        SecurityBookingId = booking.Id,
+//        TradeDate = date,
+//        ValueDate = date,
+//        FaceValue = booking.FaceValue,
+//        Price = booking.Price,
+//        Consideration = booking.Consideration,
+//        DirtyPrice = booking.DirtyPrice,
+//        AccruedInterest = booking.AccruedInterest,
+//        Yield = booking.Yield,
+//        SecurityName = booking.SecurityName,
+//        SecurityCode = booking.SecurityCode,
+//        Currency = booking.Currency,
+//        JournalPostingReference = journalPosting.value.transactionId,
+//        Narration = $"Journal posted for maturity of {booking.SecurityName}",
+//        IsCompleted = journalPosting.IsSuccess ? true : false,
+//        IsJournalPosted = journalPosting.IsSuccess ? true : false,
+//        Position = booking.Position
+//    };
 
-           _eodRepo.UpdateBooking(booking.Id, booking.InterestOnInvestment, booking.NumberofAccruals, booking.Principal, (int)booking.InvestmentBookingStatus);
+//    await _transactionRepo.AddAsync(transaction);
+//}
 
-           var balance = await _transactionService.GetCustomerAccountBalance(booking.CustomerInvestmentAccount);
+//public async Task InsertJobTransactionRecord(Product product, SecurityBooking booking, PortfolioCategory portfolio, JournalPostResponse journalPosting, DateOnly date)
+//{
+//    var jobAudit = new SecurityMaturityEodJob
+//    {
+//        ProductId = product.Id,
+//        SecurityBookingId = booking.Id,
+//        InstrumentName = booking.SecurityName,
+//        MaturityDate = date,
+//        FaceValue = booking.FaceValue,
+//        CBN_NostroAccount = portfolio.CBN_NostroAccount,
+//        FaceValueAccount = portfolio.FaceValueAccount,
+//        JournalPayload = "",
+//        JournalResponse = JsonConvert.SerializeObject(journalPosting),
+//        TransactionReference = journalPosting.value.transactionId,
+//        IsSuccessful = journalPosting.IsSuccess ? true : false,
+//        Remarks = journalPosting.responseDescription,
+//        FailureReason = journalPosting.ErrorMessage,
+//        RetryCount = 0,
+//        IsFinalFailure = journalPosting.hasError ? true : false,
+//    };
 
-           if (balance?.value?.clearedBalance <= 0)
-           {
-               var closeRequest = new CLoseAccountRequestModel
-               {
-                   accountNo = booking.CustomerInvestmentAccount,
-                   lastModifiedBy = "EODService"
-               };
-
-               await _customerService.CloseInvestmentAccount(closeRequest);
-           }
-       }
-
-       private async Task SendNotificationAsync(InvestmentBooking booking, InvestmentProduct product, string token)
-       {
-           try
-           {
-               if (string.IsNullOrEmpty(booking.CustomerEmailAddress)) 
-                   return;
-
-               var data = NotificationHelper.BuildMaturityData(booking, product);
-               var model = NotificationHelper.BuildEmailModel(booking.CustomerEmailAddress, booking.CustomerName, data);
-
-               await _notificationService.SendNoficationMaturity(model, token);
-           }
-           catch (Exception ex)
-           {
-               _logger.Error(ex, "Notification failed");
-           }
-       }
-
-       private static JournalPostResponse FailedResponse(string message) =>
-           new() { IsSuccess = false, hasError = true, ErrorMessage = message };
-
-       private static JournalPostResponse SuccessResponse(JournalPostResponse response = null) =>
-           response ?? new JournalPostResponse { IsSuccess = true, hasError = false, ErrorMessage = "Completed" };
-   }
-   */
+//    await _maturityJobRepo.AddAsync(jobAudit);
+//} 
