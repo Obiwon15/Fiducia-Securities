@@ -12,8 +12,8 @@ public class AccrualBatchBookingDto
     public decimal FaceValue { get; set; }
     public decimal Price { get; set; }
     public decimal? CurrentAccruedInterest { get; set; }
-    public DateTime ValueDate { get; set; }
-    public DateTime MaturityDate { get; set; }
+    public DateOnly ValueDate { get; set; }
+    public DateOnly MaturityDate { get; set; }
     public Portfolio_Type_Category PortfolioTypeCategory { get; set; }
     public string? CustomerInvestmentAccount { get; set; }
     public string? Approved_By_BranchName { get; set; }
@@ -44,9 +44,9 @@ public class AccrualBatchBookingDto
     public decimal CouponRate { get; set; }
     public SecurityPurchaseIntervals? CouponFrequency { get; set; }
     public CountBasis CountBasis { get; set; }
-    public DateTime? NextCouponDate { get; set; }
-    public DateTime LastCouponDate { get; set; }
-    public DateTime ProductMaturityDate { get; set; }
+    public DateOnly? NextCouponDate { get; set; }
+    public DateOnly LastCouponDate { get; set; }
+    public DateOnly ProductMaturityDate { get; set; }
     public Security_Category? InterestBearingInstrumentType { get; set; }
     // PortfolioCategory fields
     public string? CouponRecievableAccount { get; set; }

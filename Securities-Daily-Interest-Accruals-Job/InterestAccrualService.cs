@@ -72,7 +72,6 @@ public class InterestAccrualService : IInterestAccrualService
         {
             _logger.LogInformation("Starting daily interest accrual processing for Date: {coreBankingDate}", coreBankingDate);
 
-            var testingSql = await _interestAccrualRepository.GetAccrualBatchBooking(coreBankingDate);
             var loginResponse = await _loginService.SystemUserLogin();
             var loginToken = loginResponse.access;
 
@@ -96,6 +95,7 @@ public class InterestAccrualService : IInterestAccrualService
                 JobId = model.eocRunId,
             };
             // Get active securities query
+            var testingSql = await _interestAccrualRepository.GetAccrualBatchBooking(coreBankingDate);
             var activeBookingsQuery = await _securityBooking.GetAllQueryable(
                 filter: booking =>
                     booking.ValueDate <= coreBankingDate && // Only settled positions
@@ -283,35 +283,6 @@ public class InterestAccrualService : IInterestAccrualService
     {
         return $"ACCR_{bookingId}_{processingDate:yyyyMMdd}_{Guid.NewGuid().ToString("N").Substring(0, 8)}";
     }
-
-    //private async Task<LoginResponse> SystemUserLogin()
-    //{
-    //    var baseUrl = Environment.GetEnvironmentVariable(EnvNames.AuthUrl);
-    //    LoginModel model = new()
-    //    {
-    //        Email = Environment.GetEnvironmentVariable(EnvNames.EodUser) ?? "admin@peerless.com",
-    //        Password = Environment.GetEnvironmentVariable(EnvNames.EodPassword) ?? "Password@@1"
-    //    };
-
-    //    var url = $"{baseUrl}/api/v1/auth/login/";
-    //    try
-    //    {
-    //        var data = await _httpclient.PostData<LoginResponse>(model, url, "");
-    //        if (!data.status)
-    //        {
-    //            var logError = $"Login failed for {model.Email}, background processing aborted";
-    //            throw new ValidationException(logError);
-    //        }
-
-    //        return data.data;
-    //    }
-    //    catch (Exception ex)
-    //    {
-    //        var logError =
-    //            $"Login failed for {model.Email}, background processing aborted,{ex.Message ?? ex.InnerException?.Message}";
-    //        throw new ValidationException(logError);
-    //    }
-    //}
 
     private async Task PostAccrualToLedger(
         SecurityBooking booking,

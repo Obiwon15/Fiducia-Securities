@@ -1,3 +1,4 @@
+using Dapper;
 using Hangfire;
 using Microsoft.AspNetCore.Diagnostics.HealthChecks;
 using Microsoft.AspNetCore.Mvc;
@@ -53,7 +54,7 @@ builder.Host.UseSerilog(logger);
 //  )
 // );
 RepoDb.GlobalConfiguration.Setup().UsePostgreSql();
-
+SqlMapper.AddTypeHandler(new DateOnlyTypeHandler());
 // Add services to the container.
 builder.Services.AddHttpClient<IHttpHelper, HttpHelper>()
     .ConfigurePrimaryHttpMessageHandler(() =>

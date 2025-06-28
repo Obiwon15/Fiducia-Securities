@@ -14,6 +14,8 @@ public class InterestAccrualRepository : IInterestAccrualRepository
         var sql = """
                 SELECT 
                 sb."Id" AS "BookingId",
+                p."Id" AS "ProductId",
+                p."SecurityCode",
                 sb."Currency",
                 sb."Position",
                 sb."FaceValue",
@@ -21,7 +23,7 @@ public class InterestAccrualRepository : IInterestAccrualRepository
                 sb."CurrentAccruedInterest",
                 sb."ValueDate",
                 sb."MaturityDate",
-                sb."Portfolio_Type_Category",
+                sb."Portfolio_Type_Category" AS "PortfolioTypeCategory",
                 sb."CustomerInvestmentAccount",
                 sb."Approved_By_BranchName",
                 sb."Created_By_Branch",
@@ -47,20 +49,23 @@ public class InterestAccrualRepository : IInterestAccrualRepository
                 sb."Created_By_Id",
                 sb."CustomerPortfolioId",
                 sb."SubAccountId",
-                p."Id",
-                p."SecurityCode",
                 COALESCE(p."CouponRate", 0) AS "CouponRate",
-                COALESCE(p."LastCouponDate", '0001-01-01') AS "LastCouponDate",
                 p."CouponFrequency",
                 p."CountBasis",
                 p."NextCouponDate",
+                COALESCE(p."LastCouponDate", '0001-01-01') AS "LastCouponDate",
                 p."MaturityDate" AS "ProductMaturityDate",
                 p."InterestBearingInstrumentType",
+                pc."CouponRecievableAccount",
+                pc."PorLAccount",
                 NULL AS "PreviousCumulativeAccruedInterest"
             FROM 
                 "SecurityBookings" sb
             INNER JOIN 
                 "Products" p ON sb."ProductId" = p."Id"
+            INNER JOIN "PortfolioCategories" pc 
+                ON sb."Portfolio_Type_Category" = pc."Category" 
+                AND p."InterestBearingInstrumentType" = pc."Sub_Category"
             WHERE 
                 sb."ValueDate" <= @coreBankingDate
                 AND sb."ProductType" = 0  
