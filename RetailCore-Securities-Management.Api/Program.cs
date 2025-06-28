@@ -3,7 +3,6 @@ using Hangfire;
 using Microsoft.AspNetCore.Diagnostics.HealthChecks;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
-using RepoDb;
 using RetailCore_Securities_Management.Api;
 using RetailCore_Securities_Management.Api.Extentions;
 using RetailCore_Securities_Management.Api.Middlewares;
@@ -53,7 +52,6 @@ builder.Host.UseSerilog(logger);
 // }
 //  )
 // );
-RepoDb.GlobalConfiguration.Setup().UsePostgreSql();
 SqlMapper.AddTypeHandler(new DateOnlyTypeHandler());
 // Add services to the container.
 builder.Services.AddHttpClient<IHttpHelper, HttpHelper>()
