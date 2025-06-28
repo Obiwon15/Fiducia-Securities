@@ -54,7 +54,7 @@ public class AccrualBatchBookingDto
     public string? CouponRecievableAccount { get; set; }
     public string? PorLAccount { get; set; }
     // Previous accrual
-    public decimal? DailyAccrual { get; set; }
-    public decimal? PreviousCumulativeAccruedInterest { get; set; }
-    public decimal? NewCumulativeAccrual { get; set; }
+    public decimal DailyAccrual { get; set; }
+    public decimal PreviousCumulativeAccruedInterest { get; set; }
+    public decimal NewCumulativeAccrual { get; set; }
 }

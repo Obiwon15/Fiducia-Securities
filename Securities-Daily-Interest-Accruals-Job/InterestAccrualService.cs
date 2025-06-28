@@ -138,24 +138,14 @@ public class InterestAccrualService : IInterestAccrualService
     {
         try
         {
-            var dailyAccrual = CalculateDailyAccrual(
-                Math.Abs(activeSecuritybookingData.Position),
-                activeSecuritybookingData.CouponRate,
-                activeSecuritybookingData.CountBasis,
-                processingInfo.ProcessingDate,
-                processingInfo.AccrualDays);
-
-            // Calculate new cumulative accrual
-            var cumulativeAccrual = (activeSecuritybookingData.PreviousCumulativeAccruedInterest ?? 0) + dailyAccrual;
-
             var accrualRecord = new InterestAccrual
             {
                 Id = Guid.NewGuid(),
                 SecurityBookingId = activeSecuritybookingData.BookingId,
                 SecurityCode = activeSecuritybookingData.SecurityCode,
                 AccrualDate = processingInfo.ProcessingDate,
-                DailyAccrualAmount = dailyAccrual,
-                CumulativeAccruedInterest = cumulativeAccrual,
+                DailyAccrualAmount = activeSecuritybookingData.DailyAccrual,
+                CumulativeAccruedInterest = activeSecuritybookingData.NewCumulativeAccrual,
                 CouponRate = activeSecuritybookingData.CouponRate,
                 NextCouponDate = activeSecuritybookingData.NextCouponDate.Value,
                 MaturityDate = activeSecuritybookingData.MaturityDate,
