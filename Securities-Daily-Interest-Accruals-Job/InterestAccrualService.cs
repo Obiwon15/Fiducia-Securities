@@ -4,6 +4,7 @@ using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
 using RetailCore_Securities_Management.Domain.Entities.GLMapping;
 using RetailCore_Securities_Management.Domain.Models;
+using RetailCore_Securities_Management.Service.Features.EocLogFeature;
 using RetailCore_Securities_Management.Service.Features.FiscalPeriodFeature;
 using RetailCore_Securities_Management.Service.Features.JobModels;
 using RetailCore_Securities_Management.Service.Features.LoginFeature;
@@ -26,6 +27,7 @@ public class InterestAccrualService : IInterestAccrualService
     private const int MAX_RETRY_ATTEMPTS = 3;
     private const int RETRY_DELAY_MS = 1000;
     private readonly IHttpHelper _httpHelper;
+    private readonly IEocLogService _eocLogService;
 
     public InterestAccrualService(
         IGenericRepository<SecurityBooking> securityBooking,
@@ -36,7 +38,9 @@ public class InterestAccrualService : IInterestAccrualService
         ILoginService loginService,
         IFiscalPeriod fiscalPeriod,
         IHttpHelper httpHelper,
-        ILogger<InterestAccrualService> logger)
+
+    ILogger<InterestAccrualService> logger,
+    IEocLogService eocLogService)
     {
         _securityBooking = securityBooking;
         _productRepository = productRepository;
@@ -47,46 +51,50 @@ public class InterestAccrualService : IInterestAccrualService
         _loginService = loginService;
         _fiscalPeriod = fiscalPeriod;
         _httpHelper = httpHelper;
+        _eocLogService = eocLogService;
     }
 
-    public async Task ProcessDailyAccruals(DateOnly processingDate)
+    public async Task ProcessDailyAccruals(EocRequestModel model)
     {
+        var coreBankingDate = DateOnly.Parse(model.coreBankingDate);
+        var dateFrom = DateTime.Parse(model.coreBankingDate);
+        var startofday = DateTime.SpecifyKind(dateFrom, DateTimeKind.Utc).StartofDay();
+
         try
         {
-            _logger.LogInformation("Starting daily interest accrual processing for Date: {ProcessingDate}", processingDate);
+            _logger.LogInformation("Starting daily interest accrual processing for Date: {coreBankingDate}", coreBankingDate);
 
             var loginResponse = await _loginService.SystemUserLogin();
             var loginToken = loginResponse.access;
-           
-            var startofday = processingDate.ToDateTime(TimeOnly.MinValue);
+
             var isHolidayData = await _fiscalPeriod.isFiscalPeriodHoliday(startofday, loginToken);
-            if (isHolidayData == null || isHolidayData.data == null || !isHolidayData.success )
+            if (isHolidayData == null || isHolidayData.data == null || !isHolidayData.success)
             {
-                var message = $"Failed to retrieve holiday info for Date: {processingDate}";
-                _logger.LogWarning("Failed to retrieve holiday info for Date: {ProcessingDate}. Message: {Message}",
-                    processingDate, message);
+                var message = $"Failed to retrieve holiday info for Date: {coreBankingDate}";
+                _logger.LogWarning("Failed to retrieve holiday info for Date: {coreBankingDate}. Message: {Message}",
+                    coreBankingDate, message);
                 throw new ValidationException(message);
             }
 
             var processingInfo = new AccrualProcessingInfo
             {
-                ProcessingDate = processingDate,
+                ProcessingDate = coreBankingDate,
                 IsHolidayPeriod = isHolidayData.data.is_holiday,
                 NextBusinessDay = isHolidayData.data.is_holiday ?
                     DateOnly.Parse(isHolidayData.data.next_business_day) : null,
                 AccrualDays = isHolidayData.data.is_holiday ?
-                    (DateOnly.Parse(isHolidayData.data.next_business_day).DayNumber - processingDate.DayNumber) : 1,
+                    (DateOnly.Parse(isHolidayData.data.next_business_day).DayNumber - coreBankingDate.DayNumber) : 1,
                 JobId = Guid.NewGuid()
             };
 
             // Get active securities query
             var activeBookingsQuery = await _securityBooking.GetAllQueryable(
                 filter: booking =>
-                    booking.ValueDate <= processingDate && // Only settled positions
+                    booking.ValueDate <= coreBankingDate && // Only settled positions
                     booking.ProductType == ProductType.InterestBearing && // Only interest bearing
                     !booking.Deleted &&
                     booking.Position != 0 && // Has position
-                    booking.MaturityDate > processingDate); // Not matured
+                    booking.MaturityDate > coreBankingDate); // Not matured
 
             var activeBookings = await activeBookingsQuery.ToListAsync();
 
@@ -115,9 +123,9 @@ public class InterestAccrualService : IInterestAccrualService
             }
 
             _logger.LogInformation(
-                "Completed daily interest accrual processing for date: {ProcessingDate}. " +
+                "Completed daily interest accrual processing for date: {coreBankingDate}. " +
                 "Processed: {ProcessedCount}, Errors: {ErrorCount}",
-                processingDate, processingInfo.ProcessedCount, processingInfo.ErrorCount);
+                coreBankingDate, processingInfo.ProcessedCount, processingInfo.ErrorCount);
 
             // If holiday period, log next processing date
             if (processingInfo.IsHolidayPeriod)
@@ -129,7 +137,7 @@ public class InterestAccrualService : IInterestAccrualService
         }
         catch (Exception ex)
         {
-            _logger.LogError(ex, "Error processing daily accruals for date {ProcessingDate}", processingDate);
+            _logger.LogError(ex, "Error processing daily accruals for date {coreBankingDate}", coreBankingDate);
             throw;
         }
     }
