@@ -57,4 +57,13 @@ public class AccrualBatchBookingDto
     public decimal DailyAccrual { get; set; }
     public decimal PreviousCumulativeAccruedInterest { get; set; }
     public decimal NewCumulativeAccrual { get; set; }
+    //just test
+    public Guid ProcessingJobId { get; set; } = Guid.NewGuid();
+    public DateOnly ProcessingDate { get; set; }
+    public DateOnly? NextBusinessDay { get; set; }
+    public int AccrualDays { get; set; } = 1;
+    public bool IsHolidayPeriod { get; set; }
+    public DateOnly CoreBankingDate { get; set; }
+
+
 }

@@ -73,6 +73,7 @@ public class InterestAccrualRepository : IInterestAccrualRepository
                 @AccrualDays AS "AccrualDays",
                 @IsHolidayPeriod AS "IsHolidayPeriod",
                 @NextBusinessDay ::date AS "NextBusinessDay",
+                @CoreBankingDate ::date AS "CoreBankingDate",
                 ROUND(ABS(sb."Position") * COALESCE(p."CouponRate", 0) / 100.0 * @AccrualDays /
                     CASE
                         WHEN p."CountBasis" = 1 THEN 365.0
@@ -104,7 +105,7 @@ public class InterestAccrualRepository : IInterestAccrualRepository
                 SELECT "CumulativeAccruedInterest"
                 FROM "InterestAccruals" ia
                 WHERE ia."SecurityBookingId" = sb."Id"
-                  AND ia."AccrualDate" < 'CoreBankingDate'
+                  AND ia."AccrualDate" < @CoreBankingDate
                 ORDER BY ia."AccrualDate" DESC
                 LIMIT 1
             ) ia ON true
@@ -117,6 +118,19 @@ public class InterestAccrualRepository : IInterestAccrualRepository
                 AND p."CouponRate" > 0
                 AND p."CouponFrequency" != 0;
             """;
+        //var processingInfo = new 
+        //{
+        //    CoreBankingDate = new DateOnly(2025, 6, 12).ToDateTime(TimeOnly.MinValue),
+        //    ProcessingDate = new DateOnly(2025, 6, 12).ToDateTime(TimeOnly.MinValue),
+        //    NextBusinessDay = new DateOnly(2025, 6, 13).ToDateTime(TimeOnly.MinValue),
+        //    AccrualDays = 1,
+        //    IsHolidayPeriod = false,
+        //    Status = "InProgress",
+        //    StartTime = DateTime.UtcNow,
+        //    ProcessedCount = 0,
+        //    ErrorCount = 0
+        //    // Errors list is already initialized
+        //};
         var result = await _interestAccruals.ExecuteSqlQueryAsync<AccrualBatchBookingDto>(sql, model);
         return result;
     }

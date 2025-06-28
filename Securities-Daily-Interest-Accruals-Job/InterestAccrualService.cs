@@ -93,7 +93,7 @@ public class InterestAccrualService : IInterestAccrualService
                 Status = "Processing",
                 StartTime = DateTime.UtcNow
             };
-
+            
             // Get active securities query
             var activeBookings = await _interestAccrualRepository.GetAccrualBatchBooking(processingInfo);
 
@@ -136,7 +136,7 @@ public class InterestAccrualService : IInterestAccrualService
 
     private async Task ProcessSecurityBookingAccrual(
         AccrualBatchBookingDto activeSecuritybookingData,
-        //AccrualProcessingInfo processingInfo,
+        AccrualProcessingInfo processingInfo,
         LoginResponse loginToken)
     {
         try
