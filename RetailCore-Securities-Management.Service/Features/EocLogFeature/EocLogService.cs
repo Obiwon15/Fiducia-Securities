@@ -2,10 +2,13 @@
 using System.Collections.Generic;
 using System.Linq;
 using System.Text;
+using System.Text.Json;
 using System.Threading.Tasks;
 using Microsoft.Extensions.Logging;
+using RetailCore_Securities_Management.Domain.Common;
 using RetailCore_Securities_Management.Domain.Entities;
 using RetailCore_Securities_Management.Domain.Models;
+using RetailCore_Securities_Management.Service.Util;
 
 namespace RetailCore_Securities_Management.Service.Features.EocLogFeature
 {
@@ -14,11 +17,11 @@ namespace RetailCore_Securities_Management.Service.Features.EocLogFeature
 
         private readonly IEodAuditLogService _eodAuditLogService;
         private readonly ILogger<AuditLogService> _logger;
-
-        public EocLogService(IEodAuditLogService eodAuditLogService, ILogger<AuditLogService> logger)
+        private readonly IHttpHelper _client;
+        public EocLogService(IEodAuditLogService eodAuditLogService, ILogger<AuditLogService> logger, IHttpHelper httpHelper)
         {
             _eodAuditLogService = eodAuditLogService;
-           
+           _client = httpHelper;
             _logger = logger;
         }
         public async Task PublishFirstEocLog(EocRequestModel requestModel, int total, string auditLogToken, string logMessage)
@@ -71,9 +74,10 @@ namespace RetailCore_Securities_Management.Service.Features.EocLogFeature
                 var errors = "";
                 var securityName = string.Empty;
                 if (booking != null)
-                    securityName = "";
-                else securityName = booking.SecurityName;
-                    var logObj = new LogObject
+                    securityName = booking.SecurityName;
+                else securityName = "";
+                    
+                var logObj = new LogObject
                     {
                         accountNumber = securityName,
                         calculatedInterest = dailyInterest != null ? dailyInterest.Value : null,
@@ -486,9 +490,27 @@ namespace RetailCore_Securities_Management.Service.Features.EocLogFeature
             await PublishEocLog(eocLogModel);
         }
 
-        public Task PublishEocLog(PublishActivityLogModel model)
+        public async Task PublishEocLog(PublishActivityLogModel model)
         {
-            throw new NotImplementedException();
+            try
+            {
+                var baseUrl = Environment.GetEnvironmentVariable(EnvNames.EocUrl);
+                var url = $"{baseUrl}/api/v1/eoc-activity-log/publish";
+
+                var payload = JsonSerializer.Serialize(model);
+                _logger.LogInformation($"Publish EOC Payload: {payload}");
+
+                var result = await _client.PostData<PublishAcivityLogResponse>(model, url, null);
+                var respone = JsonSerializer.Serialize(result);
+                _logger.LogInformation($"Publish EOC Payload: {respone}");
+
+                if (result.status == false)
+                    _logger.LogWarning("EOC not published: ," + result.message);
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, ex.Message, ex.Message ?? ex.InnerException?.Message, "An internal error occurred, Eoc failed to publish");
+            }
         }
     }
 }

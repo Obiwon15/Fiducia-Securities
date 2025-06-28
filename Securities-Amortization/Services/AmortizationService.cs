@@ -142,13 +142,19 @@ namespace Securities_Amortization.Services
                     bondcal = _bondCalculationService.AllBondCalc(calbond);
                 }
                 if (record.Portfolio_Type_Category == Portfolio_Type_Category.Amortized_Cost)
+                {
+                    securityAmortizationProcessing.PurchasePrice = calbond.CleanPrice.Value;
                     securityAmortizationProcessing.Consideration = bondcal.Data.BondConsideration;
+                }
+
                 else
+                {
                     securityAmortizationProcessing.Consideration = record.CurrentCarryingValue;
+                }
+                   
 
                 securityAmortizationProcessing.Id = Guid.NewGuid();
                 securityAmortizationProcessing.SecurityName = record.SecurityName;
-                securityAmortizationProcessing.Consideration = bondcal.Data.BondConsideration;
                 securityAmortizationProcessing.FaceValue = record.InitialFaceValue;
                 securityAmortizationProcessing.Price = record.PurchasePriceOrInitailCarryingValue;
                 securityAmortizationProcessing.CouponRate = record.CouponRate;
@@ -157,7 +163,7 @@ namespace Securities_Amortization.Services
                 securityAmortizationProcessing.LastAmortizationDate = coreBankingDate.ToDateTime(TimeOnly.MinValue);
                 securityAmortizationProcessing.CreatedAt = DateTime.UtcNow;
 
-                if (bondcal == null|| bondcal.Data == null) 
+                if (bondcal == null|| bondcal.Data == null && record.Portfolio_Type_Category == Portfolio_Type_Category.Amortized_Cost) 
                 {
                     message = $"{record.SecurityName} AllBondCal Failed";
                     securityAmortizationProcessing.Message = message;
@@ -177,23 +183,26 @@ namespace Securities_Amortization.Services
                 decimal Is_holiday_weekend = expectedNoofAccruals * dailyAmortizationAmount;
                 dailyAmortizationAmount += Is_holiday_weekend;
 
-                securityAmortizationProcessing.PurchasePrice = calbond.CleanPrice.Value;
+               
                 securityAmortizationProcessing.DailyAmortizationAmount = dailyAmortizationAmount;
                 securityAmortizationProcessing.TotalDiscount = totalDiscount;
 
-
-                postJournal = await JournalPostAmortizationsed(record, dailyAmortizationAmount, bondcal.Data.BondConsideration, model.branchCode);
+                if (record.Portfolio_Type_Category == Portfolio_Type_Category.Amortized_Cost)
+                    postJournal = await JournalPostAmortizationsed(record, dailyAmortizationAmount, bondcal.Data.BondConsideration, model.branchCode);
+                else
+                    postJournal = await JournalPostAmortizationsed(record, dailyAmortizationAmount, record.CurrentCarryingValue, model.branchCode);
+                
                 if (postJournal != null && postJournal.value != null && postJournal.IsSuccess && !postJournal.hasError)
                 {
 
                     message = $"{record.SecurityName}, Daily Amortization accrual for booking {record.SecurityCode} is {dailyAmortizationAmount}";
-                    await _eocLogService.PublishEocLogSecurityAmortization(model, null, 0, false, lastactivity, postJournal.ErrorMessage, "", Environment.GetEnvironmentVariable(EnvNames.SecurityAssetGl), Environment.GetEnvironmentVariable(EnvNames.InterestIncomeGl));
+                    await _eocLogService.PublishEocLogSecurityAmortization(model, null, 0, true, lastactivity, postJournal.ErrorMessage, "", Environment.GetEnvironmentVariable(EnvNames.SecurityAssetGl), Environment.GetEnvironmentVariable(EnvNames.InterestIncomeGl));
 
                 }
                 else
                 {
                     message = $"{record.SecurityName} {postJournal?.ErrorMessage}";
-                    await _eocLogService.PublishEocLogSecurityAmortization(model, null, 0, true, lastactivity, postJournal.ErrorMessage, "", Environment.GetEnvironmentVariable(EnvNames.SecurityAssetGl), Environment.GetEnvironmentVariable(EnvNames.InterestIncomeGl));
+                    await _eocLogService.PublishEocLogSecurityAmortization(model, null, 0, false, lastactivity, postJournal.ErrorMessage, "", Environment.GetEnvironmentVariable(EnvNames.SecurityAssetGl), Environment.GetEnvironmentVariable(EnvNames.InterestIncomeGl));
                 }
                 securityAmortizationProcessing.Message = message;
                 securityAmortizationProcessing.Request = JsonConvert.SerializeObject(model);
