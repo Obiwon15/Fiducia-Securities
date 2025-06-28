@@ -66,15 +66,25 @@ public class InterestAccrualRepository : IInterestAccrualRepository
                 pc."CouponRecievableAccount",
                 pc."PorLAccount",
                 ia."CumulativeAccruedInterest" AS "PreviousCumulativeAccruedInterest",
+                ROUND(ABS(sb."Position") * COALESCE(p."CouponRate", 0) / 100.0 * 1 /
+                    CASE
+                        WHEN p."CountBasis" = 1 THEN 365.0
+                        WHEN p."CountBasis" = 2 THEN 360.0
+                        WHEN p."CountBasis" = 3 THEN 360.0
+                        ELSE 365.0
+                    END,
+                8) AS "DailyAccrual",
                 (
-                COALESCE(ia."CumulativeAccruedInterest", 0) +
-                ROUND(ABS(sb."Position") * COALESCE(p."CouponRate", 0) * @accrualDays /
-                    CASE 
-                        WHEN p."CountBasis" = 1 THEN 365
-                        WHEN p."CountBasis" = 2 THEN 360
-                        WHEN p."CountBasis" = 3 THEN 360
-                        ELSE 365
-                    END, 8)
+                    COALESCE(ia."CumulativeAccruedInterest", 0) +
+                    ROUND(
+                        ABS(sb."Position") * COALESCE(p."CouponRate", 0) / 100.0 * 1 /
+                        CASE
+                            WHEN p."CountBasis" = 1 THEN 365.0
+                            WHEN p."CountBasis" = 2 THEN 360.0
+                            WHEN p."CountBasis" = 3 THEN 360.0
+                            ELSE 365.0
+                        END,
+                    8)
                 ) AS "NewCumulativeAccrual"
             FROM 
                 "SecurityBookings" sb
@@ -100,7 +110,7 @@ public class InterestAccrualRepository : IInterestAccrualRepository
                 AND p."CouponRate" > 0
                 AND p."CouponFrequency" != 0;
             """;
-        var result = await _interestAccruals.ExecuteSqlQueryAsync<AccrualBatchBookingDto>(sql, new { coreBankingDate = coreBankingDate.ToDateTime(TimeOnly.MinValue) });
+        var result = await _interestAccruals.ExecuteSqlQueryAsync<AccrualBatchBookingDto>(sql, new { coreBankingDate = coreBankingDate.ToDateTime(TimeOnly.MinValue), accrualDays });
         return result;
     }
 
