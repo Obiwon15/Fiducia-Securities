@@ -47,7 +47,7 @@ public class InterestAccrualRepository : IInterestAccrualRepository
                 sb."Created_By_Id",
                 sb."CustomerPortfolioId",
                 sb."SubAccountId",
-                p."ProductId",
+                p."Id",
                 p."SecurityCode",
                 COALESCE(p."CouponRate", 0) AS "CouponRate",
                 COALESCE(p."LastCouponDate", '0001-01-01') AS "LastCouponDate",
@@ -68,7 +68,7 @@ public class InterestAccrualRepository : IInterestAccrualRepository
                 AND sb."Position" != 0
                 AND sb."MaturityDate" > @coreBankingDate;
             """;
-        var result = await _interestAccruals.ExecuteSqlQueryAsync<AccrualBatchBookingDto>(sql, new { coreBankingDate = coreBankingDate.ToString() });
+        var result = await _interestAccruals.ExecuteSqlQueryAsync<AccrualBatchBookingDto>(sql, new { coreBankingDate = coreBankingDate.ToDateTime(TimeOnly.MinValue) });
         return result;
     }
 

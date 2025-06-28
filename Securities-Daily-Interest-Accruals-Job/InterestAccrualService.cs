@@ -72,6 +72,7 @@ public class InterestAccrualService : IInterestAccrualService
         {
             _logger.LogInformation("Starting daily interest accrual processing for Date: {coreBankingDate}", coreBankingDate);
 
+            var testingSql = await _interestAccrualRepository.GetAccrualBatchBooking(coreBankingDate);
             var loginResponse = await _loginService.SystemUserLogin();
             var loginToken = loginResponse.access;
 
@@ -94,7 +95,6 @@ public class InterestAccrualService : IInterestAccrualService
                     (DateOnly.Parse(isHolidayData.data.next_business_day).DayNumber - coreBankingDate.DayNumber) : 1,
                 JobId = model.eocRunId,
             };
-            var testingSql = await _interestAccrualRepository.GetAccrualBatchBooking(coreBankingDate);
             // Get active securities query
             var activeBookingsQuery = await _securityBooking.GetAllQueryable(
                 filter: booking =>

@@ -12,11 +12,11 @@ public class AccrualBatchBookingDto
     public decimal FaceValue { get; set; }
     public decimal Price { get; set; }
     public decimal? CurrentAccruedInterest { get; set; }
-    public DateOnly ValueDate { get; set; }
-    public DateOnly MaturityDate { get; set; }
-    public string PortfolioTypeCategory { get; set; }
-    public string CustomerInvestmentAccount { get; set; }
-    public string Approved_By_BranchName { get; set; }
+    public DateTime ValueDate { get; set; }
+    public DateTime MaturityDate { get; set; }
+    public Portfolio_Type_Category PortfolioTypeCategory { get; set; }
+    public string? CustomerInvestmentAccount { get; set; }
+    public string? Approved_By_BranchName { get; set; }
     public string Created_By_Branch { get; set; }
     public BookingType BookingType { get; set; }
     public decimal Discount_Premium { get; set; }
@@ -30,27 +30,27 @@ public class AccrualBatchBookingDto
     public decimal? BuyConsideration { get; set; }
     public decimal? SellConsideration { get; set; }
     public decimal? WithHoldingTax { get; set; }
-    public string SellCounterParty { get; set; }
-    public string BuyCounterParty { get; set; }
+    public string? SellCounterParty { get; set; }
+    public string? BuyCounterParty { get; set; }
     public Guid? SecurityBookingRequestId { get; set; }
     public decimal? FMDQCharge { get; set; }
     public decimal? CustodyFee { get; set; }
     public string Created_By_BranchName { get; set; }
-    public string Department { get; set; }
+    public string? Department { get; set; }
     public string Created_By_Id { get; set; }
     public Guid? CustomerPortfolioId { get; set; }
     public Guid? SubAccountId { get; set; }
     // Product fields
     public decimal CouponRate { get; set; }
-    public int CouponFrequency { get; set; }
+    public SecurityPurchaseIntervals? CouponFrequency { get; set; }
     public CountBasis CountBasis { get; set; }
-    public DateOnly? NextCouponDate { get; set; }
-    public DateOnly LastCouponDate { get; set; }
-    public DateOnly ProductMaturityDate { get; set; }
-    public Security_Category InterestBearingInstrumentType { get; set; }
+    public DateTime? NextCouponDate { get; set; }
+    public DateTime LastCouponDate { get; set; }
+    public DateTime ProductMaturityDate { get; set; }
+    public Security_Category? InterestBearingInstrumentType { get; set; }
     // PortfolioCategory fields
-    public string CouponRecievableAccount { get; set; }
-    public string PorLAccount { get; set; }
+    public string? CouponRecievableAccount { get; set; }
+    public string? PorLAccount { get; set; }
     // Previous accrual
     public decimal? PreviousCumulativeAccruedInterest { get; set; }
 }
