@@ -1,7 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using Newtonsoft.Json;
-using Newtonsoft.Json.Linq;
 using RetailCore_Securities_Management.Domain.Entities.GLMapping;
 using RetailCore_Securities_Management.Domain.Models;
 using RetailCore_Securities_Management.Infrastructure.Data;
@@ -10,9 +9,7 @@ using RetailCore_Securities_Management.Service.Features.FiscalPeriodFeature;
 using RetailCore_Securities_Management.Service.Features.JobModels;
 using RetailCore_Securities_Management.Service.Features.LoginFeature;
 using Securities_Daily_Interest_Accruals_Job.Repositories;
-using System;
 using System.ComponentModel.DataAnnotations;
-using System.Linq.Expressions;
 
 namespace Securities_Daily_Interest_Accruals_Job;
 
@@ -95,38 +92,22 @@ public class InterestAccrualService : IInterestAccrualService
                 JobId = model.eocRunId,
             };
             // Get active securities query
-            var activeBookings = await _interestAccrualRepository.GetAccrualBatchBooking(coreBankingDate);
-            //var activeBookingsQuery = await _securityBooking.GetAllQueryable(
-            //    filter: booking =>
-            //        booking.ValueDate <= coreBankingDate && // Only settled positions
-            //        booking.ProductType == ProductType.InterestBearing && // Only interest bearing
-            //        !booking.Deleted &&
-            //        booking.Position != 0 && // Has position
-            //        booking.MaturityDate > coreBankingDate); // Not matured
-            //var activeBookings = await activeBookingsQuery.ToListAsync();
-
+            var activeBookings = await _interestAccrualRepository.GetAccrualBatchBooking(coreBankingDate, processingInfo.AccrualDays);
 
             _logger.LogInformation("Found {Count} active security bookings for processing for Date: {coreBankingDate}.",
                 activeBookings.Count(), coreBankingDate);
 
-            foreach (var booking in activeBookings)
+            foreach (var activeBooking in activeBookings)
             {
                 try
                 {
-                    //    var product = await _productRepository.GetByIdAsync(booking.ProductId);
-                    //    if (product == null)
-                    //    {
-                    //        _logger.LogError("Product not found for booking {BookingId}", booking.Id);
-                    //        continue;
-                    //    }
-
-                    await ProcessSecurityBookingAccrual(booking, processingInfo, loginResponse);
+                    await ProcessSecurityBookingAccrual(activeBooking, processingInfo, loginResponse);
                 }
                 catch (Exception ex)
                 {
                     processingInfo.ErrorCount++;
-                    processingInfo.Errors.Add($"Error processing booking {booking.BookingId}: {ex.Message}");
-                    _logger.LogError(ex, "Error processing accrual for booking {BookingId}", booking.BookingId);
+                    processingInfo.Errors.Add($"Error processing booking {activeBooking.BookingId}: {ex.Message}");
+                    _logger.LogError(ex, "Error processing accrual for booking {BookingId}", activeBooking.BookingId);
                 }
             }
 
@@ -151,69 +132,64 @@ public class InterestAccrualService : IInterestAccrualService
     }
 
     private async Task ProcessSecurityBookingAccrual(
-        AccrualBatchBookingDto booking,
-        //Product product,
+        AccrualBatchBookingDto activeSecuritybookingData,
         AccrualProcessingInfo processingInfo,
         LoginResponse loginToken)
     {
         try
         {
-            ValidateBookingData(booking);
-
-            var previousAccrual = await GetPreviousAccrual(booking.BookingId, processingInfo.ProcessingDate);
-
             var dailyAccrual = CalculateDailyAccrual(
-                Math.Abs(booking.Position),
-                booking.CouponRate,
-                booking.CountBasis,
+                Math.Abs(activeSecuritybookingData.Position),
+                activeSecuritybookingData.CouponRate,
+                activeSecuritybookingData.CountBasis,
                 processingInfo.ProcessingDate,
                 processingInfo.AccrualDays);
 
             // Calculate new cumulative accrual
-            var cumulativeAccrual = (previousAccrual?.CumulativeAccruedInterest ?? 0) + dailyAccrual;
+            var cumulativeAccrual = (activeSecuritybookingData.PreviousCumulativeAccruedInterest ?? 0) + dailyAccrual;
 
             var accrualRecord = new InterestAccrual
             {
                 Id = Guid.NewGuid(),
-                SecurityBookingId = booking.BookingId,
-                SecurityCode = booking.SecurityCode,
+                SecurityBookingId = activeSecuritybookingData.BookingId,
+                SecurityCode = activeSecuritybookingData.SecurityCode,
                 AccrualDate = processingInfo.ProcessingDate,
                 DailyAccrualAmount = dailyAccrual,
                 CumulativeAccruedInterest = cumulativeAccrual,
-                CouponRate = booking.CouponRate,
-                NextCouponDate = booking.NextCouponDate.Value,
-                MaturityDate = booking.MaturityDate,
-                PortfolioTypeCategory = booking.PortfolioTypeCategory,
-                DayCountBasis = booking.CountBasis,
-                Currency = booking.Currency,
-                TransactionReference = GenerateTransactionReference(booking.BookingId.ToString(), processingInfo.ProcessingDate),
+                CouponRate = activeSecuritybookingData.CouponRate,
+                NextCouponDate = activeSecuritybookingData.NextCouponDate.Value,
+                MaturityDate = activeSecuritybookingData.MaturityDate,
+                PortfolioTypeCategory = activeSecuritybookingData.PortfolioTypeCategory,
+                DayCountBasis = activeSecuritybookingData.CountBasis,
+                Currency = activeSecuritybookingData.Currency,
+                TransactionReference = GenerateTransactionReference(activeSecuritybookingData.BookingId.ToString(), processingInfo.ProcessingDate),
                 IsActive = true,
                 ProcessingJobId = processingInfo.JobId,
                 DaysAccrued = processingInfo.AccrualDays,
                 IsHolidayPeriod = processingInfo.IsHolidayPeriod,
                 NextBusinessDay = processingInfo.NextBusinessDay,
-                BookingType = booking.BookingType,
-                Position = booking.Position,
+                BookingType = activeSecuritybookingData.BookingType,
+                Position = activeSecuritybookingData.Position,
             };
 
             await _interestAccruals.AddAsync(accrualRecord);
 
             // Handle coupon payment date
-            if (processingInfo.ProcessingDate == booking.NextCouponDate)
+            if (processingInfo.ProcessingDate == activeSecuritybookingData.NextCouponDate)
             {
-                await HandleCouponDate(booking, processingInfo.ProcessingDate);
+                await HandleCouponDate(activeSecuritybookingData, processingInfo.ProcessingDate);
             }
 
             // Post to ledger based on booking type
-            await PostAccrualToLedger(booking, accrualRecord, processingInfo, loginToken);
+            await PostAccrualToLedger(activeSecuritybookingData, accrualRecord, processingInfo, loginToken);
 
             processingInfo.ProcessedCount++;
         }
         catch (Exception ex)
         {
             processingInfo.ErrorCount++;
-            processingInfo.Errors.Add($"Error processing {booking.BookingId}: {ex.Message}");
-            _logger.LogError(ex, "Error processing accrual for booking {BookingId}", booking.BookingId);
+            processingInfo.Errors.Add($"Error processing {activeSecuritybookingData.BookingId}: {ex.Message}");
+            _logger.LogError(ex, "Error processing accrual for booking {BookingId}", activeSecuritybookingData.BookingId);
         }
     }
 
@@ -238,16 +214,6 @@ public class InterestAccrualService : IInterestAccrualService
             booking.NextCouponDate);
     }
 
-    private async Task<InterestAccrual> GetPreviousAccrual(Guid bookingId, DateOnly beforeDate)
-    {
-        var previousAccruals = await _interestAccruals.GetAllQueryable(x =>
-            x.SecurityBookingId == bookingId &&
-            x.AccrualDate < beforeDate,
-            q => q.OrderByDescending(x => x.AccrualDate));
-
-        return previousAccruals?.FirstOrDefault();
-    }
-
     private decimal CalculateDailyAccrual(
         decimal position,
         decimal couponRate,
@@ -267,21 +233,6 @@ public class InterestAccrualService : IInterestAccrualService
 
         var dailyAccrual = (position * perCouponRate) / denominator;
         return Math.Round(dailyAccrual * daysToAccrue, 8);
-    }
-
-    private void ValidateBookingData(AccrualBatchBookingDto booking)
-    {
-        if (booking.CouponRate <= 0)
-            throw new ArgumentException($"Invalid coupon rate for booking {booking.BookingId}");
-
-        if (booking.Position == 0)
-            throw new ArgumentException($"Zero position for booking {booking.BookingId}");
-
-        if (booking.MaturityDate <= booking.ValueDate)
-            throw new ArgumentException($"Invalid maturity date for booking {booking.BookingId}");
-
-        if (booking.CouponFrequency <= 0)
-            throw new ArgumentException($"Invalid coupon frequency for booking {booking.BookingId}");
     }
 
     private string GenerateTransactionReference(string bookingId, DateOnly processingDate)

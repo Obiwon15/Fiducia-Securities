@@ -14,10 +14,10 @@ public class InterestAccrualRepository : IInterestAccrualRepository
         _dbContext = dbContext;
     }
 
-    public async Task<IEnumerable<AccrualBatchBookingDto>> GetAccrualBatchBooking(DateOnly coreBankingDate)
+    public async Task<IEnumerable<AccrualBatchBookingDto>> GetAccrualBatchBooking(DateOnly coreBankingDate, int accrualDays)
     {
         var sql = """
-                SELECT 
+            SELECT 
                 sb."Id" AS "BookingId",
                 p."Id" AS "ProductId",
                 p."SecurityCode",
@@ -65,20 +65,40 @@ public class InterestAccrualRepository : IInterestAccrualRepository
                 p."InterestBearingInstrumentType",
                 pc."CouponRecievableAccount",
                 pc."PorLAccount",
-                NULL AS "PreviousCumulativeAccruedInterest"
+                ia."CumulativeAccruedInterest" AS "PreviousCumulativeAccruedInterest",
+                (
+                COALESCE(ia."CumulativeAccruedInterest", 0) +
+                ROUND(ABS(sb."Position") * COALESCE(p."CouponRate", 0) * @accrualDays /
+                    CASE 
+                        WHEN p."CountBasis" = 1 THEN 365
+                        WHEN p."CountBasis" = 2 THEN 360
+                        WHEN p."CountBasis" = 3 THEN 360
+                        ELSE 365
+                    END, 8)
+                ) AS "NewCumulativeAccrual"
             FROM 
                 "SecurityBookings" sb
             INNER JOIN 
                 "Products" p ON sb."ProductId" = p."Id"
-            INNER JOIN "PortfolioCategories" pc 
-                ON sb."Portfolio_Type_Category" = pc."Category" 
-                AND p."InterestBearingInstrumentType" = pc."Sub_Category"
+            INNER JOIN 
+                "PortfolioCategories" pc ON sb."Portfolio_Type_Category" = pc."Category" 
+                                          AND p."InterestBearingInstrumentType" = pc."Sub_Category"
+            LEFT JOIN LATERAL (
+                SELECT "CumulativeAccruedInterest"
+                FROM "InterestAccruals" ia
+                WHERE ia."SecurityBookingId" = sb."Id"
+                  AND ia."AccrualDate" < '2025-06-12'
+                ORDER BY ia."AccrualDate" DESC
+                LIMIT 1
+            ) ia ON true
             WHERE 
-                sb."ValueDate" <= @coreBankingDate
+                sb."ValueDate" <= '2025-06-12'
                 AND sb."ProductType" = 0  
                 AND sb."Deleted" = false
                 AND sb."Position" != 0
-                AND sb."MaturityDate" > @coreBankingDate;
+                AND sb."MaturityDate" > '2025-06-12'
+                AND p."CouponRate" > 0
+                AND p."CouponFrequency" != 0;
             """;
         var result = await _interestAccruals.ExecuteSqlQueryAsync<AccrualBatchBookingDto>(sql, new { coreBankingDate = coreBankingDate.ToDateTime(TimeOnly.MinValue) });
         return result;
