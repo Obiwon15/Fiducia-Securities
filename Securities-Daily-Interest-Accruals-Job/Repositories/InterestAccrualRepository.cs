@@ -68,7 +68,7 @@ public class InterestAccrualRepository : IInterestAccrualRepository
                 AND sb."Position" != 0
                 AND sb."MaturityDate" > @coreBankingDate;
             """;
-        var result = await _interestAccruals.ExecuteSqlQueryAsync<AccrualBatchBookingDto>(sql, coreBankingDate);
+        var result = await _interestAccruals.ExecuteSqlQueryAsync<AccrualBatchBookingDto>(sql, new { coreBankingDate = coreBankingDate.ToString() });
         return result;
     }
 
