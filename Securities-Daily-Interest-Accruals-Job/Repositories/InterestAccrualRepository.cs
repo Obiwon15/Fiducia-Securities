@@ -15,7 +15,7 @@ public class InterestAccrualRepository : IInterestAccrualRepository
         _dbContext = dbContext;
     }
 
-    public async Task<IEnumerable<AccrualBatchBookingDto>> GetAccrualBatchBooking(AccrualInsertInfo model)
+    public async Task<IEnumerable<AccrualBatchBookingDto>> GetAccrualBatchBooking(AccrualProcessingInfo model)
     {
         var sql = """
             SELECT 
@@ -67,7 +67,13 @@ public class InterestAccrualRepository : IInterestAccrualRepository
                 pc."CouponRecievableAccount",
                 pc."PorLAccount",
                 ia."CumulativeAccruedInterest" AS "PreviousCumulativeAccruedInterest",
-                ROUND(ABS(sb."Position") * COALESCE(p."CouponRate", 0) / 100.0 * 1 /
+                gen_random_uuid() AS "ProcessingInfo",
+                @ProcessingDate :: date AS "ProcessingDate",
+                @ProcessingJobId :: uuid AS "ProcessingJobId",
+                @AccrualDays AS "AccrualDays",
+                @IsHolidayPeriod AS "IsHolidayPeriod",
+                @NextBusinessDay ::date AS "NextBusinessDay",
+                ROUND(ABS(sb."Position") * COALESCE(p."CouponRate", 0) / 100.0 * @AccrualDays /
                     CASE
                         WHEN p."CountBasis" = 1 THEN 365.0
                         WHEN p."CountBasis" = 2 THEN 360.0
@@ -78,7 +84,7 @@ public class InterestAccrualRepository : IInterestAccrualRepository
                 (
                     COALESCE(ia."CumulativeAccruedInterest", 0) +
                     ROUND(
-                        ABS(sb."Position") * COALESCE(p."CouponRate", 0) / 100.0 * 1 /
+                        ABS(sb."Position") * COALESCE(p."CouponRate", 0) / 100.0 * @AccrualDays /
                         CASE
                             WHEN p."CountBasis" = 1 THEN 365.0
                             WHEN p."CountBasis" = 2 THEN 360.0
@@ -98,20 +104,20 @@ public class InterestAccrualRepository : IInterestAccrualRepository
                 SELECT "CumulativeAccruedInterest"
                 FROM "InterestAccruals" ia
                 WHERE ia."SecurityBookingId" = sb."Id"
-                  AND ia."AccrualDate" < '2025-06-12'
+                  AND ia."AccrualDate" < 'CoreBankingDate'
                 ORDER BY ia."AccrualDate" DESC
                 LIMIT 1
             ) ia ON true
             WHERE 
-                sb."ValueDate" <= '2025-06-12'
+                sb."ValueDate" <= @CoreBankingDate
                 AND sb."ProductType" = 0  
                 AND sb."Deleted" = false
                 AND sb."Position" != 0
-                AND sb."MaturityDate" > '2025-06-12'
+                AND sb."MaturityDate" > @CoreBankingDate
                 AND p."CouponRate" > 0
                 AND p."CouponFrequency" != 0;
             """;
-        var result = await _interestAccruals.ExecuteSqlQueryAsync<AccrualBatchBookingDto>(sql, new { coreBankingDate = model.CoreBankingDate.ToDateTime(TimeOnly.MinValue), model.AccrualDays });
+        var result = await _interestAccruals.ExecuteSqlQueryAsync<AccrualBatchBookingDto>(sql, model);
         return result;
     }
 

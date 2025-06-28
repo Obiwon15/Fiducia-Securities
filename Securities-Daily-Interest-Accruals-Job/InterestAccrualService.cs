@@ -71,7 +71,6 @@ public class InterestAccrualService : IInterestAccrualService
 
             var loginResponse = await _loginService.SystemUserLogin();
             var loginToken = loginResponse.access;
-
             var isHolidayData = await _fiscalPeriod.isFiscalPeriodHoliday(startofday, loginToken);
             if (isHolidayData == null || isHolidayData.data == null || !isHolidayData.success)
             {
@@ -89,20 +88,14 @@ public class InterestAccrualService : IInterestAccrualService
                     DateOnly.Parse(isHolidayData.data.next_business_day) : null,
                 AccrualDays = isHolidayData.data.is_holiday ?
                     (DateOnly.Parse(isHolidayData.data.next_business_day).DayNumber - coreBankingDate.DayNumber) : 1,
-                JobId = model.eocRunId,
+                ProcessingJobId = model.eocRunId,
+                CoreBankingDate = coreBankingDate,
+                Status = "Processing",
+                StartTime = DateTime.UtcNow
             };
 
             // Get active securities query
-            var insertAccruralPayload = new AccrualInsertInfo()
-            {
-                AccrualDays = processingInfo.AccrualDays,
-                CoreBankingDate = coreBankingDate, 
-                IsHolidayPeriod = processingInfo.IsHolidayPeriod,
-                NextBusinessDay = processingInfo.NextBusinessDay.Value,
-                ProcessingJobId = processingInfo.JobId,
-                DaysAccrued = processingInfo.AccrualDays,
-            };
-            var activeBookings = await _interestAccrualRepository.GetAccrualBatchBooking(insertAccruralPayload);
+            var activeBookings = await _interestAccrualRepository.GetAccrualBatchBooking(processingInfo);
 
             _logger.LogInformation("Found {Count} active security bookings for processing for Date: {coreBankingDate}.",
                 activeBookings.Count(), coreBankingDate);
@@ -143,7 +136,7 @@ public class InterestAccrualService : IInterestAccrualService
 
     private async Task ProcessSecurityBookingAccrual(
         AccrualBatchBookingDto activeSecuritybookingData,
-        AccrualProcessingInfo processingInfo,
+        //AccrualProcessingInfo processingInfo,
         LoginResponse loginToken)
     {
         try
@@ -164,7 +157,7 @@ public class InterestAccrualService : IInterestAccrualService
                 Currency = activeSecuritybookingData.Currency,
                 TransactionReference = GenerateTransactionReference(activeSecuritybookingData.BookingId.ToString(), processingInfo.ProcessingDate),
                 IsActive = true,
-                ProcessingJobId = processingInfo.JobId,
+                ProcessingJobId = processingInfo.ProcessingJobId,
                 DaysAccrued = processingInfo.AccrualDays,
                 IsHolidayPeriod = processingInfo.IsHolidayPeriod,
                 NextBusinessDay = processingInfo.NextBusinessDay,
