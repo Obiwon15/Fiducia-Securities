@@ -4,10 +4,12 @@ using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
 using RetailCore_Securities_Management.Domain.Entities.GLMapping;
 using RetailCore_Securities_Management.Domain.Models;
+using RetailCore_Securities_Management.Infrastructure.Data;
 using RetailCore_Securities_Management.Service.Features.EocLogFeature;
 using RetailCore_Securities_Management.Service.Features.FiscalPeriodFeature;
 using RetailCore_Securities_Management.Service.Features.JobModels;
 using RetailCore_Securities_Management.Service.Features.LoginFeature;
+using Securities_Daily_Interest_Accruals_Job.Repositories;
 using System;
 using System.ComponentModel.DataAnnotations;
 using System.Linq.Expressions;
@@ -28,6 +30,8 @@ public class InterestAccrualService : IInterestAccrualService
     private const int RETRY_DELAY_MS = 1000;
     private readonly IHttpHelper _httpHelper;
     private readonly IEocLogService _eocLogService;
+    private readonly IEodRepository _eodRepository;
+    private readonly IInterestAccrualRepository _interestAccrualRepository;
 
     public InterestAccrualService(
         IGenericRepository<SecurityBooking> securityBooking,
@@ -40,7 +44,9 @@ public class InterestAccrualService : IInterestAccrualService
         IHttpHelper httpHelper,
 
     ILogger<InterestAccrualService> logger,
-    IEocLogService eocLogService)
+    IEocLogService eocLogService,
+    IEodRepository eodRepository,
+    IInterestAccrualRepository interestAccrualRepository)
     {
         _securityBooking = securityBooking;
         _productRepository = productRepository;
@@ -52,6 +58,8 @@ public class InterestAccrualService : IInterestAccrualService
         _fiscalPeriod = fiscalPeriod;
         _httpHelper = httpHelper;
         _eocLogService = eocLogService;
+        _eodRepository = eodRepository;
+        _interestAccrualRepository = interestAccrualRepository;
     }
 
     public async Task ProcessDailyAccruals(EocRequestModel model)
@@ -71,8 +79,8 @@ public class InterestAccrualService : IInterestAccrualService
             if (isHolidayData == null || isHolidayData.data == null || !isHolidayData.success)
             {
                 var message = $"Failed to retrieve holiday info for Date: {coreBankingDate}";
-                _logger.LogWarning("Failed to retrieve holiday info for Date: {coreBankingDate}. Message: {Message}",
-                    coreBankingDate, message);
+                _logger.LogWarning("Failed to retrieve holiday info for Date: {coreBankingDate}. Message: {Message} Model: {mode}",
+                    coreBankingDate, message, model);
                 throw new ValidationException(message);
             }
 
@@ -84,9 +92,9 @@ public class InterestAccrualService : IInterestAccrualService
                     DateOnly.Parse(isHolidayData.data.next_business_day) : null,
                 AccrualDays = isHolidayData.data.is_holiday ?
                     (DateOnly.Parse(isHolidayData.data.next_business_day).DayNumber - coreBankingDate.DayNumber) : 1,
-                JobId = Guid.NewGuid()
+                JobId = model.eocRunId,
             };
-
+            var testingSql = await _interestAccrualRepository.GetAccrualBatchBooking(coreBankingDate);
             // Get active securities query
             var activeBookingsQuery = await _securityBooking.GetAllQueryable(
                 filter: booking =>
@@ -98,8 +106,8 @@ public class InterestAccrualService : IInterestAccrualService
 
             var activeBookings = await activeBookingsQuery.ToListAsync();
 
-            _logger.LogInformation("Found {Count} active security bookings for processing",
-                activeBookings.Count);
+            _logger.LogInformation("Found {Count} active security bookings for processing for Date: {coreBankingDate}.",
+                activeBookings.Count, coreBankingDate);
 
             foreach (var booking in activeBookings)
             {

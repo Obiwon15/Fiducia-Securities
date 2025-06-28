@@ -2,6 +2,7 @@ using Hangfire;
 using Microsoft.AspNetCore.Diagnostics.HealthChecks;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
+using RepoDb;
 using RetailCore_Securities_Management.Api;
 using RetailCore_Securities_Management.Api.Extentions;
 using RetailCore_Securities_Management.Api.Middlewares;
@@ -13,6 +14,7 @@ using RetailCore_Securities_Management.Service.Util;
 using Securities_Amortization.Services;
 using Securities_Coupon_Pay_Processing_Job;
 using Securities_Daily_Interest_Accruals_Job;
+using Securities_Daily_Interest_Accruals_Job.Repositories;
 using Securities_Maturity_Processing.Services;
 using Securities_Revaluation_Job.Services;
 using Serilog;
@@ -50,6 +52,7 @@ builder.Host.UseSerilog(logger);
 // }
 //  )
 // );
+RepoDb.GlobalConfiguration.Setup().UsePostgreSql();
 
 // Add services to the container.
 builder.Services.AddHttpClient<IHttpHelper, HttpHelper>()
@@ -140,6 +143,7 @@ builder.Services.AddScoped<IMarkToMarketProcessor, MarkToMarketProcessor>();
 builder.Services.AddScoped<IAmortizationService, AmortizationService>();
 builder.Services.AddScoped<IEodRepository, EodRepository>();
 builder.Services.AddScoped<IInterestAccrualService, InterestAccrualService>();
+builder.Services.AddScoped<IInterestAccrualRepository, InterestAccrualRepository>();
 builder.Services.AddScoped<ICouponPaymentService, CouponPaymentService>();
 builder.Services.AddScoped<IMaturityProcessorService, MaturityProcessingService>();
 
