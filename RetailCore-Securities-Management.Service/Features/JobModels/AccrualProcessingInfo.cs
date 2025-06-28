@@ -13,3 +13,13 @@ public class AccrualProcessingInfo
     public int ErrorCount { get; set; }
     public List<string> Errors { get; } = new();
 }
+
+public class AccrualInsertInfo
+{
+    public Guid ProcessingJobId { get; set; }
+    public int DaysAccrued { get; set; }
+    public bool IsHolidayPeriod { get; set; }
+    public DateOnly NextBusinessDay { get; set; }
+    public DateOnly CoreBankingDate { get; set; }
+    public int AccrualDays { get; set; }
+}

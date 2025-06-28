@@ -91,8 +91,18 @@ public class InterestAccrualService : IInterestAccrualService
                     (DateOnly.Parse(isHolidayData.data.next_business_day).DayNumber - coreBankingDate.DayNumber) : 1,
                 JobId = model.eocRunId,
             };
+
             // Get active securities query
-            var activeBookings = await _interestAccrualRepository.GetAccrualBatchBooking(coreBankingDate, processingInfo.AccrualDays);
+            var insertAccruralPayload = new AccrualInsertInfo()
+            {
+                AccrualDays = processingInfo.AccrualDays,
+                CoreBankingDate = coreBankingDate, 
+                IsHolidayPeriod = processingInfo.IsHolidayPeriod,
+                NextBusinessDay = processingInfo.NextBusinessDay.Value,
+                ProcessingJobId = processingInfo.JobId,
+                DaysAccrued = processingInfo.AccrualDays,
+            };
+            var activeBookings = await _interestAccrualRepository.GetAccrualBatchBooking(insertAccruralPayload);
 
             _logger.LogInformation("Found {Count} active security bookings for processing for Date: {coreBankingDate}.",
                 activeBookings.Count(), coreBankingDate);

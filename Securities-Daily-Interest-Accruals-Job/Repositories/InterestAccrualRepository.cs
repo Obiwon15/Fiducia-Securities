@@ -1,5 +1,6 @@
 using Dapper;
 using Microsoft.EntityFrameworkCore;
+using RetailCore_Securities_Management.Service.Features.JobModels;
 
 namespace Securities_Daily_Interest_Accruals_Job.Repositories;
 
@@ -14,7 +15,7 @@ public class InterestAccrualRepository : IInterestAccrualRepository
         _dbContext = dbContext;
     }
 
-    public async Task<IEnumerable<AccrualBatchBookingDto>> GetAccrualBatchBooking(DateOnly coreBankingDate, int accrualDays)
+    public async Task<IEnumerable<AccrualBatchBookingDto>> GetAccrualBatchBooking(AccrualInsertInfo model)
     {
         var sql = """
             SELECT 
@@ -110,7 +111,7 @@ public class InterestAccrualRepository : IInterestAccrualRepository
                 AND p."CouponRate" > 0
                 AND p."CouponFrequency" != 0;
             """;
-        var result = await _interestAccruals.ExecuteSqlQueryAsync<AccrualBatchBookingDto>(sql, new { coreBankingDate = coreBankingDate.ToDateTime(TimeOnly.MinValue), accrualDays });
+        var result = await _interestAccruals.ExecuteSqlQueryAsync<AccrualBatchBookingDto>(sql, new { coreBankingDate = model.CoreBankingDate.ToDateTime(TimeOnly.MinValue), model.AccrualDays });
         return result;
     }
 
