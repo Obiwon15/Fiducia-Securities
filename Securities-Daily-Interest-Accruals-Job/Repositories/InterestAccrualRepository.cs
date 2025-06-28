@@ -118,19 +118,6 @@ public class InterestAccrualRepository : IInterestAccrualRepository
                 AND p."CouponRate" > 0
                 AND p."CouponFrequency" != 0;
             """;
-        //var processingInfo = new 
-        //{
-        //    CoreBankingDate = new DateOnly(2025, 6, 12).ToDateTime(TimeOnly.MinValue),
-        //    ProcessingDate = new DateOnly(2025, 6, 12).ToDateTime(TimeOnly.MinValue),
-        //    NextBusinessDay = new DateOnly(2025, 6, 13).ToDateTime(TimeOnly.MinValue),
-        //    AccrualDays = 1,
-        //    IsHolidayPeriod = false,
-        //    Status = "InProgress",
-        //    StartTime = DateTime.UtcNow,
-        //    ProcessedCount = 0,
-        //    ErrorCount = 0
-        //    // Errors list is already initialized
-        //};
         var result = await _interestAccruals.ExecuteSqlQueryAsync<AccrualBatchBookingDto>(sql, model);
         return result;
     }
