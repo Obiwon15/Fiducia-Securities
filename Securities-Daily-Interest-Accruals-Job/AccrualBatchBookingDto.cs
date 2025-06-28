@@ -40,6 +40,7 @@ public class AccrualBatchBookingDto
     public string Created_By_Id { get; set; }
     public Guid? CustomerPortfolioId { get; set; }
     public Guid? SubAccountId { get; set; }
+    public string SecurityName { get; set; }
     // Product fields
     public decimal CouponRate { get; set; }
     public SecurityPurchaseIntervals? CouponFrequency { get; set; }

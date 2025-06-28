@@ -1,12 +1,17 @@
+using Dapper;
+using Microsoft.EntityFrameworkCore;
+
 namespace Securities_Daily_Interest_Accruals_Job.Repositories;
 
 public class InterestAccrualRepository : IInterestAccrualRepository
 {
     private readonly IGenericRepository<InterestAccrual> _interestAccruals;
+    private readonly SecurityDbContext _dbContext;
 
-    public InterestAccrualRepository(IGenericRepository<InterestAccrual> interestAccruals)
+    public InterestAccrualRepository(IGenericRepository<InterestAccrual> interestAccruals, SecurityDbContext dbContext)
     {
         _interestAccruals = interestAccruals;
+        _dbContext = dbContext;
     }
 
     public async Task<IEnumerable<AccrualBatchBookingDto>> GetAccrualBatchBooking(DateOnly coreBankingDate)
@@ -49,6 +54,7 @@ public class InterestAccrualRepository : IInterestAccrualRepository
                 sb."Created_By_Id",
                 sb."CustomerPortfolioId",
                 sb."SubAccountId",
+                sb."SecurityName",
                 COALESCE(p."CouponRate", 0) AS "CouponRate",
                 p."CouponFrequency",
                 p."CountBasis",
@@ -75,6 +81,34 @@ public class InterestAccrualRepository : IInterestAccrualRepository
             """;
         var result = await _interestAccruals.ExecuteSqlQueryAsync<AccrualBatchBookingDto>(sql, new { coreBankingDate = coreBankingDate.ToDateTime(TimeOnly.MinValue) });
         return result;
+    }
+
+    public async Task<int> UpdateEntityAsync<T>(T entity, string keyColumn = "Id", CancellationToken cancellationToken = default) where T : class
+    {
+        if (entity == null) throw new ArgumentNullException(nameof(entity));
+
+        // Use EF Core metadata to get actual table name
+        var tableName = _dbContext.Model.FindEntityType(typeof(T))?.GetTableName()
+                        ?? throw new InvalidOperationException($"Unable to find table for type {typeof(T).Name}");
+
+        var type = typeof(T);
+        var properties = type.GetProperties()
+            .Where(p => p.Name != keyColumn && p.CanRead && p.GetValue(entity) != null)
+            .ToList();
+
+        if (!properties.Any())
+            throw new InvalidOperationException("No updatable properties found.");
+
+        var setClause = string.Join(", ", properties.Select(p => $"\"{p.Name}\" = @{p.Name}"));
+
+        var sql = $"""
+        UPDATE "{tableName}"
+        SET {setClause}
+        WHERE "{keyColumn}" = @{keyColumn};
+    """;
+
+        return await _dbContext.Connection.ExecuteAsync(
+            new CommandDefinition(sql, entity, cancellationToken: cancellationToken));
     }
 
     public Dictionary<Guid, decimal> PrevAccruals(List<Guid> bookingIds)
