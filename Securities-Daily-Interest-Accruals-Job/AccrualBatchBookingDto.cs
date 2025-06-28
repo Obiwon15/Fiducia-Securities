@@ -41,6 +41,7 @@ public class AccrualBatchBookingDto
     public Guid? CustomerPortfolioId { get; set; }
     public Guid? SubAccountId { get; set; }
     public string SecurityName { get; set; }
+    public decimal? MtmAdjustmentAmount { get; set; }
     // Product fields
     public decimal CouponRate { get; set; }
     public SecurityPurchaseIntervals? CouponFrequency { get; set; }

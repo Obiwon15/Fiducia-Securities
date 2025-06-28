@@ -141,33 +141,6 @@ namespace RetailCore_Securities_Management.Infrastructure
             return results;
         }
 
-        public async Task<int> UpdateEntityAsync(T entity, string keyColumn = "Id", CancellationToken cancellationToken = default)
-        {
-            if (entity == null) throw new ArgumentNullException(nameof(entity));
-
-            var tableName = _dbContext.Model.FindEntityType(typeof(T))?.GetTableName()
-                            ?? throw new InvalidOperationException($"Unable to find table for type {typeof(T).Name}");
-
-            var type = typeof(T);
-            var properties = type.GetProperties()
-                .Where(p => p.Name != keyColumn && p.CanRead && p.GetValue(entity) != null)
-                .ToList();
-
-            if (!properties.Any())
-                throw new InvalidOperationException("No updatable properties found.");
-
-            var setClause = string.Join(", ", properties.Select(p => $"\"{p.Name}\" = @{p.Name}"));
-
-            var sql = $"""
-                        UPDATE "{tableName}"
-                        SET {setClause}
-                        WHERE "{keyColumn}" = @{keyColumn};
-                      """;
-
-            return await _dbContext.Connection.ExecuteAsync(
-                new CommandDefinition(sql, entity, cancellationToken: cancellationToken));
-        }
-
         public async Task<int> UpdateEntityAsync(object updateValues, object keyValue, string keyColumn = "Id", CancellationToken cancellationToken = default)
         {
             if (updateValues == null) throw new ArgumentNullException(nameof(updateValues));

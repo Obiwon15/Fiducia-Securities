@@ -55,6 +55,7 @@ public class InterestAccrualRepository : IInterestAccrualRepository
                 sb."CustomerPortfolioId",
                 sb."SubAccountId",
                 sb."SecurityName",
+                sb."Mtm_Adjustment_Amount" AS "MtmAdjustmentAmount",
                 COALESCE(p."CouponRate", 0) AS "CouponRate",
                 p."CouponFrequency",
                 p."CountBasis",

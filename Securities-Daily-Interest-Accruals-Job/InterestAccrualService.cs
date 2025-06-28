@@ -201,7 +201,7 @@ public class InterestAccrualService : IInterestAccrualService
             // Handle coupon payment date
             if (processingInfo.ProcessingDate == booking.NextCouponDate)
             {
-                await HandleCouponDate(booking, booking, processingInfo.ProcessingDate);
+                await HandleCouponDate(booking, processingInfo.ProcessingDate);
             }
 
             // Post to ledger based on booking type
@@ -217,20 +217,25 @@ public class InterestAccrualService : IInterestAccrualService
         }
     }
 
-    private async Task HandleCouponDate(SecurityBooking booking, Product product, DateOnly processingDate)
+    private async Task HandleCouponDate(AccrualBatchBookingDto booking, DateOnly processingDate)
     {
-        product.LastCouponDate = product.NextCouponDate;
-        product.NextCouponDate = CouponDates.COUPNCDCalc(
+        booking.LastCouponDate = booking.NextCouponDate.Value;
+        booking.NextCouponDate = CouponDates.COUPNCDCalc(
             processingDate,
-            product.MaturityDate,
-            (int)product.CouponFrequency); // Use correct frequency
+            booking.MaturityDate,
+            (int)booking.CouponFrequency);
 
-        await _productRepository.UpdateAsync(product);
+        await _productRepository.UpdateEntityAsync(
+            new
+            {
+                LastCouponDate = booking.NextCouponDate.Value,
+                NextCouponDate = CouponDates.COUPNCDCalc(processingDate, booking.MaturityDate, (int)booking.CouponFrequency)
+            }, booking.ProductId);
 
         _logger.LogInformation(
             "Reset accrual for booking {BookingId} on coupon date. New next coupon date: {NextCouponDate}",
-            booking.Id,
-            product.NextCouponDate);
+            booking.BookingId,
+            booking.NextCouponDate);
     }
 
     private async Task<InterestAccrual> GetPreviousAccrual(Guid bookingId, DateOnly beforeDate)
@@ -374,7 +379,7 @@ public class InterestAccrualService : IInterestAccrualService
 
             // Update booking's accrued interest
             booking.CurrentAccruedInterest = (booking?.CurrentAccruedInterest ?? 0) + accrual.DailyAccrualAmount;
-            await _securityBooking.UpdateEntityAsync(booking);
+            await _securityBooking.UpdateEntityAsync(new { CurrentAccruedInterest = (booking?.CurrentAccruedInterest ?? 0) + accrual.DailyAccrualAmount }, booking.BookingId);
 
             _logger.LogInformation(
                 "Successfully posted accrual for booking {BookingId}, Amount: {Amount}, Portfolio: {Portfolio}",
@@ -384,7 +389,7 @@ public class InterestAccrualService : IInterestAccrualService
         }
         catch (Exception ex)
         {
-            _logger.LogError(ex, "Error posting journal for booking {BookingId}", booking.Id);
+            _logger.LogError(ex, "Error posting journal for booking {BookingId}", booking.BookingId);
             throw;
         }
     }
@@ -448,11 +453,11 @@ public class InterestAccrualService : IInterestAccrualService
 
                 // Accrual Specific
                 AccrualDays = processingInfo.AccrualDays,
-                Narration = $"Daily Interest Accrual for {booking.SecurityCode} - {booking.Portfolio_Type_Category} - {booking.BookingType}",
+                Narration = $"Daily Interest Accrual for {booking.SecurityCode} - {booking.PortfolioTypeCategory} - {booking.BookingType}",
 
                 // Additional Fields
                 Discount_Premium = booking.Discount_Premium,
-                Mtm_Adjustment_Amount = booking?.Mtm_Adjustment_Amount ?? 0,
+                Mtm_Adjustment_Amount = booking?.MtmAdjustmentAmount ?? 0,
                 Commission = 0, // No commission for accruals
                 TradeDirection = null, // Not applicable for accruals,
                 BuyPrice = booking?.BuyPrice ?? booking.Price, // confirm this logic and know why Buyg Price is not nullable
@@ -477,23 +482,23 @@ public class InterestAccrualService : IInterestAccrualService
 
             // Validate critical fields
             if (string.IsNullOrEmpty(transaction.SecurityCode))
-                throw new ValidationException($"Security code is required for booking {booking.Id}");
+                throw new ValidationException($"Security code is required for booking {booking.BookingId}");
 
             if (transaction.AccruedInterest <= 0)
-                throw new ValidationException($"Invalid accrued interest amount for booking {booking.Id}");
+                throw new ValidationException($"Invalid accrued interest amount for booking {booking.BookingId}");
 
             await _securityTransaction.AddAsync(transaction);
 
             _logger.LogInformation(
                 "Saved accrual transaction for booking {BookingId}, Amount: {Amount}, Portfolio: {Portfolio}, TransactionId: {TransactionId}",
-                booking.Id,
+                booking.BookingId,
                 transaction.AccruedInterest,
                 transaction.CustomerPortfolioId,
                 transaction.TransactionId);
         }
         catch (Exception ex)
         {
-            _logger.LogError(ex, "Error saving accrual transaction for booking {BookingId}", booking.Id);
+            _logger.LogError(ex, "Error saving accrual transaction for booking {BookingId}", booking.BookingId);
             throw;
         }
     }
