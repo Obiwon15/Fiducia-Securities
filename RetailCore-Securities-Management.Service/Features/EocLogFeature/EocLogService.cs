@@ -61,8 +61,7 @@ namespace RetailCore_Securities_Management.Service.Features.EocLogFeature
             await PublishEocLog(eocLogModel);
         }
 
-        public async Task PublishEocLogSecurityAmortization(EocRequestModel requestModel, SecurityAmortization booking, decimal? dailyInterest, 
-            bool isSuccess, bool isLastActivity, string message, string auditLogToken, string interestAccrualLedgerCode, string interestExpenseLedgerCode)
+        public async Task PublishEocLogSecurityAmortization(EocRequestModel requestModel, SecurityAmortization booking, decimal? dailyInterest, bool isSuccess, bool isLastActivity, string message, string auditLogToken, string interestAccrualLedgerCode, string interestExpenseLedgerCode)
         {
             isLastActivity = false;
             try
@@ -135,6 +134,7 @@ namespace RetailCore_Securities_Management.Service.Features.EocLogFeature
                 _logger.LogError($"PublishEocLogInterest Error:  {ex}");
             }
         }
+      
         public async Task PublishEocLogNoRecord(EocRequestModel requestModel, SecurityAmortization booking, decimal? dailyInterest, bool isSuccess, bool isLastActivity, string message, string auditLogToken)
         {
             isLastActivity = false;
@@ -203,74 +203,6 @@ namespace RetailCore_Securities_Management.Service.Features.EocLogFeature
                 _logger.LogError($"PublishEocLogInterest Error:  {ex}");
             }
         }
-
-
-
-        //public async Task PublishEocLogMaturity(EocRequestModel requestModel, InvestmentBooking booking, InvestmentProduct? product, decimal? interest, bool isSuccess, bool isLastActivity, string errors, string message, string auditLogToken)
-        //{
-        //    var savedTables = new List<string> {
-        //            "InvestmentBookings", "InvestmentBookingActitvityLog"
-        //        };
-        //    var logObjects = new List<LogObject>();
-        //    if (product == null)
-        //    {
-        //        _logger.Warning("EOC Logging - activity failed: product not attached to this booking");
-        //        errors += "activity failed: product not attached to this booking; ";
-        //    }
-        //    var logObj = new LogObject
-        //    {
-        //        accountNumber = booking?.AccountforLiquidation,
-        //        calculatedInterest = interest != null ? interest.Value : null,
-        //        amountToAccrue = interest != null ? interest.Value : null,
-        //        interestAccrualLedgerCode = product?.InterestAccount ?? null,
-        //        reasonForFailure = errors,
-        //        interestExpenseLedgerCode = product?.ExpenseAccount ?? null,
-        //    };
-        //    logObjects.Add(logObj);
-        //    var eocLogModel = new PublishActivityLogModel();
-
-        //    LogData log = new();
-        //    log.eocRunId = requestModel.eocRunId;
-        //    log.eocRunName = requestModel.eocRunName;
-        //    log.stageId = requestModel.stageId;
-        //    log.stageName = requestModel.stageName;
-        //    log.activityId = requestModel.activityId;
-        //    log.activityName = requestModel.activityName;
-        //    log.module = requestModel.module;
-        //    log.branchCode = requestModel.branchCode;
-        //    log.branchName = requestModel.branchName;
-        //    log.impactedDatabaseTables = savedTables;
-        //    log.logLevel = "Info";
-        //    log.logMessage = $"{booking?.InvestmentId},  {message}";
-        //    log.logObjects = logObjects;
-        //    log.activityStatus = "Successful";
-        //    log.timeStamp = DateTime.UtcNow.ToString();
-        //    log.totalNumberOfStages = requestModel.totalNumberOfStages;
-        //    log.totalNumberOfActivities = requestModel.totalNumberOfActivities;
-        //    log.sortCode = requestModel.sortCode;
-        //    log.totalSuccessful = isSuccess == true ? 1 : 0;
-        //    log.totalFailed = isSuccess == true ? 0 : 1;
-        //    log.isRetry = requestModel.isRetry;
-        //    if (isSuccess)
-        //    {
-        //        log.activityStatus = "Successful";
-        //    }
-        //    else
-        //    {
-        //        log.activityStatus = "Failed";
-        //    }
-        //    log.hasActivityRunEnded = isLastActivity;
-        //    eocLogModel.logData.Add(log);
-
-        //    await _eodAuditLogService.AuditLogEODValues(log.eocRunId.ToString() ?? "", log, errors, auditLogToken);
-
-        //    await _eocLogService.PublishEocLog(eocLogModel);
-
-        //    //if (log.hasActivityRunEnded == true)
-        //    //{
-        //    //    await PostEocAccruralNotifier(log);
-        //    //}
-        //}
 
         public async Task PublishFirstEocLogSecuritySell(EocRequestModel requestModel, int total, string auditLogToken)
         {
@@ -354,74 +286,6 @@ namespace RetailCore_Securities_Management.Service.Features.EocLogFeature
             //    await PostEocAccruralNotifier(log);
             //}
         }
-
-        //public async Task PublishEocLogCouponPayment(EocRequestModel requestModel, InvestmentBooking booking, InvestmentProduct? product, decimal? couponAmount, bool isSuccess, bool isLastActivity, string errors, string message, string auditLogToken)
-        //{
-        //    var savedTables = new List<string> {
-        //            "InvestmentBookings", "InvestmentBookingActitvityLog", "SecurityPurchase"
-        //        };
-        //    var logObjects = new List<LogObject>();
-        //    //if (product == null)
-        //    //{
-        //    //    _logger.Warning("EOC Logging - activity failed: product not attached to this booking");
-        //    //    errors += "activity failed: product not attached to this booking; ";
-        //    //}
-        //    var accountMapping = product
-        //           .MoneyMarketProductGlMapping.Find(c => c.MoneyMarketGlType == MoneyMarketGlType.UponCouponPayment);
-        //    var couponaccount = accountMapping.LedgerEntryMappings.FirstOrDefault().LedgerEntries.FirstOrDefault();
-        //    var logObj = new LogObject
-        //    {
-        //        accountNumber = booking.CustomerAccount,
-        //        calculatedInterest = couponAmount != null ? couponAmount.Value : null,
-        //        amountToAccrue = couponAmount != null ? couponAmount.Value : null,
-        //        interestAccrualLedgerCode = couponaccount?.LedgerCode ?? null,
-        //        reasonForFailure = errors,
-        //        interestExpenseLedgerCode = couponaccount?.LedgerCode ?? null
-        //    };
-        //    logObjects.Add(logObj);
-        //    var eocLogModel = new PublishActivityLogModel();
-
-        //    LogData log = new();
-        //    log.eocRunId = requestModel.eocRunId;
-        //    log.eocRunName = requestModel.eocRunName;
-        //    log.stageId = requestModel.stageId;
-        //    log.stageName = requestModel.stageName;
-        //    log.activityId = requestModel.activityId;
-        //    log.activityName = requestModel.activityName;
-        //    log.module = requestModel.module;
-        //    log.branchCode = requestModel.branchCode;
-        //    log.branchName = requestModel.branchName;
-        //    log.impactedDatabaseTables = savedTables;
-        //    log.logLevel = "Info";
-        //    log.logMessage = message;
-        //    log.logObjects = logObjects;
-        //    log.timeStamp = DateTime.UtcNow.ToString();
-        //    log.totalNumberOfStages = requestModel.totalNumberOfStages;
-        //    log.totalNumberOfActivities = requestModel.totalNumberOfActivities;
-        //    log.sortCode = log.sortCode;
-        //    log.totalSuccessful = isSuccess == true ? 1 : 0;
-        //    log.totalFailed = isSuccess == true ? 0 : 1;
-        //    log.hasActivityRunEnded = isLastActivity;
-        //    log.isRetry = requestModel.isRetry;
-        //    if (isSuccess)
-        //    {
-        //        log.activityStatus = "Successful";
-        //    }
-        //    else
-        //    {
-        //        log.activityStatus = "Failed";
-        //    }
-        //    eocLogModel.logData.Add(log);
-
-        //    await _eodAuditLogService.AuditLogEODValues(log.eocRunId.ToString() ?? "", log, errors, auditLogToken);
-
-        //    await _eocLogService.PublishEocLog(eocLogModel);
-
-        //    //if (log.hasActivityRunEnded == true)
-        //    //{
-        //    //    await PostEocAccruralNotifier(log);
-        //    //}
-        //}
 
         public async Task PublishNoRecordEocLog(EocRequestModel requestModel, int total)
         {
@@ -514,3 +378,140 @@ namespace RetailCore_Securities_Management.Service.Features.EocLogFeature
         }
     }
 }
+
+
+
+  //public async Task PublishEocLogCouponPayment(EocRequestModel requestModel, InvestmentBooking booking, InvestmentProduct? product, decimal? couponAmount, bool isSuccess, bool isLastActivity, string errors, string message, string auditLogToken)
+  //{
+  //    var savedTables = new List<string> {
+  //            "InvestmentBookings", "InvestmentBookingActitvityLog", "SecurityPurchase"
+  //        };
+  //    var logObjects = new List<LogObject>();
+  //    //if (product == null)
+  //    //{
+  //    //    _logger.Warning("EOC Logging - activity failed: product not attached to this booking");
+  //    //    errors += "activity failed: product not attached to this booking; ";
+  //    //}
+  //    var accountMapping = product
+  //           .MoneyMarketProductGlMapping.Find(c => c.MoneyMarketGlType == MoneyMarketGlType.UponCouponPayment);
+  //    var couponaccount = accountMapping.LedgerEntryMappings.FirstOrDefault().LedgerEntries.FirstOrDefault();
+  //    var logObj = new LogObject
+  //    {
+  //        accountNumber = booking.CustomerAccount,
+  //        calculatedInterest = couponAmount != null ? couponAmount.Value : null,
+  //        amountToAccrue = couponAmount != null ? couponAmount.Value : null,
+  //        interestAccrualLedgerCode = couponaccount?.LedgerCode ?? null,
+  //        reasonForFailure = errors,
+  //        interestExpenseLedgerCode = couponaccount?.LedgerCode ?? null
+  //    };
+  //    logObjects.Add(logObj);
+  //    var eocLogModel = new PublishActivityLogModel();
+
+  //    LogData log = new();
+  //    log.eocRunId = requestModel.eocRunId;
+  //    log.eocRunName = requestModel.eocRunName;
+  //    log.stageId = requestModel.stageId;
+  //    log.stageName = requestModel.stageName;
+  //    log.activityId = requestModel.activityId;
+  //    log.activityName = requestModel.activityName;
+  //    log.module = requestModel.module;
+  //    log.branchCode = requestModel.branchCode;
+  //    log.branchName = requestModel.branchName;
+  //    log.impactedDatabaseTables = savedTables;
+  //    log.logLevel = "Info";
+  //    log.logMessage = message;
+  //    log.logObjects = logObjects;
+  //    log.timeStamp = DateTime.UtcNow.ToString();
+  //    log.totalNumberOfStages = requestModel.totalNumberOfStages;
+  //    log.totalNumberOfActivities = requestModel.totalNumberOfActivities;
+  //    log.sortCode = log.sortCode;
+  //    log.totalSuccessful = isSuccess == true ? 1 : 0;
+  //    log.totalFailed = isSuccess == true ? 0 : 1;
+  //    log.hasActivityRunEnded = isLastActivity;
+  //    log.isRetry = requestModel.isRetry;
+  //    if (isSuccess)
+  //    {
+  //        log.activityStatus = "Successful";
+  //    }
+  //    else
+  //    {
+  //        log.activityStatus = "Failed";
+  //    }
+  //    eocLogModel.logData.Add(log);
+
+  //    await _eodAuditLogService.AuditLogEODValues(log.eocRunId.ToString() ?? "", log, errors, auditLogToken);
+
+  //    await _eocLogService.PublishEocLog(eocLogModel);
+
+  //    //if (log.hasActivityRunEnded == true)
+  //    //{
+  //    //    await PostEocAccruralNotifier(log);
+  //    //}
+  //}
+
+
+ //public async Task PublishEocLogMaturity(EocRequestModel requestModel, InvestmentBooking booking, InvestmentProduct? product, decimal? interest, bool isSuccess, bool isLastActivity, string errors, string message, string auditLogToken)
+ //{
+ //    var savedTables = new List<string> {
+ //            "InvestmentBookings", "InvestmentBookingActitvityLog"
+ //        };
+ //    var logObjects = new List<LogObject>();
+ //    if (product == null)
+ //    {
+ //        _logger.Warning("EOC Logging - activity failed: product not attached to this booking");
+ //        errors += "activity failed: product not attached to this booking; ";
+ //    }
+ //    var logObj = new LogObject
+ //    {
+ //        accountNumber = booking?.AccountforLiquidation,
+ //        calculatedInterest = interest != null ? interest.Value : null,
+ //        amountToAccrue = interest != null ? interest.Value : null,
+ //        interestAccrualLedgerCode = product?.InterestAccount ?? null,
+ //        reasonForFailure = errors,
+ //        interestExpenseLedgerCode = product?.ExpenseAccount ?? null,
+ //    };
+ //    logObjects.Add(logObj);
+ //    var eocLogModel = new PublishActivityLogModel();
+ 
+ //    LogData log = new();
+ //    log.eocRunId = requestModel.eocRunId;
+ //    log.eocRunName = requestModel.eocRunName;
+ //    log.stageId = requestModel.stageId;
+ //    log.stageName = requestModel.stageName;
+ //    log.activityId = requestModel.activityId;
+ //    log.activityName = requestModel.activityName;
+ //    log.module = requestModel.module;
+ //    log.branchCode = requestModel.branchCode;
+ //    log.branchName = requestModel.branchName;
+ //    log.impactedDatabaseTables = savedTables;
+ //    log.logLevel = "Info";
+ //    log.logMessage = $"{booking?.InvestmentId},  {message}";
+ //    log.logObjects = logObjects;
+ //    log.activityStatus = "Successful";
+ //    log.timeStamp = DateTime.UtcNow.ToString();
+ //    log.totalNumberOfStages = requestModel.totalNumberOfStages;
+ //    log.totalNumberOfActivities = requestModel.totalNumberOfActivities;
+ //    log.sortCode = requestModel.sortCode;
+ //    log.totalSuccessful = isSuccess == true ? 1 : 0;
+ //    log.totalFailed = isSuccess == true ? 0 : 1;
+ //    log.isRetry = requestModel.isRetry;
+ //    if (isSuccess)
+ //    {
+ //        log.activityStatus = "Successful";
+ //    }
+ //    else
+ //    {
+ //        log.activityStatus = "Failed";
+ //    }
+ //    log.hasActivityRunEnded = isLastActivity;
+ //    eocLogModel.logData.Add(log);
+ 
+ //    await _eodAuditLogService.AuditLogEODValues(log.eocRunId.ToString() ?? "", log, errors, auditLogToken);
+ 
+ //    await _eocLogService.PublishEocLog(eocLogModel);
+ 
+ //    //if (log.hasActivityRunEnded == true)
+ //    //{
+ //    //    await PostEocAccruralNotifier(log);
+ //    //}
+ //}
