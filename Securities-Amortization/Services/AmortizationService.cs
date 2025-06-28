@@ -139,7 +139,9 @@ namespace Securities_Amortization.Services
                     calbond.MaturityDate = DateOnly.FromDateTime(record.MaturityDate);
                     calbond.CouponRate = record.CouponRate;
                     calbond.Interval = (SecurityPurchaseIntervals)record.CouponFrequency;
+                    _logger.LogInformation($"{record.SecurityName} AllBondCalc Request: {JsonConvert.SerializeObject(calbond)} {record.SecurityCode}");
                     bondcal = _bondCalculationService.AllBondCalc(calbond);
+                    _logger.LogInformation($"{record.SecurityName} AllBondCalc Response: {JsonConvert.SerializeObject(bondcal)} {record.SecurityCode}");
                 }
                 if (record.Portfolio_Type_Category == Portfolio_Type_Category.Amortized_Cost)
                 {
@@ -179,6 +181,7 @@ namespace Securities_Amortization.Services
                 var totalDiscount = record.InitialFaceValue - record.CurrentCarryingValue;
 
                 var dailyAmortizationAmount = totalDiscount / days;
+                _logger.LogInformation($"{record.SecurityName} Amortization Details: {JsonConvert.SerializeObject(bondcal)} {record.SecurityCode}");
 
                 decimal Is_holiday_weekend = expectedNoofAccruals * dailyAmortizationAmount;
                 dailyAmortizationAmount += Is_holiday_weekend;
@@ -197,7 +200,7 @@ namespace Securities_Amortization.Services
 
                     message = $"{record.SecurityName}, Daily Amortization accrual for booking {record.SecurityCode} is {dailyAmortizationAmount}";
                     await _eocLogService.PublishEocLogSecurityAmortization(model, null, 0, true, lastactivity, postJournal.ErrorMessage, "", Environment.GetEnvironmentVariable(EnvNames.SecurityAssetGl), Environment.GetEnvironmentVariable(EnvNames.InterestIncomeGl));
-
+                   
                 }
                 else
                 {

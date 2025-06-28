@@ -1,4 +1,5 @@
 ﻿using Microsoft.Extensions.Logging;
+using Newtonsoft.Json;
 using RetailCore_Securities_Management.Domain.Common;
 using RetailCore_Securities_Management.Domain.Models;
 using RetailCore_Securities_Management.Service.Features.JournalPostingFeatures.Models;
@@ -31,18 +32,19 @@ namespace RetailCore_Securities_Management.Service.Features.JournalPostingFeatur
 
             var url = $"{baseUrl}/postjournal/investment";
 
+            _logger.LogInformation($" JournalPost Request: {JsonConvert.SerializeObject(model)}");
 
 
+            //#if DEBUG
 
-//#if DEBUG
-
-//            return new JournalPostResponse() { hasError = false, IsSuccess = true };
-//#endif
+            //            return new JournalPostResponse() { hasError = false, IsSuccess = true };
+            //#endif
 
 
             //     var getservicekey = await _serviceKey.GetSavedKey(token, user, "Journal posting");
 
             var result = await _client.PostDatawithkey<JournalPostResponse>(model, url, token, "", true);
+            _logger.LogInformation($" JournalPost Response: {JsonConvert.SerializeObject(result)}");
             if (!result.status)
                 throw new ValidationException(result.message);
 
