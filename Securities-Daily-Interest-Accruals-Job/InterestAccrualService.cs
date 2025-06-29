@@ -110,6 +110,10 @@ public class InterestAccrualService : IInterestAccrualService
             };
             var activeBookings = await _interestAccrualRepository.GetAccrualBatchBooking(processingInfo);
 
+
+
+            var processeactiveBookings = await _interestAccrualRepository.InsertAccrualBatchBooking(processingInfo);
+
             _logger.LogInformation("Found {Count} active security bookings for processing for Date: {coreBankingDate}.",
                 activeBookings.Count(), coreBankingDate);
 
@@ -180,12 +184,12 @@ public class InterestAccrualService : IInterestAccrualService
 
             //await _interestAccruals.AddAsync(accrualRecord);
 
-            // Handle coupon payment date
-            if (processingInfo.ProcessingDate == activeSecuritybookingData.NextCouponDate)
-            {
-                await HandleCouponDate(activeSecuritybookingData, processingInfo.ProcessingDate);
-            }
-
+            /* // Handle coupon payment date
+             if (processingInfo.ProcessingDate == activeSecuritybookingData.NextCouponDate)
+             {
+                 await HandleCouponDate(activeSecuritybookingData, processingInfo.ProcessingDate);
+             }
+ */
             // Post to ledger based on booking type
             await PostAccrualToLedger(activeSecuritybookingData, accrualRecord, processingInfo, loginToken);
 
@@ -199,28 +203,28 @@ public class InterestAccrualService : IInterestAccrualService
         }
     }
 
-    private async Task HandleCouponDate(AccrualBatchBookingDto booking, DateOnly processingDate)
-    {
-        booking.LastCouponDate = booking.NextCouponDate.Value;
-        booking.NextCouponDate = CouponDates.COUPNCDCalc(
-            processingDate,
-            booking.MaturityDate,
-            (int)booking.CouponFrequency);
+    /*  private async Task HandleCouponDate(AccrualBatchBookingDto booking, DateOnly processingDate)
+      {
+          booking.LastCouponDate = booking.NextCouponDate.Value;
+          booking.NextCouponDate = CouponDates.COUPNCDCalc(
+              processingDate,
+              booking.MaturityDate,
+              (int)booking.CouponFrequency);
 
-        await _productRepository.UpdateEntityAsync(
-            new
-            {
-                LastCouponDate = booking.NextCouponDate.Value,
-                NextCouponDate = CouponDates.COUPNCDCalc(processingDate, booking.MaturityDate, (int)booking.CouponFrequency)
-            }, booking.ProductId);
+          await _productRepository.UpdateEntityAsync(
+              new
+              {
+                  LastCouponDate = booking.NextCouponDate.Value,
+                  NextCouponDate = CouponDates.COUPNCDCalc(processingDate, booking.MaturityDate, (int)booking.CouponFrequency)
+              }, booking.ProductId);
 
-        _logger.LogInformation(
-            "Reset accrual for booking {BookingId} on coupon date. New next coupon date: {NextCouponDate}",
-            booking.BookingId,
-            booking.NextCouponDate);
-    }
-
-    private decimal CalculateDailyAccrual(
+          _logger.LogInformation(
+              "Reset accrual for booking {BookingId} on coupon date. New next coupon date: {NextCouponDate}",
+              booking.BookingId,
+              booking.NextCouponDate);
+      }
+  */
+    /*private decimal CalculateDailyAccrual(
         decimal position,
         decimal couponRate,
         CountBasis dayCountBasis,
@@ -239,7 +243,7 @@ public class InterestAccrualService : IInterestAccrualService
 
         var dailyAccrual = (position * perCouponRate) / denominator;
         return Math.Round(dailyAccrual * daysToAccrue, 8);
-    }
+    }*/
 
     private string GenerateTransactionReference(string bookingId, DateOnly processingDate)
     {
@@ -255,18 +259,18 @@ public class InterestAccrualService : IInterestAccrualService
         try
         {
             // Check for duplicate posting
-            var existingPosting = await _securityTransaction.GetBy(t =>
-                t.SecurityBookingId == booking.BookingId &&
-                t.ValueDate == processingInfo.ProcessingDate &&
-                t.TransactionType == BookingTransactionType.DailyAccrual &&
-                t.IsJournalPosted);
+            /*   var existingPosting = await _securityTransaction.GetBy(t =>
+                   t.SecurityBookingId == booking.BookingId &&
+                   t.ValueDate == processingInfo.ProcessingDate &&
+                   t.TransactionType == BookingTransactionType.DailyAccrual &&
+                   t.IsJournalPosted);
 
-            if (existingPosting != null)
-            {
-                _logger.LogWarning("Accrual already posted for booking {BookingId} on {Date}",
-                    booking.BookingId, processingInfo.ProcessingDate);
-                return;
-            }
+               if (existingPosting != null)
+               {
+                   _logger.LogWarning("Accrual already posted for booking {BookingId} on {Date}",
+                       booking.BookingId, processingInfo.ProcessingDate);
+                   return;
+               }*/
 
             // Get portfolio GL accounts
             var portfolioCategory = await _portfolioCategoryRepository.GetBy(p =>
@@ -274,52 +278,54 @@ public class InterestAccrualService : IInterestAccrualService
                 p.Sub_Category == booking.InterestBearingInstrumentType &&
                 !p.Deleted);
 
-            if (portfolioCategory == null)
-            {
-                throw new ValidationException($"Portfolio category GL mapping not found for {booking.PortfolioTypeCategory}");
-            }
 
-            if (accrual.DailyAccrualAmount <= 0)
-            {
-                _logger.LogWarning("Skipping zero or negative accrual amount for booking {BookingId}", booking.BookingId);
-                return;
-            }
+            ///we neeed the portfolioCategory.CouponRecievableAccount,  // Debit - Accrued Interest Receivable(G)
+            ///portfolioCategory.PorLAccount,  // Credit - Interest Income Account(G)
+            ///                    booking.CustomerInvestmentAccount,(not needed)
+            //accrual.DailyAccrualAmount(Maybe total accrue),
+            //processingInfo.AccrualDays(G),
+            // booking.Currency,(G),
 
-            var retryCount = 0;
+            //if (portfolioCategory == null)
+            //{
+            //    throw new ValidationException($"Portfolio category GL mapping not found for {booking.PortfolioTypeCategory}");
+            //}
+
+            //if (accrual.DailyAccrualAmount <= 0)
+            //{
+            //    _logger.LogWarning("Skipping zero or negative accrual amount for booking {BookingId}", booking.BookingId);
+            //    return;
+            //}
+
             JournalPostResponse journalResponse;
 
-            do
-            {
-                if (retryCount > 0)
-                {
-                    await Task.Delay(RETRY_DELAY_MS * retryCount);
-                    _logger.LogInformation("Retry attempt {RetryCount} for booking {BookingId}",
-                        retryCount, booking.BookingId);
-                }
 
-                // Prepare journal entries using portfolio accounts
-                journalResponse = await PostToLedgerForDailyInterestAccural(
-                    accrual.DailyAccrualAmount,
-                    processingInfo.AccrualDays,
-                    portfolioCategory.CouponRecievableAccount,  // Debit - Accrued Interest Receivable
-                    booking.CustomerInvestmentAccount,
-                    portfolioCategory.PorLAccount,  // Credit - Interest Income Account
-                    booking.Currency,
-                    $"Daily Interest Accrual - {booking.PortfolioTypeCategory} - {booking.BookingType}",
-                    booking.Approved_By_BranchName,
-                    booking.Created_By_Branch,
-                    loginToken,
-                    processingInfo.ProcessingDate);
+            // Prepare journal entries using portfolio accounts
+            journalResponse = await PostToLedgerForDailyInterestAccural(
+                //accrual.DailyAccrualAmount,
+                //processingInfo.AccrualDays,
+                //portfolioCategory.CouponRecievableAccount,  // Debit - Accrued Interest Receivable
+                //booking.CustomerInvestmentAccount,
+                //portfolioCategory.PorLAccount,  // Credit - Interest Income Account
+                //booking.Currency,
+                // booking.Approved_By_BranchName,
+                //booking.Created_By_Branch,
+                //loginToken,
+                //processingInfo.ProcessingDate
+                $"Daily Interest Accrual - {booking.PortfolioTypeCategory} - {booking.BookingType}",
+                booking.Approved_By_BranchName,
+                booking.Created_By_Branch,
+                loginToken,
+                processingInfo.ProcessingDate);
 
-                retryCount++;
-
-            } while (!journalResponse.IsSuccess && retryCount < MAX_RETRY_ATTEMPTS);
 
             if (!journalResponse.IsSuccess)
             {
                 _logger.LogError("Failed to post journal for booking {BookingId} after {RetryCount} attempts: {Error}",
-                    booking.BookingId, retryCount, journalResponse.ErrorMessage);
+                    booking.BookingId, 1/*retryCount*/, journalResponse.ErrorMessage);
 
+
+                ///TODO: How to handle this line 
                 accrual.JournalPostingStatus = "Failed";
                 accrual.JournalPostingError = journalResponse.ErrorMessage;
                 await _interestAccruals.UpdateAsync(accrual);
@@ -464,7 +470,6 @@ public class InterestAccrualService : IInterestAccrualService
         decimal interest,
         int days,
         string interestAccount,
-        string customerInvestmentAccount,
         string expenseAccount,
         string currencyCode,
         string producttype,
@@ -479,7 +484,6 @@ public class InterestAccrualService : IInterestAccrualService
         {
             ["TransactionId"] = transactionId,
             ["InterestAccount"] = interestAccount,
-            ["CustomerAccount"] = customerInvestmentAccount,
             ["ExpenseAccount"] = expenseAccount,
             ["Amount"] = interest,
             ["Currency"] = currencyCode,

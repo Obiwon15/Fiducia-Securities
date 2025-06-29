@@ -130,6 +130,9 @@ public class InterestAccrualRepository : IInterestAccrualRepository
         var result = await _interestAccruals.ExecuteSqlCommandAsync(sql, model);
         return result;
     }
+
+
+
     /// <summary>
     /// to be removed
     /// </summary>
