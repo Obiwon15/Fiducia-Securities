@@ -15,7 +15,7 @@ public class InterestAccrualRepository : IInterestAccrualRepository
         _dbContext = dbContext;
     }
 
-    public async Task<IEnumerable<AccrualBatchBookingDto>> GetAccrualBatchBooking(AccrualProcessingInfo model)
+    public async Task<int> InsertAccrualBatchBooking(AccrualProcessingInfo model)
     {
         var sql = """
             INSERT INTO public."InterestAccruals" (
@@ -126,6 +126,85 @@ public class InterestAccrualRepository : IInterestAccrualRepository
                 AND sb."MaturityDate" > @CoreBankingDate
                 AND p."CouponRate" > 0
                 AND p."CouponFrequency" != 0;            
+            """;
+        var result = await _interestAccruals.ExecuteSqlCommandAsync(sql, model);
+        return result;
+    }
+    /// <summary>
+    /// to be removed
+    /// </summary>
+    /// <param name="model"></param>
+    /// <returns></returns>
+    public async Task<IEnumerable<AccrualBatchBookingDto>> GetAccrualBatchBooking(AccrualProcessingInfo model)
+    {
+        var sql = """
+            SELECT                            
+                sb."Id" AS "SecurityBookingId",
+                p."SecurityCode",
+                sb."FaceValue",
+                p."CouponRate",
+                p."NextCouponDate",
+                p."MaturityDate",
+                sb."Portfolio_Type_Category" AS "Portfolio",
+                sb."SecurityBookingRequestId" AS "TransactionReference",
+                p."CountBasis" AS "DayCountBasis",
+                sb."Currency",
+                sb."Portfolio_Type_Category" AS "PortfolioTypeCategory",
+                TRUE AS "IsActive",
+                NULL AS "JournalPostingStatus",
+                sb."BookingType",
+                sb."Position",
+                NULL AS "JournalPostingError",
+                gen_random_uuid() AS "ProcessingInfo",
+                @ProcessingDate :: date AS "ProcessingDate",
+                @ProcessingJobId :: uuid AS "ProcessingJobId",
+                @AccrualDays AS "AccrualDays",
+                @IsHolidayPeriod AS "IsHolidayPeriod",
+                @NextBusinessDay ::date AS "NextBusinessDay",
+                @CoreBankingDate ::date AS "CoreBankingDate",
+                ROUND(ABS(sb."Position") * COALESCE(p."CouponRate", 0) / 100.0 * @AccrualDays /
+                    CASE
+                        WHEN p."CountBasis" = 1 THEN 365.0
+                        WHEN p."CountBasis" = 2 THEN 360.0
+                        WHEN p."CountBasis" = 3 THEN 360.0
+                        ELSE 365.0
+                    END,
+                8) AS "DailyAccrual",
+                (
+                    COALESCE(ia."CumulativeAccruedInterest", 0) +
+                    ROUND(
+                        ABS(sb."Position") * COALESCE(p."CouponRate", 0) / 100.0 * @AccrualDays /
+                        CASE
+                            WHEN p."CountBasis" = 1 THEN 365.0
+                            WHEN p."CountBasis" = 2 THEN 360.0
+                            WHEN p."CountBasis" = 3 THEN 360.0
+                            ELSE 365.0
+                        END,
+                    8)
+                ) AS "NewCumulativeAccrual"
+            FROM 
+                "SecurityBookings" sb
+            INNER JOIN 
+                "Products" p ON sb."ProductId" = p."Id"
+            INNER JOIN 
+                "PortfolioCategories" pc ON sb."Portfolio_Type_Category" = pc."Category" 
+                                          AND p."InterestBearingInstrumentType" = pc."Sub_Category"
+            LEFT JOIN LATERAL (
+                SELECT "CumulativeAccruedInterest"
+                FROM "InterestAccruals" ia
+                WHERE ia."SecurityBookingId" = sb."Id"
+                  AND ia."AccrualDate" < @CoreBankingDate
+                ORDER BY ia."AccrualDate" DESC
+                LIMIT 1
+            ) ia ON true
+            WHERE 
+                sb."ValueDate" <= @CoreBankingDate
+                AND sb."ProductType" = 0  
+                AND sb."Deleted" = false
+                AND sb."Position" != 0
+                AND sb."MaturityDate" > @CoreBankingDate
+                AND p."CouponRate" > 0
+                AND p."CouponFrequency" != 0;
             """;
         var result = await _interestAccruals.ExecuteSqlQueryAsync<AccrualBatchBookingDto>(sql, model);
         return result;

@@ -141,6 +141,12 @@ namespace RetailCore_Securities_Management.Infrastructure
             return results;
         }
 
+        public async Task<int> ExecuteSqlCommandAsync(string sql, object param = null, CancellationToken cancellationToken = default)
+        {
+            var affectedRows = await _dbContext.Connection.ExecuteAsync(new CommandDefinition(sql, param, cancellationToken: cancellationToken));
+            return affectedRows;
+        }
+
         public async Task<int> UpdateEntityAsync(object updateValues, object keyValue, string keyColumn = "Id", CancellationToken cancellationToken = default)
         {
             if (updateValues == null) throw new ArgumentNullException(nameof(updateValues));

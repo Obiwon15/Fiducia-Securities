@@ -178,7 +178,7 @@ public class InterestAccrualService : IInterestAccrualService
                 Position = activeSecuritybookingData.Position,
             };
 
-            await _interestAccruals.AddAsync(accrualRecord);
+            //await _interestAccruals.AddAsync(accrualRecord);
 
             // Handle coupon payment date
             if (processingInfo.ProcessingDate == activeSecuritybookingData.NextCouponDate)
