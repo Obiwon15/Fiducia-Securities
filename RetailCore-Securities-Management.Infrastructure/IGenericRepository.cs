@@ -21,6 +21,7 @@ namespace RetailCore_Securities_Management.Infrastructure
         Task<int> UpdateRangeAsync(List<T> entities);
         Task<IEnumerable<TResult>> ExecuteSqlQueryAsync<TResult>(string sql, object param = null, CancellationToken cancellationToken = default);
         Task<int> ExecuteSqlCommandAsync(string sql, object param = null, CancellationToken cancellationToken = default);
+        Task<TResult> ExecuteScalarAsync<TResult>(string sql, object param = null, CancellationToken cancellationToken = default);
         Task<int> UpdateEntityAsync(object updateValues, object keyValue, string keyColumn = "Id", CancellationToken cancellationToken = default);
         void ClearChanges();
     }
