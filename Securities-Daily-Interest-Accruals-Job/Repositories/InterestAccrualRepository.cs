@@ -144,6 +144,7 @@ public class InterestAccrualRepository : IInterestAccrualRepository
                     AND p."CouponFrequency" != 0
                     AND sb."ProductId" = ANY(@ProductIds)
                     AND sb."Portfolio_Type_Category" = @Portfolio_Type_Category
+                RETURNING "DailyAccrualAmount"
             )
             SELECT SUM("DailyAccrualAmount") AS "TotalAccrualAmount" FROM inserted;
             """;
