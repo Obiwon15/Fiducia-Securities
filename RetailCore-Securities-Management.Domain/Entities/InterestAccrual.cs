@@ -30,5 +30,6 @@ namespace RetailCore_Securities_Management.Domain.Entities
         public BookingType BookingType { get; set; }
         public decimal Position { get; set; }
         public string JournalPostingError { get; set; }
+        public Status Status { get; set; }
     }
 }

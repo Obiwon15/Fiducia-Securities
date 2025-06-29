@@ -72,8 +72,8 @@ namespace RetailCore_Securities_Management.Domain.Entities.Booking
         //solo trade
         public decimal? Commission { get; set; }
         public string Currency { get; set; }
-        public string CustomerInvestmentAccount { get; set; }
-        public decimal CurrentAccruedInterest { get; set; }
+        //public string CustomerInvestmentAccount { get; set; }
+        //public decimal CurrentAccruedInterest { get; set; }
 
     }
 

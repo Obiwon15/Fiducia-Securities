@@ -625,14 +625,8 @@ namespace RetailCore_Securities_Management.Infrastructure.Migrations
                     b.Property<string>("Currency")
                         .HasColumnType("text");
 
-                    b.Property<decimal>("CurrentAccruedInterest")
-                        .HasColumnType("numeric");
-
                     b.Property<decimal?>("CustodyFee")
                         .HasColumnType("numeric");
-
-                    b.Property<string>("CustomerInvestmentAccount")
-                        .HasColumnType("text");
 
                     b.Property<Guid?>("CustomerPortfolioId")
                         .HasColumnType("uuid");
@@ -915,9 +909,6 @@ namespace RetailCore_Securities_Management.Infrastructure.Migrations
                     b.Property<Guid>("Id")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("uuid");
-
-                    b.Property<int>("AccrualDays")
-                        .HasColumnType("integer");
 
                     b.Property<decimal>("AccruedInterest")
                         .HasColumnType("numeric");
@@ -1940,6 +1931,9 @@ namespace RetailCore_Securities_Management.Infrastructure.Migrations
 
                     b.Property<string>("SecurityCode")
                         .HasColumnType("text");
+
+                    b.Property<int>("Status")
+                        .HasColumnType("integer");
 
                     b.Property<string>("TransactionReference")
                         .HasColumnType("text");
