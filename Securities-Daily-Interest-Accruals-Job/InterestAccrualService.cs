@@ -107,7 +107,7 @@ public class InterestAccrualService : IInterestAccrualService
                 ProcessedCount = 0,
                 ErrorCount = 0,
                 ProcessingJobId = model.eocRunId,
-                TransactionReference = $"ACCR_{model.eocRunId}_{coreBankingDate:yyyyMMdd}_{Guid.NewGuid().ToString("N").Substring(0, 8)}",
+                TransactionReference = Guid.NewGuid().ToString(),
             };
             var created_By = Environment.GetEnvironmentVariable(EnvNames.EodUser);
             // Get portfolio GL accounts
@@ -130,44 +130,31 @@ public class InterestAccrualService : IInterestAccrualService
                     processingInfo.AccrualDays,
                     portfolioCategory.CouponRecievableAccount,  // Debit - Accrued Interest Receivable
                     portfolioCategory.PorLAccount,  // Credit - Interest Income Account
-                    productIds?.FirstOrDefault()?.Currency,
+                    productIds?.FirstOrDefault()?.Currency ?? "NGN",
                     $"Daily Interest Accrual - {portfolioCategory.Category}",
                       productIds?.FirstOrDefault()?.Approved_By_BranchName,
                      productIds?.FirstOrDefault()?.Created_By_Branch,
+                    processingInfo.TransactionReference,
                     loginResponse,
                     processingInfo.ProcessingDate);
 
-                if (!journalResponse.IsSuccess)
+
+                _logger.LogError("Failed to post journal for booking {BookingId} after {RetryCount} attempts: {Error}",
+                    processingInfo.ProcessingJobId, 1/*retryCount*/, journalResponse.ErrorMessage);
+
+                var accuralLedgerUpdate = new
                 {
-                    _logger.LogError("Failed to post journal for booking {BookingId} after {RetryCount} attempts: {Error}",
-                        processingInfo.ProcessingJobId, 1/*retryCount*/, journalResponse.ErrorMessage);
+                    JournalPostingStatus = journalResponse.IsSuccess ? "Posted" : "Failed",
+                    JournalPostingError = journalResponse.ErrorMessage,
+                    Status = journalResponse.IsSuccess ? Status.Completed : Status.Failed,
+                };
 
-
-                    ///TODO: Update all accurals with failed status
-                    //accrual.JournalPostingStatus = "Failed";
-                    //accrual.JournalPostingError = journalResponse.ErrorMessage;
-                    //await _interestAccruals.UpdateAsync(accrual);
-                    return;
-                }
-
-                //we woll need to remove saving to transaction rather just saving to interest accruals
-                // Record transaction with portfolio information
-                //await SaveAccrualTransaction(
-                //    booking,
-                //    portfolioCategory,
-                //    accrual,
-                //    journalResponse,
-                //    processingInfo);
-
-                //TODO:Remove the below line, it is not needed(colum CurrentAccruedInterest has been removed)
-                //booking.CurrentAccruedInterest = (booking?.CurrentAccruedInterest ?? 0) + accrual.DailyAccrualAmount;
-                //await _securityBooking.UpdateEntityAsync(new { CurrentAccruedInterest = (booking?.CurrentAccruedInterest ?? 0) + accrual.DailyAccrualAmount }, booking.BookingId);
+                var updatedRecord = await _interestAccrualRepository.UpdateAccrualJournalPostingStatus(accuralLedgerUpdate);
                 _logger.LogInformation(
                     "Successfully posted accrual for booking {BookingId}, Amount: {Amount}, Portfolio: {Portfolio}",
                     processingInfo.ProcessingJobId,
                     totalAccrualAmount,
                     portfolioCategory.Category);
-
             }
 
             _logger.LogInformation(
@@ -193,22 +180,22 @@ public class InterestAccrualService : IInterestAccrualService
     private async Task<JournalPostResponse> PostToLedgerForDailyInterestAccural(
         decimal interest,
         int days,
-        string interestAccount,
-        string expenseAccount,
+        string couponRecievableAccount,
+        string porLAccount,
         string currencyCode,
         string producttype,
         string approved_By_BranchName,
         string created_By_Branch,
+        string transactionId,
         LoginResponse token,
         DateOnly coreBankingDate)
     {
-        var transactionId = Guid.NewGuid().ToString();
         var result = new JournalPostResponse();
         var postingLogInfo = new Dictionary<string, object>
         {
             ["TransactionId"] = transactionId,
-            ["InterestAccount"] = interestAccount,
-            ["ExpenseAccount"] = expenseAccount,
+            ["InterestAccount"] = couponRecievableAccount,
+            ["ExpenseAccount"] = porLAccount,
             ["Amount"] = interest,
             ["Currency"] = currencyCode,
             ["ValueDate"] = coreBankingDate,
@@ -217,25 +204,11 @@ public class InterestAccrualService : IInterestAccrualService
 
         try
         {
-            if (string.IsNullOrEmpty(interestAccount))
+            if (string.IsNullOrEmpty(couponRecievableAccount) || string.IsNullOrEmpty(porLAccount))
             {
-                var error = "Interest account is null or empty";
-                _logger.LogWarning("{Error} - Transaction: {TransactionId}, Account: {Account}",
-                    error, transactionId, interestAccount);
-                return new JournalPostResponse
-                {
-                    hasError = true,
-                    IsSuccess = false,
-                    ErrorMessage = error,
-                    requestId = transactionId
-                };
-            }
-
-            if (string.IsNullOrEmpty(expenseAccount))
-            {
-                var error = "Expense account is null or empty";
-                _logger.LogError("{Error} - Transaction: {TransactionId}, Account: {Account}",
-                    error, transactionId, expenseAccount);
+                var error = "Interest account or expenseAccount account is null or empty";
+                _logger.LogWarning("{Error} - Transaction: {TransactionId}, Account: {interestAccount} Expense Account: {expenseAccount}",
+                    error, transactionId, couponRecievableAccount, porLAccount);
                 return new JournalPostResponse
                 {
                     hasError = true,
@@ -257,7 +230,7 @@ public class InterestAccrualService : IInterestAccrualService
                     new()
                     {
                         creditAmount = interest,
-                        creditAccountNumber = interestAccount,
+                        creditAccountNumber = couponRecievableAccount,
                         creditNarration = $"Daily interest accrual for {producttype} - {transactionId}"
                     }
                 },
@@ -266,11 +239,11 @@ public class InterestAccrualService : IInterestAccrualService
                     new()
                     {
                         debitAmount = interest,
-                        debitAccountNumber = expenseAccount,
+                        debitAccountNumber = porLAccount,
                         debitNarration = $"Daily interest accrual for {producttype} - {transactionId}"
                     }
                 },
-                currencyCode = currencyCode ?? "NGN",//TODO: Remove before , just for test
+                currencyCode = currencyCode,
                 reconciliationRemarks = $"Investment Daily interest of {days} days for {producttype} - {transactionId}",
                 transactionSubSource = TransactionSubSource.DEPOSITINTERESTACCRUAL,
                 valueDate = coreBankingDate,

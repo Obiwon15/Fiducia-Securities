@@ -11,7 +11,7 @@ public class AccrualProcessingInfo
     public bool IsHolidayPeriod { get; set; }
     public DateOnly CoreBankingDate { get; set; }
     public string Status { get; set; }
-    public string TransactionReference { get; set; }
+    public string TransactionReference { get; set; } = Guid.NewGuid().ToString();
     public DateTime StartTime { get; set; } = DateTime.UtcNow;
     public int ProcessedCount { get; set; }
     public int ErrorCount { get; set; }

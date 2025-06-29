@@ -4,7 +4,7 @@ namespace Securities_Daily_Interest_Accruals_Job.Repositories;
 
 public interface IInterestAccrualRepository
 {
+    Task<int> UpdateAccrualJournalPostingStatus(object model);
     Task<decimal> InsertAccrualBatchBooking(AccrualProcessingInfo model);
-    Task<IEnumerable<AccrualBatchBookingDto>> GetAccrualBatchBooking(AccrualProcessingInfo model);
     Dictionary<Guid, decimal> PrevAccruals(List<Guid> bookingIds);
 }
