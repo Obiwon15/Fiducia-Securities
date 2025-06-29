@@ -93,8 +93,21 @@ public class InterestAccrualService : IInterestAccrualService
                 Status = "Processing",
                 StartTime = DateTime.UtcNow
             };
-            
+
             // Get active securities query
+            processingInfo = new AccrualProcessingInfo
+            {
+                CoreBankingDate = new DateOnly(2025, 6, 12),
+                ProcessingDate = new DateOnly(2025, 6, 12),
+                NextBusinessDay = new DateOnly(2025, 6, 13),
+                AccrualDays = 1,
+                IsHolidayPeriod = false,
+                Status = "InProgress",
+                StartTime = DateTime.UtcNow,
+                ProcessedCount = 0,
+                ErrorCount = 0
+                // Errors list is already initialized
+            };
             var activeBookings = await _interestAccrualRepository.GetAccrualBatchBooking(processingInfo);
 
             _logger.LogInformation("Found {Count} active security bookings for processing for Date: {coreBankingDate}.",
