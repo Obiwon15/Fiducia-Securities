@@ -123,7 +123,6 @@ public class InterestAccrualService : IInterestAccrualService
                     loginResponse,
                     processingInfo.ProcessingDate);
 
-
                 _logger.LogError("Failed to post journal for booking {BookingId} after {RetryCount} attempts: {Error}",
                     processingInfo.ProcessingJobId, 1/*retryCount*/, journalResponse.ErrorMessage);
 
