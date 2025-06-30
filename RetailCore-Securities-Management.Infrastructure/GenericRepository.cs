@@ -1,5 +1,5 @@
-﻿using Microsoft.EntityFrameworkCore;
-using RepoDb;
+﻿using Dapper;
+using Microsoft.EntityFrameworkCore;
 using System.Linq.Expressions;
 
 namespace RetailCore_Securities_Management.Infrastructure
@@ -137,8 +137,52 @@ namespace RetailCore_Securities_Management.Infrastructure
 
         public async Task<IEnumerable<TResult>> ExecuteSqlQueryAsync<TResult>(string sql, object param = null, CancellationToken cancellationToken = default)
         {
-            var results = await _dbContext.Connection.ExecuteQueryAsync<TResult>(sql, param, cancellationToken: cancellationToken);
+            var results = await _dbContext.Connection.QueryAsync<TResult>(new CommandDefinition(sql, param, cancellationToken: cancellationToken));
             return results;
+        }
+
+        public async Task<int> ExecuteSqlCommandAsync(string sql, object param = null, CancellationToken cancellationToken = default)
+        {
+            var affectedRows = await _dbContext.Connection.ExecuteAsync(new CommandDefinition(sql, param, cancellationToken: cancellationToken));
+            return affectedRows;
+        }
+
+        public async Task<TResult> ExecuteScalarAsync<TResult>(string sql, object param = null, CancellationToken cancellationToken = default)
+        {
+            return await _dbContext.Connection.ExecuteScalarAsync<TResult>(
+                new CommandDefinition(sql, param, cancellationToken: cancellationToken));
+        }
+
+        public async Task<int> UpdateEntityAsync(object updateValues, object keyValue, string keyColumn = "Id", CancellationToken cancellationToken = default)
+        {
+            if (updateValues == null) throw new ArgumentNullException(nameof(updateValues));
+            if (keyValue == null) throw new ArgumentNullException(nameof(keyValue));
+
+            var tableName = _dbContext.Model.FindEntityType(typeof(T))?.GetTableName()
+                            ?? throw new InvalidOperationException($"Unable to find table for type {typeof(T).Name}");
+
+            var type = updateValues.GetType();
+            var properties = type.GetProperties()
+                .Where(p => p.Name != keyColumn && p.CanRead && p.GetValue(updateValues) != null)
+                .ToList();
+
+            if (!properties.Any())
+                throw new InvalidOperationException("No updatable properties found.");
+
+            var setClause = string.Join(", ", properties.Select(p => $"\"{p.Name}\" = @{p.Name}"));
+
+            var sql = $"""
+                        UPDATE "{tableName}"
+                        SET {setClause}
+                        WHERE "{keyColumn}" = @__keyValue__;
+                      """;
+
+            // Build parameters object
+            var param = new DynamicParameters(updateValues);
+            param.Add("__keyValue__", keyValue);
+
+            return await _dbContext.Connection.ExecuteAsync(
+                new CommandDefinition(sql, param, cancellationToken: cancellationToken));
         }
 
         public void ClearChanges()

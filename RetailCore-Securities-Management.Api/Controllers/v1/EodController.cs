@@ -33,9 +33,9 @@ namespace RetailCore_Securities_Management.Api.Controllers.v1
         }
 
         [HttpPost("daily-interest-accruals")]
-        public async Task<IActionResult> DailyInterestAccruals(DateTime processingDate)
+        public async Task<IActionResult> DailyInterestAccruals(EocRequestModel model)
         {
-            BackgroundJob.Enqueue(() => _interestAccrualService.ProcessDailyAccruals(DateOnly.FromDateTime(processingDate)));
+            BackgroundJob.Enqueue(() => _interestAccrualService.ProcessDailyAccruals(model));
             return Ok("Processing...");
         }
 

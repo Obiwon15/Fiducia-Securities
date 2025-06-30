@@ -402,9 +402,7 @@ public class CouponPaymentService : ICouponPaymentService
         journal.AddCreditEntry(new()
         {
             creditAmount = payment.CouponAmount,
-            creditAccountNumber = booking.BookingType == BookingType.Customer
-                ? booking.CustomerInvestmentAccount // Credit customer for customer bookings
-                : portfolioCategory.PorLAccount,    // Credit income for bank's own portfolio
+            creditAccountNumber = portfolioCategory.PorLAccount,    // Credit income for bank's own portfolio
             creditNarration = $"Coupon payment for {booking.SecurityCode} - {payment.TransactionReference}"
         });
 
