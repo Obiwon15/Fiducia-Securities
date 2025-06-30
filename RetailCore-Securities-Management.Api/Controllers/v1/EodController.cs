@@ -82,8 +82,12 @@ namespace RetailCore_Securities_Management.Api.Controllers.v1
         [HttpPost("maturity-processing")]
         public async Task<IActionResult> Maturity(EocRequestModel model)
         {
-            BackgroundJob.Enqueue(() => _maturityProcessorService.ProcessMaturingSecuritiesAsync(model));
-            return Ok("Processing...");
+            //BackgroundJob.Enqueue(() => _maturityProcessorService.ProcessMaturingSecuritiesAsync(model));
+            //return Ok("Processing...");
+
+            var a = await _maturityProcessorService.ProcessMaturingSecuritiesAsync(model);
+           
+            return Ok("");
         }
 
         [HttpPost("armortization")]

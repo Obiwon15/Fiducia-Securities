@@ -47,16 +47,16 @@ namespace Securities_Maturity_Processing.Services
             _loginService = loginService;
         }
 
-        public async Task ProcessMaturingSecuritiesAsync(EocRequestModel model)
+        public async Task<string> ProcessMaturingSecuritiesAsync(EocRequestModel model)
         {
             var coreBankingDate = DateOnly.Parse(model.coreBankingDate);
-            var dateFrom = DateTime.Parse(model.coreBankingDate);
-            var startofday = DateTime.SpecifyKind(dateFrom, DateTimeKind.Utc).StartofDay();
-            var loginstaus = await _loginService.SystemUserLogin();
-            string token = loginstaus.access;
+            //var dateFrom = DateTime.Parse(model.coreBankingDate);
+            //var startofday = DateTime.SpecifyKind(dateFrom, DateTimeKind.Utc).StartofDay();
+            //var loginstaus = await _loginService.SystemUserLogin();
+            //string token = loginstaus.access;
 
             //var isHolidayData = await _fiscalPeriod.isFiscalPeriodHoliday(startofday, token);
-            
+
             //if (isHolidayData.data.is_holiday)
             //{
             //    _logger.LogInformation($"Core Banking Date {coreBankingDate} is a holiday. Skipping maturity processing.");
@@ -66,7 +66,6 @@ namespace Securities_Maturity_Processing.Services
             var maturingProducts = await _productRepo.GetAsync(x => x.MaturityDate == coreBankingDate && x.State == ProductState.Active);
 
             //maturity date less or equal than coreBanking date
-
 
             var maturityJobEntries = new List<SecurityMaturityEodJob>();
 
@@ -129,6 +128,8 @@ namespace Securities_Maturity_Processing.Services
                 await _maturityJobRepo.AddManyAsync(maturityJobEntries);
 
             await ExecuteTransaction();
+
+            return "DONE";
         }
 
         public async Task ExecuteTransaction()
