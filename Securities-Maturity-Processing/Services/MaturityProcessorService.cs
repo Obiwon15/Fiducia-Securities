@@ -55,23 +55,36 @@ namespace Securities_Maturity_Processing.Services
             var loginstaus = await _loginService.SystemUserLogin();
             string token = loginstaus.access;
 
-            var isHolidayData = await _fiscalPeriod.isFiscalPeriodHoliday(startofday, token);
+            //var isHolidayData = await _fiscalPeriod.isFiscalPeriodHoliday(startofday, token);
             
-            if (isHolidayData.data.is_holiday)
-            {
-                _logger.LogInformation($"Core Banking Date {coreBankingDate} is a holiday. Skipping maturity processing.");
-                return;
-            }
+            //if (isHolidayData.data.is_holiday)
+            //{
+            //    _logger.LogInformation($"Core Banking Date {coreBankingDate} is a holiday. Skipping maturity processing.");
+            //    return;
+            //}
 
             var maturingProducts = await _productRepo.GetAsync(x => x.MaturityDate == coreBankingDate && x.State == ProductState.Active);
+
+            //maturity date less or equal than coreBanking date
+
 
             var maturityJobEntries = new List<SecurityMaturityEodJob>();
 
             foreach (var product in maturingProducts)
             {
-                var bookings = await _bookingRepo.GetAsync(b =>
-                    b.SecurityName == product.InstrumentName &&
-                    b.MaturityDate == coreBankingDate);
+                var bookings = new List<SecurityBooking>();
+
+                try
+                {
+                   bookings = await _bookingRepo.GetAsync(b =>
+                   b.SecurityName == product.SecurityName &&
+                   b.MaturityDate == coreBankingDate);
+                }
+                catch (Exception ex)
+                {
+                    var exe = ex;
+                }
+               
 
                 if (!bookings.Any())
                 {

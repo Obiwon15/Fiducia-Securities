@@ -42,6 +42,10 @@ namespace Securities_Revaluation_Job.Services
                 var snapshotsToInsert = new List<MarketDataSnapshot>();
                 var snapshotsToUpdate = new List<MarketDataSnapshot>();
 
+
+                //compound index that has constraint.....
+
+
                 foreach (var instrument in instruments)
                 {
                     var snapshot = existingSnapshots.FirstOrDefault(s => s.InstrumentId == instrument.Id);

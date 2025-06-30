@@ -24,6 +24,9 @@ namespace RetailCore_Securities_Management.Service.Features.EocLogFeature
            _client = httpHelper;
             _logger = logger;
         }
+
+
+        //To publish the first EOC log when the activity is initiated, this is used to track the count of activities and stages
         public async Task PublishFirstEocLog(EocRequestModel requestModel, int total, string auditLogToken, string logMessage)
         {
             var savedTables = new List<string> {
@@ -61,6 +64,7 @@ namespace RetailCore_Securities_Management.Service.Features.EocLogFeature
             await PublishEocLog(eocLogModel);
         }
 
+        //To publish the EOC log when the activity is completed for failed or successful activities
         public async Task PublishEocLogSecurityAmortization(EocRequestModel requestModel, SecurityAmortization booking, decimal? dailyInterest, bool isSuccess, bool isLastActivity, string message, string auditLogToken, string interestAccrualLedgerCode, string interestExpenseLedgerCode)
         {
             isLastActivity = false;
@@ -287,6 +291,7 @@ namespace RetailCore_Securities_Management.Service.Features.EocLogFeature
             //}
         }
 
+        //To publish the EOC log when no record is found for the activity
         public async Task PublishNoRecordEocLog(EocRequestModel requestModel, int total)
         {
             var savedTables = new List<string> {
