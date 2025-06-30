@@ -2228,9 +2228,6 @@ namespace RetailCore_Securities_Management.Infrastructure.Migrations
                     b.Property<string>("Currency")
                         .HasColumnType("text");
 
-                    b.Property<decimal>("CurrentAccruedInterest")
-                        .HasColumnType("numeric");
-
                     b.Property<bool>("Deleted")
                         .HasColumnType("boolean");
 
@@ -2246,9 +2243,6 @@ namespace RetailCore_Securities_Management.Infrastructure.Migrations
                     b.Property<string>("Description")
                         .HasColumnType("text");
 
-                    b.Property<string>("ExpenseAccount")
-                        .HasColumnType("text");
-
                     b.Property<DateOnly>("FirstSettlementDate")
                         .HasColumnType("date");
 
@@ -2256,9 +2250,6 @@ namespace RetailCore_Securities_Management.Infrastructure.Migrations
                         .HasColumnType("text");
 
                     b.Property<string>("InstrumentName")
-                        .HasColumnType("text");
-
-                    b.Property<string>("InterestAccount")
                         .HasColumnType("text");
 
                     b.Property<int?>("InterestBearingInstrumentType")
