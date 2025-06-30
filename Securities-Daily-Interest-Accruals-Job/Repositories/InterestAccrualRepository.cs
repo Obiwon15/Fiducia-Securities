@@ -73,7 +73,9 @@ public class InterestAccrualRepository : IInterestAccrualRepository
                     sb."Id" AS "SecurityBookingId",
                     p."SecurityCode",
                     @CoreBankingDate::date AS "AccrualDate",
-                    ROUND(ABS(sb."Position") * COALESCE(p."CouponRate", 0) / 100.0 * @AccrualDays /
+                    ROUND(
+                        ABS(sb."Position") * COALESCE(p."CouponRate", 0) / 100.0 *
+                        (@CoreBankingDate::date - COALESCE(ia."AccrualDate"::date, sb."ValueDate"::date)) /
                         CASE
                             WHEN p."CountBasis" = 1 THEN 365.0
                             WHEN p."CountBasis" = 2 THEN 360.0
@@ -84,7 +86,8 @@ public class InterestAccrualRepository : IInterestAccrualRepository
                     (
                         COALESCE(ia."CumulativeAccruedInterest", 0) +
                         ROUND(
-                            ABS(sb."Position") * COALESCE(p."CouponRate", 0) / 100.0 * @AccrualDays /
+                            ABS(sb."Position") * COALESCE(p."CouponRate", 0) / 100.0 *
+                            (@CoreBankingDate::date - COALESCE(ia."AccrualDate"::date, sb."ValueDate"::date)) /
                             CASE
                                 WHEN p."CountBasis" = 1 THEN 365.0
                                 WHEN p."CountBasis" = 2 THEN 360.0
@@ -106,7 +109,7 @@ public class InterestAccrualRepository : IInterestAccrualRepository
                     @ProcessingJobId::uuid,
                     @ProcessingDate::date,
                     @NextBusinessDay::date,
-                    @AccrualDays,
+                    (@CoreBankingDate::date - COALESCE(ia."AccrualDate"::date, sb."ValueDate"::date)) AS "DaysAccrued",
                     @IsHolidayPeriod,
                     NULL,
                     sb."BookingType",
@@ -127,13 +130,13 @@ public class InterestAccrualRepository : IInterestAccrualRepository
                     "PortfolioCategories" pc ON sb."Portfolio_Type_Category" = pc."Category" 
                                               AND p."InterestBearingInstrumentType" = pc."Sub_Category"
                 LEFT JOIN LATERAL (
-                    SELECT "CumulativeAccruedInterest"
+                    SELECT "CumulativeAccruedInterest", "AccrualDate"
                     FROM "InterestAccruals" ia
                     WHERE ia."SecurityBookingId" = sb."Id"
-                      AND ia."AccrualDate" < @CoreBankingDate
                     ORDER BY ia."AccrualDate" DESC
                     LIMIT 1
                 ) ia ON true
+            
                 WHERE 
                     sb."ValueDate" <= @CoreBankingDate
                     AND sb."ProductType" = 0  
@@ -144,9 +147,11 @@ public class InterestAccrualRepository : IInterestAccrualRepository
                     AND p."CouponFrequency" != 0
                     AND sb."ProductId" = ANY(@ProductIds)
                     AND sb."Portfolio_Type_Category" = @Portfolio_Type_Category
+                    AND (ia."AccrualDate" IS NULL OR ia."AccrualDate" < @CoreBankingDate::date)
                 RETURNING "DailyAccrualAmount"
             )
             SELECT SUM("DailyAccrualAmount") AS "TotalAccrualAmount" FROM inserted;
+            
             """;
         var result = await _interestAccruals.ExecuteScalarAsync<decimal>(sql, model);
         return result;

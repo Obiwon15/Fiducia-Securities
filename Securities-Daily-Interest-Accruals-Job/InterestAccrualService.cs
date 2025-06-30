@@ -20,21 +20,16 @@ public class InterestAccrualService : IInterestAccrualService
     private readonly IGenericRepository<InterestAccrual> _interestAccruals;
     private readonly ILogger<InterestAccrualService> _logger;
     private readonly IGenericRepository<Product> _productRepository;
-    private readonly IGenericRepository<SecurityBooking> _securityBooking;
-    private readonly IGenericRepository<SecurityTransaction> _securityTransaction;
     private readonly IGenericRepository<PortfolioCategory> _portfolioCategoryRepository;
     private const int MAX_RETRY_ATTEMPTS = 3;
-    private const int RETRY_DELAY_MS = 1000;
     private readonly IHttpHelper _httpHelper;
     private readonly IEocLogService _eocLogService;
     private readonly IEodRepository _eodRepository;
     private readonly IInterestAccrualRepository _interestAccrualRepository;
 
     public InterestAccrualService(
-        IGenericRepository<SecurityBooking> securityBooking,
         IGenericRepository<Product> productRepository,
         IGenericRepository<InterestAccrual> interestAccruals,
-        IGenericRepository<SecurityTransaction> securityTransaction,
         IGenericRepository<PortfolioCategory> portfolioCategoryRepository,
         ILoginService loginService,
         IFiscalPeriod fiscalPeriod,
@@ -45,11 +40,9 @@ public class InterestAccrualService : IInterestAccrualService
     IEodRepository eodRepository,
     IInterestAccrualRepository interestAccrualRepository)
     {
-        _securityBooking = securityBooking;
         _productRepository = productRepository;
         _logger = logger;
         _interestAccruals = interestAccruals;
-        _securityTransaction = securityTransaction;
         _portfolioCategoryRepository = portfolioCategoryRepository;
         _loginService = loginService;
         _fiscalPeriod = fiscalPeriod;
@@ -75,7 +68,7 @@ public class InterestAccrualService : IInterestAccrualService
             if (isHolidayData == null || isHolidayData.data == null || !isHolidayData.success)
             {
                 var message = $"Failed to retrieve holiday info for Date: {coreBankingDate}";
-                _logger.LogWarning("Failed to retrieve holiday info for Date: {coreBankingDate}. Message: {Message} Model: {mode}",
+                _logger.LogWarning("Failed to retrieve holiday info for Date: {coreBankingDate}. Message: {Message} Model: {Model}",
                     coreBankingDate, message, model);
                 throw new ValidationException(message);
             }
@@ -85,34 +78,47 @@ public class InterestAccrualService : IInterestAccrualService
                 ProcessingDate = coreBankingDate,
                 IsHolidayPeriod = isHolidayData.data.is_holiday,
                 NextBusinessDay = isHolidayData.data.is_holiday ?
-                    DateOnly.Parse(isHolidayData.data.next_business_day) : null,
-                AccrualDays = isHolidayData.data.is_holiday ?
-                    (DateOnly.Parse(isHolidayData.data.next_business_day).DayNumber - coreBankingDate.DayNumber) : 1,
+                     DateOnly.Parse(isHolidayData.data.next_business_day) : null,
                 ProcessingJobId = model.eocRunId,
                 CoreBankingDate = coreBankingDate,
-                Status = "Processing",
                 StartTime = DateTime.UtcNow
             };
-
+           
             var created_By = Environment.GetEnvironmentVariable(EnvNames.EodUser);
             // Get portfolio GL accounts
             var portfolioCategories = await _portfolioCategoryRepository.GetAllQueryable(p => !p.Deleted);
+            if (portfolioCategories == null || !portfolioCategories.Any())
+            {
+                _logger.LogWarning("No active portfolio categories found for accrual processing on {Date}", coreBankingDate);
+                return;
+            }
 
-            foreach (var portfolioCategory in portfolioCategories)
+            foreach (var portfolioCategory in portfolioCategories.ToList())
             {
                 var productIds = await _productRepository.GetAllQueryable(x => x.InterestBearingInstrumentType == portfolioCategory.Sub_Category);
+                if (productIds == null || !productIds.Any())
+                {
+                    _logger.LogWarning("No products found for portfolio category {Category} on {Date}", portfolioCategory.Category, coreBankingDate);
+                    continue;
+                }
                 processingInfo.ProductIds = productIds?.Select(x => x.Id).ToArray();
                 processingInfo.Portfolio_Type_Category = portfolioCategory.Category;
+                processingInfo.TransactionReference = GenerateTransactionReference(Guid.NewGuid().ToString(), processingInfo.ProcessingDate);
                 var totalAccrualAmount = await _interestAccrualRepository.InsertAccrualBatchBooking(processingInfo);
                 _logger.LogInformation(
-                    "Inserted {TotalAccrualAmount} accrual records for portfolio category {PortfolioCategory} on date {CoreBankingDate}.",
-                    totalAccrualAmount, portfolioCategory.Category, coreBankingDate);
+                    "Inserted accrual records for portfolio category {PortfolioCategory} on date {CoreBankingDate} with Transaction id {TransactionReference}. TotalAccrualAmount: {TotalAccrualAmount}",
+                    portfolioCategory.Category, coreBankingDate, processingInfo.TransactionReference, totalAccrualAmount);
+
+                if (totalAccrualAmount == 0)
+                {
+                    _logger.LogInformation("No accrual amount for portfolio category {Category} on {Date}, skipping journal posting.", portfolioCategory.Category, coreBankingDate);
+                    continue;
+                }
 
                 JournalPostResponse journalResponse;
                 // Prepare journal entries using portfolio accounts
                 journalResponse = await PostToLedgerForDailyInterestAccural(
                     totalAccrualAmount,
-                    processingInfo.AccrualDays,
                     portfolioCategory.CouponRecievableAccount,  // Debit - Accrued Interest Receivable
                     portfolioCategory.PorLAccount,  // Credit - Interest Income Account
                     productIds?.FirstOrDefault()?.Currency ?? "NGN",
@@ -123,22 +129,36 @@ public class InterestAccrualService : IInterestAccrualService
                     loginResponse,
                     processingInfo.ProcessingDate);
 
-                _logger.LogError("Failed to post journal for booking {BookingId} after {RetryCount} attempts: {Error}",
-                    processingInfo.ProcessingJobId, 1/*retryCount*/, journalResponse.ErrorMessage);
+                if (!journalResponse.IsSuccess)
+                {
+                    _logger.LogError("Failed to post journal for booking {BookingId}: {Error}",
+                        processingInfo.ProcessingJobId, journalResponse.ErrorMessage);
+                }
+                else
+                {
+                    _logger.LogInformation(
+                        "Successfully posted accrual for booking {BookingId}, Amount: {Amount}, Portfolio: {Portfolio}",
+                        processingInfo.ProcessingJobId,
+                        totalAccrualAmount,
+                        portfolioCategory.Category);
+                }
 
                 var accuralLedgerUpdate = new
                 {
-                    JournalPostingStatus = journalResponse.IsSuccess ? "Posted" : "Failed",
+                    processingInfo.TransactionReference,
+                    JournalPostingStatus = journalResponse.IsSuccess ? Status.Completed.ToString() : Status.Failed.ToString(),
                     JournalPostingError = journalResponse.ErrorMessage,
                     Status = journalResponse.IsSuccess ? Status.Completed : Status.Failed,
                 };
 
-                var updatedRecord = await _interestAccrualRepository.UpdateAccrualJournalPostingStatus(accuralLedgerUpdate);
-                _logger.LogInformation(
-                    "Successfully posted accrual for booking {BookingId}, Amount: {Amount}, Portfolio: {Portfolio}",
-                    processingInfo.ProcessingJobId,
-                    totalAccrualAmount,
-                    portfolioCategory.Category);
+                try
+                {
+                    var updatedRecord = await _interestAccrualRepository.UpdateAccrualJournalPostingStatus(accuralLedgerUpdate);
+                }
+                catch (Exception updateEx)
+                {
+                    _logger.LogError(updateEx, "Failed to update accrual journal posting status for bookings {ProcessingJobId}", processingInfo.ProcessingJobId);
+                }
             }
 
             _logger.LogInformation(
@@ -160,10 +180,13 @@ public class InterestAccrualService : IInterestAccrualService
             throw;
         }
     }
+    private string GenerateTransactionReference(string bookingId, DateOnly processingDate)
+    {
+        return $"ACCR_{bookingId}_{processingDate:yyyyMMdd}_{Guid.NewGuid().ToString("N").Substring(0, 8)}";
+    }
 
     private async Task<JournalPostResponse> PostToLedgerForDailyInterestAccural(
         decimal interest,
-        int days,
         string couponRecievableAccount,
         string porLAccount,
         string currencyCode,
@@ -228,7 +251,7 @@ public class InterestAccrualService : IInterestAccrualService
                     }
                 },
                 currencyCode = currencyCode,
-                reconciliationRemarks = $"Investment Daily interest of {days} days for {producttype} - {transactionId}",
+                reconciliationRemarks = $"Investment Daily interest for {producttype} - {transactionId}",
                 transactionSubSource = TransactionSubSource.DEPOSITINTERESTACCRUAL,
                 valueDate = coreBankingDate,
                 transactionCategory = TransactionCategory.SI,
