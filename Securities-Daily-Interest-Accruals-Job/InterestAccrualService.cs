@@ -78,15 +78,12 @@ public class InterestAccrualService : IInterestAccrualService
                 ProcessingDate = coreBankingDate,
                 IsHolidayPeriod = isHolidayData.data.is_holiday,
                 NextBusinessDay = isHolidayData.data.is_holiday ?
-                    DateOnly.Parse(isHolidayData.data.next_business_day) : null,
-                AccrualDays = isHolidayData.data.is_holiday ?
-                    (DateOnly.Parse(isHolidayData.data.next_business_day).DayNumber - coreBankingDate.DayNumber) : 1,
+                     DateOnly.Parse(isHolidayData.data.next_business_day) : null,
                 ProcessingJobId = model.eocRunId,
                 CoreBankingDate = coreBankingDate,
-                Status = "Processing",
                 StartTime = DateTime.UtcNow
             };
-
+           
             var created_By = Environment.GetEnvironmentVariable(EnvNames.EodUser);
             // Get portfolio GL accounts
             var portfolioCategories = await _portfolioCategoryRepository.GetAllQueryable(p => !p.Deleted);
@@ -96,7 +93,7 @@ public class InterestAccrualService : IInterestAccrualService
                 return;
             }
 
-            foreach (var portfolioCategory in portfolioCategories)
+            foreach (var portfolioCategory in portfolioCategories.ToList())
             {
                 var productIds = await _productRepository.GetAllQueryable(x => x.InterestBearingInstrumentType == portfolioCategory.Sub_Category);
                 if (productIds == null || !productIds.Any())
@@ -106,6 +103,7 @@ public class InterestAccrualService : IInterestAccrualService
                 }
                 processingInfo.ProductIds = productIds?.Select(x => x.Id).ToArray();
                 processingInfo.Portfolio_Type_Category = portfolioCategory.Category;
+                processingInfo.TransactionReference = GenerateTransactionReference(Guid.NewGuid().ToString(), processingInfo.ProcessingDate);
                 var totalAccrualAmount = await _interestAccrualRepository.InsertAccrualBatchBooking(processingInfo);
                 _logger.LogInformation(
                     "Inserted accrual records for portfolio category {PortfolioCategory} on date {CoreBankingDate} with Transaction id {TransactionReference}. TotalAccrualAmount: {TotalAccrualAmount}",
@@ -121,7 +119,6 @@ public class InterestAccrualService : IInterestAccrualService
                 // Prepare journal entries using portfolio accounts
                 journalResponse = await PostToLedgerForDailyInterestAccural(
                     totalAccrualAmount,
-                    processingInfo.AccrualDays,
                     portfolioCategory.CouponRecievableAccount,  // Debit - Accrued Interest Receivable
                     portfolioCategory.PorLAccount,  // Credit - Interest Income Account
                     productIds?.FirstOrDefault()?.Currency ?? "NGN",
@@ -148,7 +145,8 @@ public class InterestAccrualService : IInterestAccrualService
 
                 var accuralLedgerUpdate = new
                 {
-                    JournalPostingStatus = journalResponse.IsSuccess ? "Posted" : "Failed",
+                    processingInfo.TransactionReference,
+                    JournalPostingStatus = journalResponse.IsSuccess ? Status.Completed.ToString() : Status.Failed.ToString(),
                     JournalPostingError = journalResponse.ErrorMessage,
                     Status = journalResponse.IsSuccess ? Status.Completed : Status.Failed,
                 };
@@ -182,10 +180,13 @@ public class InterestAccrualService : IInterestAccrualService
             throw;
         }
     }
+    private string GenerateTransactionReference(string bookingId, DateOnly processingDate)
+    {
+        return $"ACCR_{bookingId}_{processingDate:yyyyMMdd}_{Guid.NewGuid().ToString("N").Substring(0, 8)}";
+    }
 
     private async Task<JournalPostResponse> PostToLedgerForDailyInterestAccural(
         decimal interest,
-        int days,
         string couponRecievableAccount,
         string porLAccount,
         string currencyCode,
@@ -250,7 +251,7 @@ public class InterestAccrualService : IInterestAccrualService
                     }
                 },
                 currencyCode = currencyCode,
-                reconciliationRemarks = $"Investment Daily interest of {days} days for {producttype} - {transactionId}",
+                reconciliationRemarks = $"Investment Daily interest for {producttype} - {transactionId}",
                 transactionSubSource = TransactionSubSource.DEPOSITINTERESTACCRUAL,
                 valueDate = coreBankingDate,
                 transactionCategory = TransactionCategory.SI,
