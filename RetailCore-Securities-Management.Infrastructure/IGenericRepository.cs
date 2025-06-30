@@ -1,14 +1,11 @@
-﻿using System;
-using System.Collections.Generic;
-using System.Linq;
-using System.Linq.Expressions;
-using System.Text;
-using System.Threading.Tasks;
+﻿using System.Linq.Expressions;
+
 
 namespace RetailCore_Securities_Management.Infrastructure
 {
     public interface IGenericRepository<T> : IDisposable where T : class
     {
+        Task<List<T>> GetAsync(Expression<Func<T, bool>> predicate);
         Task<T> GetByIdAsync(Guid id);
         Task<IReadOnlyList<T>> GetPagedReponseAsync(int pageNumber, int pageSize);
         Task<T> AddAsync(T entity);
@@ -22,6 +19,10 @@ namespace RetailCore_Securities_Management.Infrastructure
         Task<int> AddManyAsync(List<T> entities);
         Task<int> DeleteManyAsync(List<T> entities);
         Task<int> UpdateRangeAsync(List<T> entities);
+        Task<IEnumerable<TResult>> ExecuteSqlQueryAsync<TResult>(string sql, object param = null, CancellationToken cancellationToken = default);
+        Task<int> ExecuteSqlCommandAsync(string sql, object param = null, CancellationToken cancellationToken = default);
+        Task<TResult> ExecuteScalarAsync<TResult>(string sql, object param = null, CancellationToken cancellationToken = default);
+        Task<int> UpdateEntityAsync(object updateValues, object keyValue, string keyColumn = "Id", CancellationToken cancellationToken = default);
         void ClearChanges();
     }
 }

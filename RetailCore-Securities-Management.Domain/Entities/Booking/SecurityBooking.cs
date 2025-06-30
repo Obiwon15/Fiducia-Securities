@@ -1,17 +1,10 @@
 ﻿using RetailCore_Securities_Management.Domain.Common;
-using RetailCore_Securities_Management.Domain.Entities.GLMapping;
-using System;
-using System.Collections.Generic;
-using System.Linq;
-using System.Text;
-using System.Threading.Tasks;
 
 namespace RetailCore_Securities_Management.Domain.Entities.Booking
 {
-    public class SecurityBooking:BaseEntity
+    public class SecurityBooking : BaseEntity
     {
         public Guid ProductId { get; set; }
-
         public string SecurityName { get; set; }
         public string SecurityCode { get; set; }
 
@@ -33,9 +26,20 @@ namespace RetailCore_Securities_Management.Domain.Entities.Booking
         #endregion
 
 
-#region for coutner party
+        #region for coutner party
         public string CounterPartyId { get; set; }
         public string CounterPartyName { get; set; }
+        public decimal? BuyConsideration { get; set; }
+        public decimal? SellConsideration { get; set; }
+        public string BuyCounterParty { get; set; }
+        public string SellCounterParty { get; set; }
+        public decimal? BuyPrice { get; set; }
+        public decimal? SellPrice { get; set; }
+        public decimal? BuyYield { get; set; }
+        public decimal? SellYield { get; set; }
+        public decimal? NetSettlement { get; set; }
+        public decimal? BuyDiscountRate { get; set; }
+        public decimal? SellDiscountRate { get; set; }
         #endregion
 
         public decimal Position { get; set; }
@@ -62,22 +66,41 @@ namespace RetailCore_Securities_Management.Domain.Entities.Booking
         public decimal RedemptionAmount { get; set; }
         public decimal Mtm_Adjustment_Amount { get; set; }
 
+        public decimal? DiscountRate { get; set; }
+        public decimal? DiscountValue { get; set; }
 
-        //public decimal DiscountRate { get; set; }
-        //public decimal DiscountValue { get; set; }
+        //solo trade
+        public decimal? Commission { get; set; }
+        public string Currency { get; set; }
+        //public string CustomerInvestmentAccount { get; set; }
+        //public decimal CurrentAccruedInterest { get; set; }
 
     }
 
     public enum BookingType
     {
-        CouterParty=0,
-        Customer =1
+        CouterParty = 0,
+        Customer = 1
     }
 
     public enum BookingTransactionType
     {
-        Buy=0,
-        Sell=1,
+        // Trade-Related
+        Buy = 0,
+        Sell = 1,
+        Pledge = 2,
+        ThirdParty=3,
+        SoloTrade=4,
+        Settlement=5,
+
+        // Interest-Related
+        DailyAccrual = 10,
+        CouponPayment = 11,
+
+        // Reversals & Corrections
+        AccrualReversal = 30,
+        CouponReversal = 31,
+        ManualCorrection = 32,
     }
 
     public enum RedemptionApprovalStatus
@@ -85,5 +108,11 @@ namespace RetailCore_Securities_Management.Domain.Entities.Booking
         Pending = 0,
         Approved,
         Rejected
+    }
+
+    public enum TradeDirection
+    {
+        Buy = 0,
+        Sell = 1
     }
 }

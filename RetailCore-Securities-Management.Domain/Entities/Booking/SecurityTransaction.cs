@@ -12,35 +12,71 @@ namespace RetailCore_Securities_Management.Domain.Entities.Booking
         public Guid SecurityBookingRequestId { get; set; }
         public DateOnly TradeDate { get; set; }
         public DateOnly ValueDate { get; set; }
-
         public decimal FaceValue { get; set; }
-        public decimal Price { get; set; }
+        public decimal Price { get; set; }// what is the different between faceValu and price
         public decimal Consideration { get; set; }
         public decimal DirtyPrice { get; set; }
         public decimal AccruedInterest { get; set; }
         public decimal Yield { get; set; }
-
-
         public decimal? FMDQCharge { get; set; }
         public decimal? CustodyFee { get; set; }
         public decimal? WithHoldingTax { get; set; }
         public BookingType BookingType { get; set; }
-
         public BookingTransactionType BookingTransactionType { get; set; }
         public BookingTransactionType? CustomerTransactionType { get; set; }
+        public BookingTransactionType? TransactionType { get; set; }
         public string SecurityName { get; set; }
         public string SecurityCode { get; set; }
-
         public string OwnerId { get; set; }
         public string CustomerPortfolioId { get; set; }
         public string SubAccountId { get;set; }
-
         public decimal CouponRate { get; set; }
-
         public string Currency { get; set; }
         public decimal Discount_Premium { get; set; }
         public decimal Mtm_Adjustment_Amount { get; set; }
+        public string JournalPayload { get; set; }
+        public string JournalResponse { get; set; }
+        public string JournalPostingReference { get; set; }
+        public decimal Commission { get; set; }
+        public TradeDirection? TradeDirection { get; set; }
 
+        //public decimal Commission { get; set; }
+        public string BuyCounterParty { get; set; }
+        public string SellCounterParty { get; set; }
+        public decimal BuyConsideration { get; set; }
+        public decimal SellConsideration { get; set; }
+        public decimal? BuyPrice { get; set; }
+        public decimal? SellPrice { get; set; }
+        public decimal? BuyYield { get; set; }
+        public decimal? SellYield { get; set; }
+        public decimal? NetSettlement { get; set; }
+        public decimal? BuyDiscountRate { get; set; }
+        public decimal? SellDiscountRate { get; set; }
+
+      ///Newly aded
+        public string TransactionId { get; set; }
+        public string DestinationCasaAccount { get; set; }
+        public string Narration { get; set; }
+        public bool IsCompleted { get; set; }
+        public bool IsJournalPosted { get; set; }
+        public decimal Position { get; set; }
+
+
+        public string CommissionJournalRemarks { get; set; }
+        public string CommissionDebitNarration { get; set; }
+        public string CommissionCreditNarration { get; set; }
         
+        public string FmdqJournalRemarks { get; set; }
+        public string FmdqDebitNarration { get; set; }
+        public string FmdqCreditNarration { get; set; }
+        
+        public string ConsiderationJournalRemarks { get; set; }
+        public string ConsiderationDebitNarration { get; set; }
+        public string ConsiderationCreditNarration { get; set; }
+        
+        public string CustomerAccountNumber { get; set; }
+        public string BankInternalAccount { get; set; }
+        public string BankCommissionAccount { get; set; }
+        public string BankFmdqAccount { get; set; }
     }
 }

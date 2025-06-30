@@ -1,0 +1,96 @@
+﻿using Hangfire;
+using Microsoft.AspNetCore.Mvc;
+using RetailCore_Securities_Management.Domain.Common;
+using RetailCore_Securities_Management.Domain.Models;
+using Securities_Amortization.Services;
+using Securities_Coupon_Pay_Processing_Job;
+using Securities_Daily_Interest_Accruals_Job;
+using Securities_Maturity_Processing.Services;
+using Securities_Revaluation_Job.Services;
+
+namespace RetailCore_Securities_Management.Api.Controllers.v1
+{
+    [ApiVersion("1.0")]
+    public class EodController : BaseApiController
+    {
+        private readonly IMarkToMarketProcessor _markToMarketProcessor;
+        private readonly IAmortizationService _amortizationService;
+        private readonly IInterestAccrualService _interestAccrualService;
+        private readonly ICouponPaymentService _couponPaymentService;
+        private readonly IMaturityProcessorService _maturityProcessorService;
+        public EodController(
+            IMarkToMarketProcessor markToMarketProcessor,
+            IInterestAccrualService interestAccrualService,
+            ICouponPaymentService couponPaymentService,
+            IAmortizationService amortizationService,
+            IMaturityProcessorService maturityProcessorService)
+        {
+            _markToMarketProcessor = markToMarketProcessor;
+            _interestAccrualService = interestAccrualService;
+            _couponPaymentService = couponPaymentService;
+            _amortizationService = amortizationService;
+            _maturityProcessorService = maturityProcessorService;
+        }
+
+        [HttpPost("daily-interest-accruals")]
+        public async Task<IActionResult> DailyInterestAccruals(EocRequestModel model)
+        {
+            BackgroundJob.Enqueue(() => _interestAccrualService.ProcessDailyAccruals(model));
+            return Ok("Processing...");
+        }
+
+        [HttpGet("accruals")]
+        [ProducesResponseType(typeof(PagedResponse<AccrualDetailsResponse>), StatusCodes.Status200OK)]
+        public async Task<IActionResult> GetAccruals(
+            [FromQuery] DateTime? startDate,
+            [FromQuery] DateTime? endDate,
+            [FromQuery] string? securityCode,
+            [FromQuery] Portfolio_Type_Category? portfolioType,
+            [FromQuery] string? status,
+            [FromQuery] int pageNumber = 1,
+            [FromQuery] int pageSize = 20)
+        {
+            try
+            {
+                var response = await _interestAccrualService.GetAccruals(startDate, endDate, securityCode, portfolioType, status, pageNumber, pageSize);
+
+                return Ok(response);
+            }
+            catch (Exception ex)
+            {
+                return BadRequest(new { error = ex.Message });
+            }
+        }
+
+        [HttpPost("coupon-pay-processing")]
+        public async Task<IActionResult> CouponPay(DateTime processingDate, CancellationToken cancellationToken)
+        {
+            BackgroundJob.Enqueue(() => _couponPaymentService.ProcessCouponPayments(DateOnly.FromDateTime(processingDate), false, cancellationToken));
+            return Ok("Processing...");
+        }
+
+        [HttpPost("mark-to-market-revaluation")]
+        public async Task<IActionResult> Revaluation()
+        {
+            //var a = _markToMarketProcessor.ProcessAsync();
+            //return Ok("processing");
+
+            BackgroundJob.Enqueue(() => _markToMarketProcessor.ProcessAsync());
+            return Ok("Processing...");
+        }
+
+        [HttpPost("maturity-processing")]
+        public async Task<IActionResult> Maturity(EocRequestModel model)
+        {
+            BackgroundJob.Enqueue(() => _maturityProcessorService.ProcessMaturingSecuritiesAsync(model));
+            return Ok("Processing...");
+        }
+
+        [HttpPost("armortization")]
+        public async Task<IActionResult> Armortization(EocRequestModel model)
+        {
+            BackgroundJob.Enqueue(() => _amortizationService.ProcessAmortization(model));
+            return Ok("Processing...");
+        }
+    }
+}

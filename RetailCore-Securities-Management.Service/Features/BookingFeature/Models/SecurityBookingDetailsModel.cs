@@ -22,6 +22,9 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature.Model
         public Guid? SubAccountId { get; set; }
         public string CounterPartyId { get; set; }
         public string CounterPartyName { get; set; }
-    
+
+        public decimal? DiscountRate { get; set; }
+        public decimal? DiscountValue { get; set; }
+
     }
 }

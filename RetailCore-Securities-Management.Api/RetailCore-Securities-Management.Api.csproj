@@ -15,8 +15,11 @@
   <ItemGroup>
     <PackageReference Include="AutoMapper" Version="13.0.1" />
     <PackageReference Include="CsvHelper" Version="33.0.1" />
+    <PackageReference Include="ExcelMapper" Version="6.0.609" />
+    <PackageReference Include="Hangfire.AspNetCore" Version="1.8.20" />
+    <PackageReference Include="Hangfire.InMemory" Version="1.0.0" />
     <PackageReference Include="Microsoft.AspNetCore.Mvc.Versioning" Version="5.1.0" />
-    <PackageReference Include="Microsoft.Extensions.DependencyInjection.Abstractions" Version="9.0.0" />
+    <PackageReference Include="Microsoft.Extensions.DependencyInjection.Abstractions" Version="8.0.2" />
     <PackageReference Include="Serilog.AspNetCore" Version="8.0.1" />
     <PackageReference Include="Serilog.Enrichers.Environment" Version="3.0.1" />
     <PackageReference Include="Serilog.Enrichers.Thread" Version="4.0.0" />
@@ -31,6 +34,11 @@
     <ProjectReference Include="..\RetailCore-Securities-Management.Infrastructure\RetailCore-Securities-Management.Infrastructure.csproj" />
     <ProjectReference Include="..\RetailCore-Securities-Management.Service\RetailCore-Securities-Management.Service.csproj" />
     <ProjectReference Include="..\RetailCore-Securities-Management.Tests\RetailCore-Securities-Management.Tests.csproj" />
+    <ProjectReference Include="..\Securities-Amortization\Securities-Amortization.csproj" />
+    <ProjectReference Include="..\Securities-Coupon-Pay-Processing-Job\Securities-Coupon-Pay-Processing.csproj" />
+    <ProjectReference Include="..\Securities-Daily-Interest-Accruals-Job\Securities-Daily-Interest-Accruals.csproj" />
+    <ProjectReference Include="..\Securities-Maturity-Processing\Securities-Maturity-Processing.csproj" />
+    <ProjectReference Include="..\Securities-Revaluation-Job\Securities-Revaluation.csproj" />
   </ItemGroup>
 
 </Project>

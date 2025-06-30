@@ -12,7 +12,11 @@ namespace RetailCore_Securities_Management.Domain.Common
         Inactive = 1,
         Active = 2
     }
-
+    public enum HolderType
+    {
+        Customer = 0,
+        Proprietary = 1
+    }
     public enum RequestStatus
     {
         Draft = 0,
@@ -86,5 +90,21 @@ namespace RetailCore_Securities_Management.Domain.Common
         Monthly = 3,
         Quaterly = 4,
         
+    }
+
+    public enum CouponProcessingStatus
+    {
+        Pending = 0,
+        Processing = 1,
+        Completed = 2,
+        PartiallyProcessed = 3,
+        Failed = 4
+    }
+
+    public enum Status
+    {
+        Pending = 0,
+        Completed = 1,
+        Failed = 2
     }
 }

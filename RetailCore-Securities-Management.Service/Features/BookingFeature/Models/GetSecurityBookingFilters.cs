@@ -1,4 +1,5 @@
 ﻿using RetailCore_Securities_Management.Domain.Common;
+using RetailCore_Securities_Management.Domain.Entities;
 using RetailCore_Securities_Management.Domain.Models;
 using System;
 using System.Collections.Generic;
@@ -17,7 +18,8 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature.Model
         public Portfolio_Type_Category[] Category_In { get; set; }
         public DateTime? Start_Date { get; set; }
         public DateTime? End_Date { get; set; }
-       
+        public ProductType? ProductType { get; set; }
+
     }
 
     public class GetSecurityMaturityBookingFilters : BaseFilter

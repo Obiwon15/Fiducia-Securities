@@ -1,0 +1,263 @@
+﻿using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Net.Http;
+using System.Text;
+using System.Threading.Tasks;
+using System.Xml.Serialization;
+using CsvHelper;
+using Newtonsoft.Json;
+using RetailCore_Securities_Management.Domain.Common;
+using RetailCore_Securities_Management.Domain.Entities;
+using RetailCore_Securities_Management.Domain.Models;
+using RetailCore_Securities_Management.Infrastructure;
+using RetailCore_Securities_Management.Infrastructure.Data;
+using RetailCore_Securities_Management.Infrastructure.Migrations;
+using RetailCore_Securities_Management.Service.Features.BondCalculationFeature;
+using RetailCore_Securities_Management.Service.Features.BondCalculationFeature.Model;
+using RetailCore_Securities_Management.Service.Features.EocLogFeature;
+using RetailCore_Securities_Management.Service.Features.FiscalPeriodFeature;
+using RetailCore_Securities_Management.Service.Features.JournalPostingFeatures;
+using RetailCore_Securities_Management.Service.Features.JournalPostingFeatures.Models;
+using RetailCore_Securities_Management.Service.Features.LoginFeature;
+using RetailCore_Securities_Management.Service.Util;
+
+namespace Securities_Amortization.Services
+{
+    public class AmortizationService : IAmortizationService
+    {
+        private readonly ILogger<AmortizationService> _logger;
+        private readonly IEodRepository _repo;
+        private readonly IBondCalculationService _bondCalculationService;
+        private readonly IJournalPostService _postService;
+        private readonly IFiscalPeriod _fiscalPeriod;
+        private readonly ILoginService _loginService;
+        private readonly IEocLogService _eocLogService;
+        public AmortizationService(ILogger<AmortizationService> logger, IEodRepository repo, IBondCalculationService bondCalculationService, 
+            IJournalPostService postService, IFiscalPeriod fiscalPeriod, ILoginService loginService, IEocLogService eocLogService)
+        {
+            _logger = logger;
+            _repo = repo;
+            _bondCalculationService = bondCalculationService;
+            _postService = postService;
+            _fiscalPeriod = fiscalPeriod;
+            _loginService = loginService;
+            _eocLogService = eocLogService;
+        }
+
+        public async Task ProcessAmortization(EocRequestModel model)
+        {
+            var coreBankingDate = DateOnly.Parse(model.coreBankingDate);
+            var dateFrom = DateTime.Parse(model.coreBankingDate);
+            var startofday = DateTime.SpecifyKind(dateFrom, DateTimeKind.Utc).StartofDay();
+
+            var loginstaus = await _loginService.SystemUserLogin();
+            string token = loginstaus.access;
+            int batchProcessed = 0;
+            int batchSize = 1000;
+            bool lastactivity = false;
+            try
+            {
+                var isHolidayData = await _fiscalPeriod.isFiscalPeriodHoliday(startofday, token);
+                var expectedNoofAccruals = 0;
+                if (isHolidayData.data != null)
+                {
+                    var diff = (DateTime.Parse(isHolidayData.data.next_business_day) - DateTime.Parse(isHolidayData.data.date)).Days;
+                    var actualdifference = diff - 1;
+                    if (actualdifference > 0)
+                        expectedNoofAccruals += actualdifference;
+                }
+                var date = dateFrom.Date;
+                DateTime runDate = date.Date;
+                DateTime corebankingDate = dateFrom.Date;
+                var insertAccruals = _repo.InsertAmortization(corebankingDate);
+                //var insertAccruals = 1;
+                if (insertAccruals > 0)
+                {
+                    _logger.LogInformation($"Amortization Running At EOC Date: {runDate}");
+                    var records = _repo.GetSecurityAmortizations();
+                    var lastrecord = records.Last();
+                    if (records.Count() > 0)
+                    {
+                        int total = records.Count();
+                        var logmessage = $"Daily Security Amortization Started. Processing {total} records";
+                        await _eocLogService.PublishFirstEocLog(model, total, "", logmessage);
+                        while (true)
+                        {
+                            if (batchProcessed >= records.Count()) break;
+
+                            var activebookings = records
+                              .Skip(batchProcessed)
+                                .Take(batchSize)
+                                .ToList();
+
+                            foreach (var booking in activebookings)
+                            {
+                                if (booking == lastrecord)
+                                    lastactivity = true;
+                                await ProcessSingleRecord(booking, startofday, model, coreBankingDate, expectedNoofAccruals, lastactivity);
+                            }
+                            batchProcessed += batchSize;
+                        }
+                    }
+
+
+
+                }
+                else
+                {
+                    await _eocLogService.PublishNoRecordEocLog(model, 0);
+                }
+
+            }
+            catch (Exception ex)
+            {
+                await _eocLogService.PublishEocLogSecurityAmortization(model, null, 0, false, false, ex.Message, "", "", "");
+                _logger.LogInformation($"Amortization Process Error: {ex}");
+            }
+        }
+        private async Task ProcessSingleRecord(SecurityAmortization record, DateTime startofday, EocRequestModel model, DateOnly coreBankingDate, int expectedNoofAccruals, bool lastactivity)
+        {
+            var message = string.Empty;
+            var securityAmortizationProcessing = new SecurityAmortizationProcessing();
+            var postJournal = new JournalPostResponse();
+            try
+            {
+                var bondcal = new AppResponse<CalcInvestmentBondResponse>();
+                //var maturitydateValue = DateOnly.FromDateTime(DateTime.Now);
+                // maturitydateValue = record.MaturityDate.ToDateTime(TimeOnly.MinValue);
+                //DateTime Maturitydate = record.MaturityDate.ToDateTime(TimeOnly.MinValue);
+                CalcInvestmentBondModel calbond = new();
+                if (record.Portfolio_Type_Category == Portfolio_Type_Category.Amortized_Cost)
+                {
+                    if(record.InitialFaceValue == record.FaceValue)
+                        calbond.CleanPrice = record.InitialPrice;
+                    else
+                        calbond.CleanPrice = record.PurchasePriceOrInitailCarryingValue;
+                    calbond.FaceValue = record.InitialFaceValue;
+                    calbond.ValueDate = DateOnly.FromDateTime(record.ValueDate);
+                    calbond.MaturityDate = DateOnly.FromDateTime(record.MaturityDate);
+                    calbond.CouponRate = record.CouponRate;
+                    calbond.Interval = (SecurityPurchaseIntervals)record.CouponFrequency;
+                    _logger.LogInformation($"{record.SecurityName} AllBondCalc Request: {JsonConvert.SerializeObject(calbond)} {record.SecurityCode}");
+                    bondcal = _bondCalculationService.AllBondCalc(calbond);
+                    _logger.LogInformation($"{record.SecurityName} AllBondCalc Response: {JsonConvert.SerializeObject(bondcal)} {record.SecurityCode}");
+                }
+                if (record.Portfolio_Type_Category == Portfolio_Type_Category.Amortized_Cost)
+                {
+                    securityAmortizationProcessing.PurchasePrice = calbond.CleanPrice.Value;
+                    securityAmortizationProcessing.Consideration = bondcal.Data.BondConsideration;
+                }
+
+                else
+                {
+                    securityAmortizationProcessing.Consideration = record.CurrentCarryingValue;
+                }
+                   
+
+                securityAmortizationProcessing.Id = Guid.NewGuid();
+                securityAmortizationProcessing.SecurityName = record.SecurityName;
+                securityAmortizationProcessing.FaceValue = record.InitialFaceValue;
+                securityAmortizationProcessing.Price = record.PurchasePriceOrInitailCarryingValue;
+                securityAmortizationProcessing.CouponRate = record.CouponRate;
+                securityAmortizationProcessing.MaturityDate = record.MaturityDate;
+                securityAmortizationProcessing.PurchaseDate = record.CreatedAt;
+                securityAmortizationProcessing.LastAmortizationDate = coreBankingDate.ToDateTime(TimeOnly.MinValue);
+                securityAmortizationProcessing.CreatedAt = DateTime.UtcNow;
+
+                if (bondcal == null|| bondcal.Data == null && record.Portfolio_Type_Category == Portfolio_Type_Category.Amortized_Cost) 
+                {
+                    message = $"{record.SecurityName} AllBondCal Failed";
+                    securityAmortizationProcessing.Message = message;
+                    securityAmortizationProcessing.PurchasePrice = 0M;
+                    securityAmortizationProcessing.DailyAmortizationAmount = 0M;
+                    securityAmortizationProcessing.TotalDiscount = 0M;
+                    await _repo.AddSecurityAmortizationProcessing(securityAmortizationProcessing);
+                }
+                
+                var days = (record.MaturityDate - startofday).Days;
+                var purchasePrice = calbond.CleanPrice;
+                var purchaseDate = record.CreatedAt;
+                var totalDiscount = record.InitialFaceValue - record.CurrentCarryingValue;
+
+                var dailyAmortizationAmount = totalDiscount / days;
+                _logger.LogInformation($"{record.SecurityName} Amortization Details: {JsonConvert.SerializeObject(bondcal)} {record.SecurityCode}");
+
+                decimal Is_holiday_weekend = expectedNoofAccruals * dailyAmortizationAmount;
+                dailyAmortizationAmount += Is_holiday_weekend;
+
+               
+                securityAmortizationProcessing.DailyAmortizationAmount = dailyAmortizationAmount;
+                securityAmortizationProcessing.TotalDiscount = totalDiscount;
+
+                if (record.Portfolio_Type_Category == Portfolio_Type_Category.Amortized_Cost)
+                    postJournal = await JournalPostAmortizationsed(record, dailyAmortizationAmount, bondcal.Data.BondConsideration, model.branchCode);
+                else
+                    postJournal = await JournalPostAmortizationsed(record, dailyAmortizationAmount, record.CurrentCarryingValue, model.branchCode);
+                
+                if (postJournal != null && postJournal.value != null && postJournal.IsSuccess && !postJournal.hasError)
+                {
+
+                    message = $"{record.SecurityName}, Daily Amortization accrual for booking {record.SecurityCode} is {dailyAmortizationAmount}";
+                    await _eocLogService.PublishEocLogSecurityAmortization(model, null, 0, true, lastactivity, postJournal.ErrorMessage, "", Environment.GetEnvironmentVariable(EnvNames.SecurityAssetGl), Environment.GetEnvironmentVariable(EnvNames.InterestIncomeGl));
+                   
+                }
+                else
+                {
+                    message = $"{record.SecurityName} {postJournal?.ErrorMessage}";
+                    await _eocLogService.PublishEocLogSecurityAmortization(model, null, 0, false, lastactivity, postJournal.ErrorMessage, "", Environment.GetEnvironmentVariable(EnvNames.SecurityAssetGl), Environment.GetEnvironmentVariable(EnvNames.InterestIncomeGl));
+                }
+                securityAmortizationProcessing.Message = message;
+                securityAmortizationProcessing.Request = JsonConvert.SerializeObject(model);
+                securityAmortizationProcessing.Response = JsonConvert.SerializeObject(postJournal);
+                await _repo.AddSecurityAmortizationProcessing(securityAmortizationProcessing);
+
+
+
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError($"{record.SecurityName} Error processing record {record.SecurityName}: {ex}");
+                securityAmortizationProcessing.Message = ex.Message;
+                securityAmortizationProcessing.Request = JsonConvert.SerializeObject(model);
+                if (postJournal != null)
+                    securityAmortizationProcessing.Response = JsonConvert.SerializeObject(postJournal);
+                await _repo.AddSecurityAmortizationProcessing(securityAmortizationProcessing);
+                await _eocLogService.PublishEocLogSecurityAmortization(model, null, 0, false, lastactivity, ex.Message, "", "", "");
+            }
+
+        }
+        public async Task<JournalPostResponse> JournalPostAmortizationsed(SecurityAmortization amortization, decimal amount, decimal Consideration, string branchCode)
+        {
+            
+
+            JournalPostModel journal = new()
+            {
+                currencyCode = amortization.Currency,
+                reconciliationRemarks = $"Amortization for {amortization.SecurityName} security",
+                transactionSubSource = TransactionSubSource.PURCHASEOFSECURITIES,
+                requestId = Guid.NewGuid().ToString(),
+            };
+            journal.AddDebitEntry(new()
+            {
+                debitAccountNumber = Environment.GetEnvironmentVariable(EnvNames.InterestIncomeGl),
+                debitAmount = amount,
+                debitNarration = $"Amortization for {amortization.SecurityName} security"
+            });
+
+            journal.AddCreditEntry(new()
+            {
+                creditAccountNumber = Environment.GetEnvironmentVariable(EnvNames.SecurityAssetGl),
+                creditAmount = amount,
+                creditNarration = $"Amortization for {amortization.SecurityName} security"
+            });
+
+            //journal.ValidateJournal(user);
+            journal.ValidateJournalEod(branchCode);
+
+            return await _postService.PostJournal(journal, null, null);          
+
+        }
+
+    }
+}

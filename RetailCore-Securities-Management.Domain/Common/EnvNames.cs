@@ -7,6 +7,7 @@
         public const string AccountingUrl = "CAMS_POST_JOURNAL_API_URL";
         public const string AuditLogUrl = "AUDIT_LOGGER_API_URL";
         public const string EodUser = "EodUser";
+        public const string ServiceKey = "Service_Key";
         public const string EodPassword = "SystemUserPassword";
         public const string AuthUrl = "AUTH_SERVICE_API_URL";
         public const string CurrencyUrl = "CURRENCY_API_URL";
@@ -32,9 +33,11 @@
         public const string KAFKA_URL = "KAFKA_URL";
 
         public const string Allowed_Domains = "ALLOWED_DOMAINS";
-
-
-
+        public const string Fiscal_Period_Url = "Fiscal_Period_Url";
+        public const string SecurityAssetGl = "SecurityAssetGl";
+        public const string InterestIncomeGl = "InterestIncomeGl";
+        
+        public const string FiscalPeriodUrl = "FiscalPeriodUrl";
 
     }
 

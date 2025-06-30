@@ -18,6 +18,21 @@ namespace RetailCore_Securities_Management.Domain.Entities.Booking
         public Guid? SecurityBookingId  { get; set; }
 
         public BookingTransactionType BookingTransactionType { get; set; }
+        public string JournalPostingReference { get; set; }
+        public decimal? BuyConsideration { get; set; }
+        public decimal? SellConsideration { get; set; }
+        public string BuyCounterParty { get; set; }
+        public string SellCounterParty { get; set; }
+        public decimal? BuyPrice { get; set; }
+        public decimal? SellPrice { get; set; }
+        public decimal? BuyYield { get; set; }
+        public decimal? SellYield { get; set; }
+        public decimal? NetSettlement { get; set; }
+        public decimal? BuyDiscountRate { get; set; }
+        public decimal? SellDiscountRate { get; set; }
+
+        public decimal? Commission { get; set; }
+        public decimal? SECAndFMDQCharges { get; set; }
 
 
     }

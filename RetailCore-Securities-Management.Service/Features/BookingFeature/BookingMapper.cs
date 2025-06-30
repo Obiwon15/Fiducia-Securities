@@ -15,22 +15,29 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
             {
                 throw new ArgumentNullException("booking cannot be null");
             }
-
+            booking.ProductType = model.ProductType ?? ProductType.InterestBearing;
             booking.ProductId = model.ProductId ?? Guid.Empty;
             booking.BookingType = model.BookingType ?? BookingType.CouterParty;
             booking.Portfolio_Type_Category = model.Portfolio_Type_Category ?? Portfolio_Type_Category.FVPL;
             booking.Portfolio_Type_Sub_Category = model.Portfolio_Type_Sub_Category ?? Portfolio_Sub.Sub1;
             booking.TradeDate = model.TradeDate ?? DateOnly.FromDateTime(DateTime.Now);
-            booking.ValueDate = model.ValueDate.Value;
+         
             booking.Depository = model.Depository;
             booking.FaceValue = model.FaceValue.Value;
             booking.Price = model.Price ?? 0;
             booking.Narration = model.Narration;
-            booking.Consideration = model.Consideration.Value;
+          
             booking.CustomerPortfolioId = model.CustomerPortfolioId;
             booking.SubAccountId = model.SubAccountId;
             booking.CounterPartyId = model.CounterPartyId;
             booking.CounterPartyName = model.CounterPartyName;
+           
+
+            if (model.BookingTransactionType != BookingTransactionType.Pledge)
+            {
+                booking.ValueDate = model.ValueDate.Value;
+                booking.Consideration = model.Consideration ?? 0;
+            }
 
             if (model.BookingTransactionType == BookingTransactionType.Sell && model.BookingType == BookingType.Customer)
             {
@@ -38,6 +45,30 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                 booking.CustodyFee = model.CustodyFee.Value;
                 booking.WithHoldingTax = model.WithHoldingTax.Value;
 
+            }
+
+            if(model.BookingTransactionType==BookingTransactionType.SoloTrade)
+            {
+                booking.Commission = model.Commission.Value;
+                booking.FMDQCharge = model.FMDQCharge.Value;
+                booking.Consideration = model.Consideration.Value;
+            }
+            if (model.BookingTransactionType == BookingTransactionType.Settlement)
+            {
+                booking.BuyPrice = model.BuyPrice ?? 0;
+                booking.SellPrice = model.SellPrice ?? 0;
+                booking.BuyCounterParty = model.BuyCounterParty;
+                booking.SellCounterParty = model.SellCounterParty;
+                booking.SellConsideration = model.SellConsideration ?? 0;
+                booking.BuyConsideration = model.BuyConsideration ?? 0;
+                booking.Commission = model.Commission ?? 0;
+                booking.FMDQCharge = model.FMDQCharge ?? 0;
+                booking.Consideration = model.Consideration ?? 0;
+                booking.BuyYield = model.BuyYield ?? 0;
+                booking.SellYield = model.SellYield ?? 0;
+                booking.NetSettlement = model.NetSettlement ?? 0;
+                booking.BuyDiscountRate = model.BuyDiscountRate ?? 0;
+                booking.SellDiscountRate = model.SellDiscountRate ?? 0;
             }
 
             return booking;
@@ -58,6 +89,15 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
             request.Request = $"{ActionText(model.BookingTransactionType)} of {model.Issuer}";
             request.Department = user.Department;
             request.BookingTransactionType= model.BookingTransactionType;
+            request.BuyConsideration = model.BuyConsideration ?? 0;
+            request.SellConsideration = model.SellConsideration ?? 0;
+            request.BuyCounterParty = model.BuyCounterParty;
+            request.SellCounterParty = model.SellCounterParty;
+            request.BuyPrice = model.BuyPrice ?? 0;
+            request.SellPrice = model.SellPrice ?? 0;
+            request.BuyYield = model.BuyYield ?? 0;
+            request.SellYield = model.SellYield ?? 0;
+            request.NetSettlement = model.NetSettlement ?? 0;
         }
 
         private static string ActionText(BookingTransactionType bookingTransactionType)
@@ -66,6 +106,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
             {
                 BookingTransactionType.Buy => "Purchase",
                 BookingTransactionType.Sell => "Sales",
+                BookingTransactionType.Pledge => "Nominate Pledge",
                 _ => "Creation"
             };
         }
@@ -81,5 +122,6 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
 
             request.LastComment = $"{ActionText(request.BookingTransactionType)}  Approved";
         }
+
     }
 }

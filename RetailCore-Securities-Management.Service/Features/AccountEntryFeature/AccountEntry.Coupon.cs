@@ -35,6 +35,7 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
                 currencyCode = accountingInfo.product.Currency,
                 reconciliationRemarks = $"Coupon payment corparate action for {bookingInfo.SecurityCode}",
                 transactionSubSource = TransactionSubSource.PURCHASEOFSECURITIES,
+               
             };
 
             journal.AddDebitEntry(new()

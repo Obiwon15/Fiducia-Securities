@@ -1,4 +1,5 @@
 ﻿using Microsoft.Extensions.Logging;
+using Newtonsoft.Json;
 using RetailCore_Securities_Management.Domain.Common;
 using RetailCore_Securities_Management.Domain.Models;
 using RetailCore_Securities_Management.Service.Features.JournalPostingFeatures.Models;
@@ -24,24 +25,26 @@ namespace RetailCore_Securities_Management.Service.Features.JournalPostingFeatur
         }
         public async Task<JournalPostResponse> PostJournal(JournalPostModel model, AppUser user, string token)
         {
-           
-           // model.JournalDefaults(user,user);
-            var baseUrl = Environment.GetEnvironmentVariable(EnvNames.AccountingUrl);
+
+            // model.JournalDefaults(user,user);
+            var baseUrl = "https://dev-peerless-seabaas-centraljournalposting.sterling.ng";
+            //var baseUrl = Environment.GetEnvironmentVariable(EnvNames.AccountingUrl);
 
             var url = $"{baseUrl}/postjournal/investment";
 
+            _logger.LogInformation($" JournalPost Request: {JsonConvert.SerializeObject(model)}");
 
 
+            //#if DEBUG
 
-#if DEBUG
-
-            return new JournalPostResponse() { hasError = false, IsSuccess = true };
-#endif
+            //            return new JournalPostResponse() { hasError = false, IsSuccess = true };
+            //#endif
 
 
             //     var getservicekey = await _serviceKey.GetSavedKey(token, user, "Journal posting");
 
             var result = await _client.PostDatawithkey<JournalPostResponse>(model, url, token, "", true);
+            _logger.LogInformation($" JournalPost Response: {JsonConvert.SerializeObject(result)}");
             if (!result.status)
                 throw new ValidationException(result.message);
 

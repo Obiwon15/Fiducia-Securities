@@ -1,18 +1,25 @@
+using Dapper;
+using Hangfire;
 using Microsoft.AspNetCore.Diagnostics.HealthChecks;
 using Microsoft.AspNetCore.Mvc;
-using RetailCore_Securities_Management.Api.Middlewares;
-using RetailCore_Securities_Management.Api;
-using RetailCore_Securities_Management.Service.Util;
-using RetailCore_Securities_Management.Service;
-using Serilog;
-using Serilog.Sinks.Elasticsearch;
-using System.Reflection;
-using System.Net;
-using RetailCore_Securities_Management.Domain.Models;
-using RetailCore_Securities_Management.Api.Extentions;
-using RetailCore_Securities_Management.Infrastructure;
-using Microsoft.Extensions.Configuration;
 using Microsoft.EntityFrameworkCore;
+using RetailCore_Securities_Management.Api;
+using RetailCore_Securities_Management.Api.Extentions;
+using RetailCore_Securities_Management.Api.Middlewares;
+using RetailCore_Securities_Management.Domain.Models;
+using RetailCore_Securities_Management.Infrastructure;
+using RetailCore_Securities_Management.Infrastructure.Data;
+using RetailCore_Securities_Management.Service;
+using RetailCore_Securities_Management.Service.Util;
+using Securities_Amortization.Services;
+using Securities_Coupon_Pay_Processing_Job;
+using Securities_Daily_Interest_Accruals_Job;
+using Securities_Daily_Interest_Accruals_Job.Repositories;
+using Securities_Maturity_Processing.Services;
+using Securities_Revaluation_Job.Services;
+using Serilog;
+using Swashbuckle.AspNetCore.SwaggerUI;
+using System.Net;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -45,7 +52,7 @@ builder.Host.UseSerilog(logger);
 // }
 //  )
 // );
-
+SqlMapper.AddTypeHandler(new DateOnlyTypeHandler());
 // Add services to the container.
 builder.Services.AddHttpClient<IHttpHelper, HttpHelper>()
     .ConfigurePrimaryHttpMessageHandler(() =>
@@ -122,6 +129,22 @@ builder.Services.AddPersistenceInfrastructure(builder.Configuration);
 builder.Services.AddLogicServices(builder.Configuration);
 
 
+//hangfire
+builder.Services.AddHangfire(configuration => configuration
+.SetDataCompatibilityLevel(CompatibilityLevel.Version_180)
+.UseSimpleAssemblyNameTypeSerializer()
+.UseRecommendedSerializerSettings().UseInMemoryStorage());
+
+builder.Services.AddHangfireServer();
+
+//background Jobs DI
+builder.Services.AddScoped<IMarkToMarketProcessor, MarkToMarketProcessor>();
+builder.Services.AddScoped<IAmortizationService, AmortizationService>();
+builder.Services.AddScoped<IEodRepository, EodRepository>();
+builder.Services.AddScoped<IInterestAccrualService, InterestAccrualService>();
+builder.Services.AddScoped<IInterestAccrualRepository, InterestAccrualRepository>();
+builder.Services.AddScoped<ICouponPaymentService, CouponPaymentService>();
+builder.Services.AddScoped<IMaturityProcessorService, MaturityProcessingService>();
 
 // NOTE: SSL and Build are called by the build-in services already.
 
@@ -134,7 +157,12 @@ int isSwaggerEnabled = builder.Configuration.GetValue<int>("PUBLISH_API_SWAGGER"
 //if (isSwaggerEnabled == 1)
 //{
     app.UseSwagger();
-    app.UseSwaggerUI();
+    app.UseSwaggerUI(options =>
+    {
+        options.DefaultModelsExpandDepth(1);
+        options.DocExpansion(DocExpansion.None);
+        options.EnableTryItOutByDefault();
+    });
 //}
 
 

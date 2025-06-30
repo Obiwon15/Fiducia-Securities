@@ -1,0 +1,32 @@
+﻿using RetailCore_Securities_Management.Domain.Common;
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Text;
+using System.Threading.Tasks;
+
+namespace RetailCore_Securities_Management.Domain.Entities
+{
+    public class SecurityMaturityEodJob : BaseEntity
+    {
+        public Guid ProductId { get; set; }
+        public Guid SecurityBookingId { get; set; }
+        public string InstrumentName { get; set; }
+        public DateOnly MaturityDate { get; set; }
+        public decimal FaceValue { get; set; }
+        public string CBN_NostroAccount { get; set; }
+        public string FaceValueAccount { get; set; }
+        public string Currency { get; set; }
+        public string JournalPayload { get; set; }
+        public string JournalResponse { get; set; }
+        public string TransactionReference { get; set; }
+        public bool IsSuccessful { get; set; }
+        public string Remarks { get; set; }
+        public string FailureReason { get; set; }
+        public int RetryCount { get; set; }
+        public bool IsFinalFailure { get; set; }
+        public string EocRequestModel { get; set; }
+        public Status Status { get; set; }
+
+    }
+}

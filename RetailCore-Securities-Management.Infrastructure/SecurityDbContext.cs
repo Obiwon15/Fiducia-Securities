@@ -6,8 +6,10 @@ using RetailCore_Securities_Management.Domain.Entities;
 using RetailCore_Securities_Management.Domain.Entities.Booking;
 using RetailCore_Securities_Management.Domain.Entities.CorporateAction;
 using RetailCore_Securities_Management.Domain.Entities.GLMapping;
+using RetailCore_Securities_Management.Domain.Entities.MarkToMarket;
 using System;
 using System.Collections.Generic;
+using System.Data;
 using System.Linq;
 using System.Text;
 using System.Text.Json;
@@ -47,6 +49,15 @@ namespace RetailCore_Securities_Management.Infrastructure
         public DbSet<CustomerCouponRequest> CustomerCouponRequests { get; set; }
         public DbSet<CustomerCoupon> CustomerCoupons { get; set; }
         public DbSet<CustomerSecurityBooking> CustomerSecurityBookings { get; set; }
+        public DbSet<MarkToMarketRequest> MarkToMarketRequests { get; set; }
+        public DbSet<MarkToMarketInstrument> MarkToMarketInstruments { get; set; }
+        public DbSet<MarketDataSnapshot> MarketDataSnapshots { get; set; }
+        public DbSet<PledgeInstrument> PledgeInstruments { get; set; }
+        public DbSet<InterestAccrual> InterestAccruals { get; set; }
+        public DbSet<CouponPayment> CouponPayments { get; set; }
+        public DbSet<SecurityMaturityEodJob> SecurityMaturityEodJobs { get; set; }
+
+        public IDbConnection Connection => Database.GetDbConnection();
 
 
         public override Task<int> SaveChangesAsync(CancellationToken cancellationToken = new CancellationToken())
@@ -84,6 +95,23 @@ namespace RetailCore_Securities_Management.Infrastructure
             modelBuilder.Entity<SecurityBooking>().Property(c => c.DirtyPrice).HasColumnType("decimal(18,4)");
             modelBuilder.Entity<SecurityBooking>().Property(c => c.AccruedInterest).HasColumnType("decimal(18,4)");
 
+
+
+            modelBuilder.Entity<Product>().HasIndex(i => i.SecurityCode);
+            modelBuilder.Entity<Product>().HasIndex(i => i.SecurityName);
+            modelBuilder.Entity<Product>().HasIndex(i => i.Created_At);
+
+            modelBuilder.Entity<SecurityBooking>().HasIndex(i => i.SecurityCode);
+            modelBuilder.Entity<SecurityBooking>().HasIndex(i => i.SecurityName);
+            modelBuilder.Entity<SecurityBooking>().HasIndex(i => i.Created_At);
+            modelBuilder.Entity<SecurityBooking>().HasIndex(i => i.Created_By);
+
+            modelBuilder.Entity<SecurityBookingRequest>().HasIndex(i => i.Request);
+            modelBuilder.Entity<SecurityBookingRequest>().HasIndex(i => i.Created_At);
+            modelBuilder.Entity<SecurityBookingRequest>().HasIndex(i => i.Created_By);
+
+            modelBuilder.Entity<CustomerPortfolio>().HasIndex(i => i.AccountName);
+          //  modelBuilder.Entity<CustomerPortfolio>().HasIndex(i => i.Created_By);
 
             //modelBuilder.Entity<CustomerPortfolio>()
             //       .Property(e => e.SubAccounts)

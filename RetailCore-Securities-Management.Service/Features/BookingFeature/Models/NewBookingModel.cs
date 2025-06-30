@@ -1,19 +1,16 @@
 ﻿using RetailCore_Securities_Management.Domain.Common;
+using RetailCore_Securities_Management.Domain.Entities;
 using RetailCore_Securities_Management.Domain.Entities.Booking;
 using RetailCore_Securities_Management.Domain.Models;
 using RetailCore_Securities_Management.Service.Exceptions;
-using System;
-using System.Collections.Generic;
 using System.ComponentModel.DataAnnotations;
-using System.Linq;
-using System.Text;
-using System.Threading.Tasks;
 
 namespace RetailCore_Securities_Management.Service.Features.BookingFeature.Models
 {
-   public class NewBookingModel:IValidatableObject
+    public class NewBookingModel : IValidatableObject
     {
         public Guid? ProductId { get; set; }
+        public ProductType? ProductType { get; set; }
         public BookingTransactionType BookingTransactionType { get; set; }
         public BookingType? BookingType { get; set; }
         public Portfolio_Type_Category? Portfolio_Type_Category { get; set; }
@@ -25,6 +22,17 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature.Model
         public decimal? Price { get; set; }
         public string Narration { get; set; }
         public decimal? Consideration { get; set; }
+        public decimal? BuyConsideration { get; set; }
+        public decimal? SellConsideration { get; set; }
+        public string BuyCounterParty { get; set; }
+        public string SellCounterParty { get; set; }
+        public decimal? BuyPrice { get; set; }
+        public decimal? SellPrice { get; set; } 
+        public decimal? BuyYield { get; set; }
+        public decimal? SellYield { get; set; }
+        public decimal? NetSettlement { get; set; }
+        public decimal? BuyDiscountRate { get; set; }
+        public decimal? SellDiscountRate { get; set; } 
 
         #region for customers
         public Guid? CustomerPortfolioId { get; set; }
@@ -51,16 +59,28 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature.Model
         public DateOnly? LastCouponDate { get; set; }
         public DateOnly? NextCouponDate { get; set; }
 
+        public decimal? DiscountRate { get; set; }
+        public decimal? DiscountValue { get; set; }
+
+        //solo trade
+        public decimal? Commission { get; set; }
+
         public bool IsDraft { get; set; }
         public Guid? RequestId { get; set; }
-
+        public TradeDirection? TradeDirection { get; set; }
+        public DateOnly? FirstCouponDate { get; set; }
         public IEnumerable<ValidationResult> Validate(ValidationContext validationContext)
         {
             var result = new List<ValidationResult>();
 
             if (!IsDraft)
             {
-                if (BookingTransactionType == BookingTransactionType.Sell && BookingType== Domain.Entities.Booking.BookingType.Customer)
+                if (ProductType is null)
+                {
+                    result.Add(new ValidationResult("Product Type is required", new[] { nameof(ProductType) }));
+                }
+
+                if (BookingTransactionType == BookingTransactionType.Sell && BookingType == Domain.Entities.Booking.BookingType.Customer)
                 {
                     if (FMDQCharge == null)
                     {
@@ -73,28 +93,91 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature.Model
                     if (WithHoldingTax == null)
                     {
                         result.Add(new ValidationResult("WithHolding Tax is required for Sell Transaction", new[] { nameof(WithHoldingTax) }));
-                    }                    
+                    }
                 }
 
-                if (TradeDate is null)
+                if (BookingTransactionType == BookingTransactionType.Buy || BookingTransactionType == BookingTransactionType.Sell)
                 {
-                    result.Add(new ValidationResult("Trade Date is required", new[] { nameof(TradeDate) }));
+                    if (TradeDate is null)
+                    {
+                        result.Add(new ValidationResult("Trade Date is required", new[] { nameof(TradeDate) }));
+                    }
+
+                    if (ValueDate is null)
+                    {
+                        result.Add(new ValidationResult("Value Date is required", new[] { nameof(ValueDate) }));
+                    }
+
+                    if (FaceValue is null)
+                    {
+                        result.Add(new ValidationResult("Face Value is required", new[] { nameof(FaceValue) }));
+                    }
+
+                    if (Consideration is null)
+                    {
+                        result.Add(new ValidationResult("Consideration is required", new[] { nameof(Consideration) }));
+                    }
+
+                    if (ProductType is null)
+                    {
+                        result.Add(new ValidationResult("Product Type is required", new[] { nameof(ProductType) }));
+                    }
                 }
 
-                if (ValueDate is null)
+
+                if (BookingType == Domain.Entities.Booking.BookingType.Customer)
                 {
-                    result.Add(new ValidationResult("Value Date is required", new[] { nameof(ValueDate) }));
+                    if (CustomerPortfolioId is null)
+                        result.Add(new ValidationResult("Customer PortfolioId is requred for customer booking", new[] { nameof(CustomerPortfolioId) }));
+
+
+                    if (SubAccountId is null)
+                        result.Add(new ValidationResult("Sub account is required for customer booking", new[] { nameof(SubAccountId) }));
                 }
 
-                if(FaceValue is null)
+                if (BookingType == Domain.Entities.Booking.BookingType.CouterParty)
                 {
-                    result.Add(new ValidationResult("Face Value is required", new[] { nameof(FaceValue) }));
+                    if (string.IsNullOrEmpty(CounterPartyId))
+                        result.Add(new ValidationResult("Counter partyId is required", new[] { nameof(CounterPartyId) }));
+
+                    if (Portfolio_Type_Category is null)
+                        result.Add(new ValidationResult("Portfolio Type Category is required", new[] { nameof(Portfolio_Type_Category) }));
+
+                    if (Portfolio_Type_Sub_Category is null)
+                        result.Add(new ValidationResult("Portfolio sub category is required", new[] { nameof(Portfolio_Type_Sub_Category) }));
+
+
                 }
 
-                if (Consideration is null)
+
+                if (BookingTransactionType == BookingTransactionType.Pledge)
                 {
-                    result.Add(new ValidationResult("Consideration is required", new[] { nameof(Consideration) }));
+                    if (string.IsNullOrEmpty(Narration))
+                    {
+                        result.Add(new ValidationResult("Narration is required", new[] { nameof(Narration) }));
+                    }
+
+                    if (FaceValue is null)
+                    {
+                        result.Add(new ValidationResult("Face Value is required", new[] { nameof(FaceValue) }));
+                    }
+
+
                 }
+
+                if (BookingTransactionType == BookingTransactionType.SoloTrade)
+                {
+
+                    if (ProductType == Domain.Entities.ProductType.NonInterestBearing)
+                    {
+                        if (Yield is null)
+                        {
+                            result.Add(new ValidationResult("Yield is required", new[] { nameof(Yield) }));
+                        }
+                    }
+                }
+
+
             }
 
             if (result.Any())
@@ -110,12 +193,12 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature.Model
         }
     }
 
-    public class BookingModelDetails:NewBookingModel
+    public class BookingModelDetails : NewBookingModel
     {
         public Guid Id { get; set; }
         //computed
-       // public decimal DirtyPrice { get; set; }
-      //  public decimal AccruedInterest { get; set; }
-      //  public decimal Yield { get; set; }
+        // public decimal DirtyPrice { get; set; }
+        //  public decimal AccruedInterest { get; set; }
+        //  public decimal Yield { get; set; }
     }
 }

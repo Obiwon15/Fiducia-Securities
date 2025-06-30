@@ -198,24 +198,16 @@ namespace RetailCore_Securities_Management.Service.Features.CustomerCouponFeatur
 
         public async Task<PagedResponse<IReadOnlyList<CustomerCouponPaymentList>>> GetPaymentList(DueCouponFilter filter, AppUser user)
         {
-            //get security for this coupon date
-            var couponDates = await _repo.GetAllQueryable(c => c.SecurityBookingId == filter.SecurityBookingId, null, null);
-            // couponDates = couponDates.OrderBy(c => c.CouponDate);
-
+           
             TimeOnly time = new TimeOnly(0, 0, 0);
             DateTime coupondateditme = filter.CouponDate.ToDateTime(time);
 
             var customerPortfolios = await _repoCustomerPortfolio.GetAllQueryable(null);
 
-            //  var trans = await _repoSecurityBooking.GetAllQueryable(null, null, null);
-            //then sum the  bookings for this coupon
+             //then sum the  bookings for this coupon
             var customerCoupons = await _customerCouponRepo.GetAllQueryable(c=>c.SecurityBookingId== filter.SecurityBookingId
                                                                            && c.CouponDate== filter.CouponDate, null, null);
-                                                        //await _repoSecurityTransaction.GetAllQueryable(c => c.SecurityBookingId == filter.SecurityBookingId
-                                                       // && c.BookingType == BookingType.Customer
-                                                      //  && c.CustomerTransactionType == BookingTransactionType.Buy
-                                                     //   && c.TradeDate <=filter.CouponDate
-                                                     //   , null);
+                                                       
             if (!string.IsNullOrEmpty(filter.Search))
             {
 
