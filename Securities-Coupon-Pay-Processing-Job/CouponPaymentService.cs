@@ -52,25 +52,25 @@ public class CouponPaymentService : ICouponPaymentService
     }
 
     public async Task<CouponPaymentSummary> ProcessCouponPayments(
-        DateOnly processingDate,
-        bool isDryRun = false,
+        EocRequestModel model,
         CancellationToken cancellationToken = default)
     {
         var summary = new CouponPaymentSummary();
-        var jobId = Guid.NewGuid();
+        var coreBankingDate = DateOnly.Parse(model.coreBankingDate);
+        var jobId = model.eocRunId;
         const int batchSize = 2000;
         var batchNumber = 1;
 
         try
         {
             _logger.LogInformation("Starting coupon payment processing - Date: {ProcessingDate}, JobId: {JobId}",
-                processingDate, jobId);
+                coreBankingDate, jobId);
 
             var loginResponse = await SystemUserLogin();
 
             // Get base query for coupon schedules
             var baseQuery = await _couponSchedule.GetAllQueryable(
-                x => x.CouponDate == processingDate &&
+                x => x.CouponDate == coreBankingDate &&
                      x.ProcessingStatus != CouponProcessingStatus.Completed &&
                      x.RetryCount < MAX_RETRY_ATTEMPTS,
                 null,
@@ -114,7 +114,7 @@ public class CouponPaymentService : ICouponPaymentService
                         // Get and process positions
                         var (success, error) = await ProcessScheduleWithPositions(
                             couponSchedule,
-                            processingDate,
+                            coreBankingDate,
                             loginResponse,
                             summary,
                             cancellationToken);
@@ -128,7 +128,7 @@ public class CouponPaymentService : ICouponPaymentService
                             {
                                 couponSchedule.ProcessingStatus = CouponProcessingStatus.Completed;
                                 couponSchedule.IsProcessed = true;
-                                couponSchedule.ProcessedDate = processingDate;
+                                couponSchedule.ProcessedDate = coreBankingDate;
                             }
                             else
                             {
@@ -203,7 +203,7 @@ public class CouponPaymentService : ICouponPaymentService
             _logger.LogInformation(
                 "Completed coupon payment processing - Date: {ProcessingDate}, JobId: {JobId}, " +
                 "Total Batches: {BatchCount}, Processed: {ProcessedCount}, CustomerPayments: {CustomerPayments}, ProprietaryIncome: {ProprietaryIncome}, Errors: {ErrorCount}",
-                processingDate,
+                coreBankingDate,
                 jobId,
                 batchNumber - 1,
                 summary.ProcessedPaymentsCount,
