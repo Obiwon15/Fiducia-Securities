@@ -88,11 +88,11 @@ namespace RetailCore_Securities_Management.Infrastructure.Migrations
                 type: "text",
                 nullable: true);
 
-            //migrationBuilder.AddColumn<string>(
-            //    name: "Narration",
-            //    table: "SecurityTransactions",
-            //    type: "text",
-            //    nullable: true);
+            migrationBuilder.AddColumn<string>(
+                name: "Narration",
+                table: "SecurityTransactions",
+                type: "text",
+                nullable: true);
         }
 
         /// <inheritdoc />
