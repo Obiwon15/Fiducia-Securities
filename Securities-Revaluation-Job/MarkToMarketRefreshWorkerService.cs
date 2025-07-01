@@ -27,7 +27,7 @@ namespace Securities_Revaluation_Job
                 try
                 {
                     _logger.LogInformation("Starting MarkToMarketProcessor...");
-                    await processor.ProcessAsync();
+                    //await processor.ProcessAsync();
                     await Task.Delay(TimeSpan.FromHours(1), stoppingToken); //run hourly
                 }
                 catch (Exception ex)

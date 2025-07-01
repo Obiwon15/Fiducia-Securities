@@ -1,4 +1,5 @@
 ﻿using RetailCore_Securities_Management.Domain.Entities.MarkToMarket;
+using RetailCore_Securities_Management.Domain.Models;
 using RetailCore_Securities_Management.Infrastructure;
 using System.Data;
 
@@ -17,9 +18,16 @@ namespace Securities_Revaluation_Job.Services
             _snapshotRepo = snapshotRepo;
         }
 
-        public async Task ProcessAsync()
+        public async Task ProcessAsync(EocRequestModel model)
         {
-            _logger.LogInformation("MarkToMarketProcessor triggered at {Time}.", DateTime.UtcNow);
+            _logger.LogInformation(
+                "Mark-to-Market Processing started - RunId: {RunId}, Stage: {Stage}/{TotalStages}, Activity: {Activity}/{TotalActivities}, Date: {Date}",
+                model.eocRunId,
+                model.stageName,
+                model.totalNumberOfStages,
+                model.activityName,
+                model.totalNumberOfActivities,
+                model.coreBankingDate);
 
             try
             {
@@ -30,7 +38,9 @@ namespace Securities_Revaluation_Job.Services
 
                 if (!instruments.Any())
                 {
-                    _logger.LogInformation("No instruments found with new price or yield changes.");
+                    _logger.LogInformation(
+                        "No instruments found requiring revaluation - RunId: {RunId}, Branch: {Branch}, Date: {Date}",
+                        model.eocRunId, model.branchName, model.coreBankingDate);
                     return;
                 }
 
@@ -54,7 +64,12 @@ namespace Securities_Revaluation_Job.Services
                         snapshot.CreatedAt = DateTime.UtcNow;
 
                         snapshotsToUpdate.Add(snapshot);
-                        _logger.LogInformation("Updated snapshot for {Instrument}", instrument.InstrumentName);
+                        _logger.LogInformation(
+                            "Updated price snapshot - Instrument: {Instrument}, NewPrice: {Price}, NewYield: {Yield}, RunId: {RunId}",
+                            instrument.InstrumentName,
+                            instrument.NewPrice,
+                            instrument.NewYield,
+                            model.eocRunId);
                     }
                     else
                     {
@@ -69,24 +84,56 @@ namespace Securities_Revaluation_Job.Services
                             CreatedAt = DateTime.UtcNow
                         });
 
-                        _logger.LogInformation("Inserted new snapshot for {Instrument}", instrument.InstrumentName);
+                        _logger.LogInformation(
+                            "Created new price snapshot - Instrument: {Instrument}, Price: {Price}, Yield: {Yield}, RunId: {RunId}",
+                            instrument.InstrumentName,
+                            instrument.NewPrice,
+                            instrument.NewYield,
+                            model.eocRunId);
                     }
                 }
 
                 if (snapshotsToInsert.Any())
+                {
                     await _snapshotRepo.AddManyAsync(snapshotsToInsert);
+                    _logger.LogInformation(
+                        "Inserted {Count} new price snapshots - RunId: {RunId}, Branch: {Branch}",
+                        snapshotsToInsert.Count,
+                        model.eocRunId,
+                        model.branchName);
+                }
 
                 if (snapshotsToUpdate.Any())
+                {
                     await _snapshotRepo.UpdateRangeAsync(snapshotsToUpdate);
+                    _logger.LogInformation(
+                        "Updated {Count} existing price snapshots - RunId: {RunId}, Branch: {Branch}",
+                        snapshotsToUpdate.Count,
+                        model.eocRunId,
+                        model.branchName);
+                }
 
-                _logger.LogInformation("MarkToMarketProcessor completed for {Count} instruments at {Time}.",
-                    instruments.Count, DateTime.UtcNow);
+                _logger.LogInformation(
+                    "Mark-to-Market Processing completed - RunId: {RunId}, Stage: {Stage}, Activity: {Activity}, " +
+                    "Total Instruments: {Count}, Updates: {Updates}, Inserts: {Inserts}, Date: {Date}",
+                    model.eocRunId,
+                    model.stageName,
+                    model.activityName,
+                    instruments.Count,
+                    snapshotsToUpdate.Count,
+                    snapshotsToInsert.Count,
+                    model.coreBankingDate);
             }
             catch (Exception ex)
             {
-                var exception = ex.Message;
+                _logger.LogError(ex,
+                    "Mark-to-Market Processing failed - RunId: {RunId}, Stage: {Stage}, Activity: {Activity}, Branch: {Branch}, Date: {Date}",
+                    model.eocRunId,
+                    model.stageName,
+                    model.activityName,
+                    model.branchName,
+                    model.coreBankingDate);
             }
-           
         }
     }
 }
