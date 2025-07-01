@@ -10,12 +10,6 @@ namespace RetailCore_Securities_Management.Infrastructure.Migrations
         /// <inheritdoc />
         protected override void Up(MigrationBuilder migrationBuilder)
         {
-            migrationBuilder.AddColumn<string>(
-                name: "Narration",
-                table: "SecurityTransactions",
-                type: "text",
-                nullable: true);
-
             migrationBuilder.AlterColumn<int>(
                 name: "DayCountBasis",
                 table: "CouponSchedules",
@@ -30,10 +24,6 @@ namespace RetailCore_Securities_Management.Infrastructure.Migrations
         /// <inheritdoc />
         protected override void Down(MigrationBuilder migrationBuilder)
         {
-            migrationBuilder.DropColumn(
-                name: "Narration",
-                table: "SecurityTransactions");
-
             migrationBuilder.AlterColumn<string>(
                 name: "DayCountBasis",
                 table: "CouponSchedules",
