@@ -10,7 +10,6 @@ using RetailCore_Securities_Management.Service.Features.LoginFeature;
 using RetailCore_Securities_Management.Service.Util;
 using Securities.Functions.Domain;
 using Securities.Functions.Features.Bonds;
-using System.ComponentModel.DataAnnotations;
 
 namespace Securities_Coupon_Pay_Processing_Job;
 
@@ -103,8 +102,7 @@ public class CouponPaymentService : ICouponPaymentService
                 hasMoreRecords = dueCoupons.Count == batchSize;
 
                 _logger.LogInformation(
-                    "Processing batch {BatchNumber} with {Count} schedules - JobId: {JobId}, Branch: {BranchName} ({BranchCode}), Stage: {StageName}, Activity: {ActivityName}, Date: {ProcessingDate}",
-                    batchNumber, dueCoupons.Count, model.eocRunId, model.branchName, model.branchCode, model.stageName, model.activityName, coreBankingDate);
+                    "Processing batch {BatchNumber} with {Count} schedules - JobId: {JobId}, Branch: {BranchName} ({BranchCode}), Stage: {StageName}, Activity: {ActivityName}, Date: {ProcessingDate}", batchNumber, dueCoupons.Count, model.eocRunId, model.branchName, model.branchCode, model.stageName, model.activityName, coreBankingDate);
 
                 foreach (var couponSchedule in dueCoupons)
                 {
@@ -202,8 +200,7 @@ public class CouponPaymentService : ICouponPaymentService
         catch (Exception ex)
         {
             LogError(summary, $"Fatal error in coupon payment processing: {ex.Message}");
-            _logger.LogError(ex, "Fatal error in coupon payment processing - JobId: {JobId}, RunName: {RunName}, Stage: {StageName} ({StageId}), Activity: {ActivityName} ({ActivityId}), Module: {Module}, Branch: {BranchName} ({BranchCode}), Date: {ProcessingDate}, EocId: {EocId}",
-                model.eocRunId, model.eocRunName, model.stageName, model.stageId, model.activityName, model.activityId, model.module, model.branchName, model.branchCode, coreBankingDate, model.id);
+            _logger.LogError(ex, "Fatal error in coupon payment processing - JobId: {JobId}, RunName: {RunName}, Stage: {StageName} ({StageId}), Activity: {ActivityName} ({ActivityId}), Module: {Module}, Branch: {BranchName} ({BranchCode}), Date: {ProcessingDate}, EocId: {EocId}", model.eocRunId, model.eocRunName, model.stageName, model.stageId, model.activityName, model.activityId, model.module, model.branchName, model.branchCode, coreBankingDate, model.id);
             throw;
         }
 
