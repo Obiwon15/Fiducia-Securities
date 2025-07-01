@@ -36,13 +36,13 @@ namespace Securities_Coupon_Pay_Processing_Job
                         var couponService = scope.ServiceProvider.GetRequiredService<CouponPaymentService>();
 
                         // Process coupon payments
-                        var summary = await couponService.ProcessCouponPayments(
-                            processingDate, 
-                            _isDryRun,
-                            stoppingToken);
+                        //var summary = await couponService.ProcessCouponPayments(
+                        //    processingDate, 
+                        //    _isDryRun,
+                        //    stoppingToken);
 
                         // Log summary
-                        LogProcessingSummary(summary, processingDate);
+                        //LogProcessingSummary(summary, processingDate);
                     }
 
                     // Calculate time until next run (default to 1 AM next day)
