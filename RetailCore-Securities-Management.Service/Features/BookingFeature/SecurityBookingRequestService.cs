@@ -334,11 +334,8 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
 
             st.CustomerPortfolioId = securityBooking.CustomerPortfolioId.ToString();
             st.OwnerId = securityBooking.CounterPartyId;
-            st.SubAccountId = model.SubAccountId?.ToString();
-           
-            var record = await _repoSubAccount.GetBy(c => c.Id == model.SubAccountId);
-            if (record is null)
-                throw new ValidationException("Sub Account not found");
+            st.CustomerTransactionType = model.TradeDirection == TradeDirection.Buy ? BookingTransactionType.Buy : BookingTransactionType.Sell;
+
 
             if (!existed)
             {
@@ -518,13 +515,9 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
 
             st.CustomerPortfolioId = securityBooking.CustomerPortfolioId.ToString();
             st.OwnerId = securityBooking.CounterPartyId?.ToString();
-            st.SubAccountId = model.SubAccountId?.ToString();
             st.CustomerTransactionType = model.TradeDirection == TradeDirection.Buy ? BookingTransactionType.Buy : BookingTransactionType.Sell;
             
-            var record = await _repoSubAccount.GetBy(c => c.Id == model.SubAccountId);
-            if (record is null)
-                throw new ValidationException("Sub Account not found");
-            
+           
             if (!existed)
             {
                 if (model.Price is null)
