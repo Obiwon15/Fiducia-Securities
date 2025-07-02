@@ -306,7 +306,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                     Instrument = "FGN Bond",
                     TradeDirection = TradeDirection.Buy,
                     CounterParty = "Sample Counterparty",
-                    CustomerPortfolioCode = "SAMPLE001",
+                    CustomerPortfolioCode = "PORT001",
                     TradeDate = DateOnly.FromDateTime(DateTime.Now),
                     ValueDate = DateOnly.FromDateTime(DateTime.Now),
                     Depository = "CSCS",
@@ -360,11 +360,39 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                 if (response.Errors.Count == 0)
                 {
                    
-                    var productQuery = await _repo.GetAllQueryable(x => x.SecurityName == model.Instrument);
+                    var productQuery = await _repoProduct.GetAllQueryable(x => x.SecurityName == model.Instrument);
                     var product = productQuery.FirstOrDefault();
                     if (product == null)
                     {
                         response.Errors.Add($"Instrument name '{model.Instrument}' does not exist in products");
+                    }
+                    else
+                    {
+                        response.ProductDetails = new ProductDetailsModel
+                        {
+                            Id = product.Id,
+                            SecurityName = product.SecurityName,
+                            SecurityCode = product.SecurityCode,
+                            Issuer = product.Issuer,
+                            ProductName = product.ProductName,
+                            InstrumentName = product.InstrumentName,
+                            ISIN = product.ISIN,
+                            BloombergRefNo = product.BloombergRefNo,
+                            Description = product.Description,
+                            Currency = product.Currency,
+                            IssueDate = product.IssueDate,
+                            MaturityDate = product.MaturityDate,
+                            FirstSettlementDate = product.FirstSettlementDate,
+                            CouponRate = product.CouponRate,
+                            CouponFrequency = product.CouponFrequency,
+                            LastCouponDate = product.LastCouponDate,
+                            NextCouponDate = product.NextCouponDate,
+                            WithouholdingTax = product.WithouholdingTax,
+                            ProductType = product.ProductType,
+                            State = product.State,
+                            CountBasis = product.CountBasis,
+                            InterestBearingInstrumentType = product.InterestBearingInstrumentType
+                        };
                     }
 
                    

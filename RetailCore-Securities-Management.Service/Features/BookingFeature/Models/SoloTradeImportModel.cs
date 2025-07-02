@@ -1,4 +1,5 @@
 using System.ComponentModel.DataAnnotations.Schema;
+using RetailCore_Securities_Management.Domain.Common;
 using RetailCore_Securities_Management.Domain.Entities;
 using RetailCore_Securities_Management.Domain.Entities.Booking;
 
@@ -98,6 +99,33 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature.Model
        
 
     }
+
+    public class ProductDetailsModel
+    {
+        public Guid Id { get; set; }
+        public string SecurityName { get; set; }
+        public string SecurityCode { get; set; }
+        public string Issuer { get; set; }
+        public string ProductName { get; set; }
+        public string InstrumentName { get; set; }
+        public string ISIN { get; set; }
+        public string BloombergRefNo { get; set; }
+        public string Description { get; set; }
+        public string Currency { get; set; }
+        public DateOnly IssueDate { get; set; }
+        public DateOnly MaturityDate { get; set; }
+        public DateOnly FirstSettlementDate { get; set; }
+        public decimal? CouponRate { get; set; }
+        public SecurityPurchaseIntervals? CouponFrequency { get; set; }
+        public DateOnly? LastCouponDate { get; set; }
+        public DateOnly? NextCouponDate { get; set; }
+        public decimal? WithouholdingTax { get; set; }
+        public ProductType ProductType { get; set; }
+        public ProductState State { get; set; }
+        public CountBasis CountBasis { get; set; }
+        public Security_Category? InterestBearingInstrumentType { get; set; }
+    }
+
     public class SoloTradeImportResponseModel
     {
         public bool Status { get; set; } = true;
@@ -117,6 +145,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature.Model
         public decimal FMDQCharge { get; set; }
         public decimal? Yield { get; set; }
         public decimal? DiscountRate { get; set; }
+        public ProductDetailsModel ProductDetails { get; set; }
     }
     public class SoloTradeImportValidationSummary
     {
