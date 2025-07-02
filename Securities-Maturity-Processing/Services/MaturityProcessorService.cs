@@ -58,9 +58,7 @@ namespace Securities_Maturity_Processing.Services
 
             foreach (var product in maturingProducts)
             {
-                var bookings = await _bookingRepo.GetAsync(b =>
-                    b.SecurityName == product.SecurityName &&
-                    b.MaturityDate == coreBankingDate);
+                var bookings = await _bookingRepo.GetAsync(b => b.SecurityName == product.SecurityName && b.MaturityDate == coreBankingDate);
 
                 if (!bookings.Any())
                 {
@@ -68,13 +66,7 @@ namespace Securities_Maturity_Processing.Services
                     continue;
                 }
 
-                var portfolio = await _portfolioRepo.GetBy(x => x.Category == bookings.First().Portfolio_Type_Category);
-
-                if (portfolio == null)
-                {
-                    _logger.LogError($"Missing portfolio for {bookings.First().Portfolio_Type_Category}");
-                    continue;
-                }
+               
 
                 foreach (var booking in bookings)
                 {
@@ -87,6 +79,14 @@ namespace Securities_Maturity_Processing.Services
                     if (existingJob != null)
                     {
                         _logger.LogInformation($"Skipping existing maturity job for BookingId: {booking.Id}, ProductId: {product.Id}");
+                        continue;
+                    }
+
+                    var portfolio = await _portfolioRepo.GetBy(x => x.Category == booking.Portfolio_Type_Category && x.State == ProductState.Active);
+
+                    if (portfolio == null)
+                    {
+                        _logger.LogError($"Missing portfolio for {bookings.First().Portfolio_Type_Category}");
                         continue;
                     }
 
