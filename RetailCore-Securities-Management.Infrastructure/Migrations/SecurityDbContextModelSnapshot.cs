@@ -2564,6 +2564,9 @@ namespace RetailCore_Securities_Management.Infrastructure.Migrations
                     b.Property<string>("CBN_NostroAccount")
                         .HasColumnType("text");
 
+                    b.Property<int>("Category")
+                        .HasColumnType("integer");
+
                     b.Property<DateTime>("Created_At")
                         .HasColumnType("timestamp with time zone");
 
@@ -2624,6 +2627,9 @@ namespace RetailCore_Securities_Management.Infrastructure.Migrations
                     b.Property<DateOnly>("MaturityDate")
                         .HasColumnType("date");
 
+                    b.Property<string>("NewInvestmentAccount")
+                        .HasColumnType("text");
+
                     b.Property<Guid>("ProductId")
                         .HasColumnType("uuid");
 
@@ -2635,6 +2641,9 @@ namespace RetailCore_Securities_Management.Infrastructure.Migrations
 
                     b.Property<Guid>("SecurityBookingId")
                         .HasColumnType("uuid");
+
+                    b.Property<string>("SecurityName")
+                        .HasColumnType("text");
 
                     b.Property<int>("Status")
                         .HasColumnType("integer");

@@ -1,4 +1,5 @@
 ﻿using RetailCore_Securities_Management.Domain.Entities.MarkToMarket;
+using RetailCore_Securities_Management.Domain.Models;
 using RetailCore_Securities_Management.Infrastructure;
 using System.Data;
 
@@ -17,7 +18,7 @@ namespace Securities_Revaluation_Job.Services
             _snapshotRepo = snapshotRepo;
         }
 
-        public async Task ProcessAsync()
+        public async Task ProcessAsync(EocRequestModel model)
         {
             _logger.LogInformation("MarkToMarketProcessor triggered at {Time}.", DateTime.UtcNow);
 

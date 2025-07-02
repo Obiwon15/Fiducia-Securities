@@ -27,9 +27,14 @@ namespace RetailCore_Securities_Management.Domain.Common
 
     public enum Portfolio_Type_Category
     {
+        //Face Value Through Proft And Loss
         FVPL=0,
+
+        //Face Value Through other comprehensive income
         FVOCI=1,
-        Amortized_Cost=2,
+
+        //Amortized Cost i.e . Held to Maturity(HTM)
+        Amortized_Cost = 2,
     }
 
     public enum Portfolio_Sub
