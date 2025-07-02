@@ -42,11 +42,8 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature.Model
         [Column("Counter Party")]
         public string CounterParty { get; set; }
 
-        [Column("Customer Portfolio Id")]
-        public Guid? CustomerPortfolioId { get; set; }
-
-        [Column("Customer Sub Portfolio")]
-        public string CustomerSubPortfolio { get; set; }
+        [Column("Customer Portfolio Code")]
+        public string CustomerPortfolioCode { get; set; }
 
         [Column("Depository")]
         public string Depository { get; set; }
@@ -93,11 +90,8 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature.Model
         [Column("Counter Party")]
         public string CounterParty { get; set; }
 
-        [Column("Customer Portfolio Id")]
-        public Guid? CustomerPortfolioId { get; set; }
-
-        [Column("Customer Sub P")]
-        public string CustomerSubPortfolio { get; set; }
+        [Column("Customer Portfolio Code")]
+        public string CustomerPortfolioCode { get; set; }
 
         [Column("Depository")]
         public string Depository { get; set; }
@@ -112,8 +106,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature.Model
         public string Instrument { get; set; }
         public TradeDirection TradeDirection { get; set; }
         public string CounterParty { get; set; }
-        public Guid? CustomerPortfolioId { get; set; }
-        public string CustomerSubPortfolio { get; set; }
+        public string CustomerPortfolioCode { get; set; }
         public DateOnly TradeDate { get; set; }
         public DateOnly ValueDate { get; set; }
         public string Depository { get; set; }

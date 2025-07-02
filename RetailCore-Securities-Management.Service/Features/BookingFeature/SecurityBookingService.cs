@@ -306,8 +306,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                     Instrument = "FGN Bond",
                     TradeDirection = TradeDirection.Buy,
                     CounterParty = "Sample Counterparty",
-                    CustomerPortfolioId = Guid.NewGuid(),
-                    CustomerSubPortfolio = "SubPortfolioA",
+                    CustomerPortfolioCode = "SAMPLE001",
                     TradeDate = DateOnly.FromDateTime(DateTime.Now),
                     ValueDate = DateOnly.FromDateTime(DateTime.Now),
                     Depository = "CSCS",
@@ -333,8 +332,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                     Instrument = model.Instrument,
                     TradeDirection = model.TradeDirection,
                     CounterParty = model.CounterParty,
-                    CustomerPortfolioId = model.CustomerPortfolioId,
-                    CustomerSubPortfolio = model.CustomerSubPortfolio,
+                    CustomerPortfolioCode = model.CustomerPortfolioCode,
                     TradeDate = model.TradeDate,
                     ValueDate = model.ValueDate,
                     Depository = model.Depository,
@@ -355,10 +353,8 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                     response.Errors.Add("Counter Party is required.");
                 if (string.IsNullOrWhiteSpace(model.Depository))
                     response.Errors.Add("Depository is required.");
-                if (string.IsNullOrWhiteSpace(model.CustomerSubPortfolio))
-                    response.Errors.Add("Customer Sub Portfolio is required.");
-                if (model.CustomerPortfolioId == null)
-                    response.Errors.Add("Customer Portfolio Id is required.");
+                if (string.IsNullOrWhiteSpace(model.CustomerPortfolioCode))
+                    response.Errors.Add("Customer Portfolio Code is required.");
 
               
                 if (response.Errors.Count == 0)
@@ -388,12 +384,12 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                     }
 
                    
-                    if (model.CustomerPortfolioId.HasValue)
+                    if (!string.IsNullOrWhiteSpace(model.CustomerPortfolioCode))
                     {
-                        var customerPortfolio = await _repoCustomerPortfolio.GetByIdAsync(model.CustomerPortfolioId.Value);
+                        var customerPortfolio = await _repoCustomerPortfolio.GetBy(c => c.PortfolioCode == model.CustomerPortfolioCode);
                         if (customerPortfolio == null)
                         {
-                            response.Errors.Add($"Customer Portfolio ID '{model.CustomerPortfolioId.Value}' does not exist");
+                            response.Errors.Add($"Customer Portfolio Code '{model.CustomerPortfolioCode}' does not exist");
                         }
                     }
 
@@ -457,6 +453,14 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                         continue;
                     }
 
+                    var customerPortfolioQuery = await _repoCustomerPortfolio.GetAllQueryable(x => x.PortfolioCode == model.CustomerPortfolioCode);
+                    var customerPortfolio = customerPortfolioQuery.FirstOrDefault();
+                    if (customerPortfolio is null)
+                    {
+                        errors.Add($"Customer Portfolio not found for trade {model.CustomerPortfolioCode}");
+                        continue;
+                    }
+
                     var newBookingModel = new NewBookingModel
                     {
                         ProductId = product.Id,
@@ -472,9 +476,9 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                         BookingTransactionType = BookingTransactionType.SoloTrade,
                         ProductType = product.ProductType,
                         CounterPartyId = counterParty.Id.ToString(),
-                        CustomerPortfolioId = model.CustomerPortfolioId,
+                        CustomerPortfolioId = customerPortfolio.Id,
                         Depository = depository.Depository,
-                        SubAccountId =Guid.Parse(model.CustomerSubPortfolio)
+                        SubAccountId = null 
                     };
 
                     if (product.ProductType == ProductType.InterestBearing)
