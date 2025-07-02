@@ -2,6 +2,7 @@
 using RetailCore_Securities_Management.Domain.Entities;
 using System;
 using System.Collections.Generic;
+using System.ComponentModel.DataAnnotations;
 using System.ComponentModel.DataAnnotations.Schema;
 using System.Linq;
 using System.Text;
@@ -11,65 +12,50 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature.Model
 {
     public class TPSImportModel
     {
-        [Column("ProductId")]
-        public Guid ProductId { get; set; }
+        [Display(Name = "S/N")]
+        public string SerialNumber { get; set; } = "0";
 
-        [Column("TradeDate")]
-        public DateOnly TradeDate { get; set; }
-
-        [Column("ValueDate")]
-        public DateOnly ValueDate { get; set; }
-
-        [Column("FaceValue")]
-        public decimal FaceValue { get; set; }
-
-        [Column("Price")]
-        public decimal Price { get; set; }
-
-        [Column("Consideration")]
-        public decimal Consideration { get; set; }
-
-        [Column("Commission")]
-        public decimal Commission { get; set; }
-
-        [Column("FMDQCharge")]
-        public decimal FMDQCharge { get; set; }
-
-        [Column("Yield")]
-        public decimal? Yield { get; set; }
-
-        [Column("DiscountRate")]
-        public decimal? DiscountRate { get; set; }
-
-        public ProductType ProductType { get; set; }
-        public decimal BuyConsideration { get; set; }
-        public decimal SellConsideration { get; set; }
-        [Column("Instrument")]
+        [Display(Name = "Instrument")]
         public string Instrument { get; set; }
 
-        [Column("Counter Party")]
-        public string CounterParty { get; set; }
+        [Display(Name = "Buy CounterParty")]
+        public string BuyCounterParty { get; set; }
+        [Display(Name = "Sell CounterParty")]
+        public string SellCounterParty { get; set; }
 
-        [Column("Customer Portf")]
+        [Display(Name = "Customer Portfolio/ID")]
         public string CustomerPortfolio { get; set; }
 
-        [Column("Customer Sub P")]
-        public string CustomerSubPortfolio { get; set; }
+        [Display(Name = "Trade Date")]
+        public DateOnly TradeDate { get; set; }
 
-        [Column("Depository")]
-        public string Depository { get; set; }
-        public Guid? CounterPartyId { get; set; }
-        public Guid? CustomerPortfolioId { get; set; }
-        public Guid? SubAccountId { get; set; }
-        public Portfolio_Type_Category? Portfolio_Type_Category { get; set; }
-        public decimal? DirtyPrice { get; set; }
-        public string BuyCounterParty { get; set; }
-        public string SellCounterParty { get; set; }
+        [Display(Name = "Value Date")]
+        public DateOnly ValueDate { get; set; }
+
+        [Display(Name = "Face Value")]
+        public decimal FaceValue { get; set; }
+
+        [Display(Name = "Buy Price")]
         public decimal? BuyPrice { get; set; }
+
+        [Display(Name = "Sell Price")]
         public decimal? SellPrice { get; set; }
-        public decimal? BuyYield { get; set; }
-        public decimal? SellYield { get; set; }
+
+        [Display(Name = "Buy Consideration")]
+        public decimal BuyConsideration { get; set; }
+
+        [Display(Name = "Sell Consideration")]
+        public decimal SellConsideration { get; set; }
+
+        [Display(Name = "Net Settlement")]
         public decimal? NetSettlement { get; set; }
+
+        [Display(Name = "Commission")]
+        public decimal Commission { get; set; }
+
+        [Display(Name = "Sec & FMDQ Charge")]
+        public decimal FMDQCharge { get; set; }
+
         public bool IsDraft { get; set; }
 
     }

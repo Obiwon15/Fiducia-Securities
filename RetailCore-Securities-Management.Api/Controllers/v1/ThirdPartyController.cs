@@ -37,15 +37,11 @@ namespace RetailCore_Securities_Management.Api.Controllers.v1
         [ProducesResponseType(StatusCodes.Status400BadRequest)]
         public async Task<IActionResult> DownloadTPSTradeTemplate()
         {
-            var template = await _securityBookingService.GetTPSTradeTemplateData();
-            using var stream = new MemoryStream();
-            var excelMapper = new ExcelMapper();
-            excelMapper.Save(stream, template, "TPSTradeTemplate");
-            stream.Position = 0;
+            var stream = await _securityBookingService.GenerateTPSTradeTemplateClosedXmlAsync();
             var fileName = $"TPSTradeTemplate_{DateTime.UtcNow:yyyyMMddHHmmss}.xlsx";
-            var fileBytes = stream.ToArray();
-            return File(fileBytes, "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", fileName);
-
+            return File(stream.ToArray(),
+                "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                fileName);
         }
 
         [HttpPost("tps/bulk-import")]
