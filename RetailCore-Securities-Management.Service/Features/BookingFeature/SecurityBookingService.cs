@@ -17,6 +17,7 @@ using RetailCore_Securities_Management.Service.Features.BookingFeature.Models;
 using RetailCore_Securities_Management.Service.Features.BookingFeature.Validators;
 using RetailCore_Securities_Management.Service.Features.DiscountCalculationFeature.cs;
 using RetailCore_Securities_Management.Service.Features.DiscountCalculationFeature.cs.Models;
+using Microsoft.EntityFrameworkCore;
 using System.ComponentModel.DataAnnotations;
 using System.Text.Json;
 
@@ -372,7 +373,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                 if (response.Errors.Count == 0)
                 {
                    
-                    var productQuery = await _repoProduct.GetAllQueryable(x => x.SecurityName == model.Instrument);
+                    var productQuery = await _repoProduct.GetAllQueryable(x => x.SecurityName.Trim().ToLower() == model.Instrument.Trim().ToLower());
                     var product = productQuery.FirstOrDefault();
                     if (product == null)
                     {
@@ -408,16 +409,16 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                     }
 
                    
-                    var counterPartyQuery = await _repo.GetAllQueryable(x => x.CounterPartyName == model.CounterParty);
-                    var counterParty = counterPartyQuery.FirstOrDefault();
+                   
+                    var counterParty = await ValidateCounterPartyAsync(model.CounterParty);
                     if (counterParty == null)
                     {
                         response.Errors.Add($"Counter Party '{model.CounterParty}' does not exist");
                     }
 
                     
-                    var depositoryQuery = await _repo.GetAllQueryable(x => x.Depository == model.Depository);
-                    var depository = depositoryQuery.FirstOrDefault();
+                   
+                    var depository = await ValidateCounterPartyAsync(model.Depository);
                     if (depository == null)
                     {
                         response.Errors.Add($"Depository '{model.Depository}' does not exist");
@@ -426,7 +427,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                    
                     if (!string.IsNullOrWhiteSpace(model.CustomerPortfolioCode))
                     {
-                        var customerPortfolio = await _repoCustomerPortfolio.GetBy(c => c.PortfolioCode == model.CustomerPortfolioCode);
+                        var customerPortfolio = await _repoCustomerPortfolio.GetBy(c => c.PortfolioCode.Trim().ToLower() == model.CustomerPortfolioCode.Trim().ToLower());
                         if (customerPortfolio == null)
                         {
                             response.Errors.Add($"Customer Portfolio Code '{model.CustomerPortfolioCode}' does not exist");
@@ -469,7 +470,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
             {
                 try
                 {
-                    var productQuery = await _repoProduct.GetAllQueryable(x => x.SecurityName == model.Instrument);
+                    var productQuery = await _repoProduct.GetAllQueryable(x => x.SecurityName.Trim().ToLower() == model.Instrument.Trim().ToLower());
                     var product = productQuery.FirstOrDefault();
                     if (product is null)
                     {
@@ -477,23 +478,23 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                         continue;
                     }
 
-                    var counterPartyQuery = await _repo.GetAllQueryable(x => x.CounterPartyName == model.CounterParty);
-                    var counterParty = counterPartyQuery.FirstOrDefault();
+                    
+                    var counterParty = await ValidateCounterPartyAsync(model.CounterParty);
                     if (counterParty is null)
                     {
                         errors.Add($"Counter Party not found for trade {model.CounterParty}");
                         continue;
                     }
 
-                    var depositoryQuery = await _repo.GetAllQueryable(x => x.Depository == model.Depository);
-                    var depository = depositoryQuery.FirstOrDefault();
+                    
+                    var depository = await ValidateCounterPartyAsync(model.Depository);
                     if (depository is null)
                     {
                         errors.Add($"Depository not found for trade {model.Depository}");
                         continue;
                     }
 
-                    var customerPortfolioQuery = await _repoCustomerPortfolio.GetAllQueryable(x => x.PortfolioCode == model.CustomerPortfolioCode);
+                    var customerPortfolioQuery = await _repoCustomerPortfolio.GetAllQueryable(x => x.PortfolioCode.Trim().ToLower() == model.CustomerPortfolioCode.Trim().ToLower());
                     var customerPortfolio = customerPortfolioQuery.FirstOrDefault();
                     if (customerPortfolio is null)
                     {
@@ -859,10 +860,21 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
             };
         }
 
+       
+        private async Task<SecurityBooking> ValidateCounterPartyAsync(string counterPartyName)
+        {
+            if (string.IsNullOrWhiteSpace(counterPartyName))
+                return null;
 
+            var normalizedName = counterPartyName.Trim().ToLower();
+            var sql = "SELECT * FROM \"SecurityBookings\" WHERE LOWER(TRIM(\"CounterPartyName\")) = @counterParty LIMIT 1";
+            var counterParties = await _repo.ExecuteSqlQueryAsync<SecurityBooking>(sql, new { counterParty = normalizedName });
+            return counterParties.FirstOrDefault();
+        }
 
+       
 
-    private static bool AreEqual(decimal? val1, decimal? val2, decimal tolerance = 0.01m)
+        private static bool AreEqual(decimal? val1, decimal? val2, decimal tolerance = 0.01m)
         {
             if (!val1.HasValue || !val2.HasValue) return false;
             return Math.Abs(val1.Value - val2.Value) <= tolerance;
