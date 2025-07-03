@@ -1,5 +1,6 @@
 ﻿using ClosedXML.Excel;
 using Ganss.Excel;
+using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using NPOI.SS.UserModel;
@@ -587,7 +588,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
             var headers = new[]
             {
         "S/N", "Instrument", "Buy CounterParty", "Sell CounterParty", "Customer Portfolio/ID",
-        "Trade Date", "Value Date", "Face Value", "Buy Price", "Sell Price",
+        "Trade Date", "Value Date", "Face Value", "Buy Price", "Sell Price", "Buy Discount Rate", "Sell Discount Rate",
         "Buy Consideration", "Sell Consideration", "Net Settlement", "Commission", "Sec & FMDQ Charge"
     };
 
@@ -609,11 +610,13 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                 worksheet.Cell(row, 8).Value = item.FaceValue;
                 worksheet.Cell(row, 9).Value = item.BuyPrice;
                 worksheet.Cell(row, 10).Value = item.SellPrice;
-                worksheet.Cell(row, 11).Value = item.BuyConsideration;
-                worksheet.Cell(row, 12).Value = item.SellConsideration;
-                worksheet.Cell(row, 13).Value = item.NetSettlement;
-                worksheet.Cell(row, 14).Value = item.Commission;
-                worksheet.Cell(row, 15).Value = item.FMDQCharge;
+                worksheet.Cell(row, 11).Value = item.BuyDiscountRate;
+                worksheet.Cell(row, 12).Value = item.SellDiscountRate;
+                worksheet.Cell(row, 13).Value = item.BuyConsideration;
+                worksheet.Cell(row, 14).Value = item.SellConsideration;
+                worksheet.Cell(row, 15).Value = item.NetSettlement;
+                worksheet.Cell(row, 16).Value = item.Commission;
+                worksheet.Cell(row, 17).Value = item.FMDQCharge;
             }
 
             workbook.SaveAs(stream);
@@ -643,6 +646,88 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                 }
             };
         }
+
+        public async Task<List<TPSImportModel>> ReadTPSImportModelsAsync(IFormFile file)
+        {
+            var models = new List<TPSImportModel>();
+
+            using var stream = file.OpenReadStream();
+            using var workbook = new XLWorkbook(stream);
+            var worksheet = workbook.Worksheet(1);
+
+            var rows = worksheet.RangeUsed()?.RowsUsed()?.Skip(1);
+            if (rows == null)
+                throw new Exception("No data found in Excel sheet.");
+
+            int rowNumber = 1;
+
+            foreach (var row in rows)
+            {
+                try
+                {
+                    rowNumber++;
+
+                    var model = new TPSImportModel
+                    {
+                        SerialNumber = row.Cell(1).GetString().Trim(),
+                        Instrument = row.Cell(2).GetString().Trim(),
+                        BuyCounterParty = row.Cell(3).GetString().Trim(),
+                        SellCounterParty = row.Cell(4).GetString().Trim(),
+                        CustomerPortfolio = row.Cell(5).GetString().Trim(),
+
+                        TradeDate = ParseDateCell(row.Cell(6), "Trade Date", rowNumber),
+                        ValueDate = ParseDateCell(row.Cell(7), "Value Date", rowNumber),
+
+                        FaceValue = ParseDecimal(row.Cell(8)),
+                        BuyPrice = ParseNullableDecimal(row.Cell(9)),
+                        SellPrice = ParseNullableDecimal(row.Cell(10)),
+
+                        BuyConsideration = ParseDecimal(row.Cell(13)),
+                        SellConsideration = ParseDecimal(row.Cell(14)),
+                        NetSettlement = ParseNullableDecimal(row.Cell(15)),
+                        Commission = ParseDecimal(row.Cell(16)),
+                        FMDQCharge = ParseDecimal(row.Cell(17)),
+
+                        IsDraft = true
+                    };
+
+                    models.Add(model);
+                }
+                catch (Exception ex)
+                {
+                    throw new Exception($"Row {rowNumber}: {ex.Message}", ex);
+                }
+            }
+
+            return models;
+        }
+
+        private DateOnly ParseDateCell(IXLCell cell, string columnName, int rowNumber)
+        {
+            if (cell.TryGetValue(out DateTime dt))
+                return DateOnly.FromDateTime(dt);
+
+            var raw = cell.GetString().Trim();
+            if (DateTime.TryParse(raw, out var parsed))
+                return DateOnly.FromDateTime(parsed);
+
+            throw new Exception($"Invalid date in column '{columnName}' at row {rowNumber}. Value: '{raw}'");
+        }
+
+        private decimal ParseDecimal(IXLCell cell)
+        {
+            return cell.TryGetValue(out decimal value) ? value : 0;
+        }
+
+        private decimal? ParseNullableDecimal(IXLCell cell)
+        {
+            return cell.TryGetValue(out decimal value) ? value : null;
+        }
+
+
+
+
+
 
         public async Task<TPSTradeImportValidationSummary> ValidateTPSTradeImport(List<TPSImportModel> models)
         {
@@ -686,39 +771,37 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                     var buyResult = _bondCalculationService.AllBondCalc(new CalcInvestmentBondModel
                     {
                         FaceValue = model.FaceValue,
-                        InterestRate = 0,
-                        Tenor = 0,
                         ValueDate = model.ValueDate,
                         MaturityDate = product.MaturityDate,
                         CouponRate = product.CouponRate,
-                        CleanPrice = model.BuyConsideration,
-                        Interval = product.CouponFrequency
+                        CleanPrice = model.BuyPrice,
+                        Interval = product.CouponFrequency,
+                        DayCountBasis = product.CountBasis
                     });
 
                     var sellResult = _bondCalculationService.AllBondCalc(new CalcInvestmentBondModel
                     {
                         FaceValue = model.FaceValue,
-                        InterestRate = 0,
-                        Tenor = 0,
                         ValueDate = model.ValueDate,
                         MaturityDate = product.MaturityDate,
                         CouponRate = product.CouponRate,
-                        CleanPrice = model.BuyConsideration,
-                        Interval = product.CouponFrequency
+                        CleanPrice = model.SellPrice,
+                        Interval = product.CouponFrequency,
+                        DayCountBasis = product.CountBasis
                     });
 
                     if (buyResult.Data is null || !AreEqual(buyResult.Data.BondConsideration, model.BuyConsideration))
                         response.Errors.Add("Buy consideration does not match calculated value for interest-bearing instrument.");
 
-                    if (sellResult.Data is null || !AreEqual(sellResult.Data.BondConsideration, model.BuyConsideration))
+                    if (sellResult.Data is null || !AreEqual(sellResult.Data.BondConsideration, model.SellConsideration))
                         response.Errors.Add("Sell consideration does not match calculated value for interest-bearing instrument.");
 
-                    if (buyResult.Data != null && sellResult.Data != null)
-                    {
-                        var diff = Math.Abs(sellResult.Data.BondConsideration - buyResult.Data.BondConsideration);
-                        if (!AreEqual(diff, model.NetSettlement))
-                            response.Errors.Add("Net Settlement does not match calculated value for interest-bearing instrument.");
-                    }
+                    //if (buyResult.Data != null && sellResult.Data != null)
+                    //{
+                    //    var diff = Math.Abs(sellResult.Data.BondConsideration - buyResult.Data.BondConsideration);
+                    //    if (!AreEqual(diff, model.NetSettlement))
+                    //        response.Errors.Add("Net Settlement does not match calculated value for interest-bearing instrument.");
+                    //}
                 }
                 else
                 {
@@ -727,7 +810,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                         FaceValue = model.FaceValue,
                         ValueDate = model.ValueDate,
                         MaturityDate = product.MaturityDate,
-                        DiscountRate = model.BuyConsideration,
+                        DiscountRate = model.BuyDiscountRate ?? 0,
                         Basis = product.CountBasis
                     });
 
@@ -736,7 +819,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                         FaceValue = model.FaceValue,
                         ValueDate = model.ValueDate,
                         MaturityDate = product.MaturityDate,
-                        DiscountRate = model.BuyConsideration,
+                        DiscountRate = model.SellDiscountRate ?? 0,
                         Basis = product.CountBasis
                     });
 
@@ -746,22 +829,22 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                     if (sellResult.Data is null || !AreEqual(sellResult.Data.TotalConsideration, model.BuyConsideration))
                         response.Errors.Add("Sell consideration does not match calculated value for discounted instrument.");
 
-                    if (buyResult.Data != null && sellResult.Data != null)
-                    {
-                        var diff = Math.Abs(
-                            (sellResult.Data.TotalConsideration ?? 0) -
-                            (buyResult.Data.TotalConsideration ?? 0)
-                        );
+                    //if (buyResult.Data != null && sellResult.Data != null)
+                    //{
+                    //    var diff = Math.Abs(
+                    //        (sellResult.Data.TotalConsideration ?? 0) -
+                    //        (buyResult.Data.TotalConsideration ?? 0)
+                    //    );
 
-                        if (!AreEqual(diff, model.NetSettlement))
-                            response.Errors.Add("Net Settlement does not match calculated value for discounted instrument.");
-                    }
+                    //    if (!AreEqual(diff, model.NetSettlement))
+                    //        response.Errors.Add("Net Settlement does not match calculated value for discounted instrument.");
+                    //}
                 }
 
                 // Check if instrument already exists in bookings
                 var existingInstrument = (await _repo.GetAllQueryable(x => x.SecurityName == model.Instrument)).FirstOrDefault();
-                if (existingInstrument == null)
-                    response.Errors.Add($"Instrument name {model.Instrument} does not exist in bookings.");
+                if (existingInstrument != null)
+                    response.Errors.Add($"Instrument name {model.Instrument} already exist in bookings.");
 
                 response.Status = response.Errors.Count == 0;
                 results.Add(response);

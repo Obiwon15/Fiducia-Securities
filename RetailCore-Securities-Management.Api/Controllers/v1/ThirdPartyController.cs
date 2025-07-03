@@ -48,9 +48,10 @@ namespace RetailCore_Securities_Management.Api.Controllers.v1
         [Permission(InvestmentPermissions.CREATE_PURCHASE_AND_SALE_SECURITIES)]
         public async Task<IActionResult> BulkTPSTrade(IFormFile file)
         {
-            var filstream = file.OpenReadStream();
-            var mapper = new ExcelMapper(filstream);
-            var items = mapper.Fetch<TPSImportModel>();
+            if (file == null || file.Length == 0)
+                return BadRequest("No file uploaded.");
+
+            var items = await _securityBookingService.ReadTPSImportModelsAsync(file);
             var response = await _securityBookingService.ValidateTPSTradeImport(items.ToList());
             return Ok(new AppResponse<object>(response, "items", ""));
         }
