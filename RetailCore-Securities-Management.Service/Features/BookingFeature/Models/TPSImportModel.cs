@@ -1,4 +1,5 @@
-﻿using RetailCore_Securities_Management.Domain.Common;
+﻿using LinqToExcel.Attributes;
+using RetailCore_Securities_Management.Domain.Common;
 using RetailCore_Securities_Management.Domain.Entities;
 using System;
 using System.Collections.Generic;
@@ -12,48 +13,52 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature.Model
 {
     public class TPSImportModel
     {
-        [Display(Name = "S/N")]
+        [ExcelColumn("S/N")]
         public string SerialNumber { get; set; } = "0";
 
-        [Display(Name = "Instrument")]
+        [ExcelColumn("Instrument")]
         public string Instrument { get; set; }
 
-        [Display(Name = "Buy CounterParty")]
+        [ExcelColumn("Buy CounterParty")]
         public string BuyCounterParty { get; set; }
-        [Display(Name = "Sell CounterParty")]
+        [ExcelColumn("Sell CounterParty")]
         public string SellCounterParty { get; set; }
 
-        [Display(Name = "Customer Portfolio/ID")]
+        [ExcelColumn("Customer Portfolio/ID")]
         public string CustomerPortfolio { get; set; }
 
-        [Display(Name = "Trade Date")]
+        [ExcelColumn("Trade Date")]
         public DateOnly TradeDate { get; set; }
 
-        [Display(Name = "Value Date")]
+        [ExcelColumn("Value Date")]
         public DateOnly ValueDate { get; set; }
 
-        [Display(Name = "Face Value")]
+        [ExcelColumn("Face Value")]
         public decimal FaceValue { get; set; }
 
-        [Display(Name = "Buy Price")]
+        [ExcelColumn("Buy Price")]
         public decimal? BuyPrice { get; set; }
 
-        [Display(Name = "Sell Price")]
+        [ExcelColumn("Sell Price")]
         public decimal? SellPrice { get; set; }
+        [ExcelColumn("Buy Discount Rate")]
+        public decimal? BuyDiscountRate { get; set; }
+        [ExcelColumn("Sell Discount Rate")]
+        public decimal? SellDiscountRate { get; set; }
 
-        [Display(Name = "Buy Consideration")]
+        [ExcelColumn("Buy Consideration")]
         public decimal BuyConsideration { get; set; }
 
-        [Display(Name = "Sell Consideration")]
+        [ExcelColumn("Sell Consideration")]
         public decimal SellConsideration { get; set; }
 
-        [Display(Name = "Net Settlement")]
+        [ExcelColumn("Net Settlement")]
         public decimal? NetSettlement { get; set; }
 
-        [Display(Name = "Commission")]
+        [ExcelColumn("Commission")]
         public decimal Commission { get; set; }
 
-        [Display(Name = "Sec & FMDQ Charge")]
+        [ExcelColumn("Sec & FMDQ Charge")]
         public decimal FMDQCharge { get; set; }
 
         public bool IsDraft { get; set; }
