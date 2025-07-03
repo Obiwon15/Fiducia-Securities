@@ -417,7 +417,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
 
                     
                    
-                    var depository = await ValidateDepositoryAsync(model.Depository);
+                    var depository = await ValidateCounterPartyAsync(model.Depository);
                     if (depository == null)
                     {
                         response.Errors.Add($"Depository '{model.Depository}' does not exist");
@@ -486,7 +486,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                     }
 
                     
-                    var depository = await ValidateDepositoryAsync(model.Depository);
+                    var depository = await ValidateCounterPartyAsync(model.Depository);
                     if (depository is null)
                     {
                         errors.Add($"Depository not found for trade {model.Depository}");
@@ -789,17 +789,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
             return counterParties.FirstOrDefault();
         }
 
-        
-        private async Task<SecurityBooking> ValidateDepositoryAsync(string depositoryName)
-        {
-            if (string.IsNullOrWhiteSpace(depositoryName))
-                return null;
-
-            var normalizedName = depositoryName.Trim().ToLower();
-            var sql = "SELECT * FROM \"SecurityBookings\" WHERE LOWER(TRIM(\"Depository\")) = @depository LIMIT 1";
-            var depositories = await _repo.ExecuteSqlQueryAsync<SecurityBooking>(sql, new { depository = normalizedName });
-            return depositories.FirstOrDefault();
-        }
+       
 
         private static bool AreEqual(decimal? val1, decimal? val2, decimal tolerance = 0.01m)
         {
