@@ -363,7 +363,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                 if (response.Errors.Count == 0)
                 {
                    
-                    var productQuery = await _repoProduct.GetAllQueryable(x => x.SecurityName == model.Instrument);
+                    var productQuery = await _repoProduct.GetAllQueryable(x => x.SecurityName.Trim().ToLower() == model.Instrument.Trim().ToLower());
                     var product = productQuery.FirstOrDefault();
                     if (product == null)
                     {
@@ -399,7 +399,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                     }
 
                    
-                    var counterPartyQuery = await _repo.GetAllQueryable(x => x.CounterPartyName == model.CounterParty);
+                    var counterPartyQuery = await _repo.GetAllQueryable(x => x.CounterPartyName.Trim().ToLower() == model.CounterParty.Trim().ToLower());
                     var counterParty = counterPartyQuery.FirstOrDefault();
                     if (counterParty == null)
                     {
@@ -407,7 +407,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                     }
 
                     
-                    var depositoryQuery = await _repo.GetAllQueryable(x => x.Depository == model.Depository);
+                    var depositoryQuery = await _repo.GetAllQueryable(x => x.Depository.Trim().ToLower() == model.Depository.Trim().ToLower());
                     var depository = depositoryQuery.FirstOrDefault();
                     if (depository == null)
                     {
@@ -417,7 +417,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                    
                     if (!string.IsNullOrWhiteSpace(model.CustomerPortfolioCode))
                     {
-                        var customerPortfolio = await _repoCustomerPortfolio.GetBy(c => c.PortfolioCode == model.CustomerPortfolioCode);
+                        var customerPortfolio = await _repoCustomerPortfolio.GetBy(c => c.PortfolioCode.Trim().ToLower() == model.CustomerPortfolioCode.Trim().ToLower());
                         if (customerPortfolio == null)
                         {
                             response.Errors.Add($"Customer Portfolio Code '{model.CustomerPortfolioCode}' does not exist");
@@ -460,7 +460,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
             {
                 try
                 {
-                    var productQuery = await _repoProduct.GetAllQueryable(x => x.SecurityName == model.Instrument);
+                    var productQuery = await _repoProduct.GetAllQueryable(x => x.SecurityName.Trim().ToLower() == model.Instrument.Trim().ToLower());
                     var product = productQuery.FirstOrDefault();
                     if (product is null)
                     {
@@ -468,7 +468,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                         continue;
                     }
 
-                    var counterPartyQuery = await _repo.GetAllQueryable(x => x.CounterPartyName == model.CounterParty);
+                    var counterPartyQuery = await _repo.GetAllQueryable(x => x.CounterPartyName.Trim().ToLower() == model.CounterParty.Trim().ToLower());
                     var counterParty = counterPartyQuery.FirstOrDefault();
                     if (counterParty is null)
                     {
@@ -476,7 +476,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                         continue;
                     }
 
-                    var depositoryQuery = await _repo.GetAllQueryable(x => x.Depository == model.Depository);
+                    var depositoryQuery = await _repo.GetAllQueryable(x => x.Depository.Trim().ToLower() == model.Depository.Trim().ToLower());
                     var depository = depositoryQuery.FirstOrDefault();
                     if (depository is null)
                     {
@@ -484,7 +484,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                         continue;
                     }
 
-                    var customerPortfolioQuery = await _repoCustomerPortfolio.GetAllQueryable(x => x.PortfolioCode == model.CustomerPortfolioCode);
+                    var customerPortfolioQuery = await _repoCustomerPortfolio.GetAllQueryable(x => x.PortfolioCode.Trim().ToLower() == model.CustomerPortfolioCode.Trim().ToLower());
                     var customerPortfolio = customerPortfolioQuery.FirstOrDefault();
                     if (customerPortfolio is null)
                     {
