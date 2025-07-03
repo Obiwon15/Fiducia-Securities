@@ -556,7 +556,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
             var headers = new[]
             {
         "S/N", "Instrument", "Buy CounterParty", "Sell CounterParty", "Customer Portfolio/ID",
-        "Trade Date", "Value Date", "Face Value", "Buy Price", "Sell Price",
+        "Trade Date", "Value Date", "Face Value", "Buy Price", "Sell Price", "Buy Discount Rate", "Sell Discount Rate",
         "Buy Consideration", "Sell Consideration", "Net Settlement", "Commission", "Sec & FMDQ Charge"
     };
 
@@ -578,11 +578,13 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                 worksheet.Cell(row, 8).Value = item.FaceValue;
                 worksheet.Cell(row, 9).Value = item.BuyPrice;
                 worksheet.Cell(row, 10).Value = item.SellPrice;
-                worksheet.Cell(row, 11).Value = item.BuyConsideration;
-                worksheet.Cell(row, 12).Value = item.SellConsideration;
-                worksheet.Cell(row, 13).Value = item.NetSettlement;
-                worksheet.Cell(row, 14).Value = item.Commission;
-                worksheet.Cell(row, 15).Value = item.FMDQCharge;
+                worksheet.Cell(row, 11).Value = item.BuyDiscountRate;
+                worksheet.Cell(row, 12).Value = item.SellDiscountRate;
+                worksheet.Cell(row, 13).Value = item.BuyConsideration;
+                worksheet.Cell(row, 14).Value = item.SellConsideration;
+                worksheet.Cell(row, 15).Value = item.NetSettlement;
+                worksheet.Cell(row, 16).Value = item.Commission;
+                worksheet.Cell(row, 17).Value = item.FMDQCharge;
             }
 
             workbook.SaveAs(stream);

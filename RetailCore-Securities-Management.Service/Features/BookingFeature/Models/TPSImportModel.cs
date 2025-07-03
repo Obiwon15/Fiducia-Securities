@@ -42,9 +42,9 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature.Model
         [ExcelColumn("Sell Price")]
         public decimal? SellPrice { get; set; }
         [ExcelColumn("Buy Discount Rate")]
-        public decimal? BuyDiscountRate { get; set; }
+        public decimal? BuyDiscountRate { get; set; } = 0;
         [ExcelColumn("Sell Discount Rate")]
-        public decimal? SellDiscountRate { get; set; }
+        public decimal? SellDiscountRate { get; set; } = 0;
 
         [ExcelColumn("Buy Consideration")]
         public decimal BuyConsideration { get; set; }
