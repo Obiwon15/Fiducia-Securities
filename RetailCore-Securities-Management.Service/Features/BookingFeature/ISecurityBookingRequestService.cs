@@ -15,5 +15,6 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
         Task<AppResponse<object>> GetStats(string filterBy, AppUser user, Portfolio_Type_Category? category);
         Task<AppResponse<bool>> RejectRequest(Guid requestId, AppUser user, RejectRequestModel model);
         Task<AppResponse<Guid>> Edit(Guid bookingId,AppUser user);
+        Task<AppResponse<BulkUploadSummaryModel>> GetBulkUploadSummary(Guid bulkUploadId, AppUser user);
     }
 }

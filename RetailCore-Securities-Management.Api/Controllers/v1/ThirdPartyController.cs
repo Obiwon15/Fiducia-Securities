@@ -37,24 +37,21 @@ namespace RetailCore_Securities_Management.Api.Controllers.v1
         [ProducesResponseType(StatusCodes.Status400BadRequest)]
         public async Task<IActionResult> DownloadTPSTradeTemplate()
         {
-            var template = await _securityBookingService.GetTPSTradeTemplateData();
-            using var stream = new MemoryStream();
-            var excelMapper = new ExcelMapper();
-            excelMapper.Save(stream, template, "TPSTradeTemplate");
-            stream.Position = 0;
+            var stream = await _securityBookingService.GenerateTPSTradeTemplateClosedXmlAsync();
             var fileName = $"TPSTradeTemplate_{DateTime.UtcNow:yyyyMMddHHmmss}.xlsx";
-            var fileBytes = stream.ToArray();
-            return File(fileBytes, "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", fileName);
-
+            return File(stream.ToArray(),
+                "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                fileName);
         }
 
         [HttpPost("tps/bulk-import")]
         [Permission(InvestmentPermissions.CREATE_PURCHASE_AND_SALE_SECURITIES)]
         public async Task<IActionResult> BulkTPSTrade(IFormFile file)
         {
-            var filstream = file.OpenReadStream();
-            var mapper = new ExcelMapper(filstream);
-            var items = mapper.Fetch<TPSImportModel>();
+            if (file == null || file.Length == 0)
+                return BadRequest("No file uploaded.");
+
+            var items = await _securityBookingService.ReadTPSImportModelsAsync(file);
             var response = await _securityBookingService.ValidateTPSTradeImport(items.ToList());
             return Ok(new AppResponse<object>(response, "items", ""));
         }

@@ -9,6 +9,6 @@ namespace Securities_Maturity_Processing.Services
 {
     public interface IMaturityProcessorService
     {
-        Task ProcessMaturingSecuritiesAsync(EocRequestModel model);
+        Task<string> ProcessMaturingSecuritiesAsync(EocRequestModel model);
     }
 }

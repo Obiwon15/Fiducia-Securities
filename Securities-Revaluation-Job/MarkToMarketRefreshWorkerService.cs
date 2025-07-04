@@ -1,3 +1,4 @@
+using RetailCore_Securities_Management.Domain.Models;
 using Securities_Revaluation_Job.Services;
 using static System.Formats.Asn1.AsnWriter;
 
@@ -26,6 +27,8 @@ namespace Securities_Revaluation_Job
             {
                 try
                 {
+                    EocRequestModel model = new EocRequestModel();
+
                     _logger.LogInformation("Starting MarkToMarketProcessor...");
                     //await processor.ProcessAsync();
                     await Task.Delay(TimeSpan.FromHours(1), stoppingToken); //run hourly

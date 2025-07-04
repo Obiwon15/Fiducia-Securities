@@ -1,7 +1,9 @@
-﻿using RetailCore_Securities_Management.Domain.Common;
+﻿using LinqToExcel.Attributes;
+using RetailCore_Securities_Management.Domain.Common;
 using RetailCore_Securities_Management.Domain.Entities;
 using System;
 using System.Collections.Generic;
+using System.ComponentModel.DataAnnotations;
 using System.ComponentModel.DataAnnotations.Schema;
 using System.Linq;
 using System.Text;
@@ -11,74 +13,115 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature.Model
 {
     public class TPSImportModel
     {
-        [Column("ProductId")]
-        public Guid ProductId { get; set; }
+        [ExcelColumn("S/N")]
+        public string SerialNumber { get; set; } = "0";
 
-        [Column("TradeDate")]
-        public DateOnly TradeDate { get; set; }
-
-        [Column("ValueDate")]
-        public DateOnly ValueDate { get; set; }
-
-        [Column("FaceValue")]
-        public decimal FaceValue { get; set; }
-
-        [Column("Price")]
-        public decimal Price { get; set; }
-
-        [Column("Consideration")]
-        public decimal Consideration { get; set; }
-
-        [Column("Commission")]
-        public decimal Commission { get; set; }
-
-        [Column("FMDQCharge")]
-        public decimal FMDQCharge { get; set; }
-
-        [Column("Yield")]
-        public decimal? Yield { get; set; }
-
-        [Column("DiscountRate")]
-        public decimal? DiscountRate { get; set; }
-
-        public ProductType ProductType { get; set; }
-        public decimal BuyConsideration { get; set; }
-        public decimal SellConsideration { get; set; }
-        [Column("Instrument")]
+        [ExcelColumn("Instrument")]
         public string Instrument { get; set; }
 
-        [Column("Counter Party")]
-        public string CounterParty { get; set; }
+        [ExcelColumn("Buy CounterParty")]
+        public string BuyCounterParty { get; set; }
+        [ExcelColumn("Sell CounterParty")]
+        public string SellCounterParty { get; set; }
 
-        [Column("Customer Portf")]
+        [ExcelColumn("Customer Portfolio/ID")]
         public string CustomerPortfolio { get; set; }
 
-        [Column("Customer Sub P")]
-        public string CustomerSubPortfolio { get; set; }
+        [ExcelColumn("Trade Date")]
+        public DateOnly TradeDate { get; set; }
 
-        [Column("Depository")]
-        public string Depository { get; set; }
-        public Guid? CounterPartyId { get; set; }
-        public Guid? CustomerPortfolioId { get; set; }
-        public Guid? SubAccountId { get; set; }
-        public Portfolio_Type_Category? Portfolio_Type_Category { get; set; }
-        public decimal? DirtyPrice { get; set; }
-        public string BuyCounterParty { get; set; }
-        public string SellCounterParty { get; set; }
+        [ExcelColumn("Value Date")]
+        public DateOnly ValueDate { get; set; }
+
+        [ExcelColumn("Face Value")]
+        public decimal FaceValue { get; set; }
+
+        [ExcelColumn("Buy Price")]
         public decimal? BuyPrice { get; set; }
+
+        [ExcelColumn("Sell Price")]
         public decimal? SellPrice { get; set; }
-        public decimal? BuyYield { get; set; }
-        public decimal? SellYield { get; set; }
+        [ExcelColumn("Buy Discount Rate")]
+        public decimal? BuyDiscountRate { get; set; } = 0;
+        [ExcelColumn("Sell Discount Rate")]
+        public decimal? SellDiscountRate { get; set; } = 0;
+
+        [ExcelColumn("Buy Consideration")]
+        public decimal BuyConsideration { get; set; }
+
+        [ExcelColumn("Sell Consideration")]
+        public decimal SellConsideration { get; set; }
+
+        [ExcelColumn("Net Settlement")]
         public decimal? NetSettlement { get; set; }
+
+        [ExcelColumn("Commission")]
+        public decimal Commission { get; set; }
+
+        [ExcelColumn("Sec & FMDQ Charge")]
+        public decimal FMDQCharge { get; set; }
+
         public bool IsDraft { get; set; }
 
     }
 
     public class TPSImportResponseModel : TPSImportModel
     {
+        public string Issuer { get; set; }
+        public string ProductName { get; set; }
+        public string InstrumentName { get; set; }
+
+        //TODO: Rename to instrument type
+        public Security_Category? InterestBearingInstrumentType { get; set; }
+        public string ISIN { get; set; }
+
+        public string BloombergRefNo { get; set; }
+        public string Description { get; set; }
+        public string Currency { get; set; }
+        //Start point of coupon calendar
+        public DateOnly IssueDate { get; set; }
+        public DateOnly MaturityDate { get; set; }
+        //First Settlement Date
+        public DateOnly FirstSettlementDate { get; set; }
+
+
+        #region specific to interest bearing
+        //Coupon Rate= Annual interest rate (e.g., 10% = 0.10)
+        public decimal? CouponRate { get; set; }
+        //Coupon Interval(CouponInterval)
+        public SecurityPurchaseIntervals? CouponFrequency { get; set; }
+        //Based on system-generated coupon calendar from Issue Date using frequency
+        public DateOnly? LastCouponDate { get; set; }
+        //Next entry in the same coupon calendar
+        public DateOnly? NextCouponDate { get; set; }
+        public decimal? WithouholdingTax { get; set; }
+
+        #endregion
+
+        public ProductType ProductType { get; set; }
+        public ProductState State { get; set; }
+        public Guid? ProductRequestId { get; set; }
+
+        public bool RecentlyUpdated { get; set; }
+        public string RecentlyUpdatedMeta { get; set; }
+        //(Day Count Basis)Depends on security’s method (360, 365, or actual days in year)
+        public CountBasis CountBasis { get; set; }
+
+        //public string InterestAccount { get; set; }
+        //public string ExpenseAccount { get; set; }
+        public string SecurityName { get; set; }
+        public string SecurityCode { get; set; }
+        //The nominal amount of the bond/security
+        //public decimal CurrentAccruedInterest { get; set; }
+        public Guid SecAndFmdqCharge { get; set; }
+        public Guid Commsission { get; set; }
+        public decimal? BuyYield { get; set; }
+        public decimal? SellYield { get; set; }
+
         public bool Status { get; set; } = true;
         public List<string> Errors { get; set; } = new();
         public Guid Id { get; set; } = Guid.NewGuid();
+
     }
 
     public class TPSTradeImportValidationSummary

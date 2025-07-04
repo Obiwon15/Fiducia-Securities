@@ -14,8 +14,17 @@ namespace Securities.Functions.Features.Bonds
             var nextCouponDate = CouponDates.COUPNCDCalc(valueDate, maturityDate, frequency, basis);
             var lastCouponDate = CouponDates.COUPPCDCalc(valueDate, maturityDate, frequency, basis);
 
-            var accruedInterest = Financial.AccrInt(lastCouponDate.ToDateTime(TimeOnly.MinValue), nextCouponDate.ToDateTime(TimeOnly.MinValue), valueDate.ToDateTime(TimeOnly.MinValue), (double)rate, 100, (Frequency)frequency, (DayCountBasis)basis);
-            return (decimal)accruedInterest;
+            try
+            {
+                var accruedInterest = Financial.AccrInt(lastCouponDate.ToDateTime(TimeOnly.MinValue), nextCouponDate.ToDateTime(TimeOnly.MinValue), valueDate.ToDateTime(TimeOnly.MinValue), (double)rate, 100, (Frequency)frequency, (DayCountBasis)basis);
+                return (decimal)accruedInterest;
+            }
+            catch (Exception ex)
+            {
+                var exe = ex;
+                return 0;
+            }
+           
         }
 
         public static decimal YieldRate(decimal cleanPrice, decimal couponRate, DateOnly valueDate, DateOnly maturityDate, int interval, int countBasis = 1)
