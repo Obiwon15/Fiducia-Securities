@@ -6,6 +6,7 @@ using RetailCore_Securities_Management.Domain.Entities.Booking;
 using RetailCore_Securities_Management.Domain.Entities.GLMapping;
 using RetailCore_Securities_Management.Domain.Models;
 using RetailCore_Securities_Management.Infrastructure;
+using RetailCore_Securities_Management.Infrastructure.Migrations;
 using RetailCore_Securities_Management.Service.Features.FiscalPeriodFeature;
 using RetailCore_Securities_Management.Service.Features.JournalPostingFeatures;
 using RetailCore_Securities_Management.Service.Features.JournalPostingFeatures.Models;
@@ -58,15 +59,13 @@ namespace Securities_Maturity_Processing.Services
 
             foreach (var product in maturingProducts)
             {
-                var bookings = await _bookingRepo.GetAsync(b => b.SecurityName == product.SecurityName && b.MaturityDate == coreBankingDate);
+                var bookings = await _bookingRepo.GetAsync(b => b.SecurityName == product.SecurityName && b.MaturityDate == coreBankingDate && b.Deleted == false);
 
                 if (!bookings.Any())
                 {
                     _logger.LogWarning($"No bookings found for {product.InstrumentName}");
                     continue;
                 }
-
-               
 
                 foreach (var booking in bookings)
                 {
@@ -82,7 +81,9 @@ namespace Securities_Maturity_Processing.Services
                         continue;
                     }
 
-                    var portfolio = await _portfolioRepo.GetBy(x => x.Category == booking.Portfolio_Type_Category && x.State == ProductState.Active);
+                    var subCategory = TryParseCategory(product.InstrumentName);
+
+                    var portfolio = await _portfolioRepo.GetBy(x => x.Category == booking.Portfolio_Type_Category && x.Deleted == false && x.Sub_Category == subCategory && x.State == ProductState.Active);
 
                     if (portfolio == null)
                     {
@@ -128,15 +129,13 @@ namespace Securities_Maturity_Processing.Services
         public async Task ExecuteTransaction()
         {
             var unprocessedJobs = await _maturityJobRepo.GetAsync(x => !x.IsSuccessful && !x.IsFinalFailure && x.Status == Status.Pending);
+            var journalRsp = new JournalPostResponse();
+            var journalReq = new JournalPostModel();
 
             foreach (var job in unprocessedJobs)
             {
                 try
                 {
-                   
-                    var journalRsp = new JournalPostResponse();
-                    var journalReq = new JournalPostModel();
-
                     journalRsp = await PostJournal(job);
 
                     if (journalRsp.IsSuccess)
@@ -172,7 +171,6 @@ namespace Securities_Maturity_Processing.Services
                     job.JournalResponse = JsonConvert.SerializeObject(journalRsp);
                     job.Updated_At = DateTime.UtcNow;
 
-                    await InsertTransactionRecordFromJob(job, journalRsp);
 
                     _logger.LogInformation($"Maturity processed for {job.InstrumentName}");
                 }
@@ -186,6 +184,7 @@ namespace Securities_Maturity_Processing.Services
                 }
 
                 await _maturityJobRepo.UpdateAsync(job);
+                await InsertTransactionRecordFromJob(job, journalRsp);
             }
         }
 
@@ -206,14 +205,14 @@ namespace Securities_Maturity_Processing.Services
             {
                 debitAccountNumber = job.CBN_NostroAccount,
                 debitAmount = job.FaceValue,
-                debitNarration = $"Maturity Payment Of {job.FaceValue} For {job.SecurityName}"
+                debitNarration = $"Maturity Payment For {job.SecurityName}"
             });
 
             journal.AddCreditEntry(new()
             {
                 creditAccountNumber = creditAccount,
                 creditAmount = job.FaceValue,
-                creditNarration = $"Maturity Payment Of {job.FaceValue} For {job.SecurityName}"
+                creditNarration = $"Maturity Payment For {job.SecurityName}"
             });
 
             journal.ValidateJournalEod(job.Created_By_Branch);
@@ -261,6 +260,32 @@ namespace Securities_Maturity_Processing.Services
                 return new JournalPostResponse { ErrorMessage = $"{string.Join(",", result.data?.errors?.Values.SelectMany(e => e).Select(er => er).ToArray())}" };
 
             return result.data;
+        }
+
+        private static readonly Dictionary<string, Security_Category> _map = new(StringComparer.OrdinalIgnoreCase)
+        {
+            { "NIGTB", Security_Category.NIGTB },
+            { "FGN Bonds", Security_Category.FGN_Bonds },
+            { "Euro Bonds", Security_Category.Euro_Bonds },
+            { "FGN Euro Bonds", Security_Category.FGN_Euro_Bonds },
+            { "Corporate Euro Bond", Security_Category.Corporate_Euro_Bond },
+            { "Corporate Bond", Security_Category.Corporate_Bond },
+            { "State Bond", Security_Category.State_Bond },
+            { "Other Bond", Security_Category.Other_Bond },
+            { "Prommisory Bond", Security_Category.Prommisory_Bond },
+            { "NGOMOB", Security_Category.NGOMOB },
+            { "NIGPN", Security_Category.NIGPN },
+            { "CP", Security_Category.CP },
+            { "NGSPEB", Security_Category.NGSPEB },
+        };
+
+        public static Security_Category? TryParseCategory(string input)
+        {
+            if (string.IsNullOrWhiteSpace(input)) return null;
+
+            return _map.TryGetValue(input.Trim(), out var category)
+                ? category
+                : null;
         }
     }
 }
@@ -344,3 +369,176 @@ namespace Securities_Maturity_Processing.Services
 
 //    return "DONE";
 //}
+
+
+
+/*
+ -- Ensure UUID support
+CREATE EXTENSION IF NOT EXISTS "pgcrypto";
+
+-- Parameters and setup
+WITH 
+coreBankingDate AS (
+    SELECT DATE '2025-06-30' AS MaturityDate  -- 🔁 Replace with desired date
+),
+
+params AS (
+    SELECT 
+        'system'       AS "Created_By",
+        'system-id'    AS "Created_By_Id",
+        'main-branch'  AS "Created_By_Branch",
+        'Main Branch'  AS "Created_By_BranchName",
+        NOW()          AS "Created_At",
+        NOW()          AS "Updated_At"
+),
+
+instrument_enum_map AS (
+    SELECT * FROM (
+        VALUES
+            ('NIGTB', 0),
+            ('FGN Bonds', 1),
+            ('Euro Bonds', 2),
+            ('FGN Euro Bonds', 3),
+            ('Corporate Euro Bond', 4),
+            ('Corporate Bond', 5),
+            ('State Bond', 6),
+            ('Other Bond', 7),
+            ('Prommisory Bond', 8),
+            ('NGOMOB', 9),
+            ('NIGPN', 10),
+            ('CP', 11),
+            ('NGSPEB', 12)
+    ) AS enum_map("InstrumentName", "SubCategoryEnum")
+),
+
+eligible_products AS (
+    SELECT 
+        p."Id" AS "ProductId",
+        p."InstrumentName",
+        p."SecurityName",
+        p."MaturityDate",
+        p."Currency",
+        em."SubCategoryEnum"
+    FROM public."Products" p
+    JOIN coreBankingDate cbd ON p."MaturityDate" = cbd.MaturityDate
+    JOIN instrument_enum_map em ON p."InstrumentName" = em."InstrumentName"
+    WHERE p."State" = 2  -- Active
+      AND p."Deleted" = false
+),
+
+matched_bookings AS (
+    SELECT 
+        sb."Id" AS "SecurityBookingId",
+        sb."SecurityName",
+        sb."FaceValue",
+        sb."Portfolio_Type_Category",
+        sb."Currency",
+        sb."MaturityDate",
+        ep."ProductId",
+        ep."InstrumentName",
+        ep."SubCategoryEnum"
+    FROM public."SecurityBookings" sb
+    JOIN eligible_products ep 
+        ON sb."SecurityName" = ep."SecurityName"
+       AND sb."MaturityDate" = ep."MaturityDate"
+    WHERE sb."Deleted" = false
+),
+
+matched_portfolios AS (
+    SELECT 
+        pc."CBN_NostroAccount",
+        pc."FaceValueAccount",
+        pc."NewInvestmentAccount",
+        pc."Category",
+        mb."SecurityBookingId",
+        mb."ProductId",
+        mb."SecurityName",
+        mb."FaceValue",
+        mb."Currency",
+        mb."InstrumentName",
+        mb."MaturityDate"
+    FROM public."PortfolioCategories" pc
+    JOIN matched_bookings mb 
+        ON pc."Category" = mb."Portfolio_Type_Category"
+       AND pc."Sub_Category" = mb."SubCategoryEnum"
+    WHERE pc."Deleted" = false
+)
+
+-- Final INSERT
+INSERT INTO public."SecurityMaturityEodJobs" (
+    "Id",
+    "ProductId",
+    "SecurityBookingId",
+    "InstrumentName",
+    "SecurityName",
+    "MaturityDate",
+    "FaceValue",
+    "CBN_NostroAccount",
+    "FaceValueAccount",
+    "NewInvestmentAccount",
+    "Category",
+    "Currency",
+
+    -- BaseEntity audit fields
+    "Created_By",
+    "Created_By_Id",
+    "Created_By_Branch",
+    "Created_By_BranchName",
+    "Created_At",
+    "Updated_At",
+    "Deleted",
+    "Approved_By",
+    "Approved_By_Id",
+    "Approved_By_Branch_Id",
+    "Approved_By_BranchName",
+    "ApprovedOn",
+    "Department",
+
+    -- Business fields
+    "IsSuccessful",
+    "Remarks",
+    "FailureReason",
+    "RetryCount",
+    "IsFinalFailure",
+    "EocRequestModel",
+    "Status"
+)
+SELECT 
+    gen_random_uuid(),
+    mp."ProductId",
+    mp."SecurityBookingId",
+    mp."InstrumentName",
+    mp."SecurityName",
+    mp."MaturityDate",
+    mp."FaceValue",
+    mp."CBN_NostroAccount",
+    mp."FaceValueAccount",
+    mp."NewInvestmentAccount",
+    mp."Category",
+    mp."Currency",
+
+    p."Created_By",
+    p."Created_By_Id",
+    p."Created_By_Branch",
+    p."Created_By_BranchName",
+    p."Created_At",
+    p."Updated_At",
+    FALSE,       -- Deleted
+    NULL,        -- Approved_By
+    NULL,        -- Approved_By_Id
+    NULL,        -- Approved_By_Branch_Id
+    NULL,        -- Approved_By_BranchName
+    NULL,        -- ApprovedOn
+    NULL,        -- Department
+
+    FALSE,       -- IsSuccessful
+    NULL,        -- Remarks
+    NULL,        -- FailureReason
+    0,           -- RetryCount
+    FALSE,       -- IsFinalFailure
+    NULL,        -- EocRequestModel
+    0            -- Status (Pending)
+FROM matched_portfolios mp
+CROSS JOIN params p;
+ 
+ */
