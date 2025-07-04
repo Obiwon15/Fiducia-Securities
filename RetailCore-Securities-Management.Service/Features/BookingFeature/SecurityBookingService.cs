@@ -587,7 +587,8 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                         CustomerPortfolioId = customerPortfolio.Id,
                         Depository = depository.Depository,
                         SubAccountId = null,
-                        IsDraft = model.IsDraft
+                        IsDraft = model.IsDraft,
+                        TradeDirection = model.TradeDirection
                     };
  
                     if (product.ProductType == ProductType.InterestBearing)
