@@ -586,7 +586,8 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                         CounterPartyId = counterParty.Id.ToString(),
                         CustomerPortfolioId = customerPortfolio.Id,
                         Depository = depository.Depository,
-                        SubAccountId = null 
+                        SubAccountId = null,
+                        IsDraft = model.IsDraft
                     };
  
                     if (product.ProductType == ProductType.InterestBearing)
