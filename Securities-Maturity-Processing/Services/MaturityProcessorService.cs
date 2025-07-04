@@ -136,9 +136,6 @@ namespace Securities_Maturity_Processing.Services
             {
                 try
                 {
-                   
-                  
-
                     journalRsp = await PostJournal(job);
 
                     if (journalRsp.IsSuccess)
@@ -208,14 +205,14 @@ namespace Securities_Maturity_Processing.Services
             {
                 debitAccountNumber = job.CBN_NostroAccount,
                 debitAmount = job.FaceValue,
-                debitNarration = $"Maturity Payment Of {job.FaceValue} For {job.SecurityName}"
+                debitNarration = $"Maturity Payment For {job.SecurityName}"
             });
 
             journal.AddCreditEntry(new()
             {
                 creditAccountNumber = creditAccount,
                 creditAmount = job.FaceValue,
-                creditNarration = $"Maturity Payment Of {job.FaceValue} For {job.SecurityName}"
+                creditNarration = $"Maturity Payment For {job.SecurityName}"
             });
 
             journal.ValidateJournalEod(job.Created_By_Branch);
