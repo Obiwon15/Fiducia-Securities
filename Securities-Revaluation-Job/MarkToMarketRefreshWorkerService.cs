@@ -30,7 +30,7 @@ namespace Securities_Revaluation_Job
                     EocRequestModel model = new EocRequestModel();
 
                     _logger.LogInformation("Starting MarkToMarketProcessor...");
-                    await processor.ProcessAsync(model);
+                    //await processor.ProcessAsync();
                     await Task.Delay(TimeSpan.FromHours(1), stoppingToken); //run hourly
                 }
                 catch (Exception ex)

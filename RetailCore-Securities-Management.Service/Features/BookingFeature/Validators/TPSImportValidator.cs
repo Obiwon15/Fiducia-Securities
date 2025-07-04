@@ -17,12 +17,12 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature.Valid
         {
             _fieldValidations = new Dictionary<string, Func<TPSImportResponseModel, ValidationResult>>
             {
-                [nameof(TPSImportResponseModel.ProductId)] = r => ValidateGuid(r.ProductId, nameof(TPSImportResponseModel.ProductId), "Product ID is required"),
+                //[nameof(TPSImportResponseModel.ProductId)] = r => ValidateGuid(r.ProductId, nameof(TPSImportResponseModel.ProductId), "Product ID is required"),
                 [nameof(TPSImportResponseModel.TradeDate)] = r => ValidateDateOnly(r.TradeDate, nameof(TPSImportResponseModel.TradeDate), "Trade Date is required"),
                 [nameof(TPSImportResponseModel.ValueDate)] = r => ValidateDateOnly(r.ValueDate, nameof(TPSImportResponseModel.ValueDate), "Value Date is required"),
                 [nameof(TPSImportResponseModel.FaceValue)] = r => ValidateDecimalGreaterThanZero(r.FaceValue, nameof(TPSImportResponseModel.FaceValue), "Face Value must be greater than 0"),
-                [nameof(TPSImportResponseModel.Price)] = r => ValidateDecimalGreaterThanZero(r.Price, nameof(TPSImportResponseModel.Price), "Price must be greater than 0"),
-                [nameof(TPSImportResponseModel.Consideration)] = r => ValidateDecimalGreaterThanZero(r.Consideration, nameof(TPSImportResponseModel.Consideration), "Consideration must be greater than 0"),
+                //[nameof(TPSImportResponseModel.Price)] = r => ValidateDecimalGreaterThanZero(r.Price, nameof(TPSImportResponseModel.Price), "Price must be greater than 0"),
+                //[nameof(TPSImportResponseModel.Consideration)] = r => ValidateDecimalGreaterThanZero(r.Consideration, nameof(TPSImportResponseModel.Consideration), "Consideration must be greater than 0"),
                 [nameof(TPSImportResponseModel.Commission)] = r => ValidateDecimalNotNegative(r.Commission, nameof(TPSImportResponseModel.Commission), "Commission must be greater than or equal to 0"),
                 [nameof(TPSImportResponseModel.FMDQCharge)] = r => ValidateDecimalNotNegative(r.FMDQCharge, nameof(TPSImportResponseModel.FMDQCharge), "FMDQ Charge must be greater than or equal to 0")
             };
@@ -50,16 +50,16 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature.Valid
         {
             var errors = new List<string>();
 
-            if (model.ProductType == ProductType.InterestBearing)
-            {
-                if (!model.Yield.HasValue)
-                    errors.Add("Yield is required for Interest-Bearing instruments.");
-            }
-            else if (model.ProductType == ProductType.NonInterestBearing)
-            {
-                if (!model.DiscountRate.HasValue)
-                    errors.Add("Discount Rate is required for Discounted instruments.");
-            }
+            //if (model.ProductType == ProductType.InterestBearing)
+            //{
+            //    if (!model.Yield.HasValue)
+            //        errors.Add("Yield is required for Interest-Bearing instruments.");
+            //}
+            //else if (model.ProductType == ProductType.NonInterestBearing)
+            //{
+            //    if (!model.DiscountRate.HasValue)
+            //        errors.Add("Discount Rate is required for Discounted instruments.");
+            //}
 
             return errors;
         }

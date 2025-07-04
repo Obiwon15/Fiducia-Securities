@@ -44,6 +44,14 @@ namespace RetailCore_Securities_Management.Api.Controllers.v1
             return Ok(result);
         }
 
+        [HttpGet("bulk-upload/{bulkUploadId}")]
+        [ProducesResponseType(typeof(AppResponse<BulkUploadSummaryModel>), 200)]
+        public async Task<IActionResult> GetBulkUploadSummary([FromRoute] Guid bulkUploadId)
+        {
+            var result = await _service.GetBulkUploadSummary(bulkUploadId, CurrentUser);
+            return Ok(result);
+        }
+
         [Permission($"{InvestmentPermissions.APPROVE_PURCHASE_AND_SALE_SECURITIES},{InvestmentPermissions.APPROVE_SECURITIES}")]
         [HttpPut("approve/{id}")]
         public async Task<IActionResult> Approve([FromRoute] Guid id)

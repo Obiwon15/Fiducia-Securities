@@ -6,10 +6,10 @@ using RetailCore_Securities_Management.Domain.Entities.GLMapping;
 using RetailCore_Securities_Management.Domain.Models;
 using RetailCore_Securities_Management.Infrastructure;
 using RetailCore_Securities_Management.Service.Features.JournalPostingFeatures.Models;
+using RetailCore_Securities_Management.Service.Features.LoginFeature;
 using RetailCore_Securities_Management.Service.Util;
 using Securities.Functions.Domain;
 using Securities.Functions.Features.Bonds;
-using System.ComponentModel.DataAnnotations;
 
 namespace Securities_Coupon_Pay_Processing_Job;
 
@@ -23,6 +23,7 @@ public class CouponPaymentService : ICouponPaymentService
     private readonly IGenericRepository<CouponPayment> _couponPayments;
     private readonly IHttpHelper _httpClient;
     private readonly ILogger<CouponPaymentService> _logger;
+    private readonly ILoginService _loginService;
     private readonly BondsCalculator _calculator;
     private readonly SecurityDbContext _dbContext;
     private const int MAX_RETRY_ATTEMPTS = 3;
@@ -37,7 +38,8 @@ public class CouponPaymentService : ICouponPaymentService
         IGenericRepository<CouponPayment> couponPayments,
         IHttpHelper httpClient,
         IGenericRepository<Product> productRepository,
-        SecurityDbContext dbContext)
+        SecurityDbContext dbContext,
+        ILoginService loginService)
     {
         _logger = logger;
         _calculator = new BondsCalculator();
@@ -49,28 +51,29 @@ public class CouponPaymentService : ICouponPaymentService
         _httpClient = httpClient;
         _productRepository = productRepository;
         _dbContext = dbContext;
+        _loginService = loginService;
     }
 
     public async Task<CouponPaymentSummary> ProcessCouponPayments(
-        DateOnly processingDate,
-        bool isDryRun = false,
+        EocRequestModel model,
         CancellationToken cancellationToken = default)
     {
         var summary = new CouponPaymentSummary();
-        var jobId = Guid.NewGuid();
+        var coreBankingDate = DateOnly.Parse(model.coreBankingDate);
+        var jobId = model.eocRunId;
         const int batchSize = 2000;
         var batchNumber = 1;
 
         try
         {
-            _logger.LogInformation("Starting coupon payment processing - Date: {ProcessingDate}, JobId: {JobId}",
-                processingDate, jobId);
+            _logger.LogInformation(
+                "Starting coupon payment processing - Date: {ProcessingDate}, JobId: {JobId}, RunName: {RunName}, Stage: {StageName} ({StageId}/{TotalStages}), Activity: {ActivityName} ({ActivityId}/{TotalActivities}), Module: {Module}, Branch: {BranchName} ({BranchCode}), SortCode: {SortCode}, IsRetry: {IsRetry}, EocId: {EocId}", coreBankingDate, model.eocRunId, model.eocRunName, model.stageName, model.stageId, model.totalNumberOfStages, model.activityName, model.activityId, model.totalNumberOfActivities, model.module, model.branchName, model.branchCode, model.sortCode, model.isRetry, model.id);
 
-            var loginResponse = await SystemUserLogin();
+            var loginResponse = await _loginService.SystemUserLogin();
 
             // Get base query for coupon schedules
             var baseQuery = await _couponSchedule.GetAllQueryable(
-                x => x.CouponDate == processingDate &&
+                x => x.CouponDate == coreBankingDate &&
                      x.ProcessingStatus != CouponProcessingStatus.Completed &&
                      x.RetryCount < MAX_RETRY_ATTEMPTS,
                 null,
@@ -78,8 +81,9 @@ public class CouponPaymentService : ICouponPaymentService
 
             // Get total count for progress tracking
             var totalSchedules = await baseQuery.CountAsync(cancellationToken);
-            _logger.LogInformation("Found total {Count} coupon schedules for processing - JobId: {JobId}",
-                totalSchedules, jobId);
+            _logger.LogInformation(
+                "Found total {Count} coupon schedules for processing - JobId: {JobId}, Branch: {BranchName} ({BranchCode}), Date: {ProcessingDate}",
+                totalSchedules, model.eocRunId, model.branchName, model.branchCode, coreBankingDate);
 
             var processedCount = 0;
             bool hasMoreRecords;
@@ -98,8 +102,7 @@ public class CouponPaymentService : ICouponPaymentService
                 hasMoreRecords = dueCoupons.Count == batchSize;
 
                 _logger.LogInformation(
-                    "Processing batch {BatchNumber} with {Count} schedules - JobId: {JobId}",
-                    batchNumber, dueCoupons.Count, jobId);
+                    "Processing batch {BatchNumber} with {Count} schedules - JobId: {JobId}, Branch: {BranchName} ({BranchCode}), Stage: {StageName}, Activity: {ActivityName}, Date: {ProcessingDate}", batchNumber, dueCoupons.Count, model.eocRunId, model.branchName, model.branchCode, model.stageName, model.activityName, coreBankingDate);
 
                 foreach (var couponSchedule in dueCoupons)
                 {
@@ -114,7 +117,7 @@ public class CouponPaymentService : ICouponPaymentService
                         // Get and process positions
                         var (success, error) = await ProcessScheduleWithPositions(
                             couponSchedule,
-                            processingDate,
+                            coreBankingDate,
                             loginResponse,
                             summary,
                             cancellationToken);
@@ -128,7 +131,7 @@ public class CouponPaymentService : ICouponPaymentService
                             {
                                 couponSchedule.ProcessingStatus = CouponProcessingStatus.Completed;
                                 couponSchedule.IsProcessed = true;
-                                couponSchedule.ProcessedDate = processingDate;
+                                couponSchedule.ProcessedDate = coreBankingDate;
                             }
                             else
                             {
@@ -179,21 +182,12 @@ public class CouponPaymentService : ICouponPaymentService
 
                 var batchDuration = DateTime.UtcNow - batchStart;
                 _logger.LogInformation(
-                    "Completed batch {BatchNumber} - Processed: {ProcessedInBatch}, Errors: {ErrorCount}, Duration: {Duration:g}, Progress: {Progress}% - JobId: {JobId}",
-                    batchNumber,
-                    dueCoupons.Count,
-                    batchErrors.Count,
-                    batchDuration,
-                    Math.Round((double)processedCount / totalSchedules * 100, 1),
-                    jobId);
+                    "Completed batch {BatchNumber} - Processed: {ProcessedInBatch}, Errors: {ErrorCount}, Duration: {Duration:g}, Progress: {Progress}%, JobId: {JobId}, Branch: {BranchName} ({BranchCode}), Stage: {StageName}, Activity: {ActivityName}, Date: {ProcessingDate}", batchNumber, dueCoupons.Count, batchErrors.Count, batchDuration, Math.Round((double)processedCount / totalSchedules * 100, 1), model.eocRunId, model.branchName, model.branchCode, model.stageName, model.activityName, coreBankingDate);
 
                 if (batchErrors.Any())
                 {
                     _logger.LogWarning(
-                        "Batch {BatchNumber} completed with {ErrorCount} errors:\n{Errors}",
-                        batchNumber,
-                        batchErrors.Count,
-                        string.Join("\n", batchErrors));
+                        "Batch {BatchNumber} completed with {ErrorCount} errors - JobId: {JobId}, Branch: {BranchName} ({BranchCode}), Stage: {StageName}, Activity: {ActivityName}, Date: {ProcessingDate} Errors:\n{Errors}", batchNumber, batchErrors.Count, model.eocRunId, model.branchName, model.branchCode, model.stageName, model.activityName, coreBankingDate, string.Join("\n", batchErrors));
                 }
 
                 batchNumber++;
@@ -201,20 +195,12 @@ public class CouponPaymentService : ICouponPaymentService
             } while (hasMoreRecords && !cancellationToken.IsCancellationRequested);
 
             _logger.LogInformation(
-                "Completed coupon payment processing - Date: {ProcessingDate}, JobId: {JobId}, " +
-                "Total Batches: {BatchCount}, Processed: {ProcessedCount}, CustomerPayments: {CustomerPayments}, ProprietaryIncome: {ProprietaryIncome}, Errors: {ErrorCount}",
-                processingDate,
-                jobId,
-                batchNumber - 1,
-                summary.ProcessedPaymentsCount,
-                summary.TotalCustomerPayments,
-                summary.TotalProprietaryIncome,
-                summary.ErrorCount);
+                "Completed coupon payment processing - Date: {ProcessingDate}, JobId: {JobId}, RunName: {RunName}, Stage: {StageName} ({StageId}/{TotalStages}), Activity: {ActivityName} ({ActivityId}/{TotalActivities}), Module: {Module}, Branch: {BranchName} ({BranchCode}), SortCode: {SortCode}, IsRetry: {IsRetry}, EocId: {EocId}, Total Batches: {BatchCount}, Processed: {ProcessedCount}, CustomerPayments: {CustomerPayments}, ProprietaryIncome: {ProprietaryIncome}, Errors: {ErrorCount}", coreBankingDate, model.eocRunId, model.eocRunName, model.stageName, model.stageId, model.totalNumberOfStages, model.activityName, model.activityId, model.totalNumberOfActivities, model.module, model.branchName, model.branchCode, model.sortCode, model.isRetry, model.id, batchNumber - 1, summary.ProcessedPaymentsCount, summary.TotalCustomerPayments, summary.TotalProprietaryIncome, summary.ErrorCount);
         }
         catch (Exception ex)
         {
             LogError(summary, $"Fatal error in coupon payment processing: {ex.Message}");
-            _logger.LogError(ex, "Fatal error in coupon payment processing - JobId: {JobId}", jobId);
+            _logger.LogError(ex, "Fatal error in coupon payment processing - JobId: {JobId}, RunName: {RunName}, Stage: {StageName} ({StageId}), Activity: {ActivityName} ({ActivityId}), Module: {Module}, Branch: {BranchName} ({BranchCode}), Date: {ProcessingDate}, EocId: {EocId}", model.eocRunId, model.eocRunName, model.stageName, model.stageId, model.activityName, model.activityId, model.module, model.branchName, model.branchCode, coreBankingDate, model.id);
             throw;
         }
 
@@ -374,7 +360,7 @@ public class CouponPaymentService : ICouponPaymentService
             if (!result.status && result.message?.Contains("ERROR401", StringComparison.OrdinalIgnoreCase) == true)
             {
                 _logger.LogWarning("Token expired, attempting to refresh - TransactionId: {TransactionId}", transactionId);
-                token = await SystemUserLogin();
+                token = await _loginService.SystemUserLogin();
                 continue;
             }
 
@@ -495,35 +481,6 @@ public class CouponPaymentService : ICouponPaymentService
         await _securityTransactions.AddAsync(transaction);
     }
 
-    private async Task<LoginResponse> SystemUserLogin()
-    {
-        var model = new LoginModel
-        {
-            email = Environment.GetEnvironmentVariable(EnvNames.EodUser) ?? "admin@peerless.com",
-            password = Environment.GetEnvironmentVariable(EnvNames.EodPassword) ?? "Password@@1"
-        };
-
-        var baseUrl = Environment.GetEnvironmentVariable(EnvNames.AuthUrl);
-        var url = $"{baseUrl}/api/v1/auth/login/";
-
-        try
-        {
-            var data = await _httpClient.PostData<LoginResponse>(model, url, "");
-            if (!data.status)
-            {
-                var logError = $"Login failed for {model.email}, background processing aborted";
-                throw new ValidationException(logError);
-            }
-
-            return data.data;
-        }
-        catch (Exception ex)
-        {
-            var logError = $"Login failed for {model.email}, background processing aborted: {ex.Message ?? ex.InnerException?.Message}";
-            throw new ValidationException(logError);
-        }
-    }
-
     private void LogError(CouponPaymentSummary summary, string error)
     {
         summary.ErrorCount++;
@@ -625,15 +582,15 @@ public class CouponPaymentService : ICouponPaymentService
 
                 // Save failed payment record if not dry run
 
-                    try
-                    {
-                        var failedPayment = CreateFailedPaymentRecord(position, schedule, processingDate, ex.Message);
-                        await _couponPayments.AddAsync(failedPayment);
-                    }
-                    catch (Exception saveEx)
-                    {
-                        LogError(summary, $"Failed to save failed payment record: {saveEx.Message}");
-                    }
+                try
+                {
+                    var failedPayment = CreateFailedPaymentRecord(position, schedule, processingDate, ex.Message);
+                    await _couponPayments.AddAsync(failedPayment);
+                }
+                catch (Exception saveEx)
+                {
+                    LogError(summary, $"Failed to save failed payment record: {saveEx.Message}");
+                }
             }
         }
 

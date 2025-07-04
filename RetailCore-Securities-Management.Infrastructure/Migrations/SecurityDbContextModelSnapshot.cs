@@ -788,6 +788,15 @@ namespace RetailCore_Securities_Management.Infrastructure.Migrations
                     b.Property<int>("BookingTransactionType")
                         .HasColumnType("integer");
 
+                    b.Property<Guid?>("BulkUploadId")
+                        .HasColumnType("uuid");
+
+                    b.Property<int?>("BulkUploadSequence")
+                        .HasColumnType("integer");
+
+                    b.Property<int?>("BulkUploadTotalCount")
+                        .HasColumnType("integer");
+
                     b.Property<decimal?>("BuyConsideration")
                         .HasColumnType("numeric");
 
