@@ -96,6 +96,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature.Model
 
         [Column("Depository")]
         public string Depository { get; set; }
+        public bool IsDraft { get; set; } = false;
        
 
     }

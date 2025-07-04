@@ -445,6 +445,72 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                         {
                             response.Errors.Add($"Discount Rate is required for Discount instrument '{model.Instrument}'");
                         }
+
+                       
+                        if (response.Errors.Count == 0)
+                        {
+                            try
+                            {
+                                if (product.ProductType == ProductType.InterestBearing)
+                                {
+                                   
+                                    var bondCalcModel = new CalcInvestmentBondModel
+                                    {
+                                        FaceValue = model.FaceValue,
+                                        ValueDate = model.ValueDate,
+                                        MaturityDate = product.MaturityDate,
+                                        CouponRate = product.CouponRate,
+                                        Interval = product.CouponFrequency,
+                                        CleanPrice = model.Price,
+                                        DayCountBasis = product.CountBasis
+                                    };
+
+                                    var bondResponse = _bondCalculationService.AllBondCalc(bondCalcModel);
+                                    if (bondResponse.Succeeded && bondResponse.Data != null)
+                                    {
+                                        var calculatedConsideration = bondResponse.Data.BondConsideration;
+                                        if (!AreEqual(calculatedConsideration, model.Consideration))
+                                        {
+                                            response.Errors.Add($"Consideration amount {model.Consideration:N2} does not match calculated bond consideration {calculatedConsideration:N2} for interest-bearing instrument");
+                                        }
+                                    }
+                                    else
+                                    {
+                                        response.Errors.Add($"Failed to calculate bond consideration for interest-bearing instrument");
+                                    }
+                                }
+                                else if (product.ProductType == ProductType.NonInterestBearing)
+                                {
+                                  
+                                    var discountCalcModel = new DiscountCalcPNModel
+                                    {
+                                        FaceValue = model.FaceValue,
+                                        ValueDate = model.ValueDate,
+                                        MaturityDate = product.MaturityDate,
+                                        DiscountRate = model.DiscountRate ?? 0,
+                                        Basis = product.CountBasis
+                                    };
+
+                                    var discountResponse = _discountCalculatorService.All_PN_Calculation(discountCalcModel);
+                                    if (discountResponse.Succeeded && discountResponse.Data != null)
+                                    {
+                                        var calculatedConsideration = discountResponse.Data.TotalConsideration;
+                                        if (!AreEqual(calculatedConsideration, model.Consideration))
+                                        {
+                                            response.Errors.Add($"Consideration amount {model.Consideration:N2} does not match calculated total consideration {calculatedConsideration:N2} for discount instrument");
+                                        }
+                                    }
+                                    else
+                                    {
+                                        response.Errors.Add($"Failed to calculate discount consideration for non-interest-bearing instrument");
+                                    }
+                                }
+                            }
+                            catch (Exception ex)
+                            {
+                                response.Errors.Add($"Error calculating consideration: {ex.Message}");
+                            }
+                        }
                     }
                 }
 
@@ -461,10 +527,11 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
             };
         }
 
-        public async Task<AppResponse<List<Guid>>> AddSoloTradeBulk(List<SoloTradeImportModel> models, AppUser user, string token)
+        public async Task<AppResponse<BulkUploadResponseModel>> AddSoloTradeBulk(List<SoloTradeImportModel> models, AppUser user, string token)
         {
             var responses = new List<Guid>();
             var errors = new List<string>();
+            var bulkUploadId = Guid.NewGuid(); 
 
             foreach (var model in models)
             {
@@ -519,14 +586,40 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                         CounterPartyId = counterParty.Id.ToString(),
                         CustomerPortfolioId = customerPortfolio.Id,
                         Depository = depository.Depository,
-                        SubAccountId = null 
+                        SubAccountId = null,
+                        IsDraft = model.IsDraft,
+                        TradeDirection = model.TradeDirection
                     };
-
+ 
                     if (product.ProductType == ProductType.InterestBearing)
                     {
                         if (newBookingModel.Yield == null)
                         {
                             errors.Add($"Yield is required for Interest Bearing instrument {product.SecurityName}");
+                            continue;
+                        }
+
+                        
+                        var bondCalcModel = new CalcInvestmentBondModel
+                        {
+                            FaceValue = model.FaceValue,
+                            ValueDate = model.ValueDate,
+                            MaturityDate = product.MaturityDate,
+                            CouponRate = product.CouponRate,
+                            Interval = product.CouponFrequency,
+                            CleanPrice = model.Price,
+                            DayCountBasis = product.CountBasis
+                        };
+
+                        var bondResponse = _bondCalculationService.AllBondCalc(bondCalcModel);
+                        if (bondResponse.Succeeded && bondResponse.Data != null)
+                        {
+                            newBookingModel.DirtyPrice = bondResponse.Data.DirtyPrice;
+                            newBookingModel.AccruedInterest = bondResponse.Data.AccruedInterest;
+                        }
+                        else
+                        {
+                            errors.Add($"Failed to calculate bond values for interest-bearing instrument {product.SecurityName}");
                             continue;
                         }
                     }
@@ -535,6 +628,27 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                         if (newBookingModel.DiscountRate == null)
                         {
                             errors.Add($"Discount Rate is required for Discount instrument {product.SecurityName}");
+                            continue;
+                        }
+
+                        
+                        var discountCalcModel = new DiscountCalcPNModel
+                        {
+                            FaceValue = model.FaceValue,
+                            ValueDate = model.ValueDate,
+                            MaturityDate = product.MaturityDate,
+                            DiscountRate = model.DiscountRate ?? 0,
+                            Basis = product.CountBasis
+                        };
+
+                        var discountResponse = _discountCalculatorService.All_PN_Calculation(discountCalcModel);
+                        if (discountResponse.Succeeded && discountResponse.Data != null)
+                        {
+                            newBookingModel.DiscountValue = discountResponse.Data.DiscountValue;
+                        }
+                        else
+                        {
+                            errors.Add($"Failed to calculate discount values for discount instrument {product.SecurityName}");
                             continue;
                         }
                     }
@@ -551,6 +665,12 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
 
                     if (result.status)
                     {
+                        
+                        result.data.BulkUploadId = bulkUploadId;
+                        result.data.BulkUploadSequence = responses.Count + 1;
+                        result.data.BulkUploadTotalCount = models.Count;
+                        await _repoRequest.UpdateAsync(result.data);
+                        
                         responses.Add(result.data.Id);
                     }
                     else
@@ -564,16 +684,20 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                 }
             }
 
-            if (errors.Any())
+            var responseModel = new BulkUploadResponseModel
             {
-                return new AppResponse<List<Guid>>(responses, 
-                    $"Processed {responses.Count} trades with {errors.Count} errors", 
-                    string.Join(", ", errors));
-            }
+                BulkUploadId = bulkUploadId,
+                RequestIds = responses,
+                TotalProcessed = models.Count,
+                SuccessfulCount = responses.Count,
+                FailedCount = errors.Count,
+                Message = errors.Any() 
+                    ? $"Processed {responses.Count} trades with {errors.Count} errors"
+                    : $"Successfully processed {responses.Count} trades",
+                Errors = errors.Any() ? string.Join(", ", errors) : null
+            };
 
-            return new AppResponse<List<Guid>>(responses, 
-                $"Successfully processed {responses.Count} trades", 
-                null);
+            return new AppResponse<BulkUploadResponseModel>(responseModel, responseModel.Message, responseModel.Errors);
         }
 
 
@@ -996,7 +1120,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
 
             var successMessage = $"Successfully processed {processedIds.Count} trades";
             var errorMessage = errors.Any()
-                ? $"Processed {processedIds.Count} trades with {errors.Count} errors"
+                    ? $"Processed {processedIds.Count} trades with {errors.Count} errors"
                 : null;
 
             return new AppResponse<List<Guid>>(processedIds, errorMessage ?? successMessage, errors.Any() ? string.Join("; ", errors) : null);
