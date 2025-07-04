@@ -444,6 +444,72 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                         {
                             response.Errors.Add($"Discount Rate is required for Discount instrument '{model.Instrument}'");
                         }
+
+                       
+                        if (response.Errors.Count == 0)
+                        {
+                            try
+                            {
+                                if (product.ProductType == ProductType.InterestBearing)
+                                {
+                                   
+                                    var bondCalcModel = new CalcInvestmentBondModel
+                                    {
+                                        FaceValue = model.FaceValue,
+                                        ValueDate = model.ValueDate,
+                                        MaturityDate = product.MaturityDate,
+                                        CouponRate = product.CouponRate,
+                                        Interval = product.CouponFrequency,
+                                        CleanPrice = model.Price,
+                                        DayCountBasis = product.CountBasis
+                                    };
+
+                                    var bondResponse = _bondCalculationService.AllBondCalc(bondCalcModel);
+                                    if (bondResponse.Succeeded && bondResponse.Data != null)
+                                    {
+                                        var calculatedConsideration = bondResponse.Data.BondConsideration;
+                                        if (!AreEqual(calculatedConsideration, model.Consideration))
+                                        {
+                                            response.Errors.Add($"Consideration amount {model.Consideration:N2} does not match calculated bond consideration {calculatedConsideration:N2} for interest-bearing instrument");
+                                        }
+                                    }
+                                    else
+                                    {
+                                        response.Errors.Add($"Failed to calculate bond consideration for interest-bearing instrument");
+                                    }
+                                }
+                                else if (product.ProductType == ProductType.NonInterestBearing)
+                                {
+                                  
+                                    var discountCalcModel = new DiscountCalcPNModel
+                                    {
+                                        FaceValue = model.FaceValue,
+                                        ValueDate = model.ValueDate,
+                                        MaturityDate = product.MaturityDate,
+                                        DiscountRate = model.DiscountRate ?? 0,
+                                        Basis = product.CountBasis
+                                    };
+
+                                    var discountResponse = _discountCalculatorService.All_PN_Calculation(discountCalcModel);
+                                    if (discountResponse.Succeeded && discountResponse.Data != null)
+                                    {
+                                        var calculatedConsideration = discountResponse.Data.TotalConsideration;
+                                        if (!AreEqual(calculatedConsideration, model.Consideration))
+                                        {
+                                            response.Errors.Add($"Consideration amount {model.Consideration:N2} does not match calculated total consideration {calculatedConsideration:N2} for discount instrument");
+                                        }
+                                    }
+                                    else
+                                    {
+                                        response.Errors.Add($"Failed to calculate discount consideration for non-interest-bearing instrument");
+                                    }
+                                }
+                            }
+                            catch (Exception ex)
+                            {
+                                response.Errors.Add($"Error calculating consideration: {ex.Message}");
+                            }
+                        }
                     }
                 }
 
