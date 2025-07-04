@@ -49,7 +49,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
             return new PagedResponse<IReadOnlyList<SecurityBookingRequest>>("Success", pagedResult.ToList(), count, filter.Page, filter.Page_Size);
         }
 
-        public async Task<AppResponse<object>> GetStats(string filterBy, AppUser user ,Portfolio_Type_Category? category)
+        public async Task<AppResponse<object>> GetStats(string filterBy, AppUser user, Portfolio_Type_Category? category)
         {
             var records = await _repo.GetAllQueryable(null, null, null);
             records = records.OrderByDescending(c => c.Updated_At).AsQueryable();
@@ -81,7 +81,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
             return new AppResponse<object>(analytics, "Stats");
         }
 
-       
+
         public async Task<AppResponse<SecurityBookingRequestDetailsModel>> GetDetails(Guid id)
         {
             var record = await _repo.GetBy(c => c.Id == id || c.SecurityBookingId == id);
@@ -111,6 +111,50 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
 
             return new AppResponse<SecurityBookingRequestDetailsModel>(model, "Security booking request details", null);
         }
+
+
+        public async Task<AppResponse<BulkUploadSummaryModel>> GetBulkUploadSummary(Guid bulkUploadId, AppUser user)
+        {
+            var records = await _repo.GetAllQueryable(x => x.BulkUploadId == bulkUploadId);
+
+            if (!records.Any())
+            {
+                return new AppResponse<BulkUploadSummaryModel>(null, "Bulk upload not found", "No records found for the specified bulk upload ID");
+            }
+
+            var firstRecord = records.First();
+            var summary = new BulkUploadSummaryModel
+            {
+                BulkUploadId = bulkUploadId,
+                UploadDate = firstRecord.Created_At,
+                UploadedBy = firstRecord.InitiatorName,
+                TransactionType = firstRecord.BookingTransactionType,
+                TotalRecords = records.Count(),
+                SuccessfulRecords = records.Count(x => x.RequestStatus == RequestStatus.Approved),
+                FailedRecords = records.Count(x => x.RequestStatus == RequestStatus.InIssue),
+                Records = records.Select(r => new SecurityBookingRequestDetailsModel
+                {
+                    Id = r.Id,
+                    SecurityBookingId = r.SecurityBookingId,
+                    Request = r.Request,
+                    RequestType = r.RequestType,
+                    InitiatorId = r.InitiatorId,
+                    InitiatorName = r.InitiatorName,
+                    RequestStatus = r.RequestStatus,
+                    MetaInfo = r.MetaInfo,
+                    LastComment = r.LastComment,
+                    RecentlyUpdated = r.RecentlyUpdated,
+                    RecentlyUpdatedMeta = r.RecentlyUpdatedMeta,
+                    Reason = r.Reason,
+                    BookingTransactionType = r.BookingTransactionType,
+                    BulkUploadId = r.BulkUploadId,
+                    BulkUploadSequence = r.BulkUploadSequence,
+                    BulkUploadTotalCount = r.BulkUploadTotalCount
+                }).ToList()
+            };
+
+            return new AppResponse<BulkUploadSummaryModel>(summary, "Bulk upload summary retrieved successfully");
+        }
+
     }
 }
-

@@ -526,10 +526,11 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
             };
         }
 
-        public async Task<AppResponse<List<Guid>>> AddSoloTradeBulk(List<SoloTradeImportModel> models, AppUser user, string token)
+        public async Task<AppResponse<BulkUploadResponseModel>> AddSoloTradeBulk(List<SoloTradeImportModel> models, AppUser user, string token)
         {
             var responses = new List<Guid>();
             var errors = new List<string>();
+            var bulkUploadId = Guid.NewGuid(); 
 
             foreach (var model in models)
             {
@@ -586,7 +587,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                         Depository = depository.Depository,
                         SubAccountId = null 
                     };
-
+ 
                     if (product.ProductType == ProductType.InterestBearing)
                     {
                         if (newBookingModel.Yield == null)
@@ -627,7 +628,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                             continue;
                         }
 
-                       
+                        
                         var discountCalcModel = new DiscountCalcPNModel
                         {
                             FaceValue = model.FaceValue,
@@ -661,6 +662,12 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
 
                     if (result.status)
                     {
+                        
+                        result.data.BulkUploadId = bulkUploadId;
+                        result.data.BulkUploadSequence = responses.Count + 1;
+                        result.data.BulkUploadTotalCount = models.Count;
+                        await _repoRequest.UpdateAsync(result.data);
+                        
                         responses.Add(result.data.Id);
                     }
                     else
@@ -674,16 +681,20 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                 }
             }
 
-            if (errors.Any())
+            var responseModel = new BulkUploadResponseModel
             {
-                return new AppResponse<List<Guid>>(responses, 
-                    $"Processed {responses.Count} trades with {errors.Count} errors", 
-                    string.Join(", ", errors));
-            }
+                BulkUploadId = bulkUploadId,
+                RequestIds = responses,
+                TotalProcessed = models.Count,
+                SuccessfulCount = responses.Count,
+                FailedCount = errors.Count,
+                Message = errors.Any() 
+                    ? $"Processed {responses.Count} trades with {errors.Count} errors"
+                    : $"Successfully processed {responses.Count} trades",
+                Errors = errors.Any() ? string.Join(", ", errors) : null
+            };
 
-            return new AppResponse<List<Guid>>(responses, 
-                $"Successfully processed {responses.Count} trades", 
-                null);
+            return new AppResponse<BulkUploadResponseModel>(responseModel, responseModel.Message, responseModel.Errors);
         }
 
 
@@ -1016,7 +1027,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
 
             var successMessage = $"Successfully processed {processedIds.Count} trades";
             var errorMessage = errors.Any()
-                ? $"Processed {processedIds.Count} trades with {errors.Count} errors"
+                    ? $"Processed {processedIds.Count} trades with {errors.Count} errors"
                 : null;
 
             return new AppResponse<List<Guid>>(processedIds, errorMessage ?? successMessage, errors.Any() ? string.Join("; ", errors) : null);
