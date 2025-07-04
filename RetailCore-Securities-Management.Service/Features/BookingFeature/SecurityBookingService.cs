@@ -940,7 +940,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                 }
                 else
                 {
-                    var buyResult = _discountCalculatorService.All_NTB_Calculation(new DiscountCalcNTBModel
+                    var buyResult = _discountCalculatorService.All_PN_Calculation(new DiscountCalcPNModel
                     {
                         FaceValue = model.FaceValue,
                         ValueDate = model.ValueDate,
@@ -949,7 +949,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                         Basis = product.CountBasis
                     });
 
-                    var sellResult = _discountCalculatorService.All_NTB_Calculation(new DiscountCalcNTBModel
+                    var sellResult = _discountCalculatorService.All_PN_Calculation(new DiscountCalcPNModel
                     {
                         FaceValue = model.FaceValue,
                         ValueDate = model.ValueDate,
@@ -963,12 +963,22 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                         response.Errors.Add("Buy consideration does not match calculated value for discounted instrument.");
                         response.Status = false;
                     }
+                    else
+                    {
+                        response.BuyYield = buyResult.Data.TrueYieldPercent;
+                    }
 
                     if (sellResult.Data is null || !AreEqual(sellResult.Data.TotalConsideration, model.SellConsideration))
                     {
                         response.Errors.Add("Sell consideration does not match calculated value for discounted instrument.");
                         response.Status = false;
                     }
+                    else
+                    {
+                        response.SellYield = sellResult.Data.TrueYieldPercent;
+                    }
+                    
+
                 }
 
                 // Check if instrument already exists in booking

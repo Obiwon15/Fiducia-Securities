@@ -115,6 +115,8 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature.Model
         //public decimal CurrentAccruedInterest { get; set; }
         public Guid SecAndFmdqCharge { get; set; }
         public Guid Commsission { get; set; }
+        public decimal? BuyYield { get; set; }
+        public decimal? SellYield { get; set; }
 
         public bool Status { get; set; } = true;
         public List<string> Errors { get; set; } = new();
