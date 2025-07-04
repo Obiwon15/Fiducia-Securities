@@ -21,5 +21,33 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature.Model
         public string RecentlyUpdatedMeta { get; set; }
         public string Reason { get; set; }
         public BookingTransactionType BookingTransactionType { get; set; }
+        
+        // Bulk upload tracking
+        public Guid? BulkUploadId { get; set; }
+        public int? BulkUploadSequence { get; set; }
+        public int? BulkUploadTotalCount { get; set; }
+    }
+
+    public class BulkUploadSummaryModel
+    {
+        public Guid BulkUploadId { get; set; }
+        public DateTime UploadDate { get; set; }
+        public string UploadedBy { get; set; }
+        public BookingTransactionType TransactionType { get; set; }
+        public int TotalRecords { get; set; }
+        public int SuccessfulRecords { get; set; }
+        public int FailedRecords { get; set; }
+        public List<SecurityBookingRequestDetailsModel> Records { get; set; } = new();
+    }
+
+    public class BulkUploadResponseModel
+    {
+        public Guid BulkUploadId { get; set; }
+        public List<Guid> RequestIds { get; set; } = new();
+        public int TotalProcessed { get; set; }
+        public int SuccessfulCount { get; set; }
+        public int FailedCount { get; set; }
+        public string Message { get; set; }
+        public string Errors { get; set; }
     }
 }

@@ -1,4 +1,5 @@
 ﻿using RetailCore_Securities_Management.Domain.Common;
+using RetailCore_Securities_Management.Domain.Entities.GLMapping;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -12,10 +13,13 @@ namespace RetailCore_Securities_Management.Domain.Entities
         public Guid ProductId { get; set; }
         public Guid SecurityBookingId { get; set; }
         public string InstrumentName { get; set; }
+        public string SecurityName { get; set; }
         public DateOnly MaturityDate { get; set; }
         public decimal FaceValue { get; set; }
         public string CBN_NostroAccount { get; set; }
         public string FaceValueAccount { get; set; }
+        public string NewInvestmentAccount { get; set; }
+        public Portfolio_Type_Category Category { get; set; }
         public string Currency { get; set; }
         public string JournalPayload { get; set; }
         public string JournalResponse { get; set; }

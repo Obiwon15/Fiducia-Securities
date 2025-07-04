@@ -34,6 +34,11 @@ namespace RetailCore_Securities_Management.Domain.Entities.Booking
         public decimal? Commission { get; set; }
         public decimal? SECAndFMDQCharges { get; set; }
 
+        // Bulk upload tracking
+        public Guid? BulkUploadId { get; set; }
+        public int? BulkUploadSequence { get; set; }
+        public int? BulkUploadTotalCount { get; set; }
+
 
     }
 }
