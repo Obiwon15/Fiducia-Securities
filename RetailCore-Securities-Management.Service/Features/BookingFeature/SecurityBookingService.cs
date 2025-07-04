@@ -745,12 +745,14 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                     TradeDate = model.TradeDate,
                     ValueDate = model.ValueDate,
                     FaceValue = model.FaceValue,
-                    Errors = new List<string>()
+                    Errors = new List<string>(),
+                    Status = true // Default to true, will be updated on failure
                 };
 
                 if (string.IsNullOrWhiteSpace(model.Instrument))
                 {
                     response.Errors.Add("Instrument is required.");
+                    response.Status = false;
                     results.Add(response);
                     continue;
                 }
@@ -759,6 +761,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                 if (product is null)
                 {
                     response.Errors.Add("Product not found.");
+                    response.Status = false;
                     results.Add(response);
                     continue;
                 }
@@ -766,7 +769,6 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                 // Map product details
                 MapProductToResponse(product, response);
 
-                // Validate product vs model
                 if (product.ProductType == ProductType.InterestBearing)
                 {
                     var buyResult = _bondCalculationService.AllBondCalc(new CalcInvestmentBondModel
@@ -792,17 +794,16 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                     });
 
                     if (buyResult.Data is null || !AreEqual(buyResult.Data.BondConsideration, model.BuyConsideration))
+                    {
                         response.Errors.Add("Buy consideration does not match calculated value for interest-bearing instrument.");
+                        response.Status = false;
+                    }
 
                     if (sellResult.Data is null || !AreEqual(sellResult.Data.BondConsideration, model.SellConsideration))
+                    {
                         response.Errors.Add("Sell consideration does not match calculated value for interest-bearing instrument.");
-
-                    //if (buyResult.Data != null && sellResult.Data != null)
-                    //{
-                    //    var diff = Math.Abs(sellResult.Data.BondConsideration - buyResult.Data.BondConsideration);
-                    //    if (!AreEqual(diff, model.NetSettlement))
-                    //        response.Errors.Add("Net Settlement does not match calculated value for interest-bearing instrument.");
-                    //}
+                        response.Status = false;
+                    }
                 }
                 else
                 {
@@ -825,29 +826,26 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                     });
 
                     if (buyResult.Data is null || !AreEqual(buyResult.Data.TotalConsideration, model.BuyConsideration))
+                    {
                         response.Errors.Add("Buy consideration does not match calculated value for discounted instrument.");
+                        response.Status = false;
+                    }
 
-                    if (sellResult.Data is null || !AreEqual(sellResult.Data.TotalConsideration, model.BuyConsideration))
+                    if (sellResult.Data is null || !AreEqual(sellResult.Data.TotalConsideration, model.SellConsideration))
+                    {
                         response.Errors.Add("Sell consideration does not match calculated value for discounted instrument.");
-
-                    //if (buyResult.Data != null && sellResult.Data != null)
-                    //{
-                    //    var diff = Math.Abs(
-                    //        (sellResult.Data.TotalConsideration ?? 0) -
-                    //        (buyResult.Data.TotalConsideration ?? 0)
-                    //    );
-
-                    //    if (!AreEqual(diff, model.NetSettlement))
-                    //        response.Errors.Add("Net Settlement does not match calculated value for discounted instrument.");
-                    //}
+                        response.Status = false;
+                    }
                 }
 
-                // Check if instrument already exists in bookings
+                // Check if instrument already exists in booking
                 var existingInstrument = (await _repo.GetAllQueryable(x => x.SecurityName == model.Instrument)).FirstOrDefault();
-                if (existingInstrument != null)
-                    response.Errors.Add($"Instrument name {model.Instrument} already exist in bookings.");
+                if (existingInstrument is not null)
+                {
+                    response.Errors.Add($"Instrument name {model.Instrument} already exists in bookings.");
+                    response.Status = false;
+                }
 
-                response.Status = response.Errors.Count == 0;
                 results.Add(response);
             }
 
@@ -873,6 +871,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
         }
 
        
+
 
         private static bool AreEqual(decimal? val1, decimal? val2, decimal tolerance = 0.01m)
         {
