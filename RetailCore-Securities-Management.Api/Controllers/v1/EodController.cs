@@ -63,15 +63,18 @@ namespace RetailCore_Securities_Management.Api.Controllers.v1
         }
 
         [HttpPost("coupon-pay-processing")]
-        public async Task<IActionResult> CouponPay(DateTime processingDate, CancellationToken cancellationToken)
+        public async Task<IActionResult> CouponPay(EocRequestModel model, CancellationToken cancellationToken)
         {
-            BackgroundJob.Enqueue(() => _couponPaymentService.ProcessCouponPayments(DateOnly.FromDateTime(processingDate), false, cancellationToken));
+            BackgroundJob.Enqueue(() => _couponPaymentService.ProcessCouponPayments(model, cancellationToken));
             return Ok("Processing...");
         }
 
         [HttpPost("mark-to-market-revaluation")]
         public async Task<IActionResult> Revaluation(EocRequestModel model)
         {
+            //var a = _markToMarketProcessor.ProcessAsync();
+            //return Ok("processing");
+
             BackgroundJob.Enqueue(() => _markToMarketProcessor.ProcessAsync(model));
             return Ok("Processing...");
         }
