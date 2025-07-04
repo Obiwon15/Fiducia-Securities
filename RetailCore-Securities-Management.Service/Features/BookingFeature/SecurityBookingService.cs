@@ -594,12 +594,57 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                             errors.Add($"Yield is required for Interest Bearing instrument {product.SecurityName}");
                             continue;
                         }
+
+                        
+                        var bondCalcModel = new CalcInvestmentBondModel
+                        {
+                            FaceValue = model.FaceValue,
+                            ValueDate = model.ValueDate,
+                            MaturityDate = product.MaturityDate,
+                            CouponRate = product.CouponRate,
+                            Interval = product.CouponFrequency,
+                            CleanPrice = model.Price,
+                            DayCountBasis = product.CountBasis
+                        };
+
+                        var bondResponse = _bondCalculationService.AllBondCalc(bondCalcModel);
+                        if (bondResponse.Succeeded && bondResponse.Data != null)
+                        {
+                            newBookingModel.DirtyPrice = bondResponse.Data.DirtyPrice;
+                            newBookingModel.AccruedInterest = bondResponse.Data.AccruedInterest;
+                        }
+                        else
+                        {
+                            errors.Add($"Failed to calculate bond values for interest-bearing instrument {product.SecurityName}");
+                            continue;
+                        }
                     }
                     else 
                     {
                         if (newBookingModel.DiscountRate == null)
                         {
                             errors.Add($"Discount Rate is required for Discount instrument {product.SecurityName}");
+                            continue;
+                        }
+
+                       
+                        var discountCalcModel = new DiscountCalcPNModel
+                        {
+                            FaceValue = model.FaceValue,
+                            ValueDate = model.ValueDate,
+                            MaturityDate = product.MaturityDate,
+                            DiscountRate = model.DiscountRate ?? 0,
+                            Basis = product.CountBasis
+                        };
+
+                        var discountResponse = _discountCalculatorService.All_PN_Calculation(discountCalcModel);
+                        if (discountResponse.Succeeded && discountResponse.Data != null)
+                        {
+                            newBookingModel.DiscountValue = discountResponse.Data.DiscountValue;
+                        }
+                        else
+                        {
+                            errors.Add($"Failed to calculate discount values for discount instrument {product.SecurityName}");
                             continue;
                         }
                     }
