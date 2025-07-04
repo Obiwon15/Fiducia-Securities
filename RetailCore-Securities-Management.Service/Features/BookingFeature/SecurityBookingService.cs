@@ -748,7 +748,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                     SellCounterParty = model.SellCounterParty,
                     BuyPrice = model.BuyPrice,
                     SellPrice = model.SellPrice,
-                    BuyDiscountRate = model.BuyDiscountRate,
+                    BuyDiscountRate = model.BuyDiscountRate, 
                     SellDiscountRate = model.SellDiscountRate,
                     NetSettlement = model.NetSettlement,
                     Commission = model.Commission,
