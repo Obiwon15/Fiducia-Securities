@@ -53,7 +53,6 @@ public class FiscalPeriod : IFiscalPeriod
         }
         catch (Exception ex)
         {
-
             _logger.Error($"FiscalPeriodError: {ex.Message}");
         }
 
