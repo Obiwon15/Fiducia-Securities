@@ -5,6 +5,7 @@ using RetailCore_Securities_Management.Domain.Entities.Booking;
 using RetailCore_Securities_Management.Domain.Entities.GLMapping;
 using RetailCore_Securities_Management.Domain.Models;
 using RetailCore_Securities_Management.Infrastructure;
+using RetailCore_Securities_Management.Infrastructure.Migrations;
 using RetailCore_Securities_Management.Service.Features.JournalPostingFeatures.Models;
 using RetailCore_Securities_Management.Service.Features.LoginFeature;
 using RetailCore_Securities_Management.Service.Util;
@@ -84,6 +85,10 @@ public class CouponPaymentService : ICouponPaymentService
             _logger.LogInformation(
                 "Found total {Count} coupon schedules for processing - JobId: {JobId}, Branch: {BranchName} ({BranchCode}), Date: {ProcessingDate}",
                 totalSchedules, model.eocRunId, model.branchName, model.branchCode, coreBankingDate);
+            if (!baseQuery.Any())
+            {
+                throw new InvalidOperationException("No coupon schedules found for processing on the specified date. Coupon payment processing cannot continue.");
+            }
 
             var processedCount = 0;
             bool hasMoreRecords;

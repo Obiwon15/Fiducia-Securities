@@ -4,6 +4,7 @@ using Newtonsoft.Json;
 using RetailCore_Securities_Management.Domain.Entities.GLMapping;
 using RetailCore_Securities_Management.Domain.Models;
 using RetailCore_Securities_Management.Infrastructure.Data;
+using RetailCore_Securities_Management.Infrastructure.Migrations;
 using RetailCore_Securities_Management.Service.Features.EocLogFeature;
 using RetailCore_Securities_Management.Service.Features.FiscalPeriodFeature;
 using RetailCore_Securities_Management.Service.Features.JobModels;
@@ -24,7 +25,6 @@ public class InterestAccrualService : IInterestAccrualService
     private const int MAX_RETRY_ATTEMPTS = 3;
     private readonly IHttpHelper _httpHelper;
     private readonly IEocLogService _eocLogService;
-    private readonly IEodRepository _eodRepository;
     private readonly IInterestAccrualRepository _interestAccrualRepository;
 
     public InterestAccrualService(
@@ -34,11 +34,9 @@ public class InterestAccrualService : IInterestAccrualService
         ILoginService loginService,
         IFiscalPeriod fiscalPeriod,
         IHttpHelper httpHelper,
-
-    ILogger<InterestAccrualService> logger,
-    IEocLogService eocLogService,
-    IEodRepository eodRepository,
-    IInterestAccrualRepository interestAccrualRepository)
+        ILogger<InterestAccrualService> logger,
+        IEocLogService eocLogService,
+        IInterestAccrualRepository interestAccrualRepository)
     {
         _productRepository = productRepository;
         _logger = logger;
@@ -48,7 +46,6 @@ public class InterestAccrualService : IInterestAccrualService
         _fiscalPeriod = fiscalPeriod;
         _httpHelper = httpHelper;
         _eocLogService = eocLogService;
-        _eodRepository = eodRepository;
         _interestAccrualRepository = interestAccrualRepository;
     }
 
@@ -58,11 +55,11 @@ public class InterestAccrualService : IInterestAccrualService
         var dateFrom = DateTime.Parse(model.coreBankingDate);
         var startofday = DateTime.SpecifyKind(dateFrom, DateTimeKind.Utc).StartofDay();
 
+        var loginResponse = await _loginService.SystemUserLogin();
         try
         {
             _logger.LogInformation("Starting daily interest accrual processing for Date: {coreBankingDate}", coreBankingDate);
 
-            var loginResponse = await _loginService.SystemUserLogin();
             var loginToken = loginResponse.access;
             var isHolidayData = await _fiscalPeriod.isFiscalPeriodHoliday(startofday, loginToken);
             if (isHolidayData == null || isHolidayData.data == null || !isHolidayData.success)
@@ -83,7 +80,7 @@ public class InterestAccrualService : IInterestAccrualService
                 CoreBankingDate = coreBankingDate,
                 StartTime = DateTime.UtcNow
             };
-           
+
             var created_By = Environment.GetEnvironmentVariable(EnvNames.EodUser);
             // Get portfolio GL accounts
             var portfolioCategories = await _portfolioCategoryRepository.GetAllQueryable(p => !p.Deleted);
@@ -109,30 +106,69 @@ public class InterestAccrualService : IInterestAccrualService
                     "Inserted accrual records for portfolio category {PortfolioCategory} on date {CoreBankingDate} with Transaction id {TransactionReference}. TotalAccrualAmount: {TotalAccrualAmount}",
                     portfolioCategory.Category, coreBankingDate, processingInfo.TransactionReference, totalAccrualAmount);
 
+                var logmessage = $"Daily Security Accrual Started. Processing total Accrual Amount of {totalAccrualAmount}";
+                if (totalAccrualAmount > 0)
+                {
+                    await _eocLogService.PublishEocActivityLog(new EocActivityLogModel
+                    {
+                        RequestModel = model,
+                        ActivityStatus = ActivityStatus.Initiated.ToString(),
+                        LogMessage = logmessage,
+                        LogLevel = LogLevel.Information.ToString(),
+                        AuditLogToken = loginToken,
+                        ImpactedDatabaseTables = ["InterestAccruals"],
+                        HasActivityRunEnded = false,
+                        TotalSuccessful = 0,
+                        TotalFailed = 0,
+                        IsSuccess = true,
+                        LogObjects =
+                        [
+                            new LogObject
+                        {
+                            accountNumber =  portfolioCategory.CouponRecievableAccount,
+                            amountToAccrue = totalAccrualAmount,
+                        }
+                        ]
+                    });
+                }
+
                 if (totalAccrualAmount == 0)
                 {
                     _logger.LogInformation("No accrual amount for portfolio category {Category} on {Date}, skipping journal posting.", portfolioCategory.Category, coreBankingDate);
                     continue;
                 }
 
-                JournalPostResponse journalResponse;
                 // Prepare journal entries using portfolio accounts
-                journalResponse = await PostToLedgerForDailyInterestAccural(
-                    totalAccrualAmount,
-                    portfolioCategory.CouponRecievableAccount,  // Debit - Accrued Interest Receivable
-                    portfolioCategory.PorLAccount,  // Credit - Interest Income Account
-                    productIds?.FirstOrDefault()?.Currency ?? "NGN",
-                    $"Daily Interest Accrual - {portfolioCategory.Category}",
-                      productIds?.FirstOrDefault()?.Approved_By_BranchName,
-                     productIds?.FirstOrDefault()?.Created_By_Branch,
-                    processingInfo.TransactionReference,
-                    loginResponse,
-                    processingInfo.ProcessingDate);
+                var journalResponse = await PostToLedgerForDailyInterestAccural(
+                                totalAccrualAmount,
+                                portfolioCategory.CouponRecievableAccount,  // Debit - Accrued Interest Receivable
+                                portfolioCategory.PorLAccount,  // Credit - Interest Income Account
+                                productIds?.FirstOrDefault()?.Currency ?? "NGN",
+                                $"Daily Interest Accrual - {portfolioCategory.Category}",
+                                  productIds?.FirstOrDefault()?.Approved_By_BranchName,
+                                 productIds?.FirstOrDefault()?.Created_By_Branch,
+                                processingInfo.TransactionReference,
+                                loginResponse,
+                                processingInfo.ProcessingDate);
 
                 if (!journalResponse.IsSuccess)
                 {
                     _logger.LogError("Failed to post journal for booking {BookingId}: {Error}",
                         processingInfo.ProcessingJobId, journalResponse.ErrorMessage);
+                    await _eocLogService.PublishEocActivityLog(new EocActivityLogModel
+                    {
+                        RequestModel = model,
+                        ActivityStatus = ActivityStatus.Failed.ToString(),
+                        LogMessage = $"Failed to post journal for booking {processingInfo.ProcessingJobId}: {journalResponse.ErrorMessage}",
+                        LogLevel = LogLevel.Error.ToString(),
+                        AuditLogToken = loginToken,
+                        ImpactedDatabaseTables = ["InterestAccruals"],
+                        HasActivityRunEnded = true,
+                        TotalSuccessful = 0,
+                        TotalFailed = 1,
+                        IsSuccess = false,
+                        Errors = journalResponse.ErrorMessage,
+                    });
                 }
                 else
                 {
@@ -141,6 +177,29 @@ public class InterestAccrualService : IInterestAccrualService
                         processingInfo.ProcessingJobId,
                         totalAccrualAmount,
                         portfolioCategory.Category);
+
+                    await _eocLogService.PublishEocActivityLog(new EocActivityLogModel
+                    {
+                        RequestModel = model,
+                        ActivityStatus = ActivityStatus.Successful.ToString(),
+                        LogMessage = $"Daily Security Accrual Completed. Processed total Accrual Amount of {totalAccrualAmount}",
+                        LogLevel = LogLevel.Information.ToString(),
+                        AuditLogToken = loginToken,
+                        ImpactedDatabaseTables = ["InterestAccruals"],
+                        HasActivityRunEnded = true,
+                        TotalSuccessful = 1,
+                        TotalFailed = 0,
+                        IsSuccess = true,
+                        LogObjects =
+                        [
+                            new LogObject
+                            {
+                                accountNumber = portfolioCategory.CouponRecievableAccount,
+                                amountToAccrue = totalAccrualAmount,
+                                calculatedInterest = totalAccrualAmount,
+                            }
+                        ]
+                    });
                 }
 
                 var accuralLedgerUpdate = new
@@ -158,6 +217,20 @@ public class InterestAccrualService : IInterestAccrualService
                 catch (Exception updateEx)
                 {
                     _logger.LogError(updateEx, "Failed to update accrual journal posting status for bookings {ProcessingJobId}", processingInfo.ProcessingJobId);
+                    await _eocLogService.PublishEocActivityLog(new EocActivityLogModel
+                    {
+                        RequestModel = model,
+                        ActivityStatus = ActivityStatus.Failed.ToString(),
+                        LogMessage = $"Failed to update accrual journal posting status for bookings {processingInfo.ProcessingJobId}: {updateEx.Message}",
+                        LogLevel = LogLevel.Error.ToString(),
+                        AuditLogToken = loginToken,
+                        ImpactedDatabaseTables = ["InterestAccruals"],
+                        HasActivityRunEnded = true,
+                        TotalSuccessful = 0,
+                        TotalFailed = 1,
+                        IsSuccess = false,
+                        Errors = updateEx.Message,
+                    });
                 }
             }
 
@@ -177,6 +250,20 @@ public class InterestAccrualService : IInterestAccrualService
         catch (Exception ex)
         {
             _logger.LogError(ex, "Error processing daily accruals for date {coreBankingDate}", coreBankingDate);
+            await _eocLogService.PublishEocActivityLog(new EocActivityLogModel
+            {
+                RequestModel = model,
+                ActivityStatus = ActivityStatus.Failed.ToString(),
+                LogMessage = $"Error processing daily accruals for date {coreBankingDate}: {ex.Message}",
+                LogLevel = LogLevel.Error.ToString(),
+                AuditLogToken = loginResponse.access,
+                ImpactedDatabaseTables = ["InterestAccruals"],
+                HasActivityRunEnded = true,
+                TotalSuccessful = 0,
+                TotalFailed = 1,
+                IsSuccess = false,
+                Errors = ex.Message,
+            });
             throw;
         }
     }
@@ -232,24 +319,24 @@ public class InterestAccrualService : IInterestAccrualService
             var journalLedgerPost = new JournalPostModel
             {
                 requestId = transactionId,
-                creditEntries = new List<Creditentry>
-                {
+                creditEntries =
+                [
                     new()
                     {
                         creditAmount = interest,
                         creditAccountNumber = couponRecievableAccount,
                         creditNarration = $"Daily interest accrual for {producttype} - {transactionId}"
                     }
-                },
-                debitEntries = new List<Debitentry>
-                {
+                ],
+                debitEntries =
+                [
                     new()
                     {
                         debitAmount = interest,
                         debitAccountNumber = porLAccount,
                         debitNarration = $"Daily interest accrual for {producttype} - {transactionId}"
                     }
-                },
+                ],
                 currencyCode = currencyCode,
                 reconciliationRemarks = $"Investment Daily interest for {producttype} - {transactionId}",
                 transactionSubSource = TransactionSubSource.DEPOSITINTERESTACCRUAL,
