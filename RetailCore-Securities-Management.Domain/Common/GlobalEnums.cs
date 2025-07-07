@@ -112,4 +112,11 @@ namespace RetailCore_Securities_Management.Domain.Common
         Completed = 1,
         Failed = 2
     }
+
+    public enum ActivityStatus
+    {
+        Initiated = 0,
+        Successful = 1,
+        Failed = 2
+    }
 }
