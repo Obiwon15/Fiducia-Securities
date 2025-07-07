@@ -25,7 +25,6 @@ public class InterestAccrualService : IInterestAccrualService
     private const int MAX_RETRY_ATTEMPTS = 3;
     private readonly IHttpHelper _httpHelper;
     private readonly IEocLogService _eocLogService;
-    private readonly IEodRepository _eodRepository;
     private readonly IInterestAccrualRepository _interestAccrualRepository;
 
     public InterestAccrualService(
@@ -37,7 +36,6 @@ public class InterestAccrualService : IInterestAccrualService
         IHttpHelper httpHelper,
         ILogger<InterestAccrualService> logger,
         IEocLogService eocLogService,
-        IEodRepository eodRepository,
         IInterestAccrualRepository interestAccrualRepository)
     {
         _productRepository = productRepository;
@@ -48,7 +46,6 @@ public class InterestAccrualService : IInterestAccrualService
         _fiscalPeriod = fiscalPeriod;
         _httpHelper = httpHelper;
         _eocLogService = eocLogService;
-        _eodRepository = eodRepository;
         _interestAccrualRepository = interestAccrualRepository;
     }
 
