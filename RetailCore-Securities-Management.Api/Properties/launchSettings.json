@@ -37,6 +37,7 @@
             "ASPNETCORE_ENVIRONMENT": "Development",
             "AUTH_SERVICE_API_URL": "https://dev-retailcore-auth-api.seabaas.co",
             "EodUser": "admin@peerless.com",
+            "AUDIT_LOGGER_API_URL": "https://dev-audit-log-management-api.sterling.ng",
             "EodPassword": "Password@@1",
             "SystemUserPassword": "Password@@1",
             "Service_Key": "",
