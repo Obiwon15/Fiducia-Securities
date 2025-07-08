@@ -1,4 +1,5 @@
-﻿using RetailCore_Securities_Management.Domain.Entities.Booking;
+﻿using RetailCore_Securities_Management.Domain.Common;
+using RetailCore_Securities_Management.Domain.Entities.Booking;
 using RetailCore_Securities_Management.Domain.Models;
 using RetailCore_Securities_Management.Service.Features.JournalPostingFeatures.Models;
 using System;
@@ -19,6 +20,7 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
             var glMapping = accountingInfo.glMapping;
             var bookingInfo = accountingInfo.booking;
             var productInfo = accountingInfo.product;
+            var creditAccount = bookingInfo.Portfolio_Type_Category == Portfolio_Type_Category.FVPL ? glMapping.NewInvestmentAccount : glMapping.FaceValueAccount;
 
             var calc = _discountCalculator.AllTreasuryBillCalculation(new()
             {
@@ -66,7 +68,7 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
 
             journal.AddCreditEntry(new()
             {
-                creditAccountNumber = glMapping.TbillsHFTAlc,
+                creditAccountNumber = creditAccount,
                 creditAmount = AsPositive(transaction.FaceValue),
                 creditNarration = $"Face value of {bookingInfo.SecurityName} {bookingInfo.Portfolio_Type_Category.ToString()}"
             });
@@ -107,6 +109,7 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
             var glMapping = accountingInfo.glMapping;
             var bookingInfo = accountingInfo.booking;
             var productInfo = accountingInfo.product;
+            var creditAccount = bookingInfo.Portfolio_Type_Category == Portfolio_Type_Category.FVPL ? glMapping.NewInvestmentAccount : glMapping.FaceValueAccount;
 
             var calc = _discountCalculator.AllTreasuryBillCalculation(new()
             {
@@ -143,7 +146,7 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
 
             journal.AddCreditEntry(new()
             {
-                creditAccountNumber = glMapping.TbillsHFTAlc,
+                creditAccountNumber = creditAccount,
                 creditAmount = AsPositive(faceValue),
                 creditNarration = $"Facevalue, Sale of {bookingInfo.SecurityName} {bookingInfo.Portfolio_Type_Category.ToString()}"
             });
@@ -163,6 +166,7 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
             var glMapping = accountingInfo.glMapping;
             var bookingInfo = accountingInfo.booking;
             var productInfo = accountingInfo.product;
+            var creditAccount = bookingInfo.Portfolio_Type_Category == Portfolio_Type_Category.FVPL ? glMapping.NewInvestmentAccount : glMapping.FaceValueAccount;
 
             var calc = _discountCalculator.AllTreasuryBillCalculation(new()
             {
@@ -216,7 +220,7 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
 
             journal.AddCreditEntry(new()
             {
-                creditAccountNumber = glMapping.TbillsHFTAlc,
+                creditAccountNumber = creditAccount,
                 creditAmount = faceValue,
                 creditNarration = $"Facevalue, Sale of {bookingInfo.SecurityName} {bookingInfo.Portfolio_Type_Category.ToString()}"
             });
