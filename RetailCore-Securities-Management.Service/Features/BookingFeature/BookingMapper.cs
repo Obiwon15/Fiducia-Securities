@@ -26,7 +26,8 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
             booking.FaceValue = model.FaceValue.Value;
             booking.Price = model.Price ?? 0;
             booking.Narration = model.Narration;
-          
+            booking.DiscountRate = model.DiscountRate ?? 0;
+            booking.DiscountValue = model.DiscountValue ?? 0;
             booking.CustomerPortfolioId = model.CustomerPortfolioId;
             booking.SubAccountId = model.SubAccountId;
             booking.CounterPartyId = model.CounterPartyId;
