@@ -13,6 +13,7 @@ using System.Text;
 using System.Threading.Tasks;
 using RetailCore_Securities_Management.Domain.Entities.GLMapping;
 using System.ComponentModel.DataAnnotations;
+using RetailCore_Securities_Management.Domain.Common;
 
 namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
 {
@@ -33,9 +34,17 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
                 throw new ValidationException("Product not found");
             }
             //TODO:UPDATE THIS
-
-            var portfolioAccountDetails = await _repoPortfolioCategory.GetBy(c => c.Category == booking.Portfolio_Type_Category && c.Sub_Category == product.InterestBearingInstrumentType.Value);
+ 
+            //var portfolioAccountDetails = await _repoPortfolioCategory.GetBy(c => c.Category == booking.Portfolio_Type_Category && c.Sub_Category == product.InterestBearingInstrumentType.Value);
             //&& c.Sub_Category == booking.Portfolio_Type_Sub_Category);
+
+            var subCategoryEnum = Enum.Parse<Security_Category>(product.InstrumentName);
+            var portfolioAccountDetails = await _repoPortfolioCategory.GetBy(c =>
+               c.Category == booking.Portfolio_Type_Category &&
+               c.Sub_Category == subCategoryEnum &&
+               !c.Deleted);
+           
+            
             if (portfolioAccountDetails is null)
             {
                 throw new ValidationException($"Portfolio mapping not found for {booking.Portfolio_Type_Category} and {booking.Portfolio_Type_Sub_Category}");
@@ -59,7 +68,7 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
             var glMapping = accountingInfo.glMapping;
             var bookingInfo = accountingInfo.booking;
             var productInfo = accountingInfo.product;
-
+            var debitAccount = bookingInfo.Portfolio_Type_Category == Portfolio_Type_Category.FVPL ? glMapping.NewInvestmentAccount : glMapping.FaceValueAccount;
             var calc = _discountCalculator.AllTreasuryBillCalculation(new()
             {
                 FaceValue = bookingInfo.FaceValue,
@@ -80,7 +89,7 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
             //debit facevalue
             journal.AddDebitEntry(new()
             {
-                debitAccountNumber = glMapping.TbillsHFTAlc,
+                debitAccountNumber = debitAccount,
                 debitAmount = bookingInfo.FaceValue,
                 debitNarration = $"Debit of facevalue for {bookingInfo.SecurityName} {bookingInfo.Portfolio_Type_Category.ToString()}/ {bookingInfo.Portfolio_Type_Sub_Category.ToString()} security"
             });
@@ -125,6 +134,7 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
             var glMapping = accountingInfo.glMapping;
             var bookingInfo = accountingInfo.booking;
             var productInfo = accountingInfo.product;
+            var debitAccount = bookingInfo.Portfolio_Type_Category == Portfolio_Type_Category.FVPL ? glMapping.NewInvestmentAccount : glMapping.FaceValueAccount;
 
             var calc = _discountCalculator.AllTreasuryBillCalculation(new()
             {
@@ -147,7 +157,7 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
             //debit facevalue
             journal.AddDebitEntry(new()
             {
-                debitAccountNumber = glMapping.TbillsHFTAlc,
+                debitAccountNumber = debitAccount,
                 debitAmount = transaction.FaceValue,
                 debitNarration = $"Debit of facevalue for {bookingInfo.SecurityName} {bookingInfo.Portfolio_Type_Category.ToString()}/ {bookingInfo.Portfolio_Type_Sub_Category.ToString()}"
             });
@@ -191,6 +201,7 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
             var bookingInfo = accountingInfo.booking;
             var productInfo = accountingInfo.product;
 
+            var debitAccount = bookingInfo.Portfolio_Type_Category == Portfolio_Type_Category.FVPL ? glMapping.NewInvestmentAccount : glMapping.FaceValueAccount;
             var calc = _discountCalculator.AllTreasuryBillCalculation(new()
             {
                 FaceValue = bookingInfo.FaceValue,
@@ -211,7 +222,7 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
             //debit facevalue
             journal.AddDebitEntry(new()
             {
-                debitAccountNumber = glMapping.TbillsHFTAlc,
+                debitAccountNumber = debitAccount,
                 debitAmount = faceValue,
                 debitNarration = $"Facevalue for additional buy {bookingInfo.SecurityName} {bookingInfo.Portfolio_Type_Category.ToString()}/ {bookingInfo.Portfolio_Type_Sub_Category.ToString()}"
             });
@@ -246,6 +257,7 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
             var glMapping = accountingInfo.glMapping;
             var bookingInfo = accountingInfo.booking;
             var productInfo = accountingInfo.product;
+            var debitAccount = bookingInfo.Portfolio_Type_Category == Portfolio_Type_Category.FVPL ? glMapping.NewInvestmentAccount : glMapping.FaceValueAccount;
 
             var calc = _discountCalculator.AllTreasuryBillCalculation(new()
             {
@@ -268,7 +280,7 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
 
             journal.AddDebitEntry(new()
             {
-                debitAccountNumber = glMapping.TbillsHFTAlc,
+                debitAccountNumber = debitAccount,
                 debitAmount = faceValue,
                 debitNarration = $"Facevalue for buy {bookingInfo.SecurityName} security / {bookingInfo.Portfolio_Type_Sub_Category.ToString()}"
             });
@@ -333,6 +345,7 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
             var glMapping = accountingInfo.glMapping;
             var bookingInfo = accountingInfo.booking;
             var productInfo = accountingInfo.product;
+            var debitAccount = bookingInfo.Portfolio_Type_Category == Portfolio_Type_Category.FVPL ? glMapping.NewInvestmentAccount : glMapping.FaceValueAccount;
 
             var calc = _discountCalculator.AllTreasuryBillCalculation(new()
             {
@@ -354,7 +367,7 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
 
             journal.AddDebitEntry(new()
             {
-                debitAccountNumber = glMapping.TbillsHFTAlc,
+                debitAccountNumber = debitAccount,
                 debitAmount = bookingInfo.FaceValue,
                 debitNarration = $"Face value for short buy {bookingInfo.SecurityName}  / {bookingInfo.Portfolio_Type_Sub_Category.ToString()}"
             });
