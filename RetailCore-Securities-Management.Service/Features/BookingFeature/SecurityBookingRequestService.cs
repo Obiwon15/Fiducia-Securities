@@ -29,6 +29,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
         private readonly ISecurityActivityLogService _activitylogService;
         private readonly IGenericRepository<Product> _repoProduct;
         private readonly IAccountEntry _accountingEntry;
+        private readonly IDiscountAccountEntry _discountAccountEntry;
         private readonly IBondCalculationService _calculator;
         private readonly IGenericRepository<SecurityTransaction> _repoTransaction;
         private readonly IGenericRepository<SubAccount> _repoSubAccount;
@@ -40,7 +41,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
         private readonly IGenericRepository<PortfolioCategory> _repoPortfolioCategory;
         private readonly ICustomerPortfolioService _customerPortfolioService;
 
-        public SecurityBookingRequestService(IGenericRepository<SecurityBooking> securityBookingRepository, IGenericRepository<SecurityBookingRequest> securityBookingRequestRepository, ISecurityActivityLogService activitylogService, IGenericRepository<Product> repoProduct, IAccountEntry accountingEntry, IBondCalculationService calculator, IGenericRepository<SecurityTransaction> repoTransaction, IGenericRepository<SubAccount> repoSubAccount, IGenericRepository<CouponSchedule> securityCouponDates, IGenericRepository<CustomerSecurityBooking> customerBooking, IDiscountCalculatorService discountCalc, IGenericRepository<PledgeInstrument> repoPledgeInstruments, IJournalPostService journalPostService, IGenericRepository<PortfolioCategory> repoPortfolioCategory, ICustomerPortfolioService customerPortfolioService)
+        public SecurityBookingRequestService(IGenericRepository<SecurityBooking> securityBookingRepository, IGenericRepository<SecurityBookingRequest> securityBookingRequestRepository, ISecurityActivityLogService activitylogService, IGenericRepository<Product> repoProduct, IAccountEntry accountingEntry, IBondCalculationService calculator, IGenericRepository<SecurityTransaction> repoTransaction, IGenericRepository<SubAccount> repoSubAccount, IGenericRepository<CouponSchedule> securityCouponDates, IGenericRepository<CustomerSecurityBooking> customerBooking, IDiscountCalculatorService discountCalc, IGenericRepository<PledgeInstrument> repoPledgeInstruments, IJournalPostService journalPostService, IGenericRepository<PortfolioCategory> repoPortfolioCategory, ICustomerPortfolioService customerPortfolioService, IDiscountAccountEntry discountAccountEntry)
         {
             _securityBookingRepository = securityBookingRepository;
             _repo = securityBookingRequestRepository;
@@ -57,6 +58,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
             _journalPostService = journalPostService;
             _repoPortfolioCategory = repoPortfolioCategory;
             _customerPortfolioService = customerPortfolioService;
+            _discountAccountEntry = discountAccountEntry;
         }
 
         public async Task<AppResponse<bool>> Delete(Guid requestId, AppUser user)
@@ -1108,7 +1110,6 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
             return journalTransactionCode;
         }
 
-
         private string GenerateJournalPostId2(SecurityBooking booking, SecurityTransaction transaction, Product product, int count)
         {
             var transactiontypeCode = GetTransactType(transaction.BookingTransactionType);
@@ -1253,19 +1254,17 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                             switch (model.Portfolio_Type_Category)
                             {
                                 case Portfolio_Type_Category.FVPL:
-                                    await _accountingEntry.LongBuy(securityBooking.Id, request.Id, user, token);
+                                    await _discountAccountEntry.LongBuy(securityBooking.Id, request.Id, user, token, model);
                                     break;
                                 case Portfolio_Type_Category.FVOCI:
-                                    await _accountingEntry.Fvoci_LongBuy(securityBooking.Id, request.Id, user, st, token);
+                                    await _discountAccountEntry.Fvoci_LongBuy(securityBooking.Id, request.Id, user, st, token, model);
                                     break;
                                 case Portfolio_Type_Category.Amortized_Cost:
-                                    await _accountingEntry.Amortised_Buy(securityBooking.Id, request.Id, user, st, token);
+                                    await _discountAccountEntry.Amortised_Buy(securityBooking.Id, request.Id, user, st, token, model);
                                     break;
                                 default:
                                     break;
                             }
-
-
                         }
                         catch (Exception)
                         {
@@ -1778,6 +1777,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
             await _activitylogService.AddLog(new() { Description = description, SecurityBookingId = securityBooking.Id, SecurityBookingRequestId = request.Id });
             return description;
         }
+       
         private async Task SetJournalReference(SecurityBookingRequest request, SecurityBooking securityBooking, Product product, SecurityTransaction st)
         {
             var transactionCount = await _repoTransaction.Count(c => c.Deleted == false);
@@ -1943,8 +1943,6 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
 
 
         }
-
-
 
         private async Task ApprovePledgeCreation(SecurityBookingRequest request, AppUser user, string token)
         {
