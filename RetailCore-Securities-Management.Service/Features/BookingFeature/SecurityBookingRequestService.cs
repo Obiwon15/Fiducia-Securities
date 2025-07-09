@@ -861,12 +861,12 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
 
 
 
-            //TODO: Replace the code below with the actual code to get the account details to credit and debit
+           /* //TODO: Replace the code below with the actual code to get the account details to credit and debit
             var portfolioAccountDetails = await _repoPortfolioCategory.GetBy(c => c.Category == Portfolio_Type_Category.FVPL);
             if (portfolioAccountDetails is null)
             {
                 throw new ValidationException($"Portfolio mapping not found for {Portfolio_Type_Category.FVPL} and {product.InterestBearingInstrumentType}");
-            }
+            }*/
 
             //TODO remove hardcoded values
             var ledgerAccountNumber = "NGN1LPL04A255";
@@ -1032,11 +1032,11 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
             request.JournalPostingReference = journalTransactionCode;
             st.JournalPostingReference = journalTransactionCode;
 
-            var portfolioAccountDetails = await _repoPortfolioCategory.GetBy(c => c.Category == Portfolio_Type_Category.FVPL && c.Sub_Category == product.InterestBearingInstrumentType.Value);
-            if (portfolioAccountDetails is null)
-            {
-                throw new ValidationException($"Portfolio mapping not found for {Portfolio_Type_Category.FVPL} and {product.InterestBearingInstrumentType}");
-            }
+            //var portfolioAccountDetails = await _repoPortfolioCategory.GetBy(c => c.Category == Portfolio_Type_Category.FVPL && c.Sub_Category == product.InterestBearingInstrumentType.Value);
+            //if (portfolioAccountDetails is null)
+            //{
+            //    throw new ValidationException($"Portfolio mapping not found for {Portfolio_Type_Category.FVPL} and {product.InterestBearingInstrumentType}");
+            //}
             var ledgerAccountNumber = "NGN1LPL04A255";
             var subAccountId = model.SubAccountId?.ToString();
             var fmdqCharge = st.FMDQCharge ?? 0;
