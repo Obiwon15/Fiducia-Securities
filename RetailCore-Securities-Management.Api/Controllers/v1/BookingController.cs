@@ -51,6 +51,21 @@ namespace RetailCore_Securities_Management.Api.Controllers.v1
             return Ok(result);
         }
 
+        [HttpPost("interest-bearing-securities")]
+        public async Task<IActionResult> GetIBISecurities([FromBody] GetSecurityBookingFilters filter)
+        {
+            var result = await _service.GetAllIBISecurities(filter, CurrentUser);
+            return Ok(result);
+        }
+
+        [HttpPost("discount-instruments")]
+        public async Task<IActionResult> GetAllDiscountInstruments([FromBody] GetSecurityBookingFilters filter)
+        {
+
+            var result = await _service.GetAllDISecurities(filter, CurrentUser);
+            return Ok(result);
+        }
+
         [HttpGet("stats")]
         [ProducesResponseType(typeof(AppResponse<object>), 200)]
         public async Task<IActionResult> Stats([FromQuery] string filterBy, Portfolio_Type_Category? category)
