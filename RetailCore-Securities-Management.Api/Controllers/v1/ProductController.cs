@@ -52,6 +52,13 @@ namespace RetailCore_Securities_Management.Api.Controllers.v1
             return Ok(result);
         }
 
+        [HttpPost("verify-maturity-date")]
+        public async Task<IActionResult> VerifyMaturityDate([FromBody] VerifyMaturityDateModel model)
+        {
+            var result = await _service.VerifyMaturityDate(model);
+            return Ok(result);
+        }
+
         [Permission($"{InvestmentPermissions.CREATE_SECURITIES},{InvestmentPermissions.VIEW_ALL_SECURITIES}")]
         [HttpPost]
         [ProducesResponseType(typeof(PagedResponse<Product>), 200)]

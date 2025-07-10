@@ -394,6 +394,20 @@ namespace RetailCore_Securities_Management.Service.Features.ProductFeature
             return new AppResponse<bool>(true, "Name is Available");
         }
 
+        public async Task<AppResponse<bool>> VerifyMaturityDate(VerifyMaturityDateModel model)
+        {
+            var records = await _repo.GetAllQueryable(c => c.MaturityDate == model.MaturityDate);
+            if (model.ProductId is not null)
+                records = records.Where(c => c.Id != model.ProductId);
+
+            var record = records.FirstOrDefault();
+
+            if (record is not null)
+                throw new ValidationException("Maturity date is unavailable");
+
+            return new AppResponse<bool>(true, "Maturity date is Available");
+        }
+
 
 
 
