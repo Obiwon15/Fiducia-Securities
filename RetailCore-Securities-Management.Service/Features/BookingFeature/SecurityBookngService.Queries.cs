@@ -1,4 +1,5 @@
 ﻿using RetailCore_Securities_Management.Domain.Common;
+using RetailCore_Securities_Management.Domain.Entities;
 using RetailCore_Securities_Management.Domain.Entities.Booking;
 using RetailCore_Securities_Management.Domain.Models;
 using RetailCore_Securities_Management.Service.Features.BookingFeature.Models;
@@ -55,6 +56,195 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
 
             return new PagedResponse<IReadOnlyList<SecurityBooking>>("Success", pagedResult.ToList(), count, filter.Page, filter.Page_Size);
         }
+
+
+        public async Task<PagedResponse<IReadOnlyList<IBISecurity>>> GetAllIBISecurities(GetSecurityBookingFilters filter, AppUser user)
+        {
+            // Step 1: Fetch all SecurityBooking entries as IQueryable
+            var bookings = await _repo.GetAllQueryable(null, null, null);
+            bookings = bookings.OrderByDescending(c => c.Updated_At).AsQueryable();
+
+            // Step 2: Apply Search Filters
+            if (!string.IsNullOrEmpty(filter.Search))
+            {
+                if (filter.FilterParam == 0)
+                {
+                    bookings = bookings.Where(c => c.SecurityCode.ToLower() == filter.Search.ToLower());
+                }
+                else if (filter.FilterParam == 1)
+                {
+                    bookings = bookings.Where(c => c.SecurityName.ToLower().Contains(filter.Search.ToLower()));
+                }
+                else
+                {
+                    bookings = bookings.Where(c => c.SecurityCode.ToLower() == filter.Search.ToLower() ||
+                                                   c.SecurityName.ToLower().Contains(filter.Search.ToLower()));
+                }
+            }
+
+            // Step 3: Apply Ownership Filter
+            bookings = GenericFilters<SecurityBooking>.ApplyOwnerFilter(filter.Filter_by, user, bookings);
+
+            // Step 4: Apply Date Range Filter
+            if (filter.Start_Date is not null)
+                bookings = bookings.Where(c => c.Updated_At >= filter.Start_Date.Value.StartofDay());
+
+            if (filter.End_Date is not null)
+                bookings = bookings.Where(c => c.Updated_At <= filter.End_Date.Value.EndofDay());
+
+            // Step 5: Filter by ProductType (if specified)
+            if (filter.ProductType is not null)
+                bookings = bookings.Where(c => c.ProductType == filter.ProductType.Value);
+
+            // Step 6: Materialize list of productIds
+            var productIds = bookings.Select(x => x.ProductId).Distinct().ToList();
+
+            // Step 7: Fetch corresponding interest-bearing Products
+            var productsList = await _repoProduct.GetAsync(p =>
+                productIds.Contains(p.Id) && p.ProductType == ProductType.InterestBearing &&
+                p.State == ProductState.Active); // ✅ Only Active products
+
+            var products = productsList.ToDictionary(p => p.Id, p => p);
+
+            var now = DateOnly.FromDateTime(DateTime.UtcNow);
+
+            var bookingList = bookings
+                .AsEnumerable() // ✅ Switch to LINQ to Objects (in-memory)
+                .Where(b => products.ContainsKey(b.ProductId));
+                //.ToList(); // ✅ Materialize the query into memory
+
+            // Step 8: Project to DISecurity
+            var result = bookingList
+                .Select(b =>
+                {
+                    var product = products[b.ProductId];
+                    var maturityDate = product.MaturityDate;
+                    var daysToMaturity = (maturityDate.ToDateTime(new TimeOnly()) - now.ToDateTime(new TimeOnly())).Days;
+
+                    return new IBISecurity
+                    {
+                        InstrumentName = product.InstrumentName,
+                        MaturityDate = product.MaturityDate,
+                        //DaysToMaturity = daysToMaturity.ToString(),
+                        BookValue = b.Consideration,
+                        FaceValue = b.FaceValue,
+                        DirtyPrice = b.DirtyPrice,
+                        CouponRate = product.CouponRate,
+                        //WeightedAverageDiscountRate = 0,
+                        WeightedAveragePrice = b.DirtyPrice - b.AccruedInterest,
+                        Status = product.State == ProductState.Active ? "Active" : "Inactive",
+                        LastDate = DateOnly.FromDateTime(b.Updated_At)
+                    };
+                })
+                .ToList(); // Materialize before pagination
+
+            // Step 9: Apply Pagination
+            var count = result.Count;
+            var pagedResult = result
+                .Skip((filter.Page - 1) * filter.Page_Size)
+                .Take(filter.Page_Size)
+                .ToList();
+
+            // Step 10: Return paged response
+            return new PagedResponse<IReadOnlyList<IBISecurity>>("Success", pagedResult, count, filter.Page, filter.Page_Size);
+        }
+
+
+        public async Task<PagedResponse<IReadOnlyList<DISecurity>>> GetAllDISecurities(GetSecurityBookingFilters filter, AppUser user)
+        {
+            // Step 1: Get all security bookings
+            var bookings = await _repo.GetAllQueryable(null, null, null);
+            bookings = bookings.OrderByDescending(c => c.Updated_At).AsQueryable();
+
+            // Step 2: Apply search filters
+            if (!string.IsNullOrEmpty(filter.Search))
+            {
+                if (filter.FilterParam == 0)
+                {
+                    bookings = bookings.Where(c => c.SecurityCode.ToLower() == filter.Search.ToLower());
+                }
+                else if (filter.FilterParam == 1)
+                {
+                    bookings = bookings.Where(c => c.SecurityName.ToLower().Contains(filter.Search.ToLower()));
+                }
+                else
+                {
+                    bookings = bookings.Where(c => c.SecurityCode.ToLower() == filter.Search.ToLower() ||
+                                                   c.SecurityName.ToLower().Contains(filter.Search.ToLower()));
+                }
+            }
+
+            // Step 3: Apply owner, date, and product type filters
+            bookings = GenericFilters<SecurityBooking>.ApplyOwnerFilter(filter.Filter_by, user, bookings);
+
+            if (filter.Start_Date is not null)
+                bookings = bookings.Where(c => c.Updated_At >= filter.Start_Date.Value.StartofDay());
+
+            if (filter.End_Date is not null)
+                bookings = bookings.Where(c => c.Updated_At <= filter.End_Date.Value.EndofDay());
+
+            if (filter.ProductType is not null)
+                bookings = bookings.Where(c => c.ProductType == filter.ProductType.Value);
+
+            // Step 4: Get related products (only Discount Instruments)
+            var productIds = bookings.Select(x => x.ProductId).Distinct().ToList();
+
+            var productsList = await _repoProduct.GetAsync(p =>
+                productIds.Contains(p.Id) && p.ProductType == ProductType.NonInterestBearing &&
+                p.State == ProductState.Active); // ✅ Only Active products
+
+            var products = productsList.ToDictionary(p => p.Id, p => p);
+
+            var now = DateOnly.FromDateTime(DateTime.UtcNow);
+
+            // Step 5: Project to DISecurity
+            var disSecurities = bookings
+                .AsEnumerable() // Switch to in-memory so we can use dictionary
+                .Where(b => products.ContainsKey(b.ProductId))
+                .Select(b =>
+                {
+                    var product = products[b.ProductId];
+                    var maturityDate = product.MaturityDate;
+                    var transactionDate = b.TradeDate;
+                    var faceValue = b.FaceValue;
+                    var yield = b.Yield;
+                    var bookValue = b.Consideration;
+                    var daysToMaturity = (maturityDate.ToDateTime(new TimeOnly()) - transactionDate.ToDateTime(new TimeOnly())).Days;
+
+                    // Prevent divide by zero
+                    decimal weightedDiscountRate = 0;
+                    if (daysToMaturity > 0 && faceValue != 0)
+                    {
+                        weightedDiscountRate = (366 * (faceValue - bookValue)) / (daysToMaturity * faceValue);
+                    }
+
+                    return new DISecurity
+                    {
+                        InstrumentName = product.InstrumentName,
+                        MaturityDate = product.MaturityDate.ToString("yyyy-MM-dd"),
+                        DaysToMaturity = daysToMaturity.ToString(),
+                        BookValue = bookValue,
+                        FaceValue = faceValue,
+                        Yield = b.Yield,
+                        WeightedAverageDiscountRate = Math.Round(weightedDiscountRate, 6),
+                        WeightedAverageYield = Math.Round(bookValue / faceValue * 100, 6),
+                        Status = product.State == ProductState.Active? "Active" : "Inactive",
+                        LastDate = DateOnly.FromDateTime(b.Updated_At)
+                    };
+                })
+                .ToList();
+
+            // Step 6: Paginate
+            var count = disSecurities.Count;
+            var pagedResult = disSecurities
+                .Skip((filter.Page - 1) * filter.Page_Size)
+                .Take(filter.Page_Size)
+                .ToList();
+
+            return new PagedResponse<IReadOnlyList<DISecurity>>("Success", pagedResult, count, filter.Page, filter.Page_Size);
+        }
+
+
 
         public async Task<AppResponse<object>> GetStats(string filterBy, Portfolio_Type_Category? category, AppUser user)
         {
