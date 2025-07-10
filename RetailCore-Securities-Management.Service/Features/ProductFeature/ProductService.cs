@@ -396,10 +396,8 @@ namespace RetailCore_Securities_Management.Service.Features.ProductFeature
 
         public async Task<AppResponse<bool>> VerifyMaturityDate(VerifyMaturityDateModel model)
         {
-            var records = await _repo.GetAllQueryable(c => c.MaturityDate == model.MaturityDate);
-            if (model.ProductId is not null)
-                records = records.Where(c => c.Id != model.ProductId);
-
+            var records = await _repo.GetAllQueryable(c => c.MaturityDate == model.MaturityDate && c.ProductName.Trim().ToLower() == model.ProductName.Trim().ToLower());
+           
             var record = records.FirstOrDefault();
 
             if (record is not null)

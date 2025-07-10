@@ -5,6 +5,6 @@ namespace RetailCore_Securities_Management.Service.Features.ProductFeature.Model
     public class VerifyMaturityDateModel
     {
         public DateOnly MaturityDate { get; set; }
-        public Guid? ProductId { get; set; }
+        public string ProductName { get; set; }
     }
 } 
