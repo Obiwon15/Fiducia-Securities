@@ -51,7 +51,7 @@ namespace RetailCore_Securities_Management.Api.Controllers.v1
             return Ok(result);
         }
 
-        [HttpPost("interest-bearing-securities")]
+        [HttpPost("interest-bearing-instruments")]
         public async Task<IActionResult> GetIBISecurities([FromBody] GetSecurityBookingFilters filter)
         {
             var result = await _service.GetAllIBISecurities(filter, CurrentUser);
