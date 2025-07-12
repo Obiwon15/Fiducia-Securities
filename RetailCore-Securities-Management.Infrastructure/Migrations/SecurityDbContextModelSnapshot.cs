@@ -2549,6 +2549,127 @@ namespace RetailCore_Securities_Management.Infrastructure.Migrations
                     b.ToTable("SecurityBookingActivityLogs");
                 });
 
+            modelBuilder.Entity("RetailCore_Securities_Management.Domain.Entities.SecurityAmortization", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<int>("CouponFrequency")
+                        .HasColumnType("integer");
+
+                    b.Property<decimal>("CouponRate")
+                        .HasColumnType("numeric");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Currency")
+                        .HasColumnType("text");
+
+                    b.Property<decimal>("CurrentCarryingValue")
+                        .HasColumnType("numeric");
+
+                    b.Property<decimal>("FaceValue")
+                        .HasColumnType("numeric");
+
+                    b.Property<DateTime>("FirstSettlementDate")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<decimal>("InitialFaceValue")
+                        .HasColumnType("numeric");
+
+                    b.Property<decimal>("InitialPremiumOrDiscountAmount")
+                        .HasColumnType("numeric");
+
+                    b.Property<decimal>("InitialPrice")
+                        .HasColumnType("numeric");
+
+                    b.Property<DateTime>("LastAmortizationDate")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTime>("MaturityDate")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int>("Portfolio_Type_Category")
+                        .HasColumnType("integer");
+
+                    b.Property<decimal>("PremiumOrDiscountAmount")
+                        .HasColumnType("numeric");
+
+                    b.Property<decimal>("PurchasePriceOrInitailCarryingValue")
+                        .HasColumnType("numeric");
+
+                    b.Property<string>("SecurityCode")
+                        .HasColumnType("text");
+
+                    b.Property<string>("SecurityName")
+                        .HasColumnType("text");
+
+                    b.Property<DateTime>("ValueDate")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("SecurityAmortization");
+                });
+
+            modelBuilder.Entity("RetailCore_Securities_Management.Domain.Entities.SecurityAmortizationProcessing", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<decimal>("Consideration")
+                        .HasColumnType("numeric");
+
+                    b.Property<decimal>("CouponRate")
+                        .HasColumnType("numeric");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<decimal>("DailyAmortizationAmount")
+                        .HasColumnType("numeric");
+
+                    b.Property<decimal>("FaceValue")
+                        .HasColumnType("numeric");
+
+                    b.Property<DateTime>("LastAmortizationDate")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTime>("MaturityDate")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Message")
+                        .HasColumnType("text");
+
+                    b.Property<decimal>("Price")
+                        .HasColumnType("numeric");
+
+                    b.Property<DateTime>("PurchaseDate")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<decimal>("PurchasePrice")
+                        .HasColumnType("numeric");
+
+                    b.Property<string>("Request")
+                        .HasColumnType("text");
+
+                    b.Property<string>("Response")
+                        .HasColumnType("text");
+
+                    b.Property<string>("SecurityName")
+                        .HasColumnType("text");
+
+                    b.Property<decimal>("TotalDiscount")
+                        .HasColumnType("numeric");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("SecurityAmortizationProcessing");
+                });
+
             modelBuilder.Entity("RetailCore_Securities_Management.Domain.Entities.SecurityMaturityEodJob", b =>
                 {
                     b.Property<Guid>("Id")
