@@ -86,9 +86,9 @@ namespace RetailCore_Securities_Management.Domain.Entities.Booking
         Buy = 0,
         Sell = 1,
         Pledge = 2,
-        ThirdParty=3,
-        SoloTrade=4,
-        Settlement=5,
+        ThirdParty = 3,
+        SoloTrade = 4,
+        Settlement = 5,
 
         // Interest-Related
         DailyAccrual = 10,
@@ -112,4 +112,32 @@ namespace RetailCore_Securities_Management.Domain.Entities.Booking
         Buy = 0,
         Sell = 1
     }
+
+    public class IBISecurity
+    {
+        public string InstrumentName { get; set; }
+        public DateOnly MaturityDate { get; set; }
+        public decimal BookValue { get; set; }
+        public decimal FaceValue { get; set; }
+        public decimal DirtyPrice { get; set; }
+        public decimal? CouponRate { get; set; }
+        public decimal WeightedAveragePrice { get; set; }
+        public string Status { get; set; }
+        public DateOnly LastDate { get; set; }
+    }
+
+    public class DISecurity
+    {
+        public string InstrumentName { get; set; }
+        public string MaturityDate { get; set; }
+        public string DaysToMaturity { get; set; }
+        public decimal BookValue { get; set; }
+        public decimal FaceValue { get; set; }
+        public decimal Yield { get; set; }
+        public decimal WeightedAverageDiscountRate { get; set; }
+        public decimal WeightedAverageYield { get; set; }
+        public string Status { get; set; }
+        public DateOnly LastDate { get; set; }
+    }
+
 }
