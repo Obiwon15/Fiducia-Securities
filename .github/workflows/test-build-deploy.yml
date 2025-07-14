@@ -6,17 +6,10 @@ on:
     types: [opened, synchronize, reopened, closed]
     branches:
       - dev
-      - dev2
-      - qa
-      - staging
-      - main
   push:
     branches:
       - dev
-      - dev2
       - qa
-      - staging
-      - main
   
   workflow_dispatch:
     inputs:
@@ -25,8 +18,7 @@ on:
         required: true
         type: choice
         options:
-        - prod
-        - simulation
+        - qa
 
 jobs:
   code_quality:
