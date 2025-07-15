@@ -33,18 +33,18 @@
       "commandName": "IISExpress",
       "launchBrowser": true,
       "launchUrl": "swagger",
-        "environmentVariables": {
-            "ASPNETCORE_ENVIRONMENT": "Development",
-            "AUTH_SERVICE_API_URL": "https://dev-retailcore-auth-api.seabaas.co",
-            "EodUser": "admin@peerless.com",
-            "AUDIT_LOGGER_API_URL": "https://dev-audit-log-management-api.sterling.ng",
-            "EodPassword": "Password@@1",
-            "SystemUserPassword": "Password@@1",
-            "Service_Key": "",
-            "FiscalPeriodUrl": "http://88.99.168.129:31347",
-            "CAMS_POST_JOURNAL_API_URL": "https://dev-peerless-seabaas-centraljournalposting.sterling.ng"
+      "environmentVariables": {
+        "ASPNETCORE_ENVIRONMENT": "Development",
+        "AUTH_SERVICE_API_URL": "https://retailcore-auth-api.dev.bepeerless.co",
+        "EodUser": "admin@peerless.com",
+        "AUDIT_LOGGER_API_URL": "https://audit-log-management-api.dev.bepeerless.co",
+        "EodPassword": "Password@@1",
+        "SystemUserPassword": "Password@@1",
+        "Service_Key": "",
+        "FiscalPeriodUrl": "https://retailcore-fiscalperiod-api.dev.bepeerless.co",
+        "CAMS_POST_JOURNAL_API_URL": "https://peerless-seabaas-centraljournalposting.dev.bepeerless.co"
 
-        }
+      }
     }
   }
 }
