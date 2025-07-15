@@ -226,7 +226,7 @@ namespace RetailCore_Securities_Management.Service.Util
                         _client.DefaultRequestHeaders.Add("API_KEY", $"{_configuration.GetSection("Journal_Post_Api_Key").Value ?? "ed690c09-e1a1-4c79-af3f-a51bad342bcf"}");
 
                     if (!_client.DefaultRequestHeaders.Contains("APP_ID"))
-                        _client.DefaultRequestHeaders.Add("APP_ID", $"{_configuration.GetSection("Journal_Post_Api_Key").Value ?? "INVESTMENT_003"}");
+                        _client.DefaultRequestHeaders.Add("APP_ID", $"{_configuration.GetSection("Journal_Post_App_Id").Value ?? "INVESTMENT_003"}");
                     //_client.DefaultRequestHeaders.Add("APP_ID", $"{Environment.GetEnvironmentVariable(EnvNames.Journal_Post_Api_Id) ?? "INVESTMENT_003"}");
 
                 }
