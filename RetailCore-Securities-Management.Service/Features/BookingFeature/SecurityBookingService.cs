@@ -20,6 +20,7 @@ using RetailCore_Securities_Management.Service.Features.DiscountCalculationFeatu
 using Microsoft.EntityFrameworkCore;
 using System.ComponentModel.DataAnnotations;
 using System.Text.Json;
+using Microsoft.AspNetCore.Hosting;
 
 
 namespace RetailCore_Securities_Management.Service.Features.BookingFeature
@@ -38,9 +39,11 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
         private readonly IGenericRepository<CustomerPortfolio> _repoCustomerPortfolio;
         private readonly IBondCalculationService _bondCalculationService;
         private readonly IDiscountCalculatorService _discountCalculatorService;
+        private readonly IWebHostEnvironment _env;
+        private readonly IHttpContextAccessor _httpContextAccessor;
 
         public SecurityBookingService(IGenericRepository<SecurityBooking> repo, IGenericRepository<SecurityBookingRequest> repoRequest, ISecurityActivityLogService activitylogService, IAccountEntry accountingEntry, IBondCalculationService calculator, IGenericRepository<Product> repoProduct, ISecurityBookingRequestService bookingRequestService, IGenericRepository<SecurityTransaction> repoSecurityTransaction, IGenericRepository<CouponSchedule> repoCouponSchedule, IGenericRepository<CustomerPortfolio> repoCustomerPortfolio,
-            IBondCalculationService bondCalculationService, IDiscountCalculatorService discountCalculatorService)
+            IBondCalculationService bondCalculationService, IDiscountCalculatorService discountCalculatorService, IWebHostEnvironment env, IHttpContextAccessor httpContextAccessor)
         {
             _repo = repo;
             _repoRequest = repoRequest;
@@ -54,6 +57,8 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
             _repoCustomerPortfolio = repoCustomerPortfolio;
             _bondCalculationService = bondCalculationService;
             _discountCalculatorService = discountCalculatorService;
+            _env = env;
+            _httpContextAccessor = httpContextAccessor;
         }
 
         public async Task<AppResponse<Guid>> Add(NewBookingModel model, AppUser user, string token)

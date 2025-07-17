@@ -3,6 +3,7 @@ using Hangfire;
 using Microsoft.AspNetCore.Diagnostics.HealthChecks;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.FileProviders;
 using RetailCore_Securities_Management.Api;
 using RetailCore_Securities_Management.Api.Extentions;
 using RetailCore_Securities_Management.Api.Middlewares;
@@ -22,6 +23,20 @@ using Swashbuckle.AspNetCore.SwaggerUI;
 using System.Net;
 
 var builder = WebApplication.CreateBuilder(args);
+
+// Access IWebHostEnvironment from builder
+var env = builder.Environment;
+
+// Ensure WebRootPath is not null (defaults to "wwwroot")
+if (string.IsNullOrWhiteSpace(builder.Environment.WebRootPath))
+{
+    builder.Environment.WebRootPath = Path.Combine(Directory.GetCurrentDirectory(), "wwwroot");
+}
+
+// Ensure the directory exists
+var downloadPath = Path.Combine(builder.Environment.WebRootPath, "downloads");
+if (!Directory.Exists(downloadPath))
+    Directory.CreateDirectory(downloadPath);
 
 var logger = new LoggerConfiguration()
               .ReadFrom.Configuration(builder.Configuration).Enrich.FromLogContext().CreateLogger();
@@ -125,6 +140,7 @@ builder.Services.Configure<ApiBehaviorOptions>(options =>
 
 builder.Services.AddSwaggerServices();
 builder.Services.AddMemoryCache();
+builder.Services.AddSingleton<IHttpContextAccessor, HttpContextAccessor>();
 builder.Services.AddPersistenceInfrastructure(builder.Configuration);
 builder.Services.AddLogicServices(builder.Configuration);
 
@@ -193,6 +209,14 @@ app.MapHealthChecks("/health/ready", new HealthCheckOptions()
     Predicate = (check) => check.Tags.Contains("readiness"),
     ResponseWriter = HealthCheckResponse.WriteHealthCheckResponse
 }).RequireAuthorization();
+
+app.UseStaticFiles(); // Serves wwwroot
+
+app.UseStaticFiles(new StaticFileOptions
+{
+    FileProvider = new PhysicalFileProvider(downloadPath),
+    RequestPath = "/downloads"
+});
 
 using (var scope = app.Services.CreateScope())
 {

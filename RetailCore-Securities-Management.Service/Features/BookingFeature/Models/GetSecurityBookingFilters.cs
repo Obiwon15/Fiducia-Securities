@@ -3,6 +3,7 @@ using RetailCore_Securities_Management.Domain.Entities;
 using RetailCore_Securities_Management.Domain.Models;
 using System;
 using System.Collections.Generic;
+using System.ComponentModel;
 using System.Linq;
 using System.Text;
 using System.Threading.Tasks;
@@ -19,6 +20,8 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature.Model
         public DateTime? Start_Date { get; set; }
         public DateTime? End_Date { get; set; }
         public ProductType? ProductType { get; set; }
+        [DefaultValue(false)]
+        public bool DownloadAsCsv { get; set; } = false;
 
     }
 
