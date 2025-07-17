@@ -17,10 +17,21 @@ namespace RetailCore_Securities_Management.Domain.Models
             Next = currentPage + 1 > pagecount ? null : currentPage + 1;
             Previous = currentPage - 1 < 1 ? null : currentPage - 1;
         }
+
+        // ✅ Overloaded constructor to include CSV
+        public PagedResponse(string message, T content, int totalCount, int page, int pageSize, string csvContent, string downloadUrl)
+            : this(message, content, totalCount, page, pageSize)
+        {
+            CsvContent = csvContent;
+            DownloadUrl = downloadUrl;
+
+        }
         public int? Next { get; set; } = 1;
         public int? Previous { get; set; } = 1;
         public int Count { get; set; }
         public T Results { get; set; }
+        public string CsvContent { get; set; }
+        public string DownloadUrl { get; set; }
 
         private int PageCount(int total, int pageSize)
         {

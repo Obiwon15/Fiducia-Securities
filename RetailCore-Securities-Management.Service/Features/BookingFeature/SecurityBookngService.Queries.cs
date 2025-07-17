@@ -5,6 +5,7 @@ using RetailCore_Securities_Management.Domain.Models;
 using RetailCore_Securities_Management.Service.Features.BookingFeature.Models;
 using RetailCore_Securities_Management.Service.Util;
 using System.ComponentModel.DataAnnotations;
+using System.Text;
 
 namespace RetailCore_Securities_Management.Service.Features.BookingFeature
 {
@@ -55,6 +56,32 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
             var pagedResult = records.Paginate(filter.Page, filter.Page_Size);
 
             return new PagedResponse<IReadOnlyList<SecurityBooking>>("Success", pagedResult.ToList(), count, filter.Page, filter.Page_Size);
+        }
+
+        public static class CsvExporter
+        {
+            public static string ToCsv(IEnumerable<IBISecurity> items)
+            {
+                var csv = new StringBuilder();
+                csv.AppendLine("InstrumentName,MaturityDate,BookValue,FaceValue,DirtyPrice,CouponRate,WeightedAveragePrice,Status,LastDate");
+
+                foreach (var item in items)
+                {
+                    csv.AppendLine(
+                        $"{item.InstrumentName}," +
+                        $"{item.MaturityDate:yyyy-MM-dd}," +
+                        $"{item.BookValue}," +
+                        $"{item.FaceValue}," +
+                        $"{item.DirtyPrice}," +
+                        $"{item.CouponRate}," +
+                        $"{item.WeightedAveragePrice}," +
+                        $"{item.Status}," +
+                        $"{item.LastDate:yyyy-MM-dd}"
+                    );
+                }
+
+                return csv.ToString();
+            }
         }
 
 
@@ -108,12 +135,13 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
 
             var now = DateOnly.FromDateTime(DateTime.UtcNow);
 
+            // Step 8: Filter bookings that match available products
             var bookingList = bookings
                 .AsEnumerable() // ✅ Switch to LINQ to Objects (in-memory)
                 .Where(b => products.ContainsKey(b.ProductId));
-                //.ToList(); // ✅ Materialize the query into memory
+            //.ToList(); // ✅ Materialize the query into memory
 
-            // Step 8: Project to DISecurity
+            // Step 9: Project to IBISecurity
             var result = bookingList
                 .Select(b =>
                 {
@@ -138,15 +166,82 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                 })
                 .ToList(); // Materialize before pagination
 
-            // Step 9: Apply Pagination
+            // Step 10: Apply Pagination
             var count = result.Count;
             var pagedResult = result
                 .Skip((filter.Page - 1) * filter.Page_Size)
                 .Take(filter.Page_Size)
                 .ToList();
 
-            // Step 10: Return paged response
-            return new PagedResponse<IReadOnlyList<IBISecurity>>("Success", pagedResult, count, filter.Page, filter.Page_Size);
+            // Step 11: Generate CSV content if requested
+            string csv = null;
+            string downloadUrl = null;
+            if (filter.DownloadAsCsv)
+            {
+                csv = CsvExporter.ToCsv(result); // Use full result for CSV, not paged
+
+                var fileName = $"IBISecurities_{DateTime.UtcNow:yyyyMMdd_HHmmss}.csv";
+                var filePath = Path.Combine(_env.WebRootPath, "downloads", fileName);
+
+                // Ensure the directory exists
+                Directory.CreateDirectory(Path.GetDirectoryName(filePath));
+
+                await File.WriteAllTextAsync(filePath, csv);
+
+                // Set the download URL
+                var baseUrl = _httpContextAccessor.HttpContext?.Request?.Host.Value;
+                var scheme = _httpContextAccessor.HttpContext?.Request?.Scheme;
+                downloadUrl = $"{scheme}://{baseUrl}/downloads/{fileName}";
+            }
+
+            // Step 12: Return combined response
+            var response = new SecurityBookingResult
+            {
+                Records = pagedResult,
+                TotalCount = count,
+                Page = filter.Page,
+                PageSize = filter.Page_Size,
+                CsvContent = csv
+            };
+
+            // Step 11: Return response with optional CSV
+            return new PagedResponse<IReadOnlyList<IBISecurity>>(
+                "Success",
+                pagedResult,
+                count,
+                filter.Page,
+                filter.Page_Size,
+                csv, // this will be null unless flag is set,
+                downloadUrl
+            );
+        }
+
+
+        public static class DICsvExporter
+        {
+            public static string ToCsv(IEnumerable<DISecurity> items)
+            {
+                var csv = new StringBuilder();
+                csv.AppendLine("InstrumentName,MaturityDate,DaysToMaturity,BookValue,FaceValue,Yield,WeightedAverageDiscountRate,WeightedAverageYield,Status,LastDate");
+
+                foreach (var item in items)
+                {
+                    csv.AppendLine(
+                        $"{item.InstrumentName}," +
+                        $"{item.MaturityDate}," +
+                        $"{item.DaysToMaturity}," +
+                        $"{item.BookValue}," +
+                        $"{item.FaceValue}," +
+                        $"{item.Yield}," +
+                        $"{item.WeightedAverageDiscountRate}," +
+                        $"{item.WeightedAverageYield}," +
+                        $"{item.Status}," +
+                        $"{item.LastDate:yyyy-MM-dd}"
+                    );
+                }
+
+                return csv.ToString();
+            }
         }
 
 
@@ -213,9 +308,14 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
 
                     // Prevent divide by zero
                     decimal weightedDiscountRate = 0;
+
+                    // Assume maturityDate is a DateTime (e.g., DateTime maturityDate = ...;)
+                    int year = maturityDate.Year;
+                    int daysInYear = DateTime.IsLeapYear(year) ? 366 : 365;
+
                     if (daysToMaturity > 0 && faceValue != 0)
                     {
-                        weightedDiscountRate = (366 * (faceValue - bookValue)) / (daysToMaturity * faceValue);
+                        weightedDiscountRate = (daysInYear * (faceValue - bookValue)) / (daysToMaturity * faceValue) * 100;
                     }
 
                     return new DISecurity
@@ -226,8 +326,8 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                         BookValue = bookValue,
                         FaceValue = faceValue,
                         Yield = b.Yield,
-                        WeightedAverageDiscountRate = Math.Round(weightedDiscountRate, 6),
-                        WeightedAverageYield = Math.Round(bookValue / faceValue * 100, 6),
+                        WeightedAverageDiscountRate = Math.Round(weightedDiscountRate, 2),
+                        WeightedAverageYield = Math.Round(bookValue / faceValue * 100, 2),
                         Status = product.State == ProductState.Active? "Active" : "Inactive",
                         LastDate = DateOnly.FromDateTime(b.Updated_At)
                     };
@@ -241,7 +341,27 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                 .Take(filter.Page_Size)
                 .ToList();
 
-            return new PagedResponse<IReadOnlyList<DISecurity>>("Success", pagedResult, count, filter.Page, filter.Page_Size);
+            string csv = null;
+            string downloadUrl = null;
+            if (filter.DownloadAsCsv)
+            {
+                csv = DICsvExporter.ToCsv(pagedResult); // full result
+
+                var fileName = $"DISecurities_{DateTime.UtcNow:yyyyMMdd_HHmmss}.csv";
+                var filePath = Path.Combine(_env.WebRootPath, "downloads", fileName);
+
+                // Ensure the directory exists
+                Directory.CreateDirectory(Path.GetDirectoryName(filePath));
+
+                await File.WriteAllTextAsync(filePath, csv);
+
+                // Set the download URL
+                var baseUrl = _httpContextAccessor.HttpContext?.Request?.Host.Value;
+                var scheme = _httpContextAccessor.HttpContext?.Request?.Scheme;
+                downloadUrl = $"{scheme}://{baseUrl}/downloads/{fileName}";
+            }
+
+            return new PagedResponse<IReadOnlyList<DISecurity>>("Success", pagedResult, count, filter.Page, filter.Page_Size, csv, downloadUrl);
         }
 
 
