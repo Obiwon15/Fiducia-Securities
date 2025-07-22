@@ -35,6 +35,10 @@ namespace RetailCore_Securities_Management.Domain.Common
 
         //Amortized Cost i.e . Held to Maturity(HTM)
         Amortized_Cost = 2,
+
+        // Third Party GL Mapping
+        ThirdPartySettlement = 3,
+        ThirdPartySoloTrade = 4
     }
 
     public enum Portfolio_Sub

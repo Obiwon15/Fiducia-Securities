@@ -37,6 +37,16 @@ namespace RetailCore_Securities_Management.Service.Features.GLMappingFeature.Por
             category.ReserveAccount = model.ReserveAccount;
             category.ReserveAccountName = model.ReserveAccountName;
 
+            // Third Party Settlement GL Mapping
+            category.InterestBearingNetSettlementAccount = model.InterestBearingNetSettlementAccount;
+            category.InterestBearingNetSettlementAccountName = model.InterestBearingNetSettlementAccountName;
+            category.DiscountNetSettlementAccount = model.DiscountNetSettlementAccount;
+            category.DiscountNetSettlementAccountName = model.DiscountNetSettlementAccountName;
+            // Third Party Solo Trade GL Mapping
+            category.InterestBearingConsiderationAccount = model.InterestBearingConsiderationAccount;
+            category.InterestBearingConsiderationAccountName = model.InterestBearingConsiderationAccountName;
+            category.DiscountConsiderationAccount = model.DiscountConsiderationAccount;
+            category.DiscountConsiderationAccountName = model.DiscountConsiderationAccountName;
 
             return category;
         }

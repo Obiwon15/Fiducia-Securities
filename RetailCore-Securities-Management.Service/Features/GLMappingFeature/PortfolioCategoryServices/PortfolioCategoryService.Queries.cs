@@ -115,7 +115,16 @@ namespace RetailCore_Securities_Management.Service.Features.GLMappingFeature.Por
                 ReserveAccount = record.ReserveAccount,
                 ReserveAccountName = record.ReserveAccountName,
                 State = record.State,
-
+                // Third Party Settlement GL Mapping
+                InterestBearingNetSettlementAccount = record.InterestBearingNetSettlementAccount,
+                InterestBearingNetSettlementAccountName = record.InterestBearingNetSettlementAccountName,
+                DiscountNetSettlementAccount = record.DiscountNetSettlementAccount,
+                DiscountNetSettlementAccountName = record.DiscountNetSettlementAccountName,
+                // Third Party Solo Trade GL Mapping
+                InterestBearingConsiderationAccount = record.InterestBearingConsiderationAccount,
+                InterestBearingConsiderationAccountName = record.InterestBearingConsiderationAccountName,
+                DiscountConsiderationAccount = record.DiscountConsiderationAccount,
+                DiscountConsiderationAccountName = record.DiscountConsiderationAccountName,
             };
 
             record.RecentlyUpdated = false;

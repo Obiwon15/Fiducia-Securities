@@ -33,6 +33,17 @@ namespace RetailCore_Securities_Management.Domain.Entities.GLMapping
         public string ReserveAccount { get; set; }
         public string ReserveAccountName { get; set; }
 
+        // Third Party Settlement GL Mapping
+        public string InterestBearingNetSettlementAccount { get; set; }
+        public string InterestBearingNetSettlementAccountName { get; set; }
+        public string DiscountNetSettlementAccount { get; set; }
+        public string DiscountNetSettlementAccountName { get; set; }
+        // Third Party Solo Trade GL Mapping
+        public string InterestBearingConsiderationAccount { get; set; }
+        public string InterestBearingConsiderationAccountName { get; set; }
+        public string DiscountConsiderationAccount { get; set; }
+        public string DiscountConsiderationAccountName { get; set; }
+
         public Guid PortfolioRequestId { get; set; }
 
         public ProductState State { get; set; }
