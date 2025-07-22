@@ -65,7 +65,14 @@ namespace RetailCore_Securities_Management.Service.Features.GLMappingFeature.Por
             request.Request = $"{actiontype} of {model.Category.ToString()} {model.Sub_Category.ToString()}";
             request.Department = user.Department;
             request.Portfolio_Type_Category = model.Category;
-
+            request.DiscountNetSettlementAccount = model.DiscountNetSettlementAccount;
+            request.DiscountConsiderationAccount = model.DiscountConsiderationAccount;
+            request.DiscountConsiderationAccountName = model.DiscountConsiderationAccountName;
+            request.DiscountNetSettlementAccountName = model.DiscountNetSettlementAccountName;
+            request.InterestBearingConsiderationAccount = model.InterestBearingConsiderationAccount;
+            request.InterestBearingConsiderationAccountName = model.InterestBearingConsiderationAccountName;
+            request.InterestBearingNetSettlementAccount = model.InterestBearingNetSettlementAccount;
+            request.InterestBearingNetSettlementAccountName = model.InterestBearingNetSettlementAccountName;
         }
 
         public static void RequestApprovalMapping(AppUser user, PortfolioCategoryRequest request)
