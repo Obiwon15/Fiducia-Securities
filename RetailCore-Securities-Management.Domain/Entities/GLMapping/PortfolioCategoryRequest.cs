@@ -16,6 +16,16 @@ namespace RetailCore_Securities_Management.Domain.Entities.GLMapping
         public string RecentlyUpdatedMeta { get; set; }
         public string Reason { get; set; }
         public Portfolio_Type_Category Portfolio_Type_Category { get; set; }
+        // Third Party Settlement GL Mapping
+        public string InterestBearingNetSettlementAccount { get; set; }
+        public string InterestBearingNetSettlementAccountName { get; set; }
+        public string DiscountNetSettlementAccount { get; set; }
+        public string DiscountNetSettlementAccountName { get; set; }
+        // Third Party Solo Trade GL Mapping
+        public string InterestBearingConsiderationAccount { get; set; }
+        public string InterestBearingConsiderationAccountName { get; set; }
+        public string DiscountConsiderationAccount { get; set; }
+        public string DiscountConsiderationAccountName { get; set; }
 
     }
 }

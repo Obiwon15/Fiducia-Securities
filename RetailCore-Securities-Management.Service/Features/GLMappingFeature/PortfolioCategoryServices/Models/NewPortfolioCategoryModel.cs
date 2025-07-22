@@ -36,6 +36,17 @@ namespace RetailCore_Securities_Management.Service.Features.GLMappingFeature.Por
         public string ReserveAccount { get; set; }
         public string ReserveAccountName { get; set; }
 
+        // Third Party Settlement GL Mapping
+        public string InterestBearingNetSettlementAccount { get; set; }
+        public string InterestBearingNetSettlementAccountName { get; set; }
+        public string DiscountNetSettlementAccount { get; set; }
+        public string DiscountNetSettlementAccountName { get; set; }
+        // Third Party Solo Trade GL Mapping
+        public string InterestBearingConsiderationAccount { get; set; }
+        public string InterestBearingConsiderationAccountName { get; set; }
+        public string DiscountConsiderationAccount { get; set; }
+        public string DiscountConsiderationAccountName { get; set; }
+
         public Guid? RequestId { get; set; }
         public bool IsDraft { get; set; }
 
@@ -43,13 +54,24 @@ namespace RetailCore_Securities_Management.Service.Features.GLMappingFeature.Por
         {
             var result = new List<ValidationResult>();
 
-
             if (!IsDraft)
             {
                 switch (Category)
                 {
-                    case  Portfolio_Type_Category.FVPL:
-                        result.AddRange( ValidateFPVL(result,this));
+                    case Portfolio_Type_Category.FVPL:
+                        result.AddRange(ValidateFPVL(result, this));
+                        break;
+                    case Portfolio_Type_Category.ThirdPartySettlement:
+                        if (string.IsNullOrEmpty(InterestBearingNetSettlementAccount))
+                            result.Add(new ValidationResult("InterestBearingNetSettlementAccount is required", new[] { nameof(InterestBearingNetSettlementAccount) }));
+                        if (string.IsNullOrEmpty(DiscountNetSettlementAccount))
+                            result.Add(new ValidationResult("DiscountNetSettlementAccount is required", new[] { nameof(DiscountNetSettlementAccount) }));
+                        break;
+                    case Portfolio_Type_Category.ThirdPartySoloTrade:
+                        if (string.IsNullOrEmpty(InterestBearingConsiderationAccount))
+                            result.Add(new ValidationResult("InterestBearingConsiderationAccount is required", new[] { nameof(InterestBearingConsiderationAccount) }));
+                        if (string.IsNullOrEmpty(DiscountConsiderationAccount))
+                            result.Add(new ValidationResult("DiscountConsiderationAccount is required", new[] { nameof(DiscountConsiderationAccount) }));
                         break;
                 }
             }
