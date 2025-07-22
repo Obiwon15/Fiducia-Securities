@@ -1670,6 +1670,18 @@ namespace RetailCore_Securities_Management.Infrastructure.Migrations
                     b.Property<string>("Department")
                         .HasColumnType("text");
 
+                    b.Property<string>("DiscountConsiderationAccount")
+                        .HasColumnType("text");
+
+                    b.Property<string>("DiscountConsiderationAccountName")
+                        .HasColumnType("text");
+
+                    b.Property<string>("DiscountNetSettlementAccount")
+                        .HasColumnType("text");
+
+                    b.Property<string>("DiscountNetSettlementAccountName")
+                        .HasColumnType("text");
+
                     b.Property<string>("Discount_PremiumAccount")
                         .HasColumnType("text");
 
@@ -1680,6 +1692,18 @@ namespace RetailCore_Securities_Management.Infrastructure.Migrations
                         .HasColumnType("text");
 
                     b.Property<string>("FaceValueAccountName")
+                        .HasColumnType("text");
+
+                    b.Property<string>("InterestBearingConsiderationAccount")
+                        .HasColumnType("text");
+
+                    b.Property<string>("InterestBearingConsiderationAccountName")
+                        .HasColumnType("text");
+
+                    b.Property<string>("InterestBearingNetSettlementAccount")
+                        .HasColumnType("text");
+
+                    b.Property<string>("InterestBearingNetSettlementAccountName")
                         .HasColumnType("text");
 
                     b.Property<string>("Mtm_Adjustment_Account")
@@ -1780,10 +1804,34 @@ namespace RetailCore_Securities_Management.Infrastructure.Migrations
                     b.Property<string>("Department")
                         .HasColumnType("text");
 
+                    b.Property<string>("DiscountConsiderationAccount")
+                        .HasColumnType("text");
+
+                    b.Property<string>("DiscountConsiderationAccountName")
+                        .HasColumnType("text");
+
+                    b.Property<string>("DiscountNetSettlementAccount")
+                        .HasColumnType("text");
+
+                    b.Property<string>("DiscountNetSettlementAccountName")
+                        .HasColumnType("text");
+
                     b.Property<Guid>("InitiatorId")
                         .HasColumnType("uuid");
 
                     b.Property<string>("InitiatorName")
+                        .HasColumnType("text");
+
+                    b.Property<string>("InterestBearingConsiderationAccount")
+                        .HasColumnType("text");
+
+                    b.Property<string>("InterestBearingConsiderationAccountName")
+                        .HasColumnType("text");
+
+                    b.Property<string>("InterestBearingNetSettlementAccount")
+                        .HasColumnType("text");
+
+                    b.Property<string>("InterestBearingNetSettlementAccountName")
                         .HasColumnType("text");
 
                     b.Property<string>("LastComment")
