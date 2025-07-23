@@ -243,7 +243,7 @@ namespace Securities_Maturity_Processing.Services
             }
 
             // Completion log after all jobs processed
-            await _eocLogService.PublishEocActivityLog(new EocActivityLogModel
+           /* await _eocLogService.PublishEocActivityLog(new EocActivityLogModel
             {
                 RequestModel = model,
                 ActivityStatus = failCount == 0 ? ActivityStatus.Successful.ToString() : ActivityStatus.Failed.ToString(),
@@ -256,7 +256,7 @@ namespace Securities_Maturity_Processing.Services
                 TotalFailed = failCount,
                 IsSuccess = failCount == 0,
                 LogObjects = [],
-            });
+            });*/
         }
 
         public async Task<JournalPostResponse> PostJournal(SecurityMaturityEodJob job)
