@@ -61,93 +61,115 @@ namespace Securities_Maturity_Processing.Services
 
             var maturityJobEntries = new List<SecurityMaturityEodJob>();
 
-            foreach (var product in maturingProducts)
+            try
             {
-                var bookings = await _bookingRepo.GetAsync(b => b.SecurityName == product.SecurityName && b.MaturityDate == coreBankingDate && b.Deleted == false);
-
-                if (!bookings.Any())
+                foreach (var product in maturingProducts)
                 {
-                    _logger.LogWarning($"No bookings found for {product.InstrumentName}");
-                    continue;
-                }
+                    var bookings = await _bookingRepo.GetAsync(b => b.SecurityName == product.SecurityName && b.MaturityDate == coreBankingDate && b.Deleted == false);
 
-                foreach (var booking in bookings)
-                {
-                    // Check if a maturity job for this booking already exists
-                    var existingJob = await _maturityJobRepo.GetBy(x =>
-                        x.ProductId == product.Id &&
-                        x.SecurityBookingId == booking.Id &&
-                        x.MaturityDate == coreBankingDate);
-
-                    if (existingJob != null)
+                    if (!bookings.Any())
                     {
-                        _logger.LogInformation($"Skipping existing maturity job for BookingId: {booking.Id}, ProductId: {product.Id}");
+                        _logger.LogWarning($"No bookings found for {product.InstrumentName}");
                         continue;
                     }
 
-                    var subCategory = TryParseCategory(product.InstrumentName);
-
-                    var portfolio = await _portfolioRepo.GetBy(x => x.Category == booking.Portfolio_Type_Category && x.Deleted == false && x.Sub_Category == subCategory && x.State == ProductState.Active);
-
-                    if (portfolio == null)
+                    foreach (var booking in bookings)
                     {
-                        _logger.LogError($"Missing portfolio for {bookings.First().Portfolio_Type_Category}");
-                        continue;
+                        // Check if a maturity job for this booking already exists
+                        var existingJob = await _maturityJobRepo.GetBy(x =>
+                            x.ProductId == product.Id &&
+                            x.SecurityBookingId == booking.Id &&
+                            x.MaturityDate == coreBankingDate);
+
+                        if (existingJob != null)
+                        {
+                            _logger.LogInformation($"Skipping existing maturity job for BookingId: {booking.Id}, ProductId: {product.Id}");
+                            continue;
+                        }
+
+                        var subCategory = TryParseCategory(product.InstrumentName);
+
+                        var portfolio = await _portfolioRepo.GetBy(x => x.Category == booking.Portfolio_Type_Category && x.Deleted == false && x.Sub_Category == subCategory && x.State == ProductState.Active);
+
+                        if (portfolio == null)
+                        {
+                            _logger.LogError($"Missing portfolio for {bookings.First().Portfolio_Type_Category}");
+                            continue;
+                        }
+
+                        maturityJobEntries.Add(new SecurityMaturityEodJob
+                        {
+                            Id = Guid.NewGuid(),
+                            ProductId = product.Id,
+                            SecurityBookingId = booking.Id,
+                            InstrumentName = booking.SecurityName,
+                            SecurityName = booking.SecurityName,
+                            MaturityDate = coreBankingDate,
+                            FaceValue = booking.FaceValue,
+                            CBN_NostroAccount = portfolio.CBN_NostroAccount,
+                            FaceValueAccount = portfolio.FaceValueAccount,
+                            NewInvestmentAccount = portfolio.NewInvestmentAccount,
+                            Category = portfolio.Category,
+                            IsSuccessful = false,
+                            RetryCount = 0,
+                            IsFinalFailure = false,
+                            Created_At = DateTime.UtcNow,
+                            Created_By = model.eocRunName,
+                            Created_By_Branch = model.branchCode,
+                            Created_By_BranchName = model.branchName,
+                            Created_By_Id = model.id,
+                            Currency = product.Currency,
+                            EocRequestModel = JsonConvert.SerializeObject(model)
+                        });
                     }
-
-                    maturityJobEntries.Add(new SecurityMaturityEodJob
-                    {
-                        Id = Guid.NewGuid(),
-                        ProductId = product.Id,
-                        SecurityBookingId = booking.Id,
-                        InstrumentName = booking.SecurityName,
-                        SecurityName = booking.SecurityName,
-                        MaturityDate = coreBankingDate,
-                        FaceValue = booking.FaceValue,
-                        CBN_NostroAccount = portfolio.CBN_NostroAccount,
-                        FaceValueAccount = portfolio.FaceValueAccount,
-                        NewInvestmentAccount = portfolio.NewInvestmentAccount,
-                        Category = portfolio.Category,
-                        IsSuccessful = false,
-                        RetryCount = 0,
-                        IsFinalFailure = false,
-                        Created_At = DateTime.UtcNow,
-                        Created_By = model.eocRunName,
-                        Created_By_Branch = model.branchCode,
-                        Created_By_BranchName = model.branchName,
-                        Created_By_Id = model.id,
-                        Currency = product.Currency,
-                        EocRequestModel = JsonConvert.SerializeObject(model)
-                    });
                 }
+
+                if (maturityJobEntries.Any())
+                    await _maturityJobRepo.AddManyAsync(maturityJobEntries);
+
+                await ExecuteTransaction(model);
+                var logObjects = maturityJobEntries
+                    .Select(job => new LogObject
+                    {
+                        accountNumber = job.CBN_NostroAccount,
+                        amountToAccrue = job.FaceValue
+                    }).ToList();
+                var logmessage = $"Maturity Processing initiated for {maturityJobEntries.Count} securities with total face value {maturityJobEntries.Sum(x => x.FaceValue)}";
+
+                await _eocLogService.PublishEocActivityLog(new EocActivityLogModel
+                {
+                    RequestModel = model,
+                    ActivityStatus = ActivityStatus.Successful.ToString(),
+                    LogMessage = logmessage,
+                    LogLevel = LogLevel.Information.ToString(),
+                    AuditLogToken = "Null",
+                    ImpactedDatabaseTables = ["SecurityMaturityEodJob"],
+                    HasActivityRunEnded = false,
+                    TotalSuccessful = maturityJobEntries.Count,
+                    TotalFailed = 0,
+                    IsSuccess = true,
+                    LogObjects = logObjects
+                });
             }
-
-            if (maturityJobEntries.Any())
-                await _maturityJobRepo.AddManyAsync(maturityJobEntries);
-
-            await ExecuteTransaction(model);
-            var logObjects = maturityJobEntries
-                .Select(job => new LogObject
-                {
-                    accountNumber = job.CBN_NostroAccount,
-                    amountToAccrue = job.FaceValue
-                }).ToList();
-            var logmessage = $"Maturity Processing initiated for {maturityJobEntries.Count} securities with total face value {maturityJobEntries.Sum(x => x.FaceValue)}";
-
-            await _eocLogService.PublishEocActivityLog(new EocActivityLogModel
+            catch (Exception ex)
             {
-                RequestModel = model,
-                ActivityStatus = ActivityStatus.Successful.ToString(),
-                LogMessage = logmessage,
-                LogLevel = LogLevel.Information.ToString(),
-                AuditLogToken = "Null",
-                ImpactedDatabaseTables = ["SecurityMaturityEodJob"],
-                HasActivityRunEnded = false,
-                TotalSuccessful = 0,
-                TotalFailed = 0,
-                IsSuccess = false,
-                LogObjects = logObjects
-            });
+                _logger.LogError(ex, "Fatal error in maturity processing");
+                await _eocLogService.PublishEocActivityLog(new EocActivityLogModel
+                {
+                    RequestModel = model,
+                    ActivityStatus = ActivityStatus.Failed.ToString(),
+                    LogMessage = $"Fatal error in maturity processing: {ex.Message}",
+                    LogLevel = LogLevel.Error.ToString(),
+                    AuditLogToken = "Null",
+                    ImpactedDatabaseTables = ["SecurityMaturityEodJob"],
+                    HasActivityRunEnded = true,
+                    TotalSuccessful = 0,
+                    TotalFailed = maturityJobEntries.Count,
+                    IsSuccess = false,
+                    LogObjects = []
+                });
+                throw;
+            }
             return "DONE";
         }
 
@@ -156,6 +178,8 @@ namespace Securities_Maturity_Processing.Services
             var unprocessedJobs = await _maturityJobRepo.GetAsync(x => !x.IsSuccessful && !x.IsFinalFailure && x.Status == Status.Pending);
             var journalRsp = new JournalPostResponse();
             var journalReq = new JournalPostModel();
+            int successCount = 0;
+            int failCount = 0;
 
             foreach (var job in unprocessedJobs)
             {
@@ -169,6 +193,7 @@ namespace Securities_Maturity_Processing.Services
                         job.TransactionReference = journalRsp.value?.transactionId;
                         job.Remarks = journalRsp.responseDescription;
                         job.Status = Status.Completed;
+                        successCount++;
 
                         await _productRepo.UpdateAsync(new Product
                         {
@@ -180,6 +205,7 @@ namespace Securities_Maturity_Processing.Services
                         job.FailureReason = journalRsp.ErrorMessage;
                         job.Remarks = $"Failed: {journalRsp.ErrorMessage}";
                         job.IsFinalFailure = journalRsp.hasError;
+                        failCount++;
 
                         _logger.LogInformation(journalRsp?.ErrorMessage ?? $"Journal Posting error {journalRsp.ErrorMessage} for {job.Id} | {job.InstrumentName}");
                     }
@@ -188,6 +214,7 @@ namespace Securities_Maturity_Processing.Services
                         job.FailureReason = journalRsp.ErrorMessage ?? "unable to process journal posting";
                         job.Remarks = $"Failed: {journalRsp.ErrorMessage}";
                         job.IsFinalFailure = true;
+                        failCount++;
 
                         _logger.LogInformation(journalRsp?.ErrorMessage ?? $"Journal Posting returned Null for {job.Id} | {job.InstrumentName}");
                     }
@@ -196,7 +223,7 @@ namespace Securities_Maturity_Processing.Services
                     job.JournalResponse = JsonConvert.SerializeObject(journalRsp);
                     job.Updated_At = DateTime.UtcNow;
 
-
+                    
                     _logger.LogInformation($"Maturity processed for {job.InstrumentName}");
                 }
                 catch (Exception ex)
@@ -205,6 +232,7 @@ namespace Securities_Maturity_Processing.Services
                     job.FailureReason = ex.Message;
                     job.Remarks = $"Failed: {ex.Message}";
                     job.IsFinalFailure = job.RetryCount >= 3;
+                    failCount++;
                     _logger.LogError(ex, $"Failed processing {job.InstrumentName}");
 
                     await _eocLogService.PublishEocActivityLog(new EocActivityLogModel
@@ -216,8 +244,8 @@ namespace Securities_Maturity_Processing.Services
                         AuditLogToken = "Null",
                         ImpactedDatabaseTables = ["SecurityMaturityEodJob"],
                         HasActivityRunEnded = false,
-                        TotalSuccessful = 0,
-                        TotalFailed = 0,
+                        TotalSuccessful = successCount,
+                        TotalFailed = failCount,
                         IsSuccess = false,
                         LogObjects = [],
                     });
@@ -235,12 +263,28 @@ namespace Securities_Maturity_Processing.Services
                     AuditLogToken = "Null",
                     ImpactedDatabaseTables = ["SecurityMaturityEodJob"],
                     HasActivityRunEnded = !job.IsFinalFailure,
-                    TotalSuccessful = 0,
-                    TotalFailed = 0,
+                    TotalSuccessful = successCount,
+                    TotalFailed = failCount,
                     IsSuccess = !job.IsFinalFailure,
                     LogObjects = [],
                 });
             }
+
+            // Completion log after all jobs processed
+            await _eocLogService.PublishEocActivityLog(new EocActivityLogModel
+            {
+                RequestModel = model,
+                ActivityStatus = failCount == 0 ? ActivityStatus.Successful.ToString() : ActivityStatus.Failed.ToString(),
+                LogMessage = $"Completed maturity processing. Success: {successCount}, Failed: {failCount}",
+                LogLevel = failCount == 0 ? LogLevel.Information.ToString() : LogLevel.Error.ToString(),
+                AuditLogToken = "Null",
+                ImpactedDatabaseTables = ["SecurityMaturityEodJob"],
+                HasActivityRunEnded = true,
+                TotalSuccessful = successCount,
+                TotalFailed = failCount,
+                IsSuccess = failCount == 0,
+                LogObjects = [],
+            });
         }
 
         public async Task<JournalPostResponse> PostJournal(SecurityMaturityEodJob job)
