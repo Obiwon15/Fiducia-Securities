@@ -321,7 +321,7 @@ public class CouponPaymentService : ICouponPaymentService
         booking.AccruedInterest = 0; // Reset accrued interest after coupon payment
         await _securityBookings.UpdateAsync(booking);
       
-        var logmessage = $"";
+        var logmessage = $"Successfully processed coupon payment for {booking.SecurityCode} with amount {payment.CouponAmount:N2} {booking.Currency}";
 
         await _eocLogService.PublishEocActivityLog(new EocActivityLogModel
         {
