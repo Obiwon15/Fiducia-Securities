@@ -241,6 +241,22 @@ namespace Securities_Maturity_Processing.Services
                     LogObjects = [],
                 });
             }
+
+            // Completion log after all jobs processed
+            await _eocLogService.PublishEocActivityLog(new EocActivityLogModel
+            {
+                RequestModel = model,
+                ActivityStatus = failCount == 0 ? ActivityStatus.Successful.ToString() : ActivityStatus.Failed.ToString(),
+                LogMessage = $"Completed maturity processing. Success: {successCount}, Failed: {failCount}",
+                LogLevel = failCount == 0 ? LogLevel.Information.ToString() : LogLevel.Error.ToString(),
+                AuditLogToken = "Null",
+                ImpactedDatabaseTables = ["SecurityMaturityEodJob"],
+                HasActivityRunEnded = true,
+                TotalSuccessful = successCount,
+                TotalFailed = failCount,
+                IsSuccess = failCount == 0,
+                LogObjects = [],
+            });
         }
 
         public async Task<JournalPostResponse> PostJournal(SecurityMaturityEodJob job)
