@@ -6,6 +6,7 @@ using RetailCore_Securities_Management.Domain.Entities.GLMapping;
 using RetailCore_Securities_Management.Domain.Models;
 using RetailCore_Securities_Management.Infrastructure;
 using RetailCore_Securities_Management.Infrastructure.Migrations;
+using RetailCore_Securities_Management.Service.Features.EocLogFeature;
 using RetailCore_Securities_Management.Service.Features.JournalPostingFeatures.Models;
 using RetailCore_Securities_Management.Service.Features.LoginFeature;
 using RetailCore_Securities_Management.Service.Util;
@@ -24,9 +25,11 @@ public class CouponPaymentService : ICouponPaymentService
     private readonly IGenericRepository<CouponPayment> _couponPayments;
     private readonly IHttpHelper _httpClient;
     private readonly ILogger<CouponPaymentService> _logger;
+    private readonly IEocLogService _eocLogService;
     private readonly ILoginService _loginService;
     private readonly BondsCalculator _calculator;
     private readonly SecurityDbContext _dbContext;
+
     private const int MAX_RETRY_ATTEMPTS = 3;
     private const int RETRY_DELAY_MS = 1000;
 
@@ -40,7 +43,8 @@ public class CouponPaymentService : ICouponPaymentService
         IHttpHelper httpClient,
         IGenericRepository<Product> productRepository,
         SecurityDbContext dbContext,
-        ILoginService loginService)
+        ILoginService loginService,
+        IEocLogService eocLogService)
     {
         _logger = logger;
         _calculator = new BondsCalculator();
@@ -53,6 +57,7 @@ public class CouponPaymentService : ICouponPaymentService
         _productRepository = productRepository;
         _dbContext = dbContext;
         _loginService = loginService;
+        _eocLogService = eocLogService;
     }
 
     public async Task<CouponPaymentSummary> ProcessCouponPayments(
@@ -125,6 +130,7 @@ public class CouponPaymentService : ICouponPaymentService
                             coreBankingDate,
                             loginResponse,
                             summary,
+                            model,
                             cancellationToken);
 
                         // Start new transaction for status update
@@ -156,6 +162,21 @@ public class CouponPaymentService : ICouponPaymentService
                             var errorMsg = $"Failed to update schedule status: {ex.Message}";
                             LogError(summary, errorMsg);
                             batchErrors.Add($"Schedule {couponSchedule.Id}: {errorMsg}");
+
+                            await _eocLogService.PublishEocActivityLog(new EocActivityLogModel
+                            {
+                                RequestModel = model,
+                                ActivityStatus = ActivityStatus.Failed.ToString(),
+                                LogMessage = errorMsg,
+                                LogLevel = LogLevel.Error.ToString(),
+                                AuditLogToken = "Null",
+                                ImpactedDatabaseTables = ["CouponSchedule"],
+                                HasActivityRunEnded = false,
+                                TotalSuccessful = 0,
+                                TotalFailed = 0,
+                                IsSuccess = false,
+                                LogObjects = [],
+                            });
                         }
                     }
                     catch (Exception ex)
@@ -181,6 +202,21 @@ public class CouponPaymentService : ICouponPaymentService
                             var updateErrorMsg = $"Failed to update error status: {updateEx.Message}";
                             LogError(summary, updateErrorMsg);
                             batchErrors.Add($"Schedule {couponSchedule.Id}: {updateErrorMsg}");
+
+                            await _eocLogService.PublishEocActivityLog(new EocActivityLogModel
+                            {
+                                RequestModel = model,
+                                ActivityStatus = ActivityStatus.Failed.ToString(),
+                                LogMessage = updateErrorMsg,
+                                LogLevel = LogLevel.Error.ToString(),
+                                AuditLogToken = "Null",
+                                ImpactedDatabaseTables = ["CouponSchedule"],
+                                HasActivityRunEnded = false,
+                                TotalSuccessful = 0,
+                                TotalFailed = 0,
+                                IsSuccess = false,
+                                LogObjects = [],
+                            });
                         }
                     }
                 }
@@ -206,7 +242,41 @@ public class CouponPaymentService : ICouponPaymentService
         {
             LogError(summary, $"Fatal error in coupon payment processing: {ex.Message}");
             _logger.LogError(ex, "Fatal error in coupon payment processing - JobId: {JobId}, RunName: {RunName}, Stage: {StageName} ({StageId}), Activity: {ActivityName} ({ActivityId}), Module: {Module}, Branch: {BranchName} ({BranchCode}), Date: {ProcessingDate}, EocId: {EocId}", model.eocRunId, model.eocRunName, model.stageName, model.stageId, model.activityName, model.activityId, model.module, model.branchName, model.branchCode, coreBankingDate, model.id);
+
+            await _eocLogService.PublishEocActivityLog(new EocActivityLogModel
+            {
+                RequestModel = model,
+                ActivityStatus = ActivityStatus.Failed.ToString(),
+                LogMessage = $"Fatal error in coupon payment processing: {ex.Message}",
+                LogLevel = LogLevel.Error.ToString(),
+                AuditLogToken = "Null",
+                ImpactedDatabaseTables = ["CouponSchedule", "CouponPayment", "SecurityTransaction"],
+                HasActivityRunEnded = true,
+                TotalSuccessful = summary.ProcessedPaymentsCount,
+                TotalFailed = summary.ErrorCount + 1,
+                IsSuccess = false,
+                LogObjects = []
+            });
             throw;
+        }
+
+        // After the do-while loop
+        if (summary.ProcessedPaymentsCount > 0)
+        {
+            await _eocLogService.PublishEocActivityLog(new EocActivityLogModel
+            {
+                RequestModel = model,
+                ActivityStatus = ActivityStatus.Successful.ToString(), // Use Successful for completion
+                LogMessage = $"Completed processing {summary.ProcessedPaymentsCount} coupon payments. Customer Payments: {summary.TotalCustomerPayments:N2}, Proprietary Income: {summary.TotalProprietaryIncome:N2}",
+                LogLevel = LogLevel.Information.ToString(),
+                AuditLogToken = "Null",
+                ImpactedDatabaseTables = ["CouponSchedule", "CouponPayment", "SecurityTransaction"],
+                HasActivityRunEnded = true,
+                TotalSuccessful = summary.ProcessedPaymentsCount,
+                TotalFailed = summary.ErrorCount,
+                IsSuccess = summary.ErrorCount == 0,
+                LogObjects = []
+            });
         }
 
         return summary;
@@ -225,6 +295,7 @@ public class CouponPaymentService : ICouponPaymentService
         SecurityBooking booking,
         CouponSchedule coupon,
         DateOnly processingDate,
+        EocRequestModel model,
         LoginResponse loginToken)
     {
         var product = await _productRepository.GetByIdAsync(booking.ProductId);
@@ -266,7 +337,9 @@ public class CouponPaymentService : ICouponPaymentService
             booking,
             portfolioCategory,
             loginToken,
-            processingDate);
+            processingDate,
+            model // Pass model for logging
+        );
 
         if (!journalResponse.IsSuccess)
         {
@@ -283,7 +356,30 @@ public class CouponPaymentService : ICouponPaymentService
         // Update booking's interest
         booking.AccruedInterest = 0; // Reset accrued interest after coupon payment
         await _securityBookings.UpdateAsync(booking);
+      
+        var logmessage = $"Successfully processed coupon payment for {booking.SecurityCode} with amount {payment.CouponAmount:N2} {booking.Currency}";
 
+        await _eocLogService.PublishEocActivityLog(new EocActivityLogModel
+        {
+            RequestModel = model,
+            ActivityStatus = ActivityStatus.Successful.ToString(),
+            LogMessage = logmessage,
+            LogLevel = LogLevel.Information.ToString(),
+            AuditLogToken = "Null",
+            ImpactedDatabaseTables = ["CouponPayment", "SecurityTransaction"],
+            HasActivityRunEnded = false,
+            TotalSuccessful = 1,
+            TotalFailed = 0,
+            IsSuccess = true,
+            LogObjects =
+            [
+                new LogObject
+                    {
+                        accountNumber =  portfolioCategory.CouponRecievableAccount,
+                        amountToAccrue = payment.CouponAmount,
+                    }
+            ]
+        });
         return payment;
     }
 
@@ -316,14 +412,15 @@ public class CouponPaymentService : ICouponPaymentService
         SecurityBooking booking,
         PortfolioCategory portfolioCategory,
         LoginResponse token,
-        DateOnly processingDate)
+        DateOnly processingDate,
+        EocRequestModel model) // Added model for logging
     {
         var transactionId = payment.TransactionReference;
         var retryCount = 0;
         (bool status, string message, JournalPostResponse data) result;
 
         // Create base journal model
-        var model = new JournalPostModel
+        var journalModel = new JournalPostModel
         {
             requestId = transactionId,
             currencyCode = booking.Currency ?? "NG",//TODO: Remove before prod , just for test
@@ -335,9 +432,9 @@ public class CouponPaymentService : ICouponPaymentService
             ChannelId = "EOC_001"
         };
 
-        AddCouponPaymentJournalEntries(model, payment, booking, portfolioCategory);
+        AddCouponPaymentJournalEntries(journalModel, payment, booking, portfolioCategory);
 
-        SetJournalDefaults(model, booking);
+        SetJournalDefaults(journalModel, booking);
 
         do
         {
@@ -356,7 +453,7 @@ public class CouponPaymentService : ICouponPaymentService
                 booking.Id, payment.CouponAmount, transactionId);
 
             result = await _httpClient.PostDatawithkey<JournalPostResponse>(
-                model,
+                journalModel,
                 url,
                 token.access,
                 EnvNames.ServiceKey,
@@ -375,9 +472,33 @@ public class CouponPaymentService : ICouponPaymentService
 
         if (!result.status || result.data == null || !result.data.IsSuccess)
         {
+            var errorMessage = result.message ?? result.data?.ErrorMessage ?? "Unknown error";
             _logger.LogError(
                 "Journal posting failed after {RetryCount} attempts - Booking: {BookingId}, Error: {Error}, TransactionId: {TransactionId}",
-                retryCount, booking.Id, result.message ?? result.data?.ErrorMessage, transactionId);
+                retryCount, booking.Id, errorMessage, transactionId);
+
+            await _eocLogService.PublishEocActivityLog(new EocActivityLogModel
+            {
+                RequestModel = model,
+                ActivityStatus = ActivityStatus.Failed.ToString(),
+                LogMessage = $"Journal posting failed for booking {booking.Id} after {retryCount} attempts: {errorMessage}",
+                LogLevel = LogLevel.Error.ToString(),
+                AuditLogToken = "Null",
+                ImpactedDatabaseTables = ["SecurityTransaction"],
+                HasActivityRunEnded = false,
+                TotalSuccessful = 0,
+                TotalFailed = 1,
+                IsSuccess = false,
+                LogObjects =
+                [
+                    new LogObject
+                    {
+                        accountNumber = booking.SecurityCode,
+                        amountToAccrue = payment.CouponAmount,
+                        reasonForFailure = errorMessage
+                    }
+                ]
+            });
         }
 
         return result.data;
@@ -521,6 +642,7 @@ public class CouponPaymentService : ICouponPaymentService
         DateOnly processingDate,
         LoginResponse loginToken,
         CouponPaymentSummary summary,
+        EocRequestModel model,
         CancellationToken cancellationToken)
     {
         var successCount = 0;
@@ -560,6 +682,7 @@ public class CouponPaymentService : ICouponPaymentService
                     position,
                     schedule,
                     processingDate,
+                    model,
                     loginToken);
 
                 if (payment != null)
@@ -585,17 +708,29 @@ public class CouponPaymentService : ICouponPaymentService
                 errors.Add($"Error processing position {position.Id}: {ex.Message}");
                 LogError(summary, errors.Last());
 
-                // Save failed payment record if not dry run
-
-                try
+                await _eocLogService.PublishEocActivityLog(new EocActivityLogModel
                 {
-                    var failedPayment = CreateFailedPaymentRecord(position, schedule, processingDate, ex.Message);
-                    await _couponPayments.AddAsync(failedPayment);
-                }
-                catch (Exception saveEx)
-                {
-                    LogError(summary, $"Failed to save failed payment record: {saveEx.Message}");
-                }
+                    RequestModel = model,
+                    ActivityStatus = ActivityStatus.Failed.ToString(),
+                    LogMessage = $"Failed to process position for {position.SecurityCode}: {ex.Message}",
+                    LogLevel = LogLevel.Error.ToString(),
+                    AuditLogToken = "Null",
+                    ImpactedDatabaseTables = ["CouponPayment", "SecurityTransaction"],
+                    HasActivityRunEnded = false,
+                    TotalSuccessful = successCount,
+                    TotalFailed = failureCount,
+                    IsSuccess = false,
+                    LogObjects =
+                    [
+                        new LogObject
+                        {
+                            accountNumber = position.SecurityCode,
+                            amountToAccrue = 0,
+                            reasonForFailure = ex.Message
+                        }
+                    ]
+                });
+                // ...existing code...
             }
         }
 

@@ -7,6 +7,7 @@ using RetailCore_Securities_Management.Domain.Entities.GLMapping;
 using RetailCore_Securities_Management.Domain.Models;
 using RetailCore_Securities_Management.Infrastructure;
 using RetailCore_Securities_Management.Infrastructure.Migrations;
+using RetailCore_Securities_Management.Service.Features.EocLogFeature;
 using RetailCore_Securities_Management.Service.Features.FiscalPeriodFeature;
 using RetailCore_Securities_Management.Service.Features.JournalPostingFeatures;
 using RetailCore_Securities_Management.Service.Features.JournalPostingFeatures.Models;
@@ -21,6 +22,7 @@ using System.Runtime.InteropServices.Marshalling;
 using System.Text;
 using System.Text.Json;
 using System.Threading.Tasks;
+using LogLevel = Microsoft.Extensions.Logging.LogLevel;
 
 namespace Securities_Maturity_Processing.Services
 {
@@ -32,12 +34,13 @@ namespace Securities_Maturity_Processing.Services
         private readonly IGenericRepository<SecurityTransaction> _transactionRepo;
         private readonly IGenericRepository<SecurityMaturityEodJob> _maturityJobRepo;
         private readonly ILogger<MaturityProcessingService> _logger;
+        private readonly IEocLogService _eocLogService;
         private readonly IFiscalPeriod _fiscalPeriod;
         private readonly ILoginService _loginService;
         private readonly IHttpHelper _client;
 
 
-        public MaturityProcessingService(IGenericRepository<Product> productRepo, IGenericRepository<SecurityBooking> bookingRepo, IGenericRepository<PortfolioCategory> portfolioRepo, IGenericRepository<SecurityTransaction> transactionRepo, IGenericRepository<SecurityMaturityEodJob> maturityJobRepo, ILogger<MaturityProcessingService> logger, IFiscalPeriod fiscalPeriod, ILoginService loginService, IHttpHelper client)
+        public MaturityProcessingService(IGenericRepository<Product> productRepo, IGenericRepository<SecurityBooking> bookingRepo, IGenericRepository<PortfolioCategory> portfolioRepo, IGenericRepository<SecurityTransaction> transactionRepo, IGenericRepository<SecurityMaturityEodJob> maturityJobRepo, ILogger<MaturityProcessingService> logger, IFiscalPeriod fiscalPeriod, ILoginService loginService, IHttpHelper client, IEocLogService eocLogService)
         {
             _productRepo = productRepo;
             _bookingRepo = bookingRepo;
@@ -48,6 +51,7 @@ namespace Securities_Maturity_Processing.Services
             _fiscalPeriod = fiscalPeriod;
             _loginService = loginService;
             _client = client;
+            _eocLogService = eocLogService;
         }
 
         public async Task<string> ProcessMaturingSecuritiesAsync(EocRequestModel model)
@@ -121,12 +125,33 @@ namespace Securities_Maturity_Processing.Services
             if (maturityJobEntries.Any())
                 await _maturityJobRepo.AddManyAsync(maturityJobEntries);
 
-            await ExecuteTransaction();
+            await ExecuteTransaction(model);
+            var logObjects = maturityJobEntries
+                .Select(job => new LogObject
+                {
+                    accountNumber = job.CBN_NostroAccount,
+                    amountToAccrue = job.FaceValue
+                }).ToList();
+            var logmessage = $"Maturity Processing initiated for {maturityJobEntries.Count} securities with total face value {maturityJobEntries.Sum(x => x.FaceValue)}";
 
+            await _eocLogService.PublishEocActivityLog(new EocActivityLogModel
+            {
+                RequestModel = model,
+                ActivityStatus = ActivityStatus.Successful.ToString(),
+                LogMessage = logmessage,
+                LogLevel = LogLevel.Information.ToString(),
+                AuditLogToken = "Null",
+                ImpactedDatabaseTables = ["SecurityMaturityEodJob"],
+                HasActivityRunEnded = false,
+                TotalSuccessful = 0,
+                TotalFailed = 0,
+                IsSuccess = false,
+                LogObjects = logObjects
+            });
             return "DONE";
         }
 
-        public async Task ExecuteTransaction()
+        public async Task ExecuteTransaction(EocRequestModel model)
         {
             var unprocessedJobs = await _maturityJobRepo.GetAsync(x => !x.IsSuccessful && !x.IsFinalFailure && x.Status == Status.Pending);
             var journalRsp = new JournalPostResponse();
@@ -181,16 +206,62 @@ namespace Securities_Maturity_Processing.Services
                     job.Remarks = $"Failed: {ex.Message}";
                     job.IsFinalFailure = job.RetryCount >= 3;
                     _logger.LogError(ex, $"Failed processing {job.InstrumentName}");
+
+                    await _eocLogService.PublishEocActivityLog(new EocActivityLogModel
+                    {
+                        RequestModel = model,
+                        ActivityStatus = ActivityStatus.Failed.ToString(),
+                        LogMessage = ex.Message,
+                        LogLevel = LogLevel.Error.ToString(),
+                        AuditLogToken = "Null",
+                        ImpactedDatabaseTables = ["SecurityMaturityEodJob"],
+                        HasActivityRunEnded = false,
+                        TotalSuccessful = 0,
+                        TotalFailed = 0,
+                        IsSuccess = false,
+                        LogObjects = [],
+                    });
                 }
 
                 await _maturityJobRepo.UpdateAsync(job);
                 await InsertTransactionRecordFromJob(job, journalRsp);
+
+                await _eocLogService.PublishEocActivityLog(new EocActivityLogModel
+                {
+                    RequestModel = model,
+                    ActivityStatus = job.IsFinalFailure ? ActivityStatus.Failed.ToString() : ActivityStatus.Successful.ToString(),
+                    LogMessage = job.Remarks,
+                    LogLevel = job.IsFinalFailure ? LogLevel.Error.ToString() : LogLevel.Information.ToString(),
+                    AuditLogToken = "Null",
+                    ImpactedDatabaseTables = ["SecurityMaturityEodJob"],
+                    HasActivityRunEnded = !job.IsFinalFailure,
+                    TotalSuccessful = 0,
+                    TotalFailed = 0,
+                    IsSuccess = !job.IsFinalFailure,
+                    LogObjects = [],
+                });
             }
+
+            // Completion log after all jobs processed
+            await _eocLogService.PublishEocActivityLog(new EocActivityLogModel
+            {
+                RequestModel = model,
+                ActivityStatus = failCount == 0 ? ActivityStatus.Successful.ToString() : ActivityStatus.Failed.ToString(),
+                LogMessage = $"Completed maturity processing. Success: {successCount}, Failed: {failCount}",
+                LogLevel = failCount == 0 ? LogLevel.Information.ToString() : LogLevel.Error.ToString(),
+                AuditLogToken = "Null",
+                ImpactedDatabaseTables = ["SecurityMaturityEodJob"],
+                HasActivityRunEnded = true,
+                TotalSuccessful = successCount,
+                TotalFailed = failCount,
+                IsSuccess = failCount == 0,
+                LogObjects = [],
+            });
         }
 
         public async Task<JournalPostResponse> PostJournal(SecurityMaturityEodJob job)
         {
-               
+
             var creditAccount = job.Category == Portfolio_Type_Category.FVPL ? job.NewInvestmentAccount : job.FaceValueAccount;
 
             var journal = new JournalPostModel
@@ -235,7 +306,7 @@ namespace Securities_Maturity_Processing.Services
                 IsCompleted = journalPosting.IsSuccess,
                 IsJournalPosted = journalPosting.IsSuccess,
                 JournalPayload = job.JournalPayload,
-                JournalResponse = JsonConvert.SerializeObject(journalPosting),  
+                JournalResponse = JsonConvert.SerializeObject(journalPosting),
             };
 
             await _transactionRepo.AddAsync(transaction);
