@@ -52,17 +52,14 @@ namespace RetailCore_Securities_Management.Domain.Common
     {
         //discount
         NIGTB=0,
-
         FGN_Bonds=1,
         Euro_Bonds=2,
         FGN_Euro_Bonds=3,
-
         Corporate_Euro_Bond=4,
         Corporate_Bond=5,
         State_Bond=6,
         Other_Bond=7,       
         Prommisory_Bond=8,
-
         //discount
         NGOMOB=9,
         //discount
