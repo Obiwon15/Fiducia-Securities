@@ -48,7 +48,8 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
             var product = await _repoProduct.GetByIdAsync(booking.ProductId)
                 ?? throw new ValidationException("Product not found");
 
-            var subCategoryEnum = Enum.Parse<Security_Category>(product.InstrumentName);
+            var sanitizedValue = product.InstrumentName.Replace(" ", "_");
+            var subCategoryEnum = Enum.Parse<Security_Category>(sanitizedValue);
 
             var glMapping = await _repoPortfolioCategory.GetBy(c =>
                 c.Category == booking.Portfolio_Type_Category &&
