@@ -53,7 +53,8 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
             //var portfolioAccountDetails = await _repoPortfolioCategory.GetBy(c => c.Category == booking.Portfolio_Type_Category && c.Sub_Category ==product.InterestBearingInstrumentType.Value);
             //&& c.Sub_Category == booking.Portfolio_Type_Sub_Category);
 
-            var subCategoryEnum = Enum.Parse<Security_Category>(product.InstrumentName);
+            var sanitizedValue = product.InstrumentName.Replace(" ", "_");
+            var subCategoryEnum = Enum.Parse<Security_Category>(sanitizedValue);
             var portfolioAccountDetails = await _repoPortfolioCategory.GetBy(c =>
                c.Category == booking.Portfolio_Type_Category &&
                c.Sub_Category == subCategoryEnum &&
