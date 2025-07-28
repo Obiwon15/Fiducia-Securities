@@ -42,8 +42,16 @@ namespace RetailCore_Securities_Management.Service.Features.GLMappingFeature.Por
             //else
             //    records = records.Where(c => c.State != ProductState.Pending);
 
+            //if (filter.Category is not null)
+            //    records = records.Where(c => c.Portfolio_Type_Category == filter.Category.Value);
+
             if (filter.Category is not null)
-                records = records.Where(c => c.Portfolio_Type_Category == filter.Category.Value);
+            {
+                if (filter.Category.Value == Portfolio_Type_Category.ThirdPartySoloTrade || filter.Category.Value == Portfolio_Type_Category.ThirdPartySettlement)
+                    records = records.Where(c => c.Portfolio_Type_Category == Portfolio_Type_Category.ThirdPartySoloTrade || c.Portfolio_Type_Category == Portfolio_Type_Category.ThirdPartySettlement);
+                else
+                    records = records.Where(c => c.Portfolio_Type_Category == filter.Category.Value);
+            }
 
             if (filter.Start_Date is not null)
                 records = records.Where(c => c.Updated_At >= filter.Start_Date.Value.StartofDay());
@@ -70,8 +78,15 @@ namespace RetailCore_Securities_Management.Service.Features.GLMappingFeature.Por
             records = GenericFilters<PortfolioCategoryRequest>
                 .ApplyOwnerFilter(filterBy, user, records);
 
-            if(category is not null)
-                records = records.Where(c=>c.Portfolio_Type_Category == category);
+            //if(category is not null)
+            //    records = records.Where(c=>c.Portfolio_Type_Category == category);
+            if (category is not null)
+            {
+                if (category.Value == Portfolio_Type_Category.ThirdPartySoloTrade || category.Value == Portfolio_Type_Category.ThirdPartySettlement)
+                    records = records.Where(c => c.Portfolio_Type_Category == Portfolio_Type_Category.ThirdPartySoloTrade || c.Portfolio_Type_Category == Portfolio_Type_Category.ThirdPartySettlement);
+                else
+                    records = records.Where(c => c.Portfolio_Type_Category == category.Value);
+            }
 
             var anaytics = new Dictionary<string, int>();
             anaytics.Add("All", records.Count());

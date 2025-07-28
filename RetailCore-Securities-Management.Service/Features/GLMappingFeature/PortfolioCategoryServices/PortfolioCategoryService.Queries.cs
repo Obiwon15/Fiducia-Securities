@@ -44,8 +44,15 @@ namespace RetailCore_Securities_Management.Service.Features.GLMappingFeature.Por
             //else
             //    records = records.Where(c => c.State != ProductState.Pending);
 
+            //if (filter.Category is not null)
+            //    records = records.Where(c => c.Category == filter.Category.Value);
             if (filter.Category is not null)
-                records = records.Where(c => c.Category == filter.Category.Value);
+            {
+                if (filter.Category.Value == Portfolio_Type_Category.ThirdPartySoloTrade || filter.Category.Value == Portfolio_Type_Category.ThirdPartySettlement)
+                    records = records.Where(c => c.Category == Portfolio_Type_Category.ThirdPartySoloTrade || c.Category == Portfolio_Type_Category.ThirdPartySettlement);
+                else
+                    records = records.Where(c => c.Category == filter.Category.Value);
+            }
 
             if (filter.Start_Date is not null)
                 records = records.Where(c => c.Updated_At >= filter.Start_Date.Value.StartofDay());
@@ -70,10 +77,16 @@ namespace RetailCore_Securities_Management.Service.Features.GLMappingFeature.Por
             var records = await _repo.GetAllQueryable(null, null, null);
             records = records.OrderByDescending(c => c.Updated_At).AsQueryable();
 
-            if(category is not null)
-                records = records.Where(c => c.Category == category);
-
-          //  records = records.Where(c => c.State == ProductState.Active | c.State == ProductState.Inactive);
+            //if(category is not null)
+            //    records = records.Where(c => c.Category == category);
+            if (category is not null)
+            {
+                if (category.Value == Portfolio_Type_Category.ThirdPartySoloTrade || category.Value == Portfolio_Type_Category.ThirdPartySettlement)
+                    records = records.Where(c => c.Category == Portfolio_Type_Category.ThirdPartySoloTrade || c.Category == Portfolio_Type_Category.ThirdPartySettlement);
+                else
+                    records = records.Where(c => c.Category == category.Value);
+            }
+            //  records = records.Where(c => c.State == ProductState.Active | c.State == ProductState.Inactive);
 
             records = GenericFilters<PortfolioCategory>
                    .ApplyOwnerFilter(filterBy, user, records);
