@@ -48,13 +48,9 @@ namespace RetailCore_Securities_Management.Service.Features.GLMappingFeature.Por
             if (filter.Category is not null)
             {
                 if (filter.Category.Value == Portfolio_Type_Category.ThirdPartySoloTrade || filter.Category.Value == Portfolio_Type_Category.ThirdPartySettlement)
-                {
                     records = records.Where(c => c.Portfolio_Type_Category == Portfolio_Type_Category.ThirdPartySoloTrade || c.Portfolio_Type_Category == Portfolio_Type_Category.ThirdPartySettlement);
-                }
                 else
-                {
                     records = records.Where(c => c.Portfolio_Type_Category == filter.Category.Value);
-                }
             }
 
             if (filter.Start_Date is not null)
@@ -87,13 +83,9 @@ namespace RetailCore_Securities_Management.Service.Features.GLMappingFeature.Por
             if (category is not null)
             {
                 if (category.Value == Portfolio_Type_Category.ThirdPartySoloTrade || category.Value == Portfolio_Type_Category.ThirdPartySettlement)
-                {
                     records = records.Where(c => c.Portfolio_Type_Category == Portfolio_Type_Category.ThirdPartySoloTrade || c.Portfolio_Type_Category == Portfolio_Type_Category.ThirdPartySettlement);
-                }
                 else
-                {
                     records = records.Where(c => c.Portfolio_Type_Category == category.Value);
-                }
             }
 
             var anaytics = new Dictionary<string, int>();
