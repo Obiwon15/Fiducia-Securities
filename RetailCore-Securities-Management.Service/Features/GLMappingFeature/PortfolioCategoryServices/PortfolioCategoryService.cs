@@ -123,6 +123,7 @@ namespace RetailCore_Securities_Management.Service.Features.GLMappingFeature.Por
                 portfolioCategory.PortfolioRequestId = request.Id;
 
                 portfolioCategory.Created_By = request.Created_By;
+                portfolioCategory.Created_By_Id = user.UserId;
                 portfolioCategory.Created_By_Branch = request.Created_By_Branch;
                 portfolioCategory.Created_By_BranchName = request.Created_By_BranchName;
                 
@@ -208,6 +209,13 @@ namespace RetailCore_Securities_Management.Service.Features.GLMappingFeature.Por
 
         public async Task<AppResponse<bool>> VerifyName(VerifyPortfolioCategoryModel model)
         {
+            bool isThirdParty = model.Category == Portfolio_Type_Category.ThirdPartySoloTrade
+                        || model.Category == Portfolio_Type_Category.ThirdPartySettlement;
+
+            string message = isThirdParty
+            ? "This Ledger already exists for this category"
+            : "This sub category already exists in this category";
+
             var records = await _repo.GetAllQueryable(c => c.Category == model.Category && c.Sub_Category == model.Sub_Category);
            
             if (model.Id is not null)
@@ -216,7 +224,7 @@ namespace RetailCore_Securities_Management.Service.Features.GLMappingFeature.Por
             var record = records.FirstOrDefault();
 
             if (record is not null)
-                throw new ValidationException("This sub category already exist in this category");
+                throw new ValidationException(message);
 
             return new AppResponse<bool>(true, "Name is Available");
         }

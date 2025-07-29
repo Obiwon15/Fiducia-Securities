@@ -53,6 +53,13 @@ namespace RetailCore_Securities_Management.Service.Features.GLMappingFeature.Por
 
         public static void RequestMapping(NewPortfolioCategoryModel model, RequestType requestType, string actiontype, AppUser user, JsonSerializerOptions options, PortfolioCategoryRequest request)
         {
+            bool isThirdParty = model.Category == Portfolio_Type_Category.ThirdPartySoloTrade
+                    || model.Category == Portfolio_Type_Category.ThirdPartySettlement;
+
+            string categoryText = isThirdParty
+                ? $"{actiontype} of {model.Category}"
+                : $"{actiontype} of {model.Category} {model.Sub_Category}";
+
             request.InitiatorId = Guid.Parse(user.UserId);
             request.InitiatorName = user.FullName;
             request.Created_By = user.FullName;
@@ -62,7 +69,7 @@ namespace RetailCore_Securities_Management.Service.Features.GLMappingFeature.Por
             request.RequestType = requestType;
             request.MetaInfo = JsonSerializer.Serialize<NewPortfolioCategoryModel>(model, options);
             request.RequestStatus = RequestStatus.Draft;
-            request.Request = $"{actiontype} of {model.Category.ToString()} {model.Sub_Category.ToString()}";
+            request.Request = categoryText;
             request.Department = user.Department;
             request.Portfolio_Type_Category = model.Category;
             request.DiscountNetSettlementAccount = model.DiscountNetSettlementAccount;
