@@ -693,7 +693,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
         //make API call to Journal Posting to debit and credit the accounts
 
         private async Task ApproveSettlement(SecurityBookingRequest request, AppUser user, string token)
-        {
+        {  
 
 
 
@@ -1336,10 +1336,8 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                     }
 
                     await _securityBookingRepository.UpdateAsync(securityBooking);
-
-
-
                     break;
+
                 case BookingTransactionType.Sell:
                     if (existingSecurity is null)
                     {
@@ -1362,6 +1360,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                     else
                     {
                         var newfacevalue = existingSecurity.FaceValue - st.FaceValue;
+                       
                         if (newfacevalue < 0)
                         {
                             //over sell a long position
