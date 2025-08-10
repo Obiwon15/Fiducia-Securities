@@ -368,13 +368,20 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
             request.JournalPostingReference = journalTransactionCode;
             st.JournalPostingReference = journalTransactionCode;
 
-            //TODO: Replace the code below with the actual code to get the account details to credit and debit
-            //var portfolioAccountDetails = await _repoPortfolioCategory.GetBy(c => c.Category == Portfolio_Type_Category.FVPL);
-            //if (portfolioAccountDetails is null)
-            //{
-            //    throw new ValidationException($"Portfolio mapping not found for {Portfolio_Type_Category.FVPL} and {product.InterestBearingInstrumentType}");
-            //}
-            var ledgerAccountNumber = "NGN1LPL04A255"; //TODO remove hardcoded values
+          
+
+            var portfolioAccountDetails = await _repoPortfolioCategory.GetBy(c => c.Category == Portfolio_Type_Category.ThirdPartySoloTrade);
+            if (portfolioAccountDetails is null)
+            {
+                throw new ValidationException($"Portfolio mapping not found for {Portfolio_Type_Category.ThirdPartySoloTrade}");
+            }
+            
+            var ledgerAccountNumber = portfolioAccountDetails.InterestBearingConsiderationAccount;
+            if (string.IsNullOrEmpty(ledgerAccountNumber))
+            {
+                throw new ValidationException($"Interest bearing Consideration Account not configured for {Portfolio_Type_Category.ThirdPartySoloTrade}");
+            }
+
             var subAccountId = model.SubAccountId?.ToString();
             var fmdqCharge = st.FMDQCharge ?? 0;
 
@@ -551,14 +558,18 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
             request.JournalPostingReference = journalTransactionCode;
             st.JournalPostingReference = journalTransactionCode;
 
-            //var portfolioAccountDetails = await _repoPortfolioCategory.GetBy(c => c.Category == Portfolio_Type_Category.FVPL && c.Sub_Category == product.InterestBearingInstrumentType.Value);
-            //if (portfolioAccountDetails is null)
-            //{
-            //    throw new ValidationException($"Portfolio mapping not found for {Portfolio_Type_Category.FVPL} and {product.InterestBearingInstrumentType}");
-            //}
-
-            //TODO remove hardcoded values
-            var ledgerAccountNumber = "NGN100ASP1001004";
+            
+            var portfolioAccountDetails = await _repoPortfolioCategory.GetBy(c => c.Category == Portfolio_Type_Category.ThirdPartySoloTrade);
+            if (portfolioAccountDetails is null)
+            {
+                throw new ValidationException($"Portfolio mapping not found for {Portfolio_Type_Category.ThirdPartySoloTrade}");
+            }
+            
+            var ledgerAccountNumber = portfolioAccountDetails.DiscountConsiderationAccount;
+            if (string.IsNullOrEmpty(ledgerAccountNumber))
+            {
+                throw new ValidationException($"Discount Consideration Account not configured for {Portfolio_Type_Category.ThirdPartySoloTrade}");
+            }
             var subAccountId = model.SubAccountId?.ToString();
             var fmdqCharge = st.FMDQCharge ?? 0;
 
@@ -863,15 +874,18 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
 
 
 
-           /* //TODO: Replace the code below with the actual code to get the account details to credit and debit
-            var portfolioAccountDetails = await _repoPortfolioCategory.GetBy(c => c.Category == Portfolio_Type_Category.FVPL);
+          
+            var portfolioAccountDetails = await _repoPortfolioCategory.GetBy(c => c.Category == Portfolio_Type_Category.ThirdPartySettlement);
             if (portfolioAccountDetails is null)
             {
-                throw new ValidationException($"Portfolio mapping not found for {Portfolio_Type_Category.FVPL} and {product.InterestBearingInstrumentType}");
-            }*/
-
-            //TODO remove hardcoded values
-            var ledgerAccountNumber = "NGN1LPL04A255";
+                throw new ValidationException($"Portfolio mapping not found for {Portfolio_Type_Category.ThirdPartySettlement}");
+            }
+            
+            var ledgerAccountNumber = portfolioAccountDetails.InterestBearingNetSettlementAccount;
+            if (string.IsNullOrEmpty(ledgerAccountNumber))
+            {
+                throw new ValidationException($"Interest Bearing Net Settlement Account not configured for {Portfolio_Type_Category.ThirdPartySettlement}");
+            }
             var subAccountId = model.SubAccountId?.ToString();
             var fmdqCharge = st.FMDQCharge ?? 0;
 
@@ -1034,12 +1048,18 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
             request.JournalPostingReference = journalTransactionCode;
             st.JournalPostingReference = journalTransactionCode;
 
-            //var portfolioAccountDetails = await _repoPortfolioCategory.GetBy(c => c.Category == Portfolio_Type_Category.FVPL && c.Sub_Category == product.InterestBearingInstrumentType.Value);
-            //if (portfolioAccountDetails is null)
-            //{
-            //    throw new ValidationException($"Portfolio mapping not found for {Portfolio_Type_Category.FVPL} and {product.InterestBearingInstrumentType}");
-            //}
-            var ledgerAccountNumber = "NGN1LPL04A255";
+          
+            var portfolioAccountDetails = await _repoPortfolioCategory.GetBy(c => c.Category == Portfolio_Type_Category.ThirdPartySettlement);
+            if (portfolioAccountDetails is null)
+            {
+                throw new ValidationException($"Portfolio mapping not found for {Portfolio_Type_Category.ThirdPartySettlement}");
+            }
+            
+            var ledgerAccountNumber = portfolioAccountDetails.DiscountNetSettlementAccount;
+            if (string.IsNullOrEmpty(ledgerAccountNumber))
+            {
+                throw new ValidationException($"Discount Net Settlement Account not configured for {Portfolio_Type_Category.ThirdPartySettlement}");
+            }
             var subAccountId = model.SubAccountId?.ToString();
             var fmdqCharge = st.FMDQCharge ?? 0;
 
