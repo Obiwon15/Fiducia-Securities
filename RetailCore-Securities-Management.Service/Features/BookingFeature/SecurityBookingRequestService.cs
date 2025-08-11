@@ -1302,9 +1302,11 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                         }
                         catch (Exception ex)
                         {
-
-                            await _securityBookingRepository.DeleteAsync(securityBooking);
-
+                            if (!existed)
+                            {
+                                await _securityBookingRepository.DeleteAsync(securityBooking);
+                            }
+                           
                             throw new ValidationException($"Error in BookDiscountInstrument Buy : {ex.Message}");
                         }
 
@@ -1347,9 +1349,12 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                         }
                         catch (Exception ex)
                         {
-
-                            await _securityBookingRepository.DeleteAsync(securityBooking);
-
+                            if (!existed)
+                            {
+                                await _securityBookingRepository.DeleteAsync(securityBooking);
+                            }
+                           
+                           
                             throw new ValidationException($"Error in BookDiscountInstrument Buy (existingSecurity.FaceValue < 0) : {ex.Message}");
                         }
                     }
@@ -1385,9 +1390,11 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                         }
                         catch (Exception ex)
                         {
-
-                            await _securityBookingRepository.DeleteAsync(securityBooking);
-
+                            if (!existed)
+                            {
+                                await _securityBookingRepository.DeleteAsync(securityBooking);
+                            }
+                            
                             throw new ValidationException($"Error in BookDiscountInstrument Buy (else block) : {ex.Message}");
                         }
                     }
@@ -1410,9 +1417,11 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                         }
                         catch (Exception ex)
                         {
-
-                            await _securityBookingRepository.DeleteAsync(securityBooking);
-
+                            if (!existed)
+                            {
+                                await _securityBookingRepository.DeleteAsync(securityBooking);
+                            }
+                            
                             throw new ValidationException($"Error in BookDiscountInstrument Sell : {ex.Message}");
                         }
 
@@ -1447,9 +1456,11 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                             }
                             catch (Exception ex)
                             {
-
-                                await _securityBookingRepository.DeleteAsync(securityBooking);
-
+                                if (!existed)
+                                {
+                                    await _securityBookingRepository.DeleteAsync(securityBooking);
+                                }
+                                
                                 throw new ValidationException($"Error in BookDiscountInstrument Sell : {ex.Message}");
                             }
 
@@ -1500,9 +1511,11 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                             }
                             catch (Exception ex)
                             {
-
-                                await _securityBookingRepository.DeleteAsync(securityBooking);
-
+                                if (!existed)
+                                {
+                                    await _securityBookingRepository.DeleteAsync(securityBooking);
+                                }
+                                
                                 throw new ValidationException($"Error in BookDiscountInstrument Sell : {ex.Message}");
                             }
                         }
@@ -1688,9 +1701,11 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                         }
                         catch (Exception ex)
                         {
-
-                            await _securityBookingRepository.DeleteAsync(securityBooking);
-
+                            if (!existed)
+                            {
+                                await _securityBookingRepository.DeleteAsync(securityBooking);
+                            }
+                           
                             throw new ValidationException($"Error in BookInterestBearingInstrument Buy : {ex.Message}");
                         }
 
@@ -1732,9 +1747,11 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                         }
                         catch (Exception ex)
                         {
-
-                            await _securityBookingRepository.DeleteAsync(securityBooking);
-
+                            if (!existed)
+                            {
+                                await _securityBookingRepository.DeleteAsync(securityBooking);
+                            }
+                           
                             throw new ValidationException($"Error in BookInterestBearingInstrument Buy (existingSecurity.FaceValue < 0) : {ex.Message}");
                         }
                     }
@@ -1770,9 +1787,11 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                         }
                         catch (Exception ex)
                         {
-
-                            await _securityBookingRepository.DeleteAsync(securityBooking);
-
+                            if (!existed)
+                            {
+                                await _securityBookingRepository.DeleteAsync(securityBooking);
+                            }
+                            
                             throw new ValidationException($"Error in BookInterestBearingInstrument Buy (else block) : {ex.Message}");
                         }
                     }
@@ -1796,9 +1815,11 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                         }
                         catch (Exception ex)
                         {
-
-                            await _securityBookingRepository.DeleteAsync(securityBooking);
-
+                            if (!existed)
+                            {
+                                await _securityBookingRepository.DeleteAsync(securityBooking);
+                            }
+                            
                             throw new ValidationException($"Error in BookInterestBearingInstrument Sell : {ex.Message}");
                         }
 
@@ -1832,9 +1853,11 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                             }
                             catch (Exception ex)
                             {
-
-                                await _securityBookingRepository.DeleteAsync(securityBooking);
-
+                                if (!existed)
+                                {
+                                    await _securityBookingRepository.DeleteAsync(securityBooking);
+                                }
+                               
                                 throw new ValidationException($"Error in BookInterestBearingInstrument Sell : {ex.Message}");
                             }
                         }
@@ -1885,9 +1908,11 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                             }
                             catch (Exception ex)
                             {
-
-                                await _securityBookingRepository.DeleteAsync(securityBooking);
-
+                                if (!existed)
+                                {
+                                    await _securityBookingRepository.DeleteAsync(securityBooking);
+                                }
+                               
                                 throw new ValidationException($"Error in BookInterestBearingInstrument Buy : {ex.Message}");
                             }
                         }
