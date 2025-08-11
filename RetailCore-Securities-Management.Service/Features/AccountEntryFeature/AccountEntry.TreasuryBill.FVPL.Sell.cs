@@ -103,7 +103,7 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
         }
 
         //line 20
-        public async Task ShortSale_TB(Guid bookingId, Guid requestId, decimal faceValue, decimal consideration, decimal price, AppUser user, string token)
+        public async Task ShortSale_TB(Guid bookingId, Guid requestId, decimal faceValue, decimal consideration, decimal price, AppUser user, SecurityTransaction transaction, string token)
         {
             var accountingInfo = await Initialize_TB(bookingId);
             var glMapping = accountingInfo.glMapping;
@@ -153,14 +153,20 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
 
              journal.ValidateJournal(user);
 
-            await _journalPostService.PostJournal(journal, user, token);
+            var journalResponse = await _journalPostService.PostJournal(journal, user, token);
+            
+            transaction.JournalPayload = System.Text.Json.JsonSerializer.Serialize(journal);
+            transaction.JournalResponse = System.Text.Json.JsonSerializer.Serialize(journalResponse);
+            transaction.TransactionId = journalResponse?.value?.transactionId;
+            transaction.CustomerAccountNumber = accountingInfo.portfolio?.AccountNumber;
+            transaction.BankInternalAccount = glMapping.CBN_NostroAccount;
         }
 
 
         //line 16
 
         //over selling a long position
-        public async Task OverSell_TB(Guid bookingId, Guid requestId, decimal faceValue, decimal consideration, decimal price, decimal mtmAdjustment, AppUser user, string token)
+        public async Task OverSell_TB(Guid bookingId, Guid requestId, decimal faceValue, decimal consideration, decimal price, decimal mtmAdjustment, AppUser user, SecurityTransaction transaction, string token)
         {
             var accountingInfo = await Initialize(bookingId);
             var glMapping = accountingInfo.glMapping;
@@ -249,7 +255,13 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
             }
             journal.ValidateJournal(user);
 
-            await _journalPostService.PostJournal(journal, user, token);
+            var journalResponse = await _journalPostService.PostJournal(journal, user, token);
+            
+            transaction.JournalPayload = System.Text.Json.JsonSerializer.Serialize(journal);
+            transaction.JournalResponse = System.Text.Json.JsonSerializer.Serialize(journalResponse);
+            transaction.TransactionId = journalResponse?.value?.transactionId;
+            transaction.CustomerAccountNumber = accountingInfo.portfolio?.AccountNumber;
+            transaction.BankInternalAccount = glMapping.CBN_NostroAccount;
         }
     }
 }

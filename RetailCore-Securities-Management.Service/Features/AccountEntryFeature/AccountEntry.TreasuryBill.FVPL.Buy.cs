@@ -63,7 +63,7 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
 
         }
 
-        public async Task LongBuy_TB(Guid bookingId, Guid requestId, AppUser user, string token)
+        public async Task LongBuy_TB(Guid bookingId, Guid requestId, AppUser user, SecurityTransaction transaction, string token)
         {
             var accountingInfo = await Initialize_TB(bookingId);
             var glMapping = accountingInfo.glMapping;
@@ -123,8 +123,13 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
 
             journal.ValidateJournal(user);
              
-            await _journalPostService.PostJournal(journal, user, token);
-
+            var journalResponse = await _journalPostService.PostJournal(journal, user, token);
+            
+            transaction.JournalPayload = System.Text.Json.JsonSerializer.Serialize(journal);
+            transaction.JournalResponse = System.Text.Json.JsonSerializer.Serialize(journalResponse);
+            transaction.TransactionId = journalResponse?.value?.transactionId;
+            transaction.CustomerAccountNumber = accountingInfo.portfolio?.AccountNumber;
+            transaction.BankInternalAccount = glMapping.CBN_NostroAccount;
         }
 
         //still a long plus buy
@@ -195,7 +200,7 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
         }
 
         // Line 3
-        public async Task TopUp_TB(Guid bookingId, Guid requestId, AppUser user, DateOnly valueDate, decimal faceValue, decimal price, string token)
+        public async Task TopUp_TB(Guid bookingId, Guid requestId, AppUser user, DateOnly valueDate, decimal faceValue, decimal price, SecurityTransaction transaction, string token)
         {
             var accountingInfo = await Initialize_TB(bookingId);
             var glMapping = accountingInfo.glMapping;
@@ -247,12 +252,18 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
 
             journal.ValidateJournal(user);
 
-            await _journalPostService.PostJournal(journal, user, token);
+            var journalResponse = await _journalPostService.PostJournal(journal, user, token);
+            
+            transaction.JournalPayload = System.Text.Json.JsonSerializer.Serialize(journal);
+            transaction.JournalResponse = System.Text.Json.JsonSerializer.Serialize(journalResponse);
+            transaction.TransactionId = journalResponse?.value?.transactionId;
+            transaction.CustomerAccountNumber = accountingInfo.portfolio?.AccountNumber;
+            transaction.BankInternalAccount = glMapping.CBN_NostroAccount;
         }
 
         //line 28
         //when facevalue is negative and you buy it into positive
-        public async Task OverBuyingTopUp_TB(Guid bookingId, Guid requestId, AppUser user, DateOnly valueDate, decimal faceValue, decimal price, decimal mtmAdjustment, string token)
+        public async Task OverBuyingTopUp_TB(Guid bookingId, Guid requestId, AppUser user, DateOnly valueDate, decimal faceValue, decimal price, decimal mtmAdjustment, SecurityTransaction transaction, string token)
         {
             var accountingInfo = await Initialize_TB(bookingId);
             var glMapping = accountingInfo.glMapping;
@@ -336,11 +347,17 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
 
             journal.ValidateJournal(user);
 
-            await _journalPostService.PostJournal(journal, user, token);
+            var journalResponse = await _journalPostService.PostJournal(journal, user, token);
+            
+            transaction.JournalPayload = System.Text.Json.JsonSerializer.Serialize(journal);
+            transaction.JournalResponse = System.Text.Json.JsonSerializer.Serialize(journalResponse);
+            transaction.TransactionId = journalResponse?.value?.transactionId;
+            transaction.CustomerAccountNumber = accountingInfo.portfolio?.AccountNumber;
+            transaction.BankInternalAccount = glMapping.CBN_NostroAccount;
         }
 
         //when the face value will still be in negative after deducting
-        public async Task ShortBuy_TB(Guid bookingId, Guid requestId, AppUser user, DateOnly valueDate, decimal cleanPrice, decimal faceValue, decimal mtmAdjustment, string token)
+        public async Task ShortBuy_TB(Guid bookingId, Guid requestId, AppUser user, DateOnly valueDate, decimal cleanPrice, decimal faceValue, decimal mtmAdjustment, SecurityTransaction transaction, string token)
         {
             var accountingInfo = await Initialize_TB(bookingId);
             var glMapping = accountingInfo.glMapping;
@@ -413,7 +430,13 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
 
             journal.ValidateJournal(user);
 
-            await _journalPostService.PostJournal(journal, user, token);
+            var journalResponse = await _journalPostService.PostJournal(journal, user, token);
+            
+            transaction.JournalPayload = System.Text.Json.JsonSerializer.Serialize(journal);
+            transaction.JournalResponse = System.Text.Json.JsonSerializer.Serialize(journalResponse);
+            transaction.TransactionId = journalResponse?.value?.transactionId;
+            transaction.CustomerAccountNumber = accountingInfo.portfolio?.AccountNumber;
+            transaction.BankInternalAccount = glMapping.CBN_NostroAccount;
         }
     }
 }

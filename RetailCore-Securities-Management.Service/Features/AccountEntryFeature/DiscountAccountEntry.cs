@@ -67,7 +67,7 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
             return (glMapping, booking, product, portfolio);
         }
 
-        public async Task LongBuy(Guid bookingId, Guid requestId, AppUser user, string token, NewBookingModel model)
+        public async Task LongBuy(Guid bookingId, Guid requestId, AppUser user, SecurityTransaction transaction, string token, NewBookingModel model)
         {
             var accountingInfo = await Initialize(bookingId);
             var (glMapping, bookingInfo, productInfo, portfolio) = accountingInfo;
@@ -101,7 +101,13 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
             });
 
             journal.ValidateJournal(user);
-            await _journalPostService.PostJournal(journal, user, token);
+            var journalResponse = await _journalPostService.PostJournal(journal, user, token);
+
+            transaction.JournalPayload = System.Text.Json.JsonSerializer.Serialize(journal);
+            transaction.JournalResponse = System.Text.Json.JsonSerializer.Serialize(journalResponse);
+            transaction.TransactionId = journalResponse?.value?.transactionId;
+            transaction.CustomerAccountNumber = portfolio?.AccountNumber;
+            transaction.BankInternalAccount = glMapping.CBN_NostroAccount;
         }
 
         public async Task Fvoci_LongBuy(Guid bookingId, Guid requestId, AppUser user, SecurityTransaction transaction, string token, NewBookingModel model)
@@ -138,7 +144,13 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
             });
 
             journal.ValidateJournal(user);
-            await _journalPostService.PostJournal(journal, user, token);
+            var journalResponse = await _journalPostService.PostJournal(journal, user, token);
+            
+            transaction.JournalPayload = System.Text.Json.JsonSerializer.Serialize(journal);
+            transaction.JournalResponse = System.Text.Json.JsonSerializer.Serialize(journalResponse);
+            transaction.TransactionId = journalResponse?.value?.transactionId;
+            transaction.CustomerAccountNumber = portfolio?.AccountNumber;
+            transaction.BankInternalAccount = glMapping.CBN_NostroAccount;
         }
 
         public async Task Amortised_Buy(Guid bookingId, Guid requestId, AppUser user, SecurityTransaction transaction, string token, NewBookingModel model)
@@ -175,7 +187,13 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
             });
 
             journal.ValidateJournal(user);
-            await _journalPostService.PostJournal(journal, user, token);
+            var journalResponse = await _journalPostService.PostJournal(journal, user, token);
+
+            transaction.JournalPayload = System.Text.Json.JsonSerializer.Serialize(journal);
+            transaction.JournalResponse = System.Text.Json.JsonSerializer.Serialize(journalResponse);
+            transaction.TransactionId = journalResponse?.value?.transactionId;
+            transaction.CustomerAccountNumber = portfolio?.AccountNumber;
+            transaction.BankInternalAccount = glMapping.CBN_NostroAccount;
         }
     }
 }

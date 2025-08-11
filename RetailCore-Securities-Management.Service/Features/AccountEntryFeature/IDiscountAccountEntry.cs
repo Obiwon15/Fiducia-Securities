@@ -11,7 +11,7 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
 {
     public interface IDiscountAccountEntry
     {
-        Task LongBuy(Guid bookingId, Guid requestId, AppUser user, string token, NewBookingModel model);
+        Task LongBuy(Guid bookingId, Guid requestId, AppUser user, SecurityTransaction transaction, string token, NewBookingModel model);
         Task Fvoci_LongBuy(Guid bookingId, Guid requestId, AppUser user, SecurityTransaction transaction, string token, NewBookingModel model);
         Task Amortised_Buy(Guid bookingId, Guid requestId, AppUser user, SecurityTransaction transaction, string token, NewBookingModel model);
     }
