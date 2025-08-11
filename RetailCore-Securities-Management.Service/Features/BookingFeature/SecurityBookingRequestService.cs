@@ -318,6 +318,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
 
             //st.BookingType = model.BookingType.Value;
             st.BookingTransactionType = model.BookingTransactionType;
+            st.CustomerTransactionType = model.BookingTransactionType;
             st.Consideration = model.Consideration ?? 0;
             st.ValueDate = model.ValueDate.Value;
             st.TradeDate = model.TradeDate.Value;
@@ -504,6 +505,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
 
             //st.BookingType = model.BookingType.Value;
             st.BookingTransactionType = model.BookingTransactionType;
+            st.CustomerTransactionType = model.BookingTransactionType;
             st.Consideration = model.Consideration ?? 0;
             st.ValueDate = model.ValueDate.Value;
             st.TradeDate = model.TradeDate.Value;
@@ -758,6 +760,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
 
             //st.BookingType = model.BookingType.Value;
             st.BookingTransactionType = model.BookingTransactionType;
+            st.CustomerTransactionType = model.BookingTransactionType;
             st.Consideration = model.Consideration ?? 0;
             st.ValueDate = model.ValueDate.Value;
             st.TradeDate = model.TradeDate.Value;
@@ -944,6 +947,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
 
             //st.BookingType = model.BookingType.Value;
             st.BookingTransactionType = model.BookingTransactionType;
+            st.CustomerTransactionType = model.BookingTransactionType;
             st.Consideration = model.Consideration ?? 0;
             st.ValueDate = model.ValueDate.Value;
             st.TradeDate = model.TradeDate.Value;
@@ -1177,6 +1181,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
             st.AccruedInterest = calc.AccruedInterest;
             st.BookingType = model.BookingType.Value;
             st.BookingTransactionType = model.BookingTransactionType;
+            st.CustomerTransactionType = model.BookingTransactionType;
             st.Consideration = calc.TotalConsideration;
             st.ValueDate = model.ValueDate.Value;
             st.TradeDate = model.TradeDate.Value;
@@ -1556,6 +1561,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
             securityTransaction.AccruedInterest = calc.AccruedInterest;
             securityTransaction.BookingType = model.BookingType.Value;
             securityTransaction.BookingTransactionType = model.BookingTransactionType;
+            securityTransaction.CustomerTransactionType = model.BookingTransactionType;
             securityTransaction.Consideration = calc.BondConsideration;
             securityTransaction.ValueDate = model.ValueDate.Value;
             securityTransaction.TradeDate = model.TradeDate.Value;
