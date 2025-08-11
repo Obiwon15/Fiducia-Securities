@@ -488,9 +488,8 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
             }
             catch (Exception ex)
             {
-                st.IsCompleted = false;
-                st.IsJournalPosted = false;
-                throw;
+               
+                throw new ValidationException($"Error in BookInterestBearingInstrumentForSoloTrade : {ex.Message}");
             }
 
             await _repoTransaction.AddAsync(st);
@@ -662,9 +661,8 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
             }
             catch (Exception ex)
             {
-                st.IsCompleted = false;
-                st.IsJournalPosted = false;
-                throw;
+               
+                throw new ValidationException($"Error in BookDiscountInstrumentForSoloTrade : {ex.Message}");
             }
 
             await _repoTransaction.AddAsync(st);
