@@ -305,7 +305,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
             else
                 await BookDiscountInstrumentForSoloTrade(request, user, token, model, securityBooking, product, description, existed, existingSecurity);
 
-            request.RequestStatus = RequestStatus.Approved;
+           // request.RequestStatus = RequestStatus.Approved;
             request.LastComment = $"Solo Trade approved by {user.FullName}";
             await _repo.UpdateAsync(request);
 
@@ -353,18 +353,18 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                 securityBooking.DirtyPrice = model.DirtyPrice.Value;
                 securityBooking.AccruedInterest = model.AccruedInterest.Value;
 
-                await _securityBookingRepository.AddAsync(securityBooking);
+                //await _securityBookingRepository.AddAsync(securityBooking);
 
-                request.SecurityBookingId = securityBooking.Id;
+                //request.SecurityBookingId = securityBooking.Id;
             }
             else
             {
                 description = $"purchase of additional security created and approved for {securityBooking.BookingType.ToString()} by {user.FullName}";
                 securityBooking.Id = existingSecurity.Id;
-                await _securityBookingRepository.UpdateAsync(securityBooking);
+                //await _securityBookingRepository.UpdateAsync(securityBooking);
             }
 
-            request.RequestStatus = RequestStatus.Approved;
+            //request.RequestStatus = RequestStatus.Approved;
 
             var transactionCount = await _repoTransaction.Count(c => c.Deleted == false);
             var journalTransactionCode = GenerateJournalPostIdSoloTrade(securityBooking, st, product, transactionCount);
@@ -472,10 +472,22 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
 
                 st.IsCompleted = true;
                 st.IsJournalPosted = true;
+
+                
+                if (!existed)
+                {
+                    await _securityBookingRepository.AddAsync(securityBooking);
+                    request.SecurityBookingId = securityBooking.Id;
+                }
+                else
+                {
+                    await _securityBookingRepository.UpdateAsync(securityBooking);
+                }
+
+                request.RequestStatus = RequestStatus.Approved;
             }
             catch (Exception ex)
             {
-
                 st.IsCompleted = false;
                 st.IsJournalPosted = false;
                 throw;
@@ -523,17 +535,17 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                 // securityBooking.DirtyPrice = model.DirtyPrice.Value;
                 securityBooking.DiscountValue = model.DiscountValue.Value;
                 securityBooking.DiscountRate = model.DiscountRate.Value;
-                await _securityBookingRepository.AddAsync(securityBooking);
-                request.SecurityBookingId = securityBooking.Id;
+                //await _securityBookingRepository.AddAsync(securityBooking);
+                //request.SecurityBookingId = securityBooking.Id;
             }
             else
             {
                 description = $"purchase of additional security created and approved for {securityBooking.BookingType.ToString()} by {user.FullName}";
                 securityBooking.Id = existingSecurity.Id;
-                await _securityBookingRepository.UpdateAsync(securityBooking);
+                //await _securityBookingRepository.UpdateAsync(securityBooking);
             }
 
-            request.RequestStatus = RequestStatus.Approved;
+           // request.RequestStatus = RequestStatus.Approved;
 
             var transactionCount = await _repoTransaction.Count(c => c.Deleted == false);
             var journalTransactionCode = GenerateJournalPostId(securityBooking, st, product, transactionCount);
@@ -634,6 +646,19 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                 }
                 st.IsCompleted = true;
                 st.IsJournalPosted = true;
+
+                
+                if (!existed)
+                {
+                    await _securityBookingRepository.AddAsync(securityBooking);
+                    request.SecurityBookingId = securityBooking.Id;
+                }
+                else
+                {
+                    await _securityBookingRepository.UpdateAsync(securityBooking);
+                }
+
+                request.RequestStatus = RequestStatus.Approved;
             }
             catch (Exception ex)
             {
