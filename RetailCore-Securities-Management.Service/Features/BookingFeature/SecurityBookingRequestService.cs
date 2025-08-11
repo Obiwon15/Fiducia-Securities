@@ -1255,12 +1255,13 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                                 st.IsCompleted = true;
                                 st.IsJournalPosted = true;
                         }
-                        catch (Exception)
+                        catch (Exception ex)
                         {
                             securityBooking.Deleted = true;
                             securityBooking.Deleted_At = DateTime.UtcNow;
                             await _securityBookingRepository.UpdateAsync(securityBooking);
-                            throw;
+                            throw new ValidationException($"Error in BookDiscountInstrument Buy : {ex.Message}");
+
                         }
 
 
@@ -1344,12 +1345,12 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                             st.IsCompleted = true;
                             st.IsJournalPosted = true;
                         }
-                        catch (Exception)
+                        catch (Exception ex)
                         {
                             securityBooking.Deleted = true;
                             securityBooking.Deleted_At = DateTime.UtcNow;
                             await _securityBookingRepository.UpdateAsync(securityBooking);
-                            throw;
+                            throw new ValidationException($"Error in BookDiscountInstrument Sell : {ex.Message}");
                         }
 
                         break;
@@ -1598,12 +1599,12 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                             securityTransaction.IsCompleted = true;
                             securityTransaction.IsJournalPosted = true;
                         }
-                        catch (Exception)
+                        catch (Exception ex)
                         {
                             securityBooking.Deleted = true;
                             securityBooking.Deleted_At = DateTime.UtcNow;
                             await _securityBookingRepository.UpdateAsync(securityBooking);
-                            throw;
+                            throw new ValidationException($"Error in BookInterestBearingInstrument Buy : {ex.Message}") ;
                         }
 
 
@@ -1689,12 +1690,12 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                             securityTransaction.IsCompleted = true;
                             securityTransaction.IsJournalPosted = true;
                         }
-                        catch (Exception)
+                        catch (Exception ex)
                         {
                             securityBooking.Deleted = true;
                             securityBooking.Deleted_At = DateTime.UtcNow;
                             await _securityBookingRepository.UpdateAsync(securityBooking);
-                            throw;
+                            throw new ValidationException($"Error in BookInterestBearingInstrument Sell : {ex.Message}");
                         }
 
                         break;
