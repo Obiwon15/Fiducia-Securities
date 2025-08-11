@@ -843,17 +843,17 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                 securityBooking.Price = model.Price ?? 0;
                 securityBooking.DirtyPrice = model.DirtyPrice.Value;
                 securityBooking.AccruedInterest = model.AccruedInterest.Value;
-                await _securityBookingRepository.AddAsync(securityBooking);
-                request.SecurityBookingId = securityBooking.Id;
+                //await _securityBookingRepository.AddAsync(securityBooking);
+                //request.SecurityBookingId = securityBooking.Id;
             }
             else
             {
                 description = $"purchase of additional security created and approved for {securityBooking.BookingType.ToString()} by {user.FullName}";
                 securityBooking.Id = existingSecurity.Id;
-                await _securityBookingRepository.UpdateAsync(securityBooking);
+                //await _securityBookingRepository.UpdateAsync(securityBooking);
             }
 
-            request.RequestStatus = RequestStatus.Approved;
+            //request.RequestStatus = RequestStatus.Approved;
 
             var transactionCount = await _repoTransaction.Count(c => c.Deleted == false);
             var journalTransactionCode = GenerateJournalPostIdTPSTrade(securityBooking, st, product, transactionCount);
@@ -885,7 +885,9 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
 
             var customerAccountNumber = customerPortfolio.Data.AccountNumber;
 
-
+           
+            st.IsCompleted = false;
+            st.IsJournalPosted = false;
 
             try
             {
@@ -932,12 +934,25 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
 
                 st.IsCompleted = true;
                 st.IsJournalPosted = true;
+
+              
+                if (!existed)
+                {
+                    await _securityBookingRepository.AddAsync(securityBooking);
+                    request.SecurityBookingId = securityBooking.Id;
+                }
+                else
+                {
+                    await _securityBookingRepository.UpdateAsync(securityBooking);
+                }
+
+                request.RequestStatus = RequestStatus.Approved;
             }
-            catch (Exception)
+            catch (Exception ex)
             {
-                st.IsCompleted = false;
-                st.IsJournalPosted = false;
-                throw;
+               
+                throw new ValidationException($"Error in BookInterestBearingInstrumentForTPSettlementTrade : {ex.Message}");
+
             }
 
             await _repoTransaction.AddAsync(st);
@@ -1019,17 +1034,17 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                 securityBooking.Price = model.Price.Value;
                 securityBooking.DirtyPrice = model.DirtyPrice.Value;
                 securityBooking.DiscountRate = model.DiscountRate.Value;
-                await _securityBookingRepository.AddAsync(securityBooking);
-                request.SecurityBookingId = securityBooking.Id;
+                //await _securityBookingRepository.AddAsync(securityBooking);
+                //request.SecurityBookingId = securityBooking.Id;
             }
             else
             {
                 description = $"purchase of additional security created and approved for {securityBooking.BookingType.ToString()} by {user.FullName}";
                 securityBooking.Id = existingSecurity.Id;
-                await _securityBookingRepository.UpdateAsync(securityBooking);
+                //await _securityBookingRepository.UpdateAsync(securityBooking);
             }
 
-            request.RequestStatus = RequestStatus.Approved;
+            //request.RequestStatus = RequestStatus.Approved;
 
             var transactionCount = await _repoTransaction.Count(c => c.Deleted == false);
             var journalTransactionCode = GenerateJournalPostIdTPSTrade(securityBooking, st, product, transactionCount);
@@ -1059,7 +1074,13 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
 
             var customerAccountNumber = customerPortfolio.Data.AccountNumber;
 
-            await _accountingEntry.HandleTPSettlementTradeAccounting(
+            
+            st.IsCompleted = false;
+            st.IsJournalPosted = false;
+
+            try
+            {
+                await _accountingEntry.HandleTPSettlementTradeAccounting(
                    customerAccountNumber: customerAccountNumber,
                    bankInternalAccount: ledgerAccountNumber,
                    bankCommissionAccount: ledgerAccountNumber,
@@ -1071,7 +1092,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                    sellConsideration: st.SellConsideration,
                    //tradeDirection: TradeDirection.Sell,
                    securityName: st.SecurityName,
-                   isInterestBearing: true,
+                   isInterestBearing: false,
                    transactionReference: journalTransactionCode,
                    user: user,
                    currency: st.Currency
@@ -1113,6 +1134,28 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
             //        currency: st.Currency
             //    );
             //}
+
+                st.IsCompleted = true;
+                st.IsJournalPosted = true;
+
+               
+                if (!existed)
+                {
+                    await _securityBookingRepository.AddAsync(securityBooking);
+                    request.SecurityBookingId = securityBooking.Id;
+                }
+                else
+                {
+                    await _securityBookingRepository.UpdateAsync(securityBooking);
+                }
+
+                request.RequestStatus = RequestStatus.Approved;
+            }
+            catch (Exception ex)
+            {
+              
+                throw new ValidationException($"Error in BookDiscountInstrumentForTPSettlementTrade : {ex.Message}");
+            }
 
             await _repoTransaction.AddAsync(st);
             return journalTransactionCode;
