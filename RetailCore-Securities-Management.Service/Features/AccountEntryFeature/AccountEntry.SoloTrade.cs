@@ -212,6 +212,7 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
                 journalDetails.ConsiderationJournalPayload = JsonSerializer.Serialize(considerationJournal);
                 
                 var considerationResponse = await _journalPostService.PostJournal(considerationJournal, null, null);
+
                 journalDetails.ConsiderationJournalResponse = JsonSerializer.Serialize(considerationResponse);
 
                 journalDetails.ConsiderationJournalRemarks = considerationJournal.reconciliationRemarks;
