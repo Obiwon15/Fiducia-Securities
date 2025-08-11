@@ -63,8 +63,13 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
 
             journal.ValidateJournal(user);
 
-            await _journalPostService.PostJournal(journal, user, token);
+            var journalResponse = await _journalPostService.PostJournal(journal, user, token);
 
+            transaction.JournalPayload = System.Text.Json.JsonSerializer.Serialize(journal);
+            transaction.JournalResponse = System.Text.Json.JsonSerializer.Serialize(journalResponse);
+            transaction.TransactionId = journalResponse?.value?.transactionId;
+            transaction.CustomerAccountNumber = accountingInfo.portfolio?.AccountNumber;
+            transaction.BankInternalAccount = glMapping.CBN_NostroAccount;
         }
 
         //line 2 additional purchase
@@ -129,7 +134,14 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
 
             journal.ValidateJournal(user);
 
-            await _journalPostService.PostJournal(journal, user, token);
+            var journalResponse = await _journalPostService.PostJournal(journal, user, token);
+            
+            transaction.JournalPayload = System.Text.Json.JsonSerializer.Serialize(journal);
+            transaction.JournalResponse = System.Text.Json.JsonSerializer.Serialize(journalResponse);
+            transaction.TransactionId = journalResponse?.value?.transactionId;
+            transaction.CustomerAccountNumber = accountingInfo.portfolio?.AccountNumber;
+            transaction.BankInternalAccount = glMapping.CBN_NostroAccount;
+
         }
 
 
@@ -222,7 +234,14 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
 
             journal.ValidateJournal(user);
 
-            await _journalPostService.PostJournal(journal, user, token);
+            var journalResponse = await _journalPostService.PostJournal(journal, user, token);
+            
+
+            transaction.JournalPayload = System.Text.Json.JsonSerializer.Serialize(journal);
+            transaction.JournalResponse = System.Text.Json.JsonSerializer.Serialize(journalResponse);
+            transaction.TransactionId = journalResponse?.value?.transactionId;
+            transaction.CustomerAccountNumber = accountingInfo.portfolio?.AccountNumber;
+            transaction.BankInternalAccount = glMapping.CBN_NostroAccount;
         }
 
         //line 28
@@ -310,7 +329,13 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
 
             journal.ValidateJournal(user);
 
-            await _journalPostService.PostJournal(journal, user, token);
+            var journalResponse = await _journalPostService.PostJournal(journal, user, token);
+            
+            transaction.JournalPayload = System.Text.Json.JsonSerializer.Serialize(journal);
+            transaction.JournalResponse = System.Text.Json.JsonSerializer.Serialize(journalResponse);
+            transaction.TransactionId = journalResponse?.value?.transactionId;
+            transaction.CustomerAccountNumber = accountingInfo.portfolio?.AccountNumber;
+            transaction.BankInternalAccount = glMapping.CBN_NostroAccount;
         }
     }
 }
