@@ -1,5 +1,6 @@
 ﻿using RetailCore_Securities_Management.Domain.Entities.Booking;
 using RetailCore_Securities_Management.Domain.Models;
+using RetailCore_Securities_Management.Infrastructure.Migrations;
 using RetailCore_Securities_Management.Service.Features.JournalPostingFeatures.Models;
 using System;
 using System.Collections.Generic;
@@ -19,18 +20,30 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
             var bookingInfo = accountingInfo.booking;
             var productInfo = accountingInfo.product;
 
+            //var calc = _calculator.AllBondCalc(new()
+            //{
+            //    CleanPrice = bookingInfo.Price,
+            //    FaceValue = bookingInfo.FaceValue,
+            //    CouponRate = productInfo.CouponRate.Value,
+            //    Interval = productInfo.CouponFrequency.Value,
+
+            //    ValueDate = bookingInfo.ValueDate,
+            //    MaturityDate = productInfo.MaturityDate,
+
+            //}).Data;
+
             var calc = _calculator.AllBondCalc(new()
             {
-                CleanPrice = bookingInfo.Price,
-                FaceValue = bookingInfo.FaceValue,
+                CleanPrice = transaction.Price,
+                FaceValue = transaction.FaceValue,
                 CouponRate = productInfo.CouponRate.Value,
                 Interval = productInfo.CouponFrequency.Value,
 
-                ValueDate = bookingInfo.ValueDate,
+                ValueDate = transaction.ValueDate,
                 MaturityDate = productInfo.MaturityDate,
 
             }).Data;
-       
+
             JournalPostModel journal = new()
             {
                 currencyCode = accountingInfo.product.Currency,
@@ -39,10 +52,10 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
                 requestId = transaction.JournalPostingReference
             };
 
-            if(transaction.Price <100)
+            if(transaction.Price < 100)
                Amrotised_DiscountJournalEntry(transaction, glMapping, bookingInfo, calc, journal);
 
-            if(transaction.Price ==100)
+            if(transaction.Price == 100)
                 Armotised_AtPar_JournalEntry(transaction, glMapping, bookingInfo, calc, journal);
 
             if (transaction.Price > 100)
