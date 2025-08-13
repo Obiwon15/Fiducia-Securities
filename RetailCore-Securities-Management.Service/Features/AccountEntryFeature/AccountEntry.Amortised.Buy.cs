@@ -20,18 +20,6 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
             var bookingInfo = accountingInfo.booking;
             var productInfo = accountingInfo.product;
 
-            //var calc = _calculator.AllBondCalc(new()
-            //{
-            //    CleanPrice = bookingInfo.Price,
-            //    FaceValue = bookingInfo.FaceValue,
-            //    CouponRate = productInfo.CouponRate.Value,
-            //    Interval = productInfo.CouponFrequency.Value,
-
-            //    ValueDate = bookingInfo.ValueDate,
-            //    MaturityDate = productInfo.MaturityDate,
-
-            //}).Data;
-
             var calc = _calculator.AllBondCalc(new()
             {
                 CleanPrice = transaction.Price,
