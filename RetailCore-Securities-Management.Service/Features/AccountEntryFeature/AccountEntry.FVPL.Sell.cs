@@ -238,13 +238,6 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
 
             }).Data;
 
-            var clac2 = _calculator.AllBondCalc(new()
-            {
-                CleanPrice = st.Price,
-                FaceValue = st.FaceValue,
-              
-            }).Data;
-
             JournalPostModel journal = new()
             {
                 currencyCode = accountingInfo.product.Currency,
@@ -253,89 +246,117 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
                 requestId = st.JournalPostingReference  
             };
 
-
+            journal.AddDebitEntry(new()
+            {
+                debitAccountNumber = glMapping.NewInvestmentAccount,
+                debitAmount = st.FaceValue,
+                debitNarration = $"FaceValue, Sale of {bookingInfo.SecurityName} {bookingInfo.Portfolio_Type_Category.ToString()}"
+            });
 
             journal.AddDebitEntry(new()
             {
-                debitAccountNumber = glMapping.CBN_NostroAccount,
-                debitAmount =AsPositive( calc.BondConsideration),
-                debitNarration = $"Consideration, Sale of {bookingInfo.SecurityName} {bookingInfo.Portfolio_Type_Category.ToString()}"
-            });
+                debitAccountNumber = glMapping.CouponRecievableAccount,
+                debitAmount = calc.CouponReceivable,
+                debitNarration = $"coupon receivable, Sale of {bookingInfo.SecurityName} {bookingInfo.Portfolio_Type_Category.ToString()}",
 
-            journal.AddDebitEntry(new()
-            {
-                debitAccountNumber = glMapping.Discount_PremiumAccount,
-                debitAmount = AsPositive( calc.DiscountPremiumAmount),
-                debitNarration = $"Premium/Discount Sale of {bookingInfo.SecurityName} {bookingInfo.Portfolio_Type_Category.ToString()}",
-
-            });
-
-            //TODO: why mupleple discount/premium value
-
-            if (calc.DiscountPremiumAmount < 0)
-            {
-                journal.AddDebitEntry(new()
-                {
-                    debitAccountNumber = glMapping.Discount_PremiumAccount,
-                    debitAmount = calc.DiscountPremiumAmount,
-                    debitNarration = $"Premium/Discount Sale of {bookingInfo.SecurityName} {bookingInfo.Portfolio_Type_Category.ToString()}",
-
-                });
-            }
-            else
-            {
-                journal.AddCreditEntry(new()
-                {
-                    creditAccountNumber = glMapping.Discount_PremiumAccount,
-                    creditAmount = calc.DiscountPremiumAmount,
-                    creditNarration = $"Premium/Discount Sale of {bookingInfo.SecurityName} {bookingInfo.Portfolio_Type_Category.ToString()}",
-
-                });
-            }
-
-            journal.AddCreditEntry(new()
-            {
-                creditAccountNumber = glMapping.Mtm_Adjustment_Account,
-                creditAmount = calc.MtmAdjtAmtLongSaleShortBuy,
-                creditNarration = $"MTM adjustment, Sale of {bookingInfo.SecurityName} {bookingInfo.Portfolio_Type_Category.ToString()}"
             });
 
             journal.AddCreditEntry(new()
             {
-                creditAccountNumber = glMapping.NewInvestmentAccount,
-                creditAmount = st.FaceValue,
-                creditNarration = $"Facevalue, Sale of {bookingInfo.SecurityName} {bookingInfo.Portfolio_Type_Category.ToString()}"
+                creditAccountNumber = glMapping.CBN_NostroAccount,
+                creditAmount = AsPositive(calc.BondConsideration),
+                creditNarration = $"Consideration, Sale of {bookingInfo.SecurityName} {bookingInfo.Portfolio_Type_Category.ToString()}"
             });
 
             journal.AddCreditEntry(new()
             {
-                creditAccountNumber = glMapping.CouponRecievableAccount,
-                creditAmount = calc.CouponReceivable,
-                creditNarration = $"Sale of {bookingInfo.SecurityName} {bookingInfo.Portfolio_Type_Category.ToString()}"
+                creditAccountNumber = glMapping.Discount_PremiumAccount,
+                creditAmount = AsPositive(calc.DiscountPremiumAmount),
+                creditNarration = $"Premium/Discount  Sale of {bookingInfo.SecurityName} {bookingInfo.Portfolio_Type_Category.ToString()}"
             });
 
-            var total = calc.BondConsideration + calc.DiscountPremiumAmount + calc.MtmAdjtAmtLongSaleShortBuy + st.FaceValue + calc.CouponReceivable;
+            //journal.AddDebitEntry(new()
+            //{
+            //    debitAccountNumber = glMapping.CBN_NostroAccount,
+            //    debitAmount =AsPositive( calc.BondConsideration),
+            //    debitNarration = $"Consideration, Sale of {bookingInfo.SecurityName} {bookingInfo.Portfolio_Type_Category.ToString()}"
+            //});
 
-            //TODO: PL Amount
-            if (total < 0)
-            {
-                journal.AddDebitEntry(new()
-                {
-                    debitAccountNumber = glMapping.PorLAccount,
-                    debitAmount = AsPositive(total),
-                    debitNarration = $"Sale of {bookingInfo.SecurityName} {bookingInfo.Portfolio_Type_Category.ToString()}"
-                });
-            }
-            else
-            {
-                journal.AddCreditEntry(new()
-                {
-                    creditAccountNumber = glMapping.PorLAccount,
-                    creditAmount = AsPositive(total),
-                    creditNarration = $"Sale of {bookingInfo.SecurityName} {bookingInfo.Portfolio_Type_Category.ToString()}"
-                });
+            //journal.AddDebitEntry(new()
+            //{
+            //    debitAccountNumber = glMapping.Discount_PremiumAccount,
+            //    debitAmount = AsPositive( calc.DiscountPremiumAmount),
+            //    debitNarration = $"Premium/Discount Sale of {bookingInfo.SecurityName} {bookingInfo.Portfolio_Type_Category.ToString()}",
 
-            }
+            //});
+
+            ////TODO: why mupleple discount/premium value
+
+            //if (calc.DiscountPremiumAmount < 0)
+            //{
+            //    journal.AddDebitEntry(new()
+            //    {
+            //        debitAccountNumber = glMapping.Discount_PremiumAccount,
+            //        debitAmount = calc.DiscountPremiumAmount,
+            //        debitNarration = $"Premium/Discount Sale of {bookingInfo.SecurityName} {bookingInfo.Portfolio_Type_Category.ToString()}",
+
+            //    });
+            //}
+            //else
+            //{
+            //    journal.AddCreditEntry(new()
+            //    {
+            //        creditAccountNumber = glMapping.Discount_PremiumAccount,
+            //        creditAmount = calc.DiscountPremiumAmount,
+            //        creditNarration = $"Premium/Discount Sale of {bookingInfo.SecurityName} {bookingInfo.Portfolio_Type_Category.ToString()}",
+
+            //    });
+            //}
+
+            //journal.AddCreditEntry(new()
+            //{
+            //    creditAccountNumber = glMapping.Mtm_Adjustment_Account,
+            //    creditAmount = calc.MtmAdjtAmtLongSaleShortBuy,
+            //    creditNarration = $"MTM adjustment, Sale of {bookingInfo.SecurityName} {bookingInfo.Portfolio_Type_Category.ToString()}"
+            //});
+
+            //journal.AddCreditEntry(new()
+            //{
+            //    creditAccountNumber = glMapping.NewInvestmentAccount,
+            //    creditAmount = st.FaceValue,
+            //    creditNarration = $"Facevalue, Sale of {bookingInfo.SecurityName} {bookingInfo.Portfolio_Type_Category.ToString()}"
+            //});
+
+            //journal.AddCreditEntry(new()
+            //{
+            //    creditAccountNumber = glMapping.CouponRecievableAccount,
+            //    creditAmount = calc.CouponReceivable,
+            //    creditNarration = $"Sale of {bookingInfo.SecurityName} {bookingInfo.Portfolio_Type_Category.ToString()}"
+            //});
+
+            //var total = calc.BondConsideration + calc.DiscountPremiumAmount + calc.MtmAdjtAmtLongSaleShortBuy + st.FaceValue + calc.CouponReceivable;
+
+            ////TODO: PL Amount
+            //if (total < 0)
+            //{
+            //    journal.AddDebitEntry(new()
+            //    {
+            //        debitAccountNumber = glMapping.PorLAccount,
+            //        debitAmount = AsPositive(total),
+            //        debitNarration = $"Sale of {bookingInfo.SecurityName} {bookingInfo.Portfolio_Type_Category.ToString()}"
+            //    });
+            //}
+            //else
+            //{
+            //    journal.AddCreditEntry(new()
+            //    {
+            //        creditAccountNumber = glMapping.PorLAccount,
+            //        creditAmount = AsPositive(total),
+            //        creditNarration = $"Sale of {bookingInfo.SecurityName} {bookingInfo.Portfolio_Type_Category.ToString()}"
+            //    });
+
+            //}
+
             journal.ValidateJournal(user);
 
             var journalResponse = await _journalPostService.PostJournal(journal, user, token);
