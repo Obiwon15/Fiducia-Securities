@@ -356,7 +356,6 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
             }
         }
 
-        //line 28
         //when facevalue is negative and you buy it into positive
         public async Task OverBuyingTopUp(Guid bookingId, Guid requestId, AppUser user, DateOnly valueDate, SecurityTransaction st, decimal mtmAdjustment, string token)
         {
@@ -364,7 +363,6 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
             var glMapping = accountingInfo.glMapping;
             var bookingInfo = accountingInfo.booking;
             var productInfo = accountingInfo.product;
-
 
             var calc = _calculator.AllBondCalc(new()
             {
@@ -377,7 +375,6 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
 
             }).Data;
 
-
             JournalPostModel journal = new()
             {
                 currencyCode = accountingInfo.product.Currency,
@@ -385,7 +382,6 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
                 transactionSubSource = TransactionSubSource.PURCHASEOFSECURITIES,
                 requestId = st.JournalPostingReference
             };
-
 
             journal.AddDebitEntry(new()
             {
@@ -416,82 +412,6 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
                 creditAmount = calc.BondConsideration,
                 creditNarration = $"Consideration for long position  buy {bookingInfo.SecurityName} security",
             });
-
-            //journal.AddDebitEntry(new()
-            //{
-            //    debitAccountNumber = glMapping.NewInvestmentAccount,
-            //    debitAmount = st.FaceValue,
-            //    debitNarration = $"Facevalue for buy {bookingInfo.SecurityName} security"
-            //});
-
-            //journal.AddDebitEntry(new()
-            //{
-            //    debitAccountNumber = glMapping.CouponRecievableAccount,
-            //    debitAmount = AsPositive( calc.CouponReceivable),
-            //    debitNarration = $"Coupon receiveable for long position  buy {bookingInfo.SecurityName} security",
-
-            //});
-
-            //if (calc.DiscountPremiumAmount < 0)
-            //{
-            //    journal.AddDebitEntry(new()
-            //    {
-            //        debitAccountNumber = glMapping.Discount_PremiumAccount,
-            //        debitAmount = AsPositive(calc.DiscountPremiumAmount),
-            //        debitNarration = $"Discount/Premium for long position  buy {bookingInfo.SecurityName} security",
-
-            //    });
-            //}
-            //else
-            //{
-            //    journal.AddCreditEntry(new()
-            //    {
-            //        creditAccountNumber = glMapping.Discount_PremiumAccount,
-            //        creditAmount = AsPositive(calc.DiscountPremiumAmount),
-            //        creditNarration = $"Discount/Premium for long position  buy {bookingInfo.SecurityName} security",
-
-            //    });
-            //}
-
-            //journal.AddDebitEntry(new()
-            //{
-            //    debitAccountNumber = glMapping.Mtm_Adjustment_Account,
-            //    debitAmount = AsPositive( calc.MtmAdjtAmtLongBuy),
-            //    debitNarration = $"MTM Adjustment for long position  buy {bookingInfo.SecurityName} security",
-
-            //});
-
-            //journal.AddCreditEntry(new()
-            //{
-            //    creditAccountNumber = glMapping.CBN_NostroAccount,
-            //    creditAmount = AsPositive( calc.BondConsideration),
-            //    creditNarration = $"Consideration for long position  buy {bookingInfo.SecurityName} security",
-            //});
-
-            //journal.AddCreditEntry(new()
-            //{
-            //    creditAccountNumber = glMapping.CBN_NostroAccount,
-            //    creditAmount = calc.BondConsideration,
-            //    creditNarration = $"Consideration for additional buy"
-            //});
-
-            //var total = st.FaceValue + calc.CouponReceivable + calc.DiscountPremiumAmount + calc.MtmAdjtAmtLongBuy + calc.BondConsideration;
-            ////TODO: P or L
-            //if(total <0)
-            //{
-            //    journal.AddDebitEntry(new()
-            //    {
-            //        debitAccountNumber = glMapping.PorLAccount,
-            //        debitAmount = AsPositive(total),
-            //        debitNarration = $"P or L for additional buy"
-            //    });
-            //}
-            //journal.AddCreditEntry(new()
-            //{
-            //    creditAccountNumber = glMapping.PorLAccount,
-            //    creditAmount = AsPositive(total),
-            //    creditNarration = $"P or L for additional buy"
-            //});
 
             journal.ValidateJournal(user);
 
