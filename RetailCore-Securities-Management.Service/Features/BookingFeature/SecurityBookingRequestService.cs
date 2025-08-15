@@ -550,8 +550,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
 
             request.RequestStatus = RequestStatus.Approved;
 
-            var transactionCount = await _repoTransaction.Count(c => c.Deleted == false);
-            var journalTransactionCode = GenerateJournalPostId(securityBooking, st, product, transactionCount);
+            var journalTransactionCode = GenerateJournalPostId(securityBooking, st, product);
             request.JournalPostingReference = journalTransactionCode;
             st.JournalPostingReference = journalTransactionCode;
 
@@ -1956,9 +1955,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
 
         private async Task SetJournalReference(SecurityBookingRequest request, SecurityBooking securityBooking, Product product, SecurityTransaction st)
         {
-            var transactionCount = await _repoTransaction.Count(c => c.Deleted == false);
-
-            var journalTransactionCode = GenerateJournalPostId(securityBooking, st, product, transactionCount);
+            var journalTransactionCode = GenerateJournalPostId(securityBooking, st, product);
             request.JournalPostingReference = journalTransactionCode;
             st.JournalPostingReference = journalTransactionCode;
         }
@@ -2188,23 +2185,19 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
 
         }
 
-        private string GenerateJournalPostId(SecurityBooking booking, SecurityTransaction transaction, Product product, int count)
+        private async Task<string> GenerateJournalPostId(SecurityBooking booking, SecurityTransaction transaction, Product product)
         {
             var transactiontypeCode = GetTransactType(transaction.BookingTransactionType);
             var bearingtypeCode = GenerateBearingTypeCode(product.ProductType);
             var instrumentCode = InstrumentCode(product.InterestBearingInstrumentType.ToString());
             var counterparyCode = "";
+
             if (transaction.BookingType == BookingType.CouterParty)
                 counterparyCode = FirstLetters(booking.CounterPartyName);
             else
                 counterparyCode = FirstLetters(booking.CustomerPortfolioId.ToString());
 
-            var dateCode = $"{DateTime.Now.Day.ToString("D2")}{DateTime.Now.Month.ToString("D2")}{DateTime.Now.Day.ToString("D2")}";
-
-            //TODO: check for possible duplicates
-            var postingref = $"{product.InterestBearingInstrumentType?.ToString()}-{transactiontypeCode}-{bearingtypeCode}-{instrumentCode}-{counterparyCode}-{dateCode}-{count.ToString("D5")}";
-
-            return postingref;
+            return $"{product.InterestBearingInstrumentType?.ToString()}-{transactiontypeCode}-{bearingtypeCode}-{counterparyCode}-{DateTime.Now.ToString("yyyyMMddHHmmss")}";
         }
         private string GenerateJournalPostIdSoloTrade(SecurityBooking booking, SecurityTransaction transaction, Product product, int count)
         {
