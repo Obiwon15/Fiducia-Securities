@@ -2185,7 +2185,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
 
         }
 
-        private async Task<string> GenerateJournalPostId(SecurityBooking booking, SecurityTransaction transaction, Product product)
+        private string GenerateJournalPostId(SecurityBooking booking, SecurityTransaction transaction, Product product)
         {
             var transactiontypeCode = GetTransactType(transaction.BookingTransactionType);
             var bearingtypeCode = GenerateBearingTypeCode(product.ProductType);
