@@ -27,7 +27,7 @@ namespace RetailCore_Securities_Management.Domain.Common
 
     public enum Portfolio_Type_Category
     {
-        //Face Value Through Proft And Loss
+        //Face Value Through Profit And Loss
         FVPL=0,
 
         //Face Value Through other comprehensive income

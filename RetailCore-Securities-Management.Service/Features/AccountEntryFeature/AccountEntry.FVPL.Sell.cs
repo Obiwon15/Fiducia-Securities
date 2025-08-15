@@ -127,7 +127,7 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
         }
 
         //line 20
-        public async Task ShortSale(Guid bookingId, Guid requestId,SecurityTransaction st, AppUser user, string token)
+        public async Task ShortSale(Guid bookingId, Guid requestId,SecurityTransaction transaction, AppUser user, string token)
         {
             var accountingInfo = await Initialize(bookingId);
             var glMapping = accountingInfo.glMapping;
@@ -136,8 +136,8 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
 
             var calc = _calculator.AllBondCalc(new()
             {
-                CleanPrice = st.Price,
-                FaceValue = st.FaceValue,
+                CleanPrice = transaction.Price,
+                FaceValue = transaction.FaceValue,
                 CouponRate = productInfo.CouponRate.Value,
                 Interval = productInfo.CouponFrequency.Value,
 
@@ -151,14 +151,13 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
                 currencyCode = accountingInfo.product.Currency,
                 reconciliationRemarks = $"Short sale for security {bookingInfo.SecurityCode} {bookingInfo.Portfolio_Type_Category.ToString()}",
                 transactionSubSource = TransactionSubSource.SALEOFSECURITIES,
-                requestId = st.JournalPostingReference
+                requestId = transaction.JournalPostingReference
             };
-
  
             journal.AddDebitEntry(new()
             {
                 debitAccountNumber = glMapping.CBN_NostroAccount,
-                debitAmount = AsPositive( st.Consideration),
+                debitAmount = AsPositive( transaction.Consideration),
                 debitNarration = $"Consideration, Sale of {bookingInfo.SecurityName} {bookingInfo.Portfolio_Type_Category.ToString()}"
             });
 
@@ -183,11 +182,10 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
                 });
             }
 
-
             journal.AddCreditEntry(new()
             {
                 creditAccountNumber = glMapping.NewInvestmentAccount,
-                creditAmount =AsPositive( st.FaceValue),
+                creditAmount =AsPositive( transaction.FaceValue),
                 creditNarration = $"Facevalue, Sale of {bookingInfo.SecurityName} {bookingInfo.Portfolio_Type_Category.ToString()}"
             });
 
@@ -198,21 +196,15 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
                 creditNarration = $"Sale of {bookingInfo.SecurityName} {bookingInfo.Portfolio_Type_Category.ToString()}"
             });
 
-
-
             journal.ValidateJournal(user);
 
             var journalResponse = await _journalPostService.PostJournal(journal, user, token);
 
-            
-            if (st != null)
-            {
-                st.JournalPayload = System.Text.Json.JsonSerializer.Serialize(journal);
-                st.JournalResponse = System.Text.Json.JsonSerializer.Serialize(journalResponse);
-                st.TransactionId = journalResponse?.value?.transactionId;
-                st.CustomerAccountNumber = accountingInfo.portfolio?.AccountNumber;
-                st.BankInternalAccount = glMapping.CBN_NostroAccount;
-            }
+            transaction.JournalPayload = System.Text.Json.JsonSerializer.Serialize(journal);
+            transaction.JournalResponse = System.Text.Json.JsonSerializer.Serialize(journalResponse);
+            transaction.TransactionId = journalResponse?.value?.transactionId;
+            transaction.CustomerAccountNumber = accountingInfo.portfolio?.AccountNumber;
+            transaction.BankInternalAccount = glMapping.CBN_NostroAccount;
         }
 
 
