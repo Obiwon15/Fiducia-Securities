@@ -207,7 +207,6 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
             transaction.BankInternalAccount = glMapping.CBN_NostroAccount;
         }
 
-
         //line 16
 
         //over selling a long position
