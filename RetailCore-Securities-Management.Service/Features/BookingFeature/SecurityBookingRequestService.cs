@@ -651,8 +651,6 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
             }
             catch (Exception ex)
             {
-
-
                 await _securityBookingRepository.DeleteAsync(securityBooking);
                 throw new ValidationException($"Error in BookDiscountInstrumentForSoloTrade : {ex.Message}");
             }

@@ -70,7 +70,6 @@ namespace RetailCore_Securities_Management.Api.Controllers.v1
         [ProducesResponseType(StatusCodes.Status400BadRequest)]
         public async Task<IActionResult> DownloadSoloTradeTemplate()
         {
-
             var template = await _securityBookingService.GetSoloTradeTemplateData();
             using var stream = new MemoryStream();
             var excelMapper = new ExcelMapper();

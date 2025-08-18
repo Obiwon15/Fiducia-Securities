@@ -172,47 +172,38 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
                 transactionSubSource = TransactionSubSource.SALEOFSECURITIES,
             };
 
+            //DR Facevalue Account    500,000.00
+            //DR Coupon Receivable    4,930.94
+            //CR Discount/ Premium    5, 000.00
+            //CR CBN Nostro           499, 930.94
 
             journal.AddDebitEntry(new()
             {
-                debitAccountNumber = glMapping.CBN_NostroAccount,
-                debitAmount = AsPositive(calc.BondConsideration),
+                debitAccountNumber = glMapping.FaceValueAccount,
+                debitAmount = AsPositive(transaction.FaceValue),
+                debitNarration = $"Face Value, Sale of {bookingInfo.SecurityName}"
+            });
+
+            journal.AddDebitEntry(new()
+            {
+                debitAccountNumber = glMapping.CouponRecievableAccount,
+                debitAmount = AsPositive(calc.CouponReceivable),
                 debitNarration = $"Consideration, Sale of {bookingInfo.SecurityName}"
             });
-
-            if (calc.DiscountPremiumAmount < 0)
-            {
-                journal.AddDebitEntry(new()
-                {
-                    debitAccountNumber = glMapping.Discount_PremiumAccount,
-                    debitAmount = AsPositive(calc.DiscountPremiumAmount),
-                    debitNarration = $"Premium/Discount Sale of {bookingInfo.SecurityName}",
-
-                });
-            }
-            else
-            {
-                journal.AddCreditEntry(new()
-                {
-                    creditAccountNumber = glMapping.Discount_PremiumAccount,
-                    creditAmount = AsPositive(calc.DiscountPremiumAmount),
-                    creditNarration = $"Premium/Discount Sale of {bookingInfo.SecurityName}",
-
-                });
-            }
-
+           
             journal.AddCreditEntry(new()
             {
-                creditAccountNumber = glMapping.FaceValueAccount,
-                creditAmount = AsPositive(transaction.FaceValue),
-                creditNarration = $"Facevalue, Sale of {bookingInfo.SecurityName}"
+                creditAccountNumber = glMapping.Discount_PremiumAccount,
+                creditAmount = AsPositive(calc.DiscountPremiumAmount),
+                creditNarration = $"Premium/Discount Sale of {bookingInfo.SecurityName}",
+
             });
 
             journal.AddCreditEntry(new()
             {
-                creditAccountNumber = glMapping.CouponRecievableAccount,
-                creditAmount = AsPositive(calc.CouponReceivable),
-                creditNarration = $"Sale of {bookingInfo.SecurityName}"
+                creditAccountNumber = glMapping.CBN_NostroAccount,
+                creditAmount = AsPositive(calc.BondConsideration),
+                creditNarration = $"consideration Sale of {bookingInfo.SecurityName}",
             });
 
             journal.ValidateJournal(user);
@@ -398,3 +389,41 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
 
     }
 }
+
+
+
+
+//if (calc.DiscountPremiumAmount < 0)
+//{
+//    journal.AddDebitEntry(new()
+//    {
+//        debitAccountNumber = glMapping.Discount_PremiumAccount,
+//        debitAmount = AsPositive(calc.DiscountPremiumAmount),
+//        debitNarration = $"Premium/Discount Sale of {bookingInfo.SecurityName}",
+
+//    });
+//}
+//else
+//{
+//    journal.AddCreditEntry(new()
+//    {
+//        creditAccountNumber = glMapping.Discount_PremiumAccount,
+//        creditAmount = AsPositive(calc.DiscountPremiumAmount),
+//        creditNarration = $"Premium/Discount Sale of {bookingInfo.SecurityName}",
+
+//    });
+//}
+
+//journal.AddCreditEntry(new()
+//{
+//    creditAccountNumber = glMapping.FaceValueAccount,
+//    creditAmount = AsPositive(transaction.FaceValue),
+//    creditNarration = $"Facevalue, Sale of {bookingInfo.SecurityName}"
+//});
+
+//journal.AddCreditEntry(new()
+//{
+//    creditAccountNumber = glMapping.CouponRecievableAccount,
+//    creditAmount = AsPositive(calc.CouponReceivable),
+//    creditNarration = $"Sale of {bookingInfo.SecurityName}"
+//});
