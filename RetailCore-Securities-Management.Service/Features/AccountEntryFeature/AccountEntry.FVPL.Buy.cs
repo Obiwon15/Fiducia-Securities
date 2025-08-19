@@ -535,16 +535,12 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
             journal.ValidateJournal(user);
 
             var journalResponse = await _journalPostService.PostJournal(journal, user, token);
-
-            
-            if (st != null)
-            {
-                st.JournalPayload = System.Text.Json.JsonSerializer.Serialize(journal);
-                st.JournalResponse = System.Text.Json.JsonSerializer.Serialize(journalResponse);
-                st.TransactionId = journalResponse?.value?.transactionId;
-                st.CustomerAccountNumber = accountingInfo.portfolio?.AccountNumber;
-                st.BankInternalAccount = glMapping.CBN_NostroAccount;
-            }
+       
+            st.JournalPayload = System.Text.Json.JsonSerializer.Serialize(journal);
+            st.JournalResponse = System.Text.Json.JsonSerializer.Serialize(journalResponse);
+            st.TransactionId = journalResponse?.value?.transactionId;
+            st.CustomerAccountNumber = accountingInfo.portfolio?.AccountNumber;
+            st.BankInternalAccount = glMapping.CBN_NostroAccount;
         }
 
    
