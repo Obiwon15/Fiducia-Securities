@@ -518,7 +518,6 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
             st.BankInternalAccount = glMapping.CBN_NostroAccount;
         }
 
-   
         public static decimal AsPositive( decimal amount)
         {
             if (amount < 0)
@@ -527,5 +526,4 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
                 return amount;
         }
     }
-
 }

@@ -218,9 +218,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
 
                 if (model.DiscountValue is null)
                     throw new ValidationException("Discount Value is required");
-
             }
-
 
             securityBooking.SecurityCode = product.SecurityCode;
             securityBooking.SecurityName = product.SecurityName;
@@ -1748,7 +1746,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
 
                                 break;
                             }
-                            if (newFaceValue > 0)
+                            if (newFaceValue >= 0)
                             {
                                 switch (model.Portfolio_Type_Category)
                                 {
