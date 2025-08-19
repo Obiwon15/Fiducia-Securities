@@ -85,15 +85,11 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
 
             var journalResponse = await _journalPostService.PostJournal(journal, user, token);
 
-            if (transaction != null)
-            {
-                transaction.JournalPayload = System.Text.Json.JsonSerializer.Serialize(journal);
-                transaction.JournalResponse = System.Text.Json.JsonSerializer.Serialize(journalResponse);
-                transaction.TransactionId = journalResponse?.value?.transactionId;
-                transaction.CustomerAccountNumber = accountingInfo.portfolio?.AccountNumber;
-                transaction.BankInternalAccount = glMapping.CBN_NostroAccount;
-            }
-
+            transaction.JournalPayload = System.Text.Json.JsonSerializer.Serialize(journal);
+            transaction.JournalResponse = System.Text.Json.JsonSerializer.Serialize(journalResponse);
+            transaction.TransactionId = journalResponse?.value?.transactionId;
+            transaction.CustomerAccountNumber = accountingInfo.portfolio?.AccountNumber;
+            transaction.BankInternalAccount = glMapping.CBN_NostroAccount;
         }
 
         //line 2 additional purchase
@@ -183,16 +179,12 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
 
             var journalResponse = await _journalPostService.PostJournal(journal, user, token);
             
-            if (transaction != null)
-            {
-                transaction.JournalPayload = System.Text.Json.JsonSerializer.Serialize(journal);
-                transaction.JournalResponse = System.Text.Json.JsonSerializer.Serialize(journalResponse);
-                transaction.TransactionId = journalResponse?.value?.transactionId;
-                transaction.CustomerAccountNumber = accountingInfo.portfolio?.AccountNumber;
-                transaction.BankInternalAccount = glMapping.CBN_NostroAccount;
-            }
+            transaction.JournalPayload = System.Text.Json.JsonSerializer.Serialize(journal);
+            transaction.JournalResponse = System.Text.Json.JsonSerializer.Serialize(journalResponse);
+            transaction.TransactionId = journalResponse?.value?.transactionId;
+            transaction.CustomerAccountNumber = accountingInfo.portfolio?.AccountNumber;
+            transaction.BankInternalAccount = glMapping.CBN_NostroAccount;
         }
-
 
         //line 24
         //when the face value will still be in negative after deducting
@@ -314,7 +306,13 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
 
             journal.ValidateJournal(user);
 
-            await _journalPostService.PostJournal(journal, user, token);
+            var journalResponse = await _journalPostService.PostJournal(journal, user, token);
+
+            transaction.JournalPayload = System.Text.Json.JsonSerializer.Serialize(journal);
+            transaction.JournalResponse = System.Text.Json.JsonSerializer.Serialize(journalResponse);
+            transaction.TransactionId = journalResponse?.value?.transactionId;
+            transaction.CustomerAccountNumber = accountingInfo.portfolio?.AccountNumber;
+            transaction.BankInternalAccount = glMapping.CBN_NostroAccount;
         }
 
         //line 28
@@ -337,9 +335,6 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
 
             }).Data;
 
-            transaction.Discount_Premium = calc.DiscountPremiumAmount;
-            transaction.Mtm_Adjustment_Amount -= bookingInfo.Mtm_Adjustment_Amount;
-
             JournalPostModel journal = new()
             {
                 currencyCode = accountingInfo.product.Currency,
@@ -347,6 +342,12 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
                 transactionSubSource = TransactionSubSource.PURCHASEOFSECURITIES,
                 requestId = transaction.JournalPostingReference
             };
+
+            //DR Facevalue Account(1, 000, 000.00)
+            //DR Coupon Receivable(9, 861.88)
+            //CR Discount/ Premium     10,000.00
+            //CR CBN Nostro(consideration)    999,861.88
+
 
             journal.AddDebitEntry(new()
             {
@@ -363,38 +364,11 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
 
             });
 
-            journal.AddDebitEntry(new()
+            journal.AddCreditEntry(new()
             {
-                debitAccountNumber = glMapping.Discount_PremiumAccount,
-                debitAmount = AsPositive(bookingInfo.Discount_Premium),
-                debitNarration = $"Discount/Premium for long position  buy {bookingInfo.SecurityName} security",
-             });
-
-            if (calc.DiscountPremiumAmount < 0)
-            {
-                journal.AddDebitEntry(new()
-                {
-                    debitAccountNumber = glMapping.Discount_PremiumAccount,
-                    debitAmount = AsPositive(calc.DiscountPremiumAmount),
-                    debitNarration = $"Discount/Premium for long position  buy {bookingInfo.SecurityName} security",
-                });
-            }
-            else
-            {
-                journal.AddCreditEntry(new()
-                {
-                    creditAccountNumber = glMapping.Discount_PremiumAccount,
-                    creditAmount = AsPositive(calc.DiscountPremiumAmount),
-                    creditNarration = $"Discount/Premium for long position  buy {bookingInfo.SecurityName} security",
-                });
-            }
-
-            journal.AddDebitEntry(new()
-            {
-                debitAccountNumber = glMapping.Mtm_Adjustment_Account,
-                debitAmount = AsPositive(calc.MtmAdjtAmtLongBuy),
-                debitNarration = $"MTM Adjustment for long position  buy {bookingInfo.SecurityName} security",
-
+                creditAccountNumber = glMapping.Discount_PremiumAccount,
+                creditAmount = AsPositive(calc.DiscountPremiumAmount),
+                creditNarration = $"Discount/Premium for long position  buy {bookingInfo.SecurityName} security",
             });
 
             journal.AddCreditEntry(new()
@@ -404,38 +378,24 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
                 creditNarration = $"Consideration for long position  buy {bookingInfo.SecurityName} security",
             });
 
-            var total = (-transaction.FaceValue) + (-calc.CouponReceivable) + 
-                (-bookingInfo.Discount_Premium) + calc.DiscountPremiumAmount + 
-                (-bookingInfo.Mtm_Adjustment_Amount) + calc.BondConsideration;
-            //TODO: P or L
-            if (total < 0)
-            {
-                journal.AddDebitEntry(new()
-                {
-                    debitAccountNumber = glMapping.PorLAccount,
-                    debitAmount = AsPositive(total),
-                    debitNarration = $"P or L for additional buy"
-                });
-            }
-            else
-            {
-                journal.AddCreditEntry(new()
-                {
-                    creditAccountNumber = glMapping.PorLAccount,
-                    creditAmount = AsPositive(total),
-                    creditNarration = $"P or L for additional buy"
-                });
-            }
-
             journal.ValidateJournal(user);
 
-            await _journalPostService.PostJournal(journal, user, token);
+            var journalResponse = await _journalPostService.PostJournal(journal, user, token);
+
+            transaction.JournalPayload = System.Text.Json.JsonSerializer.Serialize(journal);
+            transaction.JournalResponse = System.Text.Json.JsonSerializer.Serialize(journalResponse);
+            transaction.TransactionId = journalResponse?.value?.transactionId;
+            transaction.CustomerAccountNumber = accountingInfo.portfolio?.AccountNumber;
+            transaction.BankInternalAccount = glMapping.CBN_NostroAccount;
         }
     }
 }
 
 
 /*
+ * transaction.Discount_Premium = calc.DiscountPremiumAmount;
+            transaction.Mtm_Adjustment_Amount -= bookingInfo.Mtm_Adjustment_Amount;
+
    journal.AddDebitEntry(new()
             {
                 debitAccountNumber = glMapping.NewInvestmentAccount,
