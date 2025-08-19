@@ -53,17 +53,11 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
 
             var journalResponse = await _journalPostService.PostJournal(journal, user, token);
 
-            
-            if (transaction != null)
-            {
-                transaction.JournalPayload = System.Text.Json.JsonSerializer.Serialize(journal);
-                transaction.JournalResponse = System.Text.Json.JsonSerializer.Serialize(journalResponse);
-                transaction.TransactionId = journalResponse?.value?.transactionId;
-                transaction.CustomerAccountNumber = accountingInfo.portfolio?.AccountNumber;
-                transaction.BankInternalAccount = glMapping.CBN_NostroAccount;
-            }
-
-
+            transaction.JournalPayload = System.Text.Json.JsonSerializer.Serialize(journal);
+            transaction.JournalResponse = System.Text.Json.JsonSerializer.Serialize(journalResponse);
+            transaction.TransactionId = journalResponse?.value?.transactionId;
+            transaction.CustomerAccountNumber = accountingInfo.portfolio?.AccountNumber;
+            transaction.BankInternalAccount = glMapping.CBN_NostroAccount;
         }
 
         private static void Amrotised_DiscountJournalEntry(SecurityTransaction transaction, Domain.Entities.GLMapping.PortfolioCategory glMapping, SecurityBooking bookingInfo, BondCalculationFeature.Model.CalcInvestmentBondResponse calc, JournalPostModel journal)

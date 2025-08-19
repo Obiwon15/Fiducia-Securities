@@ -12,26 +12,6 @@ using System.Threading.Tasks;
 
 namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
 {
-
-    public class TPSTradeJournalDetails
-    {
-        public string CommissionJournalRemarks { get; set; }
-        public string CommissionDebitNarration { get; set; }
-        public string CommissionCreditNarration { get; set; }
-
-        public string FmdqJournalRemarks { get; set; }
-        public string FmdqDebitNarration { get; set; }
-        public string FmdqCreditNarration { get; set; }
-
-        public string ConsiderationJournalRemarks { get; set; }
-        public string ConsiderationDebitNarration { get; set; }
-        public string ConsiderationCreditNarration { get; set; }
-
-        public string CustomerAccountNumber { get; set; }
-        public string BankInternalAccount { get; set; }
-        public string BankCommissionAccount { get; set; }
-        public string BankFmdqAccount { get; set; }
-    }
     public partial class AccountEntry
     {
         public async Task DebitAccount2(string accountNumber, decimal amount, string narration, string currency = "NGN")
@@ -374,5 +354,25 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
             }
             return journalDetails;
         }
+    }
+
+    public class TPSTradeJournalDetails
+    {
+        public string CommissionJournalRemarks { get; set; }
+        public string CommissionDebitNarration { get; set; }
+        public string CommissionCreditNarration { get; set; }
+
+        public string FmdqJournalRemarks { get; set; }
+        public string FmdqDebitNarration { get; set; }
+        public string FmdqCreditNarration { get; set; }
+
+        public string ConsiderationJournalRemarks { get; set; }
+        public string ConsiderationDebitNarration { get; set; }
+        public string ConsiderationCreditNarration { get; set; }
+
+        public string CustomerAccountNumber { get; set; }
+        public string BankInternalAccount { get; set; }
+        public string BankCommissionAccount { get; set; }
+        public string BankFmdqAccount { get; set; }
     }
 }

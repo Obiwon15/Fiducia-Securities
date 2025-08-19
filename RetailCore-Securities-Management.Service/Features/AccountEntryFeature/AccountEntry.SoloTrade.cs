@@ -6,32 +6,7 @@ using System.Text.Json;
 
 namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
 {
-    public class SoloTradeJournalDetails
-    {
-        public string CommissionJournalRemarks { get; set; }
-        public string CommissionDebitNarration { get; set; }
-        public string CommissionCreditNarration { get; set; }
-        public string CommissionJournalPayload { get; set; }
-        public string CommissionJournalResponse { get; set; }
-        
-        public string FmdqJournalRemarks { get; set; }
-        public string FmdqDebitNarration { get; set; }
-        public string FmdqCreditNarration { get; set; }
-        public string FmdqJournalPayload { get; set; }
-        public string FmdqJournalResponse { get; set; }
-        
-        public string ConsiderationJournalRemarks { get; set; }
-        public string ConsiderationDebitNarration { get; set; }
-        public string ConsiderationCreditNarration { get; set; }
-        public string ConsiderationJournalPayload { get; set; }
-        public string ConsiderationJournalResponse { get; set; }
-        
-        public string CustomerAccountNumber { get; set; }
-        public string BankInternalAccount { get; set; }
-        public string BankCommissionAccount { get; set; }
-        public string BankFmdqAccount { get; set; }
-        public string TransactionId { get; set; }
-    }
+    
 
     public partial class AccountEntry
     {
@@ -152,7 +127,6 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
 
             if (tradeDirection == TradeDirection.Buy)
             {
-               
                 if (commission > 0)
                 {
                     JournalPostModel commissionJournal = new()
@@ -164,9 +138,9 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
                     commissionJournal.AddDebitEntry(new() { debitAccountNumber = customerAccountNumber, debitAmount = commission, debitNarration = $"Commission for {securityName} purchase" });
                     commissionJournal.AddCreditEntry(new() { creditAccountNumber = bankCommissionAccount, creditAmount = commission, creditNarration = $"Commission received for {securityName} purchase" });
                     commissionJournal.ValidateJournal(user);
-                    
+
                     journalDetails.CommissionJournalPayload = JsonSerializer.Serialize(commissionJournal);
-                    
+
                     var commissionResponse = await _journalPostService.PostJournal(commissionJournal, null, null);
                     journalDetails.CommissionJournalResponse = JsonSerializer.Serialize(commissionResponse);
 
@@ -187,9 +161,9 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
                     fmdqJournal.AddDebitEntry(new() { debitAccountNumber = customerAccountNumber, debitAmount = fmdqCharge, debitNarration = $"SEC & FMDQ Charges for {securityName} purchase" });
                     fmdqJournal.AddCreditEntry(new() { creditAccountNumber = bankFmdqAccount, creditAmount = fmdqCharge, creditNarration = $"SEC & FMDQ Charges received for {securityName}" });
                     fmdqJournal.ValidateJournal(user);
-                    
+
                     journalDetails.FmdqJournalPayload = JsonSerializer.Serialize(fmdqJournal);
-                    
+
                     var fmdqResponse = await _journalPostService.PostJournal(fmdqJournal, null, null);
                     journalDetails.FmdqJournalResponse = JsonSerializer.Serialize(fmdqResponse);
 
@@ -208,9 +182,9 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
                 considerationJournal.AddDebitEntry(new() { debitAccountNumber = customerAccountNumber, debitAmount = consideration, debitNarration = $"Consideration for {securityName} purchase" });
                 considerationJournal.AddCreditEntry(new() { creditAccountNumber = bankInternalAccount, creditAmount = consideration, creditNarration = $"Consideration received for {securityName} purchase" });
                 considerationJournal.ValidateJournal(user);
-                
+
                 journalDetails.ConsiderationJournalPayload = JsonSerializer.Serialize(considerationJournal);
-                
+
                 var considerationResponse = await _journalPostService.PostJournal(considerationJournal, null, null);
 
                 journalDetails.ConsiderationJournalResponse = JsonSerializer.Serialize(considerationResponse);
@@ -220,7 +194,7 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
                 journalDetails.ConsiderationCreditNarration = considerationJournal.creditEntries.FirstOrDefault()?.creditNarration;
                 journalDetails.TransactionId = considerationResponse.value.transactionId;
             }
-            else 
+            else
             {
                 if (commission > 0)
                 {
@@ -235,7 +209,7 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
                     commissionJournal.ValidateJournal(user);
 
                     journalDetails.CommissionJournalPayload = JsonSerializer.Serialize(commissionJournal);
-                    
+
                     var commissionResponse = await _journalPostService.PostJournal(commissionJournal, null, null);
                     journalDetails.CommissionJournalResponse = JsonSerializer.Serialize(commissionResponse);
 
@@ -258,7 +232,7 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
                     fmdqJournal.ValidateJournal(user);
 
                     journalDetails.FmdqJournalPayload = JsonSerializer.Serialize(fmdqJournal);
-                    
+
                     var fmdqResponse = await _journalPostService.PostJournal(fmdqJournal, null, null);
                     journalDetails.FmdqJournalResponse = JsonSerializer.Serialize(fmdqResponse);
 
@@ -268,7 +242,7 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
                     journalDetails.TransactionId = fmdqResponse.value.transactionId;
                 }
 
-               
+
                 JournalPostModel considerationJournal = new()
                 {
                     currencyCode = currency,
@@ -278,9 +252,9 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
                 considerationJournal.AddDebitEntry(new() { debitAccountNumber = bankInternalAccount, debitAmount = consideration, debitNarration = $"Consideration for {securityName} sale" });
                 considerationJournal.AddCreditEntry(new() { creditAccountNumber = customerAccountNumber, creditAmount = consideration, creditNarration = $"Consideration received for {securityName} sale" });
                 considerationJournal.ValidateJournal(user);
-               
+
                 journalDetails.ConsiderationJournalPayload = JsonSerializer.Serialize(considerationJournal);
-                
+
                 var considerationResponse = await _journalPostService.PostJournal(considerationJournal, null, null);
                 journalDetails.ConsiderationJournalResponse = JsonSerializer.Serialize(considerationResponse);
 
@@ -411,5 +385,32 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
 
             return journalDetails;
         }
+    }
+
+    public class SoloTradeJournalDetails
+    {
+        public string CommissionJournalRemarks { get; set; }
+        public string CommissionDebitNarration { get; set; }
+        public string CommissionCreditNarration { get; set; }
+        public string CommissionJournalPayload { get; set; }
+        public string CommissionJournalResponse { get; set; }
+
+        public string FmdqJournalRemarks { get; set; }
+        public string FmdqDebitNarration { get; set; }
+        public string FmdqCreditNarration { get; set; }
+        public string FmdqJournalPayload { get; set; }
+        public string FmdqJournalResponse { get; set; }
+
+        public string ConsiderationJournalRemarks { get; set; }
+        public string ConsiderationDebitNarration { get; set; }
+        public string ConsiderationCreditNarration { get; set; }
+        public string ConsiderationJournalPayload { get; set; }
+        public string ConsiderationJournalResponse { get; set; }
+
+        public string CustomerAccountNumber { get; set; }
+        public string BankInternalAccount { get; set; }
+        public string BankCommissionAccount { get; set; }
+        public string BankFmdqAccount { get; set; }
+        public string TransactionId { get; set; }
     }
 } 

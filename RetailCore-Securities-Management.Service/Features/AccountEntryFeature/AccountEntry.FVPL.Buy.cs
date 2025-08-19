@@ -34,7 +34,6 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
             _customerPortfolioService = customerPortfolioService;
         }
 
-
         private async Task<(PortfolioCategory glMapping, SecurityBooking booking, Product product, CustomerPortfolio portfolio)> Initialize(Guid bookingId)
         {
             var booking = await _repoBooking.GetByIdAsync(bookingId);
@@ -49,10 +48,6 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
                 throw new ValidationException("Product not found");
             }
  
-
-            //var portfolioAccountDetails = await _repoPortfolioCategory.GetBy(c => c.Category == booking.Portfolio_Type_Category && c.Sub_Category ==product.InterestBearingInstrumentType.Value);
-            //&& c.Sub_Category == booking.Portfolio_Type_Sub_Category);
-
             var sanitizedValue = product.InstrumentName.Replace(" ", "_");
             var subCategoryEnum = Enum.Parse<Security_Category>(sanitizedValue);
             var portfolioAccountDetails = await _repoPortfolioCategory.GetBy(c =>
@@ -161,15 +156,11 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
 
             var journalResponse = await _journalPostService.PostJournal(journal, user, token);
 
-            
-            if (transaction != null)
-            {
-                transaction.JournalPayload = System.Text.Json.JsonSerializer.Serialize(journal);
-                transaction.JournalResponse = System.Text.Json.JsonSerializer.Serialize(journalResponse);
-                transaction.TransactionId = journalResponse?.value?.transactionId;
-                transaction.CustomerAccountNumber = accountingInfo.portfolio?.AccountNumber;
-                transaction.BankInternalAccount = glMapping.CBN_NostroAccount;
-            }
+            transaction.JournalPayload = System.Text.Json.JsonSerializer.Serialize(journal);
+            transaction.JournalResponse = System.Text.Json.JsonSerializer.Serialize(journalResponse);
+            transaction.TransactionId = journalResponse?.value?.transactionId;
+            transaction.CustomerAccountNumber = accountingInfo.portfolio?.AccountNumber;
+            transaction.BankInternalAccount = glMapping.CBN_NostroAccount;
         }
 
         //still a long plus buy
@@ -258,15 +249,11 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
 
             var journalResponse = await _journalPostService.PostJournal(journal, user, token);
 
-            
-            if (transaction != null)
-            {
-                transaction.JournalPayload = System.Text.Json.JsonSerializer.Serialize(journal);
-                transaction.JournalResponse = System.Text.Json.JsonSerializer.Serialize(journalResponse);
-                transaction.TransactionId = journalResponse?.value?.transactionId;
-                transaction.CustomerAccountNumber = accountingInfo.portfolio?.AccountNumber;
-                transaction.BankInternalAccount = glMapping.CBN_NostroAccount;
-            }
+            transaction.JournalPayload = System.Text.Json.JsonSerializer.Serialize(journal);
+            transaction.JournalResponse = System.Text.Json.JsonSerializer.Serialize(journalResponse);
+            transaction.TransactionId = journalResponse?.value?.transactionId;
+            transaction.CustomerAccountNumber = accountingInfo.portfolio?.AccountNumber;
+            transaction.BankInternalAccount = glMapping.CBN_NostroAccount;
         }
 
         public async Task TopUp(Guid bookingId, Guid requestId, AppUser user, DateOnly valueDate, SecurityTransaction st, string token)
@@ -344,16 +331,12 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
             journal.ValidateJournal(user);
 
             var journalResponse = await _journalPostService.PostJournal(journal, user, token);
-
-            
-            if (st != null)
-            {
-                st.JournalPayload = System.Text.Json.JsonSerializer.Serialize(journal);
-                st.JournalResponse = System.Text.Json.JsonSerializer.Serialize(journalResponse);
-                st.TransactionId = journalResponse?.value?.transactionId;
-                st.CustomerAccountNumber = accountingInfo.portfolio?.AccountNumber;
-                st.BankInternalAccount = glMapping.CBN_NostroAccount;
-            }
+      
+            st.JournalPayload = System.Text.Json.JsonSerializer.Serialize(journal);
+            st.JournalResponse = System.Text.Json.JsonSerializer.Serialize(journalResponse);
+            st.TransactionId = journalResponse?.value?.transactionId;
+            st.CustomerAccountNumber = accountingInfo.portfolio?.AccountNumber;
+            st.BankInternalAccount = glMapping.CBN_NostroAccount;
         }
 
         //when facevalue is negative and you buy it into positive
@@ -415,15 +398,11 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
 
             var journalResponse = await _journalPostService.PostJournal(journal, user, token);
 
-            
-            if (st != null)
-            {
-                st.JournalPayload = System.Text.Json.JsonSerializer.Serialize(journal);
-                st.JournalResponse = System.Text.Json.JsonSerializer.Serialize(journalResponse);
-                st.TransactionId = journalResponse?.value?.transactionId;
-                st.CustomerAccountNumber = accountingInfo.portfolio?.AccountNumber;
-                st.BankInternalAccount = glMapping.CBN_NostroAccount;
-            }
+            st.JournalPayload = System.Text.Json.JsonSerializer.Serialize(journal);
+            st.JournalResponse = System.Text.Json.JsonSerializer.Serialize(journalResponse);
+            st.TransactionId = journalResponse?.value?.transactionId;
+            st.CustomerAccountNumber = accountingInfo.portfolio?.AccountNumber;
+            st.BankInternalAccount = glMapping.CBN_NostroAccount;
         }
 
         //when the face value will still be in negative after deducting
@@ -491,7 +470,6 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
 
             });
 
-
             journal.AddCreditEntry(new()
             {
                 creditAccountNumber = glMapping.Mtm_Adjustment_Account,
@@ -518,10 +496,7 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
                 });
             }
 
-
-
             var total = journal.creditEntries.Sum(c => c.creditAmount) + journal.debitEntries.Sum(c => c.debitAmount);
-
 
             //TODO: PorL Amount
             journal.AddDebitEntry(new()
