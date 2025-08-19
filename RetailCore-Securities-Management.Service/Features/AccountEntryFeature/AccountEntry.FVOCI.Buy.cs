@@ -326,7 +326,6 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
             var bookingInfo = accountingInfo.booking;
             var productInfo = accountingInfo.product;
 
-
             var calc = _calculator.AllBondCalc(new()
             {
                 CleanPrice = transaction.Price,
@@ -349,9 +348,95 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
                 requestId = transaction.JournalPostingReference
             };
 
-
+            journal.AddDebitEntry(new()
+            {
+                debitAccountNumber = glMapping.FaceValueAccount,
+                debitAmount = transaction.FaceValue,
+                debitNarration = $"Facevalue for buy {bookingInfo.SecurityName} security"
+            });
 
             journal.AddDebitEntry(new()
+            {
+                debitAccountNumber = glMapping.CouponRecievableAccount,
+                debitAmount = AsPositive(calc.CouponReceivable),
+                debitNarration = $"Coupon receiveable for long position  buy {bookingInfo.SecurityName} security",
+
+            });
+
+            journal.AddDebitEntry(new()
+            {
+                debitAccountNumber = glMapping.Discount_PremiumAccount,
+                debitAmount = AsPositive(bookingInfo.Discount_Premium),
+                debitNarration = $"Discount/Premium for long position  buy {bookingInfo.SecurityName} security",
+             });
+
+            if (calc.DiscountPremiumAmount < 0)
+            {
+                journal.AddDebitEntry(new()
+                {
+                    debitAccountNumber = glMapping.Discount_PremiumAccount,
+                    debitAmount = AsPositive(calc.DiscountPremiumAmount),
+                    debitNarration = $"Discount/Premium for long position  buy {bookingInfo.SecurityName} security",
+                });
+            }
+            else
+            {
+                journal.AddCreditEntry(new()
+                {
+                    creditAccountNumber = glMapping.Discount_PremiumAccount,
+                    creditAmount = AsPositive(calc.DiscountPremiumAmount),
+                    creditNarration = $"Discount/Premium for long position  buy {bookingInfo.SecurityName} security",
+                });
+            }
+
+            journal.AddDebitEntry(new()
+            {
+                debitAccountNumber = glMapping.Mtm_Adjustment_Account,
+                debitAmount = AsPositive(calc.MtmAdjtAmtLongBuy),
+                debitNarration = $"MTM Adjustment for long position  buy {bookingInfo.SecurityName} security",
+
+            });
+
+            journal.AddCreditEntry(new()
+            {
+                creditAccountNumber = glMapping.CBN_NostroAccount,
+                creditAmount = AsPositive(calc.BondConsideration),
+                creditNarration = $"Consideration for long position  buy {bookingInfo.SecurityName} security",
+            });
+
+            var total = (-transaction.FaceValue) + (-calc.CouponReceivable) + 
+                (-bookingInfo.Discount_Premium) + calc.DiscountPremiumAmount + 
+                (-bookingInfo.Mtm_Adjustment_Amount) + calc.BondConsideration;
+            //TODO: P or L
+            if (total < 0)
+            {
+                journal.AddDebitEntry(new()
+                {
+                    debitAccountNumber = glMapping.PorLAccount,
+                    debitAmount = AsPositive(total),
+                    debitNarration = $"P or L for additional buy"
+                });
+            }
+            else
+            {
+                journal.AddCreditEntry(new()
+                {
+                    creditAccountNumber = glMapping.PorLAccount,
+                    creditAmount = AsPositive(total),
+                    creditNarration = $"P or L for additional buy"
+                });
+            }
+
+            journal.ValidateJournal(user);
+
+            await _journalPostService.PostJournal(journal, user, token);
+        }
+    }
+}
+
+
+/*
+   journal.AddDebitEntry(new()
             {
                 debitAccountNumber = glMapping.NewInvestmentAccount,
                 debitAmount = transaction.FaceValue,
@@ -371,9 +456,7 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
                 debitAccountNumber = glMapping.Discount_PremiumAccount,
                 debitAmount = AsPositive(bookingInfo.Discount_Premium),
                 debitNarration = $"Discount/Premium for long position  buy {bookingInfo.SecurityName} security",
-
              });
-
 
             if (calc.DiscountPremiumAmount < 0)
             {
@@ -382,7 +465,6 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
                     debitAccountNumber = glMapping.Discount_PremiumAccount,
                     debitAmount = AsPositive(calc.DiscountPremiumAmount),
                     debitNarration = $"Discount/Premium for long position  buy {bookingInfo.SecurityName} security",
-
                 });
             }
             else
@@ -436,13 +518,4 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
                     creditNarration = $"P or L for additional buy"
                 });
             }
-
-            journal.ValidateJournal(user);
-
-            await _journalPostService.PostJournal(journal, user, token);
-        }
-
-
-
-    }
-}
+ */

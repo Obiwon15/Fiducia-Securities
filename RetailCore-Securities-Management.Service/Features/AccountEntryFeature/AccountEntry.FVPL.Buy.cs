@@ -385,7 +385,7 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
 
             journal.AddDebitEntry(new()
             {
-                debitAccountNumber = glMapping.FaceValueAccount,
+                debitAccountNumber = glMapping.NewInvestmentAccount,
                 debitAmount = st.FaceValue,
                 debitNarration = $"Face value for buy {bookingInfo.SecurityName} security"
             });
@@ -395,7 +395,6 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
                 debitAccountNumber = glMapping.CouponRecievableAccount,
                 debitAmount = calc.CouponReceivable,
                 debitNarration = $"Coupon receivable for long position  buy {bookingInfo.SecurityName} security",
-
             });
 
             journal.AddCreditEntry(new()
@@ -404,7 +403,6 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
                 creditAmount = calc.DiscountPremiumAmount,
                 creditNarration = $"Discount/Premium for long position  buy {bookingInfo.SecurityName} security",
             });
-
 
             journal.AddCreditEntry(new()
             {

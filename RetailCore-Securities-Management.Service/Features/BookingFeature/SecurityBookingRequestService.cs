@@ -1567,7 +1567,6 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
             SecurityTransaction securityTransaction = new();
             securityTransaction.IsCompleted = false;
             securityTransaction.IsJournalPosted = false;
-
             securityTransaction.AccruedInterest = calc.AccruedInterest;
             securityTransaction.BookingType = model.BookingType.Value;
             securityTransaction.BookingTransactionType = model.BookingTransactionType;
@@ -1611,7 +1610,6 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
             {
                 securityTransaction.OwnerId = securityBooking.CounterPartyId;
             }
-
 
             if (!existed)
             {
@@ -1717,19 +1715,54 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                                 newFaceValue = existingSecurity.FaceValue - securityTransaction.FaceValue;
 
                             if (newFaceValue < 0)
-                            {
+                            { 
+                                switch (model.Portfolio_Type_Category)
+                                {
+                                    case Portfolio_Type_Category.FVPL:
+                                        if (securityTransaction.BookingType == BookingType.CouterParty)
+                                            await _accountingEntry.ShortBuy(securityBooking.Id, request.Id, user, securityTransaction.ValueDate, securityTransaction, 0, token);
+                                        else
+                                            await _accountingEntry.ShortSale(securityBooking.Id, request.Id, securityTransaction, user, token);
+                                        break;
+                                    case Portfolio_Type_Category.FVOCI:
+
+                                        if (securityTransaction.BookingType == BookingType.CouterParty)
+                                            await _accountingEntry.Fvoci_ShortplusBuy(securityBooking.Id, request.Id, user, securityTransaction, token);
+                                        else
+                                            await _accountingEntry.Fvoci_ShortSale(securityBooking.Id, request.Id, securityTransaction, user, token);
+                                        break;
+                                    default:
+                                        break;
+                                }
+
+                                //if (securityTransaction.BookingType == BookingType.CouterParty)
+                                //    await _accountingEntry.ShortBuy(securityBooking.Id, request.Id, user, securityTransaction.ValueDate, securityTransaction, 0, token);
+                                //else
+                                //    await _accountingEntry.ShortSale(securityBooking.Id, request.Id, securityTransaction, user, token);
+
+                                if (securityTransaction.BookingType == BookingType.Customer)
+                                    securityBooking.ShortSellBalancing(securityTransaction);
+
                                 if (securityTransaction.BookingType == BookingType.CouterParty)
-                                    await _accountingEntry.ShortBuy(securityBooking.Id, request.Id, user, securityTransaction.ValueDate, securityTransaction, 0, token);
-                                else
-                                    await _accountingEntry.ShortSale(securityBooking.Id, request.Id, securityTransaction, user, token);
-                             
-                                securityBooking.ShortBuyBalancing(securityTransaction);
+                                    securityBooking.ShortBuyBalancing(securityTransaction);
 
                                 break;
                             }
                             if (newFaceValue > 0)
                             {
-                                await _accountingEntry.OverBuyingTopUp(securityBooking.Id, request.Id, user, securityTransaction.ValueDate, securityTransaction, 0, token);
+                                switch (model.Portfolio_Type_Category)
+                                {
+                                    case Portfolio_Type_Category.FVPL:
+                                        await _accountingEntry.OverBuyingTopUp(securityBooking.Id, request.Id, user, securityTransaction.ValueDate, securityTransaction, 0, token);
+                                        break;
+                                    case Portfolio_Type_Category.FVOCI:
+                                        await _accountingEntry.Fvoci_OverBuyingTopUp(securityBooking.Id, request.Id, user, securityTransaction, token);
+                                        break;
+                                    default:
+                                        break;
+                                }
+                                
+                                //await _accountingEntry.OverBuyingTopUp(securityBooking.Id, request.Id, user, securityTransaction.ValueDate, securityTransaction, 0, token);
                               
                                 securityBooking.OverBuyingTopUpBalancing(securityTransaction);
 
@@ -1788,7 +1821,6 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                             throw new ValidationException($"Error in BookInterestBearingInstrument Buy (else block) : {ex.Message}");
                         }
                     }
-
 
                     await _securityBookingRepository.UpdateAsync(securityBooking);
 

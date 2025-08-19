@@ -32,12 +32,10 @@
 
         public static SecurityBooking ShortBuyBalancing(this SecurityBooking booking, SecurityTransaction transaction)
         {
-
             UpdatePositionforBuy(booking, transaction);
             booking.Price = (transaction.DirtyPrice - transaction.AccruedInterest);
 
             return booking;
-
         }
 
         public static SecurityBooking LongSellBalancing(this SecurityBooking booking, SecurityTransaction transaction)
@@ -52,11 +50,9 @@
 
         public static SecurityBooking ShortSellBalancing(this SecurityBooking booking, SecurityTransaction transaction)
         {
-
             UpdatePositionforSell(booking, transaction);
             booking.AccruedInterest = transaction.AccruedInterest;
             booking.Price = (transaction.DirtyPrice - transaction.AccruedInterest);
-
 
             booking.DirtyPrice = (booking.Consideration / booking.FaceValue) * 100;
 
@@ -102,7 +98,7 @@
             }
             else
             {
-                booking.Consideration += (booking.Consideration+ transaction.Consideration);
+                booking.Consideration += (booking.Consideration + transaction.Consideration);
                 booking.FaceValue = (booking.Consideration + transaction.FaceValue);
                 booking.Position = (booking.Consideration+ transaction.FaceValue);
             }
