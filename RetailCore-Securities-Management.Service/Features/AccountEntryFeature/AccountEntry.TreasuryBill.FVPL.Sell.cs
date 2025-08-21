@@ -162,7 +162,7 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
                 creditNarration = $"Facevalue, Sale of {bookingInfo.SecurityName} {bookingInfo.Portfolio_Type_Category.ToString()}"
             });
 
-             journal.ValidateJournal(user);
+            journal.ValidateJournal(user);
 
             var journalResponse = await _journalPostService.PostJournal(journal, user, token);
             
