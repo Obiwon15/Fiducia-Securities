@@ -1298,9 +1298,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                         catch (Exception ex)
                         {
                             if (!existed)
-                            {
                                 await _securityBookingRepository.DeleteAsync(securityBooking);
-                            }
                            
                             throw new ValidationException($"Error in BookDiscountInstrument Buy : {ex.Message}");
                         }
@@ -1405,7 +1403,6 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                         {
                             await _accountingEntry.ShortSale_TB(securityBooking.Id, request.Id, st.FaceValue, st.Consideration, st.Price, user, st, token);
                             securityBooking.DirtyPrice = (securityBooking.Consideration / securityBooking.FaceValue) * 100;
-                            var n = "";
 
                             st.IsCompleted = true;
                             st.IsJournalPosted = true;
@@ -1413,9 +1410,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                         catch (Exception ex)
                         {
                             if (!existed)
-                            {
                                 await _securityBookingRepository.DeleteAsync(securityBooking);
-                            }
                             
                             throw new ValidationException($"Error in BookDiscountInstrument Sell : {ex.Message}");
                         }
@@ -1692,9 +1687,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                         catch (Exception ex)
                         {
                             if (!existed)
-                            {
                                 await _securityBookingRepository.DeleteAsync(securityBooking);
-                            }
                            
                             throw new ValidationException($"Error in BookInterestBearingInstrument Buy : {ex.Message}");
                         }

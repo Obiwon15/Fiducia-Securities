@@ -1,4 +1,5 @@
-﻿using RetailCore_Securities_Management.Domain.Common;
+﻿using NPOI.SS.Formula.Functions;
+using RetailCore_Securities_Management.Domain.Common;
 using RetailCore_Securities_Management.Domain.Entities.Booking;
 using RetailCore_Securities_Management.Domain.Models;
 using RetailCore_Securities_Management.Service.Features.JournalPostingFeatures.Models;
@@ -135,30 +136,33 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
                 transactionSubSource = TransactionSubSource.SALEOFSECURITIES,
             };
 
+            //DR Tbills HFT Alc   1,000,000.00
+            //CR Discount/ Premium(99, 726.03)
+            //CR CBN Nostro(900, 273.97)
 
             journal.AddDebitEntry(new()
             {
-                debitAccountNumber = glMapping.CBN_NostroAccount,
-                debitAmount = AsPositive(calc.TotalConsideration),
+                debitAccountNumber = glMapping.TbillsHFTAlc,
+                debitAmount = AsPositive(faceValue),
                 debitNarration = $"Consideration, Sale of {bookingInfo.SecurityName} {bookingInfo.Portfolio_Type_Category.ToString()}"
             });
 
-            journal.AddDebitEntry(new()
+            journal.AddCreditEntry(new()
             {
-                debitAccountNumber = glMapping.Discount_PremiumAccount,
-                debitAmount = AsPositive(calc.DiscountPremium_ShortSale),
-                debitNarration = $"Premium/Discount Sale of {bookingInfo.SecurityName} {bookingInfo.Portfolio_Type_Category.ToString()}",
+                creditAccountNumber = glMapping.Discount_PremiumAccount,
+                creditAmount = AsPositive(calc.DiscountPremium_ShortSale),
+                creditNarration = $"Premium/Discount Sale of {bookingInfo.SecurityName} {bookingInfo.Portfolio_Type_Category.ToString()}",
 
             });
 
             journal.AddCreditEntry(new()
             {
-                creditAccountNumber = creditAccount,
-                creditAmount = AsPositive(faceValue),
+                creditAccountNumber = glMapping.CBN_NostroAccount,
+                creditAmount = AsPositive(calc.TotalConsideration),
                 creditNarration = $"Facevalue, Sale of {bookingInfo.SecurityName} {bookingInfo.Portfolio_Type_Category.ToString()}"
             });
 
-             journal.ValidateJournal(user);
+            journal.ValidateJournal(user);
 
             var journalResponse = await _journalPostService.PostJournal(journal, user, token);
             
@@ -272,3 +276,30 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
         }
     }
 }
+
+
+
+//ShortSale_TB
+
+
+//            journal.AddDebitEntry(new()
+//            {
+//                debitAccountNumber = glMapping.CBN_NostroAccount,
+//                debitAmount = AsPositive(calc.TotalConsideration),
+//                debitNarration = $"Consideration, Sale of {bookingInfo.SecurityName} {bookingInfo.Portfolio_Type_Category.ToString()}"
+//            });
+
+//journal.AddDebitEntry(new()
+//{
+//    debitAccountNumber = glMapping.Discount_PremiumAccount,
+//    debitAmount = AsPositive(calc.DiscountPremium_ShortSale),
+//    debitNarration = $"Premium/Discount Sale of {bookingInfo.SecurityName} {bookingInfo.Portfolio_Type_Category.ToString()}",
+
+//});
+
+//journal.AddCreditEntry(new()
+//{
+//    creditAccountNumber = creditAccount,
+//    creditAmount = AsPositive(faceValue),
+//    creditNarration = $"Facevalue, Sale of {bookingInfo.SecurityName} {bookingInfo.Portfolio_Type_Category.ToString()}"
+//});
