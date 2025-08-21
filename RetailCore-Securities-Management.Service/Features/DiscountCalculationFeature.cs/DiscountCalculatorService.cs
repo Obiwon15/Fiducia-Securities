@@ -140,7 +140,7 @@ namespace RetailCore_Securities_Management.Service.Features.DiscountCalculationF
 
                 if (price != 0 && model.FaceValue != null)
                 {
-                    discountPremium_OverSell = DiscountsCalculator.CalculateDiscountPremium_ShortSale(price, model.FaceValue.Value);
+                    discountPremium_ShortSale = DiscountsCalculator.CalculateDiscountPremium_ShortSale(price, model.FaceValue.Value);
                 }
                 #endregion
 
