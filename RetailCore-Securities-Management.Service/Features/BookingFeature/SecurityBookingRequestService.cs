@@ -1329,11 +1329,11 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
 
                                 break;
                             }
-                            if (newFaceValue > 0)
+                            if (newFaceValue >= 0)
                             {
                                 await _accountingEntry.OverBuyingTopUp_TB(securityBooking.Id, request.Id, user, st.ValueDate, st.FaceValue, st.Price, 0, st, token);
+                               
                                 securityBooking.OverBuyingTopUpBalancing(st);
-
 
                                 break;
                             }
@@ -1343,10 +1343,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                         catch (Exception ex)
                         {
                             if (!existed)
-                            {
                                 await _securityBookingRepository.DeleteAsync(securityBooking);
-                            }
-                           
                            
                             throw new ValidationException($"Error in BookDiscountInstrument Buy (existingSecurity.FaceValue < 0) : {ex.Message}");
                         }
@@ -1384,9 +1381,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                         catch (Exception ex)
                         {
                             if (!existed)
-                            {
                                 await _securityBookingRepository.DeleteAsync(securityBooking);
-                            }
                             
                             throw new ValidationException($"Error in BookDiscountInstrument Buy (else block) : {ex.Message}");
                         }
@@ -1447,9 +1442,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                             catch (Exception ex)
                             {
                                 if (!existed)
-                                {
                                     await _securityBookingRepository.DeleteAsync(securityBooking);
-                                }
                                 
                                 throw new ValidationException($"Error in BookDiscountInstrument Sell : {ex.Message}");
                             }
@@ -1502,9 +1495,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                             catch (Exception ex)
                             {
                                 if (!existed)
-                                {
                                     await _securityBookingRepository.DeleteAsync(securityBooking);
-                                }
                                 
                                 throw new ValidationException($"Error in BookDiscountInstrument Sell : {ex.Message}");
                             }

@@ -144,6 +144,7 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
             });
 
             journal.ValidateJournal(user);
+
             var journalResponse = await _journalPostService.PostJournal(journal, user, token);
             
             transaction.JournalPayload = System.Text.Json.JsonSerializer.Serialize(journal);

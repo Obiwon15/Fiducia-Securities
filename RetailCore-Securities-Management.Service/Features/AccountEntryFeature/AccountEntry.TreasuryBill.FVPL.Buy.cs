@@ -268,7 +268,7 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
         }
 
         //line 28
-        //when facevalue is negative and you buy it into positive
+        //when facevalue is negative and you buy it into positive or zerorized
         public async Task OverBuyingTopUp_TB(Guid bookingId, Guid requestId, AppUser user, DateOnly valueDate, decimal faceValue, decimal price, decimal mtmAdjustment, SecurityTransaction transaction, string token)
         {
             var accountingInfo = await Initialize_TB(bookingId);
@@ -294,7 +294,9 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
                 transactionSubSource = TransactionSubSource.PURCHASEOFSECURITIES,
             };
 
-
+            //DR Tbills HFT Alc/ Investment Account(2, 000, 000.00)
+            //CR Discount/ Premium     258,579.23
+            //CR CBN Nostro   1,741,420.77
 
             journal.AddDebitEntry(new()
             {
@@ -311,6 +313,13 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
 
             });
 
+            journal.AddCreditEntry(new()
+            {
+                creditAccountNumber = glMapping.CBN_NostroAccount,
+                creditAmount = AsPositive(calc.TotalConsideration),
+                creditNarration = $"Consideration for long position  buy {bookingInfo.SecurityName} security / {bookingInfo.Portfolio_Type_Sub_Category.ToString()}",
+            });
+
             //journal.AddDebitEntry(new()
             //{
             //    debitAccountNumber = glMapping.Mtm_Adjustment_Account,
@@ -319,37 +328,32 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
 
             //});
 
-            journal.AddCreditEntry(new()
-            {
-                creditAccountNumber = glMapping.CBN_NostroAccount,
-                creditAmount = AsPositive(calc.TotalConsideration),
-                creditNarration = $"Consideration for long position  buy {bookingInfo.SecurityName} security / {bookingInfo.Portfolio_Type_Sub_Category.ToString()}",
-            });
 
-            journal.AddCreditEntry(new()
-            {
-                creditAccountNumber = glMapping.CBN_NostroAccount,
-                creditAmount = calc.TotalConsideration,
-                creditNarration = $"Consideration for additional buy / {bookingInfo.Portfolio_Type_Sub_Category.ToString()}"
-            });
 
-            var total = faceValue + calc.DiscountPremium_LongBuy + calc.TotalConsideration;
-            //TODO: P or L
-            if (total < 0)
-            {
-                journal.AddDebitEntry(new()
-                {
-                    debitAccountNumber = glMapping.PorLAccount,
-                    debitAmount = AsPositive(total),
-                    debitNarration = $"P or L for additional buy  {bookingInfo.SecurityName} / {bookingInfo.Portfolio_Type_Sub_Category.ToString()}"
-                });
-            }
-            journal.AddCreditEntry(new()
-            {
-                creditAccountNumber = glMapping.PorLAccount,
-                creditAmount = AsPositive(total),
-                creditNarration = $"P or L for additional buy /{bookingInfo.SecurityName} {bookingInfo.Portfolio_Type_Sub_Category.ToString()}"
-            });
+            //journal.AddCreditEntry(new()
+            //{
+            //    creditAccountNumber = glMapping.CBN_NostroAccount,
+            //    creditAmount = calc.TotalConsideration,
+            //    creditNarration = $"Consideration for additional buy / {bookingInfo.Portfolio_Type_Sub_Category.ToString()}"
+            //});
+
+            //var total = faceValue + calc.DiscountPremium_LongBuy + calc.TotalConsideration;
+            ////TODO: P or L
+            //if (total < 0)
+            //{
+            //    journal.AddDebitEntry(new()
+            //    {
+            //        debitAccountNumber = glMapping.PorLAccount,
+            //        debitAmount = AsPositive(total),
+            //        debitNarration = $"P or L for additional buy  {bookingInfo.SecurityName} / {bookingInfo.Portfolio_Type_Sub_Category.ToString()}"
+            //    });
+            //}
+            //journal.AddCreditEntry(new()
+            //{
+            //    creditAccountNumber = glMapping.PorLAccount,
+            //    creditAmount = AsPositive(total),
+            //    creditNarration = $"P or L for additional buy /{bookingInfo.SecurityName} {bookingInfo.Portfolio_Type_Sub_Category.ToString()}"
+            //});
 
             journal.ValidateJournal(user);
 
