@@ -301,7 +301,7 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
             journal.AddDebitEntry(new()
             {
                 debitAccountNumber = debitAccount,
-                debitAmount = faceValue,
+                debitAmount = AsPositive(faceValue),
                 debitNarration = $"Facevalue for buy {bookingInfo.SecurityName} security / {bookingInfo.Portfolio_Type_Sub_Category.ToString()}"
             });
 
