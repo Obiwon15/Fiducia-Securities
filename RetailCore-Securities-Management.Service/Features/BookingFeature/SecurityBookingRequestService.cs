@@ -1212,7 +1212,6 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                 st.OwnerId = securityBooking.CounterPartyId;
             }
 
-
             if (!existed)
             {
                 if (model.DirtyPrice is null)
@@ -1303,7 +1302,6 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                             throw new ValidationException($"Error in BookDiscountInstrument Buy : {ex.Message}");
                         }
 
-
                         break;
                     }
 
@@ -1316,7 +1314,6 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                                 newFaceValue = existingSecurity.FaceValue + securityBooking.FaceValue;
                             else
                                 newFaceValue = existingSecurity.FaceValue - securityBooking.FaceValue;
-
 
                             if (newFaceValue < 0)
                             {
@@ -1386,7 +1383,6 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                             throw new ValidationException($"Error in BookDiscountInstrument Buy (else block) : {ex.Message}");
                         }
                     }
-
 
                     await _securityBookingRepository.UpdateAsync(securityBooking);
                     break;

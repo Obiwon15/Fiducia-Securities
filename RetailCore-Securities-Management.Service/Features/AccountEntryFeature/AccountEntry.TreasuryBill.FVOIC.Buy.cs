@@ -97,7 +97,6 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
                 requestId = transaction.JournalPostingReference
             };
 
-
             //debit facevalue
             journal.AddDebitEntry(new()
             {
@@ -141,7 +140,6 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
             transaction.TransactionId = journalResponse?.value?.transactionId;
             transaction.CustomerAccountNumber = accountingInfo.portfolio?.AccountNumber;
             transaction.BankInternalAccount = glMapping.CBN_NostroAccount;
-
         }
 
 
