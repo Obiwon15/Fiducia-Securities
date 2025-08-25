@@ -1,4 +1,4 @@
-using Azure.Core;
+﻿using Azure.Core;
 using Excel.FinancialFunctions;
 using RetailCore_Securities_Management.Domain.Common;
 using RetailCore_Securities_Management.Domain.Entities;
@@ -1150,7 +1150,6 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
 
         private async Task<string> BookDiscountInstrument(SecurityBookingRequest request, AppUser user, string token, NewBookingModel model, SecurityBooking securityBooking, Product product, string description, bool existed, SecurityBooking existingSecurity)
         {
-
             var calc = _discountCalc.AllTreasuryBillCalculation(new()
             {
                 FaceValue = model.FaceValue,
@@ -1159,9 +1158,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                 DiscountRate = model.DiscountRate.Value,
                 ValueDate = model.ValueDate.Value,
                 MaturityDate = product.MaturityDate,
-
             }).Data;
-
 
             model.AccruedInterest = calc.AccruedInterest;
             model.DirtyPrice = calc.DirtyPrice;
@@ -1203,7 +1200,6 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                     st.CustomerTransactionType = BookingTransactionType.Sell;
                 else
                     st.CustomerTransactionType = BookingTransactionType.Buy;
-
 
                 await SubAccountChecks(model.SubAccountId.Value, st.Consideration, st.BookingType, st.BookingTransactionType);
             }
@@ -1263,7 +1259,6 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                 await _securityBookingRepository.UpdateAsync(securityBooking);
             }
 
-
             request.RequestStatus = RequestStatus.Approved;
 
             await SetJournalReference(request, securityBooking, product, st);
@@ -1309,13 +1304,13 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                     {
                         try
                         {
-                            var newFaceValue = 0m;
+                            var newFaceValues = 0m;
                             if (st.BookingType == BookingType.CouterParty)
-                                newFaceValue = existingSecurity.FaceValue + securityBooking.FaceValue;
+                                newFaceValues = existingSecurity.FaceValue + securityBooking.FaceValue;
                             else
-                                newFaceValue = existingSecurity.FaceValue - securityBooking.FaceValue;
+                                newFaceValues = existingSecurity.FaceValue - securityBooking.FaceValue;
 
-                            if (newFaceValue < 0)
+                            if (newFaceValues < 0)
                             {
                                 if (st.BookingType == BookingType.CouterParty)
                                     await _accountingEntry.ShortBuy_TB(securityBooking.Id, request.Id, user, st.ValueDate, st.Price, st.FaceValue, 0, st, token);
@@ -1323,10 +1318,9 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                                     await _accountingEntry.ShortSale_TB(securityBooking.Id, request.Id, st.FaceValue, st.Consideration, st.Price, user, st, token);
                                 securityBooking.ShortBuyBalancing(st);
 
-
                                 break;
                             }
-                            if (newFaceValue >= 0)
+                            if (newFaceValues >= 0)
                             {
                                 await _accountingEntry.OverBuyingTopUp_TB(securityBooking.Id, request.Id, user, st.ValueDate, st.FaceValue, st.Price, 0, st, token);
                                
@@ -1387,13 +1381,49 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                     await _securityBookingRepository.UpdateAsync(securityBooking);
                     break;
 
+
                 case BookingTransactionType.Sell:
+
                     if (existingSecurity is null)
                     {
+                        // 🔹 No existing position = Short Sale
                         try
                         {
                             await _accountingEntry.ShortSale_TB(securityBooking.Id, request.Id, st.FaceValue, st.Consideration, st.Price, user, st, token);
+
                             securityBooking.DirtyPrice = (securityBooking.Consideration / securityBooking.FaceValue) * 100;
+                            st.IsCompleted = true;
+                            st.IsJournalPosted = true;
+                        }
+                        catch (Exception ex)
+                        {
+                            if (!existed)
+                                await _securityBookingRepository.DeleteAsync(securityBooking);
+
+                            throw new ValidationException($"Error in BookDiscountInstrument Sell (ShortSale): {ex.Message}");
+                        }
+                        break;
+                    }
+
+                    // 🔹 We have an existing security
+                    var newFaceValue = existingSecurity.FaceValue - st.FaceValue;
+
+                    if (newFaceValue < 0)
+                    {
+                        // 🔹 Oversell (selling more than held)
+                        try
+                        {
+                            switch (model.Portfolio_Type_Category)
+                            {
+                                case Portfolio_Type_Category.FVPL:
+                                    await _accountingEntry.OverSell_TB(securityBooking.Id, request.Id, st.FaceValue, st.Consideration, st.Price, 0, user, st, token);
+                                    break;
+                                case Portfolio_Type_Category.FVOCI:
+                                    await _accountingEntry.Fvoci_OverSell_TB(securityBooking.Id, request.Id, st, user, token);
+                                    break;
+                            }
+
+                            securityBooking.OverSellBalancing(st);
 
                             st.IsCompleted = true;
                             st.IsJournalPosted = true;
@@ -1402,105 +1432,215 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                         {
                             if (!existed)
                                 await _securityBookingRepository.DeleteAsync(securityBooking);
-                            
-                            throw new ValidationException($"Error in BookDiscountInstrument Sell : {ex.Message}");
+
+                            throw new ValidationException($"Error in BookDiscountInstrument Sell (Oversell): {ex.Message}");
                         }
-
-                        break;
                     }
-                    else
+                    else if (newFaceValue == 0)
                     {
-                        var newfacevalue = existingSecurity.FaceValue - st.FaceValue;
-
-                        if (newfacevalue < 0)
+                        // 🔹 Full liquidation (selling everything)
+                        try
                         {
-                            //over sell a long position
-                            try
+                            switch (model.Portfolio_Type_Category)
+                            {
+                                case Portfolio_Type_Category.FVPL:
+                                    await _accountingEntry.LongplusSell_TB(securityBooking.Id, request.Id, user, st, token);
+                                    break;
+                                case Portfolio_Type_Category.FVOCI:
+                                    await _accountingEntry.Fvoci_LongplusSell_TB(securityBooking.Id, request.Id, user, st, token);
+                                    break;
+                                case Portfolio_Type_Category.Amortized_Cost:
+                                    // Handle amortized cost if needed
+                                    break;
+                            }
+
+                            securityBooking.LongSellBalancing(st);
+
+                            st.IsCompleted = true;
+                            st.IsJournalPosted = true;
+                        }
+                        catch (Exception ex)
+                        {
+                            if (!existed)
+                                await _securityBookingRepository.DeleteAsync(securityBooking);
+
+                            throw new ValidationException($"Error in BookDiscountInstrument Sell (Full Sell): {ex.Message}");
+                        }
+                    }
+                    else // newFaceValue > 0
+                    {
+                        // 🔹 Partial sell (still holding some balance)
+                        try
+                        {
+                            if (st.BookingType == BookingType.CouterParty)
                             {
                                 switch (model.Portfolio_Type_Category)
                                 {
                                     case Portfolio_Type_Category.FVPL:
-                                        await _accountingEntry.OverSell_TB(securityBooking.Id, request.Id, st.FaceValue, st.Consideration, st.Price, 0, user, st, token);
+                                        await _accountingEntry.LongplusSell_TB(securityBooking.Id, request.Id, user, st, token);
                                         break;
                                     case Portfolio_Type_Category.FVOCI:
-                                        await _accountingEntry.Fvoci_OverSell_TB(securityBooking.Id, request.Id, st, user, token);
-                                        break;
-                                    //case Portfolio_Type_Category.Amortized_Cost:
-                                    //    break;
-                                    default:
+                                        await _accountingEntry.Fvoci_LongplusSell_TB(securityBooking.Id, request.Id, user, st, token);
                                         break;
                                 }
-                                securityBooking.OverSellBalancing(st);
-
-                                st.IsCompleted = true;
-                                st.IsJournalPosted = true;
                             }
-                            catch (Exception ex)
+                            else
                             {
-                                if (!existed)
-                                    await _securityBookingRepository.DeleteAsync(securityBooking);
-                                
-                                throw new ValidationException($"Error in BookDiscountInstrument Sell : {ex.Message}");
+                                st.OwnerId = securityBooking.CustomerPortfolioId?.ToString();
+                                st.SubAccountId = model.SubAccountId?.ToString();
+
+                                await SubAccountChecks(model.SubAccountId.Value, st.Consideration, st.BookingType, st.BookingTransactionType);
+
+                                switch (model.Portfolio_Type_Category)
+                                {
+                                    case Portfolio_Type_Category.FVPL:
+                                        await _accountingEntry.AdditionalPurchase_TB(securityBooking.Id, request.Id, user, st, token);
+                                        break;
+                                    case Portfolio_Type_Category.FVOCI:
+                                        await _accountingEntry.Fvoci_AdditionalPurchase_TB(securityBooking.Id, request.Id, user, st, token);
+                                        break;
+                                }
                             }
 
-                            break;
+                            securityBooking.Discount_Premium = st.Discount_Premium;
+                            securityBooking.LongSellBalancing(st);
+
+                            st.IsCompleted = true;
+                            st.IsJournalPosted = true;
                         }
-                        else
+                        catch (Exception ex)
                         {
-                            try
-                            {
-                                if (st.BookingType == BookingType.CouterParty)
-                                {
-                                    switch (model.Portfolio_Type_Category)
-                                    {
-                                        case Portfolio_Type_Category.FVPL:
-                                            await _accountingEntry.LongplusSell_TB(securityBooking.Id, request.Id, user, st, token);
-                                            break;
-                                        case Portfolio_Type_Category.FVOCI:
-                                            await _accountingEntry.Fvoci_LongplusSell_TB(securityBooking.Id, request.Id, user, st, token);
-                                            break;
-                                        case Portfolio_Type_Category.Amortized_Cost:
-                                            break;
-                                        default:
-                                            break;
-                                    }
-                                }
-                                else
-                                {
-                                    st.OwnerId = securityBooking.CustomerPortfolioId?.ToString();
-                                    st.SubAccountId = model.SubAccountId?.ToString();
+                            if (!existed)
+                                await _securityBookingRepository.DeleteAsync(securityBooking);
 
-                                    await SubAccountChecks(model.SubAccountId.Value, st.Consideration, st.BookingType, st.BookingTransactionType);
-                                    switch (model.Portfolio_Type_Category)
-                                    {
-                                        case Portfolio_Type_Category.FVPL:
-                                            await _accountingEntry.AdditionalPurchase_TB(securityBooking.Id, request.Id, user, st, token);
-                                            break;
-                                        case Portfolio_Type_Category.FVOCI:
-                                            await _accountingEntry.Fvoci_AdditionalPurchase_TB(securityBooking.Id, request.Id, user, st, token);
-                                            break;
-                                    }
-                                }
-
-                                securityBooking.Discount_Premium = st.Discount_Premium;
-                                securityBooking.LongSellBalancing(st);
-
-                                st.IsCompleted = true;
-                                st.IsJournalPosted = true;
-                            }
-                            catch (Exception ex)
-                            {
-                                if (!existed)
-                                    await _securityBookingRepository.DeleteAsync(securityBooking);
-                                
-                                throw new ValidationException($"Error in BookDiscountInstrument Sell : {ex.Message}");
-                            }
+                            throw new ValidationException($"Error in BookDiscountInstrument Sell (Partial Sell): {ex.Message}");
                         }
                     }
 
                     break;
-                default:
-                    break;
+
+                    /* case BookingTransactionType.Sell:
+
+                         if (existingSecurity is null)
+                         {
+                             try
+                             {
+                                 await _accountingEntry.ShortSale_TB(securityBooking.Id, request.Id, st.FaceValue, st.Consideration, st.Price, user, st, token);
+
+                                 securityBooking.DirtyPrice = (securityBooking.Consideration / securityBooking.FaceValue) * 100;
+
+                                 st.IsCompleted = true;
+                                 st.IsJournalPosted = true;
+                             }
+                             catch (Exception ex)
+                             {
+                                 if (!existed)
+                                     await _securityBookingRepository.DeleteAsync(securityBooking);
+
+                                 throw new ValidationException($"Error in BookDiscountInstrument Sell : {ex.Message}");
+                             }
+
+                             break;
+                         }
+                         else
+                         {
+                             var newfacevalue = existingSecurity.FaceValue - st.FaceValue;
+
+                             if (newfacevalue < 0)
+                             {
+                                 await _accountingEntry.ShortSale_TB(securityBooking.Id, request.Id, st.FaceValue, st.Consideration, st.Price, user, st, token);
+                             }
+
+                             else if (newfacevalue >= 0)
+                             {
+                                 //over sell top up or Top Up
+                                 //over sell a long position
+                                 try
+                                 {
+                                     switch (model.Portfolio_Type_Category)
+                                     {
+                                         case Portfolio_Type_Category.FVPL:
+                                             await _accountingEntry.OverSell_TB(securityBooking.Id, request.Id, st.FaceValue, st.Consideration, st.Price, 0, user, st, token);
+                                             break;
+                                         case Portfolio_Type_Category.FVOCI:
+                                             await _accountingEntry.Fvoci_OverSell_TB(securityBooking.Id, request.Id, st, user, token);
+                                             break;
+                                         default:
+                                             break;
+                                     }
+
+                                     securityBooking.OverSellBalancing(st);
+
+                                     st.IsCompleted = true;
+                                     st.IsJournalPosted = true;
+                                 }
+                                 catch (Exception ex)
+                                 {
+                                     if (!existed)
+                                         await _securityBookingRepository.DeleteAsync(securityBooking);
+
+                                     throw new ValidationException($"Error in BookDiscountInstrument Sell : {ex.Message}");
+                                 }
+
+                                 break;
+                             }
+
+                             else
+                             {
+                                 try
+                                 {
+                                     if (st.BookingType == BookingType.CouterParty)
+                                     {
+                                         switch (model.Portfolio_Type_Category)
+                                         {
+                                             case Portfolio_Type_Category.FVPL:
+                                                 await _accountingEntry.LongplusSell_TB(securityBooking.Id, request.Id, user, st, token);
+                                                 break;
+                                             case Portfolio_Type_Category.FVOCI:
+                                                 await _accountingEntry.Fvoci_LongplusSell_TB(securityBooking.Id, request.Id, user, st, token);
+                                                 break;
+                                             case Portfolio_Type_Category.Amortized_Cost:
+                                                 break;
+                                             default:
+                                                 break;
+                                         }
+                                     }
+                                     else
+                                     {
+                                         st.OwnerId = securityBooking.CustomerPortfolioId?.ToString();
+                                         st.SubAccountId = model.SubAccountId?.ToString();
+
+                                         await SubAccountChecks(model.SubAccountId.Value, st.Consideration, st.BookingType, st.BookingTransactionType);
+                                         switch (model.Portfolio_Type_Category)
+                                         {
+                                             case Portfolio_Type_Category.FVPL:
+                                                 await _accountingEntry.AdditionalPurchase_TB(securityBooking.Id, request.Id, user, st, token);
+                                                 break;
+                                             case Portfolio_Type_Category.FVOCI:
+                                                 await _accountingEntry.Fvoci_AdditionalPurchase_TB(securityBooking.Id, request.Id, user, st, token);
+                                                 break;
+                                         }
+                                     }
+
+                                     securityBooking.Discount_Premium = st.Discount_Premium;
+                                     securityBooking.LongSellBalancing(st);
+
+                                     st.IsCompleted = true;
+                                     st.IsJournalPosted = true;
+                                 }
+                                 catch (Exception ex)
+                                 {
+                                     if (!existed)
+                                         await _securityBookingRepository.DeleteAsync(securityBooking);
+
+                                     throw new ValidationException($"Error in BookDiscountInstrument Sell : {ex.Message}");
+                                 }
+                             }
+                         }
+
+                         break;
+                     default:
+                         break; */
             }
 
 

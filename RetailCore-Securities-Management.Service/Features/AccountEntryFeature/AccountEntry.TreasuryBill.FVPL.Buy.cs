@@ -136,7 +136,6 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
         }
 
         //still a long plus buy
-        // Line 2
         public async Task AdditionalPurchase_TB(Guid bookingId, Guid requestId, AppUser user, SecurityTransaction transaction, string token)
         {
             var accountingInfo = await Initialize_TB(bookingId);
