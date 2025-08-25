@@ -403,7 +403,7 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
             journal.AddCreditEntry(new()
             {
                 creditAccountNumber = glMapping.Discount_PremiumAccount,
-                creditAmount = calc.DiscountPremium_ShortSale,
+                creditAmount = AsPositive(calc.DiscountPremium_ShortSale),
                 creditNarration = $"Discount/premium for shot buy {bookingInfo.SecurityName} /  {bookingInfo.Portfolio_Type_Sub_Category.ToString()}",
 
             });
@@ -413,7 +413,7 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
                 journal.AddCreditEntry(new()
                 {
                     creditAccountNumber = glMapping.CBN_NostroAccount,
-                    creditAmount = calc.TotalConsideration,
+                    creditAmount = AsPositive(calc.TotalConsideration),
                     creditNarration = $"Consideration for short buy {bookingInfo.SecurityName}  /  {bookingInfo.Portfolio_Type_Sub_Category.ToString()}"
                 });
             }
@@ -422,7 +422,7 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
                 journal.AddCreditEntry(new()
                 {
                     creditAccountNumber = accountingInfo.portfolio.AccountNumber,
-                    creditAmount = calc.TotalConsideration,
+                    creditAmount = AsPositive(calc.TotalConsideration),
                     creditNarration = $"Consideration for short buy {bookingInfo.SecurityName} / {bookingInfo.Portfolio_Type_Sub_Category.ToString()}"
                 });
             }
