@@ -1158,7 +1158,6 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                 DiscountRate = model.DiscountRate.Value,
                 ValueDate = model.ValueDate.Value,
                 MaturityDate = product.MaturityDate,
-
             }).Data;
 
             model.AccruedInterest = calc.AccruedInterest;
@@ -1260,7 +1259,6 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                 await _securityBookingRepository.UpdateAsync(securityBooking);
             }
 
-
             request.RequestStatus = RequestStatus.Approved;
 
             await SetJournalReference(request, securityBooking, product, st);
@@ -1306,13 +1304,13 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                     {
                         try
                         {
-                            var newFaceValue = 0m;
+                            var newFaceValues = 0m;
                             if (st.BookingType == BookingType.CouterParty)
-                                newFaceValue = existingSecurity.FaceValue + securityBooking.FaceValue;
+                                newFaceValues = existingSecurity.FaceValue + securityBooking.FaceValue;
                             else
-                                newFaceValue = existingSecurity.FaceValue - securityBooking.FaceValue;
+                                newFaceValues = existingSecurity.FaceValue - securityBooking.FaceValue;
 
-                            if (newFaceValue < 0)
+                            if (newFaceValues < 0)
                             {
                                 if (st.BookingType == BookingType.CouterParty)
                                     await _accountingEntry.ShortBuy_TB(securityBooking.Id, request.Id, user, st.ValueDate, st.Price, st.FaceValue, 0, st, token);
@@ -1322,7 +1320,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
 
                                 break;
                             }
-                            if (newFaceValue >= 0)
+                            if (newFaceValues >= 0)
                             {
                                 await _accountingEntry.OverBuyingTopUp_TB(securityBooking.Id, request.Id, user, st.ValueDate, st.FaceValue, st.Price, 0, st, token);
                                
