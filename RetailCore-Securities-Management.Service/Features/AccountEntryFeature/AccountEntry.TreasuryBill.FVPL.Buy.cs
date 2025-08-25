@@ -230,7 +230,6 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
                 transactionSubSource = TransactionSubSource.PURCHASEOFSECURITIES,
             };
 
-
             //debit facevalue
             journal.AddDebitEntry(new()
             {
@@ -320,41 +319,6 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
                 creditNarration = $"Consideration for long position  buy {bookingInfo.SecurityName} security / {bookingInfo.Portfolio_Type_Sub_Category.ToString()}",
             });
 
-            //journal.AddDebitEntry(new()
-            //{
-            //    debitAccountNumber = glMapping.Mtm_Adjustment_Account,
-            //    debitAmount = AsPositive(calc.MtmAdjtAmtLongBuy),
-            //    debitNarration = $"MTM Adjustment for long position  buy {bookingInfo.SecurityName} security",
-
-            //});
-
-
-
-            //journal.AddCreditEntry(new()
-            //{
-            //    creditAccountNumber = glMapping.CBN_NostroAccount,
-            //    creditAmount = calc.TotalConsideration,
-            //    creditNarration = $"Consideration for additional buy / {bookingInfo.Portfolio_Type_Sub_Category.ToString()}"
-            //});
-
-            //var total = faceValue + calc.DiscountPremium_LongBuy + calc.TotalConsideration;
-            ////TODO: P or L
-            //if (total < 0)
-            //{
-            //    journal.AddDebitEntry(new()
-            //    {
-            //        debitAccountNumber = glMapping.PorLAccount,
-            //        debitAmount = AsPositive(total),
-            //        debitNarration = $"P or L for additional buy  {bookingInfo.SecurityName} / {bookingInfo.Portfolio_Type_Sub_Category.ToString()}"
-            //    });
-            //}
-            //journal.AddCreditEntry(new()
-            //{
-            //    creditAccountNumber = glMapping.PorLAccount,
-            //    creditAmount = AsPositive(total),
-            //    creditNarration = $"P or L for additional buy /{bookingInfo.SecurityName} {bookingInfo.Portfolio_Type_Sub_Category.ToString()}"
-            //});
-
             journal.ValidateJournal(user);
 
             var journalResponse = await _journalPostService.PostJournal(journal, user, token);
@@ -382,8 +346,143 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
                 MaturityDate = productInfo.MaturityDate,
                 DiscountRate = bookingInfo.DiscountRate.Value,
                 Basis = productInfo.CountBasis,
+            }).Data;
+
+            //DR Tbills HFT Alc/ Facevalue account(500, 000.00)
+            //CR Discount/ Premium     64,644.81
+            //CR CBN Nostro   435,355.19
+
+            JournalPostModel journal = new()
+            {
+                currencyCode = accountingInfo.product.Currency,
+                reconciliationRemarks = $"Short buy for security {bookingInfo.SecurityName} / {bookingInfo.Portfolio_Type_Sub_Category.ToString()}",
+                transactionSubSource = TransactionSubSource.PURCHASEOFSECURITIES,
+            };
+
+            journal.AddDebitEntry(new()
+            {
+                debitAccountNumber = debitAccount,
+                debitAmount = AsPositive(bookingInfo.FaceValue),
+                debitNarration = $"Face value for short buy {bookingInfo.SecurityName}  / {bookingInfo.Portfolio_Type_Sub_Category.ToString()}"
+            });
+
+            journal.AddCreditEntry(new()
+            {
+                creditAccountNumber = glMapping.Discount_PremiumAccount,
+                creditAmount = AsPositive(bookingInfo.DiscountValue.Value),
+                creditNarration = $"Discount/premium for shot buy {bookingInfo.SecurityName} /  {bookingInfo.Portfolio_Type_Sub_Category.ToString()}",
+            });
+
+            journal.AddCreditEntry(new()
+            {
+                creditAccountNumber = glMapping.CBN_NostroAccount,
+                creditAmount = AsPositive(calc.TotalConsideration),
+                creditNarration = $"Consideration for short buy {bookingInfo.SecurityName}  /  {bookingInfo.Portfolio_Type_Sub_Category.ToString()}"
+            });
+
+            //if (bookingInfo.BookingType == BookingType.CouterParty)
+            //{
+            //    journal.AddCreditEntry(new()
+            //    {
+            //        creditAccountNumber = glMapping.CBN_NostroAccount,
+            //        creditAmount = AsPositive(calc.TotalConsideration),
+            //        creditNarration = $"Consideration for short buy {bookingInfo.SecurityName}  /  {bookingInfo.Portfolio_Type_Sub_Category.ToString()}"
+            //    });
+            //}
+            //else
+            //{
+            //    journal.AddCreditEntry(new()
+            //    {
+            //        creditAccountNumber = accountingInfo.portfolio.AccountNumber,
+            //        creditAmount = AsPositive(calc.TotalConsideration),
+            //        creditNarration = $"Consideration for short buy {bookingInfo.SecurityName} / {bookingInfo.Portfolio_Type_Sub_Category.ToString()}"
+            //    });
+            //}
+
+            //var total = journal.creditEntries.Sum(c => c.creditAmount) + journal.debitEntries.Sum(c => c.debitAmount);
+
+            ////TODO: PorL Amount
+            //journal.AddCreditEntry(new()
+            //{
+            //    creditAccountNumber = glMapping.PorLAccount,
+            //    creditAmount = AsPositive(total),
+            //    creditNarration = $"P or L for shot buy {bookingInfo.SecurityName} / {bookingInfo.Portfolio_Type_Sub_Category.ToString()}",
+
+            //});
+
+            journal.ValidateJournal(user);
+
+            var journalResponse = await _journalPostService.PostJournal(journal, user, token);
+            
+            transaction.JournalPayload = System.Text.Json.JsonSerializer.Serialize(journal);
+            transaction.JournalResponse = System.Text.Json.JsonSerializer.Serialize(journalResponse);
+            transaction.TransactionId = journalResponse?.value?.transactionId;
+            transaction.CustomerAccountNumber = accountingInfo.portfolio?.AccountNumber;
+            transaction.BankInternalAccount = glMapping.CBN_NostroAccount;
+        }
+    }
+}
+
+
+
+//journal.AddDebitEntry(new()
+//{
+//    debitAccountNumber = glMapping.Mtm_Adjustment_Account,
+//    debitAmount = AsPositive(calc.MtmAdjtAmtLongBuy),
+//    debitNarration = $"MTM Adjustment for long position  buy {bookingInfo.SecurityName} security",
+
+//});
+
+//journal.AddCreditEntry(new()
+//{
+//    creditAccountNumber = glMapping.CBN_NostroAccount,
+//    creditAmount = calc.TotalConsideration,
+//    creditNarration = $"Consideration for additional buy / {bookingInfo.Portfolio_Type_Sub_Category.ToString()}"
+//});
+
+//var total = faceValue + calc.DiscountPremium_LongBuy + calc.TotalConsideration;
+////TODO: P or L
+//if (total < 0)
+//{
+//    journal.AddDebitEntry(new()
+//    {
+//        debitAccountNumber = glMapping.PorLAccount,
+//        debitAmount = AsPositive(total),
+//        debitNarration = $"P or L for additional buy  {bookingInfo.SecurityName} / {bookingInfo.Portfolio_Type_Sub_Category.ToString()}"
+//    });
+//}
+//journal.AddCreditEntry(new()
+//{
+//    creditAccountNumber = glMapping.PorLAccount,
+//    creditAmount = AsPositive(total),
+//    creditNarration = $"P or L for additional buy /{bookingInfo.SecurityName} {bookingInfo.Portfolio_Type_Sub_Category.ToString()}"
+//});
+
+
+/*
+   public async Task ShortBuy_TB(Guid bookingId, Guid requestId, AppUser user, DateOnly valueDate, decimal cleanPrice, decimal faceValue, decimal mtmAdjustment, SecurityTransaction transaction, string token)
+        {
+            var accountingInfo = await Initialize_TB(bookingId);
+            var glMapping = accountingInfo.glMapping;
+            var bookingInfo = accountingInfo.booking;
+            var productInfo = accountingInfo.product;
+            var debitAccount = bookingInfo.Portfolio_Type_Category == Portfolio_Type_Category.FVPL ? glMapping.NewInvestmentAccount : glMapping.FaceValueAccount;
+
+            var calc = _discountCalculator.AllTreasuryBillCalculation(new()
+            {
+                FaceValue = bookingInfo.FaceValue,
+                ValueDate = bookingInfo.ValueDate,
+                MaturityDate = productInfo.MaturityDate,
+                DiscountRate = bookingInfo.DiscountRate.Value,
+                Basis = productInfo.CountBasis,
 
             }).Data;
+
+
+            //DR Tbills HFT Alc/ Facevalue account(500, 000.00)
+            //CR Discount/ Premium     64,644.81
+            //CR CBN Nostro   435,355.19
+
 
             JournalPostModel journal = new()
             {
@@ -448,5 +547,4 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
             transaction.CustomerAccountNumber = accountingInfo.portfolio?.AccountNumber;
             transaction.BankInternalAccount = glMapping.CBN_NostroAccount;
         }
-    }
-}
+ */
