@@ -8,6 +8,7 @@ using RetailCore_Securities_Management.Domain.Models;
 using RetailCore_Securities_Management.Infrastructure;
 using RetailCore_Securities_Management.Infrastructure.Migrations;
 using RetailCore_Securities_Management.Service.Features.BondCalculationFeature;
+using RetailCore_Securities_Management.Service.Features.BookingFeature.Models;
 using RetailCore_Securities_Management.Service.Features.CustomerPortfolioFeature;
 using RetailCore_Securities_Management.Service.Features.JournalPostingFeatures;
 using RetailCore_Securities_Management.Service.Features.JournalPostingFeatures.Models;
@@ -266,7 +267,7 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
 
         //line 28
         //when facevalue is negative and you buy it into positive or zerorized
-        public async Task OverBuyingTopUp_TB(Guid bookingId, Guid requestId, AppUser user, DateOnly valueDate, decimal faceValue, decimal price, decimal mtmAdjustment, SecurityTransaction transaction, string token)
+        public async Task OverBuyingTopUp_TB(Guid bookingId, NewBookingModel model, AppUser user, SecurityTransaction transaction, string token)
         {
             var accountingInfo = await Initialize_TB(bookingId);
             var glMapping = accountingInfo.glMapping;
@@ -281,7 +282,6 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
                 MaturityDate = productInfo.MaturityDate,
                 DiscountRate = bookingInfo.DiscountRate.Value,
                 Basis = productInfo.CountBasis,
-
             }).Data;
 
             JournalPostModel journal = new()
@@ -298,22 +298,21 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
             journal.AddDebitEntry(new()
             {
                 debitAccountNumber = debitAccount,
-                debitAmount = AsPositive(faceValue),
+                debitAmount = AsPositive(model.FaceValue.Value),
                 debitNarration = $"Facevalue for buy {bookingInfo.SecurityName} security / {bookingInfo.Portfolio_Type_Sub_Category.ToString()}"
             });
 
             journal.AddCreditEntry(new()
             {
                 creditAccountNumber = glMapping.Discount_PremiumAccount,
-                creditAmount = AsPositive(calc.DiscountPremium_LongBuy),
+                creditAmount = AsPositive(model.DiscountValue.Value),
                 creditNarration = $"Discount/Premium for long position  buy {bookingInfo.SecurityName} security / {bookingInfo.Portfolio_Type_Sub_Category.ToString()}",
-
             });
 
             journal.AddCreditEntry(new()
             {
                 creditAccountNumber = glMapping.CBN_NostroAccount,
-                creditAmount = AsPositive(calc.TotalConsideration),
+                creditAmount = AsPositive(model.Consideration.Value),
                 creditNarration = $"Consideration for long position  buy {bookingInfo.SecurityName} security / {bookingInfo.Portfolio_Type_Sub_Category.ToString()}",
             });
 

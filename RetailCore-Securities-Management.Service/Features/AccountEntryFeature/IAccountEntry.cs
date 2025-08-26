@@ -80,7 +80,7 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
         Task LongBuy_TB(Guid bookingId, Guid requestId, AppUser user, SecurityTransaction transaction, string token);
         Task AdditionalPurchase_TB(Guid bookingId, Guid requestId, AppUser user, SecurityTransaction transaction, string token);
         Task TopUp_TB(Guid bookingId, Guid requestId, AppUser user, DateOnly valueDate, decimal faceValue, decimal price, SecurityTransaction transaction, string token);
-        Task OverBuyingTopUp_TB(Guid bookingId, Guid requestId, AppUser user, DateOnly valueDate, decimal faceValue, decimal price, decimal mtmAdjustment, SecurityTransaction transaction, string token);
+        Task OverBuyingTopUp_TB(Guid bookingId, NewBookingModel model, AppUser user, SecurityTransaction transaction, string token);
         Task ShortBuy_TB(Guid bookingId, Guid requestId, AppUser user, DateOnly valueDate, decimal cleanPrice, decimal faceValue, decimal mtmAdjustment, SecurityTransaction transaction, string token);
 
         Task LongplusSell_TB(Guid bookingId, Guid requestId, AppUser user, SecurityTransaction transaction, string token, NewBookingModel model);

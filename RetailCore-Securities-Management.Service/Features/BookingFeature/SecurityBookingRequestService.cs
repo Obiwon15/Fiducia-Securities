@@ -1305,10 +1305,11 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                         try
                         {
                             var newFaceValues = 0m;
+
                             if (st.BookingType == BookingType.CouterParty)
-                                newFaceValues = securityBooking.FaceValue + existingSecurity.FaceValue;
+                                newFaceValues = st.FaceValue + existingSecurity.FaceValue;
                             else
-                                newFaceValues = existingSecurity.FaceValue - securityBooking.FaceValue;
+                                newFaceValues = existingSecurity.FaceValue - st.FaceValue;
                             
                             if (newFaceValues < 0)
                             {
