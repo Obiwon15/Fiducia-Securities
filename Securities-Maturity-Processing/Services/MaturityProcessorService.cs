@@ -85,6 +85,20 @@ namespace Securities_Maturity_Processing.Services
                 if (!bookings.Any())
                 {
                     _logger.LogWarning($"No bookings found for {product.InstrumentName}");
+                    await _eocLogService.PublishEocActivityLog(new EocActivityLogModel
+                    {
+                        RequestModel = model,
+                        ActivityStatus = "NoRecord",
+                        LogMessage = $"No bookings found for product {product.InstrumentName} on date {model.coreBankingDate}",
+                        LogLevel = LogLevel.Information.ToString(),
+                        AuditLogToken = "Null",
+                        ImpactedDatabaseTables = new List<string> { "SecurityBooking" },
+                        HasActivityRunEnded = false,
+                        TotalSuccessful = 0,
+                        TotalFailed = 0,
+                        IsSuccess = true,
+                        LogObjects = new List<LogObject>()
+                    });
                     continue;
                 }
 
