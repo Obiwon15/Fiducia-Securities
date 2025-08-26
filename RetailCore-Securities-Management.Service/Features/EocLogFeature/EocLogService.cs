@@ -407,7 +407,7 @@ namespace RetailCore_Securities_Management.Service.Features.EocLogFeature
                     branchCode = model.RequestModel.branchCode,
                     branchName = model.RequestModel.branchName,
                     impactedDatabaseTables = model.ImpactedDatabaseTables,
-                    logLevel = model.LogLevel,
+                    logLevel = model.LogLevel == "Information" ? "Info" : model.LogLevel,
                     logMessage = model.LogMessage,
                     logObjects = model.LogObjects,
                     timeStamp = DateTime.UtcNow.ToString(),
