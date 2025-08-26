@@ -57,6 +57,23 @@ namespace Securities_Maturity_Processing.Services
         public async Task<string> ProcessMaturingSecuritiesAsync(EocRequestModel model)
         {
             var coreBankingDate = DateOnly.Parse(model.coreBankingDate);
+
+            // EOC audit log for process start
+            await _eocLogService.PublishEocActivityLog(new EocActivityLogModel
+            {
+                RequestModel = model,
+                ActivityStatus = "Initiated",
+                LogMessage = $"Maturity EOC process has started for date {model.coreBankingDate}",
+                LogLevel = LogLevel.Information.ToString(),
+                AuditLogToken = "Null",
+                ImpactedDatabaseTables = new List<string> { "SecurityMaturityEodJob" },
+                HasActivityRunEnded = false,
+                TotalSuccessful = 0,
+                TotalFailed = 0,
+                IsSuccess = true,
+                LogObjects = new List<LogObject>()
+            });
+
             var maturingProducts = await _productRepo.GetAsync(x => x.MaturityDate == coreBankingDate && x.State == ProductState.Active);
 
             var maturityJobEntries = new List<SecurityMaturityEodJob>();

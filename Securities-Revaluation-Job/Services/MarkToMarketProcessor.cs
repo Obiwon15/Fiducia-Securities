@@ -1,6 +1,7 @@
 ﻿using RetailCore_Securities_Management.Domain.Entities.MarkToMarket;
 using RetailCore_Securities_Management.Domain.Models;
 using RetailCore_Securities_Management.Infrastructure;
+using RetailCore_Securities_Management.Service.Features.EocLogFeature;
 using System.Data;
 
 namespace Securities_Revaluation_Job.Services
@@ -10,12 +11,14 @@ namespace Securities_Revaluation_Job.Services
         private readonly ILogger<MarkToMarketProcessor> _logger;
         private readonly IGenericRepository<MarkToMarketInstrument> _instrumentRepo;
         private readonly IGenericRepository<MarketDataSnapshot> _snapshotRepo;
+        private readonly IEocLogService _eocLogService;
 
-        public MarkToMarketProcessor(ILogger<MarkToMarketProcessor> logger, IGenericRepository<MarkToMarketInstrument> repo, IGenericRepository<MarketDataSnapshot> snapshotRepo)
+        public MarkToMarketProcessor(ILogger<MarkToMarketProcessor> logger, IGenericRepository<MarkToMarketInstrument> repo, IGenericRepository<MarketDataSnapshot> snapshotRepo, IEocLogService eocLogService)
         {
             _logger = logger;
             _instrumentRepo = repo;
             _snapshotRepo = snapshotRepo;
+            _eocLogService = eocLogService;
         }
 
         public async Task ProcessAsync(EocRequestModel model)
@@ -28,6 +31,22 @@ namespace Securities_Revaluation_Job.Services
                 model.activityName,
                 model.totalNumberOfActivities,
                 model.coreBankingDate);
+
+            // EOC audit log for process start
+            await _eocLogService.PublishEocActivityLog(new EocActivityLogModel
+            {
+                RequestModel = model,
+                ActivityStatus = "Initiated",
+                LogMessage = $"Mark-to-Market EOC process has started for date {model.coreBankingDate}",
+                LogLevel = LogLevel.Information.ToString(),
+                AuditLogToken = "Null",
+                ImpactedDatabaseTables = new List<string> { "MarkToMarketInstrument", "MarketDataSnapshot" },
+                HasActivityRunEnded = false,
+                TotalSuccessful = 0,
+                TotalFailed = 0,
+                IsSuccess = true,
+                LogObjects = new List<LogObject>()
+            });
 
             try
             {

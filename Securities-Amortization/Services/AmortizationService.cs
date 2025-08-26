@@ -53,6 +53,22 @@ namespace Securities_Amortization.Services
 
             var loginstaus = await _loginService.SystemUserLogin();
             string token = loginstaus.access;
+            // EOC audit log for process start
+            await _eocLogService.PublishEocActivityLog(new EocActivityLogModel
+            {
+                RequestModel = model,
+                ActivityStatus = "Initiated",
+                LogMessage = $"Amortization EOC process has started for date {model.coreBankingDate}",
+                LogLevel = "Information",
+                AuditLogToken = token,
+                ImpactedDatabaseTables = new List<string> { "SecurityAmortization" },
+                HasActivityRunEnded = false,
+                TotalSuccessful = 0,
+                TotalFailed = 0,
+                IsSuccess = true,
+                LogObjects = new List<LogObject>()
+            });
+
             int batchProcessed = 0;
             int batchSize = 1000;
             bool lastactivity = false;
