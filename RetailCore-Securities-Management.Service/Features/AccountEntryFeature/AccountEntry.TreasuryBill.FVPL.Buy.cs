@@ -346,6 +346,7 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
                 Basis = productInfo.CountBasis,
             }).Data;
 
+            //counter Party
             //DR Tbills HFT Alc/ Facevalue account(500, 000.00)
             //CR Discount/ Premium     64,644.81
             //CR CBN Nostro   435,355.19
