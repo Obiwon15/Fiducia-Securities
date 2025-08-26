@@ -1478,10 +1478,11 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                         // 🔹 Partial sell (still holding some balance)
                         try
                         {
-                            await _accountingEntry.LongplusSell_TB(securityBooking.Id, request.Id, user, st, token, model);
 
                             if (st.BookingType == BookingType.CouterParty)
                             {
+                                await _accountingEntry.LongplusSell_TB(securityBooking.Id, request.Id, user, st, token, model);
+
                                 //switch (model.Portfolio_Type_Category)
                                 //{
                                 //    case Portfolio_Type_Category.FVPL:
