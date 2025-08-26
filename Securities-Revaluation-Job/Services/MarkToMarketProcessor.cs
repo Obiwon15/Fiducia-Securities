@@ -60,6 +60,21 @@ namespace Securities_Revaluation_Job.Services
                     _logger.LogInformation(
                         "No instruments found requiring revaluation - RunId: {RunId}, Branch: {Branch}, Date: {Date}",
                         model.eocRunId, model.branchName, model.coreBankingDate);
+                    // EOC log for no record found
+                    await _eocLogService.PublishEocActivityLog(new EocActivityLogModel
+                    {
+                        RequestModel = model,
+                        ActivityStatus = "NoRecord",
+                        LogMessage = "No instruments found requiring revaluation.",
+                        LogLevel = LogLevel.Information.ToString(),
+                        AuditLogToken = "Null",
+                        ImpactedDatabaseTables = new List<string> { "MarkToMarketInstrument" },
+                        HasActivityRunEnded = true,
+                        TotalSuccessful = 0,
+                        TotalFailed = 0,
+                        IsSuccess = true,
+                        LogObjects = new List<LogObject>()
+                    });
                     return;
                 }
 
@@ -142,6 +157,22 @@ namespace Securities_Revaluation_Job.Services
                     snapshotsToUpdate.Count,
                     snapshotsToInsert.Count,
                     model.coreBankingDate);
+
+                // EOC log for successful completion
+                await _eocLogService.PublishEocActivityLog(new EocActivityLogModel
+                {
+                    RequestModel = model,
+                    ActivityStatus = "Successful",
+                    LogMessage = $"Mark-to-Market Processing completed. Total Instruments: {instruments.Count}, Updates: {snapshotsToUpdate.Count}, Inserts: {snapshotsToInsert.Count}",
+                    LogLevel = LogLevel.Information.ToString(),
+                    AuditLogToken = "Null",
+                    ImpactedDatabaseTables = new List<string> { "MarkToMarketInstrument", "MarketDataSnapshot" },
+                    HasActivityRunEnded = true,
+                    TotalSuccessful = instruments.Count,
+                    TotalFailed = 0,
+                    IsSuccess = true,
+                    LogObjects = new List<LogObject>()
+                });
             }
             catch (Exception ex)
             {
@@ -152,6 +183,21 @@ namespace Securities_Revaluation_Job.Services
                     model.activityName,
                     model.branchName,
                     model.coreBankingDate);
+                // EOC log for failure
+                await _eocLogService.PublishEocActivityLog(new EocActivityLogModel
+                {
+                    RequestModel = model,
+                    ActivityStatus = "Failed",
+                    LogMessage = $"Mark-to-Market Processing failed: {ex.Message}",
+                    LogLevel = LogLevel.Error.ToString(),
+                    AuditLogToken = "Null",
+                    ImpactedDatabaseTables = new List<string> { "MarkToMarketInstrument", "MarketDataSnapshot" },
+                    HasActivityRunEnded = true,
+                    TotalSuccessful = 0,
+                    TotalFailed = 1,
+                    IsSuccess = false,
+                    LogObjects = new List<LogObject>()
+                });
             }
         }
     }
