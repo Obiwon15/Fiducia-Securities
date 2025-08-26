@@ -97,7 +97,6 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
                 MaturityDate = productInfo.MaturityDate,
                 DiscountRate = bookingInfo.DiscountRate.Value,
                 Basis = productInfo.CountBasis,
-
             }).Data;
 
             JournalPostModel journal = new()
@@ -114,7 +113,7 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
             journal.AddDebitEntry(new()
             {
                 debitAccountNumber = debitAccount,
-                debitAmount = AsPositive(faceValue),
+                debitAmount = AsPositive(model.FaceValue.Value),
                 debitNarration = $"faceValue, Sale of {bookingInfo.SecurityName} {bookingInfo.Portfolio_Type_Category.ToString()}"
             });
 
