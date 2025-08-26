@@ -1347,7 +1347,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                         {
                             if (st.BookingType == BookingType.CouterParty)
                             {
-                                await _accountingEntry.TopUp_TB(securityBooking.Id, request.Id, user, DateOnly.FromDateTime(DateTime.Now.Date), st.FaceValue, st.Price, st, token);
+                                await _accountingEntry.TopUp_TB(securityBooking.Id,model, user, st, token);
 
                                 //switch (model.Portfolio_Type_Category)
                                 //{
