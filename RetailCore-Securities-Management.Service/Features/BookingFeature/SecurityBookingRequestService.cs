@@ -1306,16 +1306,17 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                         {
                             var newFaceValues = 0m;
                             if (st.BookingType == BookingType.CouterParty)
-                                newFaceValues = existingSecurity.FaceValue + securityBooking.FaceValue;
+                                newFaceValues = securityBooking.FaceValue + existingSecurity.FaceValue;
                             else
                                 newFaceValues = existingSecurity.FaceValue - securityBooking.FaceValue;
-
+                            
                             if (newFaceValues < 0)
                             {
                                 if (st.BookingType == BookingType.CouterParty)
                                     await _accountingEntry.ShortBuy_TB(securityBooking.Id, request.Id, user, st.ValueDate, st.Price, st.FaceValue, 0, st, token);
                                 else
                                     await _accountingEntry.ShortSale_TB(securityBooking.Id, model, user, st, token);
+                                
                                 securityBooking.ShortBuyBalancing(st);
 
                                 break;
