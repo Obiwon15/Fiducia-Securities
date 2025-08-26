@@ -1324,7 +1324,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                             }
                             if (newFaceValues >= 0)
                             {
-                                await _accountingEntry.OverBuyingTopUp_TB(securityBooking.Id, request.Id, user, st.ValueDate, st.FaceValue, st.Price, 0, st, token);
+                                await _accountingEntry.OverBuyingTopUp_TB(securityBooking.Id, model, user, st, token);
                                
                                 securityBooking.OverBuyingTopUpBalancing(st);
 
