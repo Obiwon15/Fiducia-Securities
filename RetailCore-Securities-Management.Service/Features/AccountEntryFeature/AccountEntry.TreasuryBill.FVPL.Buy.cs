@@ -27,15 +27,13 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
         {
             var booking = await _repoBooking.GetByIdAsync(bookingId);
             if (booking is null)
-            {
                 throw new ValidationException("Booking record not found");
-            }
 
             var product = await _repoProduct.GetByIdAsync(booking.ProductId);
+      
             if (product is null)
-            {
                 throw new ValidationException("Product not found");
-            }
+            
             //TODO:UPDATE THIS
 
             //var portfolioAccountDetails = await _repoPortfolioCategory.GetBy(c => c.Category == booking.Portfolio_Type_Category && c.Sub_Category == product.InterestBearingInstrumentType.Value);
@@ -50,20 +48,17 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
            
             
             if (portfolioAccountDetails is null)
-            {
                 throw new ValidationException($"Portfolio mapping not found for {booking.Portfolio_Type_Category} and {booking.Portfolio_Type_Sub_Category}");
-            }
+          
             CustomerPortfolio portfolio = null;
+          
             if (booking.BookingType == BookingType.Customer)
             {
-
                 var customerPortfolio = await _customerPortfolioService.GetDetails(booking.CustomerPortfolioId.Value);
                 portfolio = customerPortfolio.Data;
-
             }
 
             return (portfolioAccountDetails, booking, product, portfolio);
-
         }
 
         public async Task LongBuy_TB(Guid bookingId, Guid requestId, AppUser user, SecurityTransaction transaction, string token)
