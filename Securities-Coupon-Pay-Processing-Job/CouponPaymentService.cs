@@ -74,8 +74,24 @@ public class CouponPaymentService : ICouponPaymentService
         {
             _logger.LogInformation(
                 "Starting coupon payment processing - Date: {ProcessingDate}, JobId: {JobId}, RunName: {RunName}, Stage: {StageName} ({StageId}/{TotalStages}), Activity: {ActivityName} ({ActivityId}/{TotalActivities}), Module: {Module}, Branch: {BranchName} ({BranchCode}), SortCode: {SortCode}, IsRetry: {IsRetry}, EocId: {EocId}", coreBankingDate, model.eocRunId, model.eocRunName, model.stageName, model.stageId, model.totalNumberOfStages, model.activityName, model.activityId, model.totalNumberOfActivities, model.module, model.branchName, model.branchCode, model.sortCode, model.isRetry, model.id);
-
             var loginResponse = await _loginService.SystemUserLogin();
+
+            // Add EOC log to indicate the process has started
+            await _eocLogService.PublishEocActivityLog(new EocActivityLogModel
+            {
+                RequestModel = model,
+                ActivityStatus = ActivityStatus.Initiated.ToString(),
+                LogMessage = $"EOC process for coupon payment has started on {coreBankingDate}",
+                LogLevel = LogLevel.Information.ToString(),
+                AuditLogToken = loginResponse?.access ?? "Null",
+                ImpactedDatabaseTables = new List<string> { "CouponSchedule", "CouponPayment" },
+                HasActivityRunEnded = false,
+                TotalSuccessful = 0,
+                TotalFailed = 0,
+                IsSuccess = true,
+                LogObjects = new List<LogObject>()
+            });
+
 
             // Get base query for coupon schedules
             var baseQuery = await _couponSchedule.GetAllQueryable(

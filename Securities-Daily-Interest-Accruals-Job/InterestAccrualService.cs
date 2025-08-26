@@ -60,6 +60,25 @@ public class InterestAccrualService : IInterestAccrualService
         {
             _logger.LogInformation("Starting daily interest accrual processing for Date: {coreBankingDate}", coreBankingDate);
 
+            // EOC log for starting daily accrual
+            await _eocLogService.PublishEocActivityLog(new EocActivityLogModel
+            {
+                RequestModel = model,
+                ActivityStatus = ActivityStatus.Initiated.ToString(),
+                LogMessage = $"Starting daily interest accrual processing for Date: {coreBankingDate}",
+                LogLevel = LogLevel.Information.ToString(),
+                AuditLogToken = loginResponse.access,
+                ImpactedDatabaseTables = new List<string> { "InterestAccruals" },
+                HasActivityRunEnded = false,
+                TotalSuccessful = 0,
+                TotalFailed = 0,
+                IsSuccess = true,
+                LogObjects = new List<LogObject>
+                {
+                    new LogObject()
+                }
+            });
+
             var loginToken = loginResponse.access;
             var isHolidayData = await _fiscalPeriod.isFiscalPeriodHoliday(startofday, loginToken);
             if (isHolidayData == null || isHolidayData.data == null || !isHolidayData.success)
