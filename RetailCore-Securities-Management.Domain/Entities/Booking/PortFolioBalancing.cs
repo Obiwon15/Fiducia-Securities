@@ -15,17 +15,22 @@
         {
             UpdatePositionforBuy(booking, transaction);
 
-            booking.Price = (transaction.DirtyPrice - transaction.AccruedInterest);
-            booking.DirtyPrice = transaction.DirtyPrice;
+            CalculateWeightedAveragePrice(booking, transaction);
+
+            //booking.Price = (transaction.DirtyPrice - transaction.AccruedInterest);
+            //booking.DirtyPrice = transaction.DirtyPrice;
+
             return booking;
         }
-
 
         public static SecurityBooking OverBuyingTopUpBalancing(this SecurityBooking booking, SecurityTransaction transaction)
         {
             UpdatePositionforBuy(booking, transaction);
-            booking.Price = (transaction.DirtyPrice - transaction.AccruedInterest);
-            booking.DirtyPrice = transaction.DirtyPrice;
+
+            CalculateWeightedAveragePrice(booking, transaction);
+
+            //booking.Price = (transaction.DirtyPrice - transaction.AccruedInterest);
+            //booking.DirtyPrice = transaction.DirtyPrice;
 
             return booking;
         }
@@ -33,7 +38,10 @@
         public static SecurityBooking ShortBuyBalancing(this SecurityBooking booking, SecurityTransaction transaction)
         {
             UpdatePositionforBuy(booking, transaction);
-            booking.Price = (transaction.DirtyPrice - transaction.AccruedInterest);
+
+            CalculateWeightedAveragePrice(booking, transaction);
+
+            //booking.Price = (transaction.DirtyPrice - transaction.AccruedInterest);
 
             return booking;
         }
@@ -42,8 +50,9 @@
         {
             UpdatePositionforSell(booking, transaction);
 
-            booking.Price = (transaction.DirtyPrice - transaction.AccruedInterest);
+            CalculateWeightedAveragePrice(booking, transaction);
 
+            //booking.Price = (transaction.DirtyPrice - transaction.AccruedInterest);
 
             return booking;
         }
@@ -51,26 +60,30 @@
         public static SecurityBooking ShortSellBalancing(this SecurityBooking booking, SecurityTransaction transaction)
         {
             UpdatePositionforSell(booking, transaction);
-            booking.AccruedInterest = transaction.AccruedInterest;
-            booking.Price = (transaction.DirtyPrice - transaction.AccruedInterest);
 
-            booking.DirtyPrice = (booking.Consideration / booking.FaceValue) * 100;
+            CalculateWeightedAveragePrice(booking, transaction);
+
+            //booking.AccruedInterest = transaction.AccruedInterest;
+            //booking.Price = (transaction.DirtyPrice - transaction.AccruedInterest);
+
+            //booking.DirtyPrice = (booking.Consideration / booking.FaceValue) * 100;
 
             return booking;
         }
 
         public static SecurityBooking OverSellBalancing(this SecurityBooking booking, SecurityTransaction transaction)
         {
-
             UpdatePositionforSell(booking, transaction);
-            booking.AccruedInterest = transaction.AccruedInterest;
-            booking.Price = (transaction.DirtyPrice - transaction.AccruedInterest);
 
-            booking.DirtyPrice = transaction.DirtyPrice;
+            CalculateWeightedAveragePrice(booking, transaction);
+
+            //booking.AccruedInterest = transaction.AccruedInterest;
+            //booking.Price = (transaction.DirtyPrice - transaction.AccruedInterest);
+
+            //booking.DirtyPrice = transaction.DirtyPrice;
 
             return booking;
         }
-
 
         private static void UpdatePositionforBuy(SecurityBooking booking, SecurityTransaction transaction)
         {
@@ -104,5 +117,27 @@
             }
         }
 
+        public static void CalculateWeightedAveragePrice(SecurityBooking booking, SecurityTransaction securityTransaction)
+        {
+            var totalConsideration = (booking?.Consideration ?? 0m) + (securityTransaction?.Consideration ?? 0m);
+            var totalFaceValue = (booking?.FaceValue ?? 0m) + (securityTransaction?.FaceValue ?? 0m);
+
+            if (totalFaceValue <= 0)
+                return;
+
+            // Weighted Average Dirty Price
+            var weightedDirtyPrice = (totalConsideration / totalFaceValue) * 100;
+
+            // Accrued interest comes from the latest purchase
+            var accruedInterest = securityTransaction?.AccruedInterest ?? 0m;
+
+            // Weighted Clean Price
+            var weightedPrice = weightedDirtyPrice - accruedInterest;
+
+            // Update Booking
+            booking.DirtyPrice = weightedDirtyPrice;
+            booking.AccruedInterest = accruedInterest;
+            booking.Price = weightedPrice;
+        }
     }
 }

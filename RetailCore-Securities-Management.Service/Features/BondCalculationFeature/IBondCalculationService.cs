@@ -1,4 +1,5 @@
-﻿using RetailCore_Securities_Management.Domain.Models;
+﻿using RetailCore_Securities_Management.Domain.Entities.Booking;
+using RetailCore_Securities_Management.Domain.Models;
 using RetailCore_Securities_Management.Service.Features.BondCalculationFeature.Model;
 using RetailCore_Securities_Management.Service.Features.DiscountCalculationFeature.cs.Models;
 using System;
@@ -12,6 +13,7 @@ namespace RetailCore_Securities_Management.Service.Features.BondCalculationFeatu
     public interface IBondCalculationService
     {
         AppResponse<CalcInvestmentBondResponse> AllBondCalc(CalcInvestmentBondModel model);
+
         Task<AppResponse<bool>> TestJournalEntries(AppUser user, decimal faceValue, decimal consideration, decimal price, decimal mtmAdjustment,
             decimal couponRate, decimal position, decimal currentDsPrAmt,
             DateOnly valueDate, DateOnly maturityDate, string token);
