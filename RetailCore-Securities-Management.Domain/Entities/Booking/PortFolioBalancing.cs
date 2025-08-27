@@ -5,17 +5,20 @@
 
         public static SecurityBooking LongBuyBalancing(this SecurityBooking booking, SecurityTransaction transaction)
         {
+            CalculateWeightedAveragePrice(booking, transaction);
+
             UpdatePositionforBuy(booking, transaction);
-            booking.Price = (transaction.DirtyPrice - transaction.AccruedInterest);
-            booking.DirtyPrice = transaction.DirtyPrice;
+           
+            //booking.Price = (transaction.DirtyPrice - transaction.AccruedInterest);
+            //booking.DirtyPrice = transaction.DirtyPrice;
             return booking;
         }
 
         public static SecurityBooking TopUpBalancing(this SecurityBooking booking, SecurityTransaction transaction)
         {
-            UpdatePositionforBuy(booking, transaction);
-
             CalculateWeightedAveragePrice(booking, transaction);
+
+            UpdatePositionforBuy(booking, transaction);
 
             //booking.Price = (transaction.DirtyPrice - transaction.AccruedInterest);
             //booking.DirtyPrice = transaction.DirtyPrice;
@@ -25,9 +28,10 @@
 
         public static SecurityBooking OverBuyingTopUpBalancing(this SecurityBooking booking, SecurityTransaction transaction)
         {
+            CalculateWeightedAveragePrice(booking, transaction);
+
             UpdatePositionforBuy(booking, transaction);
 
-            CalculateWeightedAveragePrice(booking, transaction);
 
             //booking.Price = (transaction.DirtyPrice - transaction.AccruedInterest);
             //booking.DirtyPrice = transaction.DirtyPrice;
@@ -48,9 +52,9 @@
 
         public static SecurityBooking LongSellBalancing(this SecurityBooking booking, SecurityTransaction transaction)
         {
-            UpdatePositionforSell(booking, transaction);
-
             CalculateWeightedAveragePrice(booking, transaction);
+
+            UpdatePositionforSell(booking, transaction);
 
             //booking.Price = (transaction.DirtyPrice - transaction.AccruedInterest);
 
@@ -59,9 +63,10 @@
 
         public static SecurityBooking ShortSellBalancing(this SecurityBooking booking, SecurityTransaction transaction)
         {
+            CalculateWeightedAveragePrice(booking, transaction);
+
             UpdatePositionforSell(booking, transaction);
 
-            CalculateWeightedAveragePrice(booking, transaction);
 
             //booking.AccruedInterest = transaction.AccruedInterest;
             //booking.Price = (transaction.DirtyPrice - transaction.AccruedInterest);
@@ -137,7 +142,7 @@
             // Update Booking
             booking.DirtyPrice = Math.Round(weightedDirtyPrice,2);
             booking.AccruedInterest = accruedInterest;
-            booking.Price = weightedPrice;
+            booking.Price = Math.Round(weightedPrice);
         }
     }
 }
