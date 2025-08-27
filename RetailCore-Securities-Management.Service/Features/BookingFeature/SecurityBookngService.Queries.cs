@@ -159,7 +159,8 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                         DirtyPrice = b.DirtyPrice,
                         CouponRate = product.CouponRate,
                         //WeightedAverageDiscountRate = 0,
-                        WeightedAveragePrice = b.DirtyPrice - b.AccruedInterest,
+                        //WeightedAveragePrice = b.DirtyPrice - b.AccruedInterest,
+                        WeightedAveragePrice = b.Price,
                         Status = product.State == ProductState.Active ? "Active" : "Inactive",
                         LastDate = DateOnly.FromDateTime(b.Updated_At)
                     };
