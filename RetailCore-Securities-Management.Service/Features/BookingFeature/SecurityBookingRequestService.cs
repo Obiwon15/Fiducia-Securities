@@ -1557,38 +1557,44 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
 
         private async Task<string> BookInterestBearingInstrument(SecurityBookingRequest request, AppUser user, string token, NewBookingModel model, SecurityBooking securityBooking, Product product, string description, bool existed, SecurityBooking existingSecurity)
         {
-            var calc = _calculator.AllBondCalc(new()
-            {
-                CleanPrice = model.Price.Value,
-                FaceValue = model.FaceValue.Value,
-                CouponRate = product.CouponRate,
-                Interval = product.CouponFrequency,
+            //var calc = _calculator.AllBondCalc(new()
+            //{
+            //    CleanPrice = model.Price.Value,
+            //    FaceValue = model.FaceValue.Value,
+            //    CouponRate = product.CouponRate,
+            //    Interval = product.CouponFrequency,
+            //    ValueDate = model.ValueDate.Value,
+            //    MaturityDate = product.MaturityDate,
+            //}).Data;
 
-                ValueDate = model.ValueDate.Value,
-                MaturityDate = product.MaturityDate,
-
-            }).Data;
-
-            model.AccruedInterest = calc.AccruedInterest;
-            model.DirtyPrice = calc.DirtyPrice;
-            model.Yield = calc.YieldRate;
-            model.Consideration = calc.BondConsideration;
+            //model.AccruedInterest = calc.AccruedInterest;
+            //model.DirtyPrice = calc.DirtyPrice;
+            //model.Yield = calc.YieldRate;
+            //model.Consideration = calc.BondConsideration;
 
             SecurityTransaction securityTransaction = new();
             securityTransaction.IsCompleted = false;
             securityTransaction.IsJournalPosted = false;
-            securityTransaction.AccruedInterest = calc.AccruedInterest;
+            //securityTransaction.AccruedInterest = calc.AccruedInterest;
+            securityTransaction.AccruedInterest = model.AccruedInterest.Value;
+
             securityTransaction.BookingType = model.BookingType.Value;
             securityTransaction.BookingTransactionType = model.BookingTransactionType;
             securityTransaction.CustomerTransactionType = model.BookingTransactionType;
-            securityTransaction.Consideration = calc.BondConsideration;
+            //securityTransaction.Consideration = calc.BondConsideration;
+            securityTransaction.Consideration = model.Consideration.Value;
+
             securityTransaction.ValueDate = model.ValueDate.Value;
             securityTransaction.TradeDate = model.TradeDate.Value;
             securityTransaction.CustodyFee = model.CustodyFee;
-            securityTransaction.DirtyPrice = calc.DirtyPrice;
+            //securityTransaction.DirtyPrice = calc.DirtyPrice;
+            securityTransaction.DirtyPrice = model.DirtyPrice.Value;
+
             securityTransaction.FMDQCharge = model.FMDQCharge;
             securityTransaction.WithHoldingTax = model.WithHoldingTax;
-            securityTransaction.Yield = calc.YieldRate;
+            //securityTransaction.Yield = calc.YieldRate;
+            securityTransaction.Yield = model.Yield.Value;
+
             securityTransaction.Price = model.Price.Value;
             securityTransaction.FaceValue = model.FaceValue.Value;
             securityTransaction.SecurityCode = product.SecurityCode;
@@ -1654,11 +1660,16 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                     securityBooking.Position -= model.FaceValue.Value;
                     securityBooking.Consideration -= model.Consideration.Value;
                 }
-                securityBooking.Discount_Premium = calc.DiscountPremiumAmount;
+                //securityBooking.Discount_Premium = calc.DiscountPremiumAmount;
+                securityBooking.Discount_Premium = model.DiscountValue.Value;
+
                 securityBooking.Price = model.Price.Value;
                 securityBooking.DirtyPrice = model.DirtyPrice.Value;
                 securityBooking.AccruedInterest = model.AccruedInterest.Value;
-                securityTransaction.Discount_Premium = calc.DiscountPremiumAmount;
+
+                //securityTransaction.Discount_Premium = calc.DiscountPremiumAmount;
+                securityTransaction.Discount_Premium = model.DiscountValue.Value;
+
 
                 await _securityBookingRepository.AddAsync(securityBooking);
                 

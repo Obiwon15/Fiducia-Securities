@@ -135,7 +135,7 @@
             var weightedPrice = weightedDirtyPrice - accruedInterest;
 
             // Update Booking
-            booking.DirtyPrice = weightedDirtyPrice;
+            booking.DirtyPrice = Math.Round(weightedDirtyPrice,2);
             booking.AccruedInterest = accruedInterest;
             booking.Price = weightedPrice;
         }
