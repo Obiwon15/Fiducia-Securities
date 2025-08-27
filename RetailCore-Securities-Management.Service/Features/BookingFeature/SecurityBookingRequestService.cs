@@ -1668,7 +1668,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                 securityBooking.AccruedInterest = model.AccruedInterest.Value;
 
                 //securityTransaction.Discount_Premium = calc.DiscountPremiumAmount;
-                securityTransaction.Discount_Premium = model.DiscountValue.Value;
+                securityTransaction.Discount_Premium = model.DiscountValue ?? 0M;
 
 
                 await _securityBookingRepository.AddAsync(securityBooking);
