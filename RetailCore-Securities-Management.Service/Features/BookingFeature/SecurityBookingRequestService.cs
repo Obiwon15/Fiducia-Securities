@@ -1661,7 +1661,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                     securityBooking.Consideration -= model.Consideration.Value;
                 }
                 //securityBooking.Discount_Premium = calc.DiscountPremiumAmount;
-                securityBooking.Discount_Premium = model.DiscountValue.Value;
+                securityBooking.Discount_Premium = model.DiscountValue ?? 0M;
 
                 securityBooking.Price = model.Price.Value;
                 securityBooking.DirtyPrice = model.DirtyPrice.Value;
