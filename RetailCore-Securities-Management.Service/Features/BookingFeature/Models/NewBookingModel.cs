@@ -38,7 +38,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature.Model
         public Guid? CustomerPortfolioId { get; set; }
         public Guid? SubAccountId { get; set; }
         #endregion
-
+        public string CustomerAccountNo { get; set; }
 
         #region for coutner party
         public string CounterPartyId { get; set; }
