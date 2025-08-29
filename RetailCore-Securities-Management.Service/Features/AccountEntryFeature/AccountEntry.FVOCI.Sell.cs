@@ -202,6 +202,23 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
                 creditNarration = $"consideration Sale of {bookingInfo.SecurityName}",
             });
 
+            if (bookingInfo.BookingType == BookingType.Customer)
+            {
+                journal.AddDebitEntry(new()
+                {
+                    debitAccountNumber = accountingInfo.portfolio.AccountNumber,
+                    debitAmount = AsPositive(transaction.Consideration),
+                    debitNarration = $"Consideration, Sale of {bookingInfo.SecurityName} {bookingInfo.Portfolio_Type_Category.ToString()}"
+                });
+
+                journal.AddCreditEntry(new()
+                {
+                    creditAccountNumber = glMapping.CBN_NostroAccount,
+                    creditAmount = AsPositive(transaction.Consideration),
+                    creditNarration = $"Booking Consideration {bookingInfo.SecurityName} {bookingInfo.Portfolio_Type_Category.ToString()}/ {bookingInfo.Portfolio_Type_Sub_Category.ToString()}"
+                });
+            }
+
             journal.ValidateJournal(user);
 
             var journalResponse = await _journalPostService.PostJournal(journal, user, token);

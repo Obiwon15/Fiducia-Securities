@@ -1620,6 +1620,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
 
                 securityTransaction.CustomerTransactionType = securityTransaction.BookingTransactionType == BookingTransactionType.Sell ? BookingTransactionType.Sell : BookingTransactionType.Buy;
 
+                //check customer account balance from subAccounts table
                 await SubAccountChecks(model.SubAccountId.Value, securityTransaction.Consideration, securityTransaction.BookingType, securityTransaction.BookingTransactionType);
             }
             else
@@ -1649,7 +1650,6 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                         securityBooking.FaceValue = (-model.FaceValue.Value);
                         securityBooking.Position = (-model.FaceValue.Value);
                         securityBooking.Consideration = (-model.Consideration.Value);
-
                         securityTransaction.FaceValue = (-model.FaceValue.Value);
                         securityTransaction.Consideration = (-model.Consideration.Value);
                     }
@@ -1662,14 +1662,11 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                 }
                 //securityBooking.Discount_Premium = calc.DiscountPremiumAmount;
                 securityBooking.Discount_Premium = model.DiscountValue ?? 0M;
-
                 securityBooking.Price = model.Price.Value;
                 securityBooking.DirtyPrice = model.DirtyPrice.Value;
                 securityBooking.AccruedInterest = model.AccruedInterest.Value;
-
                 //securityTransaction.Discount_Premium = calc.DiscountPremiumAmount;
                 securityTransaction.Discount_Premium = model.DiscountValue ?? 0M;
-
 
                 await _securityBookingRepository.AddAsync(securityBooking);
                 
@@ -1683,7 +1680,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                 await _securityBookingRepository.UpdateAsync(securityBooking);
             }
 
-            request.RequestStatus = RequestStatus.Approved;
+            //request.RequestStatus = RequestStatus.Approved;
 
             await SetJournalReference(request, securityBooking, product, securityTransaction);
 
@@ -1754,11 +1751,6 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                                         break;
                                 }
 
-                                //if (securityTransaction.BookingType == BookingType.CouterParty)
-                                //    await _accountingEntry.ShortBuy(securityBooking.Id, request.Id, user, securityTransaction.ValueDate, securityTransaction, 0, token);
-                                //else
-                                //    await _accountingEntry.ShortSale(securityBooking.Id, request.Id, securityTransaction, user, token);
-
                                 if (securityTransaction.BookingType == BookingType.Customer)
                                     securityBooking.ShortSellBalancing(securityTransaction);
 
@@ -1793,9 +1785,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                         catch (Exception ex)
                         {
                             if (!existed)
-                            {
                                 await _securityBookingRepository.DeleteAsync(securityBooking);
-                            }
                            
                             throw new ValidationException($"Error in BookInterestBearingInstrument Buy (existingSecurity.FaceValue < 0) : {ex.Message}");
                         }
@@ -1863,19 +1853,16 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                                 default:
                                     break;
                             }
-
-                            //await _accountingEntry.ShortSale(securityBooking.Id, request.Id, securityTransaction, user, token);
                            
                             securityBooking.DirtyPrice = (securityBooking.Consideration / securityBooking.FaceValue) * 100;
+                            
                             securityTransaction.IsCompleted = true;
                             securityTransaction.IsJournalPosted = true;
                         }
                         catch (Exception ex)
                         {
                             if (!existed)
-                            {
                                 await _securityBookingRepository.DeleteAsync(securityBooking);
-                            }
                             
                             throw new ValidationException($"Error in BookInterestBearingInstrument Sell : {ex.Message}");
                         }
@@ -1900,8 +1887,6 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                                     case Portfolio_Type_Category.FVOCI:
                                         await _accountingEntry.Fvoci_OverSell(securityBooking.Id, request.Id, securityTransaction, user, token);
                                         break;
-                                    //case Portfolio_Type_Category.Amortized_Cost:
-                                    //    break;
                                     default:
                                         break;
                                 }
@@ -1911,9 +1896,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                             catch (Exception ex)
                             {
                                 if (!existed)
-                                {
                                     await _securityBookingRepository.DeleteAsync(securityBooking);
-                                }
                                
                                 throw new ValidationException($"Error in BookInterestBearingInstrument Sell : {ex.Message}");
                             }
@@ -1945,6 +1928,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                                     securityTransaction.SubAccountId = model.SubAccountId?.ToString();
 
                                     await SubAccountChecks(model.SubAccountId.Value, securityTransaction.Consideration, securityTransaction.BookingType, securityTransaction.BookingTransactionType);
+                                   
                                     switch (model.Portfolio_Type_Category)
                                     {
                                         case Portfolio_Type_Category.FVPL:
@@ -1957,6 +1941,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                                 }
 
                                 securityBooking.Discount_Premium = securityTransaction.Discount_Premium;
+                               
                                 securityBooking.LongSellBalancing(securityTransaction);
                             }
                             catch (Exception ex)
@@ -1990,14 +1975,14 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
 
             await _securityBookingRepository.UpdateAsync(securityBooking);
 
-            if (model.BookingType != BookingType.CouterParty)
+            if (model.BookingType == BookingType.Customer)
+            {
                 await UpdateSubAccount(model.SubAccountId.Value, securityTransaction.FaceValue, model.BookingType.Value, model.BookingTransactionType);
+                await UpdateCustomerSecurityPosition(securityTransaction);
+            }
 
             if (product.ProductType == ProductType.InterestBearing && !existed)
                 await CreateCouponSchedule(securityBooking, product, model.Portfolio_Type_Category.Value);
-
-            if (model.BookingType == BookingType.Customer)
-                await UpdateCustomerSecurityPosition(securityTransaction);
 
             await _activitylogService.AddLog(new() { Description = description, SecurityBookingId = securityBooking.Id, SecurityBookingRequestId = request.Id });
 

@@ -10,6 +10,7 @@ using RetailCore_Securities_Management.Service.Features.DiscountCalculationFeatu
 using RetailCore_Securities_Management.Service.Features.JournalPostingFeatures;
 using RetailCore_Securities_Management.Service.Features.JournalPostingFeatures.Models;
 using System.ComponentModel.DataAnnotations;
+using static Azure.Core.HttpHeader;
 
 namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
 {
@@ -90,6 +91,7 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
                 MaturityDate = productInfo.MaturityDate,
 
             }).Data;
+
             JournalPostModel journal = new()
             {
                 currencyCode = accountingInfo.product.Currency,
@@ -97,6 +99,7 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
                 transactionSubSource = TransactionSubSource.PURCHASEOFSECURITIES,
             };
 
+   
 
             //debit facevalue
             journal.AddDebitEntry(new()
@@ -189,7 +192,6 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
                 transactionSubSource = TransactionSubSource.PURCHASEOFSECURITIES,
                 requestId = transaction.JournalPostingReference
             };
-
 
             //debit facevalue
             journal.AddDebitEntry(new()
