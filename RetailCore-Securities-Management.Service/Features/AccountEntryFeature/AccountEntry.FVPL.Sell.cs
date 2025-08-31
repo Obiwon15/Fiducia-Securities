@@ -7,7 +7,6 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
     public partial class AccountEntry
     {
         //when the sale quantity is less than the facevalue
-        //line 8
         public async Task LongplusSell(Guid bookingId, Guid requestId, AppUser user, SecurityTransaction transaction, string token)
         {
             var accountingInfo = await Initialize(bookingId);
@@ -193,14 +192,14 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
                 {
                     debitAccountNumber = accountingInfo.portfolio.AccountNumber,
                     debitAmount = AsPositive(transaction.Consideration),
-                    debitNarration = $"Consideration, Sale of {bookingInfo.SecurityName} {bookingInfo.Portfolio_Type_Category.ToString()}"
+                    debitNarration = $"Customer Consideration debit of {bookingInfo.SecurityName} {bookingInfo.Portfolio_Type_Category.ToString()}"
                 });
 
                 journal.AddCreditEntry(new()
                 {
                     creditAccountNumber = glMapping.CBN_NostroAccount,
                     creditAmount = AsPositive(transaction.Consideration),
-                    creditNarration = $"Booking Consideration {bookingInfo.SecurityName} {bookingInfo.Portfolio_Type_Category.ToString()}/ {bookingInfo.Portfolio_Type_Sub_Category.ToString()}"
+                    creditNarration = $"Customer consideration credit of {bookingInfo.SecurityName} {bookingInfo.Portfolio_Type_Category.ToString()}/ {bookingInfo.Portfolio_Type_Sub_Category.ToString()}"
                 });
             }
 

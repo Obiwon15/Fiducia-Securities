@@ -215,6 +215,22 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
                 requestId = transaction.JournalPostingReference
             };
 
+            //Ugo to provide the correct entries
+            
+            //DR FaceValue Acct
+            //DR Coupon Receivable
+            //CR MTM Adjustment
+
+            // if DiscountPremiumAmount < 0
+            //DR: discount Premium
+            //if DiscountPremiumAmount > 0 
+            //CR : discount Premium
+
+            //total amount = (-transaction.FaceValue) + calc.DiscountPremiumAmount +  (-calc.CouponReceivable) + calc.MtmAdjtAmtLongSaleShortBuy + calc.BondConsideration;
+            // if total amount < 0
+            //DR PoL with total amount
+            //if total amount > 0
+            //CR PoL with total amount (total credit + total debit)
 
             journal.AddDebitEntry(new()
             {
@@ -244,7 +260,6 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
                 });
             }
 
-
             journal.AddDebitEntry(new()
             {
                 debitAccountNumber = glMapping.CouponRecievableAccount,
@@ -252,7 +267,6 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
                 debitNarration = $"CouponReceivable for shot buy {bookingInfo.SecurityName} security",
 
             });
-
 
             journal.AddCreditEntry(new()
             {
