@@ -90,14 +90,14 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
             {
                 creditAccountNumber = glMapping.Discount_PremiumAccount,
                 creditAmount = model.DiscountValue.Value,
-                creditNarration = $"Discount Value debit for {bookingInfo.SecurityName}"
+                creditNarration = $"Discount Value credit for {bookingInfo.SecurityName}"
             });
 
             journal.AddCreditEntry(new()
             {
                 creditAccountNumber = glMapping.CBN_NostroAccount,
                 creditAmount = model.Consideration.Value,
-                creditNarration = $"Consideration for {bookingInfo.SecurityName}"
+                creditNarration = $"Consideration credit for {bookingInfo.SecurityName}"
             });
 
             journal.ValidateJournal(user);

@@ -1,4 +1,5 @@
 ﻿using Azure.Core;
+using DocumentFormat.OpenXml.Office2019.Drawing.Model3D;
 using Excel.FinancialFunctions;
 using RetailCore_Securities_Management.Domain.Common;
 using RetailCore_Securities_Management.Domain.Entities;
@@ -242,7 +243,6 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                 securityBooking.Approved_By = user.FullName;
                 securityBooking.Approved_By_Id = user.UserId;
                 securityBooking.Approved_By_Branch_Id = user.BranchCode;
-
             }
             else
             {
@@ -679,15 +679,11 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
 
         private async Task ApproveSettlement(SecurityBookingRequest request, AppUser user, string token)
         {
-
-
-
             var options = new JsonSerializerOptions { PropertyNamingPolicy = JsonNamingPolicy.CamelCase };
             var model = JsonSerializer.Deserialize<NewBookingModel>(request.MetaInfo, options);
 
             if (model.ProductId is null)
                 throw new ValidationException("No product selected");
-
 
             SecurityBooking securityBooking = new();
             securityBooking.MapToBooking(model);
@@ -705,7 +701,6 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                 //throw new ValidationException("Discount Value is required");
 
             }
-
 
             securityBooking.SecurityCode = product.SecurityCode;
             securityBooking.SecurityName = product.SecurityName;
@@ -728,14 +723,12 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                 securityBooking.Approved_By = user.FullName;
                 securityBooking.Approved_By_Id = user.UserId;
                 securityBooking.Approved_By_Branch_Id = user.BranchCode;
-
             }
             else
             {
                 existed = true;
                 securityBooking = existingSecurity;
             }
-
 
             if (securityBooking.ProductType == ProductType.InterestBearing)
                 await BookInterestBearingInstrumentForTPSettlementTrade(request, user, token, model, securityBooking, product, description, existed, existingSecurity);
@@ -1186,8 +1179,12 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
             st.FaceValue = model.FaceValue.Value;
             st.SecurityCode = product.SecurityCode;
             st.SecurityName = product.SecurityName;
-
+            st.Discount_Premium = model.DiscountValue.Value;
             st.Currency = product.Currency;
+            (st.BuyDiscountRate, st.SellDiscountRate) = model.BookingTransactionType == BookingTransactionType.Buy
+                                            ? (model.DiscountRate, st.SellDiscountRate)
+                                            : (st.BuyDiscountRate, model.DiscountRate);
+            
             if (product.CouponRate.HasValue)
                 st.CouponRate = product.CouponRate.Value;
 
@@ -1254,7 +1251,6 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
             {
                 description = $"purchase of additional security created and approved for {securityBooking.BookingType.ToString()} by {user.FullName}";
                 securityBooking.Id = existingSecurity.Id;
-
 
                 await _securityBookingRepository.UpdateAsync(securityBooking);
             }
