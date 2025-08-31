@@ -435,7 +435,19 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
                 requestId = st.JournalPostingReference
             };
 
+            //Ugo to provide the correct entries
+            //DR Investment Acct
+            //DR Coupon Receivable
+            //DR PoL with total amount (total credit + total debit)
+            //CR MTM Adjustment
             
+            // if DiscountPremiumAmount < 0
+            //DR: discount Premium
+            //if DiscountPremiumAmount > 0 
+            //CR : discount Premium
+
+
+
             journal.AddDebitEntry(new()
             {
                 debitAccountNumber = glMapping.NewInvestmentAccount,

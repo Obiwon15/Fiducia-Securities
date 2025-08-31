@@ -1654,12 +1654,13 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                         securityTransaction.Consideration = (-model.Consideration.Value);
                     }
                 }
-                else
+                else //Booking type is customer
                 {
                     securityBooking.FaceValue -= model.FaceValue.Value;
                     securityBooking.Position -= model.FaceValue.Value;
                     securityBooking.Consideration -= model.Consideration.Value;
                 }
+                
                 //securityBooking.Discount_Premium = calc.DiscountPremiumAmount;
                 securityBooking.Discount_Premium = model.DiscountValue ?? 0M;
                 securityBooking.Price = model.Price.Value;
@@ -1684,12 +1685,24 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
 
             await SetJournalReference(request, securityBooking, product, securityTransaction);
 
+            //   --Customer BUY
+            //   Booking does exist(Bank sells what they don't have)
+            //      -- Bank ShortSale
+            //      FVPL: FVOCI: Armotized
+
+            //  Booking exist(bank sells what they have)
+	        //    	: new faceValue< 0
+            //      -- Bank ShortSale
+
+	            	//: new faceValue >= 0
+            //      -- Bank Long+Sale(normal sale)
+
             switch (model.BookingTransactionType)
             {
                 case BookingTransactionType.Buy:
 
-                    if (existingSecurity is null)
-                    {
+                    if (existingSecurity is null && model.BookingType == BookingType.CouterParty) // Booking does not exist and Bank buys new instrument
+                    { 
                         try
                         {
                             switch (model.Portfolio_Type_Category)
@@ -1720,18 +1733,53 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                         break;
                     }
 
-                    if (existingSecurity.FaceValue < 0)
+                    else if (existingSecurity is null && model.BookingType == BookingType.Customer) //Booking does exist (Bank sells what they don't havevto customer)
+                    {
+                        try
+                        {
+                            switch (model.Portfolio_Type_Category)
+                            {
+                                case Portfolio_Type_Category.FVPL:
+                                    await _accountingEntry.ShortSale(securityBooking.Id, request.Id, securityTransaction, user, token); 
+                                    break;
+
+                                case Portfolio_Type_Category.FVOCI:
+                                    await _accountingEntry.Fvoci_ShortSale(securityBooking.Id, request.Id, securityTransaction, user, token);
+                                    break;
+                                default:
+                                    break;
+                            }
+
+                            securityTransaction.IsCompleted = true;
+                            securityTransaction.IsJournalPosted = true;
+
+                            securityBooking.ShortSellBalancing(securityTransaction);
+
+                            break;
+                        }
+                        catch (Exception ex)
+                        {
+                            if (!existed)
+                                await _securityBookingRepository.DeleteAsync(securityBooking);
+
+                            throw new ValidationException($"Error in BookInterestBearingInstrument Buy (existing security is null and bookingType is counter Party) : {ex.Message}");
+                        }
+
+                    }
+
+                    else if (existingSecurity is not null && existingSecurity.FaceValue < 0)
                     {
                         try
                         {
                             var newFaceValue = 0m;
+
                             if (securityTransaction.BookingType == BookingType.CouterParty)
-                                newFaceValue = existingSecurity.FaceValue + securityTransaction.FaceValue;
+                                newFaceValue = existingSecurity.FaceValue + securityTransaction.FaceValue;  // - 2,000,000 + (+1,000,000) = - 1,000,000 || bank is buying
                             else
-                                newFaceValue = existingSecurity.FaceValue - securityTransaction.FaceValue;
+                                newFaceValue = existingSecurity.FaceValue - securityTransaction.FaceValue;  // - 2,000,000 - (+1,000,000) = - 3,000,000 || bank is selling
 
                             if (newFaceValue < 0)
-                            { 
+                            {
                                 switch (model.Portfolio_Type_Category)
                                 {
                                     case Portfolio_Type_Category.FVPL:
@@ -1751,34 +1799,43 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                                         break;
                                 }
 
-                                if (securityTransaction.BookingType == BookingType.Customer)
-                                    securityBooking.ShortSellBalancing(securityTransaction);
-
                                 if (securityTransaction.BookingType == BookingType.CouterParty)
                                     securityBooking.ShortBuyBalancing(securityTransaction);
 
+                                if (securityTransaction.BookingType == BookingType.Customer)
+                                    securityBooking.ShortSellBalancing(securityTransaction);
+                                
                                 break;
                             }
-                            if (newFaceValue >= 0)
+                            if (newFaceValue >= 0) //Bank Top Up or OverBuy || Bank sells from what they have, customer buys
                             {
                                 switch (model.Portfolio_Type_Category)
                                 {
                                     case Portfolio_Type_Category.FVPL:
-                                        await _accountingEntry.OverBuyingTopUp(securityBooking.Id, request.Id, user, securityTransaction.ValueDate, securityTransaction, 0, token);
+                                        if (securityTransaction.BookingType == BookingType.CouterParty)
+                                            await _accountingEntry.OverBuyingTopUp(securityBooking.Id, request.Id, user, securityTransaction.ValueDate, securityTransaction, 0, token); 
+                                        else
+                                            await _accountingEntry.LongplusSell(securityBooking.Id, request.Id, user, securityTransaction, token); 
                                         break;
                                     case Portfolio_Type_Category.FVOCI:
-                                        await _accountingEntry.Fvoci_OverBuyingTopUp(securityBooking.Id, request.Id, user, securityTransaction, token);
+                                        if (securityTransaction.BookingType == BookingType.CouterParty)
+                                            await _accountingEntry.Fvoci_OverBuyingTopUp(securityBooking.Id, request.Id, user, securityTransaction, token);
+                                        else
+                                            await _accountingEntry.Fvoci_LongplusSell(securityBooking.Id, request.Id, user, securityTransaction, token);
                                         break;
                                     default:
                                         break;
                                 }
-                                
-                                //await _accountingEntry.OverBuyingTopUp(securityBooking.Id, request.Id, user, securityTransaction.ValueDate, securityTransaction, 0, token);
-                              
-                                securityBooking.OverBuyingTopUpBalancing(securityTransaction);
+
+                                if (securityTransaction.BookingType == BookingType.CouterParty)
+                                    securityBooking.OverBuyingTopUpBalancing(securityTransaction);
+
+                                if (securityTransaction.BookingType == BookingType.Customer)
+                                    securityBooking.LongSellBalancing(securityTransaction);
 
                                 break;
                             }
+
                             securityTransaction.IsCompleted = true;
                             securityTransaction.IsJournalPosted = true;
                         }
@@ -1786,7 +1843,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                         {
                             if (!existed)
                                 await _securityBookingRepository.DeleteAsync(securityBooking);
-                           
+
                             throw new ValidationException($"Error in BookInterestBearingInstrument Buy (existingSecurity.FaceValue < 0) : {ex.Message}");
                         }
                     }
@@ -1813,20 +1870,20 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                             }
                             else
                             {
+                                //sell to customer
                                 await _accountingEntry.LongplusSell(securityBooking.Id, request.Id, user, securityTransaction, token);
                             }
 
                             securityBooking.TopUpBalancing(securityTransaction);
+
                             securityTransaction.IsCompleted = true;
                             securityTransaction.IsJournalPosted = true;
                         }
                         catch (Exception ex)
                         {
                             if (!existed)
-                            {
                                 await _securityBookingRepository.DeleteAsync(securityBooking);
-                            }
-                            
+
                             throw new ValidationException($"Error in BookInterestBearingInstrument Buy (else block) : {ex.Message}");
                         }
                     }
