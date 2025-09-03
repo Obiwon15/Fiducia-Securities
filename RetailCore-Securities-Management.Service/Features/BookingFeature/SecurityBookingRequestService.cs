@@ -1271,7 +1271,6 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                             {
                                 case Portfolio_Type_Category.FVPL:
                                     await _discountAccountEntry.LongBuy(securityBooking.Id, request.Id, user, st, token, model);
-
                                     break;
                                 case Portfolio_Type_Category.FVOCI:
                                     await _discountAccountEntry.Fvoci_LongBuy(securityBooking.Id, request.Id, user, st, token, model);
@@ -1553,43 +1552,43 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
 
         private async Task<string> BookInterestBearingInstrument(SecurityBookingRequest request, AppUser user, string token, NewBookingModel model, SecurityBooking securityBooking, Product product, string description, bool existed, SecurityBooking existingSecurity)
         {
-            //var calc = _calculator.AllBondCalc(new()
-            //{
-            //    CleanPrice = model.Price.Value,
-            //    FaceValue = model.FaceValue.Value,
-            //    CouponRate = product.CouponRate,
-            //    Interval = product.CouponFrequency,
-            //    ValueDate = model.ValueDate.Value,
-            //    MaturityDate = product.MaturityDate,
-            //}).Data;
+            var calc = _calculator.AllBondCalc(new()
+            {
+                CleanPrice = model.Price.Value,
+                FaceValue = model.FaceValue.Value,
+                CouponRate = product.CouponRate,
+                Interval = product.CouponFrequency,
+                ValueDate = model.ValueDate.Value,
+                MaturityDate = product.MaturityDate,
+            }).Data;
 
-            //model.AccruedInterest = calc.AccruedInterest;
-            //model.DirtyPrice = calc.DirtyPrice;
-            //model.Yield = calc.YieldRate;
-            //model.Consideration = calc.BondConsideration;
+            model.AccruedInterest = calc.AccruedInterest;
+            model.DirtyPrice = calc.DirtyPrice;
+            model.Yield = calc.YieldRate;
+            model.Consideration = calc.BondConsideration;
 
             SecurityTransaction securityTransaction = new();
             securityTransaction.IsCompleted = false;
             securityTransaction.IsJournalPosted = false;
-            //securityTransaction.AccruedInterest = calc.AccruedInterest;
-            securityTransaction.AccruedInterest = model.AccruedInterest.Value;
+            securityTransaction.AccruedInterest = calc.AccruedInterest;
+            //securityTransaction.AccruedInterest = model.AccruedInterest.Value;
 
             securityTransaction.BookingType = model.BookingType.Value;
             securityTransaction.BookingTransactionType = model.BookingTransactionType;
             securityTransaction.CustomerTransactionType = model.BookingTransactionType;
-            //securityTransaction.Consideration = calc.BondConsideration;
-            securityTransaction.Consideration = model.Consideration.Value;
+            securityTransaction.Consideration = calc.BondConsideration;
+            //securityTransaction.Consideration = model.Consideration.Value;
 
             securityTransaction.ValueDate = model.ValueDate.Value;
             securityTransaction.TradeDate = model.TradeDate.Value;
             securityTransaction.CustodyFee = model.CustodyFee;
-            //securityTransaction.DirtyPrice = calc.DirtyPrice;
-            securityTransaction.DirtyPrice = model.DirtyPrice.Value;
+            securityTransaction.DirtyPrice = calc.DirtyPrice;
+            //securityTransaction.DirtyPrice = model.DirtyPrice.Value;
 
             securityTransaction.FMDQCharge = model.FMDQCharge;
             securityTransaction.WithHoldingTax = model.WithHoldingTax;
-            //securityTransaction.Yield = calc.YieldRate;
-            securityTransaction.Yield = model.Yield.Value;
+            securityTransaction.Yield = calc.YieldRate;
+            //securityTransaction.Yield = model.Yield.Value;
 
             securityTransaction.Price = model.Price.Value;
             securityTransaction.FaceValue = model.FaceValue.Value;
@@ -1652,18 +1651,34 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                 }
                 else //Booking type is customer
                 {
-                    securityBooking.FaceValue -= model.FaceValue.Value;
-                    securityBooking.Position -= model.FaceValue.Value;
-                    securityBooking.Consideration -= model.Consideration.Value;
+                    if (model.BookingTransactionType == BookingTransactionType.Buy)
+                    {
+                        //bank is selling
+                        securityBooking.FaceValue = (-model.FaceValue.Value);
+                        securityBooking.Position = (-model.FaceValue.Value);
+                        securityBooking.Consideration = (-model.Consideration.Value);
+                        securityTransaction.FaceValue = (-model.FaceValue.Value);
+                        securityTransaction.Consideration = (-model.Consideration.Value);
+                    }
+                    else
+                    {
+                        //bank is buying
+                        securityBooking.FaceValue = model.FaceValue.Value;
+                        securityBooking.Position = model.FaceValue.Value;
+                        securityBooking.Consideration = model.Consideration.Value;
+                    }
+                    //securityBooking.FaceValue -= model.FaceValue.Value;
+                    //securityBooking.Position -= model.FaceValue.Value;
+                    //securityBooking.Consideration -= model.Consideration.Value;
                 }
-                
-                //securityBooking.Discount_Premium = calc.DiscountPremiumAmount;
-                securityBooking.Discount_Premium = model.DiscountValue ?? 0M;
+
+                securityBooking.Discount_Premium = calc.DiscountPremiumAmount;
+                //securityBooking.Discount_Premium = model.DiscountValue ?? 0M;
                 securityBooking.Price = model.Price.Value;
                 securityBooking.DirtyPrice = model.DirtyPrice.Value;
                 securityBooking.AccruedInterest = model.AccruedInterest.Value;
-                //securityTransaction.Discount_Premium = calc.DiscountPremiumAmount;
-                securityTransaction.Discount_Premium = model.DiscountValue ?? 0M;
+                securityTransaction.Discount_Premium = calc.DiscountPremiumAmount;
+                //securityTransaction.Discount_Premium = model.DiscountValue ?? 0M;
 
                 await _securityBookingRepository.AddAsync(securityBooking);
                 
@@ -1729,14 +1744,14 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                         break;
                     }
 
-                    else if (existingSecurity is null && model.BookingType == BookingType.Customer) //Booking does exist (Bank sells what they don't havevto customer)
+                    else if (existingSecurity is null && model.BookingType == BookingType.Customer) //Booking does exist (Bank sells what they don't have to customer)
                     {
                         try
                         {
                             switch (model.Portfolio_Type_Category)
                             {
                                 case Portfolio_Type_Category.FVPL:
-                                    await _accountingEntry.ShortSale(securityBooking.Id, request.Id, securityTransaction, user, token); 
+                                    await _accountingEntry.ShortSale(securityBooking.Id, request.Id, securityTransaction, user, token, calc); 
                                     break;
 
                                 case Portfolio_Type_Category.FVOCI:
@@ -1782,7 +1797,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                                         if (securityTransaction.BookingType == BookingType.CouterParty)
                                             await _accountingEntry.ShortBuy(securityBooking.Id, request.Id, user, securityTransaction.ValueDate, securityTransaction, 0, token);
                                         else
-                                            await _accountingEntry.ShortSale(securityBooking.Id, request.Id, securityTransaction, user, token);
+                                            await _accountingEntry.ShortSale(securityBooking.Id, request.Id, securityTransaction, user, token, calc);
                                         break;
                                     case Portfolio_Type_Category.FVOCI:
 
@@ -1898,7 +1913,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                             switch(model.Portfolio_Type_Category)
                             {
                                 case Portfolio_Type_Category.FVPL:
-                                    await _accountingEntry.ShortSale(securityBooking.Id, request.Id, securityTransaction, user, token);
+                                    await _accountingEntry.ShortSale(securityBooking.Id, request.Id, securityTransaction, user, token, calc);
                                     break;
                                 case Portfolio_Type_Category.FVOCI:
                                     await _accountingEntry.Fvoci_ShortSale(securityBooking.Id, request.Id, securityTransaction, user, token);

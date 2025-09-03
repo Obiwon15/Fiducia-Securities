@@ -118,7 +118,7 @@
             {
                 booking.Consideration += (booking.Consideration + transaction.Consideration);
                 booking.FaceValue = (booking.Consideration + transaction.FaceValue);
-                booking.Position = (booking.Consideration+ transaction.FaceValue);
+                booking.Position = (booking.Consideration + transaction.FaceValue);
             }
         }
 
