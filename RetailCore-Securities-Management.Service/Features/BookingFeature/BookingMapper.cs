@@ -24,6 +24,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
          
             booking.Depository = model.Depository;
             booking.FaceValue = model.FaceValue.Value;
+            booking.Position = model.FaceValue.Value;
             booking.Price = model.Price ?? 0;
             booking.Narration = model.Narration;
             booking.DiscountRate = model.DiscountRate ?? 0;
