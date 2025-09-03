@@ -99,8 +99,6 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
                 transactionSubSource = TransactionSubSource.PURCHASEOFSECURITIES,
             };
 
-   
-
             //debit facevalue
             journal.AddDebitEntry(new()
             {

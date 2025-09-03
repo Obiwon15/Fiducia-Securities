@@ -1654,28 +1654,9 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                 }
                 else //Booking type is customer
                 {
-                    if (model.BookingTransactionType == BookingTransactionType.Buy)
-                    {
-                        //bank is selling
-                        securityBooking.FaceValue = -model.FaceValue.Value;
-                        securityBooking.Position = -model.FaceValue.Value;
-                        securityBooking.Consideration = -model.Consideration.Value;
-                        securityTransaction.FaceValue = -model.FaceValue.Value;
-                        securityTransaction.Consideration = -model.Consideration.Value;
-                    }
-                    else
-                    {
-                        //bank is buying
-                        securityBooking.FaceValue = model.FaceValue.Value;
-                        securityBooking.Position = model.FaceValue.Value;
-                        securityBooking.Consideration = model.Consideration.Value;
-
-                        securityTransaction.FaceValue = model.FaceValue.Value;
-                        securityTransaction.Consideration = model.Consideration.Value;
-                    }
-                    //securityBooking.FaceValue -= model.FaceValue.Value;
-                    //securityBooking.Position -= model.FaceValue.Value;
-                    //securityBooking.Consideration -= model.Consideration.Value;
+                    securityBooking.FaceValue -= model.FaceValue.Value;
+                    securityBooking.Position -= model.FaceValue.Value;
+                    securityBooking.Consideration -= model.Consideration.Value;
                 }
 
                 securityBooking.Discount_Premium = calc.DiscountPremiumAmount;
