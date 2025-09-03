@@ -1,5 +1,6 @@
 ﻿using RetailCore_Securities_Management.Domain.Entities.Booking;
 using RetailCore_Securities_Management.Domain.Models;
+using RetailCore_Securities_Management.Service.Features.BondCalculationFeature.Model;
 using RetailCore_Securities_Management.Service.Features.JournalPostingFeatures.Models;
 
 namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
@@ -122,24 +123,22 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
         }
 
         //line 20
-        public async Task ShortSale(Guid bookingId, Guid requestId,SecurityTransaction transaction, AppUser user, string token)
+        public async Task ShortSale(Guid bookingId, Guid requestId,SecurityTransaction transaction, AppUser user, string token, CalcInvestmentBondResponse calc)
         {
             var accountingInfo = await Initialize(bookingId);
             var glMapping = accountingInfo.glMapping;
             var bookingInfo = accountingInfo.booking;
             var productInfo = accountingInfo.product;
 
-            var calc = _calculator.AllBondCalc(new()
-            {
-                CleanPrice = transaction.Price,
-                FaceValue = transaction.FaceValue,
-                CouponRate = productInfo.CouponRate.Value,
-                Interval = productInfo.CouponFrequency.Value,
-
-                ValueDate = bookingInfo.ValueDate,
-                MaturityDate = productInfo.MaturityDate,
-
-            }).Data;
+            //var calc = _calculator.AllBondCalc(new()
+            //{
+            //    CleanPrice = transaction.Price,
+            //    FaceValue = transaction.FaceValue,
+            //    CouponRate = productInfo.CouponRate.Value,
+            //    Interval = productInfo.CouponFrequency.Value,
+            //    ValueDate = bookingInfo.ValueDate,
+            //    MaturityDate = productInfo.MaturityDate,
+            //}).Data;
 
             JournalPostModel journal = new()
             {
@@ -160,7 +159,7 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
             journal.AddDebitEntry(new()
             {
                 debitAccountNumber = glMapping.CBN_NostroAccount,
-                debitAmount = AsPositive( transaction.Consideration),
+                debitAmount = AsPositive(calc.BondConsideration),
                 debitNarration = $"Consideration, Sale of {bookingInfo.SecurityName} {bookingInfo.Portfolio_Type_Category.ToString()}"
             });
 
@@ -191,14 +190,14 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
                 journal.AddDebitEntry(new()
                 {
                     debitAccountNumber = accountingInfo.portfolio.AccountNumber,
-                    debitAmount = AsPositive(transaction.Consideration),
+                    debitAmount = AsPositive(calc.BondConsideration),
                     debitNarration = $"Customer Consideration debit of {bookingInfo.SecurityName} {bookingInfo.Portfolio_Type_Category.ToString()}"
                 });
 
                 journal.AddCreditEntry(new()
                 {
                     creditAccountNumber = glMapping.CBN_NostroAccount,
-                    creditAmount = AsPositive(transaction.Consideration),
+                    creditAmount = AsPositive(calc.BondConsideration),
                     creditNarration = $"Customer consideration credit of {bookingInfo.SecurityName} {bookingInfo.Portfolio_Type_Category.ToString()}/ {bookingInfo.Portfolio_Type_Sub_Category.ToString()}"
                 });
             }

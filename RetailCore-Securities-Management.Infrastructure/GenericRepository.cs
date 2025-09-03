@@ -13,7 +13,6 @@ namespace RetailCore_Securities_Management.Infrastructure
         {
             _dbContext = dbContext;
             _dbContext.ChangeTracker.Clear();
-
         }
 
         public async Task<List<T>> GetAsync(Expression<Func<T, bool>> predicate)

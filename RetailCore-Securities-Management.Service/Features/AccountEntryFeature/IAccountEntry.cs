@@ -1,5 +1,6 @@
 ﻿using RetailCore_Securities_Management.Domain.Entities.Booking;
 using RetailCore_Securities_Management.Domain.Models;
+using RetailCore_Securities_Management.Service.Features.BondCalculationFeature.Model;
 using RetailCore_Securities_Management.Service.Features.BookingFeature.Models;
 
 namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
@@ -12,7 +13,7 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
         Task OverBuyingTopUp(Guid bookingId, Guid requestId, AppUser user, DateOnly valueDate, SecurityTransaction st, decimal mtmAdjustment, string token);
         Task OverSell(Guid bookingId, Guid requestId, SecurityTransaction st, AppUser user, string token);
         Task ShortBuy(Guid bookingId, Guid requestId, AppUser user, DateOnly valueDate, SecurityTransaction st, decimal mtmAdjustment, string token);
-        Task ShortSale(Guid bookingId, Guid requestId, SecurityTransaction transaction, AppUser user, string token);
+        Task ShortSale(Guid bookingId, Guid requestId, SecurityTransaction transaction, AppUser user, string token, CalcInvestmentBondResponse calc);
         Task TopUp(Guid bookingId, Guid requestId, AppUser user, DateOnly valueDate, SecurityTransaction st, string token);
 
         #region FVOCI
