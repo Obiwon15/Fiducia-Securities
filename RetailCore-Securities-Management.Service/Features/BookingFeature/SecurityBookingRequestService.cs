@@ -1639,14 +1639,17 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                         securityBooking.FaceValue = model.FaceValue.Value;
                         securityBooking.Position = model.FaceValue.Value;
                         securityBooking.Consideration = model.Consideration.Value;
+
+                        securityTransaction.FaceValue = model.FaceValue.Value;
+                        securityTransaction.Consideration = model.Consideration.Value;
                     }
                     else
                     {
-                        securityBooking.FaceValue = (-model.FaceValue.Value);
-                        securityBooking.Position = (-model.FaceValue.Value);
-                        securityBooking.Consideration = (-model.Consideration.Value);
-                        securityTransaction.FaceValue = (-model.FaceValue.Value);
-                        securityTransaction.Consideration = (-model.Consideration.Value);
+                        securityBooking.FaceValue = -model.FaceValue.Value;
+                        securityBooking.Position = -model.FaceValue.Value;
+                        securityBooking.Consideration = -model.Consideration.Value;
+                        securityTransaction.FaceValue = -model.FaceValue.Value;
+                        securityTransaction.Consideration = -model.Consideration.Value;
                     }
                 }
                 else //Booking type is customer
@@ -1654,11 +1657,11 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                     if (model.BookingTransactionType == BookingTransactionType.Buy)
                     {
                         //bank is selling
-                        securityBooking.FaceValue = (-model.FaceValue.Value);
-                        securityBooking.Position = (-model.FaceValue.Value);
-                        securityBooking.Consideration = (-model.Consideration.Value);
-                        securityTransaction.FaceValue = (-model.FaceValue.Value);
-                        securityTransaction.Consideration = (-model.Consideration.Value);
+                        securityBooking.FaceValue = -model.FaceValue.Value;
+                        securityBooking.Position = -model.FaceValue.Value;
+                        securityBooking.Consideration = -model.Consideration.Value;
+                        securityTransaction.FaceValue = -model.FaceValue.Value;
+                        securityTransaction.Consideration = -model.Consideration.Value;
                     }
                     else
                     {
@@ -1666,6 +1669,9 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                         securityBooking.FaceValue = model.FaceValue.Value;
                         securityBooking.Position = model.FaceValue.Value;
                         securityBooking.Consideration = model.Consideration.Value;
+
+                        securityTransaction.FaceValue = model.FaceValue.Value;
+                        securityTransaction.Consideration = model.Consideration.Value;
                     }
                     //securityBooking.FaceValue -= model.FaceValue.Value;
                     //securityBooking.Position -= model.FaceValue.Value;
