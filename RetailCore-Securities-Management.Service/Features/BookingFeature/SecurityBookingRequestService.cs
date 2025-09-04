@@ -1742,7 +1742,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                                     break;
 
                                 case Portfolio_Type_Category.FVOCI:
-                                    await _accountingEntry.Fvoci_ShortSale(securityBooking.Id, request.Id, securityTransaction, user, token);
+                                    await _accountingEntry.Fvoci_ShortSale(securityBooking.Id, request.Id, securityTransaction, user, token, calc);
                                     break;
                                 default:
                                     break;
@@ -1791,7 +1791,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                                         if (securityTransaction.BookingType == BookingType.CouterParty)
                                             await _accountingEntry.Fvoci_ShortplusBuy(securityBooking.Id, request.Id, user, securityTransaction, token);
                                         else
-                                            await _accountingEntry.Fvoci_ShortSale(securityBooking.Id, request.Id, securityTransaction, user, token);
+                                            await _accountingEntry.Fvoci_ShortSale(securityBooking.Id, request.Id, securityTransaction, user, token, calc);
                                         break;
                                     default:
                                         break;
@@ -1903,7 +1903,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                                     await _accountingEntry.ShortSale(securityBooking.Id, request.Id, securityTransaction, user, token, calc);
                                     break;
                                 case Portfolio_Type_Category.FVOCI:
-                                    await _accountingEntry.Fvoci_ShortSale(securityBooking.Id, request.Id, securityTransaction, user, token);
+                                    await _accountingEntry.Fvoci_ShortSale(securityBooking.Id, request.Id, securityTransaction, user, token, calc);
                                     break;
                                 default:
                                     break;

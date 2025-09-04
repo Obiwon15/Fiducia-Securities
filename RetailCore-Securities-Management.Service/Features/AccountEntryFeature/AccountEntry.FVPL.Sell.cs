@@ -2,6 +2,7 @@
 using RetailCore_Securities_Management.Domain.Models;
 using RetailCore_Securities_Management.Service.Features.BondCalculationFeature.Model;
 using RetailCore_Securities_Management.Service.Features.JournalPostingFeatures.Models;
+using static Azure.Core.HttpHeader;
 
 namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
 {
@@ -152,9 +153,9 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
             //cr: cbn nostro : consideration amount
 
             //dr; cbn nostro : consideration
-            //cr: faceValue:
+            //dr: premium discount
+            //cr: Investment.Not face value:
             //cr: coupon receivable
-            //cr: premium discount
 
             journal.AddDebitEntry(new()
             {
@@ -163,26 +164,25 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
                 debitNarration = $"Consideration, Sale of {bookingInfo.SecurityName} {bookingInfo.Portfolio_Type_Category.ToString()}"
             });
 
-            journal.AddCreditEntry(new()
+            journal.AddDebitEntry(new()
             {
-                creditAccountNumber = glMapping.Discount_PremiumAccount,
-                creditAmount = AsPositive(calc.DiscountPremiumAmount),
-                creditNarration = $"Premium/Discount Sale of {bookingInfo.SecurityName} {bookingInfo.Portfolio_Type_Category.ToString()}",
-
+                debitAccountNumber = glMapping.Discount_PremiumAccount,
+                debitAmount = AsPositive(calc.DiscountPremiumAmount),
+                debitNarration = $"discount premium, Sale of {bookingInfo.SecurityName} {bookingInfo.Portfolio_Type_Category.ToString()}"
             });
 
             journal.AddCreditEntry(new()
             {
                 creditAccountNumber = glMapping.NewInvestmentAccount,
-                creditAmount =AsPositive( transaction.FaceValue),
-                creditNarration = $"Facevalue, Sale of {bookingInfo.SecurityName} {bookingInfo.Portfolio_Type_Category.ToString()}"
+                creditAmount =AsPositive(transaction.FaceValue),
+                creditNarration = $"Face value, Sale of {bookingInfo.SecurityName} {bookingInfo.Portfolio_Type_Category.ToString()}"
             });
 
             journal.AddCreditEntry(new()
             {
                 creditAccountNumber = glMapping.CouponRecievableAccount,
-                creditAmount =AsPositive( calc.CouponReceivable),
-                creditNarration = $"Sale of {bookingInfo.SecurityName} {bookingInfo.Portfolio_Type_Category.ToString()}"
+                creditAmount =AsPositive(calc.CouponReceivable),
+                creditNarration = $"coupon receivable, Sale of {bookingInfo.SecurityName} {bookingInfo.Portfolio_Type_Category.ToString()}"
             });
 
             if (bookingInfo.BookingType == BookingType.Customer)

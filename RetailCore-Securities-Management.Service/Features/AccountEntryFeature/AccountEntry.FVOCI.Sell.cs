@@ -1,11 +1,14 @@
-﻿using RetailCore_Securities_Management.Domain.Entities.Booking;
+﻿using NPOI.SS.Formula.Functions;
+using RetailCore_Securities_Management.Domain.Entities.Booking;
 using RetailCore_Securities_Management.Domain.Models;
+using RetailCore_Securities_Management.Infrastructure.Migrations;
 using RetailCore_Securities_Management.Service.Features.JournalPostingFeatures.Models;
 using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text;
 using System.Threading.Tasks;
+using static Azure.Core.HttpHeader;
 
 namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
 {
@@ -142,24 +145,24 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
         }
 
         //line 20
-        public async Task Fvoci_ShortSale(Guid bookingId, Guid requestId, SecurityTransaction transaction, AppUser user, string token)
+        public async Task Fvoci_ShortSale(Guid bookingId, Guid requestId, SecurityTransaction transaction, AppUser user, string token, CalcInvestmentBondResponse calc  )
         {
             var accountingInfo = await Initialize(bookingId);
             var glMapping = accountingInfo.glMapping;
             var bookingInfo = accountingInfo.booking;
             var productInfo = accountingInfo.product;
 
-            var calc = _calculator.AllBondCalc(new()
-            {
-                CleanPrice = transaction.Price,
-                FaceValue = -(transaction.FaceValue),
-                CouponRate = productInfo.CouponRate.Value,
-                Interval = productInfo.CouponFrequency.Value,
+            //var calc = _calculator.AllBondCalc(new()
+            //{
+            //    CleanPrice = transaction.Price,
+            //    FaceValue = -(transaction.FaceValue),
+            //    CouponRate = productInfo.CouponRate.Value,
+            //    Interval = productInfo.CouponFrequency.Value,
 
-                ValueDate = bookingInfo.ValueDate,
-                MaturityDate = productInfo.MaturityDate,
+            //    ValueDate = bookingInfo.ValueDate,
+            //    MaturityDate = productInfo.MaturityDate,
 
-            }).Data;
+            //}).Data;
 
             JournalPostModel journal = new()
             {
@@ -168,38 +171,40 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
                 transactionSubSource = TransactionSubSource.SALEOFSECURITIES,
             };
 
-            //DR Facevalue Account    500,000.00
-            //DR Coupon Receivable    4,930.94
-            //CR Discount/ Premium    5, 000.00
-            //CR CBN Nostro           499, 930.94
+            //dr: cust acct : consideration amount
+            //cr: cbn nostro : consideration amount
+
+            //dr: Discount / Premium
+            //dr: CBN Nostro
+            //Cr: Facevalue Account
+            //Cr: Coupon Receivable
 
             journal.AddDebitEntry(new()
             {
-                debitAccountNumber = glMapping.FaceValueAccount,
-                debitAmount = AsPositive(transaction.FaceValue),
-                debitNarration = $"Face Value, Sale of {bookingInfo.SecurityName}"
+                debitAccountNumber = glMapping.Discount_PremiumAccount,
+                debitAmount = AsPositive(calc.DiscountPremiumAmount),
+                debitNarration = $"Premium/Discount, Sale of {bookingInfo.SecurityName}"
             });
 
             journal.AddDebitEntry(new()
             {
-                debitAccountNumber = glMapping.CouponRecievableAccount,
-                debitAmount = AsPositive(calc.CouponReceivable),
+                debitAccountNumber = glMapping.CBN_NostroAccount,
+                debitAmount = AsPositive(calc.BondConsideration),
                 debitNarration = $"Consideration, Sale of {bookingInfo.SecurityName}"
             });
-           
+
             journal.AddCreditEntry(new()
             {
-                creditAccountNumber = glMapping.Discount_PremiumAccount,
-                creditAmount = AsPositive(calc.DiscountPremiumAmount),
-                creditNarration = $"Premium/Discount Sale of {bookingInfo.SecurityName}",
-
+                creditAccountNumber = glMapping.FaceValueAccount,
+                creditAmount = AsPositive(transaction.FaceValue),
+                creditNarration = $"Face Value Sale of {bookingInfo.SecurityName}",
             });
 
             journal.AddCreditEntry(new()
             {
-                creditAccountNumber = glMapping.CBN_NostroAccount,
-                creditAmount = AsPositive(calc.BondConsideration),
-                creditNarration = $"consideration Sale of {bookingInfo.SecurityName}",
+                creditAccountNumber = glMapping.CouponRecievableAccount,
+                creditAmount = AsPositive(calc.CouponReceivable),
+                creditNarration = $"coupon receivable Sale of {bookingInfo.SecurityName}",
             });
 
             if (bookingInfo.BookingType == BookingType.Customer)
