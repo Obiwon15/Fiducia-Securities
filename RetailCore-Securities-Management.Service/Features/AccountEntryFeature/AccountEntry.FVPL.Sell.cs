@@ -154,7 +154,7 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
 
             //dr; cbn nostro : consideration
             //dr: premium discount
-            //cr: Investment.Not face value:
+            //cr: New Investment account
             //cr: coupon receivable
 
             journal.AddDebitEntry(new()

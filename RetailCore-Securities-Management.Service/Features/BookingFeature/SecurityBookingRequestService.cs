@@ -1683,17 +1683,19 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
 
             await SetJournalReference(request, securityBooking, product, securityTransaction);
 
-            //   --Customer BUY
-            //   Booking does exist(Bank sells what they don't have)
-            //      -- Bank ShortSale
-            //      FVPL: FVOCI: Armotized
+            /*
+            Customer BUY
+                Booking does exist(Bank sells what they don't have)
+                        Bank ShortSale
+                        FVPL: FVOCI: Armotized
 
-            //  Booking exist(bank sells what they have)
-	        //    	: new faceValue< 0
-            //      -- Bank ShortSale
+                Booking exist(bank sells what they have)
+	            	 new faceValue < 0
+                     Bank ShortSale
 
-	            	//: new faceValue >= 0
-            //      -- Bank Long+Sale(normal sale)
+	            	 new faceValue >= 0
+                     Bank Long+Sale(normal sale)
+             */
 
             switch (model.BookingTransactionType)
             {
@@ -1706,13 +1708,13 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                             switch (model.Portfolio_Type_Category)
                             {
                                 case Portfolio_Type_Category.FVPL:
-                                    await _accountingEntry.LongBuy(securityBooking.Id, request.Id, user, securityTransaction, token);
+                                    await _accountingEntry.LongBuy(securityBooking.Id, request.Id, user, securityTransaction, token, calc);
                                     break;
                                 case Portfolio_Type_Category.FVOCI:
-                                    await _accountingEntry.Fvoci_LongBuy(securityBooking.Id, request.Id, user, securityTransaction, token);
+                                    await _accountingEntry.Fvoci_LongBuy(securityBooking.Id, request.Id, user, securityTransaction, token, calc);
                                     break;
                                 case Portfolio_Type_Category.Amortized_Cost:
-                                    await _accountingEntry.Amortised_Buy(securityBooking.Id, request.Id, user, securityTransaction, token);
+                                    await _accountingEntry.Amortised_Buy(securityBooking.Id, request.Id, user, securityTransaction, token, calc);
                                     break;
                                 default:
                                     break;
@@ -1787,7 +1789,6 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                                             await _accountingEntry.ShortSale(securityBooking.Id, request.Id, securityTransaction, user, token, calc);
                                         break;
                                     case Portfolio_Type_Category.FVOCI:
-
                                         if (securityTransaction.BookingType == BookingType.CouterParty)
                                             await _accountingEntry.Fvoci_ShortplusBuy(securityBooking.Id, request.Id, user, securityTransaction, token);
                                         else
@@ -1854,13 +1855,13 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                                 switch (model.Portfolio_Type_Category)
                                 {
                                     case Portfolio_Type_Category.FVPL:
-                                        await _accountingEntry.TopUp(securityBooking.Id, request.Id, user, DateOnly.FromDateTime(DateTime.Now.Date), securityTransaction, token);
+                                        await _accountingEntry.TopUp(securityBooking.Id, request.Id, user, DateOnly.FromDateTime(DateTime.Now.Date), securityTransaction, token, calc);
                                         break;
                                     case Portfolio_Type_Category.FVOCI:
-                                        await _accountingEntry.Fvoci_AdditionalPurchase(securityBooking.Id, request.Id, user, securityTransaction, token);
+                                        await _accountingEntry.Fvoci_AdditionalPurchase(securityBooking.Id, request.Id, user, securityTransaction, token, calc);
                                         break;
                                     case Portfolio_Type_Category.Amortized_Cost:
-                                        await _accountingEntry.Amortised_Buy(securityBooking.Id, request.Id, user, securityTransaction, token);
+                                        await _accountingEntry.Amortised_Buy(securityBooking.Id, request.Id, user, securityTransaction, token, calc);
                                         break;
                                     default:
                                         break;
@@ -1987,10 +1988,10 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                                     switch (model.Portfolio_Type_Category)
                                     {
                                         case Portfolio_Type_Category.FVPL:
-                                            await _accountingEntry.AdditionalPurchase(securityBooking.Id, request.Id, user, securityTransaction, token);
+                                            await _accountingEntry.AdditionalPurchase(securityBooking.Id, request.Id, user, securityTransaction, token, calc);
                                             break;
                                         case Portfolio_Type_Category.FVOCI:
-                                            await _accountingEntry.Fvoci_AdditionalPurchase(securityBooking.Id, request.Id, user, securityTransaction, token);
+                                            await _accountingEntry.Fvoci_AdditionalPurchase(securityBooking.Id, request.Id, user, securityTransaction, token, calc);
                                             break;
                                     }
                                 }
