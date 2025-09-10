@@ -1,6 +1,7 @@
 ﻿using RetailCore_Securities_Management.Domain.Entities.Booking;
 using RetailCore_Securities_Management.Domain.Models;
 using RetailCore_Securities_Management.Infrastructure.Migrations;
+using RetailCore_Securities_Management.Service.Features.BondCalculationFeature.Model;
 using RetailCore_Securities_Management.Service.Features.JournalPostingFeatures.Models;
 using System;
 using System.Collections.Generic;
@@ -13,24 +14,12 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
     public partial class AccountEntry
     {
 
-        public async Task Amortised_Buy(Guid bookingId, Guid requestId, AppUser user, SecurityTransaction transaction, string token)
+        public async Task Amortised_Buy(Guid bookingId, Guid requestId, AppUser user, SecurityTransaction transaction, string token, CalcInvestmentBondResponse calc)
         {
             var accountingInfo = await Initialize(bookingId);
             var glMapping = accountingInfo.glMapping;
             var bookingInfo = accountingInfo.booking;
             var productInfo = accountingInfo.product;
-
-            var calc = _calculator.AllBondCalc(new()
-            {
-                CleanPrice = transaction.Price,
-                FaceValue = transaction.FaceValue,
-                CouponRate = productInfo.CouponRate.Value,
-                Interval = productInfo.CouponFrequency.Value,
-
-                ValueDate = transaction.ValueDate,
-                MaturityDate = productInfo.MaturityDate,
-
-            }).Data;
 
             JournalPostModel journal = new()
             {
@@ -40,13 +29,16 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
                 requestId = transaction.JournalPostingReference
             };
 
-            if(transaction.Price < 100)
-               Amrotised_DiscountJournalEntry(transaction, glMapping, bookingInfo, calc, journal);
+            //if(transaction.Price < 100)
+                if (transaction.Consideration < transaction.FaceValue)
+                    Amrotised_DiscountJournalEntry(transaction, glMapping, bookingInfo, calc, journal);
 
-            if(transaction.Price == 100)
-                Armotised_AtPar_JournalEntry(transaction, glMapping, bookingInfo, calc, journal);
+            //if(transaction.Price == 100)
+                if (transaction.Consideration == transaction.FaceValue)
+                    Armotised_AtPar_JournalEntry(transaction, glMapping, bookingInfo, calc, journal);
 
-            if (transaction.Price > 100)
+            //if (transaction.Price > 100)
+            if (transaction.Consideration > transaction.FaceValue)
                 Armotised_PremiumJournalEntry(transaction, glMapping, bookingInfo, calc, journal);
 
             journal.ValidateJournal(user);
@@ -62,91 +54,110 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
 
         private static void Amrotised_DiscountJournalEntry(SecurityTransaction transaction, Domain.Entities.GLMapping.PortfolioCategory glMapping, SecurityBooking bookingInfo, BondCalculationFeature.Model.CalcInvestmentBondResponse calc, JournalPostModel journal)
         {
+            /*
+                Armotized Discount
+                DR: FaceValueAccount
+                DR: CouponRecievableAccount
+                CR: Discount_PremiumAccount
+                CR: CBN_NostroAccount
+            */
+
             journal.AddDebitEntry(new()
             {
                 debitAccountNumber = glMapping.FaceValueAccount,
                 debitAmount = transaction.FaceValue,
-                debitNarration = $"Debit of facevalue for {bookingInfo.SecurityName} security"
+                debitNarration = $"debit of facevalue amount for {bookingInfo.SecurityName} security"
             });
 
             journal.AddDebitEntry(new()
             {
                 debitAccountNumber = glMapping.CouponRecievableAccount,
                 debitAmount = AsPositive( calc.CouponReceivable),
-                debitNarration = $"Coupon receivable for {bookingInfo.SecurityName} security"
+                debitNarration = $"debit Coupon receivable amount for {bookingInfo.SecurityName} security"
             });
 
             journal.AddCreditEntry(new()
             {
                 creditAccountNumber = glMapping.Discount_PremiumAccount,
                 creditAmount = AsPositive(calc.DiscountPremiumAmount),
-                creditNarration = $"Premium/Discount"
+                creditNarration = $"credit Premium/Discount amount of {bookingInfo.SecurityName} security"
             });
 
             journal.AddCreditEntry(new()
             {
                 creditAccountNumber = glMapping.CBN_NostroAccount,
                 creditAmount = transaction.Consideration,
-                creditNarration = $"Consideration"
+                creditNarration = $"credit Consideration amount of {bookingInfo.SecurityName} security"
             });
         }
 
         private static void Armotised_PremiumJournalEntry(SecurityTransaction transaction, Domain.Entities.GLMapping.PortfolioCategory glMapping, SecurityBooking bookingInfo, BondCalculationFeature.Model.CalcInvestmentBondResponse calc, JournalPostModel journal)
         {
+            /*
+               Armotized At Premium
+               DR: FaceValueAccount
+               DR: CouponRecievableAccount
+               DR: Discount_PremiumAccount
+               CR: CBN_NostroAccount
+             */
+
             journal.AddDebitEntry(new()
             {
                 debitAccountNumber = glMapping.FaceValueAccount,
                 debitAmount = AsPositive(transaction.FaceValue),
-                debitNarration = $"Debit of facevalue for {bookingInfo.SecurityName} security"
+                debitNarration = $"debit facevalue amount for {bookingInfo.SecurityName} security"
             });
 
             journal.AddDebitEntry(new()
             {
                 debitAccountNumber = glMapping.CouponRecievableAccount,
                 debitAmount = AsPositive(calc.CouponReceivable),
-                debitNarration = $"Coupon receivable for {bookingInfo.SecurityName} security"
+                debitNarration = $"debit Coupon receivable amount for {bookingInfo.SecurityName} security"
             });
 
             journal.AddDebitEntry(new()
             {
                 debitAccountNumber = glMapping.Discount_PremiumAccount,
                 debitAmount = AsPositive(calc.DiscountPremiumAmount),
-                debitNarration = $"Premium/Discount"
+                debitNarration = $"debit Premium/Discount amount for {bookingInfo.SecurityName} security"
             });
 
             journal.AddCreditEntry(new()
             {
                 creditAccountNumber = glMapping.CBN_NostroAccount,
                 creditAmount = transaction.Consideration,
-                creditNarration = $"Consideration"
+                creditNarration = $"credit Consideration amount of {bookingInfo.SecurityName} security "
             });
         }
 
-      
         private static void Armotised_AtPar_JournalEntry(SecurityTransaction transaction, Domain.Entities.GLMapping.PortfolioCategory glMapping, SecurityBooking bookingInfo, BondCalculationFeature.Model.CalcInvestmentBondResponse calc, JournalPostModel journal)
-        {           
+        {
+            /*
+                Armotized At PAR
+                DR: FaceValueAccount
+                DR: CouponRecievableAccount
+                CR: CBN_NostroAccount
+            */
 
             journal.AddDebitEntry(new()
             {
                 debitAccountNumber = glMapping.FaceValueAccount,
                 debitAmount = AsPositive(transaction.FaceValue),
-                debitNarration = $"Debit of facevalue for {bookingInfo.SecurityName} security"
+                debitNarration = $"debit facevalue amount for {bookingInfo.SecurityName} security"
             });
 
             journal.AddDebitEntry(new()
             {
                 debitAccountNumber = glMapping.CouponRecievableAccount,
                 debitAmount = AsPositive(calc.CouponReceivable),
-                debitNarration = $"Coupon receivable for {bookingInfo.SecurityName} security"
+                debitNarration = $"debit Coupon receivable amount for {bookingInfo.SecurityName} security"
             });
-
-
 
             journal.AddCreditEntry(new()
             {
                 creditAccountNumber = glMapping.CBN_NostroAccount,
                 creditAmount = AsPositive(transaction.Consideration),
-                creditNarration = $"Consideration"
+                creditNarration = $"credit Consideration amount of {bookingInfo.SecurityName} security"
             });
         }
     }
