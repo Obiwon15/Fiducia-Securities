@@ -385,16 +385,14 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                 throw new ValidationException($"Interest bearing Consideration Account not configured for {Portfolio_Type_Category.ThirdPartySoloTrade}");
             }
 
-            var subAccountId = model.SubAccountId?.ToString();
-            var fmdqCharge = st.FMDQCharge ?? 0;
-
             var customerPortfolio = await _customerPortfolioService.GetDetails(securityBooking.CustomerPortfolioId.Value);
+            
             if (customerPortfolio?.Data == null)
             {
                 throw new ValidationException("Customer portfolio not found");
             }
 
-            var customerAccountNumber = customerPortfolio.Data.AccountNumber;
+            var customerAccountNumber = model.CustomerAccountNo;
 
             st.IsCompleted = false;
             st.IsJournalPosted = false;
@@ -417,7 +415,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                     bankFmdqAccount: ledgerAccountNumber,
                     consideration: st.Consideration,
                     commission: st.Commission,
-                    fmdqCharge: fmdqCharge,
+                    fmdqCharge: st.FMDQCharge ?? 0,
                     tradeDirection: tradeDirection,
                     securityName: st.SecurityName,
                     isInterestBearing: true,
@@ -552,7 +550,6 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
             request.JournalPostingReference = journalTransactionCode;
             st.JournalPostingReference = journalTransactionCode;
 
-
             var portfolioAccountDetails = await _repoPortfolioCategory.GetBy(c => c.Category == Portfolio_Type_Category.ThirdPartySoloTrade);
             if (portfolioAccountDetails is null)
             {
@@ -560,12 +557,11 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
             }
 
             var ledgerAccountNumber = portfolioAccountDetails.DiscountConsiderationAccount;
+
             if (string.IsNullOrEmpty(ledgerAccountNumber))
             {
                 throw new ValidationException($"Discount Consideration Account not configured for {Portfolio_Type_Category.ThirdPartySoloTrade}");
             }
-            var subAccountId = model.SubAccountId?.ToString();
-            var fmdqCharge = st.FMDQCharge ?? 0;
 
             var customerPortfolio = await _customerPortfolioService.GetDetails(securityBooking.CustomerPortfolioId.Value);
             if (customerPortfolio?.Data == null)
@@ -573,8 +569,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                 throw new ValidationException("Customer portfolio not found");
             }
 
-            var customerAccountNumber = customerPortfolio.Data.AccountNumber;
-
+            var customerAccountNumber = model.CustomerAccountNo;
 
             st.TransactionId = journalTransactionCode;
             st.IsCompleted = false;
@@ -584,8 +579,6 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
             st.Approved_By_Id = user.UserId;
             st.Approved_By_Branch_Id = user.BranchCode;
             st.ApprovedOn = DateTime.UtcNow;
-
-
 
             try
             {
@@ -598,7 +591,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                     bankFmdqAccount: ledgerAccountNumber,
                     consideration: st.Consideration,
                     commission: st.Commission,
-                    fmdqCharge: fmdqCharge,
+                    fmdqCharge: st.FMDQCharge ?? 0,
                     tradeDirection: tradeDirection,
                     securityName: st.SecurityName,
                     isInterestBearing: false,
@@ -776,15 +769,12 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
             if (product.CouponRate.HasValue)
                 st.CouponRate = product.CouponRate.Value;
 
-
             st.CustomerPortfolioId = securityBooking.CustomerPortfolioId.ToString();
             st.OwnerId = securityBooking.CounterPartyId;
-            st.SubAccountId = model.SubAccountId?.ToString();
             st.CustomerTransactionType = BookingTransactionType.Settlement;
 
-            await SubAccountChecks(model.SubAccountId.Value, st.Consideration, st.BookingType, st.BookingTransactionType);
-
-
+            //no longer in use : instead the account no provided by frontend is used instead
+            //await SubAccountChecks(model.SubAccountId.Value, st.Consideration, st.BookingType, st.BookingTransactionType);
 
             if (!existed)
             {
@@ -840,31 +830,22 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
             request.JournalPostingReference = journalTransactionCode;
             st.JournalPostingReference = journalTransactionCode;
 
-
-
-
             var portfolioAccountDetails = await _repoPortfolioCategory.GetBy(c => c.Category == Portfolio_Type_Category.ThirdPartySettlement);
+          
             if (portfolioAccountDetails is null)
-            {
                 throw new ValidationException($"Portfolio mapping not found for {Portfolio_Type_Category.ThirdPartySettlement}");
-            }
 
             var ledgerAccountNumber = portfolioAccountDetails.InterestBearingNetSettlementAccount;
+           
             if (string.IsNullOrEmpty(ledgerAccountNumber))
-            {
                 throw new ValidationException($"Interest Bearing Net Settlement Account not configured for {Portfolio_Type_Category.ThirdPartySettlement}");
-            }
-            var subAccountId = model.SubAccountId?.ToString();
-            var fmdqCharge = st.FMDQCharge ?? 0;
-
+           
             var customerPortfolio = await _customerPortfolioService.GetDetails(securityBooking.CustomerPortfolioId.Value);
+           
             if (customerPortfolio?.Data == null)
-            {
                 throw new ValidationException("Customer portfolio not found");
-            }
 
-            var customerAccountNumber = customerPortfolio.Data.AccountNumber;
-
+            var customerAccountNumber = model.CustomerAccountNo;
 
             st.IsCompleted = false;
             st.IsJournalPosted = false;
@@ -881,7 +862,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                     bankFmdqAccount: ledgerAccountNumber,
                     consideration: st.Consideration,
                     commission: st.Commission,
-                    fmdqCharge: fmdqCharge,
+                    fmdqCharge: st.FMDQCharge ?? 0,
                     buyConsideration: st.BuyConsideration,
                     sellConsideration: st.SellConsideration,
                     //tradeDirection: TradeDirection.Sell,
@@ -911,7 +892,6 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                     st.BankCommissionAccount = journalDetails.BankCommissionAccount;
                     st.BankFmdqAccount = journalDetails.BankFmdqAccount;
                 }
-
 
                 st.IsCompleted = true;
                 st.IsJournalPosted = true;
@@ -962,17 +942,16 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
 
             st.CustomerPortfolioId = securityBooking.CustomerPortfolioId.ToString();
             st.OwnerId = securityBooking.CounterPartyId?.ToString();
-            st.SubAccountId = model.SubAccountId?.ToString();
             st.CustomerTransactionType = BookingTransactionType.Settlement;
 
-            await SubAccountChecks(model.SubAccountId.Value, st.Consideration, st.BookingType, st.BookingTransactionType);
+            //no longer in use : instead the account no provided by frontend is used instead
+            //await SubAccountChecks(model.SubAccountId.Value, st.Consideration, st.BookingType, st.BookingTransactionType);
 
 
             if (!existed)
             {
                 if (model.Price is null)
                     throw new ValidationException("Price is null");
-
 
                 //if (model.TradeDirection == TradeDirection.Buy)
                 //{
@@ -1024,31 +1003,24 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
 
 
             var portfolioAccountDetails = await _repoPortfolioCategory.GetBy(c => c.Category == Portfolio_Type_Category.ThirdPartySettlement);
+           
             if (portfolioAccountDetails is null)
-            {
                 throw new ValidationException($"Portfolio mapping not found for {Portfolio_Type_Category.ThirdPartySettlement}");
-            }
 
             var ledgerAccountNumber = portfolioAccountDetails.DiscountNetSettlementAccount;
+            
             if (string.IsNullOrEmpty(ledgerAccountNumber))
-            {
                 throw new ValidationException($"Discount Net Settlement Account not configured for {Portfolio_Type_Category.ThirdPartySettlement}");
-            }
-            var subAccountId = model.SubAccountId?.ToString();
-            var fmdqCharge = st.FMDQCharge ?? 0;
-
+            
             var customerPortfolio = await _customerPortfolioService.GetDetails(securityBooking.CustomerPortfolioId.Value);
+          
             if (customerPortfolio?.Data == null)
-            {
                 throw new ValidationException("Customer portfolio not found");
-            }
 
-            var customerAccountNumber = customerPortfolio.Data.AccountNumber;
-
+            var customerAccountNumber = model.CustomerAccountNo;
 
             st.IsCompleted = false;
             st.IsJournalPosted = false;
-
 
             try
             {
@@ -1059,7 +1031,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                    bankFmdqAccount: ledgerAccountNumber,
                    consideration: st.Consideration,
                    commission: st.Commission,
-                   fmdqCharge: fmdqCharge,
+                   fmdqCharge: st.FMDQCharge ?? 0,
                    buyConsideration: st.BuyConsideration,
                    sellConsideration: st.SellConsideration,
                    //tradeDirection: TradeDirection.Sell,
