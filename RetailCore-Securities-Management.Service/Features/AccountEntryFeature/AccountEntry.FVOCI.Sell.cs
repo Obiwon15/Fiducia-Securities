@@ -104,17 +104,17 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
             //total = total * -1;
 
             // Formula: (FaceValue * (CleanPrice / 100)) - (DiscountPremium + MTM + FaceValue)
-            var total = (transaction.FaceValue * (transaction.Price / 100)) - (calc.DiscountPremiumAmountShortBuyLongSale + calc.MtmAdjtAmtLongSaleShortBuy + transaction.FaceValue);
+            var PorL = (transaction.FaceValue * (transaction.Price / 100)) - (calc.DiscountPremiumAmountShortBuyLongSale + calc.MtmAdjtAmtLongSaleShortBuy + transaction.FaceValue);
 
             //journal.creditEntries.Sum(c => c.creditAmount) + journal.debitEntries.Sum(c => c.debitAmount);
             //TODO: SET p OR L Amount
 
-            if (transaction.Consideration < transaction.FaceValue)
+            if (PorL < 0)
             {
                 journal.AddDebitEntry(new()
                 {
                     debitAccountNumber = glMapping.PorLAccount,
-                    debitAmount = AsPositive(total),
+                    debitAmount = AsPositive(PorL),
                     debitNarration = $"debit P or Loss of {bookingInfo.SecurityName}"
                 });
             }
@@ -123,7 +123,7 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
                 journal.AddCreditEntry(new()
                 {
                     creditAccountNumber = glMapping.PorLAccount,
-                    creditAmount = AsPositive(total),
+                    creditAmount = AsPositive(PorL),
                     creditNarration = $"credit P or Loss of {bookingInfo.SecurityName}"
                 });
             }
