@@ -20,6 +20,15 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
         //line 8
         public async Task Fvoci_LongplusSell(Guid bookingId, Guid requestId, AppUser user, SecurityTransaction transaction, string token)
         {
+            /*
+                DR      CBN Nostro              60, 097.46
+                DR      Discount/ Premium       333.77
+                CR      MTM Adjustment          461.42
+                CR      Face value account      60,000.00
+                CR      Coupon Receivable       97.46
+                DR      P or L                  127.66
+            */
+
             var accountingInfo = await Initialize(bookingId);
             var glMapping = accountingInfo.glMapping;
             var bookingInfo = accountingInfo.booking;
@@ -36,7 +45,6 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
                 CurrrentDiscountPremiumAmount = bookingInfo.Discount_Premium,
                 ValueDate = bookingInfo.ValueDate,
                 MaturityDate = productInfo.MaturityDate,
-
             }).Data;
 
             transaction.Discount_Premium = calc.DiscountPremiumAmountShortBuyLongSale;
@@ -56,49 +64,23 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
                 debitNarration = $"Consideration, Sale of {bookingInfo.SecurityName}"
             });
 
-            if (calc.DiscountPremiumAmountShortBuyLongSale < 0)
+            journal.AddDebitEntry(new()
             {
-                journal.AddDebitEntry(new()
-                {
-                    debitAccountNumber = glMapping.Discount_PremiumAccount,
-                    debitAmount = AsPositive(calc.DiscountPremiumAmountShortBuyLongSale),
-                    debitNarration = $"discount/premium Sale of {bookingInfo.SecurityName}"
-                });
-            }
-            else
-            {
-                journal.AddCreditEntry(new()
-                {
-                    creditAccountNumber = glMapping.Discount_PremiumAccount,
-                    creditAmount = AsPositive(calc.DiscountPremiumAmountShortBuyLongSale),
-                    creditNarration = $"discount/premium Sale of {bookingInfo.SecurityName}"
-                });
-            }
+                debitAccountNumber = glMapping.Discount_PremiumAccount,
+                debitAmount = AsPositive(calc.DiscountPremiumAmountShortBuyLongSale),
+                debitNarration = $"discount/premium Sale of {bookingInfo.SecurityName}"
+            });
 
             journal.AddCreditEntry(new()
             {
                 creditAccountNumber = glMapping.Mtm_Adjustment_Account,
                 creditAmount = AsPositive(calc.MtmAdjtAmtLongSaleShortBuy),
-                creditNarration = $"MTM  {bookingInfo.SecurityName}"
-            });
-
-            journal.AddDebitEntry(new()
-            {
-                debitAccountNumber = glMapping.ReserveAccount,
-                debitAmount = AsPositive(calc.MtmAdjtAmtLongSaleShortBuy),
-                debitNarration = $"Reserve -Sale of {bookingInfo.SecurityName}"
+                creditNarration = $"MTM adjustment {bookingInfo.SecurityName}"
             });
 
             journal.AddCreditEntry(new()
             {
-                creditAccountNumber = glMapping.PorLAccount,
-                creditAmount = AsPositive(calc.MtmAdjtAmtLongSaleShortBuy),
-                creditNarration = $"P or Loss of {bookingInfo.SecurityName}"
-            });
-
-            journal.AddCreditEntry(new()
-            {
-                creditAccountNumber = glMapping.NewInvestmentAccount,
+                creditAccountNumber = glMapping.FaceValueAccount,
                 creditAmount = AsPositive(transaction.FaceValue),
                 creditNarration = $"Face value of {bookingInfo.SecurityName}"
             });
@@ -107,22 +89,33 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
             {
                 creditAccountNumber = glMapping.CouponRecievableAccount,
                 creditAmount = AsPositive(calc.CouponReceivable),
-                creditNarration = $"Coupon {bookingInfo.SecurityName}"
+                creditNarration = $"Coupon receivable of {bookingInfo.SecurityName}"
             });
 
-            var total = transaction.Consideration + calc.DiscountPremiumAmountShortBuyLongSale + calc.MtmAdjtAmtLongSaleShortBuy + -(transaction.FaceValue) + -(calc.CouponReceivable);
-            total = total * -1;
+
+            //journal.AddCreditEntry(new()
+            //{
+            //    creditAccountNumber = glMapping.PorLAccount,
+            //    creditAmount = AsPositive(calc.MtmAdjtAmtLongSaleShortBuy),
+            //    creditNarration = $"P or Loss of {bookingInfo.SecurityName}"
+            //});
+
+            //var total = transaction.Consideration + calc.DiscountPremiumAmountShortBuyLongSale + calc.MtmAdjtAmtLongSaleShortBuy + -(transaction.FaceValue) + -(calc.CouponReceivable);
+            //total = total * -1;
+
+            // Formula: (FaceValue * (CleanPrice / 100)) - (DiscountPremium + MTM + FaceValue)
+            var total = (transaction.FaceValue * (transaction.Price / 100)) - (calc.DiscountPremiumAmountShortBuyLongSale + calc.MtmAdjtAmtLongSaleShortBuy + transaction.FaceValue);
 
             //journal.creditEntries.Sum(c => c.creditAmount) + journal.debitEntries.Sum(c => c.debitAmount);
             //TODO: SET p OR L Amount
 
-            if (total < 0)
+            if (transaction.Consideration < transaction.FaceValue)
             {
                 journal.AddDebitEntry(new()
                 {
                     debitAccountNumber = glMapping.PorLAccount,
                     debitAmount = AsPositive(total),
-                    debitNarration = $"P or Loss of {bookingInfo.SecurityName}"
+                    debitNarration = $"debit P or Loss of {bookingInfo.SecurityName}"
                 });
             }
             else
@@ -131,9 +124,10 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
                 {
                     creditAccountNumber = glMapping.PorLAccount,
                     creditAmount = AsPositive(total),
-                    creditNarration = $"P or Loss of {bookingInfo.SecurityName}"
+                    creditNarration = $"credit P or Loss of {bookingInfo.SecurityName}"
                 });
             }
+
             journal.ValidateJournal(user);
 
             var journalResponse = await _journalPostService.PostJournal(journal, user, token);
@@ -472,3 +466,93 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
 //    });
 
 //}
+
+/*
+FVOCI LONG + SELL
+journal.AddDebitEntry(new()
+            {
+                debitAccountNumber = glMapping.CBN_NostroAccount,
+                debitAmount = AsPositive(transaction.Consideration),
+                debitNarration = $"Consideration, Sale of {bookingInfo.SecurityName}"
+            });
+
+            if (calc.DiscountPremiumAmountShortBuyLongSale < 0)
+            {
+                journal.AddDebitEntry(new()
+                {
+                    debitAccountNumber = glMapping.Discount_PremiumAccount,
+                    debitAmount = AsPositive(calc.DiscountPremiumAmountShortBuyLongSale),
+                    debitNarration = $"discount/premium Sale of {bookingInfo.SecurityName}"
+                });
+            }
+            else
+            {
+                journal.AddCreditEntry(new()
+                {
+                    creditAccountNumber = glMapping.Discount_PremiumAccount,
+                    creditAmount = AsPositive(calc.DiscountPremiumAmountShortBuyLongSale),
+                    creditNarration = $"discount/premium Sale of {bookingInfo.SecurityName}"
+                });
+            }
+
+            journal.AddCreditEntry(new()
+            {
+                creditAccountNumber = glMapping.Mtm_Adjustment_Account,
+                creditAmount = AsPositive(calc.MtmAdjtAmtLongSaleShortBuy),
+                creditNarration = $"MTM  {bookingInfo.SecurityName}"
+            });
+
+            journal.AddDebitEntry(new()
+            {
+                debitAccountNumber = glMapping.ReserveAccount,
+                debitAmount = AsPositive(calc.MtmAdjtAmtLongSaleShortBuy),
+                debitNarration = $"Reserve -Sale of {bookingInfo.SecurityName}"
+            });
+
+            journal.AddCreditEntry(new()
+            {
+                creditAccountNumber = glMapping.PorLAccount,
+                creditAmount = AsPositive(calc.MtmAdjtAmtLongSaleShortBuy),
+                creditNarration = $"P or Loss of {bookingInfo.SecurityName}"
+            });
+
+            journal.AddCreditEntry(new()
+            {
+                creditAccountNumber = glMapping.NewInvestmentAccount,
+                creditAmount = AsPositive(transaction.FaceValue),
+                creditNarration = $"Face value of {bookingInfo.SecurityName}"
+            });
+
+            journal.AddCreditEntry(new()
+            {
+                creditAccountNumber = glMapping.CouponRecievableAccount,
+                creditAmount = AsPositive(calc.CouponReceivable),
+                creditNarration = $"Coupon {bookingInfo.SecurityName}"
+            });
+
+            var total = transaction.Consideration + calc.DiscountPremiumAmountShortBuyLongSale + calc.MtmAdjtAmtLongSaleShortBuy + -(transaction.FaceValue) + -(calc.CouponReceivable);
+            total = total * -1;
+
+            //journal.creditEntries.Sum(c => c.creditAmount) + journal.debitEntries.Sum(c => c.debitAmount);
+            //TODO: SET p OR L Amount
+
+            if (total < 0)
+            {
+                journal.AddDebitEntry(new()
+                {
+                    debitAccountNumber = glMapping.PorLAccount,
+                    debitAmount = AsPositive(total),
+                    debitNarration = $"P or Loss of {bookingInfo.SecurityName}"
+                });
+            }
+            else
+            {
+                journal.AddCreditEntry(new()
+                {
+                    creditAccountNumber = glMapping.PorLAccount,
+                    creditAmount = AsPositive(total),
+                    creditNarration = $"P or Loss of {bookingInfo.SecurityName}"
+                });
+            }
+
+ */
