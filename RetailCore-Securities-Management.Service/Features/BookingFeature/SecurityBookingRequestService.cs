@@ -496,7 +496,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                 {
                     throw new ValidationException($"Error in BookInterestBearingInstrumentForSoloTrade : {ex.Message}");
                 }
-
+                throw new ValidationException($"Error in BookInterestBearingInstrumentForSoloTrade : {ex.Message}");
             }
             st.SetSettlementNarration();
             await _repoTransaction.AddAsync(st);
