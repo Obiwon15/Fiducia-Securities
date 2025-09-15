@@ -4,11 +4,6 @@ namespace RetailCore_Securities_Management.Domain.Entities.Booking
 {
     public static class SecurityTransactionExtensions
     {
-        /// <summary>
-        /// Sets the structured settlement narration for a security transaction
-        /// </summary>
-        /// <param name="transaction">The security transaction to update</param>
-        /// <returns>The transaction instance for method chaining</returns>
         public static SecurityTransaction SetSettlementNarration(this SecurityTransaction transaction)
         {
             if (transaction == null)
