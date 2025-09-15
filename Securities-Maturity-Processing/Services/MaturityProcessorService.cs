@@ -333,13 +333,13 @@ namespace Securities_Maturity_Processing.Services
                 SecurityName = job.InstrumentName,
                 Currency = job.Currency,
                 JournalPostingReference = journalPosting.value?.transactionId,
-                Narration = $"Journal posted for maturity of {job.InstrumentName}",
+                //Narration = $"Journal posted for maturity of {job.InstrumentName}",
                 IsCompleted = journalPosting.IsSuccess,
                 IsJournalPosted = journalPosting.IsSuccess,
                 JournalPayload = job.JournalPayload,
                 JournalResponse = JsonConvert.SerializeObject(journalPosting),
             };
-
+            transaction.Narration = SettlementNarrationHelper.GenerateSettlementNarration(transaction);
             await _transactionRepo.AddAsync(transaction);
         }
 

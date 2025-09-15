@@ -619,7 +619,7 @@ public class CouponPaymentService : ICouponPaymentService
             Created_By_Id = booking.Created_By_Id ?? string.Empty,
             Created_At = DateTime.UtcNow,
         };
-
+        transaction.Narration = SettlementNarrationHelper.GenerateSettlementNarration(transaction);
         await _securityTransactions.AddAsync(transaction);
     }
 

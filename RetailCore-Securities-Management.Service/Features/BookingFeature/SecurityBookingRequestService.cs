@@ -17,6 +17,7 @@ using RetailCore_Securities_Management.Service.Features.DiscountCalculationFeatu
 using RetailCore_Securities_Management.Service.Features.JournalPostingFeatures;
 using RetailCore_Securities_Management.Service.Features.JournalPostingFeatures.Models;
 using RetailCore_Securities_Management.Service.Features.ProductRequestFeature.Models;
+using RetailCore_Securities_Management.Service.Util;
 using System.ComponentModel.DataAnnotations;
 using System.Text.Json;
 using System.Xml.Serialization;
@@ -352,9 +353,9 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                 securityBooking.DirtyPrice = model.DirtyPrice.Value;
                 securityBooking.AccruedInterest = model.AccruedInterest.Value;
 
-                await _securityBookingRepository.AddAsync(securityBooking);
+                //await _securityBookingRepository.AddAsync(securityBooking);
 
-                request.SecurityBookingId = securityBooking.Id;
+                //request.SecurityBookingId = securityBooking.Id;
             }
             else
             {
@@ -1533,6 +1534,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
 
             st.SecurityBookingId = securityBooking.Id;
             st.SecurityBookingRequestId = request.Id;
+            st.Narration = SettlementNarrationHelper.GenerateSettlementNarration(st);
             await _repoTransaction.AddAsync(st);
             await _securityBookingRepository.UpdateAsync(securityBooking);
 
@@ -2025,7 +2027,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
 
             securityTransaction.SecurityBookingId = securityBooking.Id;
             securityTransaction.SecurityBookingRequestId = request.Id;
-
+            securityTransaction.Narration = SettlementNarrationHelper.GenerateSettlementNarration(securityTransaction);
             await _repoTransaction.AddAsync(securityTransaction);
 
             await _securityBookingRepository.UpdateAsync(securityBooking);
