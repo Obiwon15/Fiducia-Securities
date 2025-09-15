@@ -1534,7 +1534,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
 
             st.SecurityBookingId = securityBooking.Id;
             st.SecurityBookingRequestId = request.Id;
-            st.Narration = SettlementNarrationHelper.GenerateSettlementNarration(st);
+            st.SetSettlementNarration();
             await _repoTransaction.AddAsync(st);
             await _securityBookingRepository.UpdateAsync(securityBooking);
 
@@ -2027,7 +2027,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
 
             securityTransaction.SecurityBookingId = securityBooking.Id;
             securityTransaction.SecurityBookingRequestId = request.Id;
-            securityTransaction.Narration = SettlementNarrationHelper.GenerateSettlementNarration(securityTransaction);
+            securityTransaction.SetSettlementNarration();
             await _repoTransaction.AddAsync(securityTransaction);
 
             await _securityBookingRepository.UpdateAsync(securityBooking);

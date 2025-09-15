@@ -339,7 +339,7 @@ namespace Securities_Maturity_Processing.Services
                 JournalPayload = job.JournalPayload,
                 JournalResponse = JsonConvert.SerializeObject(journalPosting),
             };
-            transaction.Narration = SettlementNarrationHelper.GenerateSettlementNarration(transaction);
+            transaction.SetSettlementNarration();
             await _transactionRepo.AddAsync(transaction);
         }
 
