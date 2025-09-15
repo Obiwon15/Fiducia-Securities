@@ -486,12 +486,9 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
             }
             catch (Exception ex)
             {
-
-                await _securityBookingRepository.DeleteAsync(securityBooking);
-
                 throw new ValidationException($"Error in BookInterestBearingInstrumentForSoloTrade : {ex.Message}");
             }
-
+            st.SetSettlementNarration();
             await _repoTransaction.AddAsync(st);
             return journalTransactionCode;
         }
