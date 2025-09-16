@@ -998,7 +998,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                 }
 
                 // Check if instrument already exists in booking
-                var existingInstrument = (await _repo.GetAllQueryable(x => x.SecurityName == model.SecurityCode)).FirstOrDefault();
+                var existingInstrument = (await _repo.GetAllQueryable(x => x.SecurityCode == model.SecurityCode)).FirstOrDefault();
                 if (existingInstrument is not null)
                 {
                     response.Errors.Add($"Security Code{model.SecurityCode} already exists in bookings.");
