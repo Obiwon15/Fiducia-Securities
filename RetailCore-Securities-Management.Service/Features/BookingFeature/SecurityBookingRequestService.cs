@@ -938,7 +938,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
             st.TradeDate = model.TradeDate.Value;
             // st.CustodyFee = model.CustodyFee;
             st.FMDQCharge = model.FMDQCharge;
-            st.Price = model.Price.Value;
+            st.Price = model.Price ?? 0;
             st.FaceValue = model.FaceValue.Value;
             st.SecurityCode = product.SecurityCode;
             st.SecurityName = product.SecurityName;
