@@ -1,4 +1,4 @@
-using System.ComponentModel.DataAnnotations.Schema;
+using Ganss.Excel;
 using RetailCore_Securities_Management.Domain.Common;
 using RetailCore_Securities_Management.Domain.Entities;
 using RetailCore_Securities_Management.Domain.Entities.Booking;
@@ -7,13 +7,13 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature.Model
 {
     public class SoloTradeTemplateModel
     {
-        [Column("TradeDate")]
+        [Column("Trade Date")]
         public DateOnly TradeDate { get; set; }
 
-        [Column("ValueDate")]
+        [Column("Value Date")]
         public DateOnly ValueDate { get; set; }
 
-        [Column("FaceValue")]
+        [Column("Face Value")]
         public decimal FaceValue { get; set; }
 
         [Column("Price")]
@@ -25,17 +25,17 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature.Model
         [Column("Commission")]
         public decimal Commission { get; set; }
 
-        [Column("FMDQCharge")]
+        [Column("FMDQ Charge")]
         public decimal FMDQCharge { get; set; }
 
         [Column("Yield")]
         public decimal? Yield { get; set; }
 
-        [Column("DiscountRate")]
+        [Column("Discount Rate")]
         public decimal? DiscountRate { get; set; }
 
         [Column("Instrument")]
-        public string Instrument { get; set; }
+        public string SecurityCode { get; set; }
 
         [Column("Trade Direction")]
         public TradeDirection TradeDirection { get; set; }
@@ -53,13 +53,13 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature.Model
     public class SoloTradeImportModel
     {
 
-        [Column("TradeDate")]
+        [Column("Trade Date")]
         public DateOnly TradeDate { get; set; }
 
-        [Column("ValueDate")]
+        [Column("Value Date")]
         public DateOnly ValueDate { get; set; }
 
-        [Column("FaceValue")]
+        [Column("Face Value")]
         public decimal FaceValue { get; set; }
 
         [Column("Price")]
@@ -71,13 +71,13 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature.Model
         [Column("Commission")]
         public decimal Commission { get; set; }
 
-        [Column("FMDQCharge")]
+        [Column("FMDQ Charge")]
         public decimal FMDQCharge { get; set; }
 
         [Column("Yield")]
         public decimal? Yield { get; set; }
 
-        [Column("DiscountRate")]
+        [Column("Discount Rate")]
         public decimal? DiscountRate { get; set; }
 
         public ProductType ProductType { get; set; }
