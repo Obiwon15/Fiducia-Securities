@@ -353,6 +353,15 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                 securityBooking.DirtyPrice = model.DirtyPrice.Value;
                 securityBooking.AccruedInterest = model.AccruedInterest.Value;
 
+                securityBooking.SecurityCode = product.SecurityCode;
+                securityBooking.SecurityName = product.SecurityName;
+                securityBooking.Currency = product.Currency;
+                securityBooking.Issuer = product.Issuer;
+                securityBooking.MaturityDate = product.MaturityDate;
+                securityBooking.TradeDate = model.TradeDate.Value;
+                securityBooking.ValueDate = model.ValueDate.Value;
+                securityBooking.Yield = model.Yield ?? 0;
+
                 //await _securityBookingRepository.AddAsync(securityBooking);
 
                 //request.SecurityBookingId = securityBooking.Id;
@@ -532,6 +541,16 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                 // securityBooking.DirtyPrice = model.DirtyPrice.Value;
                 securityBooking.DiscountValue = model.DiscountValue.Value;
                 securityBooking.DiscountRate = model.DiscountRate.Value;
+
+                securityBooking.SecurityCode = product.SecurityCode;
+                securityBooking.SecurityName = product.SecurityName;
+                securityBooking.Currency = product.Currency;
+                securityBooking.Issuer = product.Issuer;
+                securityBooking.MaturityDate = product.MaturityDate;
+                securityBooking.TradeDate = model.TradeDate.Value;
+                securityBooking.ValueDate = model.ValueDate.Value;
+                securityBooking.Yield = model.Yield ?? 0;
+
                 await _securityBookingRepository.AddAsync(securityBooking);
                 request.SecurityBookingId = securityBooking.Id;
             }
