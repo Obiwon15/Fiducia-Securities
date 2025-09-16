@@ -18,8 +18,8 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
             booking.ProductType = model.ProductType ?? ProductType.InterestBearing;
             booking.ProductId = model.ProductId ?? Guid.Empty;
             booking.BookingType = model.BookingType ?? BookingType.CouterParty;
-            booking.Portfolio_Type_Category = model.Portfolio_Type_Category ?? Portfolio_Type_Category.FVPL;
-            booking.Portfolio_Type_Sub_Category = model.Portfolio_Type_Sub_Category ?? Portfolio_Sub.Sub1;
+            booking.Portfolio_Type_Category = model.Portfolio_Type_Category ?? Portfolio_Type_Category.NA;
+            booking.Portfolio_Type_Sub_Category = model.Portfolio_Type_Sub_Category ?? Portfolio_Sub.NA;
             booking.TradeDate = model.TradeDate ?? DateOnly.FromDateTime(DateTime.Now);
          
             booking.Depository = model.Depository;
