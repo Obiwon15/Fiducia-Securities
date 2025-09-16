@@ -16,8 +16,8 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature.Model
         [ExcelColumn("S/N")]
         public string SerialNumber { get; set; } = "0";
 
-        [ExcelColumn("Instrument")]
-        public string Instrument { get; set; }
+        [ExcelColumn("Security Code")]
+        public string SecurityCode { get; set; }
 
         [ExcelColumn("Buy CounterParty")]
         public string BuyCounterParty { get; set; }

@@ -321,7 +321,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
             {
                 new SoloTradeTemplateModel
                 {
-                    Instrument = "FGN Bond",
+                    SecurityCode = "FGN Bond",
                     TradeDirection = TradeDirection.Buy,
                     CounterParty = "Sample Counterparty",
                     CustomerPortfolioCode = "PORT001",
@@ -720,7 +720,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
             // Headers
             var headers = new[]
             {
-        "S/N", "Instrument", "Buy CounterParty", "Sell CounterParty", "Customer Portfolio/ID",
+        "S/N", "Security Code", "Buy CounterParty", "Sell CounterParty", "Customer Portfolio/ID",
         "Trade Date", "Value Date", "Face Value", "Buy Price", "Sell Price", "Buy Discount Rate", "Sell Discount Rate",
         "Buy Consideration", "Sell Consideration", "Net Settlement", "Commission", "Sec & FMDQ Charge"
     };
@@ -734,7 +734,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                 var row = i + 2;
                 var item = data[i];
                 worksheet.Cell(row, 1).Value = item.SerialNumber;
-                worksheet.Cell(row, 2).Value = item.Instrument;
+                worksheet.Cell(row, 2).Value = item.SecurityCode;
                 worksheet.Cell(row, 3).Value = item.BuyCounterParty;
                 worksheet.Cell(row, 4).Value = item.SellCounterParty;
                 worksheet.Cell(row, 5).Value = item.CustomerPortfolio;
@@ -764,7 +764,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
             {
                 new TPSImportModel
                 {
-                   Instrument = "FGN Bond",
+                    SecurityCode = "FGN Bond",
                     CustomerPortfolio = "Portfolio123",
                     TradeDate = DateOnly.FromDateTime(DateTime.Now),
                     ValueDate = DateOnly.FromDateTime(DateTime.Now),
@@ -803,7 +803,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                     var model = new TPSImportModel
                     {
                         SerialNumber = row.Cell(1).GetString().Trim(),
-                        Instrument = row.Cell(2).GetString().Trim(),
+                        SecurityCode = row.Cell(2).GetString().Trim(),
                         BuyCounterParty = row.Cell(3).GetString().Trim(),
                         SellCounterParty = row.Cell(4).GetString().Trim(),
                         CustomerPortfolio = row.Cell(5).GetString().Trim(),
@@ -870,7 +870,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
             {
                 var response = new TPSImportResponseModel
                 {
-                    Instrument = model.Instrument,
+                    SecurityCode = model.SecurityCode,
                     BuyConsideration = model.BuyConsideration,
                     SellConsideration = model.SellConsideration,
                     CustomerPortfolio = model.CustomerPortfolio,
@@ -890,7 +890,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                     Status = true // Default to true, will be updated on failure
                 };
 
-                if (string.IsNullOrWhiteSpace(model.Instrument))
+                if (string.IsNullOrWhiteSpace(model.SecurityCode))
                 {
                     response.Errors.Add("Instrument is required.");
                     response.Status = false;
@@ -898,7 +898,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                     continue;
                 }
 
-                var product = await _repoProduct.GetBy(x => x.InstrumentName == model.Instrument);
+                var product = await _repoProduct.GetBy(x => x.SecurityCode == model.SecurityCode);
                 if (product is null)
                 {
                     response.Errors.Add("Product not found.");
@@ -990,10 +990,10 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                 }
 
                 // Check if instrument already exists in booking
-                var existingInstrument = (await _repo.GetAllQueryable(x => x.SecurityName == model.Instrument)).FirstOrDefault();
+                var existingInstrument = (await _repo.GetAllQueryable(x => x.SecurityName == model.SecurityCode)).FirstOrDefault();
                 if (existingInstrument is not null)
                 {
-                    response.Errors.Add($"Instrument name {model.Instrument} already exists in bookings.");
+                    response.Errors.Add($"Security Code{model.SecurityCode} already exists in bookings.");
                     response.Status = false;
                 }
 

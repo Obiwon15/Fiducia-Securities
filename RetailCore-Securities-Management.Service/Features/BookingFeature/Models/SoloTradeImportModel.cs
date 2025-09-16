@@ -34,7 +34,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature.Model
         [Column("Discount Rate")]
         public decimal? DiscountRate { get; set; }
 
-        [Column("Instrument")]
+        [Column("Security Code")]
         public string SecurityCode { get; set; }
 
         [Column("Trade Direction")]
