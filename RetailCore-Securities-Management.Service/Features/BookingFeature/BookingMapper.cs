@@ -22,7 +22,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
             booking.Portfolio_Type_Sub_Category = model.Portfolio_Type_Sub_Category ?? Portfolio_Sub.NA;
             booking.TradeDate = model.TradeDate ?? DateOnly.FromDateTime(DateTime.Now);
          
-            booking.Depository = model.Depository;
+            booking.Depository = model.Depository ?? "";
             booking.FaceValue = model.FaceValue.Value;
             booking.Position = model.FaceValue.Value;
             booking.Price = model.Price ?? 0;
@@ -30,9 +30,9 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
             booking.DiscountRate = model.DiscountRate ?? 0;
             booking.DiscountValue = model.DiscountValue ?? 0;
             booking.CustomerPortfolioId = model.CustomerPortfolioId;
-            booking.SubAccountId = model.SubAccountId;
-            booking.CounterPartyId = model.CounterPartyId;
-            booking.CounterPartyName = model.CounterPartyName;
+            booking.SubAccountId = model.SubAccountId ?? Guid.Empty;
+            booking.CounterPartyId = model.CounterPartyId ?? "";
+            booking.CounterPartyName = model.CounterPartyName ?? "";
            
 
             if (model.BookingTransactionType != BookingTransactionType.Pledge)
