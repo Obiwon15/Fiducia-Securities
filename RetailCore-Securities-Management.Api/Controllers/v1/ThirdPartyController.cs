@@ -1,19 +1,10 @@
 ﻿using Ganss.Excel;
 using Microsoft.AspNetCore.Authorization;
-using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
-using Microsoft.Extensions.Logging;
 using RetailCore_Securities_Management.Api.Attributes;
-using RetailCore_Securities_Management.Domain.Entities.Booking;
 using RetailCore_Securities_Management.Domain.Models;
 using RetailCore_Securities_Management.Service.Features.BookingFeature;
 using RetailCore_Securities_Management.Service.Features.BookingFeature.Models;
-using System;
-using System.IO;
-using System.Threading.Tasks;
-using System.Collections.Generic;
-using System.Linq;
-using Microsoft.AspNetCore.Authorization;
 
 namespace RetailCore_Securities_Management.Api.Controllers.v1
 {
@@ -28,9 +19,7 @@ namespace RetailCore_Securities_Management.Api.Controllers.v1
         {
             _securityBookingService = securityBookingService;
             _logger = logger;
-        }
-
-        
+        }        
 
         [HttpGet("tps/template")]
         [ProducesResponseType(typeof(FileContentResult), StatusCodes.Status200OK)]
@@ -68,9 +57,9 @@ namespace RetailCore_Securities_Management.Api.Controllers.v1
         [HttpGet("solo-trade/template")]
         [ProducesResponseType(typeof(FileContentResult), StatusCodes.Status200OK)]
         [ProducesResponseType(StatusCodes.Status400BadRequest)]
-        public async Task<IActionResult> DownloadSoloTradeTemplate()
+        public IActionResult DownloadSoloTradeTemplate()
         {
-            var template = await _securityBookingService.GetSoloTradeTemplateData();
+            var template = _securityBookingService.GetSoloTradeTemplateData();
             using var stream = new MemoryStream();
             var excelMapper = new ExcelMapper();
             excelMapper.Save(stream, template, "SoloTradeTemplate");
@@ -78,8 +67,8 @@ namespace RetailCore_Securities_Management.Api.Controllers.v1
             var fileName = $"SoloTradeTemplate_{DateTime.UtcNow:yyyyMMddHHmmss}.xlsx";
             var fileBytes = stream.ToArray();
             return File(fileBytes, "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", fileName);
-
         }
+
         [HttpPost("solo-trade/bulk-import")]
         [Permission(InvestmentPermissions.CREATE_PURCHASE_AND_SALE_SECURITIES)]
         public async Task<IActionResult> BulkSoloTrade(IFormFile file)

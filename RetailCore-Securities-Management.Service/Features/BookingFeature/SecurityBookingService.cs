@@ -315,10 +315,10 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
 
         }
 
-        public async Task<List<SoloTradeTemplateModel>> GetSoloTradeTemplateData()
+        public List<SoloTradeTemplateModel> GetSoloTradeTemplateData()
         {
-            return new List<SoloTradeTemplateModel>
-            {
+            return
+            [
                 new SoloTradeTemplateModel
                 {
                     SecurityCode = "FGN Bond",
@@ -336,7 +336,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                     Yield = 12.5m,
                     DiscountRate = 0
                 }
-            };
+            ];
         }
 
         public async Task<SoloTradeImportValidationSummary> ValidateSoloTradeImport(List<SoloTradeImportModel> models)
@@ -347,7 +347,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
             {
                 var response = new SoloTradeImportResponseModel
                 {
-                    Instrument = model.Instrument,
+                    SecurityCode = model.SecurityCode,
                     TradeDirection = model.TradeDirection,
                     CounterParty = model.CounterParty,
                     CustomerPortfolioCode = model.CustomerPortfolioCode,
@@ -362,11 +362,11 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                     Yield = model.Yield,
                     DiscountRate = model.DiscountRate,
                     Status = true,
-                    Errors = new List<string>()
+                    Errors = []
                 };
 
-                if (string.IsNullOrWhiteSpace(model.Instrument))
-                    response.Errors.Add("Instrument is required.");
+                if (string.IsNullOrWhiteSpace(model.SecurityCode))
+                    response.Errors.Add("Security Code is required.");
                 if (string.IsNullOrWhiteSpace(model.CounterParty))
                     response.Errors.Add("Counter Party is required.");
                 if (string.IsNullOrWhiteSpace(model.Depository))
@@ -378,11 +378,11 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                 if (response.Errors.Count == 0)
                 {
                    
-                    var productQuery = await _repoProduct.GetAllQueryable(x => x.SecurityName.Trim().ToLower() == model.Instrument.Trim().ToLower());
+                    var productQuery = await _repoProduct.GetAllQueryable(x => x.SecurityName.Trim().ToLower() == model.SecurityCode.Trim().ToLower());
                     var product = productQuery.FirstOrDefault();
                     if (product == null)
                     {
-                        response.Errors.Add($"Instrument name '{model.Instrument}' does not exist in products");
+                        response.Errors.Add($"Security Code '{model.SecurityCode}' does not exist in products");
                     }
                     else
                     {
@@ -444,11 +444,11 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                     {
                         if (product.ProductType == ProductType.InterestBearing && model.Yield == null)
                         {
-                            response.Errors.Add($"Yield is required for Interest Bearing instrument '{model.Instrument}'");
+                            response.Errors.Add($"Yield is required for Interest Bearing instrument '{model.SecurityCode}'");
                         }
                         else if (product.ProductType == ProductType.NonInterestBearing && model.DiscountRate == null)
                         {
-                            response.Errors.Add($"Discount Rate is required for Discount instrument '{model.Instrument}'");
+                            response.Errors.Add($"Discount Rate is required for Discount instrument '{model.SecurityCode}'");
                         }
 
                        
@@ -542,11 +542,11 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
             {
                 try
                 {
-                    var productQuery = await _repoProduct.GetAllQueryable(x => x.SecurityName.Trim().ToLower() == model.Instrument.Trim().ToLower());
+                    var productQuery = await _repoProduct.GetAllQueryable(x => x.SecurityName.Trim().ToLower() == model.SecurityCode.Trim().ToLower());
                     var product = productQuery.FirstOrDefault();
                     if (product is null)
                     {
-                        errors.Add($"Product not found for trade {model.Instrument}");
+                        errors.Add($"Product not found for trade {model.SecurityCode}");
                         continue;
                     }
 
@@ -594,7 +594,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                         SubAccountId = null,
                         IsDraft = model.IsDraft,
                         TradeDirection = model.TradeDirection,
-                        Instrument = model.Instrument,
+                        SecurityCode = model.SecurityCode,
                         CustomerPortfolioCode = model.CustomerPortfolioCode,
                         CounterParty = model.CounterParty
                     };
@@ -688,7 +688,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                 }
                 catch (Exception ex)
                 {
-                    errors.Add($"Error processing trade for instrument {model.Instrument}: {ex.Message}");
+                    errors.Add($"Error processing trade for instrument {model.SecurityCode}: {ex.Message}");
                 }
             }
 

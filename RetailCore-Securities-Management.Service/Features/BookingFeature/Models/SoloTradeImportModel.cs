@@ -82,8 +82,8 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature.Model
 
         public ProductType ProductType { get; set; }
 
-        [Column("Instrument")]
-        public string Instrument { get; set; }
+        [Column("Security Code")]
+        public string SecurityCode { get; set; }
 
         [Column("Trade Direction")]
         public TradeDirection TradeDirection { get; set; }
@@ -132,7 +132,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature.Model
         public bool Status { get; set; } = true;
         public List<string> Errors { get; set; } = new();
         public Guid Id { get; set; } = Guid.NewGuid();
-        public string Instrument { get; set; }
+        public string SecurityCode { get; set; }
         public TradeDirection TradeDirection { get; set; }
         public string CounterParty { get; set; }
         public string CustomerPortfolioCode { get; set; }
