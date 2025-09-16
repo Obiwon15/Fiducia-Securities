@@ -334,7 +334,8 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                     Commission = 5000,
                     FMDQCharge = 1000,
                     Yield = 12.5m,
-                    DiscountRate = 0
+                    DiscountRate = 0,
+                    CustomerAccount = "0098978259",
                 }
             ];
         }
@@ -348,6 +349,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                 var response = new SoloTradeImportResponseModel
                 {
                     SecurityCode = model.SecurityCode,
+                    CustomerAccount = model.CustomerAccount,
                     TradeDirection = model.TradeDirection,
                     CounterParty = model.CounterParty,
                     CustomerPortfolioCode = model.CustomerPortfolioCode,
@@ -372,13 +374,15 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                 if (string.IsNullOrWhiteSpace(model.Depository))
                     response.Errors.Add("Depository is required.");
                 if (string.IsNullOrWhiteSpace(model.CustomerPortfolioCode))
-                    response.Errors.Add("Customer Portfolio Code is required.");
+                    response.Errors.Add("Customer Portfolio Code is required.");              
+                if (string.IsNullOrWhiteSpace(model.CustomerAccount))
+                    response.Errors.Add("Customer Account is required.");
 
               
                 if (response.Errors.Count == 0)
                 {
                    
-                    var productQuery = await _repoProduct.GetAllQueryable(x => x.SecurityName.Trim().ToLower() == model.SecurityCode.Trim().ToLower());
+                    var productQuery = await _repoProduct.GetAllQueryable(x => x.SecurityCode.Trim().ToLower() == model.SecurityCode.Trim().ToLower());
                     var product = productQuery.FirstOrDefault();
                     if (product == null)
                     {
@@ -432,10 +436,14 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                    
                     if (!string.IsNullOrWhiteSpace(model.CustomerPortfolioCode))
                     {
-                        var customerPortfolio = await _repoCustomerPortfolio.GetBy(c => c.PortfolioCode.Trim().ToLower() == model.CustomerPortfolioCode.Trim().ToLower());
+                        var customerPortfolio = await _repoCustomerPortfolio.GetBy(c => 
+                                        c.PortfolioCode.Trim().ToLower() == model.CustomerPortfolioCode.Trim().ToLower() &&
+                                        c.AccountNumber.Trim().ToLower() == model.CustomerAccount.Trim().ToLower()
+                        );
                         if (customerPortfolio == null)
                         {
-                            response.Errors.Add($"Customer Portfolio Code '{model.CustomerPortfolioCode}' does not exist");
+                            response.Errors.Add($"Customer Portfolio Code '{model.CustomerPortfolioCode}' or Account Number '{model.CustomerAccount}' does not match");
+
                         }
                     }
 

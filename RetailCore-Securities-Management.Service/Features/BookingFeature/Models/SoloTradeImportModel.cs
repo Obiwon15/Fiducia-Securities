@@ -48,6 +48,9 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature.Model
 
         [Column("Depository")]
         public string Depository { get; set; }
+
+        [Column("Customer Account")]
+        public string CustomerAccount  { get; set; }
     }
 
     public class SoloTradeImportModel
@@ -96,6 +99,10 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature.Model
 
         [Column("Depository")]
         public string Depository { get; set; }
+
+        [Column("Customer Account")]
+        public string CustomerAccount { get; set; }
+
         public bool IsDraft { get; set; } = false;
        
 
@@ -125,6 +132,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature.Model
         public ProductState State { get; set; }
         public CountBasis CountBasis { get; set; }
         public Security_Category? InterestBearingInstrumentType { get; set; }
+        public string CustomerAccount { get; set; }
     }
 
     public class SoloTradeImportResponseModel
@@ -146,6 +154,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature.Model
         public decimal FMDQCharge { get; set; }
         public decimal? Yield { get; set; }
         public decimal? DiscountRate { get; set; }
+        public string CustomerAccount { get; set; }
         public ProductDetailsModel ProductDetails { get; set; }
     }
     public class SoloTradeImportValidationSummary
