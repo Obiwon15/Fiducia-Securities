@@ -550,7 +550,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
             {
                 try
                 {
-                    var productQuery = await _repoProduct.GetAllQueryable(x => x.SecurityName.Trim().ToLower() == model.SecurityCode.Trim().ToLower());
+                    var productQuery = await _repoProduct.GetAllQueryable(x => x.SecurityCode.Trim().ToLower() == model.SecurityCode.Trim().ToLower());
                     var product = productQuery.FirstOrDefault();
                     if (product is null)
                     {
