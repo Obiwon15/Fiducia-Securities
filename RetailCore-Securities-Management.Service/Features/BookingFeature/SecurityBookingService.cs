@@ -553,20 +553,24 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                         continue;
                     }
 
-
-                    var counterParty = await ValidateCounterPartyAsync(model.CounterParty);
-                    if (counterParty is null)
+                    if (!string.IsNullOrWhiteSpace(model.CounterParty))
                     {
-                        errors.Add($"Counter Party not found for trade {model.CounterParty}");
-                        continue;
+                        var counterParty = await GetCustomerWithName(model.CounterParty);
+                        if (counterParty is null)
+                        {
+                            errors.Add($"Counter Party not found for trade {model.CounterParty}");
+                            continue;
+                        }
                     }
 
-
-                    var depository = await ValidateCounterPartyAsync(model.Depository);
-                    if (depository is null)
+                    if (!string.IsNullOrWhiteSpace(model.Depository))
                     {
-                        errors.Add($"Depository not found for trade {model.Depository}");
-                        continue;
+                        var depository = await GetCustomerWithName(model.Depository);
+                        if (depository is null)
+                        {
+                            errors.Add($"Depository not found for trade {model.Depository}");
+                            continue;
+                        }
                     }
 
                     var customerPortfolioQuery = await _repoCustomerPortfolio.GetAllQueryable(x => x.PortfolioCode.Trim().ToLower() == model.CustomerPortfolioCode.Trim().ToLower());
@@ -930,17 +934,6 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                 Failed = results.Count(x => !x.Status),
                 Results = results
             };
-        }
-
-        private async Task<SecurityBooking> ValidateCounterPartyAsync(string counterPartyName)
-        {
-            if (string.IsNullOrWhiteSpace(counterPartyName))
-                return null;
-
-            var normalizedName = counterPartyName.Trim().ToLower();
-            var sql = "SELECT * FROM \"SecurityBookings\" WHERE LOWER(TRIM(\"CounterPartyName\")) = @counterParty LIMIT 1";
-            var counterParties = await _repo.ExecuteSqlQueryAsync<SecurityBooking>(sql, new { counterParty = normalizedName });
-            return counterParties.FirstOrDefault();
         }
 
         private static bool AreEqual(decimal? val1, decimal? val2, decimal tolerance = 0.01m)
