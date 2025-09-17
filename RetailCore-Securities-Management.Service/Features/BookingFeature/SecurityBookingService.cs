@@ -737,15 +737,15 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                     TradeDate = DateOnly.FromDateTime(DateTime.Now),
                     ValueDate = DateOnly.FromDateTime(DateTime.Now),
                     FaceValue = 1000000,
-                    BuyPrice = 0,
-                    SellPrice = 0,
-                    BuyDiscountRate = 0,
-                    SellDiscountRate = 0,
-                    BuyConsideration = 0,
-                    SellConsideration = 0,
-                    NetSettlement = 0,
-                    Commission = 0,
-                    FMDQCharge = 0,
+                    BuyPrice = 1000,
+                    SellPrice = 1230,
+                    BuyDiscountRate = 123456,
+                    SellDiscountRate = 1234,
+                    BuyConsideration = 123,
+                    SellConsideration = 123,
+                    NetSettlement = 500,
+                    Commission = 900,
+                    FMDQCharge = 890,
                 }
             ];
         }
@@ -774,6 +774,8 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                 NetSettlement = x.NetSettlement,
                 Commission = x.Commission,
                 FMDQCharge = x.FMDQCharge,
+                BuyDiscountRate = x.BuyDiscountRate,
+                SellDiscountRate = x.SellDiscountRate,
                 IsDraft = true
             })];
             return models;
@@ -873,14 +875,16 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                         Basis = product.CountBasis
                     });
 
-                    var sellResult = _discountCalculatorService.All_PN_Calculation(new DiscountCalcPNModel
+                    var sellModel = new DiscountCalcPNModel
                     {
                         FaceValue = model.FaceValue,
                         ValueDate = model.ValueDate,
                         MaturityDate = product.MaturityDate,
                         DiscountRate = model.SellDiscountRate ?? 0,
                         Basis = product.CountBasis
-                    });
+                    };
+
+                    var sellResult = _discountCalculatorService.All_PN_Calculation(sellModel);
 
                     if (buyResult.Data is null || !AreEqual(buyResult.Data.TotalConsideration, model.BuyConsideration))
                     {
@@ -906,12 +910,12 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                 }
 
                 // Check if instrument already exists in booking
-                var existingInstrument = (await _repo.GetAllQueryable(x => x.SecurityCode == model.SecurityCode)).FirstOrDefault();
+             /*   var existingInstrument = (await _repo.GetAllQueryable(x => x.SecurityCode == model.SecurityCode)).FirstOrDefault();
                 if (existingInstrument is not null)
                 {
                     response.Errors.Add($"Security Code{model.SecurityCode} already exists in bookings.");
                     response.Status = false;
-                }
+                }*/
 
                 results.Add(response);
             }
