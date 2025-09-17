@@ -1,7 +1,9 @@
 ﻿using ClosedXML.Excel;
 using Ganss.Excel;
+using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
 using NPOI.SS.UserModel;
 using RetailCore_Securities_Management.Domain.Common;
@@ -17,10 +19,9 @@ using RetailCore_Securities_Management.Service.Features.BookingFeature.Models;
 using RetailCore_Securities_Management.Service.Features.BookingFeature.Validators;
 using RetailCore_Securities_Management.Service.Features.DiscountCalculationFeature.cs;
 using RetailCore_Securities_Management.Service.Features.DiscountCalculationFeature.cs.Models;
-using Microsoft.EntityFrameworkCore;
+using RetailCore_Securities_Management.Service.Util;
 using System.ComponentModel.DataAnnotations;
 using System.Text.Json;
-using Microsoft.AspNetCore.Hosting;
 
 
 namespace RetailCore_Securities_Management.Service.Features.BookingFeature
@@ -41,9 +42,10 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
         private readonly IDiscountCalculatorService _discountCalculatorService;
         private readonly IWebHostEnvironment _env;
         private readonly IHttpContextAccessor _httpContextAccessor;
+        private readonly IHttpHelper _htppHelper;
 
         public SecurityBookingService(IGenericRepository<SecurityBooking> repo, IGenericRepository<SecurityBookingRequest> repoRequest, ISecurityActivityLogService activitylogService, IAccountEntry accountingEntry, IBondCalculationService calculator, IGenericRepository<Product> repoProduct, ISecurityBookingRequestService bookingRequestService, IGenericRepository<SecurityTransaction> repoSecurityTransaction, IGenericRepository<CouponSchedule> repoCouponSchedule, IGenericRepository<CustomerPortfolio> repoCustomerPortfolio,
-            IBondCalculationService bondCalculationService, IDiscountCalculatorService discountCalculatorService, IWebHostEnvironment env, IHttpContextAccessor httpContextAccessor)
+            IBondCalculationService bondCalculationService, IDiscountCalculatorService discountCalculatorService, IWebHostEnvironment env, IHttpContextAccessor httpContextAccessor, IHttpHelper htppHelper)
         {
             _repo = repo;
             _repoRequest = repoRequest;
@@ -59,6 +61,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
             _discountCalculatorService = discountCalculatorService;
             _env = env;
             _httpContextAccessor = httpContextAccessor;
+            _htppHelper = htppHelper;
         }
 
         public async Task<AppResponse<Guid>> Add(NewBookingModel model, AppUser user, string token)
@@ -371,8 +374,6 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                     response.Errors.Add("Security Code is required.");
                 if (string.IsNullOrWhiteSpace(model.CounterParty))
                     response.Errors.Add("Counter Party is required.");
-                if (string.IsNullOrWhiteSpace(model.Depository))
-                    response.Errors.Add("Depository is required.");
                 if (string.IsNullOrWhiteSpace(model.CustomerPortfolioCode))
                     response.Errors.Add("Customer Portfolio Code is required.");              
                 if (string.IsNullOrWhiteSpace(model.CustomerAccount))
@@ -417,22 +418,21 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                         };
                     }
 
-                   
-                   
-                    var counterParty = await ValidateCounterPartyAsync(model.CounterParty);
+
+                    if (!string.IsNullOrWhiteSpace(model.Depository))
+                    {
+                        var depository = await GetCustomerWithName(model.Depository);
+                        if (depository == null)
+                        {
+                            response.Errors.Add($"Depository '{model.Depository}' does not exist");
+                        }
+                    }
+
+                    var counterParty = await GetCustomerWithName(model.CounterParty);
                     if (counterParty == null)
                     {
                         response.Errors.Add($"Counter Party '{model.CounterParty}' does not exist");
-                    }
-
-                    
-                   
-                    var depository = await ValidateCounterPartyAsync(model.Depository);
-                    if (depository == null)
-                    {
-                        response.Errors.Add($"Depository '{model.Depository}' does not exist");
-                    }
-
+                    }                  
                    
                     if (!string.IsNullOrWhiteSpace(model.CustomerPortfolioCode))
                     {
@@ -450,15 +450,15 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                   
                     if (product != null)
                     {
-                        if (product.ProductType == ProductType.InterestBearing && model.Yield == null)
+                      /*  if (product.ProductType == ProductType.InterestBearing && model.Yield == null)
                         {
                             response.Errors.Add($"Yield is required for Interest Bearing instrument '{model.SecurityCode}'");
                         }
-                        else if (product.ProductType == ProductType.NonInterestBearing && model.DiscountRate == null)
+                        else*/ 
+                        if (product.ProductType == ProductType.NonInterestBearing && model.DiscountRate == null)
                         {
                             response.Errors.Add($"Discount Rate is required for Discount instrument '{model.SecurityCode}'");
                         }
-
                        
                         if (response.Errors.Count == 0)
                         {
@@ -539,7 +539,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                 Results = results
             };
         }
-
+       
         public async Task<AppResponse<BulkUploadResponseModel>> AddSoloTradeBulk(List<SoloTradeImportModel> models, AppUser user, string token)
         {
             var responses = new List<Guid>();
@@ -1151,6 +1151,32 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
 
             return new AppResponse<List<Guid>>(processedIds, errorMessage ?? successMessage, errors.Any() ? string.Join("; ", errors) : null);
         }
+        public async Task<CustomerRecordResponse> GetCustomerWithName(string customerName)
+        {
+            try
+            {
+                var loginBaseUrl = Environment.GetEnvironmentVariable(EnvNames.AuthUrl);
+                //var loginBaseUrl = "https://retailcore-auth-api.dev.bepeerless.co";
+                LoginModel model = new() { email = Environment.GetEnvironmentVariable(EnvNames.EodUser), password = Environment.GetEnvironmentVariable(EnvNames.EodPassword) };
+                var loginUrl = $"{loginBaseUrl}/api/v1/auth/login/";
+                var loginData = await _htppHelper.PostData<LoginResponse>(model, loginUrl, null);
 
+                var custBaseUrl = Environment.GetEnvironmentVariable(EnvNames.CustomerUrl);
+                var custUrl = $"{custBaseUrl}/v1/customer-record/records?customerName={customerName}&page=1&size=10&viewScope=createdSystemWide&recordState=Approved";
+                var data = await _htppHelper.GetData<CustomerRecordResponse>(custUrl, loginData.data?.access ?? " ", nameof(GetCustomerWithName));
+
+                if (!loginData.status)
+                {
+                    var logError = $"Login failed for {model.email}, background processing aborted";
+                    throw new ValidationException(logError);
+                }
+                return data;
+            }
+            catch (Exception ex)
+            {
+                var logError = $"background processing aborted,{ex.Message ?? ex.InnerException?.Message}";
+                throw new ValidationException(logError);
+            }
+        }
     }
 }
