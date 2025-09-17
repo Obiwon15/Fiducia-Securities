@@ -19,6 +19,7 @@ using RetailCore_Securities_Management.Service.Features.BookingFeature.Models;
 using RetailCore_Securities_Management.Service.Features.BookingFeature.Validators;
 using RetailCore_Securities_Management.Service.Features.DiscountCalculationFeature.cs;
 using RetailCore_Securities_Management.Service.Features.DiscountCalculationFeature.cs.Models;
+using RetailCore_Securities_Management.Service.Features.LoginFeature;
 using RetailCore_Securities_Management.Service.Util;
 using System.ComponentModel.DataAnnotations;
 using System.Text.Json;
@@ -43,9 +44,10 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
         private readonly IWebHostEnvironment _env;
         private readonly IHttpContextAccessor _httpContextAccessor;
         private readonly IHttpHelper _htppHelper;
+        private readonly ILoginService _loginService;
 
         public SecurityBookingService(IGenericRepository<SecurityBooking> repo, IGenericRepository<SecurityBookingRequest> repoRequest, ISecurityActivityLogService activitylogService, IAccountEntry accountingEntry, IBondCalculationService calculator, IGenericRepository<Product> repoProduct, ISecurityBookingRequestService bookingRequestService, IGenericRepository<SecurityTransaction> repoSecurityTransaction, IGenericRepository<CouponSchedule> repoCouponSchedule, IGenericRepository<CustomerPortfolio> repoCustomerPortfolio,
-            IBondCalculationService bondCalculationService, IDiscountCalculatorService discountCalculatorService, IWebHostEnvironment env, IHttpContextAccessor httpContextAccessor, IHttpHelper htppHelper)
+            IBondCalculationService bondCalculationService, IDiscountCalculatorService discountCalculatorService, IWebHostEnvironment env, IHttpContextAccessor httpContextAccessor, IHttpHelper htppHelper, ILoginService loginService)
         {
             _repo = repo;
             _repoRequest = repoRequest;
@@ -62,6 +64,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
             _env = env;
             _httpContextAccessor = httpContextAccessor;
             _htppHelper = htppHelper;
+            _loginService = loginService;
         }
 
         public async Task<AppResponse<Guid>> Add(NewBookingModel model, AppUser user, string token)
@@ -72,7 +75,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
 
                 return new AppResponse<Guid>(draftresult.data.Id, draftresult.message, null);
             }
-            var result = await SaveRequest(model, RequestType.Create, "Purchase", user,token);
+            var result = await SaveRequest(model, RequestType.Create, "Purchase", user, token);
 
             return new AppResponse<Guid>(result.data.Id, result.message, null);
         }
@@ -1153,35 +1156,22 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
         }
         public async Task<CustomerRecordResponse> GetCustomerWithName(string customerName)
         {
-            // Validate input
             if (string.IsNullOrWhiteSpace(customerName))
                 throw new ValidationException("Customer name is required");
 
             try
             {
-                // Get environment variables
-                var loginBaseUrl = Environment.GetEnvironmentVariable(EnvNames.AuthUrl) 
-                    ?? throw new ValidationException($"Missing environment variable: {EnvNames.AuthUrl}");
                 var custBaseUrl = Environment.GetEnvironmentVariable(EnvNames.CustomerUrl)
                     ?? throw new ValidationException($"Missing environment variable: {EnvNames.CustomerUrl}");
-                var eodUser = Environment.GetEnvironmentVariable(EnvNames.EodUser)
-                    ?? throw new ValidationException($"Missing environment variable: {EnvNames.EodUser}");
-                var eodPassword = Environment.GetEnvironmentVariable(EnvNames.EodPassword)
-                    ?? throw new ValidationException($"Missing environment variable: {EnvNames.EodPassword}");
-
-                // Login and get auth token
-                var loginUrl = $"{loginBaseUrl}/api/v1/auth/login/";
-                var loginModel = new LoginModel { email = eodUser, password = eodPassword };
-                var loginResponse = await _htppHelper.PostData<LoginResponse>(loginModel, loginUrl, null);
-
-                if (!loginResponse.status || string.IsNullOrWhiteSpace(loginResponse.data?.access))
-                    throw new ValidationException($"Authentication failed for user {eodUser}");
+                var loginResponse = await _loginService.SystemUserLogin();
+                if (string.IsNullOrWhiteSpace(loginResponse?.access))
+                    throw new ValidationException($"Authentication failed for user");
 
                 // Get customer record
                 var custUrl = $"{custBaseUrl}/v1/customer-record/records?customerName={Uri.EscapeDataString(customerName)}&page=1&size=10&viewScope=createdSystemWide&recordState=Approved";
                 var customerData = await _htppHelper.GetData<CustomerRecordResponse>(
                     custUrl, 
-                    loginResponse.data.access, 
+                    loginResponse.access, 
                     nameof(GetCustomerWithName)
                 );
 
