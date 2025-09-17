@@ -553,24 +553,20 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                         continue;
                     }
 
-                    if (!string.IsNullOrWhiteSpace(model.CounterParty))
+
+                    var counterParty = await GetCustomerWithName(model.CounterParty);
+                    if (counterParty is null)
                     {
-                        var counterParty = await GetCustomerWithName(model.CounterParty);
-                        if (counterParty is null)
-                        {
-                            errors.Add($"Counter Party not found for trade {model.CounterParty}");
-                            continue;
-                        }
+                        errors.Add($"Counter Party not found for trade {model.CounterParty}");
+                        continue;
                     }
 
-                    if (!string.IsNullOrWhiteSpace(model.Depository))
+
+                    var depository = await GetCustomerWithName(model.Depository);
+                    if (depository is null)
                     {
-                        var depository = await GetCustomerWithName(model.Depository);
-                        if (depository is null)
-                        {
-                            errors.Add($"Depository not found for trade {model.Depository}");
-                            continue;
-                        }
+                        errors.Add($"Depository not found for trade {model.Depository}");
+                        continue;
                     }
 
                     var customerPortfolioQuery = await _repoCustomerPortfolio.GetAllQueryable(x => x.PortfolioCode.Trim().ToLower() == model.CustomerPortfolioCode.Trim().ToLower());
@@ -595,9 +591,9 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                         DiscountRate = model.DiscountRate,
                         BookingTransactionType = BookingTransactionType.SoloTrade,
                         ProductType = product.ProductType,
-                        CounterPartyId = counterParty.Id.ToString(),
+                        CounterPartyId = counterParty.Data.CustomerRecordRecords.FirstOrDefault()?.CustomerId,
                         CustomerPortfolioId = customerPortfolio.Id,
-                        Depository = depository.Depository,
+                        Depository = model.Depository,
                         SubAccountId = null,
                         IsDraft = model.IsDraft,
                         TradeDirection = model.TradeDirection,
@@ -917,12 +913,12 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                 }
 
                 // Check if instrument already exists in booking
-             /*   var existingInstrument = (await _repo.GetAllQueryable(x => x.SecurityCode == model.SecurityCode)).FirstOrDefault();
-                if (existingInstrument is not null)
-                {
-                    response.Errors.Add($"Security Code{model.SecurityCode} already exists in bookings.");
-                    response.Status = false;
-                }*/
+                /*   var existingInstrument = (await _repo.GetAllQueryable(x => x.SecurityCode == model.SecurityCode)).FirstOrDefault();
+                   if (existingInstrument is not null)
+                   {
+                       response.Errors.Add($"Security Code{model.SecurityCode} already exists in bookings.");
+                       response.Status = false;
+                   }*/
 
                 results.Add(response);
             }
