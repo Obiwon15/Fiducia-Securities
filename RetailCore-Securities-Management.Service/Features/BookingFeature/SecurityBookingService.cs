@@ -599,7 +599,10 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                         TradeDirection = model.TradeDirection,
                         SecurityCode = model.SecurityCode,
                         CustomerPortfolioCode = model.CustomerPortfolioCode,
-                        CounterParty = model.CounterParty
+                        CounterParty = model.CounterParty,
+                        BulkUploadId = bulkUploadId,
+                        BulkUploadSequence = responses.Count + 1,
+                        BulkUploadTotalCount = responses.Count
                     };
 
                     if (product.ProductType == ProductType.InterestBearing)

@@ -72,6 +72,10 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature.Model
         public string SecurityCode { get; set; }
         public string CounterParty { get; set; }
         public string CustomerPortfolioCode { get; set; }
+        // Bulk upload tracking
+        public Guid? BulkUploadId { get; set; }
+        public int? BulkUploadSequence { get; set; }
+        public int? BulkUploadTotalCount { get; set; }
         public IEnumerable<ValidationResult> Validate(ValidationContext validationContext)
         {
             var result = new List<ValidationResult>();
