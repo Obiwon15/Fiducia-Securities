@@ -332,7 +332,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                     Commission = 5000,
                     FMDQCharge = 1000,
                     Yield = 12.5m,
-                    DiscountRate = 0,
+                    DiscountRate = 15m,
                     CustomerAccount = "0098978259",
                 }
             ];
