@@ -1153,29 +1153,46 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
         }
         public async Task<CustomerRecordResponse> GetCustomerWithName(string customerName)
         {
+            // Validate input
+            if (string.IsNullOrWhiteSpace(customerName))
+                throw new ValidationException("Customer name is required");
+
             try
             {
-                var loginBaseUrl = Environment.GetEnvironmentVariable(EnvNames.AuthUrl);
-                //var loginBaseUrl = "https://retailcore-auth-api.dev.bepeerless.co";
-                LoginModel model = new() { email = Environment.GetEnvironmentVariable(EnvNames.EodUser), password = Environment.GetEnvironmentVariable(EnvNames.EodPassword) };
+                // Get environment variables
+                var loginBaseUrl = Environment.GetEnvironmentVariable(EnvNames.AuthUrl) 
+                    ?? throw new ValidationException($"Missing environment variable: {EnvNames.AuthUrl}");
+                var custBaseUrl = Environment.GetEnvironmentVariable(EnvNames.CustomerUrl)
+                    ?? throw new ValidationException($"Missing environment variable: {EnvNames.CustomerUrl}");
+                var eodUser = Environment.GetEnvironmentVariable(EnvNames.EodUser)
+                    ?? throw new ValidationException($"Missing environment variable: {EnvNames.EodUser}");
+                var eodPassword = Environment.GetEnvironmentVariable(EnvNames.EodPassword)
+                    ?? throw new ValidationException($"Missing environment variable: {EnvNames.EodPassword}");
+
+                // Login and get auth token
                 var loginUrl = $"{loginBaseUrl}/api/v1/auth/login/";
-                var loginData = await _htppHelper.PostData<LoginResponse>(model, loginUrl, null);
+                var loginModel = new LoginModel { email = eodUser, password = eodPassword };
+                var loginResponse = await _htppHelper.PostData<LoginResponse>(loginModel, loginUrl, null);
 
-                var custBaseUrl = Environment.GetEnvironmentVariable(EnvNames.CustomerUrl);
-                var custUrl = $"{custBaseUrl}/v1/customer-record/records?customerName={customerName}&page=1&size=10&viewScope=createdSystemWide&recordState=Approved";
-                var data = await _htppHelper.GetData<CustomerRecordResponse>(custUrl, loginData.data?.access ?? " ", nameof(GetCustomerWithName));
+                if (!loginResponse.status || string.IsNullOrWhiteSpace(loginResponse.data?.access))
+                    throw new ValidationException($"Authentication failed for user {eodUser}");
 
-                if (!loginData.status)
-                {
-                    var logError = $"Login failed for {model.email}, background processing aborted";
-                    throw new ValidationException(logError);
-                }
-                return data;
+                // Get customer record
+                var custUrl = $"{custBaseUrl}/v1/customer-record/records?customerName={Uri.EscapeDataString(customerName)}&page=1&size=10&viewScope=createdSystemWide&recordState=Approved";
+                var customerData = await _htppHelper.GetData<CustomerRecordResponse>(
+                    custUrl, 
+                    loginResponse.data.access, 
+                    nameof(GetCustomerWithName)
+                );
+
+                return customerData;
             }
             catch (Exception ex)
             {
-                var logError = $"background processing aborted,{ex.Message ?? ex.InnerException?.Message}";
-                throw new ValidationException(logError);
+                var errorMessage = $"Failed to retrieve customer record for '{customerName}'. {ex.Message}";
+                if (ex is ValidationException)
+                    throw;
+                throw new ValidationException(errorMessage, ex);
             }
         }
     }
