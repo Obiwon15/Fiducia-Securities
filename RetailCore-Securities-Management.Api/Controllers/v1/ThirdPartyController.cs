@@ -24,9 +24,9 @@ namespace RetailCore_Securities_Management.Api.Controllers.v1
         [HttpGet("tps/template")]
         [ProducesResponseType(typeof(FileContentResult), StatusCodes.Status200OK)]
         [ProducesResponseType(StatusCodes.Status400BadRequest)]
-        public async Task<IActionResult> DownloadTPSTradeTemplate()
+        public IActionResult DownloadTPSTradeTemplate()
         {
-            var stream = await _securityBookingService.GenerateTPSTradeTemplateClosedXmlAsync();
+            var stream = _securityBookingService.GenerateTPSTradeTemplateClosedXmlAsync();
             var fileName = $"TPSTradeTemplate_{DateTime.UtcNow:yyyyMMddHHmmss}.xlsx";
             return File(stream.ToArray(),
                 "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",

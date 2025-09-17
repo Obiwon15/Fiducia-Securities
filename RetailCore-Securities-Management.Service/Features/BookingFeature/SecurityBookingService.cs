@@ -720,75 +720,43 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
         }
 
 
-        public async Task<MemoryStream> GenerateTPSTradeTemplateClosedXmlAsync()
+        public MemoryStream GenerateTPSTradeTemplateClosedXmlAsync()
         {
-            var data = await GetTPSTradeTemplateData();
-            var stream = new MemoryStream();
-
-            using var workbook = new XLWorkbook();
-            var worksheet = workbook.Worksheets.Add("TPSTradeTemplate");
-
-            // Headers
-            var headers = new[]
-            {
-        "S/N", "Security Code", "Buy CounterParty", "Sell CounterParty", "Customer Portfolio/ID",
-        "Trade Date", "Value Date", "Face Value", "Buy Price", "Sell Price", "Buy Discount Rate", "Sell Discount Rate",
-        "Buy Consideration", "Sell Consideration", "Net Settlement", "Commission", "Sec & FMDQ Charge"
-    };
-
-            for (int i = 0; i < headers.Length; i++)
-                worksheet.Cell(1, i + 1).Value = headers[i];
-
-            // Data
-            for (int i = 0; i < data.Count; i++)
-            {
-                var row = i + 2;
-                var item = data[i];
-                worksheet.Cell(row, 1).Value = item.SerialNumber;
-                worksheet.Cell(row, 2).Value = item.SecurityCode;
-                worksheet.Cell(row, 3).Value = item.BuyCounterParty;
-                worksheet.Cell(row, 4).Value = item.SellCounterParty;
-                worksheet.Cell(row, 5).Value = item.CustomerPortfolio;
-                worksheet.Cell(row, 6).Value = item.TradeDate.ToString("yyyy-MM-dd");
-                worksheet.Cell(row, 7).Value = item.ValueDate.ToString("yyyy-MM-dd");
-                worksheet.Cell(row, 8).Value = item.FaceValue;
-                worksheet.Cell(row, 9).Value = item.BuyPrice;
-                worksheet.Cell(row, 10).Value = item.SellPrice;
-                worksheet.Cell(row, 11).Value = item.BuyDiscountRate;
-                worksheet.Cell(row, 12).Value = item.SellDiscountRate;
-                worksheet.Cell(row, 13).Value = item.BuyConsideration;
-                worksheet.Cell(row, 14).Value = item.SellConsideration;
-                worksheet.Cell(row, 15).Value = item.NetSettlement;
-                worksheet.Cell(row, 16).Value = item.Commission;
-                worksheet.Cell(row, 17).Value = item.FMDQCharge;
-            }
-
-            workbook.SaveAs(stream);
+            var template = GetTPSTradeTemplateData();
+            using var stream = new MemoryStream();
+            var excelMapper = new ExcelMapper();
+            excelMapper.Save(stream, template, "TPSTradeTemplate");
             stream.Position = 0;
+            var fileBytes = stream.ToArray();
             return stream;
         }
 
-
-        public async Task<List<TPSImportModel>> GetTPSTradeTemplateData()
+        public List<TPSImportExcelModel> GetTPSTradeTemplateData()
         {
-            return new List<TPSImportModel>
-            {
-                new TPSImportModel
+            return
+            [
+                new TPSImportExcelModel
                 {
+                    SerialNumber = "1",
                     SecurityCode = "FGN Bond",
+                    BuyCounterParty = "Buy CounerParty",
+                    SellCounterParty = "Sell CounterParty",
                     CustomerPortfolio = "Portfolio123",
+                    CustomerAccount = "0098978259",
                     TradeDate = DateOnly.FromDateTime(DateTime.Now),
                     ValueDate = DateOnly.FromDateTime(DateTime.Now),
                     FaceValue = 1000000,
-                    BuyConsideration = 0,
-                    SellConsideration = 0,
-                    BuyCounterParty = "Buy CounerParty",
-                    SellCounterParty = "Sell CounterParty",
                     BuyPrice = 0,
                     SellPrice = 0,
-                    NetSettlement = 0
+                    BuyDiscountRate = 0,
+                    SellDiscountRate = 0,
+                    BuyConsideration = 0,
+                    SellConsideration = 0,
+                    NetSettlement = 0,
+                    Commission = 0,
+                    FMDQCharge = 0,
                 }
-            };
+            ];
         }
 
         public async Task<List<TPSImportModel>> ReadTPSImportModelsAsync(IFormFile file)
