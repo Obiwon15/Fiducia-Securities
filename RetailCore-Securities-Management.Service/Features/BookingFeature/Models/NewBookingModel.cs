@@ -69,7 +69,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature.Model
         public Guid? RequestId { get; set; }
         public TradeDirection? TradeDirection { get; set; }
         public DateOnly? FirstCouponDate { get; set; }
-        public string Instrument { get; set; }
+        public string SecurityCode { get; set; }
         public string CounterParty { get; set; }
         public string CustomerPortfolioCode { get; set; }
         public IEnumerable<ValidationResult> Validate(ValidationContext validationContext)

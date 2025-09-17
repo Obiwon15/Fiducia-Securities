@@ -1,13 +1,7 @@
-﻿using LinqToExcel.Attributes;
+﻿using Ganss.Excel;
+using LinqToExcel.Attributes;
 using RetailCore_Securities_Management.Domain.Common;
 using RetailCore_Securities_Management.Domain.Entities;
-using System;
-using System.Collections.Generic;
-using System.ComponentModel.DataAnnotations;
-using System.ComponentModel.DataAnnotations.Schema;
-using System.Linq;
-using System.Text;
-using System.Threading.Tasks;
 
 namespace RetailCore_Securities_Management.Service.Features.BookingFeature.Models
 {
@@ -16,8 +10,8 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature.Model
         [ExcelColumn("S/N")]
         public string SerialNumber { get; set; } = "0";
 
-        [ExcelColumn("Instrument")]
-        public string Instrument { get; set; }
+        [ExcelColumn("Security Code")]
+        public string SecurityCode { get; set; }
 
         [ExcelColumn("Buy CounterParty")]
         public string BuyCounterParty { get; set; }
@@ -132,5 +126,62 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature.Model
         public List<TPSImportResponseModel> Results { get; set; }
     }
 
+
+    public class TPSImportExcelModel
+    {
+        [Column("S/N")]
+        public string SerialNumber { get; set; }
+
+        [Column("Security Code")]
+        public string SecurityCode { get; set; }
+
+        [Column("Buy CounterParty")]
+        public string BuyCounterParty { get; set; }
+
+        [Column("Sell CounterParty")]
+        public string SellCounterParty { get; set; }
+
+        [Column("Customer Portfolio/ID")]
+        public string CustomerPortfolio { get; set; }
+
+        [Column("Customer Account")]
+        public string CustomerAccount { get; set; }
+
+        [Column("Trade Date")]
+        public DateOnly TradeDate { get; set; }
+
+        [Column("Value Date")]
+        public DateOnly ValueDate { get; set; }
+
+        [Column("Face Value")]
+        public decimal FaceValue { get; set; }
+
+        [Column("Buy Price")]
+        public decimal? BuyPrice { get; set; }
+
+        [Column("Sell Price")]
+        public decimal? SellPrice { get; set; }
+
+        [Column("Buy Discount Rate")]
+        public decimal? BuyDiscountRate { get; set; }
+
+        [Column("Sell Discount Rate")]
+        public decimal? SellDiscountRate { get; set; }
+
+        [Column("Buy Consideration")]
+        public decimal BuyConsideration { get; set; }
+
+        [Column("Sell Consideration")]
+        public decimal SellConsideration { get; set; }
+
+        [Column("Net Settlement")]
+        public decimal? NetSettlement { get; set; }
+
+        [Column("Commission")]
+        public decimal Commission { get; set; }
+
+        [Column("Sec & FMDQ Charge")]
+        public decimal FMDQCharge { get; set; }
+    }
 
 }
