@@ -554,7 +554,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                     }
 
 
-                    var counterParty = await ValidateCounterPartyAsync(model.CounterParty);
+                    var counterParty = await GetCustomerWithName(model.CounterParty);
                     if (counterParty is null)
                     {
                         errors.Add($"Counter Party not found for trade {model.CounterParty}");
@@ -562,7 +562,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                     }
 
 
-                    var depository = await ValidateCounterPartyAsync(model.Depository);
+                    var depository = await GetCustomerWithName(model.Depository);
                     if (depository is null)
                     {
                         errors.Add($"Depository not found for trade {model.Depository}");
@@ -591,15 +591,18 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                         DiscountRate = model.DiscountRate,
                         BookingTransactionType = BookingTransactionType.SoloTrade,
                         ProductType = product.ProductType,
-                        CounterPartyId = counterParty.Id.ToString(),
+                        CounterPartyId = counterParty.Data.CustomerRecordRecords.FirstOrDefault()?.CustomerId,
                         CustomerPortfolioId = customerPortfolio.Id,
-                        Depository = depository.Depository,
+                        Depository = model.Depository,
                         SubAccountId = null,
                         IsDraft = model.IsDraft,
                         TradeDirection = model.TradeDirection,
                         SecurityCode = model.SecurityCode,
                         CustomerPortfolioCode = model.CustomerPortfolioCode,
-                        CounterParty = model.CounterParty
+                        CounterParty = model.CounterParty,
+                        BulkUploadId = bulkUploadId,
+                        BulkUploadSequence = responses.Count + 1,
+                        BulkUploadTotalCount = responses.Count
                     };
 
                     if (product.ProductType == ProductType.InterestBearing)
@@ -910,12 +913,12 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                 }
 
                 // Check if instrument already exists in booking
-             /*   var existingInstrument = (await _repo.GetAllQueryable(x => x.SecurityCode == model.SecurityCode)).FirstOrDefault();
-                if (existingInstrument is not null)
-                {
-                    response.Errors.Add($"Security Code{model.SecurityCode} already exists in bookings.");
-                    response.Status = false;
-                }*/
+                /*   var existingInstrument = (await _repo.GetAllQueryable(x => x.SecurityCode == model.SecurityCode)).FirstOrDefault();
+                   if (existingInstrument is not null)
+                   {
+                       response.Errors.Add($"Security Code{model.SecurityCode} already exists in bookings.");
+                       response.Status = false;
+                   }*/
 
                 results.Add(response);
             }
@@ -927,17 +930,6 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                 Failed = results.Count(x => !x.Status),
                 Results = results
             };
-        }
-
-        private async Task<SecurityBooking> ValidateCounterPartyAsync(string counterPartyName)
-        {
-            if (string.IsNullOrWhiteSpace(counterPartyName))
-                return null;
-
-            var normalizedName = counterPartyName.Trim().ToLower();
-            var sql = "SELECT * FROM \"SecurityBookings\" WHERE LOWER(TRIM(\"CounterPartyName\")) = @counterParty LIMIT 1";
-            var counterParties = await _repo.ExecuteSqlQueryAsync<SecurityBooking>(sql, new { counterParty = normalizedName });
-            return counterParties.FirstOrDefault();
         }
 
         private static bool AreEqual(decimal? val1, decimal? val2, decimal tolerance = 0.01m)
