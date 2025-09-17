@@ -1068,8 +1068,8 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
 
             try
             {
-                var custBaseUrl = Environment.GetEnvironmentVariable(EnvNames.CustomerUrl)
-                    ?? throw new ValidationException($"Missing environment variable: {EnvNames.CustomerUrl}");
+                var custBaseUrl = Environment.GetEnvironmentVariable(EnvNames.TreasuryTrade)
+                    ?? throw new ValidationException($"Missing environment variable: {EnvNames.TreasuryTrade}");
                 var loginResponse = await _loginService.SystemUserLogin();
                 if (string.IsNullOrWhiteSpace(loginResponse?.access))
                     throw new ValidationException($"Authentication failed for user");

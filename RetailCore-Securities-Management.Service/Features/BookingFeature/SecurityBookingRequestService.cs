@@ -353,6 +353,15 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                 securityBooking.DirtyPrice = model.DirtyPrice.Value;
                 securityBooking.AccruedInterest = model.AccruedInterest.Value;
 
+                securityBooking.SecurityCode = product.SecurityCode;
+                securityBooking.SecurityName = product.SecurityName;
+                securityBooking.Currency = product.Currency;
+                securityBooking.Issuer = product.Issuer;
+                securityBooking.MaturityDate = product.MaturityDate;
+                securityBooking.TradeDate = model.TradeDate.Value;
+                securityBooking.ValueDate = model.ValueDate.Value;
+                securityBooking.Yield = model.Yield ?? 0;
+
                 //await _securityBookingRepository.AddAsync(securityBooking);
 
                 //request.SecurityBookingId = securityBooking.Id;
@@ -532,6 +541,16 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                 // securityBooking.DirtyPrice = model.DirtyPrice.Value;
                 securityBooking.DiscountValue = model.DiscountValue.Value;
                 securityBooking.DiscountRate = model.DiscountRate.Value;
+
+                securityBooking.SecurityCode = product.SecurityCode;
+                securityBooking.SecurityName = product.SecurityName;
+                securityBooking.Currency = product.Currency;
+                securityBooking.Issuer = product.Issuer;
+                securityBooking.MaturityDate = product.MaturityDate;
+                securityBooking.TradeDate = model.TradeDate.Value;
+                securityBooking.ValueDate = model.ValueDate.Value;
+                securityBooking.Yield = model.Yield ?? 0;
+
                 await _securityBookingRepository.AddAsync(securityBooking);
                 request.SecurityBookingId = securityBooking.Id;
             }
@@ -919,7 +938,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
             st.TradeDate = model.TradeDate.Value;
             // st.CustodyFee = model.CustodyFee;
             st.FMDQCharge = model.FMDQCharge;
-            st.Price = model.Price.Value;
+            st.Price = model.Price ?? 0;
             st.FaceValue = model.FaceValue.Value;
             st.SecurityCode = product.SecurityCode;
             st.SecurityName = product.SecurityName;
@@ -948,8 +967,8 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
 
             if (!existed)
             {
-                if (model.Price is null)
-                    throw new ValidationException("Price is null");
+                //if (model.Price is null)
+                //    throw new ValidationException("Price is null");
 
                 //if (model.TradeDirection == TradeDirection.Buy)
                 //{
@@ -979,9 +998,9 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                 securityBooking.Consideration = model.Consideration.Value;
                 //securityBooking.Commission = model.Commission.Value;
 
-                securityBooking.Price = model.Price.Value;
-                securityBooking.DirtyPrice = model.DirtyPrice.Value;
-                securityBooking.DiscountRate = model.DiscountRate.Value;
+                securityBooking.Price = model.Price ?? 0;
+                securityBooking.DirtyPrice = model.DirtyPrice ?? 0;
+                securityBooking.DiscountRate = model.DiscountRate ?? 0;
                 await _securityBookingRepository.AddAsync(securityBooking);
                 request.SecurityBookingId = securityBooking.Id;
             }
