@@ -545,6 +545,12 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
             {
                 try
                 {
+                    if (string.IsNullOrWhiteSpace(model.SecurityCode))
+                    {
+                        errors.Add($"Security Code is required");
+                        continue;
+                    }
+
                     var productQuery = await _repoProduct.GetAllQueryable(x => x.SecurityCode.Trim().ToLower() == model.SecurityCode.Trim().ToLower());
                     var product = productQuery.FirstOrDefault();
                     if (product is null)
