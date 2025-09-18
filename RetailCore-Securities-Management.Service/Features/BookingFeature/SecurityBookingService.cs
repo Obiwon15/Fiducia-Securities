@@ -417,17 +417,20 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                     if (!string.IsNullOrWhiteSpace(model.Depository))
                     {
                         var depository = await ValidatecounterParty(model.Depository);
-                        if (depository == null)
-                        {
+                        if (depository?.Data?.CustomerRecordRecords is not null &&
+                              depository.Data.CustomerRecordRecords.Any())
+                            response.Depository = model.Depository;
+                        else
                             response.Errors.Add($"Depository '{model.Depository}' does not exist");
-                        }
                     }
 
                     var counterParty = await ValidatecounterParty(model.CounterParty);
-                    if (counterParty == null)
-                    {
+
+                    if (counterParty?.Data?.CustomerRecordRecords is not null &&
+                            counterParty.Data.CustomerRecordRecords.Any())
+                        response.CounterParty = model.CounterParty;
+                    else
                         response.Errors.Add($"Counter Party '{model.CounterParty}' does not exist");
-                    }
 
                     if (!string.IsNullOrWhiteSpace(model.CustomerPortfolioCode))
                     {
@@ -476,6 +479,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                                     var bondResponse = _bondCalculationService.AllBondCalc(bondCalcModel);
                                     if (bondResponse.Succeeded && bondResponse.Data != null)
                                     {
+                                        response.Yield = bondResponse.Data.YieldRate;
                                         var calculatedConsideration = bondResponse.Data.BondConsideration;
                                         if (!AreEqual(calculatedConsideration, model.Consideration))
                                         {
@@ -502,6 +506,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                                     var discountResponse = _discountCalculatorService.All_PN_Calculation(discountCalcModel);
                                     if (discountResponse.Succeeded && discountResponse.Data != null)
                                     {
+                                        response.Yield = discountResponse.Data.TrueYieldPercent;
                                         var calculatedConsideration = discountResponse.Data.TotalConsideration;
                                         if (!AreEqual(calculatedConsideration, model.Consideration))
                                         {
