@@ -1,5 +1,4 @@
-﻿using Azure;
-using Ganss.Excel;
+﻿using Ganss.Excel;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Http;
 using RetailCore_Securities_Management.Domain.Common;
