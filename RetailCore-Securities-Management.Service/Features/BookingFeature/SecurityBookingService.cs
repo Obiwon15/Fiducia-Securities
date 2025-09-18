@@ -416,14 +416,14 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
 
                     if (!string.IsNullOrWhiteSpace(model.Depository))
                     {
-                        var depository = await GetCustomerWithName(model.Depository);
+                        var depository = await ValidatecounterParty(model.Depository);
                         if (depository == null)
                         {
                             response.Errors.Add($"Depository '{model.Depository}' does not exist");
                         }
                     }
 
-                    var counterParty = await GetCustomerWithName(model.CounterParty);
+                    var counterParty = await ValidatecounterParty(model.CounterParty);
                     if (counterParty == null)
                     {
                         response.Errors.Add($"Counter Party '{model.CounterParty}' does not exist");
@@ -560,7 +560,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                     }
 
 
-                    var counterParty = await GetCustomerWithName(model.CounterParty);
+                    var counterParty = await ValidatecounterParty(model.CounterParty);
                     if (counterParty is null)
                     {
                         errors.Add($"Counter Party not found for trade {model.CounterParty}");
@@ -568,7 +568,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                     }
 
 
-                    var depository = await GetCustomerWithName(model.Depository);
+                    var depository = await ValidatecounterParty(model.Depository);
                     if (depository is null)
                     {
                         errors.Add($"Depository not found for trade {model.Depository}");
@@ -1056,7 +1056,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
 
             return new AppResponse<List<Guid>>(processedIds, errorMessage ?? successMessage, errors.Any() ? string.Join("; ", errors) : null);
         }
-        public async Task<CustomerRecordResponse> GetCustomerWithName(string customerName)
+        public async Task<CustomerRecordResponse> ValidatecounterParty(string customerName)
         {
             if (string.IsNullOrWhiteSpace(customerName))
                 throw new ValidationException("Customer name is required");
@@ -1074,7 +1074,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                 var customerData = await _htppHelper.GetData<CustomerRecordResponse>(
                     custUrl,
                     loginResponse.access,
-                    nameof(GetCustomerWithName)
+                    nameof(ValidatecounterParty)
                 );
 
                 return customerData;
