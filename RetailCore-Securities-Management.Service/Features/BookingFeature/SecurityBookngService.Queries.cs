@@ -151,7 +151,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
 
                     return new IBISecurity
                     {
-                        InstrumentName = product.InstrumentName,
+                        InstrumentName = product.SecurityCode,
                         MaturityDate = product.MaturityDate,
                         //DaysToMaturity = daysToMaturity.ToString(),
                         BookValue = b.Consideration,
@@ -321,7 +321,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
 
                     return new DISecurity
                     {
-                        InstrumentName = product.InstrumentName,
+                        InstrumentName = product.SecurityCode,
                         MaturityDate = product.MaturityDate.ToString("yyyy-MM-dd"),
                         DaysToMaturity = daysToMaturity.ToString(),
                         BookValue = bookValue,
