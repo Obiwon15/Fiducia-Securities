@@ -101,7 +101,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature.Model
         public string Depository { get; set; }
 
         [Column("Customer Account")]
-        public string CustomerAccount { get; set; }
+        public string CustomerAccountNo { get; set; }
 
         public bool IsDraft { get; set; } = false;
        
