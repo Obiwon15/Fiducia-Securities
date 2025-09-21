@@ -610,7 +610,9 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                         CounterParty = model.CounterParty,
                         BulkUploadId = bulkUploadId,
                         BulkUploadSequence = responses.Count + 1,
-                        BulkUploadTotalCount = responses.Count
+                        BulkUploadTotalCount = responses.Count,
+                        CustomerAccountNo = model.CustomerAccount,
+                        CounterPartyName = counterParty.Data.CustomerRecordRecords.FirstOrDefault()?.CustomerName,
                     };
 
                     if (product.ProductType == ProductType.InterestBearing)
