@@ -347,7 +347,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                 var response = new SoloTradeImportResponseModel
                 {
                     SecurityCode = model.SecurityCode,
-                    CustomerAccount = model.CustomerAccount,
+                    CustomerAccount = model.CustomerAccountNo,
                     TradeDirection = model.TradeDirection,
                     CounterParty = model.CounterParty,
                     CustomerPortfolioCode = model.CustomerPortfolioCode,
@@ -371,7 +371,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                     response.Errors.Add("Counter Party is required.");
                 if (string.IsNullOrWhiteSpace(model.CustomerPortfolioCode))
                     response.Errors.Add("Customer Portfolio Code is required.");
-                if (string.IsNullOrWhiteSpace(model.CustomerAccount))
+                if (string.IsNullOrWhiteSpace(model.CustomerAccountNo))
                     response.Errors.Add("Customer Account is required.");
 
 
@@ -435,11 +435,11 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                     {
                         var customerPortfolio = await _repoCustomerPortfolio.GetBy(c =>
                                         c.PortfolioCode.Trim().ToLower() == model.CustomerPortfolioCode.Trim().ToLower() &&
-                                        c.AccountNumber.Trim().ToLower() == model.CustomerAccount.Trim().ToLower()
+                                        c.AccountNumber.Trim().ToLower() == model.CustomerAccountNo.Trim().ToLower()
                         );
                         if (customerPortfolio == null)
                         {
-                            response.Errors.Add($"Customer Portfolio Code '{model.CustomerPortfolioCode}' or Account Number '{model.CustomerAccount}' does not match");
+                            response.Errors.Add($"Customer Portfolio Code '{model.CustomerPortfolioCode}' or Account Number '{model.CustomerAccountNo}' does not match");
 
                         }
                     }
@@ -611,7 +611,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                         BulkUploadId = bulkUploadId,
                         BulkUploadSequence = responses.Count + 1,
                         BulkUploadTotalCount = responses.Count,
-                        CustomerAccountNo = model.CustomerAccount,
+                        CustomerAccountNo = model.CustomerAccountNo,
                         CounterPartyName = counterParty.Data.CustomerRecordRecords.FirstOrDefault()?.CustomerName,
                     };
 
