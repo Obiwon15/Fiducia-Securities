@@ -143,6 +143,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature.Model
         public string SecurityCode { get; set; }
         public TradeDirection TradeDirection { get; set; }
         public string CounterParty { get; set; }
+        public string CounterPartyId { get; set; }
         public string CustomerPortfolioCode { get; set; }
         public DateOnly TradeDate { get; set; }
         public DateOnly ValueDate { get; set; }
