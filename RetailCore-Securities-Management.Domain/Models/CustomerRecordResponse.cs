@@ -24,4 +24,6 @@ public class CustomerRecord
     public string CustomerName { get; set; }
     [JsonPropertyName("customerId")]
     public string CustomerId { get; set; }
+    [JsonPropertyName("counterPartyId")]
+    public string CounterPartyId { get; set; }
 }

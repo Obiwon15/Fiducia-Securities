@@ -415,8 +415,8 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
 
                     if (!string.IsNullOrWhiteSpace(model.Depository))
                     {
-                        var isValidDepository = await ValidateDepositoryOrCounterPartyExists(model.Depository);
-                        if (isValidDepository)
+                        var validDepository = await ValidateDepositoryOrCounterPartyRecord(model.Depository);
+                        if (validDepository is not null) 
                             response.Depository = model.Depository;
                         else
                             response.Errors.Add($"Depository '{model.Depository}' does not exist");
@@ -424,9 +424,12 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
 
                     if (!string.IsNullOrWhiteSpace(model.CounterParty))
                     {
-                        var isValidCounterParty = await ValidateDepositoryOrCounterPartyExists(model.CounterParty);
-                        if (isValidCounterParty)
+                        var validCounterParty = await ValidateDepositoryOrCounterPartyRecord(model.CounterParty);
+                        if (validCounterParty is not null)
+                        {
                             response.CounterParty = model.CounterParty;
+                            response.CounterPartyId = validCounterParty.CounterPartyId;
+                        }
                         else
                             response.Errors.Add($"Counter Party '{model.CounterParty}' does not exist");
                     }
@@ -563,15 +566,15 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                         continue;
                     }
 
-                    var counterParty = await ValidateCustomerRecord(model.CounterParty);
+                    var counterParty = await ValidateDepositoryOrCounterPartyRecord(model.CounterParty);
                     if (counterParty is null)
                     {
                         errors.Add($"Counter Party not found for trade {model.CounterParty}");
                         continue;
                     }
 
-                    var depository = await ValidateDepositoryOrCounterPartyExists(model.Depository);
-                    if (!depository)
+                    var depository = await ValidateDepositoryOrCounterPartyRecord(model.Depository);
+                    if (depository is null)
                     {
                         errors.Add($"Depository not found for trade {model.Depository}");
                         continue;
@@ -599,7 +602,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                         DiscountRate = model.DiscountRate,
                         BookingTransactionType = BookingTransactionType.SoloTrade,
                         ProductType = product.ProductType,
-                        CounterPartyId = counterParty.Data.CustomerRecordRecords.FirstOrDefault()?.CustomerId,
+                        CounterPartyId = counterParty?.CounterPartyId,
                         CustomerPortfolioId = customerPortfolio.Id,
                         Depository = model.Depository,
                         SubAccountId = null,
@@ -612,7 +615,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                         BulkUploadSequence = responses.Count + 1,
                         BulkUploadTotalCount = responses.Count,
                         CustomerAccountNo = model.CustomerAccountNo,
-                        CounterPartyName = counterParty.Data.CustomerRecordRecords.FirstOrDefault()?.CustomerName,
+                        CounterPartyName = counterParty.CustomerName,
                     };
 
                     if (product.ProductType == ProductType.InterestBearing)
@@ -1061,26 +1064,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
             return new AppResponse<List<Guid>>(processedIds, errorMessage ?? successMessage, errors.Any() ? string.Join("; ", errors) : null);
         }
 
-        private async Task<bool> ValidateDepositoryOrCounterPartyExists(string depositoryName)
-        {
-            if (string.IsNullOrWhiteSpace(depositoryName))
-                return false;
-
-            try
-            {
-                var depositoryResponse = await ValidateCustomerRecord(depositoryName);
-                if (depositoryResponse?.Data?.CustomerRecordRecords == null ||
-                    !depositoryResponse.Data.CustomerRecordRecords.Any())
-                    return false;
-                return true;
-            }
-            catch (Exception ex)
-            {
-                return false;
-            }
-        }
-
-        public async Task<CustomerRecordResponse> ValidateCustomerRecord(string customerName)
+        public async Task<CustomerRecord> ValidateDepositoryOrCounterPartyRecord(string customerName)
         {
             if (string.IsNullOrWhiteSpace(customerName))
                 throw new ValidationException("Customer name is required");
@@ -1098,10 +1082,10 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                 var customerData = await _htppHelper.GetData<CustomerRecordResponse>(
                     custUrl,
                     loginResponse.access,
-                    nameof(ValidateCustomerRecord)
+                    nameof(ValidateDepositoryOrCounterPartyRecord)
                 );
 
-                return customerData;
+                return customerData?.Data?.CustomerRecordRecords?.FirstOrDefault();
             }
             catch (Exception ex)
             {
