@@ -55,6 +55,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature.Model
         [ExcelColumn("Sec & FMDQ Charge")]
         public decimal FMDQCharge { get; set; }
 
+        public string CustomerAccount { get; set; }
         public bool IsDraft { get; set; }
 
     }
