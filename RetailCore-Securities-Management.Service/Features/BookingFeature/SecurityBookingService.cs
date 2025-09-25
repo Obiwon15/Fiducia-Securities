@@ -792,6 +792,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                 FMDQCharge = x.FMDQCharge,
                 BuyDiscountRate = x.BuyDiscountRate,
                 SellDiscountRate = x.SellDiscountRate,
+                CustomerAccount = x.CustomerAccount,
                 IsDraft = true
             })];
             return models;
@@ -821,6 +822,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                     FMDQCharge = model.FMDQCharge,
                     FaceValue = model.FaceValue,
                     Errors = new List<string>(),
+                    CustomerAccount = model.CustomerAccount,
                     Status = true // Default to true, will be updated on failure
                 };
 
