@@ -1,9 +1,6 @@
 ﻿using ClosedXML.Excel;
-using Ganss.Excel;
+using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Http;
-using Microsoft.AspNetCore.Mvc;
-using Microsoft.EntityFrameworkCore;
-using NPOI.SS.UserModel;
 using RetailCore_Securities_Management.Domain.Common;
 using RetailCore_Securities_Management.Domain.Entities;
 using RetailCore_Securities_Management.Domain.Entities.Booking;
@@ -14,13 +11,10 @@ using RetailCore_Securities_Management.Service.Features.ActivityLogFeatures;
 using RetailCore_Securities_Management.Service.Features.BondCalculationFeature;
 using RetailCore_Securities_Management.Service.Features.BondCalculationFeature.Model;
 using RetailCore_Securities_Management.Service.Features.BookingFeature.Models;
-using RetailCore_Securities_Management.Service.Features.BookingFeature.Validators;
 using RetailCore_Securities_Management.Service.Features.DiscountCalculationFeature.cs;
 using RetailCore_Securities_Management.Service.Features.DiscountCalculationFeature.cs.Models;
-using Microsoft.EntityFrameworkCore;
 using System.ComponentModel.DataAnnotations;
 using System.Text.Json;
-using Microsoft.AspNetCore.Hosting;
 
 
 namespace RetailCore_Securities_Management.Service.Features.BookingFeature

@@ -832,6 +832,8 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                 securityBooking.AccruedInterest = model.AccruedInterest.Value;
                 await _securityBookingRepository.AddAsync(securityBooking);
                 request.SecurityBookingId = securityBooking.Id;
+
+                await _repo.UpdateAsync(request);
             }
             else
             {
