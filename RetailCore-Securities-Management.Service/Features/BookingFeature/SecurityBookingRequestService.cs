@@ -1,13 +1,10 @@
-﻿using Azure.Core;
-using DocumentFormat.OpenXml.Office2019.Drawing.Model3D;
-using Excel.FinancialFunctions;
+﻿using Excel.FinancialFunctions;
 using RetailCore_Securities_Management.Domain.Common;
 using RetailCore_Securities_Management.Domain.Entities;
 using RetailCore_Securities_Management.Domain.Entities.Booking;
 using RetailCore_Securities_Management.Domain.Entities.GLMapping;
 using RetailCore_Securities_Management.Domain.Models;
 using RetailCore_Securities_Management.Infrastructure;
-using RetailCore_Securities_Management.Infrastructure.Migrations;
 using RetailCore_Securities_Management.Service.Features.AccountEntryFeature;
 using RetailCore_Securities_Management.Service.Features.ActivityLogFeatures;
 using RetailCore_Securities_Management.Service.Features.BondCalculationFeature;
@@ -15,12 +12,9 @@ using RetailCore_Securities_Management.Service.Features.BookingFeature.Models;
 using RetailCore_Securities_Management.Service.Features.CustomerPortfolioFeature;
 using RetailCore_Securities_Management.Service.Features.DiscountCalculationFeature.cs;
 using RetailCore_Securities_Management.Service.Features.JournalPostingFeatures;
-using RetailCore_Securities_Management.Service.Features.JournalPostingFeatures.Models;
 using RetailCore_Securities_Management.Service.Features.ProductRequestFeature.Models;
-using RetailCore_Securities_Management.Service.Util;
 using System.ComponentModel.DataAnnotations;
 using System.Text.Json;
-using System.Xml.Serialization;
 
 namespace RetailCore_Securities_Management.Service.Features.BookingFeature
 {

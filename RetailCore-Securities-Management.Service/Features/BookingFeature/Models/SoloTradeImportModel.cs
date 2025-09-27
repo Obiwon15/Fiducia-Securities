@@ -1,4 +1,4 @@
-using System.ComponentModel.DataAnnotations.Schema;
+using Ganss.Excel;
 using RetailCore_Securities_Management.Domain.Common;
 using RetailCore_Securities_Management.Domain.Entities;
 using RetailCore_Securities_Management.Domain.Entities.Booking;
@@ -7,13 +7,13 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature.Model
 {
     public class SoloTradeTemplateModel
     {
-        [Column("TradeDate")]
+        [Column("Trade Date")]
         public DateOnly TradeDate { get; set; }
 
-        [Column("ValueDate")]
+        [Column("Value Date")]
         public DateOnly ValueDate { get; set; }
 
-        [Column("FaceValue")]
+        [Column("Face Value")]
         public decimal FaceValue { get; set; }
 
         [Column("Price")]
@@ -25,17 +25,17 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature.Model
         [Column("Commission")]
         public decimal Commission { get; set; }
 
-        [Column("FMDQCharge")]
+        [Column("FMDQ Charge")]
         public decimal FMDQCharge { get; set; }
 
         [Column("Yield")]
         public decimal? Yield { get; set; }
 
-        [Column("DiscountRate")]
+        [Column("Discount Rate")]
         public decimal? DiscountRate { get; set; }
 
-        [Column("Instrument")]
-        public string Instrument { get; set; }
+        [Column("Security Code")]
+        public string SecurityCode { get; set; }
 
         [Column("Trade Direction")]
         public TradeDirection TradeDirection { get; set; }
@@ -48,18 +48,21 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature.Model
 
         [Column("Depository")]
         public string Depository { get; set; }
+
+        [Column("Customer Account")]
+        public string CustomerAccount  { get; set; }
     }
 
     public class SoloTradeImportModel
     {
 
-        [Column("TradeDate")]
+        [Column("Trade Date")]
         public DateOnly TradeDate { get; set; }
 
-        [Column("ValueDate")]
+        [Column("Value Date")]
         public DateOnly ValueDate { get; set; }
 
-        [Column("FaceValue")]
+        [Column("Face Value")]
         public decimal FaceValue { get; set; }
 
         [Column("Price")]
@@ -71,19 +74,19 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature.Model
         [Column("Commission")]
         public decimal Commission { get; set; }
 
-        [Column("FMDQCharge")]
+        [Column("FMDQ Charge")]
         public decimal FMDQCharge { get; set; }
 
         [Column("Yield")]
         public decimal? Yield { get; set; }
 
-        [Column("DiscountRate")]
+        [Column("Discount Rate")]
         public decimal? DiscountRate { get; set; }
 
         public ProductType ProductType { get; set; }
 
-        [Column("Instrument")]
-        public string Instrument { get; set; }
+        [Column("Security Code")]
+        public string SecurityCode { get; set; }
 
         [Column("Trade Direction")]
         public TradeDirection TradeDirection { get; set; }
@@ -96,6 +99,10 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature.Model
 
         [Column("Depository")]
         public string Depository { get; set; }
+
+        [Column("Customer Account")]
+        public string CustomerAccountNo { get; set; }
+
         public bool IsDraft { get; set; } = false;
        
 
@@ -125,6 +132,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature.Model
         public ProductState State { get; set; }
         public CountBasis CountBasis { get; set; }
         public Security_Category? InterestBearingInstrumentType { get; set; }
+        public string CustomerAccount { get; set; }
     }
 
     public class SoloTradeImportResponseModel
@@ -132,9 +140,10 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature.Model
         public bool Status { get; set; } = true;
         public List<string> Errors { get; set; } = new();
         public Guid Id { get; set; } = Guid.NewGuid();
-        public string Instrument { get; set; }
+        public string SecurityCode { get; set; }
         public TradeDirection TradeDirection { get; set; }
         public string CounterParty { get; set; }
+        public string CounterPartyId { get; set; }
         public string CustomerPortfolioCode { get; set; }
         public DateOnly TradeDate { get; set; }
         public DateOnly ValueDate { get; set; }
@@ -146,6 +155,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature.Model
         public decimal FMDQCharge { get; set; }
         public decimal? Yield { get; set; }
         public decimal? DiscountRate { get; set; }
+        public string CustomerAccount { get; set; }
         public ProductDetailsModel ProductDetails { get; set; }
     }
     public class SoloTradeImportValidationSummary

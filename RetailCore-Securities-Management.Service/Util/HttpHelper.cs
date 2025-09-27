@@ -103,8 +103,11 @@ namespace RetailCore_Securities_Management.Service.Util
             var _client = _httpClientFactory.CreateClient();
             if (_client.DefaultRequestHeaders.Authorization == null)
             {
+                if (!token.StartsWith("Bearer ", StringComparison.OrdinalIgnoreCase))
+                {
+                    token = $"Bearer {token}";
+                }
                 _client.DefaultRequestHeaders.Add("Authorization", $"{token}");
-
             }
             var response = await _client.GetAsync(url);
             var datastring = await response.Content.ReadAsStringAsync();
