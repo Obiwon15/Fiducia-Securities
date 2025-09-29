@@ -535,7 +535,11 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
 
             securityrecords = securityrecords.OrderByDescending(c => c.Updated_At).AsQueryable();
 
-            var totalSecurityValue = securityrecords.Sum(c => c.Position);
+            var totalSecurityValue = securityrecords
+                    .Where(c => c.BookingTransactionType != BookingTransactionType.ThirdParty
+                             && c.BookingTransactionType != BookingTransactionType.SoloTrade
+                             && c.BookingTransactionType != BookingTransactionType.Settlement)
+                    .Sum(c => c.Position);
 
             var totalFVPL = securityrecords.Where(c => c.Portfolio_Type_Category == Portfolio_Type_Category.FVPL).Sum(c => c.Position);
 
