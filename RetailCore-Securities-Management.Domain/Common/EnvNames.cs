@@ -4,7 +4,7 @@
     {
         public const string CustomerUrl = "CUSTOMER_MGMT_API_URL";
         public const string AccountBalanceUrl = "AccountBalanceUrl";
-        public const string AccountingUrl = "CAMS_POST_JOURNAL_API_URL";
+        public const string journalPostingUrl = "CAMS_POST_JOURNAL_API_URL";
         public const string AuditLogUrl = "AUDIT_LOGGER_API_URL";
         public const string EodUser = "EodUser";
         public const string ServiceKey = "Service_Key";

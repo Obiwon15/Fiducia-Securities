@@ -28,9 +28,9 @@ namespace RetailCore_Securities_Management.Service.Features.JournalPostingFeatur
 
             // model.JournalDefaults(user,user);
             //var baseUrl = "https://dev-peerless-seabaas-centraljournalposting.sterling.ng";
-            var baseUrl = Environment.GetEnvironmentVariable(EnvNames.AccountingUrl);
+            var baseUrl = Environment.GetEnvironmentVariable(EnvNames.journalPostingUrl);
 
-            var url = $"{baseUrl}/postjournal/investment";
+            var url = $"{baseUrl}/postjournal";
 
             _logger.LogInformation($" JournalPost Request: {JsonConvert.SerializeObject(model)}");
 
