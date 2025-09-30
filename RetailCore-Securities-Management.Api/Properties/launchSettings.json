@@ -44,7 +44,7 @@
         "FiscalPeriodUrl": "https://retailcore-fiscalperiod-api.dev.bepeerless.co",
         "EOC_ACTIVITY_LOG_URL": "http://88.99.168.129:30977",
         "TREASURY_TRADE_API_URL": "https://treasury-trade-services.dev.bepeerless.co",
-        "CAMS_POST_JOURNAL_API_URL": "http://116.203.33.39:30950"
+        "CAMS_POST_JOURNAL_API_URL": "https://peerless-seabaas-centraljournalposting.dev.bepeerless.co"
       }
     }
   }
