@@ -461,8 +461,8 @@ public class CouponPaymentService : ICouponPaymentService
                     retryCount, booking.Id, transactionId);
             }
 
-            var baseUrl = Environment.GetEnvironmentVariable(EnvNames.AccountingUrl);
-            var url = $"{baseUrl}/postjournal/investment";
+            var baseUrl = Environment.GetEnvironmentVariable(EnvNames.journalPostingUrl);
+            var url = $"{baseUrl}/postjournal";
 
             _logger.LogInformation(
                 "Posting coupon payment journal - Booking: {BookingId}, Amount: {Amount}, TransactionId: {TransactionId}",

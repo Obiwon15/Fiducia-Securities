@@ -345,9 +345,9 @@ namespace Securities_Maturity_Processing.Services
 
         public async Task<JournalPostResponse> PostJournal(JournalPostModel model, AppUser user, string token)
         {
-            var baseUrl = Environment.GetEnvironmentVariable(EnvNames.AccountingUrl);
+            var baseUrl = Environment.GetEnvironmentVariable(EnvNames.journalPostingUrl);
 
-            var url = $"{baseUrl}/postjournal/investment";
+            var url = $"{baseUrl}/postjournal";
 
             _logger.LogInformation($" JournalPost Request: {JsonConvert.SerializeObject(model)}");
 

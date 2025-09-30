@@ -444,8 +444,8 @@ public class InterestAccrualService : IInterestAccrualService
                 };
             }
 
-            var baseUrl = Environment.GetEnvironmentVariable(EnvNames.AccountingUrl);
-            var url = $"{baseUrl}/postjournal/investment";
+            var baseUrl = Environment.GetEnvironmentVariable(EnvNames.journalPostingUrl);
+            var url = $"{baseUrl}/postjournal";
 
             _logger.LogInformation(
                 "Posting journal - Transaction: {TransactionId}, URL: {Url}",
