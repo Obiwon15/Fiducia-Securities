@@ -11,7 +11,7 @@
         public const string EodPassword = "SystemUserPassword";
         public const string AuthUrl = "AUTH_SERVICE_API_URL";
         public const string CurrencyUrl = "CURRENCY_API_URL";
-        public const string TaxandCharges = "PRODUCT_MGMT_API_URL";
+        public const string TaxandCharges = "CHARGE_ENGINE_API_URL";
         public const string NotificationUrl = "NOTIFICATION_SVC_API_URL";
         public const string AccountLookup = "CAMS_ACCOUNT_ENQUIRIES_API_URL";
         public const string TreasuryTrade = "TREASURY_TRADE_API_URL";
