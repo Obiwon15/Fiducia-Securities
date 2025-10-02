@@ -750,7 +750,6 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
             else
                 await BookDiscountInstrumentForTPSettlementTrade(request, user, token, model, securityBooking, product, description, existed, existingSecurity, fmdqAccount, commissionAccount);
 
-
             await _activitylogService.AddLog(new() { Description = "Third Party Settlement approved successfully", SecurityBookingRequestId = request.Id });
 
         }
