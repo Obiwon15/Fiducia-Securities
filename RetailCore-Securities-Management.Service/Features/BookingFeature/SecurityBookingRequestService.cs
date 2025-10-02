@@ -399,9 +399,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
             var customerPortfolio = await _customerPortfolioService.GetDetails(securityBooking.CustomerPortfolioId.Value);
 
             if (customerPortfolio?.Data == null)
-            {
                 throw new ValidationException("Customer portfolio not found");
-            }
 
             var customerAccountNumber = model.CustomerAccountNo;
 
@@ -584,10 +582,9 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
             }
 
             var customerPortfolio = await _customerPortfolioService.GetDetails(securityBooking.CustomerPortfolioId.Value);
+            
             if (customerPortfolio?.Data == null)
-            {
                 throw new ValidationException("Customer portfolio not found");
-            }
 
             var customerAccountNumber = model.CustomerAccountNo;
 
