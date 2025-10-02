@@ -923,6 +923,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                     st.BankInternalAccount = journalDetails.BankInternalAccount;
                     st.BankCommissionAccount = journalDetails.BankCommissionAccount;
                     st.BankFmdqAccount = journalDetails.BankFmdqAccount;
+                    st.TransactionId = journalDetails.TransactionId;
 
                     var allJournalPayloads = new List<string>();
                     var allJournalResponses = new List<string>();
@@ -1158,6 +1159,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                     st.BankInternalAccount = journalDetails.BankInternalAccount;
                     st.BankCommissionAccount = journalDetails.BankCommissionAccount;
                     st.BankFmdqAccount = journalDetails.BankFmdqAccount;
+                    st.TransactionId = journalDetails.TransactionId;
 
                     var allJournalPayloads = new List<string>();
                     var allJournalResponses = new List<string>();
