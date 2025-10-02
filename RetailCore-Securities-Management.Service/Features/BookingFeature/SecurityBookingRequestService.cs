@@ -407,6 +407,8 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
 
             st.IsCompleted = false;
             st.IsJournalPosted = false;
+            st.SecurityBookingRequestId = request.Id;
+            st.SecurityBookingId = securityBooking.Id;
             st.DestinationCasaAccount = customerAccountNumber;
 
             st.Approved_By = user.FullName;
@@ -592,6 +594,8 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
             st.TransactionId = journalTransactionCode;
             st.IsCompleted = false;
             st.IsJournalPosted = false;
+            st.SecurityBookingRequestId = request.Id;
+            st.SecurityBookingId = securityBooking.Id;
             st.DestinationCasaAccount = customerAccountNumber;
             st.Approved_By = user.FullName;
             st.Approved_By_Id = user.UserId;
@@ -868,9 +872,16 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
 
             var customerAccountNumber = model.CustomerAccountNo;
 
+            st.TransactionId = journalTransactionCode;
             st.IsCompleted = false;
             st.IsJournalPosted = false;
-
+            st.SecurityBookingRequestId = request.Id;
+            st.SecurityBookingId = securityBooking.Id;
+            st.DestinationCasaAccount = customerAccountNumber;
+            st.Approved_By = user.FullName;
+            st.Approved_By_Id = user.UserId;
+            st.Approved_By_Branch_Id = user.BranchCode;
+            st.ApprovedOn = DateTime.UtcNow;
 
             try
             {
@@ -912,6 +923,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                     st.BankInternalAccount = journalDetails.BankInternalAccount;
                     st.BankCommissionAccount = journalDetails.BankCommissionAccount;
                     st.BankFmdqAccount = journalDetails.BankFmdqAccount;
+
                 }
 
                 st.IsCompleted = true;
@@ -967,7 +979,6 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
 
             //no longer in use : instead the account no provided by frontend is used instead
             //await SubAccountChecks(model.SubAccountId.Value, st.Consideration, st.BookingType, st.BookingTransactionType);
-
 
             if (!existed)
             {
@@ -1040,28 +1051,38 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
 
             var customerAccountNumber = model.CustomerAccountNo;
 
+            st.TransactionId = journalTransactionCode;
             st.IsCompleted = false;
             st.IsJournalPosted = false;
+            st.SecurityBookingRequestId = request.Id;
+            st.SecurityBookingId = securityBooking.Id;
+            st.DestinationCasaAccount = customerAccountNumber;
+            st.Approved_By = user.FullName;
+            st.Approved_By_Id = user.UserId;
+            st.Approved_By_Branch_Id = user.BranchCode;
+            st.ApprovedOn = DateTime.UtcNow;
 
             try
             {
-                await _accountingEntry.HandleTPSettlementTradeAccounting(
-                   customerAccountNumber: customerAccountNumber,
-                   bankInternalAccount: ledgerAccountNumber,
-                   bankCommissionAccount: commissionAccount,
-                   bankFmdqAccount: fmdqAccount,
-                   consideration: st.Consideration,
-                   commission: st.Commission,
-                   fmdqCharge: st.FMDQCharge ?? 0,
-                   buyConsideration: st.BuyConsideration,
-                   sellConsideration: st.SellConsideration,
-                   //tradeDirection: TradeDirection.Sell,
-                   securityName: st.SecurityName,
-                   isInterestBearing: false,
-                   transactionReference: journalTransactionCode,
-                   user: user,
-                   currency: st.Currency
-                   );
+                TPSTradeJournalDetails journalDetails = null;
+
+                journalDetails = await _accountingEntry.HandleTPSettlementTradeAccounting(
+                    customerAccountNumber: customerAccountNumber,
+                    bankInternalAccount: ledgerAccountNumber,
+                    bankCommissionAccount: commissionAccount,
+                    bankFmdqAccount: fmdqAccount,
+                    consideration: st.Consideration,
+                    commission: st.Commission,
+                    fmdqCharge: st.FMDQCharge ?? 0,
+                    buyConsideration: st.BuyConsideration,
+                    sellConsideration: st.SellConsideration,
+                    //tradeDirection: TradeDirection.Sell,
+                    securityName: st.SecurityName,
+                    isInterestBearing: false,
+                    transactionReference: journalTransactionCode,
+                    user: user,
+                    currency: st.Currency
+                    );
 
                 //if (model.TradeDirection == TradeDirection.Buy)
                 //{
@@ -1099,6 +1120,26 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                 //        currency: st.Currency
                 //    );
                 //}
+
+                if (journalDetails != null)
+                {
+                    st.CommissionJournalRemarks = journalDetails.CommissionJournalRemarks;
+                    st.CommissionDebitNarration = journalDetails.CommissionDebitNarration;
+                    st.CommissionCreditNarration = journalDetails.CommissionCreditNarration;
+
+                    st.FmdqJournalRemarks = journalDetails.FmdqJournalRemarks;
+                    st.FmdqDebitNarration = journalDetails.FmdqDebitNarration;
+                    st.FmdqCreditNarration = journalDetails.FmdqCreditNarration;
+
+                    st.ConsiderationJournalRemarks = journalDetails.ConsiderationJournalRemarks;
+                    st.ConsiderationDebitNarration = journalDetails.ConsiderationDebitNarration;
+                    st.ConsiderationCreditNarration = journalDetails.ConsiderationCreditNarration;
+
+                    st.CustomerAccountNumber = journalDetails.CustomerAccountNumber;
+                    st.BankInternalAccount = journalDetails.BankInternalAccount;
+                    st.BankCommissionAccount = journalDetails.BankCommissionAccount;
+                    st.BankFmdqAccount = journalDetails.BankFmdqAccount;
+                }
 
                 st.IsCompleted = true;
                 st.IsJournalPosted = true;
