@@ -1004,14 +1004,13 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                 //    st.Commission = (-model.Commission.Value);
                 //}
 
-                st.FaceValue = (-model.FaceValue.Value);
-                st.Consideration = (-model.Consideration.Value);
-                //st.Commission = (-model.Commission.Value);
+                st.FaceValue = (model.FaceValue.Value);
+                st.Consideration = (model.Consideration.Value);
 
                 securityBooking.FaceValue = model.FaceValue.Value;
                 securityBooking.Position = model.FaceValue.Value;
                 securityBooking.Consideration = model.Consideration.Value;
-                //securityBooking.Commission = model.Commission.Value;
+                securityBooking.Commission = model.Commission ?? 0;
 
                 securityBooking.Price = model.Price ?? 0;
                 securityBooking.DirtyPrice = model.DirtyPrice ?? 0;
