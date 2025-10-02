@@ -924,6 +924,26 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                     st.BankCommissionAccount = journalDetails.BankCommissionAccount;
                     st.BankFmdqAccount = journalDetails.BankFmdqAccount;
 
+                    var allJournalPayloads = new List<string>();
+                    var allJournalResponses = new List<string>();
+
+                    if (!string.IsNullOrEmpty(journalDetails.CommissionJournalPayload))
+                        allJournalPayloads.Add($"Commission: {journalDetails.CommissionJournalPayload}");
+                    if (!string.IsNullOrEmpty(journalDetails.CommissionJournalResponse))
+                        allJournalResponses.Add($"Commission: {journalDetails.CommissionJournalResponse}");
+
+                    if (!string.IsNullOrEmpty(journalDetails.FmdqJournalPayload))
+                        allJournalPayloads.Add($"FMDQ: {journalDetails.FmdqJournalPayload}");
+                    if (!string.IsNullOrEmpty(journalDetails.FmdqJournalResponse))
+                        allJournalResponses.Add($"FMDQ: {journalDetails.FmdqJournalResponse}");
+
+                    if (!string.IsNullOrEmpty(journalDetails.ConsiderationJournalPayload))
+                        allJournalPayloads.Add($"Consideration: {journalDetails.ConsiderationJournalPayload}");
+                    if (!string.IsNullOrEmpty(journalDetails.ConsiderationJournalResponse))
+                        allJournalResponses.Add($"Consideration: {journalDetails.ConsiderationJournalResponse}");
+
+                    st.JournalPayload = string.Join(" | ", allJournalPayloads);
+                    st.JournalResponse = string.Join(" | ", allJournalResponses);
                 }
 
                 st.IsCompleted = true;
@@ -1138,6 +1158,27 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                     st.BankInternalAccount = journalDetails.BankInternalAccount;
                     st.BankCommissionAccount = journalDetails.BankCommissionAccount;
                     st.BankFmdqAccount = journalDetails.BankFmdqAccount;
+
+                    var allJournalPayloads = new List<string>();
+                    var allJournalResponses = new List<string>();
+
+                    if (!string.IsNullOrEmpty(journalDetails.CommissionJournalPayload))
+                        allJournalPayloads.Add($"Commission: {journalDetails.CommissionJournalPayload}");
+                    if (!string.IsNullOrEmpty(journalDetails.CommissionJournalResponse))
+                        allJournalResponses.Add($"Commission: {journalDetails.CommissionJournalResponse}");
+
+                    if (!string.IsNullOrEmpty(journalDetails.FmdqJournalPayload))
+                        allJournalPayloads.Add($"FMDQ: {journalDetails.FmdqJournalPayload}");
+                    if (!string.IsNullOrEmpty(journalDetails.FmdqJournalResponse))
+                        allJournalResponses.Add($"FMDQ: {journalDetails.FmdqJournalResponse}");
+
+                    if (!string.IsNullOrEmpty(journalDetails.ConsiderationJournalPayload))
+                        allJournalPayloads.Add($"Consideration: {journalDetails.ConsiderationJournalPayload}");
+                    if (!string.IsNullOrEmpty(journalDetails.ConsiderationJournalResponse))
+                        allJournalResponses.Add($"Consideration: {journalDetails.ConsiderationJournalResponse}");
+
+                    st.JournalPayload = string.Join(" | ", allJournalPayloads);
+                    st.JournalResponse = string.Join(" | ", allJournalResponses);
                 }
 
                 st.IsCompleted = true;
