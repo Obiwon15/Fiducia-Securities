@@ -751,6 +751,8 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
             else
                 await BookDiscountInstrumentForTPSettlementTrade(request, user, token, model, securityBooking, product, description, existed, existingSecurity, fmdqAccount, commissionAccount);
 
+            await _repo.UpdateAsync(request);
+
             await _activitylogService.AddLog(new() { Description = "Third Party Settlement approved successfully", SecurityBookingRequestId = request.Id });
 
         }
@@ -836,7 +838,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                 await _securityBookingRepository.AddAsync(securityBooking);
                 request.SecurityBookingId = securityBooking.Id;
 
-                await _repo.UpdateAsync(request);
+                //await _repo.UpdateAsync(request);
             }
             else
             {
@@ -1035,6 +1037,8 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                 securityBooking.DiscountRate = model.DiscountRate ?? 0;
                 await _securityBookingRepository.AddAsync(securityBooking);
                 request.SecurityBookingId = securityBooking.Id;
+
+                //await _repo.UpdateAsync(request);
             }
             else
             {
