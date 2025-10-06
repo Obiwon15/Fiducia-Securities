@@ -38,7 +38,8 @@ namespace RetailCore_Securities_Management.Domain.Entities.Booking
         public Guid? BulkUploadId { get; set; }
         public int? BulkUploadSequence { get; set; }
         public int? BulkUploadTotalCount { get; set; }
-
-
+        public int Tenor { get; set; }
+        public decimal Rate { get; set; }
+        public int HoldingPeriod { get; set; }
     }
 }
