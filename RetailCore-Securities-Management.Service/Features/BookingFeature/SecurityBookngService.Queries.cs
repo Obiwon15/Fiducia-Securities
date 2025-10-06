@@ -535,14 +535,17 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
 
             securityrecords = securityrecords.OrderByDescending(c => c.Updated_At).AsQueryable();
 
-            var totalSecurityValue = securityrecords.Sum(c => c.Position);
+            var totalSecurityValue = securityrecords
+                    .Where(c => c.BookingTransactionType != BookingTransactionType.ThirdParty
+                             && c.BookingTransactionType != BookingTransactionType.SoloTrade
+                             && c.BookingTransactionType != BookingTransactionType.Settlement)
+                    .Sum(c => c.Position);
 
             var totalFVPL = securityrecords.Where(c => c.Portfolio_Type_Category == Portfolio_Type_Category.FVPL).Sum(c => c.Position);
 
             var totalFVOCI = securityrecords.Where(c => c.Portfolio_Type_Category == Portfolio_Type_Category.FVOCI).Sum(c => c.Position);
 
             var totalAVP = securityrecords.Where(c => c.Portfolio_Type_Category == Portfolio_Type_Category.Amortized_Cost).Sum(c => c.Position);
-
 
             var analytics = new Dictionary<string, object>();
             analytics.Add("All Securities", new { TotalValue = totalSecurityValue });
@@ -562,11 +565,17 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
             if (filter.End_Date is not null)
                 records = records.Where(c => c.Updated_At <= filter.End_Date.Value.EndofDay());
 
-            var totalSecurityValue = records.Sum(c => c.Position);
+            //var totalSecurityValue = records.Sum(c => c.Position);
 
-            var totalInterestBearing = records.Where(c => c.ProductType == Domain.Entities.ProductType.InterestBearing).Sum(c => c.Position);
+            var totalInterestBearing = records.Where(c => c.ProductType == ProductType.InterestBearing 
+                                && c.BookingTransactionType != BookingTransactionType.ThirdParty
+                                && c.BookingTransactionType != BookingTransactionType.SoloTrade
+                                && c.BookingTransactionType != BookingTransactionType.Settlement).Sum(c => c.Position);
 
-            var totalNonInterestBearing = records.Where(c => c.ProductType == Domain.Entities.ProductType.NonInterestBearing).Sum(c => c.Position);
+            var totalNonInterestBearing = records.Where(c => c.ProductType == ProductType.NonInterestBearing 
+                             && c.BookingTransactionType != BookingTransactionType.ThirdParty
+                             && c.BookingTransactionType != BookingTransactionType.SoloTrade
+                             && c.BookingTransactionType != BookingTransactionType.Settlement).Sum(c => c.Position);
 
             var analytics = new Dictionary<string, object>();
 

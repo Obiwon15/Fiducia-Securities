@@ -33,7 +33,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
             booking.SubAccountId = model.SubAccountId ?? Guid.Empty;
             booking.CounterPartyId = model.CounterPartyId ?? "";
             booking.CounterPartyName = model.CounterPartyName ?? "";
-           
+            booking.BookingTransactionType = model.BookingTransactionType;
 
             if (model.BookingTransactionType != BookingTransactionType.Pledge)
             {

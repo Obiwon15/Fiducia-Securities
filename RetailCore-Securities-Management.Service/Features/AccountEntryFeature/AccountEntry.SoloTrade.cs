@@ -139,11 +139,10 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
                     commissionJournal.AddCreditEntry(new() { creditAccountNumber = bankCommissionAccount, creditAmount = commission, creditNarration = $"Commission received for {securityName} purchase" });
                     commissionJournal.ValidateJournal(user);
 
-                    journalDetails.CommissionJournalPayload = JsonSerializer.Serialize(commissionJournal);
-
                     var commissionResponse = await _journalPostService.PostJournal(commissionJournal, null, null);
+                    
+                    journalDetails.CommissionJournalPayload = JsonSerializer.Serialize(commissionJournal);
                     journalDetails.CommissionJournalResponse = JsonSerializer.Serialize(commissionResponse);
-
                     journalDetails.CommissionJournalRemarks = commissionJournal.reconciliationRemarks;
                     journalDetails.CommissionDebitNarration = commissionJournal.debitEntries.FirstOrDefault()?.debitNarration;
                     journalDetails.CommissionCreditNarration = commissionJournal.creditEntries.FirstOrDefault()?.creditNarration;
@@ -158,15 +157,15 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
                         reconciliationRemarks = $"SEC & FMDQ Charges for {securityName} purchase - Ref: {transactionReference}",
                         transactionSubSource = TransactionSubSource.PURCHASEOFSECURITIES
                     };
+
                     fmdqJournal.AddDebitEntry(new() { debitAccountNumber = customerAccountNumber, debitAmount = fmdqCharge, debitNarration = $"SEC & FMDQ Charges for {securityName} purchase" });
                     fmdqJournal.AddCreditEntry(new() { creditAccountNumber = bankFmdqAccount, creditAmount = fmdqCharge, creditNarration = $"SEC & FMDQ Charges received for {securityName}" });
                     fmdqJournal.ValidateJournal(user);
 
-                    journalDetails.FmdqJournalPayload = JsonSerializer.Serialize(fmdqJournal);
-
                     var fmdqResponse = await _journalPostService.PostJournal(fmdqJournal, null, null);
+                   
+                    journalDetails.FmdqJournalPayload = JsonSerializer.Serialize(fmdqJournal);
                     journalDetails.FmdqJournalResponse = JsonSerializer.Serialize(fmdqResponse);
-
                     journalDetails.FmdqJournalRemarks = fmdqJournal.reconciliationRemarks;
                     journalDetails.FmdqDebitNarration = fmdqJournal.debitEntries.FirstOrDefault()?.debitNarration;
                     journalDetails.FmdqCreditNarration = fmdqJournal.creditEntries.FirstOrDefault()?.creditNarration;
@@ -179,16 +178,15 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
                     reconciliationRemarks = $"Consideration for {securityName} purchase - Ref: {transactionReference}",
                     transactionSubSource = TransactionSubSource.PURCHASEOFSECURITIES
                 };
+                
                 considerationJournal.AddDebitEntry(new() { debitAccountNumber = customerAccountNumber, debitAmount = consideration, debitNarration = $"Consideration for {securityName} purchase" });
                 considerationJournal.AddCreditEntry(new() { creditAccountNumber = bankInternalAccount, creditAmount = consideration, creditNarration = $"Consideration received for {securityName} purchase" });
                 considerationJournal.ValidateJournal(user);
 
-                journalDetails.ConsiderationJournalPayload = JsonSerializer.Serialize(considerationJournal);
-
                 var considerationResponse = await _journalPostService.PostJournal(considerationJournal, null, null);
-
+                
+                journalDetails.ConsiderationJournalPayload = JsonSerializer.Serialize(considerationJournal);
                 journalDetails.ConsiderationJournalResponse = JsonSerializer.Serialize(considerationResponse);
-
                 journalDetails.ConsiderationJournalRemarks = considerationJournal.reconciliationRemarks;
                 journalDetails.ConsiderationDebitNarration = considerationJournal.debitEntries.FirstOrDefault()?.debitNarration;
                 journalDetails.ConsiderationCreditNarration = considerationJournal.creditEntries.FirstOrDefault()?.creditNarration;
