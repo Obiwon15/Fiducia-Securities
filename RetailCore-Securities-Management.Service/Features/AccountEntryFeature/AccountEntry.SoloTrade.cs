@@ -56,66 +56,12 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
             await _journalPostService.PostJournal(journal, null, null);
         }
 
-        public async Task<SoloTradeJournalDetails> HandleSoloTradeAccounting(
-            string customerAccountNumber,
-            string bankInternalAccount,      
-            string bankCommissionAccount,    
-            string bankFmdqAccount,          
-            decimal consideration,
-            decimal commission,
-            decimal fmdqCharge,
-            TradeDirection tradeDirection,
-            string securityName,
-            bool isInterestBearing,
-            string transactionReference,
-            AppUser user,
-            string currency = "NGN")
-        {
-            if (isInterestBearing)
-            {
-                return await HandleInterestBearingSoloTrade(
-                    customerAccountNumber,
-                    bankInternalAccount,
-                    bankCommissionAccount,
-                    bankFmdqAccount,
-                    consideration,
-                    commission,
-                    fmdqCharge,
-                    tradeDirection,
-                    securityName,
-                    transactionReference,
-                    user,
-                    currency);
-            }
-            else
-            {
-                return await HandleDiscountSoloTrade(
-                    customerAccountNumber,
-                    bankInternalAccount,
-                    bankCommissionAccount,
-                    consideration,
-                    commission,
-                    tradeDirection,
-                    securityName,
-                    transactionReference,
-                    user,
-                    currency);
-            }
-        }
+        public async Task<SoloTradeJournalDetails> HandleSoloTradeAccounting(string customerAccountNumber, string bankInternalAccount, string bankCommissionAccount, string bankFmdqAccount, decimal consideration, decimal commission, decimal fmdqCharge, TradeDirection tradeDirection, string securityName, bool isInterestBearing, string transactionReference, AppUser user, string currency = "NGN") 
+            => isInterestBearing 
+            ? await HandleInterestBearingSoloTrade(customerAccountNumber, bankInternalAccount, bankCommissionAccount, bankFmdqAccount, consideration, commission, fmdqCharge, tradeDirection, securityName, transactionReference, user, currency) 
+            : await HandleDiscountSoloTrade(customerAccountNumber, bankInternalAccount, bankCommissionAccount, consideration, commission, tradeDirection, securityName, transactionReference, user, currency);
 
-        private async Task<SoloTradeJournalDetails> HandleInterestBearingSoloTrade(
-            string customerAccountNumber,
-            string bankInternalAccount,
-            string bankCommissionAccount,
-            string bankFmdqAccount,
-            decimal consideration,
-            decimal commission,
-            decimal fmdqCharge,
-            TradeDirection tradeDirection,
-            string securityName,
-            string transactionReference,
-            AppUser user,
-            string currency)
+        private async Task<SoloTradeJournalDetails> HandleInterestBearingSoloTrade(string customerAccountNumber, string bankInternalAccount, string bankCommissionAccount, string bankFmdqAccount, decimal consideration, decimal commission, decimal fmdqCharge, TradeDirection tradeDirection, string securityName, string transactionReference, AppUser user, string currency)
         {
             var journalDetails = new SoloTradeJournalDetails
             {
@@ -265,17 +211,7 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
             return journalDetails;
         }
 
-        private async Task<SoloTradeJournalDetails> HandleDiscountSoloTrade(
-            string customerAccountNumber,
-            string bankInternalAccount,
-            string bankCommissionAccount,
-            decimal consideration,
-            decimal commission,
-            TradeDirection tradeDirection,
-            string securityName,
-            string transactionReference,
-            AppUser user,
-            string currency)
+        private async Task<SoloTradeJournalDetails> HandleDiscountSoloTrade(string customerAccountNumber, string bankInternalAccount, string bankCommissionAccount, decimal consideration, decimal commission, TradeDirection tradeDirection, string securityName, string transactionReference, AppUser user, string currency)
         {
             var journalDetails = new SoloTradeJournalDetails
             {
