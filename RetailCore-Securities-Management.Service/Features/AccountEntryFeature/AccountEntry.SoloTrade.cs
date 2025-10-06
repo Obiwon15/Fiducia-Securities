@@ -59,7 +59,7 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
         public async Task<SoloTradeJournalDetails> HandleSoloTradeAccounting(string customerAccountNumber, string bankInternalAccount, string bankCommissionAccount, string bankFmdqAccount, decimal consideration, decimal commission, decimal fmdqCharge, TradeDirection tradeDirection, string securityName, bool isInterestBearing, string transactionReference, AppUser user, string currency = "NGN") 
             => isInterestBearing 
             ? await HandleInterestBearingSoloTrade(customerAccountNumber, bankInternalAccount, bankCommissionAccount, bankFmdqAccount, consideration, commission, fmdqCharge, tradeDirection, securityName, transactionReference, user, currency) 
-            : await HandleDiscountSoloTrade(customerAccountNumber, bankInternalAccount, bankCommissionAccount, consideration, commission, tradeDirection, securityName, transactionReference, user, currency);
+            : await HandleDiscountSoloTrade(customerAccountNumber, bankInternalAccount, bankCommissionAccount, bankFmdqAccount, consideration, fmdqCharge, commission, tradeDirection, securityName, transactionReference, user, currency);
 
         private async Task<SoloTradeJournalDetails> HandleInterestBearingSoloTrade(string customerAccountNumber, string bankInternalAccount, string bankCommissionAccount, string bankFmdqAccount, decimal consideration, decimal commission, decimal fmdqCharge, TradeDirection tradeDirection, string securityName, string transactionReference, AppUser user, string currency)
         {
@@ -171,6 +171,7 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
                         reconciliationRemarks = $"SEC & FMDQ Charges for {securityName} sale - Ref: {transactionReference}",
                         transactionSubSource = TransactionSubSource.PURCHASEOFSECURITIES
                     };
+
                     fmdqJournal.AddDebitEntry(new() { debitAccountNumber = customerAccountNumber, debitAmount = fmdqCharge, debitNarration = $"SEC & FMDQ Charges for {securityName} sale" });
                     fmdqJournal.AddCreditEntry(new() { creditAccountNumber = bankFmdqAccount, creditAmount = fmdqCharge, creditNarration = $"SEC & FMDQ Charges received for {securityName}" });
                     fmdqJournal.ValidateJournal(user);
@@ -211,7 +212,7 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
             return journalDetails;
         }
 
-        private async Task<SoloTradeJournalDetails> HandleDiscountSoloTrade(string customerAccountNumber, string bankInternalAccount, string bankCommissionAccount, decimal consideration, decimal commission, TradeDirection tradeDirection, string securityName, string transactionReference, AppUser user, string currency)
+        private async Task<SoloTradeJournalDetails> HandleDiscountSoloTrade(string customerAccountNumber, string bankInternalAccount, string bankCommissionAccount, string bankFmdqAccount, decimal consideration, decimal fmdqCharge, decimal commission, TradeDirection tradeDirection, string securityName, string transactionReference, AppUser user, string currency)
         {
             var journalDetails = new SoloTradeJournalDetails
             {
@@ -248,7 +249,29 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
                     journalDetails.TransactionId = commissionResponse.value.transactionId;
                 }
 
-               
+                if (fmdqCharge > 0)
+                {
+                    JournalPostModel fmdqJournal = new()
+                    {
+                        currencyCode = currency,
+                        reconciliationRemarks = $"SEC & FMDQ Charges for {securityName} purchase - Ref: {transactionReference}",
+                        transactionSubSource = TransactionSubSource.PURCHASEOFSECURITIES
+                    };
+
+                    fmdqJournal.AddDebitEntry(new() { debitAccountNumber = customerAccountNumber, debitAmount = fmdqCharge, debitNarration = $"SEC & FMDQ Charges for {securityName} purchase" });
+                    fmdqJournal.AddCreditEntry(new() { creditAccountNumber = bankFmdqAccount, creditAmount = fmdqCharge, creditNarration = $"SEC & FMDQ Charges received for {securityName}" });
+                    fmdqJournal.ValidateJournal(user);
+
+                    var fmdqResponse = await _journalPostService.PostJournal(fmdqJournal, null, null);
+
+                    journalDetails.FmdqJournalPayload = JsonSerializer.Serialize(fmdqJournal);
+                    journalDetails.FmdqJournalResponse = JsonSerializer.Serialize(fmdqResponse);
+                    journalDetails.FmdqJournalRemarks = fmdqJournal.reconciliationRemarks;
+                    journalDetails.FmdqDebitNarration = fmdqJournal.debitEntries.FirstOrDefault()?.debitNarration;
+                    journalDetails.FmdqCreditNarration = fmdqJournal.creditEntries.FirstOrDefault()?.creditNarration;
+                    journalDetails.TransactionId = fmdqResponse.value.transactionId;
+                }
+
                 JournalPostModel considerationJournal = new()
                 {
                     currencyCode = currency,
@@ -295,7 +318,29 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
                     journalDetails.TransactionId = commissionResponse.value.transactionId;
                 }
 
-                
+                if (fmdqCharge > 0)
+                {
+                    JournalPostModel fmdqJournal = new()
+                    {
+                        currencyCode = currency,
+                        reconciliationRemarks = $"SEC & FMDQ Charges for {securityName} purchase - Ref: {transactionReference}",
+                        transactionSubSource = TransactionSubSource.PURCHASEOFSECURITIES
+                    };
+
+                    fmdqJournal.AddDebitEntry(new() { debitAccountNumber = customerAccountNumber, debitAmount = fmdqCharge, debitNarration = $"SEC & FMDQ Charges for {securityName} purchase" });
+                    fmdqJournal.AddCreditEntry(new() { creditAccountNumber = bankFmdqAccount, creditAmount = fmdqCharge, creditNarration = $"SEC & FMDQ Charges received for {securityName}" });
+                    fmdqJournal.ValidateJournal(user);
+
+                    var fmdqResponse = await _journalPostService.PostJournal(fmdqJournal, null, null);
+
+                    journalDetails.FmdqJournalPayload = JsonSerializer.Serialize(fmdqJournal);
+                    journalDetails.FmdqJournalResponse = JsonSerializer.Serialize(fmdqResponse);
+                    journalDetails.FmdqJournalRemarks = fmdqJournal.reconciliationRemarks;
+                    journalDetails.FmdqDebitNarration = fmdqJournal.debitEntries.FirstOrDefault()?.debitNarration;
+                    journalDetails.FmdqCreditNarration = fmdqJournal.creditEntries.FirstOrDefault()?.creditNarration;
+                    journalDetails.TransactionId = fmdqResponse.value.transactionId;
+                }
+
                 JournalPostModel considerationJournal = new()
                 {
                     currencyCode = currency,
