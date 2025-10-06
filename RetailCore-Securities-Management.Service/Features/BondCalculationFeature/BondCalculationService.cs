@@ -24,8 +24,9 @@ namespace RetailCore_Securities_Management.Service.Features.BondCalculationFeatu
         {
         }
 
-        public AppResponse<CalcInvestmentBondResponse> AllBondCalc(CalcInvestmentBondModel model)
+        public AppResponse<CalcInvestmentBondResponse> AllBondCalc(CalcInvestmentBondModel model, bool isSystem = false)
         {
+            var result = new CalcInvestmentBondResponse();
             DateOnly? lastCouponDate = null;
             DateOnly? nextCouponDate = null;
             decimal accruedInterest = 0;
@@ -109,22 +110,46 @@ namespace RetailCore_Securities_Management.Service.Features.BondCalculationFeatu
             {
                 mtmAdjtAmtLongBuy = BondsCalculator.MtmAdjtAmtLongBuy(model.NewConsideration.Value, model.PrevConsideration.Value);
             }
-            var result = new CalcInvestmentBondResponse
+
+            if (isSystem)
             {
-                AccruedInterest = Math.Round(accruedInterest, 2),
-                YieldRate = Math.Round((yieldRate * 100), 2),
-                LastCouponDate = lastCouponDate,
-                NextCouponDate = nextCouponDate,
-                DirtyPrice = Math.Round(dirtyPrice, 2),
-                BondConsideration = Math.Round(bondConsideration, 2),
-                CouponReceivable = Math.Round(couponReceivable, 2),
-                DiscountPremiumAmount = Math.Round(discountPremiumAmount, 2),
-                DiscountPremiumAmountEod = Math.Round(discountPremiumAmountEod, 2),
-                DiscountPremiumAmountShortBuyLongSale = Math.Round(discountPremiumAmountShortBuyLongSale, 2),
-                MtmAdjtAmtLongBuy = Math.Round(mtmAdjtAmtLongBuy, 2),
-                MtmAdjtAmtLongSaleShortBuy = Math.Round(mtmAdjtAmtLongSaleShortBuy, 2),
-                MtmAdjtAmtPortfolioBalancingEod = Math.Round(mtmAdjtAmtPortfolioBalancingEod, 2)
-            };
+                result = new CalcInvestmentBondResponse
+                {
+                    AccruedInterest = Math.Round(accruedInterest, 2),
+                    YieldRate = Math.Round((yieldRate * 100), 2),
+                    LastCouponDate = lastCouponDate,
+                    NextCouponDate = nextCouponDate,
+                    DirtyPrice = Math.Round(dirtyPrice, 2),
+                    BondConsideration = Math.Round(bondConsideration, 2),
+                    CouponReceivable = Math.Round(couponReceivable, 2),
+                    DiscountPremiumAmount = Math.Round(discountPremiumAmount, 2),
+                    DiscountPremiumAmountEod = Math.Round(discountPremiumAmountEod, 2),
+                    DiscountPremiumAmountShortBuyLongSale = Math.Round(discountPremiumAmountShortBuyLongSale, 2),
+                    MtmAdjtAmtLongBuy = Math.Round(mtmAdjtAmtLongBuy, 2),
+                    MtmAdjtAmtLongSaleShortBuy = Math.Round(mtmAdjtAmtLongSaleShortBuy, 2),
+                    MtmAdjtAmtPortfolioBalancingEod = Math.Round(mtmAdjtAmtPortfolioBalancingEod, 2)
+                };
+            }
+            else
+            {
+                result = new CalcInvestmentBondResponse
+                {
+                    AccruedInterest = accruedInterest,
+                    YieldRate = yieldRate * 100,
+                    LastCouponDate = lastCouponDate,
+                    NextCouponDate = nextCouponDate,
+                    DirtyPrice = dirtyPrice,
+                    BondConsideration = bondConsideration,
+                    CouponReceivable = couponReceivable,
+                    DiscountPremiumAmount = discountPremiumAmount,
+                    DiscountPremiumAmountEod = discountPremiumAmountEod,
+                    DiscountPremiumAmountShortBuyLongSale = discountPremiumAmountShortBuyLongSale,
+                    MtmAdjtAmtLongBuy = mtmAdjtAmtLongBuy,
+                    MtmAdjtAmtLongSaleShortBuy = mtmAdjtAmtLongSaleShortBuy,
+                    MtmAdjtAmtPortfolioBalancingEod = mtmAdjtAmtPortfolioBalancingEod,
+                };
+            }
+                
             return new AppResponse<CalcInvestmentBondResponse>(result, "Success");
         }
 
