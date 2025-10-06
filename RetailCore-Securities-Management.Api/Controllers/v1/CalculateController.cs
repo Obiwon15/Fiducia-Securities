@@ -24,28 +24,28 @@ namespace RetailCore_Securities_Management.Api.Controllers.v1
         [HttpPost("all-bond-calc")]
         public async Task<IActionResult> AllBondCalc([FromBody] CalcInvestmentBondModel model)
         {
-            var response = _bondCalculationService.AllBondCalc(model);
+            var response = _bondCalculationService.AllBondCalc(model, true);
             return Ok(response);
         }
 
         [HttpPost("all-pn-discount-calc")]
         public async Task<IActionResult> AllDiscountCalcPN([FromBody] DiscountCalcPNModel model)
         {
-            var response = _discountCalculatorService.All_PN_Calculation(model);
+            var response = _discountCalculatorService.All_PN_Calculation(model, true);
             return Ok(response);
         }
 
         [HttpPost("all-ntb-discount-calc")]
         public async Task<IActionResult> AllDiscountCalcNTB([FromBody] DiscountCalcNTBModel model)
         {
-            var response = _discountCalculatorService.All_NTB_Calculation(model);
+            var response = _discountCalculatorService.All_NTB_Calculation(model, true);
             return Ok(response);
         }
 
         [HttpPost("all-treasury-bill-calc")]
         public async Task<IActionResult> AllTreasuryCalc([FromBody] DiscountCalcModel model)
         {
-            var response = _discountCalculatorService.AllTreasuryBillCalculation(model);
+            var response = _discountCalculatorService.AllTreasuryBillCalculation(model, true);
             return Ok(response);
         }
 

@@ -11,8 +11,8 @@ namespace RetailCore_Securities_Management.Service.Features.DiscountCalculationF
 {
     public interface IDiscountCalculatorService
     {
-        AppResponse<DiscountCalcPNResponse> All_PN_Calculation(DiscountCalcPNModel model);
-        AppResponse<DiscountCalcNTBResponse> All_NTB_Calculation(DiscountCalcNTBModel model);
-        AppResponse<DiscountCalcResponse> AllTreasuryBillCalculation(DiscountCalcModel model);
+        AppResponse<DiscountCalcPNResponse> All_PN_Calculation(DiscountCalcPNModel model, bool isSysytem = false);
+        AppResponse<DiscountCalcNTBResponse> All_NTB_Calculation(DiscountCalcNTBModel model, bool isSystem = false);
+        AppResponse<DiscountCalcResponse> AllTreasuryBillCalculation(DiscountCalcModel model, bool isSystem = false);
     }
 }
