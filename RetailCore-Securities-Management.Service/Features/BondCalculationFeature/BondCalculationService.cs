@@ -111,7 +111,7 @@ namespace RetailCore_Securities_Management.Service.Features.BondCalculationFeatu
                 mtmAdjtAmtLongBuy = BondsCalculator.MtmAdjtAmtLongBuy(model.NewConsideration.Value, model.PrevConsideration.Value);
             }
 
-            if (isSystem)
+            if (isSystem == false)
             {
                 result = new CalcInvestmentBondResponse
                 {

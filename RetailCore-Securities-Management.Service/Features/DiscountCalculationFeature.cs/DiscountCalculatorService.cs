@@ -72,6 +72,7 @@ namespace RetailCore_Securities_Management.Service.Features.DiscountCalculationF
 
         public AppResponse<DiscountCalcNTBResponse> All_NTB_Calculation(DiscountCalcNTBModel model, bool isSystem = false)
         {
+            var result = new DiscountCalcNTBResponse();
             decimal price = 0;
             decimal lcyAmount = 0;
             //decimal totalConsideration = 0;
@@ -91,13 +92,26 @@ namespace RetailCore_Securities_Management.Service.Features.DiscountCalculationF
             //    totalConsideration = DiscountsCalculator.CalculateCo(model.FaceValue.Value, model.DiscountRate, model.ValueDate, model.MaturityDate);
             //}
 
-            var result = new DiscountCalcNTBResponse
+            if (isSystem == false)
             {
-                Price = Math.Round(price, 4),
-                LcyAmount = Math.Round(lcyAmount, 4),
-                TotalConsideration = Math.Round(lcyAmount, 4),
-            };
-            return new AppResponse<DiscountCalcNTBResponse>(result, "Success");
+                result = new DiscountCalcNTBResponse
+                {
+                    Price = Math.Round(price, 4),
+                    LcyAmount = Math.Round(lcyAmount, 4),
+                    TotalConsideration = Math.Round(lcyAmount, 4),
+                };
+            }
+            else
+            {
+                result = new DiscountCalcNTBResponse
+                {
+                    Price = price,
+                    LcyAmount = lcyAmount,
+                    TotalConsideration = lcyAmount,
+                };
+            }
+
+                return new AppResponse<DiscountCalcNTBResponse>(result, "Success");
         }
 
         public AppResponse<DiscountCalcResponse> AllTreasuryBillCalculation(DiscountCalcModel model, bool isSystem = false)
@@ -180,7 +194,7 @@ namespace RetailCore_Securities_Management.Service.Features.DiscountCalculationF
                 }
                 #endregion
 
-                if (isSystem)
+                if (isSystem == false)
                 {
                     resultPN = new DiscountCalcResponse
                     {
@@ -281,7 +295,7 @@ namespace RetailCore_Securities_Management.Service.Features.DiscountCalculationF
             }
             #endregion
 
-            if (isSystem)
+            if (isSystem == false)
             {
                 result = new DiscountCalcResponse
                 {
