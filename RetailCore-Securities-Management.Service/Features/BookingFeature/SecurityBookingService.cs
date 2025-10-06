@@ -550,6 +550,8 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
 
             foreach (var model in models)
             {
+                var newBookingModel = new NewBookingModel();
+
                 try
                 {
                     if (string.IsNullOrWhiteSpace(model.SecurityCode))
@@ -588,36 +590,6 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                         continue;
                     }
 
-                    var newBookingModel = new NewBookingModel
-                    {
-                        ProductId = product.Id,
-                        TradeDate = model.TradeDate,
-                        ValueDate = model.ValueDate,
-                        FaceValue = model.FaceValue,
-                        Price = model.Price,
-                        Consideration = model.Consideration,
-                        Commission = model.Commission,
-                        FMDQCharge = model.FMDQCharge,
-                        Yield = model.Yield,
-                        DiscountRate = model.DiscountRate,
-                        BookingTransactionType = BookingTransactionType.SoloTrade,
-                        ProductType = product.ProductType,
-                        CounterPartyId = counterParty?.CounterPartyId,
-                        CustomerPortfolioId = customerPortfolio.Id,
-                        Depository = model.Depository,
-                        SubAccountId = null,
-                        IsDraft = model.IsDraft,
-                        TradeDirection = model.TradeDirection,
-                        SecurityCode = model.SecurityCode,
-                        CustomerPortfolioCode = model.CustomerPortfolioCode,
-                        CounterParty = model.CounterParty,
-                        BulkUploadId = bulkUploadId,
-                        BulkUploadSequence = responses.Count + 1,
-                        BulkUploadTotalCount = responses.Count,
-                        CustomerAccountNo = model.CustomerAccountNo,
-                        CounterPartyName = counterParty.CustomerName,
-                    };
-
                     if (product.ProductType == ProductType.InterestBearing)
                     {
                         if (newBookingModel.Yield == null)
@@ -643,6 +615,8 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                         {
                             newBookingModel.DirtyPrice = bondResponse.Data.DirtyPrice;
                             newBookingModel.AccruedInterest = bondResponse.Data.AccruedInterest;
+                            newBookingModel.Consideration = bondResponse.Data.BondConsideration;
+                            newBookingModel.Yield = bondResponse.Data.YieldRate;
                         }
                         else
                         {
@@ -672,6 +646,8 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                         if (discountResponse.Succeeded && discountResponse.Data != null)
                         {
                             newBookingModel.DiscountValue = discountResponse.Data.DiscountValue;
+                            newBookingModel.Consideration = discountResponse.Data.TotalConsideration;
+                            newBookingModel.Yield = discountResponse.Data.TrueYield;
                         }
                         else
                         {
@@ -679,6 +655,32 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                             continue;
                         }
                     }
+
+                    newBookingModel.ProductId = product.Id;
+                    newBookingModel.TradeDate = model.TradeDate;
+                    newBookingModel.ValueDate = model.ValueDate;
+                    newBookingModel.FaceValue = model.FaceValue;
+                    newBookingModel.Price = model.Price;
+                    newBookingModel.Commission = model.Commission;
+                    newBookingModel.FMDQCharge = model.FMDQCharge;
+                    newBookingModel.DiscountRate = model.DiscountRate;
+                    newBookingModel.BookingTransactionType = BookingTransactionType.SoloTrade;
+                    newBookingModel.ProductType = product.ProductType;
+                    newBookingModel.CounterPartyId = counterParty?.CounterPartyId;
+                    newBookingModel.CustomerPortfolioId = customerPortfolio.Id;
+                    newBookingModel.Depository = model.Depository;
+                    newBookingModel.SubAccountId = null;
+                    newBookingModel.IsDraft = model.IsDraft;
+                    newBookingModel.TradeDirection = model.TradeDirection;
+                    newBookingModel.SecurityCode = model.SecurityCode;
+                    newBookingModel.CustomerPortfolioCode = model.CustomerPortfolioCode;
+                    newBookingModel.CounterParty = model.CounterParty;
+                    newBookingModel.BulkUploadId = bulkUploadId;
+                    newBookingModel.BulkUploadSequence = responses.Count + 1;
+                    newBookingModel.BulkUploadTotalCount = responses.Count;
+                    newBookingModel.CustomerAccountNo = model.CustomerAccountNo;
+                    newBookingModel.CounterPartyName = counterParty.CustomerName;                    
+                   
 
                     (bool status, string message, SecurityBookingRequest data) result;
                     if (newBookingModel.IsDraft)
