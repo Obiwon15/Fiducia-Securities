@@ -34,6 +34,9 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
             booking.CounterPartyId = model.CounterPartyId ?? "";
             booking.CounterPartyName = model.CounterPartyName ?? "";
             booking.BookingTransactionType = model.BookingTransactionType;
+            booking.Tenor = model.Tenor ?? 0;
+            booking.Rate = model.Rate ?? 0;
+            booking.HoldingPeriod = model.HoldingPeriod ?? 0;
 
             if (model.BookingTransactionType != BookingTransactionType.Pledge)
             {
@@ -46,7 +49,6 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                 booking.FMDQCharge = model.FMDQCharge.Value;
                 booking.CustodyFee = model.CustodyFee.Value;
                 booking.WithHoldingTax = model.WithHoldingTax.Value;
-
             }
 
             if(model.BookingTransactionType==BookingTransactionType.SoloTrade)
@@ -100,6 +102,9 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
             request.BuyYield = model.BuyYield ?? 0;
             request.SellYield = model.SellYield ?? 0;
             request.NetSettlement = model.NetSettlement ?? 0;
+            request.Tenor = model.Tenor ?? 0;
+            request.Rate = model.Rate ?? 0;
+            request.HoldingPeriod = model.HoldingPeriod ?? 0;
         }
 
         private static string ActionText(BookingTransactionType bookingTransactionType)

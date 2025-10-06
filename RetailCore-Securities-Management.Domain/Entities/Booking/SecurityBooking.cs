@@ -19,6 +19,9 @@ namespace RetailCore_Securities_Management.Domain.Entities.Booking
         public string Narration { get; set; }
         public decimal Consideration { get; set; }
         public RedemptionApprovalStatus RedemptionApprovalStatus { get; set; }
+        public int Tenor { get; set; }
+        public decimal Rate { get; set; }
+        public int HoldingPeriod { get; set; }
 
         #region for customers
         public Guid? CustomerPortfolioId { get; set; }
