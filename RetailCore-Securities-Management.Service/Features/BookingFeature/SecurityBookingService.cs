@@ -1156,12 +1156,6 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
             {
                 if (product.ProductType == ProductType.InterestBearing)
                 {
-                    if (booking.Yield == null)
-                    {
-                        errors.Add($"Yield is required for Interest Bearing instrument {product.SecurityName}");
-                        return null;
-                    }
-
                     var bondCalcModel = new CalcInvestmentBondModel
                     {
                         FaceValue = model.FaceValue,
