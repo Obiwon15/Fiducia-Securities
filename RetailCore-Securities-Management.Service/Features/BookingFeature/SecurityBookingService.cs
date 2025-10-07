@@ -112,6 +112,9 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
             model.DiscountRate ??= 0;
             model.Consideration ??= 0;
             model.Yield ??= 0;
+            model.Tenor ??= 0;
+            model.Rate ??= 0;
+            model.HoldingPeriod ??= 0;
         }
 
         private async Task<(bool status, string message, SecurityBookingRequest data)> SaveDraftRequest(Guid? bookingId, NewBookingModel model, RequestType requestType, string actiontype, AppUser user)

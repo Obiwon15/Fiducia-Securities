@@ -61,75 +61,12 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
             await _journalPostService.PostJournal(journal, null, null);
         }
 
-        public async Task<TPSTradeJournalDetails> HandleTPSettlementTradeAccounting(
-            string customerAccountNumber,
-            string bankInternalAccount,
-            string bankCommissionAccount,
-            string bankFmdqAccount,
-            decimal consideration,
-            decimal commission,
-            decimal fmdqCharge,
-             decimal buyConsideration,
-            decimal sellConsideration,
-            // TradeDirection tradeDirection,
-            string securityName,
-            bool isInterestBearing,
-            string transactionReference,
-            AppUser user,
-            string currency = "NGN")
-        {
-            if (isInterestBearing)
-            {
-                return await HandleInterestBearingTPSettlementTrade(
-                    customerAccountNumber,
-                    bankInternalAccount,
-                    bankCommissionAccount,
-                    bankFmdqAccount,
-                    consideration,
-                    commission,
-                    fmdqCharge,
-                    buyConsideration,
-                    sellConsideration,
-                    //tradeDirection,
-                    securityName,
-                    transactionReference,
-                    user,
-                    currency);
-            }
-            else
-            {
-                return await HandleDiscountTPSettlementTrade(
-                    customerAccountNumber,
-                    bankInternalAccount,
-                    bankCommissionAccount,
-                   // consideration,
-                    commission,
-                     buyConsideration,
-                    sellConsideration,
-                    //tradeDirection,
-                    securityName,
-                    transactionReference,
-                    user,
-                    currency);
-            }
-        }
+        public async Task<TPSTradeJournalDetails> HandleTPSettlementTradeAccounting(string customerAccountNumber, string bankInternalAccount, string bankCommissionAccount, string bankFmdqAccount, decimal consideration, decimal commission, decimal fmdqCharge, decimal buyConsideration, decimal sellConsideration, string securityName, bool isInterestBearing, string transactionReference, AppUser user, string currency = "NGN") 
+            => isInterestBearing ? await HandleInterestBearingTPSettlementTrade(customerAccountNumber, bankInternalAccount, bankCommissionAccount, bankFmdqAccount, consideration, commission, fmdqCharge, buyConsideration, sellConsideration, securityName, transactionReference, user, currency) 
+            : await HandleDiscountTPSettlementTrade(customerAccountNumber, bankInternalAccount, bankCommissionAccount, bankFmdqAccount, fmdqCharge, commission, buyConsideration, sellConsideration, securityName, transactionReference, user, currency);
 
-        private async Task<TPSTradeJournalDetails> HandleInterestBearingTPSettlementTrade(
-            string customerAccountNumber,
-            string bankInternalAccount,
-            string bankCommissionAccount,
-            string bankFmdqAccount,
-            decimal consideration,
-            decimal commission,
-            decimal fmdqCharge,
-            decimal buyConsideration,
-            decimal sellConsideration,
-            string securityName,
-            string transactionReference,
-            AppUser user,
-            string currency)
+        private async Task<TPSTradeJournalDetails> HandleInterestBearingTPSettlementTrade(string customerAccountNumber,string bankInternalAccount,string bankCommissionAccount,string bankFmdqAccount,decimal consideration,decimal commission,decimal fmdqCharge,decimal buyConsideration,decimal sellConsideration,string securityName, string transactionReference,AppUser user, string currency)
         {
-
             var journalDetails = new TPSTradeJournalDetails
             {
                 CustomerAccountNumber = customerAccountNumber,
@@ -145,6 +82,26 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
 
             if (isProfit)
             {
+                JournalPostModel considerationJournal = new()
+                {
+                    currencyCode = currency,
+                    reconciliationRemarks = $"Consideration for {securityName} purchase - Ref: {transactionReference}",
+                    transactionSubSource = TransactionSubSource.PURCHASEOFSECURITIES
+                };
+
+                considerationJournal.AddDebitEntry(new() { debitAccountNumber = bankInternalAccount, debitAmount = Math.Abs(profitOrLoss), debitNarration = $"Profit on sale of {securityName} purchase" });
+                considerationJournal.AddCreditEntry(new() { creditAccountNumber = customerAccountNumber, creditAmount = Math.Abs(profitOrLoss), creditNarration = $"Customer credited for profit on {securityName} purchase" });
+                considerationJournal.ValidateJournal(user);
+
+                var considerationResponse = await _journalPostService.PostJournal(considerationJournal, null, null);
+
+                journalDetails.ConsiderationJournalPayload = JsonSerializer.Serialize(considerationJournal);
+                journalDetails.ConsiderationJournalResponse = JsonSerializer.Serialize(considerationResponse);
+                journalDetails.ConsiderationJournalRemarks = considerationJournal.reconciliationRemarks;
+                journalDetails.ConsiderationDebitNarration = considerationJournal.debitEntries.FirstOrDefault()?.debitNarration;
+                journalDetails.ConsiderationCreditNarration = considerationJournal.creditEntries.FirstOrDefault()?.creditNarration;
+                journalDetails.TransactionId = considerationResponse.value.transactionId;
+
                 if (commission > 0)
                 {
                     JournalPostModel commissionJournal = new()
@@ -177,8 +134,8 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
                         transactionSubSource = TransactionSubSource.PURCHASEOFSECURITIES
                     };
                     
-                    fmdqJournal.AddDebitEntry(new() { debitAccountNumber = customerAccountNumber, debitAmount = fmdqCharge, debitNarration = $"SEC & FMDQ Charges for {securityName} purchase" });
-                    fmdqJournal.AddCreditEntry(new() { creditAccountNumber = bankFmdqAccount, creditAmount = fmdqCharge, creditNarration = $"SEC & FMDQ Charges received for {securityName}" });
+                    fmdqJournal.AddDebitEntry(new() { debitAccountNumber = customerAccountNumber, debitAmount = fmdqCharge, debitNarration = $"FMDQ Charge for {securityName} purchase" });
+                    fmdqJournal.AddCreditEntry(new() { creditAccountNumber = bankFmdqAccount, creditAmount = fmdqCharge, creditNarration = $"FMDQ Charge received for {securityName}" });
                     fmdqJournal.ValidateJournal(user);
 
                     var fmdqResponse = await _journalPostService.PostJournal(fmdqJournal, null, null);
@@ -190,29 +147,27 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
                     journalDetails.FmdqCreditNarration = fmdqJournal.creditEntries.FirstOrDefault()?.creditNarration;
                     journalDetails.TransactionId = fmdqResponse.value.transactionId;
                 }
-
-                JournalPostModel considerationJournal = new()
-                {
-                    currencyCode = currency,
-                    reconciliationRemarks = $"Consideration for {securityName} purchase - Ref: {transactionReference}",
-                    transactionSubSource = TransactionSubSource.PURCHASEOFSECURITIES
-                };
-                
-                considerationJournal.AddDebitEntry(new() { debitAccountNumber = bankInternalAccount, debitAmount = Math.Abs(profitOrLoss), debitNarration = $"Profit on sale of {securityName} purchase" });
-                considerationJournal.AddCreditEntry(new() { creditAccountNumber = customerAccountNumber, creditAmount = Math.Abs(profitOrLoss), creditNarration = $"Customer credited for profit on { securityName} purchase" });
-                considerationJournal.ValidateJournal(user);
-
-                var considerationResponse = await _journalPostService.PostJournal(considerationJournal, null, null);
-
-                journalDetails.ConsiderationJournalPayload = JsonSerializer.Serialize(considerationJournal);
-                journalDetails.ConsiderationJournalResponse = JsonSerializer.Serialize(considerationResponse);
-                journalDetails.ConsiderationJournalRemarks = considerationJournal.reconciliationRemarks;
-                journalDetails.ConsiderationDebitNarration = considerationJournal.debitEntries.FirstOrDefault()?.debitNarration;
-                journalDetails.ConsiderationCreditNarration = considerationJournal.creditEntries.FirstOrDefault()?.creditNarration;
-                journalDetails.TransactionId = considerationResponse.value.transactionId;
             }
             else
             {
+                if (profitOrLoss != 0)
+                {
+                    JournalPostModel considerationJournal = new()
+                    {
+                        currencyCode = currency,
+                        reconciliationRemarks = $"Consideration for {securityName} sale - Ref: {transactionReference}",
+                        transactionSubSource = TransactionSubSource.PURCHASEOFSECURITIES
+                    };
+                    considerationJournal.AddDebitEntry(new() { debitAccountNumber = customerAccountNumber, debitAmount = Math.Abs(profitOrLoss), debitNarration = $"Customer debited for loss on {securityName}" });
+                    considerationJournal.AddCreditEntry(new() { creditAccountNumber = bankInternalAccount, creditAmount = Math.Abs(profitOrLoss), creditNarration = $"Loss credited to pool Account for  {securityName} sale" });
+                    considerationJournal.ValidateJournal(user);
+                    await _journalPostService.PostJournal(considerationJournal, null, null);
+
+                    journalDetails.ConsiderationJournalRemarks = considerationJournal.reconciliationRemarks;
+                    journalDetails.ConsiderationDebitNarration = considerationJournal.debitEntries.FirstOrDefault()?.debitNarration;
+                    journalDetails.ConsiderationCreditNarration = considerationJournal.creditEntries.FirstOrDefault()?.creditNarration;
+                }
+
                 if (commission > 0) 
                 {
                     JournalPostModel commissionJournal = new()
@@ -239,8 +194,8 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
                         reconciliationRemarks = $"SEC & FMDQ Charges for {securityName} sale - Ref: {transactionReference}",
                         transactionSubSource = TransactionSubSource.PURCHASEOFSECURITIES
                     };
-                    fmdqJournal.AddDebitEntry(new() { debitAccountNumber = customerAccountNumber, debitAmount = fmdqCharge, debitNarration = $"SEC & FMDQ Charges for {securityName} sale" });
-                    fmdqJournal.AddCreditEntry(new() { creditAccountNumber = bankFmdqAccount, creditAmount = fmdqCharge, creditNarration = $"SEC & FMDQ Charges received for {securityName}" });
+                    fmdqJournal.AddDebitEntry(new() { debitAccountNumber = customerAccountNumber, debitAmount = fmdqCharge, debitNarration = $"FMDQ Charge for {securityName} sale" });
+                    fmdqJournal.AddCreditEntry(new() { creditAccountNumber = bankFmdqAccount, creditAmount = fmdqCharge, creditNarration = $"FMDQ Charge received for {securityName}" });
                     fmdqJournal.ValidateJournal(user);
                     await _journalPostService.PostJournal(fmdqJournal, null, null);
 
@@ -248,43 +203,12 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
                     journalDetails.FmdqDebitNarration = fmdqJournal.debitEntries.FirstOrDefault()?.debitNarration;
                     journalDetails.FmdqCreditNarration = fmdqJournal.creditEntries.FirstOrDefault()?.creditNarration;
                 }
-
-                if (profitOrLoss != 0)
-                {
-                    JournalPostModel considerationJournal = new()
-                    {
-                        currencyCode = currency,
-                        reconciliationRemarks = $"Consideration for {securityName} sale - Ref: {transactionReference}",
-                        transactionSubSource = TransactionSubSource.PURCHASEOFSECURITIES
-                    };
-                    considerationJournal.AddDebitEntry(new() { debitAccountNumber = customerAccountNumber, debitAmount = Math.Abs(profitOrLoss), debitNarration = $"Customer debited for loss on {securityName}" });
-                    considerationJournal.AddCreditEntry(new() { creditAccountNumber = bankInternalAccount, creditAmount = Math.Abs(profitOrLoss), creditNarration = $"Loss credited to pool Account for  {securityName} sale" });
-                    considerationJournal.ValidateJournal(user);
-                    await _journalPostService.PostJournal(considerationJournal, null, null);
-
-                    journalDetails.ConsiderationJournalRemarks = considerationJournal.reconciliationRemarks;
-                    journalDetails.ConsiderationDebitNarration = considerationJournal.debitEntries.FirstOrDefault()?.debitNarration;
-                    journalDetails.ConsiderationCreditNarration = considerationJournal.creditEntries.FirstOrDefault()?.creditNarration;
-                }
-               
             }
 
             return journalDetails;
         }
 
-        private async Task<TPSTradeJournalDetails> HandleDiscountTPSettlementTrade(
-            string customerAccountNumber,
-            string bankInternalAccount,
-            string bankCommissionAccount,
-            //decimal consideration,
-            decimal commission,
-            //TradeDirection tradeDirection,
-            decimal buyConsideration,
-            decimal sellConsideration,
-            string securityName,
-            string transactionReference,
-            AppUser user,
-            string currency)
+        private async Task<TPSTradeJournalDetails> HandleDiscountTPSettlementTrade(string customerAccountNumber, string bankInternalAccount, string bankCommissionAccount, string bankFmdqAccount, decimal fmdqCharge, decimal commission, decimal buyConsideration, decimal sellConsideration, string securityName, string transactionReference, AppUser user, string currency)
         {
             var journalDetails = new TPSTradeJournalDetails
             {
@@ -301,7 +225,27 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
 
             if (isProfit)
             {
-                if(commission > 0)
+                JournalPostModel considerationJournal = new()
+                {
+                    currencyCode = currency,
+                    reconciliationRemarks = $"Consideration for {securityName} purchase - Ref: {transactionReference}",
+                    transactionSubSource = TransactionSubSource.PURCHASEOFSECURITIES
+                };
+               
+                considerationJournal.AddDebitEntry(new() { debitAccountNumber = bankInternalAccount, debitAmount = Math.Abs(profitOrLoss), debitNarration = $"Profit on sale of {securityName}" });
+                considerationJournal.AddCreditEntry(new() { creditAccountNumber = customerAccountNumber, creditAmount = Math.Abs(profitOrLoss), creditNarration = $"Customer credited for profit on {securityName}" });
+                considerationJournal.ValidateJournal(user);
+
+                var considerationResponse = await _journalPostService.PostJournal(considerationJournal, null, null);
+
+                journalDetails.ConsiderationJournalPayload = JsonSerializer.Serialize(considerationJournal);
+                journalDetails.ConsiderationJournalResponse = JsonSerializer.Serialize(considerationResponse);
+                journalDetails.ConsiderationJournalRemarks = considerationJournal.reconciliationRemarks;
+                journalDetails.ConsiderationDebitNarration = considerationJournal.debitEntries.FirstOrDefault()?.debitNarration;
+                journalDetails.ConsiderationCreditNarration = considerationJournal.creditEntries.FirstOrDefault()?.creditNarration;
+                journalDetails.TransactionId = considerationResponse.value.transactionId;
+
+                if (commission > 0)
                 {
                     JournalPostModel commissionJournal = new()
                     {
@@ -322,51 +266,33 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
                     journalDetails.CommissionCreditNarration = commissionJournal.creditEntries.FirstOrDefault()?.creditNarration;
                     journalDetails.TransactionId = commissionResponse.value.transactionId;
                 }
-                
 
-                JournalPostModel considerationJournal = new()
+                if (fmdqCharge > 0)
                 {
-                    currencyCode = currency,
-                    reconciliationRemarks = $"Consideration for {securityName} purchase - Ref: {transactionReference}",
-                    transactionSubSource = TransactionSubSource.PURCHASEOFSECURITIES
-                };
-                considerationJournal.AddDebitEntry(new() { debitAccountNumber = bankInternalAccount, debitAmount = Math.Abs(profitOrLoss), debitNarration = $"Profit on sale of {securityName}" });
-                considerationJournal.AddCreditEntry(new() { creditAccountNumber = customerAccountNumber, creditAmount = Math.Abs(profitOrLoss), creditNarration = $"Customer credited for profit on {securityName}" });
-                considerationJournal.ValidateJournal(user);
-                
-                var considerationResponse = await _journalPostService.PostJournal(considerationJournal, null, null);
-                
-                journalDetails.ConsiderationJournalPayload = JsonSerializer.Serialize(considerationJournal);
-                journalDetails.ConsiderationJournalResponse = JsonSerializer.Serialize(considerationResponse);
-                journalDetails.ConsiderationJournalRemarks = considerationJournal.reconciliationRemarks;
-                journalDetails.ConsiderationDebitNarration = considerationJournal.debitEntries.FirstOrDefault()?.debitNarration;
-                journalDetails.ConsiderationCreditNarration = considerationJournal.creditEntries.FirstOrDefault()?.creditNarration;
-                journalDetails.TransactionId = considerationResponse.value.transactionId;
-            }
-            else
-            {
-                if(commission > 0)
-                {
-                    JournalPostModel commissionJournal = new()
+                    JournalPostModel fmdqJournal = new()
                     {
                         currencyCode = currency,
-                        reconciliationRemarks = $"Commission for {securityName} sale - Ref: {transactionReference}",
+                        reconciliationRemarks = $"SEC & FMDQ Charges for {securityName} purchase - Ref: {transactionReference}",
                         transactionSubSource = TransactionSubSource.PURCHASEOFSECURITIES
                     };
-                    commissionJournal.AddDebitEntry(new() { debitAccountNumber = customerAccountNumber, debitAmount = commission, debitNarration = $"Commission for {securityName}" });
-                    commissionJournal.AddCreditEntry(new() { creditAccountNumber = bankCommissionAccount, creditAmount = commission, creditNarration = $"Commission received for {securityName}" });
-                    commissionJournal.ValidateJournal(user);
-                   
-                    var commissionResponse = await _journalPostService.PostJournal(commissionJournal, null, null);
 
-                    journalDetails.CommissionJournalPayload = JsonSerializer.Serialize(commissionJournal);
-                    journalDetails.CommissionJournalResponse = JsonSerializer.Serialize(commissionResponse);
-                    journalDetails.CommissionJournalRemarks = commissionJournal.reconciliationRemarks;
-                    journalDetails.CommissionDebitNarration = commissionJournal.debitEntries.FirstOrDefault()?.debitNarration;
-                    journalDetails.CommissionCreditNarration = commissionJournal.creditEntries.FirstOrDefault()?.creditNarration;
-                    journalDetails.TransactionId = commissionResponse.value.transactionId;
+                    fmdqJournal.AddDebitEntry(new() { debitAccountNumber = customerAccountNumber, debitAmount = fmdqCharge, debitNarration = $"FMDQ Charge for {securityName} purchase" });
+                    fmdqJournal.AddCreditEntry(new() { creditAccountNumber = bankFmdqAccount, creditAmount = fmdqCharge, creditNarration = $"FMDQ Charge received for {securityName}" });
+                    fmdqJournal.ValidateJournal(user);
+
+                    var fmdqResponse = await _journalPostService.PostJournal(fmdqJournal, null, null);
+
+                    journalDetails.FmdqJournalPayload = JsonSerializer.Serialize(fmdqJournal);
+                    journalDetails.FmdqJournalResponse = JsonSerializer.Serialize(fmdqResponse);
+                    journalDetails.FmdqJournalRemarks = fmdqJournal.reconciliationRemarks;
+                    journalDetails.FmdqDebitNarration = fmdqJournal.debitEntries.FirstOrDefault()?.debitNarration;
+                    journalDetails.FmdqCreditNarration = fmdqJournal.creditEntries.FirstOrDefault()?.creditNarration;
+                    journalDetails.TransactionId = fmdqResponse.value.transactionId;
                 }
+            }
 
+            else
+            {
                 if (profitOrLoss != 0)
                 {
                     JournalPostModel considerationJournal = new()
@@ -388,6 +314,51 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
                     journalDetails.ConsiderationDebitNarration = considerationJournal.debitEntries.FirstOrDefault()?.debitNarration;
                     journalDetails.ConsiderationCreditNarration = considerationJournal.creditEntries.FirstOrDefault()?.creditNarration;
                     journalDetails.TransactionId = considerationResponse.value.transactionId;
+                }
+
+                if (commission > 0)
+                {
+                    JournalPostModel commissionJournal = new()
+                    {
+                        currencyCode = currency,
+                        reconciliationRemarks = $"Commission for {securityName} sale - Ref: {transactionReference}",
+                        transactionSubSource = TransactionSubSource.PURCHASEOFSECURITIES
+                    };
+                    commissionJournal.AddDebitEntry(new() { debitAccountNumber = customerAccountNumber, debitAmount = commission, debitNarration = $"Commission for {securityName}" });
+                    commissionJournal.AddCreditEntry(new() { creditAccountNumber = bankCommissionAccount, creditAmount = commission, creditNarration = $"Commission received for {securityName}" });
+                    commissionJournal.ValidateJournal(user);
+                   
+                    var commissionResponse = await _journalPostService.PostJournal(commissionJournal, null, null);
+
+                    journalDetails.CommissionJournalPayload = JsonSerializer.Serialize(commissionJournal);
+                    journalDetails.CommissionJournalResponse = JsonSerializer.Serialize(commissionResponse);
+                    journalDetails.CommissionJournalRemarks = commissionJournal.reconciliationRemarks;
+                    journalDetails.CommissionDebitNarration = commissionJournal.debitEntries.FirstOrDefault()?.debitNarration;
+                    journalDetails.CommissionCreditNarration = commissionJournal.creditEntries.FirstOrDefault()?.creditNarration;
+                    journalDetails.TransactionId = commissionResponse.value.transactionId;
+                }
+
+                if (fmdqCharge > 0)
+                {
+                    JournalPostModel fmdqJournal = new()
+                    {
+                        currencyCode = currency,
+                        reconciliationRemarks = $"SEC & FMDQ Charges for {securityName} purchase - Ref: {transactionReference}",
+                        transactionSubSource = TransactionSubSource.PURCHASEOFSECURITIES
+                    };
+
+                    fmdqJournal.AddDebitEntry(new() { debitAccountNumber = customerAccountNumber, debitAmount = fmdqCharge, debitNarration = $"FMDQ Charge for {securityName} purchase" });
+                    fmdqJournal.AddCreditEntry(new() { creditAccountNumber = bankFmdqAccount, creditAmount = fmdqCharge, creditNarration = $"FMDQ Charge received for {securityName}" });
+                    fmdqJournal.ValidateJournal(user);
+
+                    var fmdqResponse = await _journalPostService.PostJournal(fmdqJournal, null, null);
+
+                    journalDetails.FmdqJournalPayload = JsonSerializer.Serialize(fmdqJournal);
+                    journalDetails.FmdqJournalResponse = JsonSerializer.Serialize(fmdqResponse);
+                    journalDetails.FmdqJournalRemarks = fmdqJournal.reconciliationRemarks;
+                    journalDetails.FmdqDebitNarration = fmdqJournal.debitEntries.FirstOrDefault()?.debitNarration;
+                    journalDetails.FmdqCreditNarration = fmdqJournal.creditEntries.FirstOrDefault()?.creditNarration;
+                    journalDetails.TransactionId = fmdqResponse.value.transactionId;
                 }
             }
 

@@ -419,22 +419,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
             {
                 var tradeDirection = model.TradeDirection == TradeDirection.Buy ? TradeDirection.Buy : TradeDirection.Sell;
 
-                var journalDetails = await _accountingEntry.HandleSoloTradeAccounting(
-                    customerAccountNumber: customerAccountNumber,
-                    bankInternalAccount: ledgerAccountNumber,
-                    bankCommissionAccount: commissionAccount,
-                    bankFmdqAccount: fmdqAccount,
-                    consideration: st.Consideration,
-                    commission: st.Commission,
-                    fmdqCharge: st.FMDQCharge ?? 0,
-                    tradeDirection: tradeDirection,
-                    securityName: st.SecurityName,
-                    isInterestBearing: true,
-                    transactionReference: journalTransactionCode,
-                    user: user,
-                    currency: st.Currency
-                );
-
+                var journalDetails = await _accountingEntry.HandleSoloTradeAccounting(customerAccountNumber, ledgerAccountNumber, commissionAccount, fmdqAccount, st.Consideration, st.Commission, st.FMDQCharge ?? 0, tradeDirection, st.SecurityName, true, journalTransactionCode, user, st.Currency);
 
                 if (journalDetails != null)
                 {
@@ -603,22 +588,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
             {
                 var tradeDirection = model.TradeDirection == TradeDirection.Buy ? TradeDirection.Buy : TradeDirection.Sell;
 
-                var journalDetails = await _accountingEntry.HandleSoloTradeAccounting(
-                    customerAccountNumber: customerAccountNumber,
-                    bankInternalAccount: ledgerAccountNumber,
-                    bankCommissionAccount: commissionAccount,
-                    bankFmdqAccount: fmdqAccount,
-                    consideration: st.Consideration,
-                    commission: st.Commission,
-                    fmdqCharge: st.FMDQCharge ?? 0,
-                    tradeDirection: tradeDirection,
-                    securityName: st.SecurityName,
-                    isInterestBearing: false,
-                    transactionReference: journalTransactionCode,
-                    user: user,
-                    currency: st.Currency
-                );
-
+                var journalDetails = await _accountingEntry.HandleSoloTradeAccounting(customerAccountNumber, ledgerAccountNumber, commissionAccount, fmdqAccount, st.Consideration, st.Commission, st.FMDQCharge ?? 0, tradeDirection, st.SecurityName, false, journalTransactionCode, user, st.Currency);
 
                 if (journalDetails != null)
                 {
@@ -886,23 +856,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
             {
                 TPSTradeJournalDetails journalDetails = null;
 
-                journalDetails = await _accountingEntry.HandleTPSettlementTradeAccounting(
-                    customerAccountNumber: customerAccountNumber,
-                    bankInternalAccount: ledgerAccountNumber,
-                    bankCommissionAccount: commissionAccount,
-                    bankFmdqAccount: fmdqAccount,
-                    consideration: st.Consideration,
-                    commission: st.Commission,
-                    fmdqCharge: st.FMDQCharge ?? 0,
-                    buyConsideration: st.BuyConsideration,
-                    sellConsideration: st.SellConsideration,
-                    //tradeDirection: TradeDirection.Sell,
-                    securityName: st.SecurityName,
-                    isInterestBearing: true,
-                    transactionReference: journalTransactionCode,
-                    user: user,
-                    currency: st.Currency
-                    );
+                journalDetails = await _accountingEntry.HandleTPSettlementTradeAccounting(customerAccountNumber, ledgerAccountNumber, commissionAccount, fmdqAccount, st.Consideration, st.Commission, st.FMDQCharge ?? 0, st.BuyConsideration, st.SellConsideration, st.SecurityName, true, journalTransactionCode, user, st.Currency);
 
                 if (journalDetails != null)
                 {
@@ -1087,23 +1041,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
             {
                 TPSTradeJournalDetails journalDetails = null;
 
-                journalDetails = await _accountingEntry.HandleTPSettlementTradeAccounting(
-                    customerAccountNumber: customerAccountNumber,
-                    bankInternalAccount: ledgerAccountNumber,
-                    bankCommissionAccount: commissionAccount,
-                    bankFmdqAccount: fmdqAccount,
-                    consideration: st.Consideration,
-                    commission: st.Commission,
-                    fmdqCharge: st.FMDQCharge ?? 0,
-                    buyConsideration: st.BuyConsideration,
-                    sellConsideration: st.SellConsideration,
-                    //tradeDirection: TradeDirection.Sell,
-                    securityName: st.SecurityName,
-                    isInterestBearing: false,
-                    transactionReference: journalTransactionCode,
-                    user: user,
-                    currency: st.Currency
-                    );
+                journalDetails = await _accountingEntry.HandleTPSettlementTradeAccounting(customerAccountNumber, ledgerAccountNumber, commissionAccount, fmdqAccount, st.Consideration, st.Commission, st.FMDQCharge ?? 0, st.BuyConsideration, st.SellConsideration, st.SecurityName, false, journalTransactionCode, user, st.Currency);
 
                 //if (model.TradeDirection == TradeDirection.Buy)
                 //{
