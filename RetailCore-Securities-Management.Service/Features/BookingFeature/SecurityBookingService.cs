@@ -1131,7 +1131,6 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                         model.SellConsideration = sellResult.Data.TotalConsideration;
                         model.BuyYield = buyResult.Data.TrueYieldPercent;
                         model.SellYield = sellResult.Data.TrueYieldPercent;
-
                     }
 
                     // Calculate the Net Settlement
