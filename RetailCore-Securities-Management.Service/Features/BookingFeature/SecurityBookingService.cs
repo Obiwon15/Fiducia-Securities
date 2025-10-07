@@ -1110,7 +1110,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
             }
         }
 
-        public async Task<AppResponse<BulkUploadResponseModel>> AddSoloTradeBulk(List<SoloTradeImportModel> models, AppUser user, string token)
+        public async Task<AppResponse<BulkUploadResponseModel>> AddSoloTradeBulk(List<BulkSoloTradeImportModel> models, AppUser user, string token)
         {
             var responses = new List<Guid>();
             var errors = new List<string>();
@@ -1150,7 +1150,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                     if (newBookingModel == null) continue;
 
                     // Apply charges
-                    await ApplyFmdqAndCommission(model, product, token);
+                    await ApplyFmdqAndCommission(model, product, token, newBookingModel);
 
                     // Fill booking model metadata
                     PopulateBookingMetadata(newBookingModel, model, product, counterParty, customerPortfolio, bulkUploadId, responses.Count);
@@ -1198,7 +1198,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
 
         #region Helper Methods
 
-        private async Task<bool> ValidateSoloTradeModel(SoloTradeImportModel model, List<string> errors)
+        private async Task<bool> ValidateSoloTradeModel(BulkSoloTradeImportModel model, List<string> errors)
         {
             if (string.IsNullOrWhiteSpace(model.SecurityCode))
             {
@@ -1226,7 +1226,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
             return portfolio;
         }
 
-        private async Task<NewBookingModel> BuildBookingModel(SoloTradeImportModel model, Product product, List<string> errors)
+        private async Task<NewBookingModel> BuildBookingModel(BulkSoloTradeImportModel model, Product product, List<string> errors)
         {
             var booking = new NewBookingModel
             {
@@ -1234,7 +1234,6 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                 ValueDate = model.ValueDate,
                 Price = model.Price,
                 DiscountRate = model.DiscountRate,
-                Yield = model.Yield
             };
 
             try
@@ -1312,16 +1311,16 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
             }
         }
 
-        private async Task ApplyFmdqAndCommission(SoloTradeImportModel model, Product product, string token)
+        private async Task ApplyFmdqAndCommission(BulkSoloTradeImportModel model, Product product, string token, NewBookingModel booking)
         {
             var fmdqPercentage = await _bookingRequestService.FetchChargesAndCommissionInfo(product.SecAndFmdqCharge, token);
-            model.FMDQCharge = CalculateFmdqCharge(model.FaceValue, fmdqPercentage.Charge);
+            booking.FMDQCharge = CalculateFmdqCharge(model.FaceValue, fmdqPercentage.Charge);
 
             var commissionPercent = await _bookingRequestService.FetchChargesAndCommissionInfo(product.Commsission, token);
-            model.Commission = CalculateCommission(model.FaceValue, 0, commissionPercent.Charge, product.CountBasis);
+            booking.Commission = CalculateCommission(model.FaceValue, 0, commissionPercent.Charge, product.CountBasis);
         }
 
-        private void PopulateBookingMetadata(NewBookingModel booking, SoloTradeImportModel model, Product product, CustomerRecord counterParty, CustomerPortfolio portfolio, Guid bulkUploadId, int sequence)
+        private void PopulateBookingMetadata(NewBookingModel booking, BulkSoloTradeImportModel model, Product product, CustomerRecord counterParty, CustomerPortfolio portfolio, Guid bulkUploadId, int sequence)
         {
             booking.ProductId = product.Id;
             booking.TradeDate = model.TradeDate;
