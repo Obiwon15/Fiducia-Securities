@@ -19,18 +19,6 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature.Model
         [Column("Price")]
         public decimal Price { get; set; }
 
-        [Column("Consideration")]
-        public decimal Consideration { get; set; }
-
-        [Column("Commission")]
-        public decimal Commission { get; set; }
-
-        [Column("FMDQ Charge")]
-        public decimal FMDQCharge { get; set; }
-
-        [Column("Yield")]
-        public decimal? Yield { get; set; }
-
         [Column("Discount Rate")]
         public decimal? DiscountRate { get; set; }
 
@@ -51,6 +39,9 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature.Model
 
         [Column("Customer Account")]
         public string CustomerAccount  { get; set; }
+
+        [Column("Tenor")]
+        public int Tenor { get; set; }  
     }
 
     public class SoloTradeImportModel
@@ -206,6 +197,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature.Model
 
         public bool IsDraft { get; set; } = false;
 
-
+        [Column("Tenor")]
+        public int Tenor { get; set; }
     }
 } 

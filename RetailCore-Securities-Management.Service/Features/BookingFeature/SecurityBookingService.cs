@@ -331,13 +331,10 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                     ValueDate = DateOnly.FromDateTime(DateTime.Now),
                     Depository = "CSCS",
                     FaceValue = 1000000,
-                    Price = 100,
-                    Consideration = 1000000,
-                    Commission = 5000,
-                    FMDQCharge = 1000,
-                    Yield = 12.5m,
+                    Price = 100,                   
                     DiscountRate = 15m,
                     CustomerAccount = "0098978259",
+                    Tenor = 0
                 }
             ];
         }
@@ -1320,7 +1317,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
             booking.FMDQCharge = CalculateFmdqCharge(model.FaceValue, fmdqPercentage.Charge);
 
             var commissionPercent = await _bookingRequestService.FetchChargesAndCommissionInfo(product.Commsission, token);
-            booking.Commission = CalculateCommission(model.FaceValue, 0, commissionPercent.Charge, product.CountBasis);
+            booking.Commission = CalculateCommission(model.FaceValue, model.Tenor, commissionPercent.Charge, product.CountBasis);
         }
 
         private void PopulateBookingMetadata(NewBookingModel booking, BulkSoloTradeImportModel model, Product product, CustomerRecord counterParty, CustomerPortfolio portfolio, Guid bulkUploadId, int sequence)
