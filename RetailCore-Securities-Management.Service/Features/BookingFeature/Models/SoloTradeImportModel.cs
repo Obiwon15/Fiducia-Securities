@@ -59,18 +59,6 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature.Model
         [Column("Price")]
         public decimal Price { get; set; }
 
-        [Column("Consideration")]
-        public decimal Consideration { get; set; }
-
-        [Column("Commission")]
-        public decimal Commission { get; set; }
-
-        [Column("FMDQ Charge")]
-        public decimal FMDQCharge { get; set; }
-
-        [Column("Yield")]
-        public decimal? Yield { get; set; }
-
         [Column("Discount Rate")]
         public decimal? DiscountRate { get; set; }
 
@@ -95,7 +83,9 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature.Model
         public string CustomerAccountNo { get; set; }
 
         public bool IsDraft { get; set; } = false;
-       
+
+        [Column("Tenor")]
+        public int Tenor { get; set; }      
 
     }
 
@@ -141,13 +131,10 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature.Model
         public string Depository { get; set; }
         public decimal FaceValue { get; set; }
         public decimal Price { get; set; }
-        public decimal Consideration { get; set; }
-        public decimal Commission { get; set; }
-        public decimal FMDQCharge { get; set; }
-        public decimal? Yield { get; set; }
         public decimal? DiscountRate { get; set; }
         public string CustomerAccount { get; set; }
         public ProductDetailsModel ProductDetails { get; set; }
+        public int Tenor { get; set; }
     }
     public class SoloTradeImportValidationSummary
     {
@@ -155,49 +142,5 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature.Model
         public int Successful { get; set; }
         public int Failed { get; set; }
         public List<SoloTradeImportResponseModel> Results { get; set; }
-    }
-
-    public class BulkSoloTradeImportModel
-    {
-
-        [Column("Trade Date")]
-        public DateOnly TradeDate { get; set; }
-
-        [Column("Value Date")]
-        public DateOnly ValueDate { get; set; }
-
-        [Column("Face Value")]
-        public decimal FaceValue { get; set; }
-
-        [Column("Price")]
-        public decimal Price { get; set; }
-
-        [Column("Discount Rate")]
-        public decimal? DiscountRate { get; set; }
-
-        public ProductType ProductType { get; set; }
-
-        [Column("Security Code")]
-        public string SecurityCode { get; set; }
-
-        [Column("Trade Direction")]
-        public TradeDirection TradeDirection { get; set; }
-
-        [Column("Counter Party")]
-        public string CounterParty { get; set; }
-
-        [Column("Customer Portfolio Code")]
-        public string CustomerPortfolioCode { get; set; }
-
-        [Column("Depository")]
-        public string Depository { get; set; }
-
-        [Column("Customer Account")]
-        public string CustomerAccountNo { get; set; }
-
-        public bool IsDraft { get; set; } = false;
-
-        [Column("Tenor")]
-        public int Tenor { get; set; }
     }
 } 

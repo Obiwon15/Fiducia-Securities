@@ -2414,7 +2414,6 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
             var chargeTask = await FetchChargesAndCommissionInfo(chargeId, token);
             var commissionTask = await FetchChargesAndCommissionInfo(commissionId, token);
 
-
             return (chargeTask.LedgerCode, commissionTask.LedgerCode);
         }
 

@@ -358,11 +358,8 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                     Depository = model.Depository,
                     FaceValue = model.FaceValue,
                     Price = model.Price,
-                    Consideration = model.Consideration,
-                    Commission = model.Commission,
-                    FMDQCharge = model.FMDQCharge,
-                    Yield = model.Yield,
                     DiscountRate = model.DiscountRate,
+                    Tenor = model.Tenor,
                     Status = true,
                     Errors = []
                 };
@@ -446,87 +443,6 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                         {
                             response.Errors.Add($"Customer Portfolio Code '{model.CustomerPortfolioCode}' or Account Number '{model.CustomerAccountNo}' does not match");
 
-                        }
-                    }
-
-
-                    if (product != null)
-                    {
-                        /*  if (product.ProductType == ProductType.InterestBearing && model.Yield == null)
-                          {
-                              response.Errors.Add($"Yield is required for Interest Bearing instrument '{model.SecurityCode}'");
-                          }
-                          else*/
-                        if (product.ProductType == ProductType.NonInterestBearing && model.DiscountRate == null)
-                        {
-                            response.Errors.Add($"Discount Rate is required for Discount instrument '{model.SecurityCode}'");
-                        }
-
-                        if (response.Errors.Count == 0)
-                        {
-                            try
-                            {
-                                if (product.ProductType == ProductType.InterestBearing)
-                                {
-
-                                    var bondCalcModel = new CalcInvestmentBondModel
-                                    {
-                                        FaceValue = model.FaceValue,
-                                        ValueDate = model.ValueDate,
-                                        MaturityDate = product.MaturityDate,
-                                        CouponRate = product.CouponRate,
-                                        Interval = product.CouponFrequency,
-                                        CleanPrice = model.Price,
-                                        DayCountBasis = product.CountBasis
-                                    };
-
-                                    var bondResponse = _bondCalculationService.AllBondCalc(bondCalcModel);
-                                    if (bondResponse.Succeeded && bondResponse.Data != null)
-                                    {
-                                        response.Yield = bondResponse.Data.YieldRate;
-                                        var calculatedConsideration = bondResponse.Data.BondConsideration;
-                                        if (!AreEqual(calculatedConsideration, model.Consideration))
-                                        {
-                                            response.Errors.Add($"Consideration amount {model.Consideration:N2} does not match calculated bond consideration {calculatedConsideration:N2} for interest-bearing instrument");
-                                        }
-                                    }
-                                    else
-                                    {
-                                        response.Errors.Add($"Failed to calculate bond consideration for interest-bearing instrument");
-                                    }
-                                }
-                                else if (product.ProductType == ProductType.NonInterestBearing)
-                                {
-
-                                    var discountCalcModel = new DiscountCalcPNModel
-                                    {
-                                        FaceValue = model.FaceValue,
-                                        ValueDate = model.ValueDate,
-                                        MaturityDate = product.MaturityDate,
-                                        DiscountRate = model.DiscountRate ?? 0,
-                                        Basis = product.CountBasis
-                                    };
-
-                                    var discountResponse = _discountCalculatorService.All_PN_Calculation(discountCalcModel);
-                                    if (discountResponse.Succeeded && discountResponse.Data != null)
-                                    {
-                                        response.Yield = discountResponse.Data.TrueYieldPercent;
-                                        var calculatedConsideration = discountResponse.Data.TotalConsideration;
-                                        if (!AreEqual(calculatedConsideration, model.Consideration))
-                                        {
-                                            response.Errors.Add($"Consideration amount {model.Consideration:N2} does not match calculated total consideration {calculatedConsideration:N2} for discount instrument");
-                                        }
-                                    }
-                                    else
-                                    {
-                                        response.Errors.Add($"Failed to calculate discount consideration for non-interest-bearing instrument");
-                                    }
-                                }
-                            }
-                            catch (Exception ex)
-                            {
-                                response.Errors.Add($"Error calculating consideration: {ex.Message}");
-                            }
                         }
                     }
                 }
@@ -662,12 +578,12 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
 
                     var fmdqPercentage = await _bookingRequestService.FetchChargesAndCommissionInfo(product.SecAndFmdqCharge, token);
 
-                    model.FMDQCharge = CalculateFmdqCharge(model.FaceValue, fmdqPercentage.Charge);
+                    //model.FMDQCharge = CalculateFmdqCharge(model.FaceValue, fmdqPercentage.Charge);
 
                     // Get Commission Charges
 
                     var commissionPercent = await _bookingRequestService.FetchChargesAndCommissionInfo(product.Commsission, token);
-                    model.Commission = CalculateCommission(model.FaceValue, 0, commissionPercent.Charge, product.CountBasis);
+                    //model.Commission = CalculateCommission(model.FaceValue, 0, commissionPercent.Charge, product.CountBasis);
 
                     newBookingModel.ProductId = product.Id;
                     newBookingModel.TradeDate = model.TradeDate;
@@ -1192,7 +1108,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
             }
         }
 
-        public async Task<AppResponse<BulkUploadResponseModel>> AddSoloTradeBulk(List<BulkSoloTradeImportModel> models, AppUser user, string token)
+        public async Task<AppResponse<BulkUploadResponseModel>> AddSoloTradeBulk(List<SoloTradeImportModel> models, AppUser user, string token)
         {
             var responses = new List<Guid>();
             var errors = new List<string>();
@@ -1280,7 +1196,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
 
         #region Helper Methods
 
-        private async Task<bool> ValidateSoloTradeModel(BulkSoloTradeImportModel model, List<string> errors)
+        private async Task<bool> ValidateSoloTradeModel(SoloTradeImportModel model, List<string> errors)
         {
             if (string.IsNullOrWhiteSpace(model.SecurityCode))
             {
@@ -1308,7 +1224,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
             return portfolio;
         }
 
-        private async Task<NewBookingModel> BuildBookingModel(BulkSoloTradeImportModel model, Product product, List<string> errors)
+        private async Task<NewBookingModel> BuildBookingModel(SoloTradeImportModel model, Product product, List<string> errors)
         {
             var booking = new NewBookingModel
             {
@@ -1322,12 +1238,6 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
             {
                 if (product.ProductType == ProductType.InterestBearing)
                 {
-                    if (booking.Yield == null)
-                    {
-                        errors.Add($"Yield is required for Interest Bearing instrument {product.SecurityName}");
-                        return null;
-                    }
-
                     var bondCalcModel = new CalcInvestmentBondModel
                     {
                         FaceValue = model.FaceValue,
@@ -1393,7 +1303,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
             }
         }
 
-        private async Task ApplyFmdqAndCommission(BulkSoloTradeImportModel model, Product product, string token, NewBookingModel booking)
+        private async Task ApplyFmdqAndCommission(SoloTradeImportModel model, Product product, string token, NewBookingModel booking)
         {
             var fmdqPercentage = await _bookingRequestService.FetchChargesAndCommissionInfo(product.SecAndFmdqCharge, token);
             booking.FMDQCharge = CalculateFmdqCharge(model.FaceValue, fmdqPercentage.Charge);
@@ -1402,7 +1312,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
             booking.Commission = CalculateCommission(model.FaceValue, model.Tenor, commissionPercent.Charge, product.CountBasis);
         }
 
-        private void PopulateBookingMetadata(NewBookingModel booking, BulkSoloTradeImportModel model, Product product, CustomerRecord counterParty, CustomerPortfolio portfolio, Guid bulkUploadId, int sequence)
+        private void PopulateBookingMetadata(NewBookingModel booking, SoloTradeImportModel model, Product product, CustomerRecord counterParty, CustomerPortfolio portfolio, Guid bulkUploadId, int sequence)
         {
             booking.ProductId = product.Id;
             booking.TradeDate = model.TradeDate;

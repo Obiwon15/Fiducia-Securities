@@ -30,6 +30,6 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
         Task<AppResponse<List<Guid>>> AddTPSTradeBulk(List<TPSImportResponseModel> models, AppUser user, string token);
         List<SoloTradeTemplateModel> GetSoloTradeTemplateData();
         Task<SoloTradeImportValidationSummary> ValidateSoloTradeImport(List<SoloTradeImportModel> models);
-        Task<AppResponse<BulkUploadResponseModel>> AddSoloTradeBulk(List<BulkSoloTradeImportModel> models, AppUser user, string token);
+        Task<AppResponse<BulkUploadResponseModel>> AddSoloTradeBulk(List<SoloTradeImportModel> models, AppUser user, string token);
     }
 }
