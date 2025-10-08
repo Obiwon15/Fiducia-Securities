@@ -2411,28 +2411,52 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
 
         public async Task<(string Charges, string Commission)> FetchChargesAndCommissionParallel(Guid chargeId, Guid commissionId, string token)
         {
-            var chargeTask = fetchChargesAndCommissionInfo(chargeId, token);
-            var commissionTask = fetchChargesAndCommissionInfo(commissionId, token);
+            var chargeTask = await FetchChargesAndCommissionInfo(chargeId, token);
+            var commissionTask = await FetchChargesAndCommissionInfo(commissionId, token);
 
-            await Task.WhenAll(chargeTask, commissionTask);
-
-            return (await chargeTask, await commissionTask);
+            return (chargeTask.LedgerCode, commissionTask.LedgerCode);
         }
-        public async Task<string> fetchChargesAndCommissionInfo(Guid id, string token)
+
+        public async Task<ProductCommissionAndFMDQChareges> FetchChargesAndCommissionInfo(Guid id, string token)
         {
-            var baseUrl = Environment.GetEnvironmentVariable(EnvNames.TaxandCharges) ?? throw new ValidationException($"Missing environment variable: {EnvNames.TaxandCharges}");
+            var baseUrl = Environment.GetEnvironmentVariable(EnvNames.TaxandCharges)
+                ?? throw new ValidationException($"Missing environment variable: {EnvNames.TaxandCharges}");
 
             //https://product-mgt-api.dev.bepeerless.co/v1/charges/2d14246a-a4ba-49ca-a073-f5c4074c7fc3/entities
             var url = $"{baseUrl}/v1/charges/{id}/entities";
 
-            var data = await _htppHelper.GetData<ChargeEngineResponse>(url, token, nameof(fetchChargesAndCommissionInfo));
+            var data = await _htppHelper.GetData<ChargeEngineResponse>(url, token, nameof(FetchChargesAndCommissionInfo));
 
-            if (data.status == "success" && data.data != null)
-                return data.data.charge_impacted_ledgers.FirstOrDefault()?.ledger_code;
+            if (data == null)
+                throw new ValidationException("No response received from charge engine.");
 
-            else
-                throw new ValidationException($"Error fetching charge and commission info: {data.message}");
+            if (data.status?.Equals("success", StringComparison.OrdinalIgnoreCase) == true && data.data != null)
+            {
+                var firstLedger = data.data.charge_impacted_ledgers?.FirstOrDefault();
+                var firstCharge = data.data.charge_value?.FirstOrDefault();
+
+                var ledgerCode = firstLedger?.ledger_code ?? string.Empty;
+
+                decimal chargeAmount = 0m;
+                if (decimal.TryParse(firstCharge?.charge_amount, out var parsedCharge))
+                {
+                    chargeAmount = parsedCharge;
+                }
+
+                return new ProductCommissionAndFMDQChareges
+                {
+                    LedgerCode = ledgerCode,
+                    Charge = chargeAmount
+                };
+            }
+
+            var errorMessage = !string.IsNullOrWhiteSpace(data?.message)
+                ? data.message
+                : "Unknown error fetching charge and commission info.";
+
+            throw new ValidationException($"Error fetching charge and commission info: {errorMessage}");
         }
+
     }
 }
 

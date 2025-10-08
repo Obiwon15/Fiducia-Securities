@@ -1,4 +1,5 @@
-﻿using Ganss.Excel;
+﻿using EnumsNET;
+using Ganss.Excel;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Http;
 using RetailCore_Securities_Management.Domain.Common;
@@ -330,13 +331,10 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                     ValueDate = DateOnly.FromDateTime(DateTime.Now),
                     Depository = "CSCS",
                     FaceValue = 1000000,
-                    Price = 100,
-                    Consideration = 1000000,
-                    Commission = 5000,
-                    FMDQCharge = 1000,
-                    Yield = 12.5m,
+                    Price = 100,                   
                     DiscountRate = 15m,
                     CustomerAccount = "0098978259",
+                    Tenor = 0
                 }
             ];
         }
@@ -359,11 +357,8 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                     Depository = model.Depository,
                     FaceValue = model.FaceValue,
                     Price = model.Price,
-                    Consideration = model.Consideration,
-                    Commission = model.Commission,
-                    FMDQCharge = model.FMDQCharge,
-                    Yield = model.Yield,
                     DiscountRate = model.DiscountRate,
+                    Tenor = model.Tenor,
                     Status = true,
                     Errors = []
                 };
@@ -449,87 +444,6 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
 
                         }
                     }
-
-
-                    if (product != null)
-                    {
-                        /*  if (product.ProductType == ProductType.InterestBearing && model.Yield == null)
-                          {
-                              response.Errors.Add($"Yield is required for Interest Bearing instrument '{model.SecurityCode}'");
-                          }
-                          else*/
-                        if (product.ProductType == ProductType.NonInterestBearing && model.DiscountRate == null)
-                        {
-                            response.Errors.Add($"Discount Rate is required for Discount instrument '{model.SecurityCode}'");
-                        }
-
-                        if (response.Errors.Count == 0)
-                        {
-                            try
-                            {
-                                if (product.ProductType == ProductType.InterestBearing)
-                                {
-
-                                    var bondCalcModel = new CalcInvestmentBondModel
-                                    {
-                                        FaceValue = model.FaceValue,
-                                        ValueDate = model.ValueDate,
-                                        MaturityDate = product.MaturityDate,
-                                        CouponRate = product.CouponRate,
-                                        Interval = product.CouponFrequency,
-                                        CleanPrice = model.Price,
-                                        DayCountBasis = product.CountBasis
-                                    };
-
-                                    var bondResponse = _bondCalculationService.AllBondCalc(bondCalcModel);
-                                    if (bondResponse.Succeeded && bondResponse.Data != null)
-                                    {
-                                        response.Yield = bondResponse.Data.YieldRate;
-                                        var calculatedConsideration = bondResponse.Data.BondConsideration;
-                                        if (!AreEqual(calculatedConsideration, model.Consideration))
-                                        {
-                                            response.Errors.Add($"Consideration amount {model.Consideration:N2} does not match calculated bond consideration {calculatedConsideration:N2} for interest-bearing instrument");
-                                        }
-                                    }
-                                    else
-                                    {
-                                        response.Errors.Add($"Failed to calculate bond consideration for interest-bearing instrument");
-                                    }
-                                }
-                                else if (product.ProductType == ProductType.NonInterestBearing)
-                                {
-
-                                    var discountCalcModel = new DiscountCalcPNModel
-                                    {
-                                        FaceValue = model.FaceValue,
-                                        ValueDate = model.ValueDate,
-                                        MaturityDate = product.MaturityDate,
-                                        DiscountRate = model.DiscountRate ?? 0,
-                                        Basis = product.CountBasis
-                                    };
-
-                                    var discountResponse = _discountCalculatorService.All_PN_Calculation(discountCalcModel);
-                                    if (discountResponse.Succeeded && discountResponse.Data != null)
-                                    {
-                                        response.Yield = discountResponse.Data.TrueYieldPercent;
-                                        var calculatedConsideration = discountResponse.Data.TotalConsideration;
-                                        if (!AreEqual(calculatedConsideration, model.Consideration))
-                                        {
-                                            response.Errors.Add($"Consideration amount {model.Consideration:N2} does not match calculated total consideration {calculatedConsideration:N2} for discount instrument");
-                                        }
-                                    }
-                                    else
-                                    {
-                                        response.Errors.Add($"Failed to calculate discount consideration for non-interest-bearing instrument");
-                                    }
-                                }
-                            }
-                            catch (Exception ex)
-                            {
-                                response.Errors.Add($"Error calculating consideration: {ex.Message}");
-                            }
-                        }
-                    }
                 }
 
                 response.Status = response.Errors.Count == 0;
@@ -545,7 +459,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
             };
         }
 
-        public async Task<AppResponse<BulkUploadResponseModel>> AddSoloTradeBulk(List<SoloTradeImportModel> models, AppUser user, string token)
+        public async Task<AppResponse<BulkUploadResponseModel>> AddSoloTradeBulk2(List<SoloTradeImportModel> models, AppUser user, string token)
         {
             var responses = new List<Guid>();
             var errors = new List<string>();
@@ -553,6 +467,8 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
 
             foreach (var model in models)
             {
+                var newBookingModel = new NewBookingModel();
+
                 try
                 {
                     if (string.IsNullOrWhiteSpace(model.SecurityCode))
@@ -591,36 +507,6 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                         continue;
                     }
 
-                    var newBookingModel = new NewBookingModel
-                    {
-                        ProductId = product.Id,
-                        TradeDate = model.TradeDate,
-                        ValueDate = model.ValueDate,
-                        FaceValue = model.FaceValue,
-                        Price = model.Price,
-                        Consideration = model.Consideration,
-                        Commission = model.Commission,
-                        FMDQCharge = model.FMDQCharge,
-                        Yield = model.Yield,
-                        DiscountRate = model.DiscountRate,
-                        BookingTransactionType = BookingTransactionType.SoloTrade,
-                        ProductType = product.ProductType,
-                        CounterPartyId = counterParty?.CounterPartyId,
-                        CustomerPortfolioId = customerPortfolio.Id,
-                        Depository = model.Depository,
-                        SubAccountId = null,
-                        IsDraft = model.IsDraft,
-                        TradeDirection = model.TradeDirection,
-                        SecurityCode = model.SecurityCode,
-                        CustomerPortfolioCode = model.CustomerPortfolioCode,
-                        CounterParty = model.CounterParty,
-                        BulkUploadId = bulkUploadId,
-                        BulkUploadSequence = responses.Count + 1,
-                        BulkUploadTotalCount = responses.Count,
-                        CustomerAccountNo = model.CustomerAccountNo,
-                        CounterPartyName = counterParty.CustomerName,
-                    };
-
                     if (product.ProductType == ProductType.InterestBearing)
                     {
                         if (newBookingModel.Yield == null)
@@ -646,6 +532,8 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                         {
                             newBookingModel.DirtyPrice = bondResponse.Data.DirtyPrice;
                             newBookingModel.AccruedInterest = bondResponse.Data.AccruedInterest;
+                            newBookingModel.Consideration = bondResponse.Data.BondConsideration;
+                            newBookingModel.Yield = bondResponse.Data.YieldRate;
                         }
                         else
                         {
@@ -675,6 +563,8 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                         if (discountResponse.Succeeded && discountResponse.Data != null)
                         {
                             newBookingModel.DiscountValue = discountResponse.Data.DiscountValue;
+                            newBookingModel.Consideration = discountResponse.Data.TotalConsideration;
+                            newBookingModel.Yield = discountResponse.Data.TrueYield;
                         }
                         else
                         {
@@ -682,6 +572,41 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                             continue;
                         }
                     }
+
+                    // Get FMDQ Charges
+
+                    var fmdqPercentage = await _bookingRequestService.FetchChargesAndCommissionInfo(product.SecAndFmdqCharge, token);
+
+                    //model.FMDQCharge = CalculateFmdqCharge(model.FaceValue, fmdqPercentage.Charge);
+
+                    // Get Commission Charges
+
+                    var commissionPercent = await _bookingRequestService.FetchChargesAndCommissionInfo(product.Commsission, token);
+                    //model.Commission = CalculateCommission(model.FaceValue, 0, commissionPercent.Charge, product.CountBasis);
+
+                    newBookingModel.ProductId = product.Id;
+                    newBookingModel.TradeDate = model.TradeDate;
+                    newBookingModel.ValueDate = model.ValueDate;
+                    newBookingModel.FaceValue = model.FaceValue;
+                    newBookingModel.Price = model.Price;
+                    newBookingModel.DiscountRate = model.DiscountRate;
+                    newBookingModel.BookingTransactionType = BookingTransactionType.SoloTrade;
+                    newBookingModel.ProductType = product.ProductType;
+                    newBookingModel.CounterPartyId = counterParty?.CounterPartyId;
+                    newBookingModel.CustomerPortfolioId = customerPortfolio.Id;
+                    newBookingModel.Depository = model.Depository;
+                    newBookingModel.SubAccountId = null;
+                    newBookingModel.IsDraft = model.IsDraft;
+                    newBookingModel.TradeDirection = model.TradeDirection;
+                    newBookingModel.SecurityCode = model.SecurityCode;
+                    newBookingModel.CustomerPortfolioCode = model.CustomerPortfolioCode;
+                    newBookingModel.CounterParty = model.CounterParty;
+                    newBookingModel.BulkUploadId = bulkUploadId;
+                    newBookingModel.BulkUploadSequence = responses.Count + 1;
+                    newBookingModel.BulkUploadTotalCount = responses.Count;
+                    newBookingModel.CustomerAccountNo = model.CustomerAccountNo;
+                    newBookingModel.CounterPartyName = counterParty.CustomerName;                    
+                   
 
                     (bool status, string message, SecurityBookingRequest data) result;
                     if (newBookingModel.IsDraft)
@@ -1100,5 +1025,266 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                 throw new ValidationException(errorMessage, ex);
             }
         }
+
+        public async Task<AppResponse<BulkUploadResponseModel>> AddSoloTradeBulk(List<SoloTradeImportModel> models, AppUser user, string token)
+        {
+            var responses = new List<Guid>();
+            var errors = new List<string>();
+            var bulkUploadId = Guid.NewGuid();
+
+            foreach (var model in models)
+            {
+                try
+                {
+                    // Validate model
+                    if (!await ValidateSoloTradeModel(model, errors))
+                        continue;
+
+                    // Get product, counterparty, depository, customer portfolio
+                    var product = await GetProduct(model.SecurityCode, errors);
+                    if (product == null) continue;
+
+                    var counterParty = await ValidateDepositoryOrCounterPartyRecord(model.CounterParty);
+                    if (counterParty == null)
+                    {
+                        errors.Add($"Counter Party not found for trade {model.CounterParty}");
+                        continue;
+                    }
+
+                    var depository = await ValidateDepositoryOrCounterPartyRecord(model.Depository);
+                    if (depository == null)
+                    {
+                        errors.Add($"Depository not found for trade {model.Depository}");
+                        continue;
+                    }
+
+                    var customerPortfolio = await GetCustomerPortfolio(model.CustomerPortfolioCode, errors);
+                    if (customerPortfolio == null) continue;
+
+                    // Calculate instrument values
+                    var newBookingModel = await BuildBookingModel(model, product, errors);
+                    if (newBookingModel == null) continue;
+
+                    // Apply charges
+                    await ApplyFmdqAndCommission(model, product, token, newBookingModel);
+
+                    // Fill booking model metadata
+                    PopulateBookingMetadata(newBookingModel, model, product, counterParty, customerPortfolio, bulkUploadId, responses.Count);
+
+                    // Save booking
+                    var result = newBookingModel.IsDraft
+                        ? await SaveDraftRequest(null, newBookingModel, RequestType.Create, "Purchase", user)
+                        : await SaveRequest(newBookingModel, RequestType.Create, "Purchase", user, token);
+
+                    if (result.status)
+                    {
+                        result.data.BulkUploadId = bulkUploadId;
+                        result.data.BulkUploadSequence = responses.Count + 1;
+                        result.data.BulkUploadTotalCount = models.Count;
+                        await _repoRequest.UpdateAsync(result.data);
+
+                        responses.Add(result.data.Id);
+                    }
+                    else
+                    {
+                        errors.Add($"Error processing trade for product {product.SecurityName}: {result.message}");
+                    }
+                }
+                catch (Exception ex)
+                {
+                    errors.Add($"Error processing trade for instrument {model.SecurityCode}: {ex.Message}");
+                }
+            }
+
+            var responseModel = new BulkUploadResponseModel
+            {
+                BulkUploadId = bulkUploadId,
+                RequestIds = responses,
+                TotalProcessed = models.Count,
+                SuccessfulCount = responses.Count,
+                FailedCount = errors.Count,
+                Message = errors.Any()
+                 ? $"Processed {responses.Count} trades with {errors.Count} errors"
+                 : $"Successfully processed {responses.Count} trades",
+                Errors = errors.Any() ? string.Join(", ", errors) : null
+            };
+
+            return new AppResponse<BulkUploadResponseModel>(responseModel, responseModel.Message, responseModel.Errors);
+        }
+
+        #region Helper Methods
+
+        private async Task<bool> ValidateSoloTradeModel(SoloTradeImportModel model, List<string> errors)
+        {
+            if (string.IsNullOrWhiteSpace(model.SecurityCode))
+            {
+                errors.Add("Security Code is required");
+                return false;
+            }
+            return true;
+        }
+
+        private async Task<Product> GetProduct(string securityCode, List<string> errors)
+        {
+            var productQuery = await _repoProduct.GetAllQueryable(x => x.SecurityCode.Trim().ToLower() == securityCode.Trim().ToLower());
+            var product = productQuery.FirstOrDefault();
+            if (product == null)
+                errors.Add($"Product not found for trade {securityCode}");
+            return product;
+        }
+
+        private async Task<CustomerPortfolio> GetCustomerPortfolio(string portfolioCode, List<string> errors)
+        {
+            var portfolioQuery = await _repoCustomerPortfolio.GetAllQueryable(x => x.PortfolioCode.Trim().ToLower() == portfolioCode.Trim().ToLower());
+            var portfolio = portfolioQuery.FirstOrDefault();
+            if (portfolio == null)
+                errors.Add($"Customer Portfolio not found for trade {portfolioCode}");
+            return portfolio;
+        }
+
+        private async Task<NewBookingModel> BuildBookingModel(SoloTradeImportModel model, Product product, List<string> errors)
+        {
+            var booking = new NewBookingModel
+            {
+                FaceValue = model.FaceValue,
+                ValueDate = model.ValueDate,
+                Price = model.Price,
+                DiscountRate = model.DiscountRate,
+            };
+
+            try
+            {
+                if (product.ProductType == ProductType.InterestBearing)
+                {
+                    var bondCalcModel = new CalcInvestmentBondModel
+                    {
+                        FaceValue = model.FaceValue,
+                        ValueDate = model.ValueDate,
+                        MaturityDate = product.MaturityDate,
+                        CouponRate = product.CouponRate,
+                        Interval = product.CouponFrequency,
+                        CleanPrice = model.Price,
+                        DayCountBasis = product.CountBasis
+                    };
+
+                    var bondResponse = _bondCalculationService.AllBondCalc(bondCalcModel);
+                    if (bondResponse.Succeeded && bondResponse.Data != null)
+                    {
+                        booking.DirtyPrice = bondResponse.Data.DirtyPrice;
+                        booking.AccruedInterest = bondResponse.Data.AccruedInterest;
+                        booking.Consideration = bondResponse.Data.BondConsideration;
+                        booking.Yield = bondResponse.Data.YieldRate;
+                    }
+                    else
+                    {
+                        errors.Add($"Failed to calculate bond values for interest-bearing instrument {product.SecurityName}");
+                        return null;
+                    }
+                }
+                else
+                {
+                    if (booking.DiscountRate == null)
+                    {
+                        errors.Add($"Discount Rate is required for Discount instrument {product.SecurityName}");
+                        return null;
+                    }
+
+                    var discountCalcModel = new DiscountCalcPNModel
+                    {
+                        FaceValue = model.FaceValue,
+                        ValueDate = model.ValueDate,
+                        MaturityDate = product.MaturityDate,
+                        DiscountRate = model.DiscountRate ?? 0,
+                        Basis = product.CountBasis
+                    };
+
+                    var discountResponse = _discountCalculatorService.All_PN_Calculation(discountCalcModel);
+                    if (discountResponse.Succeeded && discountResponse.Data != null)
+                    {
+                        booking.DiscountValue = discountResponse.Data.DiscountValue;
+                        booking.Consideration = discountResponse.Data.TotalConsideration;
+                        booking.Yield = discountResponse.Data.TrueYield;
+                    }
+                    else
+                    {
+                        errors.Add($"Failed to calculate discount values for discount instrument {product.SecurityName}");
+                        return null;
+                    }
+                }
+
+                return booking;
+            }
+            catch
+            {
+                errors.Add($"Error calculating values for instrument {product.SecurityName}");
+                return null;
+            }
+        }
+
+        private async Task ApplyFmdqAndCommission(SoloTradeImportModel model, Product product, string token, NewBookingModel booking)
+        {
+            var fmdqPercentage = await _bookingRequestService.FetchChargesAndCommissionInfo(product.SecAndFmdqCharge, token);
+            booking.FMDQCharge = CalculateFmdqCharge(model.FaceValue, fmdqPercentage.Charge);
+
+            var commissionPercent = await _bookingRequestService.FetchChargesAndCommissionInfo(product.Commsission, token);
+            booking.Commission = CalculateCommission(model.FaceValue, model.Tenor, commissionPercent.Charge, product.CountBasis);
+        }
+
+        private void PopulateBookingMetadata(NewBookingModel booking, SoloTradeImportModel model, Product product, CustomerRecord counterParty, CustomerPortfolio portfolio, Guid bulkUploadId, int sequence)
+        {
+            booking.ProductId = product.Id;
+            booking.TradeDate = model.TradeDate;
+            booking.BookingTransactionType = BookingTransactionType.SoloTrade;
+            booking.ProductType = product.ProductType;
+            booking.CounterPartyId = counterParty?.CounterPartyId;
+            booking.CustomerPortfolioId = portfolio.Id;
+            booking.Depository = model.Depository;
+            booking.SubAccountId = null;
+            booking.IsDraft = model.IsDraft;
+            booking.TradeDirection = model.TradeDirection;
+            booking.SecurityCode = model.SecurityCode;
+            booking.CustomerPortfolioCode = model.CustomerPortfolioCode;
+            booking.CounterParty = model.CounterParty;
+            booking.BulkUploadId = bulkUploadId;
+            booking.BulkUploadSequence = sequence + 1;
+            booking.BulkUploadTotalCount = sequence + 1;
+            booking.CustomerAccountNo = model.CustomerAccountNo;
+            booking.CounterPartyName = counterParty.CustomerName;
+        }
+
+        private decimal CalculateCommission(decimal fv, int tenor, decimal commissionRatePercent, CountBasis countBasis)
+        {
+            decimal commissionRateDecimal = commissionRatePercent / 100m; // convert from % to decimal
+
+            decimal countBasisValue = 0;
+
+            switch (countBasis)
+            {
+                case CountBasis.Actual_Actual:
+                    countBasisValue = DateTime.IsLeapYear(DateTime.UtcNow.Year) ? 366m : 365;
+                    break;
+                case CountBasis.Actual_360:
+                case CountBasis.Thirty_360:
+                    countBasisValue = 360m;
+                    break;
+                case CountBasis.Actual_365:
+                    countBasisValue = 365m;
+                    break;
+                default:
+                    countBasisValue = 365m;
+                    break;                    
+            }
+
+            return commissionRateDecimal * fv * tenor / countBasisValue;
+        }
+
+        private decimal CalculateFmdqCharge(decimal fv, decimal fmdqRatePercent)
+        {
+            decimal fmdqRateDecimal = fmdqRatePercent / 100m;
+            return fmdqRateDecimal * fv;
+        }
+
+        #endregion
+
     }
 }

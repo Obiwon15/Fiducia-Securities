@@ -28,8 +28,8 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
         List<TPSImportModel> ReadTPSImportModelsAsync(IFormFile file);
         Task<TPSTradeImportValidationSummary> ValidateTPSTradeImport(List<TPSImportModel> models);
         Task<AppResponse<List<Guid>>> AddTPSTradeBulk(List<TPSImportResponseModel> models, AppUser user, string token);
-        Task<AppResponse<BulkUploadResponseModel>> AddSoloTradeBulk(List<SoloTradeImportModel> models, AppUser user, string token);
         List<SoloTradeTemplateModel> GetSoloTradeTemplateData();
         Task<SoloTradeImportValidationSummary> ValidateSoloTradeImport(List<SoloTradeImportModel> models);
+        Task<AppResponse<BulkUploadResponseModel>> AddSoloTradeBulk(List<SoloTradeImportModel> models, AppUser user, string token);
     }
 }

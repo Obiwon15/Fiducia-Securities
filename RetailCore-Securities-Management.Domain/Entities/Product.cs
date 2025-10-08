@@ -86,4 +86,10 @@ namespace RetailCore_Securities_Management.Domain.Entities
         CP=3,
         NGSPEG
     }
+
+    public class ProductCommissionAndFMDQChareges
+    {
+        public string LedgerCode { get; set; }
+        public decimal Charge { get; set; }
+    }
 }
