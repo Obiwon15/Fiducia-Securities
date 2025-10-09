@@ -47,7 +47,7 @@ namespace RetailCore_Securities_Management.Api.Controllers.v1
 
         [HttpPost("tps/bulk-upload")]
         [Permission(InvestmentPermissions.CREATE_PURCHASE_AND_SALE_SECURITIES)]
-        public async Task<IActionResult> BulkTPSTradeUpload(List<TPSImportResponseModel> model)
+        public async Task<IActionResult> BulkTPSTradeUpload([FromBody] List<TPSImportResponseModel> model)
         {
             var result = await _securityBookingService.AddTPSTradeBulk(model, CurrentUser, GetBearerToken());
             return Ok(result);

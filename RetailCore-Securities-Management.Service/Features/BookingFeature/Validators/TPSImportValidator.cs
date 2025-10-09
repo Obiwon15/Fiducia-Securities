@@ -1,11 +1,5 @@
-﻿using RetailCore_Securities_Management.Domain.Entities;
-using RetailCore_Securities_Management.Service.Features.BookingFeature.Models;
+﻿using RetailCore_Securities_Management.Service.Features.BookingFeature.Models;
 using RetailCore_Securities_Management.Service.Features.MarkToMarketFeature.BulkUploadMtm.Function;
-using System;
-using System.Collections.Generic;
-using System.Linq;
-using System.Text;
-using System.Threading.Tasks;
 
 namespace RetailCore_Securities_Management.Service.Features.BookingFeature.Validators
 {
@@ -23,8 +17,8 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature.Valid
                 [nameof(TPSImportResponseModel.FaceValue)] = r => ValidateDecimalGreaterThanZero(r.FaceValue, nameof(TPSImportResponseModel.FaceValue), "Face Value must be greater than 0"),
                 //[nameof(TPSImportResponseModel.Price)] = r => ValidateDecimalGreaterThanZero(r.Price, nameof(TPSImportResponseModel.Price), "Price must be greater than 0"),
                 //[nameof(TPSImportResponseModel.Consideration)] = r => ValidateDecimalGreaterThanZero(r.Consideration, nameof(TPSImportResponseModel.Consideration), "Consideration must be greater than 0"),
-                [nameof(TPSImportResponseModel.Commission)] = r => ValidateDecimalNotNegative(r.Commission, nameof(TPSImportResponseModel.Commission), "Commission must be greater than or equal to 0"),
-                [nameof(TPSImportResponseModel.FMDQCharge)] = r => ValidateDecimalNotNegative(r.FMDQCharge, nameof(TPSImportResponseModel.FMDQCharge), "FMDQ Charge must be greater than or equal to 0")
+                //[nameof(TPSImportResponseModel.Commission)] = r => ValidateDecimalNotNegative(r.Commission, nameof(TPSImportResponseModel.Commission), "Commission must be greater than or equal to 0"),
+                //[nameof(TPSImportResponseModel.FMDQCharge)] = r => ValidateDecimalNotNegative(r.FMDQCharge, nameof(TPSImportResponseModel.FMDQCharge), "FMDQ Charge must be greater than or equal to 0")
             };
         }
 

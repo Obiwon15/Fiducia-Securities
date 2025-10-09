@@ -40,20 +40,8 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature.Model
         [ExcelColumn("Sell Discount Rate")]
         public decimal? SellDiscountRate { get; set; } = 0;
 
-        [ExcelColumn("Buy Consideration")]
-        public decimal BuyConsideration { get; set; }
-
-        [ExcelColumn("Sell Consideration")]
-        public decimal SellConsideration { get; set; }
-
-        [ExcelColumn("Net Settlement")]
-        public decimal? NetSettlement { get; set; }
-
-        [ExcelColumn("Commission")]
-        public decimal Commission { get; set; }
-
-        [ExcelColumn("Sec & FMDQ Charge")]
-        public decimal FMDQCharge { get; set; }
+        [ExcelColumn("Tenor")]
+        public int Tenor { get; set; }
 
         public string CustomerAccount { get; set; }
         public bool IsDraft { get; set; }
@@ -169,20 +157,8 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature.Model
         [Column("Sell Discount Rate")]
         public decimal? SellDiscountRate { get; set; }
 
-        [Column("Buy Consideration")]
-        public decimal BuyConsideration { get; set; }
-
-        [Column("Sell Consideration")]
-        public decimal SellConsideration { get; set; }
-
-        [Column("Net Settlement")]
-        public decimal? NetSettlement { get; set; }
-
-        [Column("Commission")]
-        public decimal Commission { get; set; }
-
-        [Column("Sec & FMDQ Charge")]
-        public decimal FMDQCharge { get; set; }
+        [Column("Tenor")]
+        public int Tenor { get; set; }
     }
 
 }
