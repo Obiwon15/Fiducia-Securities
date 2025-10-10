@@ -3,6 +3,7 @@ using EnumsNET;
 using Ganss.Excel;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Http;
+using Microsoft.Extensions.Logging;
 using RetailCore_Securities_Management.Domain.Common;
 using RetailCore_Securities_Management.Domain.Entities;
 using RetailCore_Securities_Management.Domain.Entities.Booking;
@@ -41,9 +42,10 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
         private readonly IHttpContextAccessor _httpContextAccessor;
         private readonly IHttpHelper _htppHelper;
         private readonly ILoginService _loginService;
+        private readonly ILogger<SecurityBookingService> _logger;
 
         public SecurityBookingService(IGenericRepository<SecurityBooking> repo, IGenericRepository<SecurityBookingRequest> repoRequest, ISecurityActivityLogService activitylogService, IAccountEntry accountingEntry, IBondCalculationService calculator, IGenericRepository<Product> repoProduct, ISecurityBookingRequestService bookingRequestService, IGenericRepository<SecurityTransaction> repoSecurityTransaction, IGenericRepository<CouponSchedule> repoCouponSchedule, IGenericRepository<CustomerPortfolio> repoCustomerPortfolio,
-            IBondCalculationService bondCalculationService, IDiscountCalculatorService discountCalculatorService, IWebHostEnvironment env, IHttpContextAccessor httpContextAccessor, IHttpHelper htppHelper, ILoginService loginService)
+            IBondCalculationService bondCalculationService, IDiscountCalculatorService discountCalculatorService, IWebHostEnvironment env, IHttpContextAccessor httpContextAccessor, IHttpHelper htppHelper, ILoginService loginService, ILogger<SecurityBookingService> logger)
         {
             _repo = repo;
             _repoRequest = repoRequest;
@@ -61,6 +63,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
             _httpContextAccessor = httpContextAccessor;
             _htppHelper = htppHelper;
             _loginService = loginService;
+            _logger = logger;
         }
 
         public async Task<AppResponse<Guid>> Add(NewBookingModel model, AppUser user, string token)
@@ -940,152 +943,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
             response.Status = true;
         }
 
-        //public async Task<AppResponse<List<Guid>>> AddTPSTradeBulk(List<TPSImportResponseModel> models, AppUser user, string token)
-        //{
-        //    var processedIds = new List<Guid>();
-        //    var errors = new List<string>();
-        //    var bulkUploadId = Guid.NewGuid();
-
-
-        //    var newBookingModels = models.Select(m => new NewBookingModel
-        //    {
-        //        TradeDate = m.TradeDate,
-        //        ValueDate = m.ValueDate,
-        //        FaceValue = m.FaceValue,
-        //        BookingTransactionType = BookingTransactionType.Settlement,
-        //        BuyCounterParty = m.BuyCounterParty,
-        //        SellCounterParty = m.SellCounterParty,
-        //        BuyPrice = m.BuyPrice,
-        //        SellPrice = m.SellPrice,
-        //        IsDraft = m.IsDraft,
-        //        SecurityCode = m.SecurityCode,
-        //        Tenor = m.Tenor,
-        //        SellDiscountRate = m.SellDiscountRate,
-        //        BuyDiscountRate = m.BuyDiscountRate,
-        //        ProductType = m.ProductType,
-        //        BulkUploadId = bulkUploadId,                
-        //    }).ToList();
-
-        //    var productIds = newBookingModels
-        //        .Select(m => m.ProductId.Value)
-        //        .Distinct()
-        //        .ToList();
-
-        //    var products = await _repoProduct.GetAllQueryable(p => productIds.Contains(p.Id));
-
-        //    var productMap = products.ToDictionary(p => p.Id, p => p);
-
-        //    foreach (var model in newBookingModels)
-        //    {
-        //        try
-        //        {
-        //            var productQuery = await _repoProduct.GetAllQueryable(x => x.SecurityCode.Trim().ToLower() == model.SecurityCode.Trim().ToLower());
-        //            var product = productQuery.FirstOrDefault();
-        //            if (product == null)
-        //            {
-        //                errors.Add($"Product not found for trade {model.ProductId}");
-        //                continue;
-        //            }
-
-        //            model.ProductType = product.ProductType;
-        //            model.ProductId = product.Id;
-
-        //            // Calculate FMDQ charges and Commissiom
-        //            await ApplyFmdqAndCommission_TPS(model, product, token);                  
-
-        //            if (product.ProductType == ProductType.InterestBearing)
-        //            {
-        //                if(model.Yield == null)
-        //                {
-        //                    errors.Add($"Yield is required for Interest Bearing instrument {product.SecurityName}");
-        //                    continue;
-        //                }
-
-        //                var buyResult = _bondCalculationService.AllBondCalc(new CalcInvestmentBondModel
-        //                {
-        //                    FaceValue = model.FaceValue.Value,
-        //                    ValueDate = model.ValueDate,
-        //                    MaturityDate = product.MaturityDate,
-        //                    CouponRate = product.CouponRate,
-        //                    CleanPrice = model.BuyPrice,
-        //                    Interval = product.CouponFrequency,
-        //                    DayCountBasis = product.CountBasis
-        //                });
-
-        //                var sellResult = _bondCalculationService.AllBondCalc(new CalcInvestmentBondModel
-        //                {
-        //                    FaceValue = model.FaceValue.Value,
-        //                    ValueDate = model.ValueDate,
-        //                    MaturityDate = product.MaturityDate,
-        //                    CouponRate = product.CouponRate,
-        //                    CleanPrice = model.SellPrice,
-        //                    Interval = product.CouponFrequency,
-        //                    DayCountBasis = product.CountBasis
-        //                });
-
-        //                model.BuyConsideration = buyResult.Data.BondConsideration;
-        //                model.SellConsideration = sellResult.Data.BondConsideration;
-        //            }
-        //            else
-        //            {
-        //                if (product.ProductType == ProductType.NonInterestBearing && model.DiscountRate == null)
-        //                {
-        //                    errors.Add($"Discount Rate is required for Discount instrument {product.SecurityName}");
-        //                    continue;
-        //                }
-
-        //                var buyResult = _discountCalculatorService.All_PN_Calculation(new DiscountCalcPNModel
-        //                {
-        //                    FaceValue = model.FaceValue,
-        //                    ValueDate = model.ValueDate.Value,
-        //                    MaturityDate = product.MaturityDate,
-        //                    DiscountRate = model.BuyDiscountRate ?? 0,
-        //                    Basis = product.CountBasis
-        //                });
-
-        //                var sellResult = _discountCalculatorService.All_PN_Calculation(new DiscountCalcPNModel
-        //                {
-        //                    FaceValue = model.FaceValue,
-        //                    ValueDate = model.ValueDate.Value,
-        //                    MaturityDate = product.MaturityDate,
-        //                    DiscountRate = model.SellDiscountRate ?? 0,
-        //                    Basis = product.CountBasis
-        //                });
-
-        //                model.BuyConsideration = buyResult.Data.TotalConsideration;
-        //                model.SellConsideration = sellResult.Data.TotalConsideration;
-        //                model.BuyYield = buyResult.Data.TrueYieldPercent;
-        //                model.SellYield = sellResult.Data.TrueYieldPercent;
-        //            }
-
-        //            // Calculate the Net Settlement
-
-        //            model.NetSettlement = model.SellConsideration - model.BuyConsideration;
-
-        //            var (status, message, data) = model.IsDraft
-        //                ? await SaveDraftRequest(null, model, RequestType.Create, "Purchase", user)
-        //                : await SaveRequest(model, RequestType.Create, "Purchase", user, token);
-
-        //            if (status)
-        //                processedIds.Add(data.Id);
-        //            else
-        //                errors.Add($"Error processing trade for product {model.ProductId}: {message}");
-        //        }
-        //        catch (Exception ex)
-        //        {
-        //            errors.Add($"Unexpected error for product {model.ProductId}: {ex.Message}");
-        //        }
-        //    }
-
-        //    var successMessage = $"Successfully processed {processedIds.Count} trades";
-        //    var errorMessage = errors.Any()
-        //            ? $"Processed {processedIds.Count} trades with {errors.Count} errors"
-        //        : null;
-
-        //    return new AppResponse<List<Guid>>(processedIds, errorMessage ?? successMessage, errors.Any() ? string.Join("; ", errors) : null);
-        //}
-
-        public async Task<AppResponse<List<Guid>>> AddTPSTradeBulk(List<TPSImportResponseModel> models, AppUser user, string token)
+        public async Task<AppResponse<BulkUploadResponseModel>> AddTPSTradeBulk(List<TPSImportResponseModel> models, AppUser user, string token)
         {
             var processedIds = new List<Guid>();
             var errors = new List<string>();
@@ -1164,6 +1022,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                 catch (Exception ex)
                 {
                     errors.Add($"Unexpected error for security '{model.SecurityCode}': {ex.Message}");
+                    _logger.LogError(ex.Message, ex);
                 }
             }
 
@@ -1171,8 +1030,19 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                 ? $"Processed {processedIds.Count} trades with {errors.Count} errors."
                 : $"Successfully processed {processedIds.Count} trades.";
 
-            return new AppResponse<List<Guid>>(
-                processedIds,
+            var responseModel = new BulkUploadResponseModel
+            {
+                BulkUploadId = bulkUploadId,
+                RequestIds = processedIds,
+                TotalProcessed = models.Count,
+                SuccessfulCount = processedIds.Count,
+                FailedCount = errors.Count,
+                Message = errorMessage,
+                Errors = errors.Any() ? string.Join(", ", errors) : null
+            };
+
+            return new AppResponse<BulkUploadResponseModel>(
+                responseModel,
                 errorMessage,
                 errors.Any() ? string.Join("; ", errors) : null
             );
@@ -1345,7 +1215,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                         : await SaveRequest(newBookingModel, RequestType.Create, "Purchase", user, token);
 
                     if (result.status)
-                    {
+                    {                        
                         result.data.BulkUploadId = bulkUploadId;
                         result.data.BulkUploadSequence = responses.Count + 1;
                         result.data.BulkUploadTotalCount = models.Count;
