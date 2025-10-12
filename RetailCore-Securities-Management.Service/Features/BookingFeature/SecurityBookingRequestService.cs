@@ -678,10 +678,6 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
             {
                 if (model.DiscountRate is null)
                     throw new ValidationException("Discount rate is required");
-
-                //if (model.DiscountValue is null)
-                //throw new ValidationException("Discount Value is required");
-
             }
 
             securityBooking.SecurityCode = product.SecurityCode;
