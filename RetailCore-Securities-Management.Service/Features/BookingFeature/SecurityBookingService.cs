@@ -9,6 +9,7 @@ using RetailCore_Securities_Management.Domain.Entities;
 using RetailCore_Securities_Management.Domain.Entities.Booking;
 using RetailCore_Securities_Management.Domain.Models;
 using RetailCore_Securities_Management.Infrastructure;
+using RetailCore_Securities_Management.Infrastructure.Migrations;
 using RetailCore_Securities_Management.Service.Features.AccountEntryFeature;
 using RetailCore_Securities_Management.Service.Features.ActivityLogFeatures;
 using RetailCore_Securities_Management.Service.Features.BondCalculationFeature;
@@ -720,137 +721,6 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
             })];
             return models;
         }
-
-        //public async Task<TPSTradeImportValidationSummary> ValidateTPSTradeImport2(List<TPSImportModel> models)
-        //{
-        //    var results = new List<TPSImportResponseModel>();
-
-        //    foreach (var model in models)
-        //    {
-        //        var response = new TPSImportResponseModel
-        //        {
-        //            SecurityCode = model.SecurityCode,
-        //            BuyConsideration = model.BuyConsideration,
-        //            SellConsideration = model.SellConsideration,
-        //            CustomerPortfolio = model.CustomerPortfolio,
-        //            TradeDate = model.TradeDate,
-        //            ValueDate = model.ValueDate,
-        //            BuyCounterParty = model.BuyCounterParty,
-        //            SellCounterParty = model.SellCounterParty,
-        //            BuyPrice = model.BuyPrice,
-        //            SellPrice = model.SellPrice,
-        //            BuyDiscountRate = model.BuyDiscountRate,
-        //            SellDiscountRate = model.SellDiscountRate,
-        //            FaceValue = model.FaceValue,
-        //            Errors = new List<string>(),
-        //            CustomerAccount = model.CustomerAccount,
-        //            Status = true // Default to true, will be updated on failure
-        //        };
-
-        //        if (string.IsNullOrWhiteSpace(model.SecurityCode))
-        //        {
-        //            response.Errors.Add("Instrument is required.");
-        //            response.Status = false;
-        //            results.Add(response);
-        //            continue;
-        //        }
-
-        //        var product = await _repoProduct.GetBy(x => x.SecurityCode == model.SecurityCode);
-        //        if (product is null)
-        //        {
-        //            response.Errors.Add("Product not found.");
-        //            response.Status = false;
-        //            results.Add(response);
-        //            continue;
-        //        }
-
-        //        // Map product details
-        //        MapProductToResponse(product, response);
-
-        //        if (product.ProductType == ProductType.InterestBearing)
-        //        {
-        //            var buyResult = _bondCalculationService.AllBondCalc(new CalcInvestmentBondModel
-        //            {
-        //                FaceValue = model.FaceValue,
-        //                ValueDate = model.ValueDate,
-        //                MaturityDate = product.MaturityDate,
-        //                CouponRate = product.CouponRate,
-        //                CleanPrice = model.BuyPrice,
-        //                Interval = product.CouponFrequency,
-        //                DayCountBasis = product.CountBasis
-        //            });
-
-        //            var sellResult = _bondCalculationService.AllBondCalc(new CalcInvestmentBondModel
-        //            {
-        //                FaceValue = model.FaceValue,
-        //                ValueDate = model.ValueDate,
-        //                MaturityDate = product.MaturityDate,
-        //                CouponRate = product.CouponRate,
-        //                CleanPrice = model.SellPrice,
-        //                Interval = product.CouponFrequency,
-        //                DayCountBasis = product.CountBasis
-        //            });
-
-        //            if (buyResult.Data is null || !AreEqual(buyResult.Data.BondConsideration, model.BuyConsideration))
-        //            {
-        //                response.Errors.Add("Buy consideration does not match calculated value for interest-bearing instrument.");
-        //                response.Status = false;
-        //            }
-
-        //            if (sellResult.Data is null || !AreEqual(sellResult.Data.BondConsideration, model.SellConsideration))
-        //            {
-        //                response.Errors.Add("Sell consideration does not match calculated value for interest-bearing instrument.");
-        //                response.Status = false;
-        //            }
-        //        }
-        //        else
-        //        {
-        //            var buyResult = _discountCalculatorService.All_PN_Calculation(new DiscountCalcPNModel
-        //            {
-        //                FaceValue = model.FaceValue,
-        //                ValueDate = model.ValueDate,
-        //                MaturityDate = product.MaturityDate,
-        //                DiscountRate = model.BuyDiscountRate ?? 0,
-        //                Basis = product.CountBasis
-        //            });
-
-        //            var sellModel = new DiscountCalcPNModel
-        //            {
-        //                FaceValue = model.FaceValue,
-        //                ValueDate = model.ValueDate,
-        //                MaturityDate = product.MaturityDate,
-        //                DiscountRate = model.SellDiscountRate ?? 0,
-        //                Basis = product.CountBasis
-        //            };
-
-        //            var sellResult = _discountCalculatorService.All_PN_Calculation(sellModel);
-
-        //            if (buyResult.Data is null || !AreEqual(buyResult.Data.TotalConsideration, model.BuyConsideration))
-        //            {
-        //                response.Errors.Add("Buy consideration does not match calculated value for discounted instrument.");
-        //                response.Status = false;
-        //            }
-        //            else
-        //            {
-        //                response.BuyYield = buyResult.Data.TrueYieldPercent;
-        //            }
-
-        //            if (sellResult.Data is null || !AreEqual(sellResult.Data.TotalConsideration, model.SellConsideration))
-        //            {
-        //                response.Errors.Add("Sell consideration does not match calculated value for discounted instrument.");
-        //                response.Status = false;
-        //            }
-        //            else
-        //            {
-        //                response.SellYield = sellResult.Data.TrueYieldPercent;
-        //            }
-
-
-        //        }
-
-        //        results.Add(response);
-        //    }
-
         public async Task<TPSTradeImportValidationSummary> ValidateTPSTradeImport(List<TPSImportModel> models)
         {
             var results = new List<TPSImportResponseModel>();
@@ -949,7 +819,9 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
             var errors = new List<string>();
             var bulkUploadId = Guid.NewGuid();
 
-            var newBookingModels = models.Select(m => new NewBookingModel
+            var totalCount = models.Count;
+
+            var newBookingModels = models.Select((m, index) => new NewBookingModel
             {
                 TradeDate = m.TradeDate,
                 ValueDate = m.ValueDate,
@@ -966,8 +838,12 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                 BuyDiscountRate = m.BuyDiscountRate,
                 ProductType = m.ProductType,
                 BulkUploadId = bulkUploadId,
-                Yield = 0.5m
+                CustomerPortfolioCode = m.CustomerPortfolio,
+                CustomerAccountNo = m.CustomerAccount,
+                BulkUploadSequence = index + 1,   
+                BulkUploadTotalCount = totalCount
             }).ToList();
+
 
             // Fetch products in one query
             var securityCodes = newBookingModels
@@ -983,6 +859,21 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                 .ToDictionary(g => g.Key, g => g.First());
 
 
+            //Fetch Customer Portfolio
+            var customerPortfolios = newBookingModels
+              .Where(m => !string.IsNullOrWhiteSpace(m.CustomerPortfolioCode))
+              .Select(m => m.CustomerPortfolioCode)
+              .Distinct(StringComparer.OrdinalIgnoreCase)
+              .ToList();
+
+
+            var portfolioQuery = await _repoCustomerPortfolio.GetAllQueryable(x => customerPortfolios.Contains(x.PortfolioCode));
+
+            var portfoliosMap = portfolioQuery
+              .GroupBy(p => p.PortfolioCode.Trim().ToLower())
+              .ToDictionary(g => g.Key, g => g.First());
+
+
             foreach (var model in newBookingModels)
             {
                 try
@@ -996,6 +887,19 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
 
                     model.ProductType = product.ProductType;
                     model.ProductId = product.Id;
+
+                    //Map Customer Portfolio
+                    var portfoliokey = model.CustomerPortfolioCode?.Trim().ToLower();
+                    if (string.IsNullOrEmpty(portfoliokey) || !portfoliosMap.TryGetValue(portfoliokey, out var portfolio))
+                    {
+                        errors.Add($"Customer Portfolio not found for Portfolio Code '{model.CustomerPortfolioCode ?? "N/A"}'.");
+                        continue;
+                    }
+
+
+                    model.CustomerPortfolioCode = model.CustomerPortfolioCode;
+                    model.CustomerPortfolioId = portfolio.Id;
+                    model.CustomerAccountNo = model.CustomerAccountNo ?? portfolio.AccountNumber;
 
                     // Apply FMDQ charges and Commission
                     await ApplyFmdqAndCommission_TPS(model, product, token);
@@ -1202,7 +1106,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
 
                     // Calculate instrument values
                     var newBookingModel = await BuildBookingModel(model, product, errors);
-                    if (newBookingModel == null) continue;
+                    if (newBookingModel == null) continue;                    
 
                     // Apply charges
                     await ApplyFmdqAndCommission(model, product, token, newBookingModel);
@@ -1288,7 +1192,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                 FaceValue = model.FaceValue,
                 ValueDate = model.ValueDate,
                 Price = model.Price,
-                DiscountRate = model.DiscountRate,
+                DiscountRate = model.DiscountRate              
             };
 
             try
