@@ -982,70 +982,79 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                 .GroupBy(p => p.SecurityCode.Trim().ToLower())
                 .ToDictionary(g => g.Key, g => g.First());
 
-            foreach (var model in newBookingModels)
+            try
             {
-                try
+                foreach (var model in newBookingModels)
                 {
-                    var key = model.SecurityCode?.Trim().ToLower();
-                    if (string.IsNullOrEmpty(key) || !productMap.TryGetValue(key, out var product))
+                    try
                     {
-                        errors.Add($"Product not found for Security Code '{model.SecurityCode ?? "N/A"}'.");
-                        continue;
+                        var key = model.SecurityCode?.Trim().ToLower();
+                        if (string.IsNullOrEmpty(key) || !productMap.TryGetValue(key, out var product))
+                        {
+                            errors.Add($"Product not found for Security Code '{model.SecurityCode ?? "N/A"}'.");
+                            continue;
+                        }
+
+                        model.ProductType = product.ProductType;
+                        model.ProductId = product.Id;
+
+                        // Apply FMDQ charges and Commission
+                        await ApplyFmdqAndCommission_TPS(model, product, token);
+
+                        // Consideration calculations
+                        CalculateConsiderations_TPS(model, product, errors);
+
+                        // Net Settlement
+                        model.NetSettlement = (model.SellConsideration ?? 0) - (model.BuyConsideration ?? 0);
+
+                        // Save request
+                        var (status, message, data) = model.IsDraft
+                            ? await SaveDraftRequest(null, model, RequestType.Create, "Purchase", user)
+                            : await SaveRequest(model, RequestType.Create, "Purchase", user, token);
+
+                        if (status)
+                        {
+                            processedIds.Add(data.Id);
+                        }
+                        else
+                        {
+                            errors.Add($"Failed to process trade for product '{product.SecurityName}': {message}");
+                        }
                     }
-
-                    model.ProductType = product.ProductType;
-                    model.ProductId = product.Id;
-
-                    // Apply FMDQ charges and Commission
-                    await ApplyFmdqAndCommission_TPS(model, product, token);
-
-                    // Consideration calculations
-                    CalculateConsiderations_TPS(model, product, errors);                   
-
-                    // Net Settlement
-                    model.NetSettlement = (model.SellConsideration ?? 0) - (model.BuyConsideration ?? 0);
-
-                    // Save request
-                    var (status, message, data) = model.IsDraft
-                        ? await SaveDraftRequest(null, model, RequestType.Create, "Purchase", user)
-                        : await SaveRequest(model, RequestType.Create, "Purchase", user, token);
-
-                    if (status)
+                    catch (Exception ex)
                     {
-                        processedIds.Add(data.Id);
-                    }
-                    else
-                    {
-                        errors.Add($"Failed to process trade for product '{product.SecurityName}': {message}");
+                        errors.Add($"Unexpected error for security '{model.SecurityCode}': {JsonSerializer.Serialize(ex)}");
+                        _logger.LogError(JsonSerializer.Serialize(ex));
                     }
                 }
-                catch (Exception ex)
+
+                var errorMessage = errors.Any()
+                    ? $"Processed {processedIds.Count} trades with {errors.Count} errors."
+                    : $"Successfully processed {processedIds.Count} trades.";
+
+                var responseModel = new BulkUploadResponseModel
                 {
-                    errors.Add($"Unexpected error for security '{model.SecurityCode}': {ex.Message}");
-                    _logger.LogError(ex.Message, ex);
-                }
+                    BulkUploadId = bulkUploadId,
+                    RequestIds = processedIds,
+                    TotalProcessed = models.Count,
+                    SuccessfulCount = processedIds.Count,
+                    FailedCount = errors.Count,
+                    Message = errorMessage,
+                    Errors = errors.Any() ? string.Join(", ", errors) : null
+                };
+
+                return new AppResponse<BulkUploadResponseModel>(
+                    responseModel,
+                    errorMessage,
+                    errors.Any() ? string.Join("; ", errors) : null
+                );
+            }
+            catch (Exception ex)
+            {
+                throw ex;
             }
 
-            var errorMessage = errors.Any()
-                ? $"Processed {processedIds.Count} trades with {errors.Count} errors."
-                : $"Successfully processed {processedIds.Count} trades.";
-
-            var responseModel = new BulkUploadResponseModel
-            {
-                BulkUploadId = bulkUploadId,
-                RequestIds = processedIds,
-                TotalProcessed = models.Count,
-                SuccessfulCount = processedIds.Count,
-                FailedCount = errors.Count,
-                Message = errorMessage,
-                Errors = errors.Any() ? string.Join(", ", errors) : null
-            };
-
-            return new AppResponse<BulkUploadResponseModel>(
-                responseModel,
-                errorMessage,
-                errors.Any() ? string.Join("; ", errors) : null
-            );
+           
         }
 
         private void CalculateConsiderations_TPS(NewBookingModel model, Product product, List<string> errors)
