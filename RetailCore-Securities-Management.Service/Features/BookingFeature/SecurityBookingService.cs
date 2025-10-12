@@ -1023,8 +1023,8 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                     }
                     catch (Exception ex)
                     {
-                        errors.Add($"Unexpected error for security '{model.SecurityCode}': {JsonSerializer.Serialize(ex)}");
-                        _logger.LogError(JsonSerializer.Serialize(ex));
+                        errors.Add($"Unexpected error for security '{model.SecurityCode}': {ex.Message}");
+                        _logger.LogError(ex.Message, ex);
                     }
                 }
 
