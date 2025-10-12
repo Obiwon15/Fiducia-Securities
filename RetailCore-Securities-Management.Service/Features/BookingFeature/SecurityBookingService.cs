@@ -335,7 +335,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                     ValueDate = DateOnly.FromDateTime(DateTime.Now),
                     Depository = "CSCS",
                     FaceValue = 1000000,
-                    Price = 100,                   
+                    Price = 100,
                     DiscountRate = 15m,
                     CustomerAccount = "0098978259",
                     Tenor = 0
@@ -418,7 +418,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                     if (!string.IsNullOrWhiteSpace(model.Depository))
                     {
                         var validDepository = await ValidateDepositoryOrCounterPartyRecord(model.Depository);
-                        if (validDepository is not null) 
+                        if (validDepository is not null)
                             response.Depository = model.Depository;
                         else
                             response.Errors.Add($"Depository '{model.Depository}' does not exist");
@@ -609,8 +609,8 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                     newBookingModel.BulkUploadSequence = responses.Count + 1;
                     newBookingModel.BulkUploadTotalCount = responses.Count;
                     newBookingModel.CustomerAccountNo = model.CustomerAccountNo;
-                    newBookingModel.CounterPartyName = counterParty.CustomerName;                    
-                   
+                    newBookingModel.CounterPartyName = counterParty.CustomerName;
+
 
                     (bool status, string message, SecurityBookingRequest data) result;
                     if (newBookingModel.IsDraft)
@@ -893,7 +893,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                 }
 
                 // Map product details
-                MapProductToResponse(product, response);                
+                MapProductToResponse(product, response);
 
                 results.Add(response);
             }
@@ -982,79 +982,72 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                 .GroupBy(p => p.SecurityCode.Trim().ToLower())
                 .ToDictionary(g => g.Key, g => g.First());
 
-            try
+
+            foreach (var model in newBookingModels)
             {
-                foreach (var model in newBookingModels)
+                try
                 {
-                    try
+                    var key = model.SecurityCode?.Trim().ToLower();
+                    if (string.IsNullOrEmpty(key) || !productMap.TryGetValue(key, out var product))
                     {
-                        var key = model.SecurityCode?.Trim().ToLower();
-                        if (string.IsNullOrEmpty(key) || !productMap.TryGetValue(key, out var product))
-                        {
-                            errors.Add($"Product not found for Security Code '{model.SecurityCode ?? "N/A"}'.");
-                            continue;
-                        }
-
-                        model.ProductType = product.ProductType;
-                        model.ProductId = product.Id;
-
-                        // Apply FMDQ charges and Commission
-                        await ApplyFmdqAndCommission_TPS(model, product, token);
-
-                        // Consideration calculations
-                        CalculateConsiderations_TPS(model, product, errors);
-
-                        // Net Settlement
-                        model.NetSettlement = (model.SellConsideration ?? 0) - (model.BuyConsideration ?? 0);
-
-                        // Save request
-                        var (status, message, data) = model.IsDraft
-                            ? await SaveDraftRequest(null, model, RequestType.Create, "Purchase", user)
-                            : await SaveRequest(model, RequestType.Create, "Purchase", user, token);
-
-                        if (status)
-                        {
-                            processedIds.Add(data.Id);
-                        }
-                        else
-                        {
-                            errors.Add($"Failed to process trade for product '{product.SecurityName}': {message}");
-                        }
+                        errors.Add($"Product not found for Security Code '{model.SecurityCode ?? "N/A"}'.");
+                        continue;
                     }
-                    catch (Exception ex)
+
+                    model.ProductType = product.ProductType;
+                    model.ProductId = product.Id;
+
+                    // Apply FMDQ charges and Commission
+                    await ApplyFmdqAndCommission_TPS(model, product, token);
+
+                    // Consideration calculations
+                    CalculateConsiderations_TPS(model, product, errors);
+
+                    // Net Settlement
+                    model.NetSettlement = (model.SellConsideration ?? 0) - (model.BuyConsideration ?? 0);
+
+                    // Save request
+                    var (status, message, data) = model.IsDraft
+                        ? await SaveDraftRequest(null, model, RequestType.Create, "Purchase", user)
+                        : await SaveRequest(model, RequestType.Create, "Purchase", user, token);
+
+                    if (status)
                     {
-                        errors.Add($"Unexpected error for security '{model.SecurityCode}': {ex.Message}");
-                        _logger.LogError(ex.Message, ex);
+                        processedIds.Add(data.Id);
+                    }
+                    else
+                    {
+                        errors.Add($"Failed to process trade for product '{product.SecurityName}': {message}");
                     }
                 }
-
-                var errorMessage = errors.Any()
-                    ? $"Processed {processedIds.Count} trades with {errors.Count} errors."
-                    : $"Successfully processed {processedIds.Count} trades.";
-
-                var responseModel = new BulkUploadResponseModel
+                catch (Exception ex)
                 {
-                    BulkUploadId = bulkUploadId,
-                    RequestIds = processedIds,
-                    TotalProcessed = models.Count,
-                    SuccessfulCount = processedIds.Count,
-                    FailedCount = errors.Count,
-                    Message = errorMessage,
-                    Errors = errors.Any() ? string.Join(", ", errors) : null
-                };
-
-                return new AppResponse<BulkUploadResponseModel>(
-                    responseModel,
-                    errorMessage,
-                    errors.Any() ? string.Join("; ", errors) : null
-                );
+                    errors.Add($"Unexpected error for security '{model.SecurityCode}': {ex.Message}");
+                    throw ex;
+                }
             }
-            catch (Exception ex)
+
+            var errorMessage = errors.Any()
+                ? $"Processed {processedIds.Count} trades with {errors.Count} errors."
+                : $"Successfully processed {processedIds.Count} trades.";
+
+            var responseModel = new BulkUploadResponseModel
             {
-                throw ex;
-            }
+                BulkUploadId = bulkUploadId,
+                RequestIds = processedIds,
+                TotalProcessed = models.Count,
+                SuccessfulCount = processedIds.Count,
+                FailedCount = errors.Count,
+                Message = errorMessage,
+                Errors = errors.Any() ? string.Join(", ", errors) : null
+            };
 
-           
+            return new AppResponse<BulkUploadResponseModel>(
+                responseModel,
+                errorMessage,
+                errors.Any() ? string.Join("; ", errors) : null
+            );
+
         }
 
         private void CalculateConsiderations_TPS(NewBookingModel model, Product product, List<string> errors)
@@ -1097,7 +1090,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                     });
 
                     model.SellConsideration = sell.Data.BondConsideration;
-                }              
+                }
             }
             else if (product.ProductType == ProductType.NonInterestBearing)
             {
@@ -1135,7 +1128,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
 
                     model.BuyConsideration = buy.Data.TotalConsideration;
                     model.BuyYield = buy.Data.TrueYieldPercent;
-                }                
+                }
             }
         }
 
@@ -1223,7 +1216,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                         : await SaveRequest(newBookingModel, RequestType.Create, "Purchase", user, token);
 
                     if (result.status)
-                    {                        
+                    {
                         result.data.BulkUploadId = bulkUploadId;
                         result.data.BulkUploadSequence = responses.Count + 1;
                         result.data.BulkUploadTotalCount = models.Count;
@@ -1418,7 +1411,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                     break;
                 default:
                     countBasisValue = 365m;
-                    break;                    
+                    break;
             }
 
             return commissionRateDecimal * fv * tenor / countBasisValue;
