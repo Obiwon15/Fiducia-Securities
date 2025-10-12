@@ -1126,8 +1126,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
 
                     model.BuyConsideration = buy.Data.TotalConsideration;
                     model.BuyYield = buy.Data.TrueYieldPercent;
-                }
-                
+                }                
             }
         }
 
@@ -1430,7 +1429,6 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
             var commissionPercent = await _bookingRequestService.FetchChargesAndCommissionInfo(product.Commsission, token);
             booking.Commission = CalculateCommission(booking.FaceValue.Value, booking.Tenor.Value, commissionPercent.Charge, product.CountBasis);
         }
-
         #endregion
 
     }
