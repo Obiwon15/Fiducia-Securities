@@ -1022,8 +1022,8 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                 }
                 catch (Exception ex)
                 {
-                    errors.Add($"Unexpected error for security '{model.SecurityCode}': {ex.Message}");
-                    throw ex;
+                    errors.Add($"Unexpected error for security '{model.SecurityCode}': {ex.ToString()}");
+                    throw new Exception(ex.ToString(), ex);
                 }
             }
 
