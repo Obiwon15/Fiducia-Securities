@@ -42,7 +42,6 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature.Model
 
         [ExcelColumn("Tenor")]
         public int Tenor { get; set; }
-
         public string CustomerAccount { get; set; }
         public bool IsDraft { get; set; }
 
@@ -50,6 +49,11 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature.Model
 
     public class TPSImportResponseModel : TPSImportModel
     {
+        public decimal? NetSettlement { get; set; }
+        public decimal? BuyConsideration { get; set; }
+        public decimal? SellConsideration { get; set; }
+        public decimal? Commission { get; set; }
+        public decimal? FMDQCharge { get; set; } 
         public string Issuer { get; set; }
         public string ProductName { get; set; }
         public string InstrumentName { get; set; }
