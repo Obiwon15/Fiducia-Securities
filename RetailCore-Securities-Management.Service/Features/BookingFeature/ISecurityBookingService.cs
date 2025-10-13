@@ -26,7 +26,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
         Task<AppResponse<int>> MaturedCustomerInvestmentCount(string filterBy, AppUser user);
         MemoryStream GenerateTPSTradeTemplateClosedXmlAsync();
         List<TPSImportModel> ReadTPSImportModelsAsync(IFormFile file);
-        Task<TPSTradeImportValidationSummary> ValidateTPSTradeImport(List<TPSImportModel> models);
+        Task<TPSTradeImportValidationSummary> ValidateTPSTradeImport(List<TPSImportModel> models, string token);
         Task<AppResponse<BulkUploadResponseModel>> AddTPSTradeBulk(List<TPSImportResponseModel> models, AppUser user, string token);
         List<SoloTradeTemplateModel> GetSoloTradeTemplateData();
         Task<SoloTradeImportValidationSummary> ValidateSoloTradeImport(List<SoloTradeImportModel> models);

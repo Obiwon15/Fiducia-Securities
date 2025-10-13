@@ -40,7 +40,7 @@ namespace RetailCore_Securities_Management.Api.Controllers.v1
             if (file == null || file.Length == 0)
                 return BadRequest("No file uploaded.");
             var items = _securityBookingService.ReadTPSImportModelsAsync(file);
-            var response = await _securityBookingService.ValidateTPSTradeImport(items.ToList());
+            var response = await _securityBookingService.ValidateTPSTradeImport(items.ToList(), GetBearerToken());
             return Ok(new AppResponse<object>(response, "items", ""));
         }
 
