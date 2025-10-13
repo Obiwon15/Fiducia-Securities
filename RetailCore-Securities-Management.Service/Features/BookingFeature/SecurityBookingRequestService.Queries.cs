@@ -1,9 +1,11 @@
+using NPOI.HSSF.Record;
 using RetailCore_Securities_Management.Domain.Common;
 using RetailCore_Securities_Management.Domain.Entities.Booking;
 using RetailCore_Securities_Management.Domain.Models;
 using RetailCore_Securities_Management.Service.Features.BookingFeature.Models;
 using RetailCore_Securities_Management.Service.Util;
 using System.ComponentModel.DataAnnotations;
+using System.Text.Json;
 
 namespace RetailCore_Securities_Management.Service.Features.BookingFeature
 {
@@ -15,38 +17,70 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
             var records = await _repo.GetAllQueryable(null, null, null);
             records = records.OrderByDescending(c => c.Updated_At).AsQueryable();
 
-            records = records.Where(c => c.RequestStatus == RequestStatus.InReview || c.RequestStatus == RequestStatus.Approved || c.RequestStatus == RequestStatus.Draft);
+            var withBulkId = records.Where(r => r.BulkUploadId.HasValue).ToList();
+            var withoutBulkId = records.Where(r => !r.BulkUploadId.HasValue).ToList();
 
-            //if (!string.IsNullOrEmpty(filter.Search))
-            //{
-            //    if (filter.FilterParam is not null)
-            //    {
-            //        // Add filter logic here if needed
-            //    }
-            //}
+            var grouped = withBulkId
+                .GroupBy(r => r.BulkUploadId.Value)
+                .Select(g =>
+                {
+                    var first = g.First();
 
-            records = GenericFilters<SecurityBookingRequest>
-                     .ApplyOwnerFilter(filter.Filter_by, user, records);
+                    var metaObjects = g
+                        .Where(x => !string.IsNullOrWhiteSpace(x.MetaInfo))
+                        .Select(x => JsonDocument.Parse(x.MetaInfo).RootElement)
+                        .ToList();
 
-            if (filter.Status_In is not null)
-                records = records.Where(c => filter.Status_In.Contains(c.RequestStatus));
-            else
-                records = records.Where(c => c.RequestStatus != RequestStatus.Draft);
+                    var mergedMetaArray = JsonSerializer.Serialize(metaObjects);
 
-            //if (filter.Category is not null)
-            //    records = records.Where(c => filter.Category == filter.Category.Value);
+                    first.MetaInfo = mergedMetaArray;
 
-            if (filter.Start_Date is not null)
-                records = records.Where(c => c.Updated_At >= filter.Start_Date.Value.StartofDay());
+                    return first;
+                })
+                .ToList();
 
-            if (filter.End_Date is not null)
-                records = records.Where(c => c.Updated_At <= filter.End_Date.Value.EndofDay());
+            var finalRecords = grouped.Concat(withoutBulkId).AsQueryable();
 
-            var count = records.Count();
-
-            var pagedResult = records.Paginate(filter.Page, filter.Page_Size);
+            var count = finalRecords.Count();
+            var pagedResult = finalRecords.Paginate(filter.Page, filter.Page_Size);
 
             return new PagedResponse<IReadOnlyList<SecurityBookingRequest>>("Success", pagedResult.ToList(), count, filter.Page, filter.Page_Size);
+
+            //var records = await _repo.GetAllQueryable(null, null, null);
+            //records = records.OrderByDescending(c => c.Updated_At).AsQueryable();
+
+            //records = records.Where(c => c.RequestStatus == RequestStatus.InReview || c.RequestStatus == RequestStatus.Approved || c.RequestStatus == RequestStatus.Draft);
+
+            ////if (!string.IsNullOrEmpty(filter.Search))
+            ////{
+            ////    if (filter.FilterParam is not null)
+            ////    {
+            ////        // Add filter logic here if needed
+            ////    }
+            ////}
+
+            //records = GenericFilters<SecurityBookingRequest>
+            //         .ApplyOwnerFilter(filter.Filter_by, user, records);
+
+            //if (filter.Status_In is not null)
+            //    records = records.Where(c => filter.Status_In.Contains(c.RequestStatus));
+            //else
+            //    records = records.Where(c => c.RequestStatus != RequestStatus.Draft);
+
+            ////if (filter.Category is not null)
+            ////    records = records.Where(c => filter.Category == filter.Category.Value);
+
+            //if (filter.Start_Date is not null)
+            //    records = records.Where(c => c.Updated_At >= filter.Start_Date.Value.StartofDay());
+
+            //if (filter.End_Date is not null)
+            //    records = records.Where(c => c.Updated_At <= filter.End_Date.Value.EndofDay());
+
+            //var count = records.Count();
+
+            //var pagedResult = records.Paginate(filter.Page, filter.Page_Size);
+
+            //return new PagedResponse<IReadOnlyList<SecurityBookingRequest>>("Success", pagedResult.ToList(), count, filter.Page, filter.Page_Size);
         }
 
         public async Task<AppResponse<object>> GetStats(string filterBy, AppUser user, Portfolio_Type_Category? category)
