@@ -105,6 +105,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
             request.Tenor = model.Tenor ?? 0;
             request.Rate = model.Rate ?? 0;
             request.HoldingPeriod = model.HoldingPeriod ?? 0;
+            request.BulkUploadId = model.BulkUploadId;
         }
 
         private static string ActionText(BookingTransactionType bookingTransactionType)
