@@ -19,7 +19,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature.Model
         public string SellCounterParty { get; set; }
 
         [ExcelColumn("Customer Portfolio/ID")]
-        public string CustomerPortfolio { get; set; }
+        public string CustomerPortfolioCode { get; set; }
 
         [ExcelColumn("Trade Date")]
         public DateOnly TradeDate { get; set; }
@@ -135,7 +135,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature.Model
         public string SellCounterParty { get; set; }
 
         [Column("Customer Portfolio/ID")]
-        public string CustomerPortfolio { get; set; }
+        public string CustomerPortfolioCode { get; set; }
 
         [Column("Customer Account")]
         public string CustomerAccount { get; set; }
