@@ -1,4 +1,5 @@
 using NPOI.HSSF.Record;
+using NPOI.HSSF.Util;
 using RetailCore_Securities_Management.Domain.Common;
 using RetailCore_Securities_Management.Domain.Entities.Booking;
 using RetailCore_Securities_Management.Domain.Models;
@@ -16,6 +17,41 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
         {
             var records = await _repo.GetAllQueryable(null, null, null);
             records = records.OrderByDescending(c => c.Updated_At).AsQueryable();
+
+            SecurityBookingRequest targetRecord = null;
+
+            if (!string.IsNullOrWhiteSpace(filter.Search) && Guid.TryParse(filter.Search, out var searchGuid))
+            {
+                // Step 1: Find the record matching the search ID
+                targetRecord = records.FirstOrDefault(c => c.Id == searchGuid);
+
+                if (targetRecord != null && targetRecord.BulkUploadId.HasValue)
+                {
+                    // Step 2: Find all records with the same BulkUploadId
+                    var bulkGroup = records
+                        .Where(r => r.BulkUploadId == targetRecord.BulkUploadId)
+                        .ToList();
+
+                    // Step 3: Merge MetaInfo from all records in the group
+                    var metaObjects = bulkGroup
+                        .Where(x => !string.IsNullOrWhiteSpace(x.MetaInfo))
+                        .Select(x => JsonDocument.Parse(x.MetaInfo).RootElement)
+                        .ToList();
+
+                    var mergedMetaArray = JsonSerializer.Serialize(metaObjects);
+
+                    // Step 4: Assign merged MetaInfo to the target record
+                    targetRecord.MetaInfo = mergedMetaArray;
+                }
+
+                // Step 5: Return only the target record
+                var resultList = targetRecord != null ? new List<SecurityBookingRequest> { targetRecord } : new List<SecurityBookingRequest>();
+                var counts = resultList.Count;
+                var pagedResults = resultList.AsQueryable().Paginate(filter.Page, filter.Page_Size);
+
+                return new PagedResponse<IReadOnlyList<SecurityBookingRequest>>("Success", pagedResults.ToList(), counts, filter.Page, filter.Page_Size);
+            }
+
 
             var withBulkId = records.Where(r => r.BulkUploadId.HasValue).ToList();
             var withoutBulkId = records.Where(r => !r.BulkUploadId.HasValue).ToList();
