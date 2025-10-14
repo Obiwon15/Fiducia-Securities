@@ -683,7 +683,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                     SecurityCode = "FGN Bond",
                     BuyCounterParty = "Buy CounerParty",
                     SellCounterParty = "Sell CounterParty",
-                    CustomerPortfolio = "Portfolio123",
+                    CustomerPortfolioCode = "Portfolio123",
                     CustomerAccount = "0098978259",
                     TradeDate = DateOnly.FromDateTime(DateTime.Now),
                     ValueDate = DateOnly.FromDateTime(DateTime.Now),
@@ -710,7 +710,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                 SecurityCode = x.SecurityCode,
                 BuyCounterParty = x.BuyCounterParty,
                 SellCounterParty = x.SellCounterParty,
-                CustomerPortfolio = x.CustomerPortfolio,
+                CustomerPortfolioCode = x.CustomerPortfolioCode,
                 TradeDate = x.TradeDate,
                 ValueDate = x.ValueDate,
                 FaceValue = x.FaceValue,
@@ -732,7 +732,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                 var response = new TPSImportResponseModel
                 {
                     SecurityCode = model.SecurityCode,
-                    CustomerPortfolio = model.CustomerPortfolio,
+                    CustomerPortfolioCode = model.CustomerPortfolioCode,
                     TradeDate = model.TradeDate,
                     ValueDate = model.ValueDate,
                     BuyCounterParty = model.BuyCounterParty,
@@ -849,7 +849,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                 BuyDiscountRate = m.BuyDiscountRate,
                 ProductType = m.ProductType,
                 BulkUploadId = bulkUploadId,
-                CustomerPortfolioCode = m.CustomerPortfolio,
+                CustomerPortfolioCode = m.CustomerPortfolioCode,
                 CustomerAccountNo = m.CustomerAccount,
                 BulkUploadSequence = index + 1,   
                 BulkUploadTotalCount = totalCount
