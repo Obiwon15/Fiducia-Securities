@@ -77,7 +77,7 @@ namespace RetailCore_Securities_Management.Api.Controllers.v1
             var filstream = file.OpenReadStream();
             var mapper = new ExcelMapper(filstream);
             var items = mapper.Fetch<SoloTradeImportModel>();
-            var response = await _securityBookingService.ValidateSoloTradeImport(items.ToList());
+            var response = await _securityBookingService.ValidateSoloTradeImport(items.ToList(), GetBearerToken());
             return Ok(new AppResponse<object>(response, "items", ""));
         }
 
