@@ -341,7 +341,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
             ];
         }
 
-        public async Task<SoloTradeImportValidationSummary> ValidateSoloTradeImport(List<SoloTradeImportModel> models)
+        public async Task<SoloTradeImportValidationSummary> ValidateSoloTradeImport(List<SoloTradeImportModel> models, string token)
         {
             var results = new List<SoloTradeImportResponseModel>();
 
@@ -415,7 +415,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
 
                     if (!string.IsNullOrWhiteSpace(model.Depository))
                     {
-                        var validDepository = await ValidateDepositoryOrCounterPartyRecord(model.Depository);
+                        var validDepository = await ValidateDepositoryOrCounterPartyRecord(model.Depository, token);
                         if (validDepository is not null)
                             response.Depository = model.Depository;
                         else
@@ -424,7 +424,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
 
                     if (!string.IsNullOrWhiteSpace(model.CounterParty))
                     {
-                        var validCounterParty = await ValidateDepositoryOrCounterPartyRecord(model.CounterParty);
+                        var validCounterParty = await ValidateDepositoryOrCounterPartyRecord(model.CounterParty, token);
                         if (validCounterParty is not null)
                         {
                             response.CounterParty = model.CounterParty;
@@ -487,14 +487,14 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                         continue;
                     }
 
-                    var counterParty = await ValidateDepositoryOrCounterPartyRecord(model.CounterParty);
+                    var counterParty = await ValidateDepositoryOrCounterPartyRecord(model.CounterParty, token);
                     if (counterParty is null)
                     {
                         errors.Add($"Counter Party not found for trade {model.CounterParty}");
                         continue;
                     }
 
-                    var depository = await ValidateDepositoryOrCounterPartyRecord(model.Depository);
+                    var depository = await ValidateDepositoryOrCounterPartyRecord(model.Depository, token);
                     if (depository is null)
                     {
                         errors.Add($"Depository not found for trade {model.Depository}");
@@ -1042,7 +1042,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
         }
 
 
-        public async Task<CustomerRecord> ValidateDepositoryOrCounterPartyRecord(string customerName)
+        public async Task<CustomerRecord> ValidateDepositoryOrCounterPartyRecord(string customerName, string token)
         {
             if (string.IsNullOrWhiteSpace(customerName))
                 throw new ValidationException("Customer name is required");
@@ -1052,14 +1052,10 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                 var custBaseUrl = Environment.GetEnvironmentVariable(EnvNames.TreasuryTrade)
                     ?? throw new ValidationException($"Missing environment variable: {EnvNames.TreasuryTrade}");
 
-                var loginResponse = await _loginService.SystemUserLogin();
-                if (loginResponse?.access == null)
-                    throw new ValidationException("Failed to authenticate system user");
-
                 var custUrl = $"{custBaseUrl}/v1/customer-record/records?customerName={Uri.EscapeDataString(customerName)}&page=1&size=10&viewScope=createdSystemWide&recordState=Approved";
                 var customerData = await _htppHelper.GetData<CustomerRecordResponse>(
                     custUrl,
-                    loginResponse.access,
+                    token,
                     nameof(ValidateDepositoryOrCounterPartyRecord)
                 );
 
@@ -1092,14 +1088,14 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                     var product = await GetProduct(model.SecurityCode, errors);
                     if (product == null) continue;
 
-                    var counterParty = await ValidateDepositoryOrCounterPartyRecord(model.CounterParty);
+                    var counterParty = await ValidateDepositoryOrCounterPartyRecord(model.CounterParty, token);
                     if (counterParty == null)
                     {
                         errors.Add($"Counter Party not found for trade {model.CounterParty}");
                         continue;
                     }
 
-                    var depository = await ValidateDepositoryOrCounterPartyRecord(model.Depository);
+                    var depository = await ValidateDepositoryOrCounterPartyRecord(model.Depository, token);
                     if (depository == null)
                     {
                         errors.Add($"Depository not found for trade {model.Depository}");
