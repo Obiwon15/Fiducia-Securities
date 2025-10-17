@@ -133,6 +133,8 @@ namespace RetailCore_Securities_Management.Domain.Entities.Booking
         public decimal WeightedAveragePrice { get; set; }
         public string Status { get; set; }
         public DateOnly LastDate { get; set; }
+        public Portfolio_Sub SubPortfolio { get; set; }
+
     }
 
     public class DISecurity
