@@ -75,6 +75,12 @@ namespace RetailCore_Securities_Management.Domain.Entities.Booking
         //solo trade
         public decimal? Commission { get; set; }
         public string Currency { get; set; }
+
+        // Custody Charge
+        public decimal CustodyChargeRate { get; set; }
+        public string CustodyChargeMetaInfo { get; set; }
+        public bool TakeCustodyCharge { get; set; }
+
     }
 
     public enum BookingType

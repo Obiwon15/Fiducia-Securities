@@ -1,4 +1,3 @@
-using Ganss.Excel;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using RetailCore_Securities_Management.Api.Attributes;
@@ -8,8 +7,6 @@ using RetailCore_Securities_Management.Domain.Models;
 using RetailCore_Securities_Management.Service.Features.ActivityLogFeatures;
 using RetailCore_Securities_Management.Service.Features.BookingFeature;
 using RetailCore_Securities_Management.Service.Features.BookingFeature.Models;
-using Microsoft.AspNetCore.Http;
-using Ganss.Excel;
 
 namespace RetailCore_Securities_Management.Api.Controllers.v1
 {
