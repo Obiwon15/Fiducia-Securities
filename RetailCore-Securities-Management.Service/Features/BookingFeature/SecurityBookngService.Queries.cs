@@ -167,7 +167,8 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                         //WeightedAveragePrice = b.DirtyPrice - b.AccruedInterest,
                         WeightedAveragePrice = b.Price,
                         Status = product.State == ProductState.Active ? "Active" : "Inactive",
-                        LastDate = DateOnly.FromDateTime(b.Updated_At)
+                        LastDate = DateOnly.FromDateTime(b.Updated_At),
+                        SubPortfolio = b.Portfolio_Type_Sub_Category
                     };
                 })
                 .ToList(); // Materialize before pagination
