@@ -43,6 +43,8 @@ namespace RetailCore_Securities_Management.Service.Features.ProductFeature.Model
         public bool IsDraft { get; set; }
         public Guid SecAndFmdqCharge { get; set; }
         public Guid Commsission { get; set; }
+        public Guid fmdqCharge { get; set; }
+        public Guid custodyCharge { get; set; }
 
         public IEnumerable<ValidationResult> Validate(ValidationContext validationContext)
         {
