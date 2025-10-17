@@ -29,7 +29,10 @@ namespace RetailCore_Securities_Management.Service.Features.ProductFeature
             product.CountBasis = model.CountBasis.Value;
 
             product.SecAndFmdqCharge = model.SecAndFmdqCharge;  
-            product.Commsission = model.Commsission;    
+            product.Commsission = model.Commsission;
+
+            product.fmdqCharge = model.fmdqCharge;
+            product.custodyCharge = model.custodyCharge;
 
             if (model.ProductType == ProductType.InterestBearing)
             {

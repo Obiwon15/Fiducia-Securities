@@ -53,6 +53,8 @@ namespace RetailCore_Securities_Management.Domain.Entities
         //public decimal CurrentAccruedInterest { get; set; }
         public Guid SecAndFmdqCharge { get; set; }
         public Guid Commsission { get; set; }
+        public Guid fmdqCharge { get; set; }
+        public Guid custodyCharge { get; set; }
     }
 
     public enum CountBasis
