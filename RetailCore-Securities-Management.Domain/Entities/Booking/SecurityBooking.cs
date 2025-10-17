@@ -77,7 +77,7 @@ namespace RetailCore_Securities_Management.Domain.Entities.Booking
         public string Currency { get; set; }
 
         // Custody Charge
-        public decimal CustodyChargeRate { get; set; }
+        public decimal? CustodyChargeRate { get; set; }
         public string CustodyChargeMetaInfo { get; set; }
         public bool TakeCustodyCharge { get; set; }
 
