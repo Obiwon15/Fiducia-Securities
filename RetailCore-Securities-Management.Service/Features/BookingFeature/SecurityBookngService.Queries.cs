@@ -123,6 +123,11 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
             if (filter.ProductType is not null)
                 bookings = bookings.Where(c => c.ProductType == filter.ProductType.Value);
 
+            // Step 5.5: Filter for InterestBearing products with Buy/Sell transactions only
+            bookings = bookings.Where(b =>
+                b.BookingTransactionType == BookingTransactionType.Buy ||
+                b.BookingTransactionType == BookingTransactionType.Sell);
+
             // Step 6: Materialize list of productIds
             var productIds = bookings.Select(x => x.ProductId).Distinct().ToList();
 
@@ -281,6 +286,12 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
 
             if (filter.ProductType is not null)
                 bookings = bookings.Where(c => c.ProductType == filter.ProductType.Value);
+
+            // Step 3.3: Filter for discount instruments with Buy/Sell transactions only
+            bookings = bookings.Where(b =>
+              b.ProductType == ProductType.NonInterestBearing &&
+                b.BookingTransactionType == BookingTransactionType.Buy ||
+                b.BookingTransactionType == BookingTransactionType.Sell);
 
             // Step 4: Get related products (only Discount Instruments)
             var productIds = bookings.Select(x => x.ProductId).Distinct().ToList();
