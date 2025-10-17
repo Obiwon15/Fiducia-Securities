@@ -1,5 +1,6 @@
 using RetailCore_Securities_Management.Domain.Entities.Booking;
 using RetailCore_Securities_Management.Domain.Models;
+using RetailCore_Securities_Management.Service.Features.BookingFeature.Models;
 using RetailCore_Securities_Management.Service.Features.JournalPostingFeatures.Models;
 using System.ComponentModel.DataAnnotations;
 using System.Text.Json;
@@ -56,23 +57,25 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
             await _journalPostService.PostJournal(journal, null, null);
         }
 
-        public async Task<SoloTradeJournalDetails> HandleSoloTradeAccounting(string customerAccountNumber, string bankInternalAccount, string bankCommissionAccount, string bankFmdqAccount, decimal consideration, decimal commission, decimal fmdqCharge, TradeDirection tradeDirection, string securityName, bool isInterestBearing, string transactionReference, AppUser user, string currency = "NGN") 
+        public async Task<SoloTradeJournalDetails> HandleSoloTradeAccounting(string customerAccountNumber, string bankInternalAccount, string bankCommissionAccount, string bankFmdqAccount, decimal consideration, decimal commission, decimal fmdqCharge, TradeDirection tradeDirection, string securityName, bool isInterestBearing, string transactionReference, AppUser user, List<CustodyChargeObject> custodyCharges, string custodyChargeAccount, string currency = "NGN") 
             => isInterestBearing 
-            ? await HandleInterestBearingSoloTrade(customerAccountNumber, bankInternalAccount, bankCommissionAccount, bankFmdqAccount, consideration, commission, fmdqCharge, tradeDirection, securityName, transactionReference, user, currency) 
-            : await HandleDiscountSoloTrade(customerAccountNumber, bankInternalAccount, bankCommissionAccount, bankFmdqAccount, consideration, fmdqCharge, commission, tradeDirection, securityName, transactionReference, user, currency);
+            ? await HandleInterestBearingSoloTrade(customerAccountNumber, bankInternalAccount, bankCommissionAccount, bankFmdqAccount, consideration, commission, fmdqCharge, tradeDirection, securityName, transactionReference, user,  currency, custodyCharges, custodyChargeAccount) 
+            : await HandleDiscountSoloTrade(customerAccountNumber, bankInternalAccount, bankCommissionAccount, bankFmdqAccount, consideration, fmdqCharge, commission, tradeDirection, securityName, transactionReference, user, currency, custodyCharges, custodyChargeAccount);
 
-        private async Task<SoloTradeJournalDetails> HandleInterestBearingSoloTrade(string customerAccountNumber, string bankInternalAccount, string bankCommissionAccount, string bankFmdqAccount, decimal consideration, decimal commission, decimal fmdqCharge, TradeDirection tradeDirection, string securityName, string transactionReference, AppUser user, string currency)
+        private async Task<SoloTradeJournalDetails> HandleInterestBearingSoloTrade(string customerAccountNumber, string bankInternalAccount, string bankCommissionAccount, string bankFmdqAccount, decimal consideration, decimal commission, decimal fmdqCharge, TradeDirection tradeDirection, string securityName, string transactionReference, AppUser user, string currency, List<CustodyChargeObject> custodyCharges, string custodyChargeAccount)
         {
             var journalDetails = new SoloTradeJournalDetails
             {
                 CustomerAccountNumber = customerAccountNumber,
                 BankInternalAccount = bankInternalAccount,
                 BankCommissionAccount = bankCommissionAccount,
-                BankFmdqAccount = bankFmdqAccount
+                BankFmdqAccount = bankFmdqAccount,
+                BankCustodyCharge = custodyChargeAccount,
             };
 
             if (tradeDirection == TradeDirection.Buy)
             {
+                
                 if (commission > 0)
                 {
                     JournalPostModel commissionJournal = new()
@@ -140,6 +143,30 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
             }
             else
             {
+                if (custodyCharges.Any())
+                {
+                    foreach (var custodyCharge in custodyCharges)
+                    {
+                        JournalPostModel custodyChargeJournal = new()
+                        {
+                            currencyCode = currency,
+                            reconciliationRemarks = $"Custody charge for {securityName} purchase - Ref: {transactionReference}",
+                            transactionSubSource = TransactionSubSource.PURCHASEOFSECURITIES
+                        };
+                        custodyChargeJournal.AddDebitEntry(new() { debitAccountNumber = customerAccountNumber, debitAmount = custodyCharge.Charge, debitNarration = $"Custody charge for {securityName} purchase" });
+                        custodyChargeJournal.AddCreditEntry(new() { creditAccountNumber = custodyChargeAccount, creditAmount = custodyCharge.Charge, creditNarration = $"Custody charge received for {securityName} purchase" });
+                        custodyChargeJournal.ValidateJournal(user);
+
+                        var custodyChargeResponse = await _journalPostService.PostJournal(custodyChargeJournal, null, null);
+
+                        journalDetails.CustodyChargeJournalPayload = JsonSerializer.Serialize(custodyChargeJournal);
+                        journalDetails.CustodyChargeJournalResponse = JsonSerializer.Serialize(custodyChargeResponse);
+                        journalDetails.CustodyChargeJournalRemarks = custodyChargeJournal.reconciliationRemarks;
+                        journalDetails.CustodyChargeDebitNarration = custodyChargeJournal.debitEntries.FirstOrDefault()?.debitNarration;
+                        journalDetails.CustodyChargeCreditNarration = custodyChargeJournal.creditEntries.FirstOrDefault()?.creditNarration;
+                        journalDetails.TransactionId = custodyChargeResponse.value.transactionId;
+                    }
+                }
                 if (commission > 0)
                 {
                     JournalPostModel commissionJournal = new()
@@ -212,14 +239,15 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
             return journalDetails;
         }
 
-        private async Task<SoloTradeJournalDetails> HandleDiscountSoloTrade(string customerAccountNumber, string bankInternalAccount, string bankCommissionAccount, string bankFmdqAccount, decimal consideration, decimal fmdqCharge, decimal commission, TradeDirection tradeDirection, string securityName, string transactionReference, AppUser user, string currency)
+        private async Task<SoloTradeJournalDetails> HandleDiscountSoloTrade(string customerAccountNumber, string bankInternalAccount, string bankCommissionAccount, string bankFmdqAccount, decimal consideration, decimal fmdqCharge, decimal commission, TradeDirection tradeDirection, string securityName, string transactionReference, AppUser user, string currency, List<CustodyChargeObject> custodyCharges, string custodyChargeAccount)
         {
             var journalDetails = new SoloTradeJournalDetails
             {
                 CustomerAccountNumber = customerAccountNumber,
                 BankInternalAccount = bankInternalAccount,
                 BankCommissionAccount = bankCommissionAccount,
-                BankFmdqAccount = null 
+                BankFmdqAccount = null,
+                BankCustodyCharge = custodyChargeAccount
             };
 
             if (tradeDirection == TradeDirection.Buy)
@@ -314,6 +342,31 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
                 journalDetails.ConsiderationCreditNarration = considerationJournal.creditEntries.FirstOrDefault()?.creditNarration;
                 journalDetails.TransactionId = considerationResponse.value.transactionId;
 
+                if (custodyCharges.Any())
+                {
+                    foreach (var custodyCharge in custodyCharges)
+                    {
+                        JournalPostModel custodyChargeJournal = new()
+                        {
+                            currencyCode = currency,
+                            reconciliationRemarks = $"Custody charge for {securityName} purchase - Ref: {transactionReference}",
+                            transactionSubSource = TransactionSubSource.PURCHASEOFSECURITIES
+                        };
+                        custodyChargeJournal.AddDebitEntry(new() { debitAccountNumber = customerAccountNumber, debitAmount = custodyCharge.Charge, debitNarration = $"Custody charge for {securityName} purchase" });
+                        custodyChargeJournal.AddCreditEntry(new() { creditAccountNumber = custodyChargeAccount, creditAmount = custodyCharge.Charge, creditNarration = $"Custody charge received for {securityName} purchase" });
+                        custodyChargeJournal.ValidateJournal(user);
+
+                        var custodyChargeResponse = await _journalPostService.PostJournal(custodyChargeJournal, null, null);
+
+                        journalDetails.CustodyChargeJournalPayload = JsonSerializer.Serialize(custodyChargeJournal);
+                        journalDetails.CustodyChargeJournalResponse = JsonSerializer.Serialize(custodyChargeResponse);
+                        journalDetails.CustodyChargeJournalRemarks = custodyChargeJournal.reconciliationRemarks;
+                        journalDetails.CustodyChargeDebitNarration = custodyChargeJournal.debitEntries.FirstOrDefault()?.debitNarration;
+                        journalDetails.CustodyChargeCreditNarration = custodyChargeJournal.creditEntries.FirstOrDefault()?.creditNarration;
+                        journalDetails.TransactionId = custodyChargeResponse.value.transactionId;
+                    }
+                }
+
                 if (commission > 0)
                 {
                     JournalPostModel commissionJournal = new()
@@ -391,5 +444,12 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
         public string BankCommissionAccount { get; set; }
         public string BankFmdqAccount { get; set; }
         public string TransactionId { get; set; }
+        public string BankCustodyCharge { get; set; }
+
+        public string CustodyChargeJournalRemarks { get; set; }
+        public string CustodyChargeDebitNarration { get; set; }
+        public string CustodyChargeCreditNarration { get; set; }
+        public string CustodyChargeJournalPayload { get; set; }
+        public string CustodyChargeJournalResponse { get; set; }
     }
 } 
