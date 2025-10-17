@@ -1,27 +1,21 @@
-﻿using Azure.Core;
-using Newtonsoft.Json.Linq;
-using RetailCore_Securities_Management.Domain.Entities;
+﻿using RetailCore_Securities_Management.Domain.Entities;
+using RetailCore_Securities_Management.Domain.Entities.Booking;
+using RetailCore_Securities_Management.Domain.Entities.GLMapping;
 using RetailCore_Securities_Management.Domain.Models;
-using RetailCore_Securities_Management.Service.Features.AccountEntryFeature;
+using RetailCore_Securities_Management.Infrastructure;
 using RetailCore_Securities_Management.Service.Features.BondCalculationFeature.Model;
 using RetailCore_Securities_Management.Service.Features.JournalPostingFeatures.Models;
-using RetailCore_Securities_Management.Service.Features.JournalPostingFeatures;
 using Securities.Functions.Features.Bonds;
-using System;
-using System.Collections.Generic;
-using System.Linq;
-using System.Text;
-using System.Threading.Tasks;
-using RetailCore_Securities_Management.Domain.Entities.GLMapping;
-using RetailCore_Securities_Management.Domain.Entities.Booking;
-using Excel.FinancialFunctions;
 
 namespace RetailCore_Securities_Management.Service.Features.BondCalculationFeature
 {
     public class BondCalculationService : IBondCalculationService
     {
-        public BondCalculationService()
+        private readonly IGenericRepository<Product> _repoProduct;
+
+        public BondCalculationService(IGenericRepository<Product> repoProduct)
         {
+            _repoProduct = repoProduct;
         }
 
         public AppResponse<CalcInvestmentBondResponse> AllBondCalc(CalcInvestmentBondModel model, bool isSystem = false)
@@ -284,6 +278,25 @@ namespace RetailCore_Securities_Management.Service.Features.BondCalculationFeatu
             journal.ValidateJournal(user);
 
             //await _journalPostService.PostJournal(journal, user, token);
+        }
+
+
+        public async Task<AppResponse<int>> CalculateTenor(CalTenorRequest model)
+        {
+            if (model.PurchaseValueDate == DateTime.MinValue)
+                throw new Exception("Purchase Date must have a value");
+
+            var productQuery = await _repoProduct.GetAllQueryable(x => x.SecurityCode.Trim().ToLower() == model.SecurityCode.Trim().ToLower());
+            var product = productQuery.FirstOrDefault();
+
+            if (product == null)
+                throw new Exception($"{model.SecurityCode} is not a valid product code");
+
+            DateTime maturityDateTime = product.MaturityDate.ToDateTime(TimeOnly.MinValue);
+
+            var tenorDays = (maturityDateTime - model.PurchaseValueDate).Days;
+
+            return new AppResponse<int>(tenorDays);
         }
 
         public static decimal AsPositive(decimal amount)

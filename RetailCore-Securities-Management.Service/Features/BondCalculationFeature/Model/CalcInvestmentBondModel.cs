@@ -2,6 +2,7 @@
 using RetailCore_Securities_Management.Domain.Entities;
 using System;
 using System.Collections.Generic;
+using System.ComponentModel.DataAnnotations;
 using System.Diagnostics.Metrics;
 using System.Linq;
 using System.Text;
@@ -60,5 +61,12 @@ namespace RetailCore_Securities_Management.Service.Features.BondCalculationFeatu
         public decimal MtmAdjtAmtLongBuy { get; set; }
         public decimal MtmAdjtAmtLongSaleShortBuy { get; set; }
         public decimal MtmAdjtAmtPortfolioBalancingEod { get; set; }
+    }
+
+    public class CalTenorRequest
+    {
+        public string SecurityCode { get; set; }
+        [Required]  
+        public DateTime PurchaseValueDate { get; set; }
     }
 }
