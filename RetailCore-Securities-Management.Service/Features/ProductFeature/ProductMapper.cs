@@ -31,8 +31,8 @@ namespace RetailCore_Securities_Management.Service.Features.ProductFeature
             product.SecAndFmdqCharge = model.SecAndFmdqCharge;  
             product.Commsission = model.Commsission;
 
-            product.fmdqCharge = model.fmdqCharge;
-            product.custodyCharge = model.custodyCharge;
+            product.FmdqCharge = model.fmdqCharge;
+            product.CustodyCharge = model.custodyCharge;
 
             if (model.ProductType == ProductType.InterestBearing)
             {

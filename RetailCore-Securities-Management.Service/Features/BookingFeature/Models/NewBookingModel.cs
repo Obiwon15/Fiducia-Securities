@@ -75,6 +75,11 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature.Model
         public string SecurityCode { get; set; }
         public string CounterParty { get; set; }
         public string CustomerPortfolioCode { get; set; }
+
+        // Custody Charge Info
+        public decimal CustodyChargeRate { get; set; }  
+        public bool TakeCustodyCharge { get; set; }
+        public List<CustodyChargeObject> CustodyChargeObjects { get; set; } = new List<CustodyChargeObject>();
         // Bulk upload tracking
         public Guid? BulkUploadId { get; set; }
         public int? BulkUploadSequence { get; set; }
@@ -187,6 +192,13 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature.Model
                     }
                 }
 
+                if (TakeCustodyCharge)
+                {
+                    if (!CustodyChargeObjects.Any())
+                    {
+                        result.Add(new ValidationResult("Custody charges cannot be empty"));
+                    }
+                }
 
             }
 
@@ -210,5 +222,12 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature.Model
         // public decimal DirtyPrice { get; set; }
         //  public decimal AccruedInterest { get; set; }
         //  public decimal Yield { get; set; }
+    }
+
+    public class CustodyChargeObject
+    {
+        public int HoldingPeriod { get; set; }
+        public decimal Charge { get; set; }
+
     }
 }
