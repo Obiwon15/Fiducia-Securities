@@ -41,5 +41,8 @@ namespace RetailCore_Securities_Management.Domain.Entities.Booking
         public int Tenor { get; set; }
         public decimal Rate { get; set; }
         public int HoldingPeriod { get; set; }
+        public decimal CustodyChargeRate { get; set; }
+        public string CustodyChargeMetaInfo { get; set;}
+        public bool TakeCustodyCharge { get; set; }
     }
 }

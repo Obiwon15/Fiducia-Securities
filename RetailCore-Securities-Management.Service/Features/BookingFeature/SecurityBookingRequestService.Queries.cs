@@ -172,7 +172,8 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                 RecentlyUpdated = record.RecentlyUpdated,
                 RecentlyUpdatedMeta = record.RecentlyUpdatedMeta,
                 Reason = record.Reason,
-                BookingTransactionType = record.BookingTransactionType
+                BookingTransactionType = record.BookingTransactionType,
+                CustodyCharges = JsonSerializer.Deserialize<List<CustodyChargeObject>>(record.CustodyChargeMetaInfo) ?? new List<CustodyChargeObject>(),
             };
 
             record.RecentlyUpdated = false;

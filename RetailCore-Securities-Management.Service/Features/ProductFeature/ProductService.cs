@@ -382,16 +382,17 @@ namespace RetailCore_Securities_Management.Service.Features.ProductFeature
 
         public async Task<AppResponse<bool>> VerifyName(VerifyNameModel model)
         {
-            var records = await _repo.GetAllQueryable(c => c.ProductName.Trim().ToLower() == model.ProductName.Trim().ToLower());
-            if (model.ProductId is not null)
-                records = records.Where(c => c.Id != model.ProductId);
+            
+                var records = await _repo.GetAllQueryable(c => c.ProductName.Trim().ToLower() == model.ProductName.Trim().ToLower());
+                if (model.ProductId is not null)
+                    records = records.Where(c => c.Id != model.ProductId);
 
-            var record = records.FirstOrDefault();
+                var record = records.FirstOrDefault();
 
-            if (record is not null)
-                throw new ValidationException("Name is unavailable");
+                if (record is not null)
+                    throw new ValidationException("Name is unavailable");
 
-            return new AppResponse<bool>(true, "Name is Available");
+                return new AppResponse<bool>(true, "Name is Available");                    
         }
 
         public async Task<AppResponse<bool>> VerifyMaturityDate(VerifyMaturityDateModel model)

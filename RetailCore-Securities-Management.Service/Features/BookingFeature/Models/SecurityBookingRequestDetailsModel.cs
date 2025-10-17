@@ -26,6 +26,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature.Model
         public Guid? BulkUploadId { get; set; }
         public int? BulkUploadSequence { get; set; }
         public int? BulkUploadTotalCount { get; set; }
+        public List<CustodyChargeObject> CustodyCharges { get; set; }
     }
 
     public class BulkUploadSummaryModel
