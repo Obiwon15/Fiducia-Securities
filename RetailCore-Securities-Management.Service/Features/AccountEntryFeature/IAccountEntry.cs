@@ -51,6 +51,8 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
             bool isInterestBearing,
             string transactionReference,
             AppUser user,
+            List<CustodyChargeObject> custodyCharges,
+            string custodyChargeAccount,
             string currency = "NGN");
         #endregion
 

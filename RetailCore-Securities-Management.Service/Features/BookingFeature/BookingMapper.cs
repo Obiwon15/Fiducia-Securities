@@ -37,9 +37,13 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
             booking.Tenor = model.Tenor ?? 0;
             booking.Rate = model.Rate ?? 0;
             booking.HoldingPeriod = model.HoldingPeriod ?? 0;
-            booking.CustodyChargeMetaInfo = JsonSerializer.Serialize(model.CustodyChargeObjects);
             booking.TakeCustodyCharge = model.TakeCustodyCharge;
             booking.CustodyChargeRate = model.CustodyChargeRate;
+
+            if (booking.TakeCustodyCharge)
+            {
+                booking.CustodyChargeMetaInfo = JsonSerializer.Serialize(model.CustodyChargeObjects);
+            }
 
             if (model.BookingTransactionType != BookingTransactionType.Pledge)
             {
@@ -111,7 +115,11 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
             request.BulkUploadId = model.BulkUploadId;
             request.CustodyChargeRate = model.CustodyChargeRate;
             request.TakeCustodyCharge = model.TakeCustodyCharge;
-            request.CustodyChargeMetaInfo = JsonSerializer.Serialize(model.CustodyChargeObjects, options);
+
+            if (request.TakeCustodyCharge)
+            {
+                request.CustodyChargeMetaInfo = JsonSerializer.Serialize(model.CustodyChargeObjects, options);
+            }
         }
 
         private static string ActionText(BookingTransactionType bookingTransactionType)

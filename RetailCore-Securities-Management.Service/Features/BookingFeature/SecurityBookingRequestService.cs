@@ -300,10 +300,18 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
             //call charge engine to fetch charges and commission
             var (fmdqAccount, commissionAccount) = await FetchChargesAndCommissionParallel(product.SecAndFmdqCharge, product.Commsission, token);
 
+            string custodyChargeAccount = string.Empty;
+
+            if (request.TakeCustodyCharge && product.CustodyCharge != null)
+            {
+                custodyChargeAccount = await FetchCustodyChargeLedger(product.CustodyCharge.Value, token);
+            }
+
+
             if (securityBooking.ProductType == ProductType.InterestBearing)
-                await BookInterestBearingInstrumentForSoloTrade(request, user, token, model, securityBooking, product, description, existed, existingSecurity, fmdqAccount, commissionAccount);
+                await BookInterestBearingInstrumentForSoloTrade(request, user, token, model, securityBooking, product, description, existed, existingSecurity, fmdqAccount, commissionAccount, custodyChargeAccount);
             else
-                await BookDiscountInstrumentForSoloTrade(request, user, token, model, securityBooking, product, description, existed, existingSecurity, fmdqAccount, commissionAccount);
+                await BookDiscountInstrumentForSoloTrade(request, user, token, model, securityBooking, product, description, existed, existingSecurity, fmdqAccount, commissionAccount, custodyChargeAccount);
 
             // request.RequestStatus = RequestStatus.Approved;
             request.LastComment = $"Solo Trade approved by {user.FullName}";
@@ -312,7 +320,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
             await _activitylogService.AddLog(new() { Description = description, SecurityBookingId = securityBooking.Id, SecurityBookingRequestId = request.Id });
         }
 
-        private async Task<string> BookInterestBearingInstrumentForSoloTrade(SecurityBookingRequest request, AppUser user, string token, NewBookingModel model, SecurityBooking securityBooking, Product product, string description, bool existed, SecurityBooking existingSecurity, string fmdqAccount, string commissionAccount)
+        private async Task<string> BookInterestBearingInstrumentForSoloTrade(SecurityBookingRequest request, AppUser user, string token, NewBookingModel model, SecurityBooking securityBooking, Product product, string description, bool existed, SecurityBooking existingSecurity, string fmdqAccount, string commissionAccount, string custodyChargeAccount)
         {
             SecurityTransaction st = new();
 
@@ -362,10 +370,6 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                 securityBooking.TradeDate = model.TradeDate.Value;
                 securityBooking.ValueDate = model.ValueDate.Value;
                 securityBooking.Yield = model.Yield ?? 0;
-
-                //await _securityBookingRepository.AddAsync(securityBooking);
-
-                //request.SecurityBookingId = securityBooking.Id;
             }
             else
             {
@@ -418,8 +422,9 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
             try
             {
                 var tradeDirection = model.TradeDirection == TradeDirection.Buy ? TradeDirection.Buy : TradeDirection.Sell;
+                var custodyCharges = model.CustodyChargeObjects.Where(x => x.Charge > 0).ToList();
 
-                var journalDetails = await _accountingEntry.HandleSoloTradeAccounting(customerAccountNumber, ledgerAccountNumber, commissionAccount, fmdqAccount, st.Consideration, st.Commission, st.FMDQCharge ?? 0, tradeDirection, st.SecurityName, true, journalTransactionCode, user, st.Currency);
+                var journalDetails = await _accountingEntry.HandleSoloTradeAccounting(customerAccountNumber, ledgerAccountNumber, commissionAccount, fmdqAccount, st.Consideration, st.Commission, st.FMDQCharge ?? 0, tradeDirection, st.SecurityName, true, journalTransactionCode, user, custodyCharges, custodyChargeAccount, st.Currency);
 
                 if (journalDetails != null)
                 {
@@ -488,7 +493,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
             return journalTransactionCode;
         }
 
-        private async Task<string> BookDiscountInstrumentForSoloTrade(SecurityBookingRequest request, AppUser user, string token, NewBookingModel model, SecurityBooking securityBooking, Product product, string description, bool existed, SecurityBooking existingSecurity, string fmdqAccount, string commissionAccount)
+        private async Task<string> BookDiscountInstrumentForSoloTrade(SecurityBookingRequest request, AppUser user, string token, NewBookingModel model, SecurityBooking securityBooking, Product product, string description, bool existed, SecurityBooking existingSecurity, string fmdqAccount, string commissionAccount, string custodyChargeAccount)
         {
             SecurityTransaction st = new();
 
@@ -587,8 +592,9 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
             try
             {
                 var tradeDirection = model.TradeDirection == TradeDirection.Buy ? TradeDirection.Buy : TradeDirection.Sell;
+                var custodyCharges = model.CustodyChargeObjects.Where(x => x.Charge > 0).ToList();
 
-                var journalDetails = await _accountingEntry.HandleSoloTradeAccounting(customerAccountNumber, ledgerAccountNumber, commissionAccount, fmdqAccount, st.Consideration, st.Commission, st.FMDQCharge ?? 0, tradeDirection, st.SecurityName, false, journalTransactionCode, user, st.Currency);
+                var journalDetails = await _accountingEntry.HandleSoloTradeAccounting(customerAccountNumber, ledgerAccountNumber, commissionAccount, fmdqAccount, st.Consideration, st.Commission, st.FMDQCharge ?? 0, tradeDirection, st.SecurityName, false, journalTransactionCode, user, custodyCharges, custodyChargeAccount, st.Currency);
 
                 if (journalDetails != null)
                 {
@@ -2411,6 +2417,13 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
             var commissionTask = await FetchChargesAndCommissionInfo(commissionId, token);
 
             return (chargeTask.LedgerCode, commissionTask.LedgerCode);
+        }
+
+        public async Task<string> FetchCustodyChargeLedger(Guid chargeId, string token)
+        {
+            var chargeTask = await FetchChargesAndCommissionInfo(chargeId, token);
+
+            return chargeTask.LedgerCode;
         }
 
         public async Task<ProductCommissionAndFMDQChareges> FetchChargesAndCommissionInfo(Guid id, string token)
