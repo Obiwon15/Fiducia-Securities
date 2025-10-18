@@ -861,7 +861,9 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
             {
                 TPSTradeJournalDetails journalDetails = null;
 
-                journalDetails = await _accountingEntry.HandleTPSettlementTradeAccounting(customerAccountNumber, ledgerAccountNumber, commissionAccount, fmdqAccount, st.Consideration, st.Commission, st.FMDQCharge ?? 0, st.BuyConsideration, st.SellConsideration, st.SecurityName, true, journalTransactionCode, user, st.Currency);
+                decimal secAndFdmqCharge = model.SecAndFMDQCharge ?? 0;
+
+                journalDetails = await _accountingEntry.HandleTPSettlementTradeAccounting(customerAccountNumber, ledgerAccountNumber, commissionAccount, fmdqAccount, st.Consideration, st.Commission, secAndFdmqCharge, st.BuyConsideration, st.SellConsideration, st.SecurityName, true, journalTransactionCode, user, st.Currency);
 
                 if (journalDetails != null)
                 {
@@ -1045,8 +1047,9 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
             try
             {
                 TPSTradeJournalDetails journalDetails = null;
+                decimal secAndFmdqCharge = model.SecAndFMDQCharge ?? 0;
 
-                journalDetails = await _accountingEntry.HandleTPSettlementTradeAccounting(customerAccountNumber, ledgerAccountNumber, commissionAccount, fmdqAccount, st.Consideration, st.Commission, st.FMDQCharge ?? 0, st.BuyConsideration, st.SellConsideration, st.SecurityName, false, journalTransactionCode, user, st.Currency);
+                journalDetails = await _accountingEntry.HandleTPSettlementTradeAccounting(customerAccountNumber, ledgerAccountNumber, commissionAccount, fmdqAccount, st.Consideration, st.Commission, secAndFmdqCharge, st.BuyConsideration, st.SellConsideration, st.SecurityName, false, journalTransactionCode, user, st.Currency);
 
                 //if (model.TradeDirection == TradeDirection.Buy)
                 //{
