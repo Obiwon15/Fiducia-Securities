@@ -67,6 +67,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature.Model
 
         //solo trade
         public decimal? Commission { get; set; }
+        public decimal? SecAndFMDQCharge { get; set; }
 
         public bool IsDraft { get; set; }
         public Guid? RequestId { get; set; }

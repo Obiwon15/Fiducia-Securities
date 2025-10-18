@@ -298,7 +298,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
             }
 
             //call charge engine to fetch charges and commission
-            var (fmdqAccount, commissionAccount) = await FetchChargesAndCommissionParallel(product.SecAndFmdqCharge, product.Commsission, token);
+            var (fmdqAccount, commissionAccount) = await FetchChargesAndCommissionParallel(product.FmdqCharge.Value, product.Commsission, token);
 
             string custodyChargeAccount = string.Empty;
 
@@ -307,11 +307,12 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                 custodyChargeAccount = await FetchCustodyChargeLedger(product.CustodyCharge.Value, token);
             }
 
+            string secAndFmdqAccount = await FetchCustodyChargeLedger(product.SecAndFmdqCharge, token);
 
             if (securityBooking.ProductType == ProductType.InterestBearing)
-                await BookInterestBearingInstrumentForSoloTrade(request, user, token, model, securityBooking, product, description, existed, existingSecurity, fmdqAccount, commissionAccount, custodyChargeAccount);
+                await BookInterestBearingInstrumentForSoloTrade(request, user, token, model, securityBooking, product, description, existed, existingSecurity, fmdqAccount, commissionAccount, custodyChargeAccount, secAndFmdqAccount);
             else
-                await BookDiscountInstrumentForSoloTrade(request, user, token, model, securityBooking, product, description, existed, existingSecurity, fmdqAccount, commissionAccount, custodyChargeAccount);
+                await BookDiscountInstrumentForSoloTrade(request, user, token, model, securityBooking, product, description, existed, existingSecurity, fmdqAccount, commissionAccount, custodyChargeAccount, secAndFmdqAccount);
 
             // request.RequestStatus = RequestStatus.Approved;
             request.LastComment = $"Solo Trade approved by {user.FullName}";
@@ -320,7 +321,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
             await _activitylogService.AddLog(new() { Description = description, SecurityBookingId = securityBooking.Id, SecurityBookingRequestId = request.Id });
         }
 
-        private async Task<string> BookInterestBearingInstrumentForSoloTrade(SecurityBookingRequest request, AppUser user, string token, NewBookingModel model, SecurityBooking securityBooking, Product product, string description, bool existed, SecurityBooking existingSecurity, string fmdqAccount, string commissionAccount, string custodyChargeAccount)
+        private async Task<string> BookInterestBearingInstrumentForSoloTrade(SecurityBookingRequest request, AppUser user, string token, NewBookingModel model, SecurityBooking securityBooking, Product product, string description, bool existed, SecurityBooking existingSecurity, string fmdqAccount, string commissionAccount, string custodyChargeAccount, string secAndFmdqAccount)
         {
             SecurityTransaction st = new();
 
@@ -423,8 +424,9 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
             {
                 var tradeDirection = model.TradeDirection == TradeDirection.Buy ? TradeDirection.Buy : TradeDirection.Sell;
                 var custodyCharges = model.CustodyChargeObjects.Where(x => x.Charge > 0).ToList();
+                decimal secAndFmdqCharge = model.SecAndFMDQCharge ?? 0;
 
-                var journalDetails = await _accountingEntry.HandleSoloTradeAccounting(customerAccountNumber, ledgerAccountNumber, commissionAccount, fmdqAccount, st.Consideration, st.Commission, st.FMDQCharge ?? 0, tradeDirection, st.SecurityName, true, journalTransactionCode, user, custodyCharges, custodyChargeAccount, st.Currency);
+                var journalDetails = await _accountingEntry.HandleSoloTradeAccounting(customerAccountNumber, ledgerAccountNumber, commissionAccount, fmdqAccount, st.Consideration, st.Commission, st.FMDQCharge ?? 0, tradeDirection, st.SecurityName, true, journalTransactionCode, user, custodyCharges, custodyChargeAccount, secAndFmdqAccount, secAndFmdqCharge, st.Currency);
 
                 if (journalDetails != null)
                 {
@@ -493,7 +495,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
             return journalTransactionCode;
         }
 
-        private async Task<string> BookDiscountInstrumentForSoloTrade(SecurityBookingRequest request, AppUser user, string token, NewBookingModel model, SecurityBooking securityBooking, Product product, string description, bool existed, SecurityBooking existingSecurity, string fmdqAccount, string commissionAccount, string custodyChargeAccount)
+        private async Task<string> BookDiscountInstrumentForSoloTrade(SecurityBookingRequest request, AppUser user, string token, NewBookingModel model, SecurityBooking securityBooking, Product product, string description, bool existed, SecurityBooking existingSecurity, string fmdqAccount, string commissionAccount, string custodyChargeAccount, string secAndFmdqAccount)
         {
             SecurityTransaction st = new();
 
@@ -593,8 +595,9 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
             {
                 var tradeDirection = model.TradeDirection == TradeDirection.Buy ? TradeDirection.Buy : TradeDirection.Sell;
                 var custodyCharges = model.CustodyChargeObjects.Where(x => x.Charge > 0).ToList();
+                decimal secAndFmdqCharge = model.SecAndFMDQCharge ?? 0;
 
-                var journalDetails = await _accountingEntry.HandleSoloTradeAccounting(customerAccountNumber, ledgerAccountNumber, commissionAccount, fmdqAccount, st.Consideration, st.Commission, st.FMDQCharge ?? 0, tradeDirection, st.SecurityName, false, journalTransactionCode, user, custodyCharges, custodyChargeAccount, st.Currency);
+                var journalDetails = await _accountingEntry.HandleSoloTradeAccounting(customerAccountNumber, ledgerAccountNumber, commissionAccount, fmdqAccount, st.Consideration, st.Commission, st.FMDQCharge ?? 0, tradeDirection, st.SecurityName, false, journalTransactionCode, user, custodyCharges, custodyChargeAccount, secAndFmdqAccount, secAndFmdqCharge, st.Currency);
 
                 if (journalDetails != null)
                 {
