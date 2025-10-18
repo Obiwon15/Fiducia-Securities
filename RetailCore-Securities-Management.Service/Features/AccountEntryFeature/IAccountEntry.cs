@@ -53,6 +53,8 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
             AppUser user,
             List<CustodyChargeObject> custodyCharges,
             string custodyChargeAccount,
+            string secAndFmdqAccount,
+            decimal secAndFmdqCharge,
             string currency = "NGN");
         #endregion
 

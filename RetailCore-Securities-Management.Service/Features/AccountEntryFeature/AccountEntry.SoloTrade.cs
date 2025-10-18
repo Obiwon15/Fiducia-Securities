@@ -57,12 +57,12 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
             await _journalPostService.PostJournal(journal, null, null);
         }
 
-        public async Task<SoloTradeJournalDetails> HandleSoloTradeAccounting(string customerAccountNumber, string bankInternalAccount, string bankCommissionAccount, string bankFmdqAccount, decimal consideration, decimal commission, decimal fmdqCharge, TradeDirection tradeDirection, string securityName, bool isInterestBearing, string transactionReference, AppUser user, List<CustodyChargeObject> custodyCharges, string custodyChargeAccount, string currency = "NGN") 
+        public async Task<SoloTradeJournalDetails> HandleSoloTradeAccounting(string customerAccountNumber, string bankInternalAccount, string bankCommissionAccount, string bankFmdqAccount, decimal consideration, decimal commission, decimal fmdqCharge, TradeDirection tradeDirection, string securityName, bool isInterestBearing, string transactionReference, AppUser user, List<CustodyChargeObject> custodyCharges, string custodyChargeAccount, string secAndFmdqAccount, decimal secAndFmdqCharge, string currency = "NGN") 
             => isInterestBearing 
-            ? await HandleInterestBearingSoloTrade(customerAccountNumber, bankInternalAccount, bankCommissionAccount, bankFmdqAccount, consideration, commission, fmdqCharge, tradeDirection, securityName, transactionReference, user,  currency, custodyCharges, custodyChargeAccount) 
-            : await HandleDiscountSoloTrade(customerAccountNumber, bankInternalAccount, bankCommissionAccount, bankFmdqAccount, consideration, fmdqCharge, commission, tradeDirection, securityName, transactionReference, user, currency, custodyCharges, custodyChargeAccount);
+            ? await HandleInterestBearingSoloTrade(customerAccountNumber, bankInternalAccount, bankCommissionAccount, bankFmdqAccount, consideration, commission, fmdqCharge, tradeDirection, securityName, transactionReference, user,  currency, custodyCharges, custodyChargeAccount, secAndFmdqAccount, secAndFmdqCharge) 
+            : await HandleDiscountSoloTrade(customerAccountNumber, bankInternalAccount, bankCommissionAccount, bankFmdqAccount, consideration, fmdqCharge, commission, tradeDirection, securityName, transactionReference, user, currency, custodyCharges, custodyChargeAccount, secAndFmdqAccount, secAndFmdqCharge);
 
-        private async Task<SoloTradeJournalDetails> HandleInterestBearingSoloTrade(string customerAccountNumber, string bankInternalAccount, string bankCommissionAccount, string bankFmdqAccount, decimal consideration, decimal commission, decimal fmdqCharge, TradeDirection tradeDirection, string securityName, string transactionReference, AppUser user, string currency, List<CustodyChargeObject> custodyCharges, string custodyChargeAccount)
+        private async Task<SoloTradeJournalDetails> HandleInterestBearingSoloTrade(string customerAccountNumber, string bankInternalAccount, string bankCommissionAccount, string bankFmdqAccount, decimal consideration, decimal commission, decimal fmdqCharge, TradeDirection tradeDirection, string securityName, string transactionReference, AppUser user, string currency, List<CustodyChargeObject> custodyCharges, string custodyChargeAccount,string secAndFmdqAccount, decimal secAndFmdqCharge)
         {
             var journalDetails = new SoloTradeJournalDetails
             {
@@ -71,6 +71,7 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
                 BankCommissionAccount = bankCommissionAccount,
                 BankFmdqAccount = bankFmdqAccount,
                 BankCustodyCharge = custodyChargeAccount,
+                BankSecAndFmdqAccount = secAndFmdqAccount
             };
 
             if (tradeDirection == TradeDirection.Buy)
@@ -103,7 +104,7 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
                     JournalPostModel fmdqJournal = new()
                     {
                         currencyCode = currency,
-                        reconciliationRemarks = $"SEC & FMDQ Charges for {securityName} purchase - Ref: {transactionReference}",
+                        reconciliationRemarks = $"FMDQ Charges for {securityName} purchase - Ref: {transactionReference}",
                         transactionSubSource = TransactionSubSource.PURCHASEOFSECURITIES
                     };
 
@@ -119,6 +120,29 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
                     journalDetails.FmdqDebitNarration = fmdqJournal.debitEntries.FirstOrDefault()?.debitNarration;
                     journalDetails.FmdqCreditNarration = fmdqJournal.creditEntries.FirstOrDefault()?.creditNarration;
                     journalDetails.TransactionId = fmdqResponse.value.transactionId;
+                }
+                
+                if (secAndFmdqCharge > 0)
+                {
+                    JournalPostModel secAndfmdqJournal = new()
+                    {
+                        currencyCode = currency,
+                        reconciliationRemarks = $"SEC & FMDQ Charges for {securityName} purchase - Ref: {transactionReference}",
+                        transactionSubSource = TransactionSubSource.PURCHASEOFSECURITIES
+                    };
+
+                    secAndfmdqJournal.AddDebitEntry(new() { debitAccountNumber = customerAccountNumber, debitAmount = secAndFmdqCharge, debitNarration = $"FMDQ Charge for {securityName} purchase" });
+                    secAndfmdqJournal.AddCreditEntry(new() { creditAccountNumber = secAndFmdqAccount, creditAmount = secAndFmdqCharge, creditNarration = $"FMDQ Charge received for {securityName}" });
+                    secAndfmdqJournal.ValidateJournal(user);
+
+                    var secfmdqResponse = await _journalPostService.PostJournal(secAndfmdqJournal, null, null);
+                   
+                    journalDetails.SecAndFmdqJournalPayload = JsonSerializer.Serialize(secAndfmdqJournal);
+                    journalDetails.SecAndFmdqJournalResponse = JsonSerializer.Serialize(secfmdqResponse);
+                    journalDetails.SecAndFmdqJournalRemarks = secAndfmdqJournal.reconciliationRemarks;
+                    journalDetails.SecAndFmdqDebitNarration = secAndfmdqJournal.debitEntries.FirstOrDefault()?.debitNarration;
+                    journalDetails.SecAndFmdqCreditNarration = secAndfmdqJournal.creditEntries.FirstOrDefault()?.creditNarration;
+                    journalDetails.TransactionId = secfmdqResponse.value.transactionId;
                 }
 
                 JournalPostModel considerationJournal = new()
@@ -190,6 +214,30 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
                     journalDetails.TransactionId = commissionResponse.value.transactionId;
                 }
 
+
+                if (secAndFmdqCharge > 0)
+                {
+                    JournalPostModel secAndfmdqJournal = new()
+                    {
+                        currencyCode = currency,
+                        reconciliationRemarks = $"SEC & FMDQ Charges for {securityName} purchase - Ref: {transactionReference}",
+                        transactionSubSource = TransactionSubSource.PURCHASEOFSECURITIES
+                    };
+
+                    secAndfmdqJournal.AddDebitEntry(new() { debitAccountNumber = customerAccountNumber, debitAmount = secAndFmdqCharge, debitNarration = $"FMDQ Charge for {securityName} purchase" });
+                    secAndfmdqJournal.AddCreditEntry(new() { creditAccountNumber = secAndFmdqAccount, creditAmount = secAndFmdqCharge, creditNarration = $"FMDQ Charge received for {securityName}" });
+                    secAndfmdqJournal.ValidateJournal(user);
+
+                    var secfmdqResponse = await _journalPostService.PostJournal(secAndfmdqJournal, null, null);
+
+                    journalDetails.SecAndFmdqJournalPayload = JsonSerializer.Serialize(secAndfmdqJournal);
+                    journalDetails.SecAndFmdqJournalResponse = JsonSerializer.Serialize(secfmdqResponse);
+                    journalDetails.SecAndFmdqJournalRemarks = secAndfmdqJournal.reconciliationRemarks;
+                    journalDetails.SecAndFmdqDebitNarration = secAndfmdqJournal.debitEntries.FirstOrDefault()?.debitNarration;
+                    journalDetails.SecAndFmdqCreditNarration = secAndfmdqJournal.creditEntries.FirstOrDefault()?.creditNarration;
+                    journalDetails.TransactionId = secfmdqResponse.value.transactionId;
+                }
+
                 if (fmdqCharge > 0)
                 {
                     JournalPostModel fmdqJournal = new()
@@ -239,7 +287,7 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
             return journalDetails;
         }
 
-        private async Task<SoloTradeJournalDetails> HandleDiscountSoloTrade(string customerAccountNumber, string bankInternalAccount, string bankCommissionAccount, string bankFmdqAccount, decimal consideration, decimal fmdqCharge, decimal commission, TradeDirection tradeDirection, string securityName, string transactionReference, AppUser user, string currency, List<CustodyChargeObject> custodyCharges, string custodyChargeAccount)
+        private async Task<SoloTradeJournalDetails> HandleDiscountSoloTrade(string customerAccountNumber, string bankInternalAccount, string bankCommissionAccount, string bankFmdqAccount, decimal consideration, decimal fmdqCharge, decimal commission, TradeDirection tradeDirection, string securityName, string transactionReference, AppUser user, string currency, List<CustodyChargeObject> custodyCharges, string custodyChargeAccount, string secAndFmdqAccount, decimal secAndFmdqCharge)
         {
             var journalDetails = new SoloTradeJournalDetails
             {
@@ -247,7 +295,8 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
                 BankInternalAccount = bankInternalAccount,
                 BankCommissionAccount = bankCommissionAccount,
                 BankFmdqAccount = null,
-                BankCustodyCharge = custodyChargeAccount
+                BankCustodyCharge = custodyChargeAccount,
+                BankSecAndFmdqAccount = secAndFmdqAccount
             };
 
             if (tradeDirection == TradeDirection.Buy)
@@ -277,12 +326,36 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
                     journalDetails.TransactionId = commissionResponse.value.transactionId;
                 }
 
+
+                if (secAndFmdqCharge > 0)
+                {
+                    JournalPostModel secAndfmdqJournal = new()
+                    {
+                        currencyCode = currency,
+                        reconciliationRemarks = $"SEC & FMDQ Charges for {securityName} purchase - Ref: {transactionReference}",
+                        transactionSubSource = TransactionSubSource.PURCHASEOFSECURITIES
+                    };
+
+                    secAndfmdqJournal.AddDebitEntry(new() { debitAccountNumber = customerAccountNumber, debitAmount = secAndFmdqCharge, debitNarration = $"FMDQ Charge for {securityName} purchase" });
+                    secAndfmdqJournal.AddCreditEntry(new() { creditAccountNumber = secAndFmdqAccount, creditAmount = secAndFmdqCharge, creditNarration = $"FMDQ Charge received for {securityName}" });
+                    secAndfmdqJournal.ValidateJournal(user);
+
+                    var secfmdqResponse = await _journalPostService.PostJournal(secAndfmdqJournal, null, null);
+
+                    journalDetails.SecAndFmdqJournalPayload = JsonSerializer.Serialize(secAndfmdqJournal);
+                    journalDetails.SecAndFmdqJournalResponse = JsonSerializer.Serialize(secfmdqResponse);
+                    journalDetails.SecAndFmdqJournalRemarks = secAndfmdqJournal.reconciliationRemarks;
+                    journalDetails.SecAndFmdqDebitNarration = secAndfmdqJournal.debitEntries.FirstOrDefault()?.debitNarration;
+                    journalDetails.SecAndFmdqCreditNarration = secAndfmdqJournal.creditEntries.FirstOrDefault()?.creditNarration;
+                    journalDetails.TransactionId = secfmdqResponse.value.transactionId;
+                }
+
                 if (fmdqCharge > 0)
                 {
                     JournalPostModel fmdqJournal = new()
                     {
                         currencyCode = currency,
-                        reconciliationRemarks = $"SEC & FMDQ Charges for {securityName} purchase - Ref: {transactionReference}",
+                        reconciliationRemarks = $"FMDQ Charges for {securityName} purchase - Ref: {transactionReference}",
                         transactionSubSource = TransactionSubSource.PURCHASEOFSECURITIES
                     };
 
@@ -390,12 +463,35 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
                     journalDetails.TransactionId = commissionResponse.value.transactionId;
                 }
 
+                if (secAndFmdqCharge > 0)
+                {
+                    JournalPostModel secAndfmdqJournal = new()
+                    {
+                        currencyCode = currency,
+                        reconciliationRemarks = $"SEC & FMDQ Charges for {securityName} purchase - Ref: {transactionReference}",
+                        transactionSubSource = TransactionSubSource.PURCHASEOFSECURITIES
+                    };
+
+                    secAndfmdqJournal.AddDebitEntry(new() { debitAccountNumber = customerAccountNumber, debitAmount = secAndFmdqCharge, debitNarration = $"FMDQ Charge for {securityName} purchase" });
+                    secAndfmdqJournal.AddCreditEntry(new() { creditAccountNumber = secAndFmdqAccount, creditAmount = secAndFmdqCharge, creditNarration = $"FMDQ Charge received for {securityName}" });
+                    secAndfmdqJournal.ValidateJournal(user);
+
+                    var secfmdqResponse = await _journalPostService.PostJournal(secAndfmdqJournal, null, null);
+
+                    journalDetails.SecAndFmdqJournalPayload = JsonSerializer.Serialize(secAndfmdqJournal);
+                    journalDetails.SecAndFmdqJournalResponse = JsonSerializer.Serialize(secfmdqResponse);
+                    journalDetails.SecAndFmdqJournalRemarks = secAndfmdqJournal.reconciliationRemarks;
+                    journalDetails.SecAndFmdqDebitNarration = secAndfmdqJournal.debitEntries.FirstOrDefault()?.debitNarration;
+                    journalDetails.SecAndFmdqCreditNarration = secAndfmdqJournal.creditEntries.FirstOrDefault()?.creditNarration;
+                    journalDetails.TransactionId = secfmdqResponse.value.transactionId;
+                }
+
                 if (fmdqCharge > 0)
                 {
                     JournalPostModel fmdqJournal = new()
                     {
                         currencyCode = currency,
-                        reconciliationRemarks = $"SEC & FMDQ Charges for {securityName} sale - Ref: {transactionReference}",
+                        reconciliationRemarks = $"FMDQ Charges for {securityName} sale - Ref: {transactionReference}",
                         transactionSubSource = TransactionSubSource.PURCHASEOFSECURITIES
                     };
 
@@ -443,6 +539,7 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
         public string BankInternalAccount { get; set; }
         public string BankCommissionAccount { get; set; }
         public string BankFmdqAccount { get; set; }
+        public string BankSecAndFmdqAccount { get; set; }
         public string TransactionId { get; set; }
         public string BankCustodyCharge { get; set; }
 
@@ -451,5 +548,11 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
         public string CustodyChargeCreditNarration { get; set; }
         public string CustodyChargeJournalPayload { get; set; }
         public string CustodyChargeJournalResponse { get; set; }
+
+        public string SecAndFmdqJournalRemarks { get; set; }
+        public string SecAndFmdqDebitNarration { get; set; }
+        public string SecAndFmdqCreditNarration { get; set; }
+        public string SecAndFmdqJournalPayload { get; set; }
+        public string SecAndFmdqJournalResponse { get; set; }
     }
 } 
