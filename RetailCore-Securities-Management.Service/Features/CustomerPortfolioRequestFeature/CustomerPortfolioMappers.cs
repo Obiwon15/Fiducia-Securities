@@ -117,8 +117,6 @@ namespace RetailCore_Securities_Management.Service.Features.CustomerPortfolioReq
             request.Created_At = DateTime.UtcNow;
             request.Created_By = user.FullName;
             request.Created_By_Id = user.UserId;
-            
-
 
             //TODO: Change comment based on request type or pass it as parameter
             request.LastComment = "Creation of customer portfolio Approved";
