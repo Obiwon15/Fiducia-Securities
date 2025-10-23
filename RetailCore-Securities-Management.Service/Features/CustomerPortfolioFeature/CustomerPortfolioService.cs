@@ -1,22 +1,12 @@
-﻿using RetailCore_Securities_Management.Domain.Entities;
-using RetailCore_Securities_Management.Domain.Entities.GLMapping;
+﻿using RetailCore_Securities_Management.Domain.Common;
+using RetailCore_Securities_Management.Domain.Entities;
 using RetailCore_Securities_Management.Domain.Models;
 using RetailCore_Securities_Management.Infrastructure;
-using RetailCore_Securities_Management.Service.Features.ActivityLogFeatures;
-using RetailCore_Securities_Management.Service.Features.CustomerPortfolioFeature.Model;
-using RetailCore_Securities_Management.Service.Features.GLMappingFeature.PortfolioCategoryServices.Models;
-using RetailCore_Securities_Management.Service.Features.GLMappingFeature.PortfolioCategoryServices;
-using RetailCore_Securities_Management.Service.Features.ProductFeature.Models;
-using System;
-using System.Collections.Generic;
-using System.Linq;
-using System.Text;
-using System.Text.Json;
-using System.Threading.Tasks;
-using RetailCore_Securities_Management.Domain.Common;
-using System.ComponentModel.DataAnnotations;
-using RetailCore_Securities_Management.Service.Features.CustomerPortfolioRequestFeature;
 using RetailCore_Securities_Management.Infrastructure.Migrations;
+using RetailCore_Securities_Management.Service.Features.CustomerPortfolioFeature.Model;
+using RetailCore_Securities_Management.Service.Features.CustomerPortfolioRequestFeature;
+using System.ComponentModel.DataAnnotations;
+using System.Text.Json;
 
 namespace RetailCore_Securities_Management.Service.Features.CustomerPortfolioFeature
 {

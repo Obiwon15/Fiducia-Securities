@@ -35,7 +35,8 @@ namespace RetailCore_Securities_Management.Service.Features.CustomerPortfolioReq
             customer.LastName = model.LastName;
             customer.OtherName = model.OtherName;
             customer.Signature = model.Signature;
-            
+            customer.AccountId = model.AccountId;
+            customer.RequestId = model.RequestId ?? Guid.NewGuid();
 
             return customer;
         }
@@ -81,9 +82,12 @@ namespace RetailCore_Securities_Management.Service.Features.CustomerPortfolioReq
             request.RequestType = requestType;
             request.MetaInfo = JsonSerializer.Serialize<CustomerPortfolioModel>(model, options);
             request.RequestStatus = RequestStatus.Draft;
-            request.Request = $"{actiontype} of {model.FirstName}{model.LastName}  portfolio";
+            request.Request = $"{actiontype} of {model.AccountName} portfolio";
             request.Department = user.Department;
-
+            request.CustomerName = model.AccountName;
+            request.CustomerId = model.CustomerId;
+            request.AccountId = model.AccountId;
+            request.RequestId = model.RequestId ?? Guid.NewGuid();
         }
 
         //public static void RequestSubAccountMapping(SubAccountModel model, RequestType requestType, string actiontype, AppUser user, JsonSerializerOptions options, CustomerPortfolioRequest request)
