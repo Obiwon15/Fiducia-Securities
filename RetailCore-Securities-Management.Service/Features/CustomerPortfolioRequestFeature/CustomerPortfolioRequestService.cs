@@ -314,7 +314,7 @@ namespace RetailCore_Securities_Management.Service.Features.CustomerPortfolioReq
                 customerPortfolio.Approved_By_Branch_Id = user.BranchCode;
                 customerPortfolio.Approved_By_Id = user.UserId;
                 customerPortfolio.RequestId = request.RequestId;
-                customerPortfolio.PortfolioCode= await GeneratePortfolioCode(customerPortfolio.FirstName, customerPortfolio.LastName);
+                customerPortfolio.PortfolioCode= await GeneratePortfolioCode(customerPortfolio);
 
                 await _customerPortfolioRepository.AddAsync(customerPortfolio);
 
@@ -392,11 +392,35 @@ namespace RetailCore_Securities_Management.Service.Features.CustomerPortfolioReq
             return "";
         }
 
-        private async Task<string> GeneratePortfolioCode(string firstName, string lastName)
+        private async Task<string> GeneratePortfolioCode(CustomerPortfolio customer)
         {
-            int count = await _customerPortfolioRepository.Count(c => true); // Count all entries in the CustomerPortfolio table
-            string portfolioId = $"{firstName.Substring(0, 3).ToUpper()}{lastName.Substring(0, 3).ToUpper()}{count + 1:D4}";
+            int count = await _customerPortfolioRepository.Count(c => true); // Count all entries
+
+            string prefix;
+
+            if (!string.IsNullOrWhiteSpace(customer.FirstName) && !string.IsNullOrWhiteSpace(customer.LastName))
+            {
+                prefix = $"{customer.FirstName.Substring(0, 3).ToUpper()}{customer.LastName.Substring(0, 3).ToUpper()}";
+            }
+            else if (!string.IsNullOrWhiteSpace(customer.AccountName))
+            {
+                // Use first 6 characters of account name if first/last names are missing
+                prefix = customer.AccountName.Replace(" ", "").Substring(0, Math.Min(6, customer.AccountName.Length)).ToUpper();
+            }
+            else
+            {
+                prefix = "CUS"; // Default fallback
+            }
+
+            string portfolioId = $"{prefix}{count + 1:D4}";
             return portfolioId;
         }
+
+        //private async Task<string> GeneratePortfolioCode(string firstName, string lastName)
+        //{
+        //    int count = await _customerPortfolioRepository.Count(c => true); // Count all entries in the CustomerPortfolio table
+        //    string portfolioId = $"{firstName.Substring(0, 3).ToUpper()}{lastName.Substring(0, 3).ToUpper()}{count + 1:D4}";
+        //    return portfolioId;
+        //}
     }
 }
