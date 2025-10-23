@@ -400,43 +400,43 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
             return new AppResponse<object>(analytics, "Stats");
         }
 
-        public async Task<AppResponse<SecurityBookingDetailsModel>> GetDetails(Guid id)
+        public async Task<AppResponse<SecurityBooking>> GetDetails(Guid id)
         {
             var record = await _repo.GetBy(c => c.Id == id || c.SecurityBookingRequestId == id);
             if (record is null)
                 throw new ValidationException("Record not found");
 
-            SecurityBookingDetailsModel model = new()
-            {
-                Id = record.Id,
-                SecurityBookingRequestId = record.SecurityBookingRequestId,
-                ProductId = record.ProductId,
-                BookingType = record.BookingType,
-                Portfolio_Type_Category = record.Portfolio_Type_Category,
-                Portfolio_Type_Sub_Category = record.Portfolio_Type_Sub_Category,
-                TradeDate = record.TradeDate,
-                ValueDate = record.ValueDate,
-                Depository = record.Depository,
-                FaceValue = record.FaceValue,
-                Price = record.Price,
-                Narration = record.Narration,
-                Consideration = record.Consideration,
-                CustomerPortfolioId = record.CustomerPortfolioId,
-                SubAccountId = record.SubAccountId,
-                CounterPartyId = record.CounterPartyId,
-                CounterPartyName = record.CounterPartyName,
+            //SecurityBookingDetailsModel model = new()
+            //{
+            //    Id = record.Id,
+            //    SecurityBookingRequestId = record.SecurityBookingRequestId,
+            //    ProductId = record.ProductId,
+            //    BookingType = record.BookingType,
+            //    Portfolio_Type_Category = record.Portfolio_Type_Category,
+            //    Portfolio_Type_Sub_Category = record.Portfolio_Type_Sub_Category,
+            //    TradeDate = record.TradeDate,
+            //    ValueDate = record.ValueDate,
+            //    Depository = record.Depository,
+            //    FaceValue = record.FaceValue,
+            //    Price = record.Price,
+            //    Narration = record.Narration,
+            //    Consideration = record.Consideration,
+            //    CustomerPortfolioId = record.CustomerPortfolioId,
+            //    SubAccountId = record.SubAccountId,
+            //    CounterPartyId = record.CounterPartyId,
+            //    CounterPartyName = record.CounterPartyName,
 
-                DiscountRate = record.DiscountRate,
-                DiscountValue = record.DiscountValue,
+            //    DiscountRate = record.DiscountRate,
+            //    DiscountValue = record.DiscountValue,
                 
               
-            };
+            //};
 
-            record.RecentlyUpdated = false;
-            record.RecentlyUpdatedMeta = null;
-            await _repo.UpdateAsync(record);
+            //record.RecentlyUpdated = false;
+            //record.RecentlyUpdatedMeta = null;
+            //await _repo.UpdateAsync(record);
 
-            return new AppResponse<SecurityBookingDetailsModel>(model, "Security booking details", null);
+            return new AppResponse<SecurityBooking>(record, "Security booking details", null);
         }
 
         public async Task<PagedResponse<IReadOnlyList<SecurityTransaction>>> GetTransactions(SecurityTransactionFilter filter, AppUser user)
