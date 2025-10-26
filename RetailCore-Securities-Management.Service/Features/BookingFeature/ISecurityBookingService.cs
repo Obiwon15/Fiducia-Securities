@@ -31,5 +31,6 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
         List<SoloTradeTemplateModel> GetSoloTradeTemplateData();
         Task<SoloTradeImportValidationSummary> ValidateSoloTradeImport(List<SoloTradeImportModel> models, string token);
         Task<AppResponse<BulkUploadResponseModel>> AddSoloTradeBulk(List<SoloTradeImportModel> models, AppUser user, string token);
+        Task<PagedResponse<IReadOnlyList<SecurityTransaction>>> GetTransactionReport(GetSecurityTransactionFilters filter, AppUser user);
     }
 }

@@ -622,6 +622,42 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
             return new AppResponse<object>(analytics, "TradeActivityStats");
         }
 
+        public async Task<PagedResponse<IReadOnlyList<SecurityTransaction>>> GetTransactionReport(GetSecurityTransactionFilters filter, AppUser user)
+        {
+            var records = await _repoSecurityTransaction.GetAllQueryable(null, null, null);
+            records = records.OrderByDescending(c => c.Updated_At).AsQueryable();
+
+            if (!string.IsNullOrEmpty(filter.Search))
+            {
+                if (filter.FilterParam is not null && filter.FilterParam == 0)
+                {
+                    records = records.Where(c => c.SecurityCode.ToLower() == filter.Search.ToLower());
+                }
+                else if (filter.FilterParam is not null && filter.FilterParam == 1)
+                {
+                    records = records.Where(c => c.SecurityName.ToLower().Contains(filter.Search.ToLower()));
+                }
+                else
+                {
+                    records = records.Where(c => c.SecurityCode.ToLower() == filter.Search.ToLower() || c.SecurityName.ToLower().Contains(filter.Search.ToLower()));
+                }
+            }
+
+            records = GenericFilters<SecurityTransaction>
+                     .ApplyOwnerFilter(filter.Filter_by, user, records);
+
+            if (filter.Start_Date is not null)
+                records = records.Where(c => c.Updated_At >= filter.Start_Date.Value.StartofDay());
+
+            if (filter.End_Date is not null)
+                records = records.Where(c => c.Updated_At <= filter.End_Date.Value.EndofDay());
+
+            var count = records.Count();
+
+            var pagedResult = records.Paginate(filter.Page, filter.Page_Size);
+
+            return new PagedResponse<IReadOnlyList<SecurityTransaction>>("Success", pagedResult.ToList(), count, filter.Page, filter.Page_Size);
+        }
     }
 
 }

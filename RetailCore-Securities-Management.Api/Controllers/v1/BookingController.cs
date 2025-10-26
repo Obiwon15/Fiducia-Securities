@@ -126,5 +126,13 @@ namespace RetailCore_Securities_Management.Api.Controllers.v1
             var result = await _service.GetTradingActivityStats(filter, user);
             return Ok(result);
         }
+
+        [HttpGet("transactionReport")]
+        [ProducesResponseType(typeof(PagedResponse<SecurityTransaction>), 200)]
+        public async Task<IActionResult> GetTransactionReport([FromBody] GetSecurityTransactionFilters filter)
+        {
+            var result = await _service.GetTransactionReport(filter, CurrentUser);
+            return Ok(result);
+        }
     }
 }
