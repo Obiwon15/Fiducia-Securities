@@ -16,6 +16,13 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
         public async Task<PagedResponse<IReadOnlyList<SecurityBookingRequest>>> GetAll(GetSecurityBookingRequestFilters filter, AppUser user)
         {
             var records = await _repo.GetAllQueryable(null, null, null);
+
+            // Apply status filter if provided
+            if (filter.Status_In != null && filter.Status_In.Any())
+            {
+                records = records.Where(r => filter.Status_In.Contains(r.RequestStatus));
+            }
+
             records = records.OrderByDescending(c => c.Updated_At).AsQueryable();
 
             SecurityBookingRequest targetRecord = null;
