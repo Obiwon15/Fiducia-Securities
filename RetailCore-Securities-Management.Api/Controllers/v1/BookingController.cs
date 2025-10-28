@@ -134,5 +134,12 @@ namespace RetailCore_Securities_Management.Api.Controllers.v1
             var result = await _service.GetTransactionReport(filter, CurrentUser);
             return Ok(result);
         }
+
+        [HttpGet("transaction-details/{id}")]
+        public async Task<IActionResult> GetTransactionDetails([FromRoute] Guid id)
+        {
+            var result = await _service.GetTransactionDetails(id);
+            return Ok(result);
+        }
     }
 }

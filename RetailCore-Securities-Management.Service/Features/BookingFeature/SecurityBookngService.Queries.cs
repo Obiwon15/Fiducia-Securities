@@ -1,4 +1,5 @@
-﻿using RetailCore_Securities_Management.Domain.Common;
+﻿using NPOI.SS.Formula.Functions;
+using RetailCore_Securities_Management.Domain.Common;
 using RetailCore_Securities_Management.Domain.Entities;
 using RetailCore_Securities_Management.Domain.Entities.Booking;
 using RetailCore_Securities_Management.Domain.Models;
@@ -658,6 +659,14 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
 
             return new PagedResponse<IReadOnlyList<SecurityTransaction>>("Success", pagedResult.ToList(), count, filter.Page, filter.Page_Size);
         }
-    }
 
+        public async Task<AppResponse<SecurityTransaction>> GetTransactionDetails(Guid id)
+        {
+            var record = await _repoSecurityTransaction.GetBy(c => c.Id == id || c.SecurityBookingId == id);
+            if (record is null)
+                throw new ValidationException("Record not found");
+
+            return new AppResponse<SecurityTransaction>(record, "Security booking details", null);
+        }
+    }
 }
