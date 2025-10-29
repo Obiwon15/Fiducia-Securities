@@ -23,6 +23,9 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                 records = records.Where(r => filter.Status_In.Contains(r.RequestStatus));
             }
 
+            records = GenericFilters<SecurityBookingRequest>
+                     .ApplyOwnerFilter(filter.Filter_by, user, records);
+
             records = records.OrderByDescending(c => c.Updated_At).AsQueryable();
 
             SecurityBookingRequest targetRecord = null;
