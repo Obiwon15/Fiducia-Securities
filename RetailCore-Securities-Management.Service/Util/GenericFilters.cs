@@ -45,8 +45,6 @@ namespace RetailCore_Securities_Management.Service.Util
                 }
             }
 
-
-
             return records;
         }
     }
