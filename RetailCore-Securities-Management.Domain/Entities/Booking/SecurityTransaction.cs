@@ -97,6 +97,7 @@
         public decimal Consideration { get; set; }
         public string SecurityCode { get; set; }
         public string SecurityName { get; set; }
-        
+        public BookingTransactionType BookingTransactionType { get; set; }
+
     }
 }
