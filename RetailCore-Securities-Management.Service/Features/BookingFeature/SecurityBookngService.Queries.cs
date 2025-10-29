@@ -692,6 +692,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                 Consideration = securityTransaction.Consideration,
                 SecurityCode = securityTransaction.SecurityCode,
                 SecurityName = securityTransaction.SecurityName,
+                BookingTransactionType = securityTransaction.BookingTransactionType
             };
 
             return new AppResponse<SecuritiesPurchaseDto>(record, message: "Security booking details retrieved successfully.");
