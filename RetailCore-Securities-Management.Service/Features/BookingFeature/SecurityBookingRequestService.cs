@@ -426,7 +426,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                 var custodyCharges = model.CustodyChargeObjects.Where(x => x.Charge > 0).ToList();
                 decimal secAndFmdqCharge = model.SecAndFMDQCharge ?? 0;
 
-                var journalDetails = await _accountingEntry.HandleSoloTradeAccounting(customerAccountNumber, ledgerAccountNumber, commissionAccount, fmdqAccount, st.Consideration, st.Commission, st.FMDQCharge ?? 0, tradeDirection, st.SecurityName, true, journalTransactionCode, user, custodyCharges, custodyChargeAccount, secAndFmdqAccount, secAndFmdqCharge, st.Currency);
+                var journalDetails = await _accountingEntry.HandleSoloTradeAccounting(customerPortfolio.Data, customerAccountNumber, ledgerAccountNumber, commissionAccount, fmdqAccount, st.Consideration, st.Commission, st.FMDQCharge ?? 0, tradeDirection, st.SecurityName, true, journalTransactionCode, user, custodyCharges, custodyChargeAccount, secAndFmdqAccount, secAndFmdqCharge, st.Currency);
 
                 if (journalDetails != null)
                 {
@@ -597,7 +597,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                 var custodyCharges = model.CustodyChargeObjects.Where(x => x.Charge > 0).ToList();
                 decimal secAndFmdqCharge = model.SecAndFMDQCharge ?? 0;
 
-                var journalDetails = await _accountingEntry.HandleSoloTradeAccounting(customerAccountNumber, ledgerAccountNumber, commissionAccount, fmdqAccount, st.Consideration, st.Commission, st.FMDQCharge ?? 0, tradeDirection, st.SecurityName, false, journalTransactionCode, user, custodyCharges, custodyChargeAccount, secAndFmdqAccount, secAndFmdqCharge, st.Currency);
+                var journalDetails = await _accountingEntry.HandleSoloTradeAccounting(customerPortfolio.Data, customerAccountNumber, ledgerAccountNumber, commissionAccount, fmdqAccount, st.Consideration, st.Commission, st.FMDQCharge ?? 0, tradeDirection, st.SecurityName, false, journalTransactionCode, user, custodyCharges, custodyChargeAccount, secAndFmdqAccount, secAndFmdqCharge, st.Currency);
 
                 if (journalDetails != null)
                 {
@@ -647,26 +647,6 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
             await _repoTransaction.AddAsync(st);
             return journalTransactionCode;
         }
-
-        //private async Task ApproveSettlement(SecurityBookingRequest request, AppUser user, string token)
-        //{
-        //This contains the logic for settlement of securities
-
-        //check for profit and loss booking for Settlement
-
-        //If Sell Contribution amount is greater than Buy Contribution amount, thats a PROFIT
-        //If Profit (debit Pool account and credit customers account)
-        //debit customer account for charges
-        //debit customers account for commission
-
-        //If BUY Contribution amount is greater than SELL Contribution amount, thats a LOSS
-        //If loss (debit customers account and credit Pool account)
-        //debit customer account for charges
-        //debit customers account for commission
-
-        //make API call to chart of account to fetch the Pool account for the security booking
-        //TBD by Ugo //make API call to fetch charges for the security booking
-        //make API call to Journal Posting to debit and credit the accounts
 
         private async Task ApproveSettlement(SecurityBookingRequest request, AppUser user, string token)
         {
@@ -863,7 +843,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
 
                 decimal secAndFdmqCharge = model.SecAndFMDQCharge ?? 0;
 
-                journalDetails = await _accountingEntry.HandleTPSettlementTradeAccounting(customerAccountNumber, ledgerAccountNumber, commissionAccount, fmdqAccount, st.Consideration, st.Commission, secAndFdmqCharge, st.BuyConsideration, st.SellConsideration, st.SecurityName, true, journalTransactionCode, user, st.Currency);
+                journalDetails = await _accountingEntry.HandleTPSettlementTradeAccounting(customerPortfolio.Data, customerAccountNumber, ledgerAccountNumber, commissionAccount, fmdqAccount, st.Consideration, st.Commission, secAndFdmqCharge, st.BuyConsideration, st.SellConsideration, st.SecurityName, true, journalTransactionCode, user, st.Currency);
 
                 if (journalDetails != null)
                 {
@@ -1049,7 +1029,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                 TPSTradeJournalDetails journalDetails = null;
                 decimal secAndFmdqCharge = model.SecAndFMDQCharge ?? 0;
 
-                journalDetails = await _accountingEntry.HandleTPSettlementTradeAccounting(customerAccountNumber, ledgerAccountNumber, commissionAccount, fmdqAccount, st.Consideration, st.Commission, secAndFmdqCharge, st.BuyConsideration, st.SellConsideration, st.SecurityName, false, journalTransactionCode, user, st.Currency);
+                journalDetails = await _accountingEntry.HandleTPSettlementTradeAccounting(customerPortfolio.Data, customerAccountNumber, ledgerAccountNumber, commissionAccount, fmdqAccount, st.Consideration, st.Commission, secAndFmdqCharge, st.BuyConsideration, st.SellConsideration, st.SecurityName, false, journalTransactionCode, user, st.Currency);
 
                 //if (model.TradeDirection == TradeDirection.Buy)
                 //{
