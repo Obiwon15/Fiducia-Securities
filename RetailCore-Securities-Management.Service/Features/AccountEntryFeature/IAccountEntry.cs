@@ -1,4 +1,5 @@
-﻿using RetailCore_Securities_Management.Domain.Entities.Booking;
+﻿using RetailCore_Securities_Management.Domain.Entities;
+using RetailCore_Securities_Management.Domain.Entities.Booking;
 using RetailCore_Securities_Management.Domain.Models;
 using RetailCore_Securities_Management.Service.Features.BondCalculationFeature.Model;
 using RetailCore_Securities_Management.Service.Features.BookingFeature.Models;
@@ -38,45 +39,13 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
         #region Solo Trade
         Task DebitAccount(string accountNumber, decimal amount, string narration, string currency = "NGN");
         Task CreditAccount(string accountNumber, decimal amount, string narration, string currency = "NGN");
-        Task<SoloTradeJournalDetails> HandleSoloTradeAccounting(
-            string customerAccountNumber,
-            string bankInternalAccount,
-            string bankCommissionAccount,
-            string bankFmdqAccount,
-            decimal consideration,
-            decimal commission,
-            decimal fmdqCharge,
-            TradeDirection tradeDirection,
-            string securityName,
-            bool isInterestBearing,
-            string transactionReference,
-            AppUser user,
-            List<CustodyChargeObject> custodyCharges,
-            string custodyChargeAccount,
-            string secAndFmdqAccount,
-            decimal secAndFmdqCharge,
-            string currency = "NGN");
+        Task<SoloTradeJournalDetails> HandleSoloTradeAccounting(CustomerPortfolio customer, string customerAccountNumber, string bankInternalAccount, string bankCommissionAccount, string bankFmdqAccount, decimal consideration, decimal commission, decimal fmdqCharge, TradeDirection tradeDirection, string securityName, bool isInterestBearing, string transactionReference, AppUser user, List<CustodyChargeObject> custodyCharges, string custodyChargeAccount, string secAndFmdqAccount, decimal secAndFmdqCharge, string currency = "NGN");
         #endregion
 
         #region TP Settlement
         Task DebitAccount2(string accountNumber, decimal amount, string narration, string currency = "NGN");
         Task CreditAccount2(string accountNumber, decimal amount, string narration, string currency = "NGN");
-        Task<TPSTradeJournalDetails> HandleTPSettlementTradeAccounting(
-            string customerAccountNumber,
-            string bankInternalAccount,
-            string bankCommissionAccount,
-            string bankFmdqAccount,
-            decimal consideration,
-            decimal commission,
-            decimal fmdqCharge,
-             decimal buyConsideration,
-            decimal sellConsideration,
-            // TradeDirection tradeDirection,
-            string securityName,
-            bool isInterestBearing,
-            string transactionReference,
-            AppUser user,
-            string currency = "NGN");
+        Task<TPSTradeJournalDetails> HandleTPSettlementTradeAccounting(CustomerPortfolio customer, string customerAccountNumber, string bankInternalAccount, string bankCommissionAccount, string bankFmdqAccount, decimal consideration, decimal commission, decimal fmdqCharge, decimal buyConsideration, decimal sellConsideration, string securityName, bool isInterestBearing, string transactionReference, AppUser user, string currency = "NGN");
         #endregion
 
 

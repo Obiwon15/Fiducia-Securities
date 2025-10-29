@@ -105,37 +105,31 @@ namespace RetailCore_Securities_Management.Service.Features.CustomerPortfolioFea
         public async Task<AppResponse<CustomerPortfolio>> GetDetails(Guid id)
         {
             var record = await _customerRepo.GetBy(c => c.Id == id);
+           
             if (record is null)
                 throw new ValidationException("Record not found");
 
-
-
             return new AppResponse<CustomerPortfolio>(record, "customer portfolio request details", null);
-
         }
 
         public async Task<AppResponse<List<SubAccount>>> GetSubAccounts(Guid id)
         {
             var record = await _repoSubAccount.GetAllQueryable(c => c.CustomerPortfolioId == id, null, null);
+           
             if (record is null)
                 throw new ValidationException("No Sub Account found");
 
-
-
             return new AppResponse<List<SubAccount>>(record.ToList(), "customer portfolio request details", null);
-
         }
 
         public async Task<AppResponse<SubAccount>> GetSubAccountDetail(Guid id)
         {
             var record = await _repoSubAccount.GetBy(c => c.Id == id);
+            
             if (record is null)
                 throw new ValidationException("Record not found");
 
-
-
             return new AppResponse<SubAccount>(record, "Sub Account details", null);
-
         }
 
         public async Task<AppResponse<SubAccount>> GetSubAccountByName(string name, AppUser user)
