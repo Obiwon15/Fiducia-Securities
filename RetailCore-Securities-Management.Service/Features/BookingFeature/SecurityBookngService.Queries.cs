@@ -669,10 +669,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                 throw new ValidationException("Security transaction not found.");
 
             var securityBooking = await _repo
-                .GetBy(c => c.Id == securityTransaction.SecurityBookingId);
-
-            if (securityBooking is null)
-                throw new ValidationException("Security booking not found.");
+                .GetBy(c => c.Id == securityTransaction.SecurityBookingId) ?? new SecurityBooking();
 
             var record = new SecuritiesPurchaseDto
             {
@@ -692,7 +689,9 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                 FaceValue = securityTransaction.FaceValue,
                 Price = securityTransaction.Price,
                 Narration = securityTransaction.Narration,
-                Consideration = securityTransaction.Consideration
+                Consideration = securityTransaction.Consideration,
+                SecurityCode = securityTransaction.SecurityCode,
+                SecurityName = securityTransaction.SecurityName,
             };
 
             return new AppResponse<SecuritiesPurchaseDto>(record, message: "Security booking details retrieved successfully.");

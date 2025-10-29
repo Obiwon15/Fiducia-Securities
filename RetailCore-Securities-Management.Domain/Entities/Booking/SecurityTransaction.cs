@@ -95,5 +95,8 @@
         public decimal FaceValue { get; set; }
         public string Narration { get; set; }
         public decimal Consideration { get; set; }
+        public string SecurityCode { get; set; }
+        public string SecurityName { get; set; }
+        
     }
 }
