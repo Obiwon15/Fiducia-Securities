@@ -62,9 +62,17 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                 return new PagedResponse<IReadOnlyList<SecurityBookingRequest>>("Success", pagedResults.ToList(), counts, filter.Page, filter.Page_Size);
             }
 
+            var teststr = new List<string>
+            {
+               "9e9c915d-fdad-4c90-a12d-e8a4c6d4f846",
+               "410d1e08-fb79-415a-bac3-8094e2ec278e",
+               "98634f83-8a69-48a1-a1a4-3c54187752f6"
+            };
 
             var withBulkId = records.Where(r => r.BulkUploadId.HasValue).ToList();
             var withoutBulkId = records.Where(r => !r.BulkUploadId.HasValue).ToList();
+
+            var testr = withoutBulkId.Where(x => teststr.Contains(x.Id.ToString())).ToList();  
 
             var grouped = withBulkId
                 .GroupBy(r => r.BulkUploadId.Value)
@@ -86,6 +94,8 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                 .ToList();
 
             var finalRecords = grouped.Concat(withoutBulkId).AsQueryable();
+
+            finalRecords = finalRecords.OrderByDescending(x => x.Updated_At);
 
             var count = finalRecords.Count();
             var pagedResult = finalRecords.Paginate(filter.Page, filter.Page_Size);
