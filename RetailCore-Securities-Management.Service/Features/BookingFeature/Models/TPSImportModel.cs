@@ -120,7 +120,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature.Model
         public string SecurityCode { get; set; }
         //The nominal amount of the bond/security
         //public decimal CurrentAccruedInterest { get; set; }
-        public Guid SecAndFmdqCharge { get; set; }
+        public decimal? SecAndFmdqCharge { get; set; }
         public Guid Commsission { get; set; }
         public decimal? BuyYield { get; set; }
         public decimal? SellYield { get; set; }
