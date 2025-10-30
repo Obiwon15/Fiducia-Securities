@@ -687,7 +687,11 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                     SellPrice = 1230,
                     BuyDiscountRate = 123456,
                     SellDiscountRate = 1234,
-                    Tenor = 0
+                    Tenor = 0,
+                    CommissionRate = 0.05M,
+                    ApplyCommission = "Y",
+                    ApplyFmdqCharge = "Y",
+                    ApplySECAndFmdqCharge = "N"
                 }
             ];
         }
@@ -750,7 +754,33 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                     continue;
                 }
 
+                if (ClassifyYN(model.ApplyCommission) is null)
+                {
+                    response.Errors.Add("Apply Commission must be 'Y' or 'N'.");
+                    response.Status = false;
+                }
+
+                if (ClassifyYN(model.ApplyFmdqCharge) is null)
+                {
+                    response.Errors.Add("Apply FMDQ Charge must be 'Y' or 'N'.");
+                    response.Status = false;
+                }
+
+                if (ClassifyYN(model.ApplySECAndFmdqCharge) is null)
+                {
+                    response.Errors.Add("Apply SEC & FMDQ Charge must be 'Y' or 'N'.");
+                    response.Status = false;
+                }
+
+                // Skip further processing if already invalid
+                if (!response.Status)
+                {
+                    results.Add(response);
+                    continue;
+                }
+
                 var product = await _repoProduct.GetBy(x => x.SecurityCode == model.SecurityCode);
+               
                 if (product is null)
                 {
                     response.Errors.Add("Product not found.");
@@ -759,6 +789,22 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                     continue;
                 }
 
+                if (model.ApplyCommission == "Y")
+                {
+
+                }
+
+
+                if (model.ApplyFmdqCharge == "Y")
+                {
+
+                }
+
+
+                if (model.ApplySECAndFmdqCharge == "Y")
+                {
+
+                }
                 // Apply FMDQ charges and Commission
                 await ApplyFmdqAndCommission_TPS_Validate(response, product, token);
 
@@ -780,6 +826,21 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                 Successful = results.Count(x => x.Status),
                 Failed = results.Count(x => !x.Status),
                 Results = results
+            };
+        }
+
+        private bool? ClassifyYN(string value)
+        {
+            if (string.IsNullOrWhiteSpace(value))
+                return null; // Not provided
+
+            var trimmed = value.Trim().ToUpper();
+
+            return trimmed switch
+            {
+                "Y" => true,
+                "N" => false,
+                _ => null // Something else
             };
         }
 
