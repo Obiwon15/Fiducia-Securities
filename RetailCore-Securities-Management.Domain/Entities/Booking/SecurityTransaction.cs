@@ -73,4 +73,31 @@
         public string BankCommissionAccount { get; set; }
         public string BankFmdqAccount { get; set; }
     }
+
+
+    public class SecuritiesPurchaseDto
+    {       
+        public string Issuer { get; set; }
+        public string Description { get; set; }
+        public DateOnly? MaturityDate { get; set; }
+        public DateTime? LastCouponDate { get; set; }
+        public decimal CouponRate { get; set; }
+        public string Currency { get; set; }
+        public DateOnly TradeDate { get; set; }
+        public DateOnly ValueDate { get; set; }
+        public decimal Yield { get; set; }
+        public decimal DirtyPrice { get; set; }
+        public decimal AccruedInterest { get; set; }
+        public string Counterparty { get; set; }
+        public string PortfolioCategory { get; set; }
+        public string PortfolioSubCategory { get; set; }
+        public decimal Price { get; set; }
+        public decimal FaceValue { get; set; }
+        public string Narration { get; set; }
+        public decimal Consideration { get; set; }
+        public string SecurityCode { get; set; }
+        public string SecurityName { get; set; }
+        public BookingTransactionType BookingTransactionType { get; set; }
+
+    }
 }

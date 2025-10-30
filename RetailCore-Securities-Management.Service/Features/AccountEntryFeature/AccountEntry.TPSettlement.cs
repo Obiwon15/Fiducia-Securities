@@ -91,7 +91,7 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
                 };
 
                 considerationJournal.AddDebitEntry(new() { debitAccountNumber = bankInternalAccount, debitAmount = Math.Abs(profitOrLoss), debitNarration = $"Profit on sale of {securityName} purchase - {customer.AccountName}" });
-                considerationJournal.AddCreditEntry(new() { creditAccountNumber = customerAccountNumber, creditAmount = Math.Abs(profitOrLoss), creditNarration = $"Customer credited for profit on {securityName} purchase" });
+                considerationJournal.AddCreditEntry(new() { creditAccountNumber = customerAccountNumber, creditAmount = Math.Abs(profitOrLoss), creditNarration = $"Customer credited for profit on {securityName} purchase - {customer.AccountName}" });
                 considerationJournal.ValidateJournal(user);
 
                 var considerationResponse = await _journalPostService.PostJournal(considerationJournal, null, null);
@@ -113,7 +113,7 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
                     };
                     
                     commissionJournal.AddDebitEntry(new() { debitAccountNumber = customerAccountNumber, debitAmount = commission, debitNarration = $"Commission for {securityName} purchase - {customer.AccountName}" });
-                    commissionJournal.AddCreditEntry(new() { creditAccountNumber = bankCommissionAccount, creditAmount = commission, creditNarration = $"Commission received for {securityName} purchase" });
+                    commissionJournal.AddCreditEntry(new() { creditAccountNumber = bankCommissionAccount, creditAmount = commission, creditNarration = $"Commission received for {securityName} purchase - {customer.AccountName}" });
                     commissionJournal.ValidateJournal(user);
 
                     var commissionResponse = await _journalPostService.PostJournal(commissionJournal, null, null);
@@ -136,7 +136,7 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
                     };
                     
                     fmdqJournal.AddDebitEntry(new() { debitAccountNumber = customerAccountNumber, debitAmount = fmdqCharge, debitNarration = $"SEC and FMDQ Charge for {securityName} purchase - {customer.AccountName}" });
-                    fmdqJournal.AddCreditEntry(new() { creditAccountNumber = bankFmdqAccount, creditAmount = fmdqCharge, creditNarration = $"SEC and FMDQ Charge received for {securityName}" });
+                    fmdqJournal.AddCreditEntry(new() { creditAccountNumber = bankFmdqAccount, creditAmount = fmdqCharge, creditNarration = $"SEC and FMDQ Charge received for {securityName} purchase - {customer.AccountName}" });
                     fmdqJournal.ValidateJournal(user);
 
                     var fmdqResponse = await _journalPostService.PostJournal(fmdqJournal, null, null);
@@ -159,8 +159,8 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
                         reconciliationRemarks = $"Consideration for {securityName} sale - Ref: {transactionReference}",
                         transactionSubSource = TransactionSubSource.PURCHASEOFSECURITIES
                     };
-                    considerationJournal.AddDebitEntry(new() { debitAccountNumber = customerAccountNumber, debitAmount = Math.Abs(profitOrLoss), debitNarration = $"Customer debited for loss on {securityName} - {customer.AccountName}" });
-                    considerationJournal.AddCreditEntry(new() { creditAccountNumber = bankInternalAccount, creditAmount = Math.Abs(profitOrLoss), creditNarration = $"Loss credited to pool Account for  {securityName} sale" });
+                    considerationJournal.AddDebitEntry(new() { debitAccountNumber = customerAccountNumber, debitAmount = Math.Abs(profitOrLoss), debitNarration = $"Customer debited for loss on {securityName} sale - {customer.AccountName}" });
+                    considerationJournal.AddCreditEntry(new() { creditAccountNumber = bankInternalAccount, creditAmount = Math.Abs(profitOrLoss), creditNarration = $"Loss credited to pool Account for  {securityName} sale - {customer.AccountName}" });
                     considerationJournal.ValidateJournal(user);
                     await _journalPostService.PostJournal(considerationJournal, null, null);
 
@@ -178,7 +178,7 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
                         transactionSubSource = TransactionSubSource.PURCHASEOFSECURITIES
                     };
                     commissionJournal.AddDebitEntry(new() { debitAccountNumber = customerAccountNumber, debitAmount = commission, debitNarration = $"Commission for {securityName} sale - {customer.AccountName}" });
-                    commissionJournal.AddCreditEntry(new() { creditAccountNumber = bankCommissionAccount, creditAmount = commission, creditNarration = $"Commission received for {securityName} sale" });
+                    commissionJournal.AddCreditEntry(new() { creditAccountNumber = bankCommissionAccount, creditAmount = commission, creditNarration = $"Commission received for {securityName} sale - {customer.AccountName}" });
                     commissionJournal.ValidateJournal(user);
                     await _journalPostService.PostJournal(commissionJournal, null, null);
 
@@ -196,7 +196,7 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
                         transactionSubSource = TransactionSubSource.PURCHASEOFSECURITIES
                     };
                     fmdqJournal.AddDebitEntry(new() { debitAccountNumber = customerAccountNumber, debitAmount = fmdqCharge, debitNarration = $"SEC and FMDQ Charge for {securityName} sale - {customer.AccountName}" });
-                    fmdqJournal.AddCreditEntry(new() { creditAccountNumber = bankFmdqAccount, creditAmount = fmdqCharge, creditNarration = $"SEC and FMDQ Charge received for {securityName}" });
+                    fmdqJournal.AddCreditEntry(new() { creditAccountNumber = bankFmdqAccount, creditAmount = fmdqCharge, creditNarration = $"SEC and FMDQ Charge received for {securityName} sale - {customer.AccountName}" });
                     fmdqJournal.ValidateJournal(user);
                     await _journalPostService.PostJournal(fmdqJournal, null, null);
 
@@ -234,7 +234,7 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
                 };
                
                 considerationJournal.AddDebitEntry(new() { debitAccountNumber = bankInternalAccount, debitAmount = Math.Abs(profitOrLoss), debitNarration = $"Profit on sale of {securityName} - {customer.AccountName}" });
-                considerationJournal.AddCreditEntry(new() { creditAccountNumber = customerAccountNumber, creditAmount = Math.Abs(profitOrLoss), creditNarration = $"Customer credited for profit on {securityName}" });
+                considerationJournal.AddCreditEntry(new() { creditAccountNumber = customerAccountNumber, creditAmount = Math.Abs(profitOrLoss), creditNarration = $"Customer credited for profit on {securityName} - {customer.AccountName}" });
                 considerationJournal.ValidateJournal(user);
 
                 var considerationResponse = await _journalPostService.PostJournal(considerationJournal, null, null);
@@ -255,7 +255,7 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
                         transactionSubSource = TransactionSubSource.PURCHASEOFSECURITIES
                     };
                     commissionJournal.AddDebitEntry(new() { debitAccountNumber = customerAccountNumber, debitAmount = commission, debitNarration = $"Commission for {securityName} purchase - {customer.AccountName}" });
-                    commissionJournal.AddCreditEntry(new() { creditAccountNumber = bankCommissionAccount, creditAmount = commission, creditNarration = $"Commission received for {securityName} purchase" });
+                    commissionJournal.AddCreditEntry(new() { creditAccountNumber = bankCommissionAccount, creditAmount = commission, creditNarration = $"Commission received for {securityName} purchase - {customer.AccountName}" });
                     commissionJournal.ValidateJournal(user);
 
                     var commissionResponse = await _journalPostService.PostJournal(commissionJournal, null, null);
@@ -278,7 +278,7 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
                     };
 
                     fmdqJournal.AddDebitEntry(new() { debitAccountNumber = customerAccountNumber, debitAmount = fmdqCharge, debitNarration = $"SEC and FMDQ Charge for {securityName} purchase - {customer.AccountName}" });
-                    fmdqJournal.AddCreditEntry(new() { creditAccountNumber = bankFmdqAccount, creditAmount = fmdqCharge, creditNarration = $"SEC and FMDQ Charge received for {securityName}" });
+                    fmdqJournal.AddCreditEntry(new() { creditAccountNumber = bankFmdqAccount, creditAmount = fmdqCharge, creditNarration = $"SEC and FMDQ Charge received for {securityName} purchase - {customer.AccountName}" });
                     fmdqJournal.ValidateJournal(user);
 
                     var fmdqResponse = await _journalPostService.PostJournal(fmdqJournal, null, null);
@@ -304,7 +304,7 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
                     };
 
                     considerationJournal.AddDebitEntry(new() { debitAccountNumber = customerAccountNumber, debitAmount = Math.Abs(profitOrLoss), debitNarration = $"Customer debited for loss on {securityName} - {customer.AccountName}" });
-                    considerationJournal.AddCreditEntry(new() { creditAccountNumber = bankInternalAccount, creditAmount = Math.Abs(profitOrLoss), creditNarration = $"Loss credited to pool Account for {securityName}" });
+                    considerationJournal.AddCreditEntry(new() { creditAccountNumber = bankInternalAccount, creditAmount = Math.Abs(profitOrLoss), creditNarration = $"Loss credited to pool Account for {securityName} - {customer.AccountName}" });
                     considerationJournal.ValidateJournal(user);
 
                     var considerationResponse = await _journalPostService.PostJournal(considerationJournal, null, null);
@@ -326,7 +326,7 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
                         transactionSubSource = TransactionSubSource.PURCHASEOFSECURITIES
                     };
                     commissionJournal.AddDebitEntry(new() { debitAccountNumber = customerAccountNumber, debitAmount = commission, debitNarration = $"Commission for {securityName} - {customer.AccountName}" });
-                    commissionJournal.AddCreditEntry(new() { creditAccountNumber = bankCommissionAccount, creditAmount = commission, creditNarration = $"Commission received for {securityName}" });
+                    commissionJournal.AddCreditEntry(new() { creditAccountNumber = bankCommissionAccount, creditAmount = commission, creditNarration = $"Commission received for {securityName} - {customer.AccountName}" });
                     commissionJournal.ValidateJournal(user);
                    
                     var commissionResponse = await _journalPostService.PostJournal(commissionJournal, null, null);
@@ -349,7 +349,7 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
                     };
 
                     fmdqJournal.AddDebitEntry(new() { debitAccountNumber = customerAccountNumber, debitAmount = fmdqCharge, debitNarration = $"SEC and FMDQ Charge for {securityName} purchase - {customer.AccountName}" });
-                    fmdqJournal.AddCreditEntry(new() { creditAccountNumber = bankFmdqAccount, creditAmount = fmdqCharge, creditNarration = $"SEC and FMDQ Charge received for {securityName}" });
+                    fmdqJournal.AddCreditEntry(new() { creditAccountNumber = bankFmdqAccount, creditAmount = fmdqCharge, creditNarration = $"SEC and FMDQ Charge received for {securityName} purchase - {customer.AccountName}" });
                     fmdqJournal.ValidateJournal(user);
 
                     var fmdqResponse = await _journalPostService.PostJournal(fmdqJournal, null, null);

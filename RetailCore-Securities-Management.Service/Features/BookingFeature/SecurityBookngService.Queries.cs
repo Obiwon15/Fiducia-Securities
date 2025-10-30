@@ -660,13 +660,43 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
             return new PagedResponse<IReadOnlyList<SecurityTransaction>>("Success", pagedResult.ToList(), count, filter.Page, filter.Page_Size);
         }
 
-        public async Task<AppResponse<SecurityTransaction>> GetTransactionDetails(Guid id)
+        public async Task<AppResponse<SecuritiesPurchaseDto>> GetTransactionDetails(Guid id)
         {
-            var record = await _repoSecurityTransaction.GetBy(c => c.Id == id || c.SecurityBookingId == id);
-            if (record is null)
-                throw new ValidationException("Record not found");
+            var securityTransaction = await _repoSecurityTransaction
+                .GetBy(c => c.Id == id || c.SecurityBookingId == id);
 
-            return new AppResponse<SecurityTransaction>(record, "Security booking details", null);
+            if (securityTransaction is null)
+                throw new ValidationException("Security transaction not found.");
+
+            var securityBooking = await _repo
+                .GetBy(c => c.Id == securityTransaction.SecurityBookingId) ?? new SecurityBooking();
+
+            var record = new SecuritiesPurchaseDto
+            {
+                Issuer = securityBooking.Issuer,
+                Description = securityTransaction.SecurityName,
+                MaturityDate = securityBooking.MaturityDate,
+                CouponRate = securityTransaction.CouponRate,
+                Currency = securityTransaction.Currency,
+                Yield = securityTransaction.Yield,
+                DirtyPrice = securityTransaction.DirtyPrice,
+                AccruedInterest = securityTransaction.AccruedInterest,
+                Counterparty = securityBooking.CounterPartyName,
+                PortfolioCategory = securityBooking.Portfolio_Type_Category.ToString(),
+                PortfolioSubCategory = securityBooking.Portfolio_Type_Sub_Category.ToString(),
+                TradeDate = securityTransaction.TradeDate,
+                ValueDate = securityTransaction.ValueDate,
+                FaceValue = securityTransaction.FaceValue,
+                Price = securityTransaction.Price,
+                Narration = securityTransaction.Narration,
+                Consideration = securityTransaction.Consideration,
+                SecurityCode = securityTransaction.SecurityCode,
+                SecurityName = securityTransaction.SecurityName,
+                BookingTransactionType = securityTransaction.BookingTransactionType
+            };
+
+            return new AppResponse<SecuritiesPurchaseDto>(record, message: "Security booking details retrieved successfully.");
         }
+
     }
 }

@@ -110,7 +110,7 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
                     };
 
                     fmdqJournal.AddDebitEntry(new() { debitAccountNumber = customerAccountNumber, debitAmount = fmdqCharge, debitNarration = $"FMDQ Charge for {securityName} purchase - {customer.AccountName}" });
-                    fmdqJournal.AddCreditEntry(new() { creditAccountNumber = bankFmdqAccount, creditAmount = fmdqCharge, creditNarration = $"FMDQ Charge received for {securityName}" });
+                    fmdqJournal.AddCreditEntry(new() { creditAccountNumber = bankFmdqAccount, creditAmount = fmdqCharge, creditNarration = $"FMDQ Charge received for {securityName} purchase - {customer.AccountName}" });
                     fmdqJournal.ValidateJournal(user);
 
                     var fmdqResponse = await _journalPostService.PostJournal(fmdqJournal, null, null);
@@ -133,7 +133,7 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
                     };
 
                     secAndfmdqJournal.AddDebitEntry(new() { debitAccountNumber = customerAccountNumber, debitAmount = secAndFmdqCharge, debitNarration = $"SEC and FMDQ Charge for {securityName} purchase - {customer.AccountName}" });
-                    secAndfmdqJournal.AddCreditEntry(new() { creditAccountNumber = secAndFmdqAccount, creditAmount = secAndFmdqCharge, creditNarration = $"SEC and FMDQ Charge received for {securityName}" });
+                    secAndfmdqJournal.AddCreditEntry(new() { creditAccountNumber = secAndFmdqAccount, creditAmount = secAndFmdqCharge, creditNarration = $"SEC and FMDQ Charge received for {securityName} purchase - {customer.AccountName}" });
                     secAndfmdqJournal.ValidateJournal(user);
 
                     var secfmdqResponse = await _journalPostService.PostJournal(secAndfmdqJournal, null, null);
@@ -154,7 +154,7 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
                 };
                 
                 considerationJournal.AddDebitEntry(new() { debitAccountNumber = customerAccountNumber, debitAmount = consideration, debitNarration = $"Consideration for {securityName} purchase - {customer.AccountName}" });
-                considerationJournal.AddCreditEntry(new() { creditAccountNumber = bankInternalAccount, creditAmount = consideration, creditNarration = $"Consideration received for {securityName} purchase" });
+                considerationJournal.AddCreditEntry(new() { creditAccountNumber = bankInternalAccount, creditAmount = consideration, creditNarration = $"Consideration received for {securityName} purchase - {customer.AccountName}" });
                 considerationJournal.ValidateJournal(user);
 
                 var considerationResponse = await _journalPostService.PostJournal(considerationJournal, null, null);
@@ -175,11 +175,11 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
                         JournalPostModel custodyChargeJournal = new()
                         {
                             currencyCode = currency,
-                            reconciliationRemarks = $"Custody charge for {securityName} purchase - Ref: {transactionReference}",
+                            reconciliationRemarks = $"Custody charge for {securityName} sale - Ref: {transactionReference}",
                             transactionSubSource = TransactionSubSource.PURCHASEOFSECURITIES
                         };
-                        custodyChargeJournal.AddDebitEntry(new() { debitAccountNumber = customerAccountNumber, debitAmount = custodyCharge.Charge, debitNarration = $"Custody charge for {securityName} purchase - {customer.AccountName}" });
-                        custodyChargeJournal.AddCreditEntry(new() { creditAccountNumber = custodyChargeAccount, creditAmount = custodyCharge.Charge, creditNarration = $"Custody charge received for {securityName} purchase" });
+                        custodyChargeJournal.AddDebitEntry(new() { debitAccountNumber = customerAccountNumber, debitAmount = custodyCharge.Charge, debitNarration = $"Custody charge for {securityName} sale - {customer.AccountName}" });
+                        custodyChargeJournal.AddCreditEntry(new() { creditAccountNumber = custodyChargeAccount, creditAmount = custodyCharge.Charge, creditNarration = $"Custody charge received for {securityName} sale - {customer.AccountName}" });
                         custodyChargeJournal.ValidateJournal(user);
 
                         var custodyChargeResponse = await _journalPostService.PostJournal(custodyChargeJournal, null, null);
@@ -201,7 +201,7 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
                         transactionSubSource = TransactionSubSource.PURCHASEOFSECURITIES
                     };
                     commissionJournal.AddDebitEntry(new() { debitAccountNumber = customerAccountNumber, debitAmount = commission, debitNarration = $"Commission for {securityName} sale - {customer.AccountName}" });
-                    commissionJournal.AddCreditEntry(new() { creditAccountNumber = bankCommissionAccount, creditAmount = commission, creditNarration = $"Commission received for {securityName} sale" });
+                    commissionJournal.AddCreditEntry(new() { creditAccountNumber = bankCommissionAccount, creditAmount = commission, creditNarration = $"Commission received for {securityName} sale - {customer.AccountName}" });
                     commissionJournal.ValidateJournal(user);
 
                     journalDetails.CommissionJournalPayload = JsonSerializer.Serialize(commissionJournal);
@@ -221,12 +221,12 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
                     JournalPostModel secAndfmdqJournal = new()
                     {
                         currencyCode = currency,
-                        reconciliationRemarks = $"SEC & FMDQ Charges for {securityName} purchase - Ref: {transactionReference}",
+                        reconciliationRemarks = $"SEC & FMDQ Charges for {securityName} sale - Ref: {transactionReference}",
                         transactionSubSource = TransactionSubSource.PURCHASEOFSECURITIES
                     };
 
-                    secAndfmdqJournal.AddDebitEntry(new() { debitAccountNumber = customerAccountNumber, debitAmount = secAndFmdqCharge, debitNarration = $"SEC and FMDQ Charge for {securityName} purchase - {customer.AccountName}" });
-                    secAndfmdqJournal.AddCreditEntry(new() { creditAccountNumber = secAndFmdqAccount, creditAmount = secAndFmdqCharge, creditNarration = $"SEC and FMDQ Charge received for {securityName}" });
+                    secAndfmdqJournal.AddDebitEntry(new() { debitAccountNumber = customerAccountNumber, debitAmount = secAndFmdqCharge, debitNarration = $"SEC and FMDQ Charge for {securityName} sale - {customer.AccountName}" });
+                    secAndfmdqJournal.AddCreditEntry(new() { creditAccountNumber = secAndFmdqAccount, creditAmount = secAndFmdqCharge, creditNarration = $"SEC and FMDQ Charge received for {securityName} sale - {customer.AccountName}" });
                     secAndfmdqJournal.ValidateJournal(user);
 
                     var secfmdqResponse = await _journalPostService.PostJournal(secAndfmdqJournal, null, null);
@@ -249,7 +249,7 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
                     };
 
                     fmdqJournal.AddDebitEntry(new() { debitAccountNumber = customerAccountNumber, debitAmount = fmdqCharge, debitNarration = $"FMDQ Charge for {securityName} sale - {customer.AccountName}" });
-                    fmdqJournal.AddCreditEntry(new() { creditAccountNumber = bankFmdqAccount, creditAmount = fmdqCharge, creditNarration = $"FMDQ Charge received for {securityName}" });
+                    fmdqJournal.AddCreditEntry(new() { creditAccountNumber = bankFmdqAccount, creditAmount = fmdqCharge, creditNarration = $"FMDQ Charge received for {securityName} sale - {customer.AccountName}" });
                     fmdqJournal.ValidateJournal(user);
 
                     journalDetails.FmdqJournalPayload = JsonSerializer.Serialize(fmdqJournal);
@@ -271,7 +271,7 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
                     transactionSubSource = TransactionSubSource.PURCHASEOFSECURITIES
                 };
                 considerationJournal.AddDebitEntry(new() { debitAccountNumber = bankInternalAccount, debitAmount = consideration, debitNarration = $"Consideration for {securityName} sale - {customer.AccountName}" });
-                considerationJournal.AddCreditEntry(new() { creditAccountNumber = customerAccountNumber, creditAmount = consideration, creditNarration = $"Consideration received for {securityName} sale" });
+                considerationJournal.AddCreditEntry(new() { creditAccountNumber = customerAccountNumber, creditAmount = consideration, creditNarration = $"Consideration received for {securityName} sale - {customer.AccountName}" });
                 considerationJournal.ValidateJournal(user);
 
                 journalDetails.ConsiderationJournalPayload = JsonSerializer.Serialize(considerationJournal);
@@ -312,7 +312,7 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
                         transactionSubSource = TransactionSubSource.PURCHASEOFSECURITIES
                     };
                     commissionJournal.AddDebitEntry(new() { debitAccountNumber = customerAccountNumber, debitAmount = commission, debitNarration = $"Commission for {securityName} purchase - {customer.AccountName}" });
-                    commissionJournal.AddCreditEntry(new() { creditAccountNumber = bankCommissionAccount, creditAmount = commission, creditNarration = $"Commission received for {securityName} purchase" });
+                    commissionJournal.AddCreditEntry(new() { creditAccountNumber = bankCommissionAccount, creditAmount = commission, creditNarration = $"Commission received for {securityName} purchase - {customer.AccountName}" });
                     commissionJournal.ValidateJournal(user);
                     
                    
@@ -338,7 +338,7 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
                     };
 
                     secAndfmdqJournal.AddDebitEntry(new() { debitAccountNumber = customerAccountNumber, debitAmount = secAndFmdqCharge, debitNarration = $"SEC and FMDQ Charge for {securityName} purchase - {customer.AccountName}" });
-                    secAndfmdqJournal.AddCreditEntry(new() { creditAccountNumber = secAndFmdqAccount, creditAmount = secAndFmdqCharge, creditNarration = $"SEC and FMDQ Charge received for {securityName}" });
+                    secAndfmdqJournal.AddCreditEntry(new() { creditAccountNumber = secAndFmdqAccount, creditAmount = secAndFmdqCharge, creditNarration = $"SEC and FMDQ Charge received for {securityName} purchase - {customer.AccountName}" });
                     secAndfmdqJournal.ValidateJournal(user);
 
                     var secfmdqResponse = await _journalPostService.PostJournal(secAndfmdqJournal, null, null);
@@ -361,7 +361,7 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
                     };
 
                     fmdqJournal.AddDebitEntry(new() { debitAccountNumber = customerAccountNumber, debitAmount = fmdqCharge, debitNarration = $"FMDQ Charge for {securityName} purchase - {customer.AccountName}" });
-                    fmdqJournal.AddCreditEntry(new() { creditAccountNumber = bankFmdqAccount, creditAmount = fmdqCharge, creditNarration = $"FMDQ Charge received for {securityName}" });
+                    fmdqJournal.AddCreditEntry(new() { creditAccountNumber = bankFmdqAccount, creditAmount = fmdqCharge, creditNarration = $"FMDQ Charge received for {securityName} purchase - {customer.AccountName}" });
                     fmdqJournal.ValidateJournal(user);
 
                     var fmdqResponse = await _journalPostService.PostJournal(fmdqJournal, null, null);
@@ -381,7 +381,7 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
                     transactionSubSource = TransactionSubSource.PURCHASEOFSECURITIES
                 };
                 considerationJournal.AddDebitEntry(new() { debitAccountNumber = customerAccountNumber, debitAmount = consideration, debitNarration = $"Consideration for {securityName} purchase - {customer.AccountName}" });
-                considerationJournal.AddCreditEntry(new() { creditAccountNumber = bankInternalAccount, creditAmount = consideration, creditNarration = $"Consideration received for {securityName} purchase" });
+                considerationJournal.AddCreditEntry(new() { creditAccountNumber = bankInternalAccount, creditAmount = consideration, creditNarration = $"Consideration received for {securityName} purchase - {customer.AccountName}" });
                 considerationJournal.ValidateJournal(user);
                 
                 journalDetails.ConsiderationJournalPayload = System.Text.Json.JsonSerializer.Serialize(considerationJournal);
@@ -403,7 +403,7 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
                     transactionSubSource = TransactionSubSource.PURCHASEOFSECURITIES
                 };
                 considerationJournal.AddDebitEntry(new() { debitAccountNumber = bankInternalAccount, debitAmount = consideration, debitNarration = $"Consideration for {securityName} sale - {customer.AccountName}" });
-                considerationJournal.AddCreditEntry(new() { creditAccountNumber = customerAccountNumber, creditAmount = consideration, creditNarration = $"Consideration received for {securityName} sale" });
+                considerationJournal.AddCreditEntry(new() { creditAccountNumber = customerAccountNumber, creditAmount = consideration, creditNarration = $"Consideration received for {securityName} sale - {customer.AccountName}" });
                 considerationJournal.ValidateJournal(user);
 
                 journalDetails.ConsiderationJournalPayload = System.Text.Json.JsonSerializer.Serialize(considerationJournal);
@@ -423,11 +423,11 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
                         JournalPostModel custodyChargeJournal = new()
                         {
                             currencyCode = currency,
-                            reconciliationRemarks = $"Custody charge for {securityName} purchase - Ref: {transactionReference}",
+                            reconciliationRemarks = $"Custody charge for {securityName} sale - Ref: {transactionReference}",
                             transactionSubSource = TransactionSubSource.PURCHASEOFSECURITIES
                         };
-                        custodyChargeJournal.AddDebitEntry(new() { debitAccountNumber = customerAccountNumber, debitAmount = custodyCharge.Charge, debitNarration = $"Custody charge for {securityName} purchase - {customer.AccountName}" });
-                        custodyChargeJournal.AddCreditEntry(new() { creditAccountNumber = custodyChargeAccount, creditAmount = custodyCharge.Charge, creditNarration = $"Custody charge received for {securityName} purchase" });
+                        custodyChargeJournal.AddDebitEntry(new() { debitAccountNumber = customerAccountNumber, debitAmount = custodyCharge.Charge, debitNarration = $"Custody charge for {securityName} sale - {customer.AccountName}" });
+                        custodyChargeJournal.AddCreditEntry(new() { creditAccountNumber = custodyChargeAccount, creditAmount = custodyCharge.Charge, creditNarration = $"Custody charge received for {securityName} sale - {customer.AccountName}" });
                         custodyChargeJournal.ValidateJournal(user);
 
                         var custodyChargeResponse = await _journalPostService.PostJournal(custodyChargeJournal, null, null);
@@ -450,7 +450,7 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
                         transactionSubSource = TransactionSubSource.PURCHASEOFSECURITIES
                     };
                     commissionJournal.AddDebitEntry(new() { debitAccountNumber = customerAccountNumber, debitAmount = commission, debitNarration = $"Commission for {securityName} sale - {customer.AccountName}" });
-                    commissionJournal.AddCreditEntry(new() { creditAccountNumber = bankCommissionAccount, creditAmount = commission, creditNarration = $"Commission received for {securityName} sale" });
+                    commissionJournal.AddCreditEntry(new() { creditAccountNumber = bankCommissionAccount, creditAmount = commission, creditNarration = $"Commission received for {securityName} sale - {customer.AccountName}" });
                     commissionJournal.ValidateJournal(user);
                     
                     journalDetails.CommissionJournalPayload = System.Text.Json.JsonSerializer.Serialize(commissionJournal);
@@ -469,12 +469,12 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
                     JournalPostModel secAndfmdqJournal = new()
                     {
                         currencyCode = currency,
-                        reconciliationRemarks = $"SEC & FMDQ Charges for {securityName} purchase - Ref: {transactionReference}",
+                        reconciliationRemarks = $"SEC & FMDQ Charges for {securityName} sale - Ref: {transactionReference}",
                         transactionSubSource = TransactionSubSource.PURCHASEOFSECURITIES
                     };
 
-                    secAndfmdqJournal.AddDebitEntry(new() { debitAccountNumber = customerAccountNumber, debitAmount = secAndFmdqCharge, debitNarration = $"SEC and FMDQ Charge for {securityName} purchase - {customer.AccountName}" });
-                    secAndfmdqJournal.AddCreditEntry(new() { creditAccountNumber = secAndFmdqAccount, creditAmount = secAndFmdqCharge, creditNarration = $"SEC and FMDQ Charge received for {securityName}" });
+                    secAndfmdqJournal.AddDebitEntry(new() { debitAccountNumber = customerAccountNumber, debitAmount = secAndFmdqCharge, debitNarration = $"SEC and FMDQ Charge for {securityName} sale - {customer.AccountName}" });
+                    secAndfmdqJournal.AddCreditEntry(new() { creditAccountNumber = secAndFmdqAccount, creditAmount = secAndFmdqCharge, creditNarration = $"SEC and FMDQ Charge received for {securityName} sale - {customer.AccountName}" });
                     secAndfmdqJournal.ValidateJournal(user);
 
                     var secfmdqResponse = await _journalPostService.PostJournal(secAndfmdqJournal, null, null);
@@ -497,7 +497,7 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
                     };
 
                     fmdqJournal.AddDebitEntry(new() { debitAccountNumber = customerAccountNumber, debitAmount = fmdqCharge, debitNarration = $"FMDQ Charge for {securityName} sale - {customer.AccountName}" });
-                    fmdqJournal.AddCreditEntry(new() { creditAccountNumber = bankFmdqAccount, creditAmount = fmdqCharge, creditNarration = $"FMDQ Charge received for {securityName}" });
+                    fmdqJournal.AddCreditEntry(new() { creditAccountNumber = bankFmdqAccount, creditAmount = fmdqCharge, creditNarration = $"FMDQ Charge received for {securityName} sale - {customer.AccountName}" });
                     fmdqJournal.ValidateJournal(user);
 
                     var fmdqResponse = await _journalPostService.PostJournal(fmdqJournal, null, null);
