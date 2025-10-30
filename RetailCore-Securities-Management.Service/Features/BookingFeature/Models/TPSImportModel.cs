@@ -1,7 +1,9 @@
-﻿using Ganss.Excel;
+﻿//using Ganss.Excel;
 using LinqToExcel.Attributes;
 using RetailCore_Securities_Management.Domain.Common;
 using RetailCore_Securities_Management.Domain.Entities;
+using System.ComponentModel.DataAnnotations.Schema;
+using System.Text.Json.Serialization;
 
 namespace RetailCore_Securities_Management.Service.Features.BookingFeature.Models
 {
@@ -44,6 +46,24 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature.Model
         public int Tenor { get; set; }
         public string CustomerAccount { get; set; }
         public bool IsDraft { get; set; }
+
+        [ExcelColumn("Commission Rate")]
+        public decimal? CommissionRate { get; set; } = 0;
+
+        [ExcelColumn("Apply Commission")]
+        public string ApplyCommission { get; set; }
+
+        [ExcelColumn("Apply FMDQ Charge")]
+        public string ApplyFmdqCharge { get; set; }
+
+        [ExcelColumn("Apply SEC & FMDQ Charge")]
+        public string ApplySECAndFmdqCharge { get; set; }
+
+        //public bool ApplyCommission => ApplyCommissionRaw?.Trim().ToUpper() == "Y";
+
+        //public bool ApplyFmdqCharge => ApplyFmdqChargeRaw?.Trim().ToUpper() == "Y";
+
+        //public bool ApplySECAndFmdqCharge => ApplySECAndFmdqChargeRaw?.Trim().ToUpper() == "Y";
 
     }
 
@@ -100,7 +120,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature.Model
         public string SecurityCode { get; set; }
         //The nominal amount of the bond/security
         //public decimal CurrentAccruedInterest { get; set; }
-        public Guid SecAndFmdqCharge { get; set; }
+        public decimal? SecAndFmdqCharge { get; set; }
         public Guid Commsission { get; set; }
         public decimal? BuyYield { get; set; }
         public decimal? SellYield { get; set; }
@@ -163,6 +183,25 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature.Model
 
         [Column("Tenor")]
         public int Tenor { get; set; }
-    }
 
+        [Column("Commission Rate")]
+        public decimal? CommissionRate { get; set; }
+
+        // ✅ These will appear in Excel as "Y" or "N"
+        [Column("Apply Commission")]
+        public string ApplyCommission { get; set; }
+
+        [Column("Apply SEC & FMDQ Charge")]
+        public string ApplySECAndFmdqCharge { get; set; }
+
+        [Column("Apply FMDQ Charge")]
+        public string ApplyFmdqCharge { get; set; }
+
+        //// ✅ These are used in code, not exported to Excel
+        //public bool ApplyCommission => ApplyCommissionRaw?.Trim().ToUpper() == "Y";
+        //public bool ApplySECAndFmdqCharge => ApplySECAndFmdqChargeRaw?.Trim().ToUpper() == "Y";
+        //public bool ApplyFmdqCharge => ApplyFmdqChargeRaw?.Trim().ToUpper() == "Y";
+    }
 }
+
+

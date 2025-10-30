@@ -1,7 +1,9 @@
-﻿using Ganss.Excel;
+﻿//using CsvHelper;
+using Ganss.Excel;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.Logging;
+using NPOI.SS.Formula.Functions;
 using RetailCore_Securities_Management.Domain.Common;
 using RetailCore_Securities_Management.Domain.Entities;
 using RetailCore_Securities_Management.Domain.Entities.Booking;
@@ -212,9 +214,10 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
 
             }
 
-
             BookingMapper.RequestMapping(model, requestType, actiontype, user, options, request);
+            
             request.RequestStatus = RequestStatus.InReview;
+            
             var description = "";
 
             SecurityBooking booking = new();
@@ -687,7 +690,11 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                     SellPrice = 1230,
                     BuyDiscountRate = 123456,
                     SellDiscountRate = 1234,
-                    Tenor = 0
+                    Tenor = 0,
+                    CommissionRate = 0.05M,
+                    ApplyCommission = "Y",
+                    ApplyFmdqCharge = "Y",
+                    ApplySECAndFmdqCharge = "N"
                 }
             ];
         }
@@ -742,6 +749,8 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                     Status = true // Default to true, will be updated on failure
                 };
 
+                //Validate mandatory fields: Customer ID, Account, Security Code, Prices, Face Value.  
+
                 if (string.IsNullOrWhiteSpace(model.SecurityCode))
                 {
                     response.Errors.Add("Instrument is required.");
@@ -750,7 +759,66 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                     continue;
                 }
 
+                if (string.IsNullOrWhiteSpace(model.FaceValue.ToString()))
+                {
+                    response.Errors.Add("face value is required.");
+                    response.Status = false;
+                    results.Add(response);
+                    continue;
+                }
+
+                if (string.IsNullOrWhiteSpace(model.BuyPrice.ToString()))
+                {
+                    response.Errors.Add("buy price is required.");
+                    response.Status = false;
+                    results.Add(response);
+                    continue;
+                }
+
+                if (string.IsNullOrWhiteSpace(model.SellPrice.ToString()))
+                {
+                    response.Errors.Add("sell price is required.");
+                    response.Status = false;
+                    results.Add(response);
+                    continue;
+                }
+
+                if (string.IsNullOrWhiteSpace(model.CustomerAccount))
+                {
+                    response.Errors.Add("customer account is required.");
+                    response.Status = false;
+                    results.Add(response);
+                    continue;
+                }
+
+                if (string.IsNullOrWhiteSpace(model.CustomerPortfolioCode))
+                {
+                    response.Errors.Add("customer id is required.");
+                    response.Status = false;
+                    results.Add(response);
+                    continue;
+                }
+
+                if (ClassifyYN(model.ApplyCommission) is null)
+                {
+                    response.Errors.Add("Apply Commission must be 'Y' or 'N'.");
+                    response.Status = false;
+                }
+
+                if (ClassifyYN(model.ApplyFmdqCharge) is null)
+                {
+                    response.Errors.Add("Apply FMDQ Charge must be 'Y' or 'N'.");
+                    response.Status = false;
+                }
+
+                if (ClassifyYN(model.ApplySECAndFmdqCharge) is null)
+                {
+                    response.Errors.Add("Apply SEC & FMDQ Charge must be 'Y' or 'N'.");
+                    response.Status = false;
+                }
+
                 var product = await _repoProduct.GetBy(x => x.SecurityCode == model.SecurityCode);
+               
                 if (product is null)
                 {
                     response.Errors.Add("Product not found.");
@@ -759,8 +827,24 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                     continue;
                 }
 
+                // Skip further processing if already invalid
+                if (!response.Status)
+                {
+                    results.Add(response);
+                    continue;
+                }
+
+                if (ClassifyYN(model.ApplyCommission).Value)
+                    await ApplyCommission_TPS_Validate(response, product, token);
+
+                if (ClassifyYN(model.ApplyFmdqCharge).Value)
+                    await ApplyFmdqCharge_TPS_Validate(response, product, token);
+
+                if (ClassifyYN(model.ApplySECAndFmdqCharge).Value)
+                    await ApplySecAndFmdqCharge_TPS_Validate(response, product, token);
+
                 // Apply FMDQ charges and Commission
-                await ApplyFmdqAndCommission_TPS_Validate(response, product, token);
+                //await ApplyFmdqAndCommission_TPS_Validate(response, product, token);
 
                 // Consideration calculations
                 CalculateConsiderations_TPS_Validation(response, product, response.Errors);
@@ -780,6 +864,21 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                 Successful = results.Count(x => x.Status),
                 Failed = results.Count(x => !x.Status),
                 Results = results
+            };
+        }
+
+        private bool? ClassifyYN(string value)
+        {
+            if (string.IsNullOrWhiteSpace(value))
+                return null; // Not provided
+
+            var trimmed = value.Trim().ToUpper();
+
+            return trimmed switch
+            {
+                "Y" => true,
+                "N" => false,
+                _ => null // Something else
             };
         }
 
@@ -815,7 +914,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
             response.CountBasis = product.CountBasis;
             response.SecurityName = product.SecurityName;
             response.SecurityCode = product.SecurityCode;
-            response.SecAndFmdqCharge = product.SecAndFmdqCharge;
+            //response.SecAndFmdqCharge = product.SecAndFmdqCharge;
             response.Status = true;
         }
 
@@ -1344,6 +1443,22 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
 
             var commissionPercent = await _bookingRequestService.FetchChargesAndCommissionInfo(product.Commsission, token);
             tpsImportModel.Commission = CalculateCommission(tpsImportModel.FaceValue, tpsImportModel.Tenor, commissionPercent.Charge, product.CountBasis);
+        }
+
+        private async Task ApplyCommission_TPS_Validate(TPSImportResponseModel tpsImportModel, Product product, string token)
+        {
+            var commissionPercent = await _bookingRequestService.FetchChargesAndCommissionInfo(product.Commsission, token);
+            tpsImportModel.Commission = CalculateCommission(tpsImportModel.FaceValue, tpsImportModel.Tenor, commissionPercent.Charge, product.CountBasis);
+        }
+        private async Task ApplyFmdqCharge_TPS_Validate(TPSImportResponseModel tpsImportModel, Product product, string token)
+        {
+            var fmdq = await _bookingRequestService.FetchChargesAndCommissionInfo(product.FmdqCharge.Value, token);
+            tpsImportModel.FMDQCharge = fmdq.Charge * tpsImportModel.FaceValue;
+        }
+        private async Task ApplySecAndFmdqCharge_TPS_Validate(TPSImportResponseModel tpsImportModel, Product product, string token)
+        {
+            var fmdqAndSec = await _bookingRequestService.FetchChargesAndCommissionInfo(product.SecAndFmdqCharge, token);
+            tpsImportModel.SecAndFmdqCharge = fmdqAndSec.Charge * tpsImportModel.FaceValue;
         }
 
         private void CalculateConsiderations_TPS_Validation(TPSImportResponseModel model, Product product, List<string> errors)
