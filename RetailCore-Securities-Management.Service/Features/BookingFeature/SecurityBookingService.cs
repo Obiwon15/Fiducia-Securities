@@ -746,7 +746,10 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                     FaceValue = model.FaceValue,
                     Errors = new List<string>(),
                     CustomerAccount = model.CustomerAccount,
-                    Status = true // Default to true, will be updated on failure
+                    Status = true, // Default to true, will be updated on failure
+                    ApplyCommission = model.ApplyCommission,
+                    ApplyFmdqCharge = model.ApplyFmdqCharge,
+                    ApplySECAndFmdqCharge = model.ApplySECAndFmdqCharge
                 };
 
                 //Validate mandatory fields: Customer ID, Account, Security Code, Prices, Face Value.  
