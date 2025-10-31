@@ -178,8 +178,8 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature.Model
         [Column("Sell Discount Rate")]
         public decimal? SellDiscountRate { get; set; }
 
-        [Column("Tenor")]
-        public int Tenor { get; set; }
+        //[Column("Tenor")]
+        //public int Tenor { get; set; }
 
         [Column("Commission Rate")]
         public decimal? CommissionRate { get; set; }
