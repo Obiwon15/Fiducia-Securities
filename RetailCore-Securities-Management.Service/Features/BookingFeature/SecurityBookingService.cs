@@ -693,7 +693,6 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                     SellPrice = 1230,
                     BuyDiscountRate = 123456,
                     SellDiscountRate = 1234,
-                    Tenor = 0,
                     CommissionRate = 0.05M,
                     ApplyCommission = "Y",
                     ApplyFmdqCharge = "Y",
@@ -754,6 +753,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                     Errors = new List<string>(),
                     CustomerAccount = model.CustomerAccount,
                     Status = true, // Default to true, will be updated on failure
+                    CommissionRate = model.CommissionRate,
                     ApplyCommission = model.ApplyCommission,
                     ApplyFmdqCharge = model.ApplyFmdqCharge,
                     ApplySECAndFmdqCharge = model.ApplySECAndFmdqCharge
