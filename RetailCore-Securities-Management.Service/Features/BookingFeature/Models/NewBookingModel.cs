@@ -36,6 +36,9 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature.Model
         public int? Tenor { get; set; }
         public decimal? Rate { get; set; }
         public int? HoldingPeriod { get; set; }
+        public string ApplyCommission { get; set; }
+        public string ApplyFmdq { get; set; }
+        public string ApplySecAndFmdq { get; set; }
 
         #region for customers
         public Guid? CustomerPortfolioId { get; set; }
