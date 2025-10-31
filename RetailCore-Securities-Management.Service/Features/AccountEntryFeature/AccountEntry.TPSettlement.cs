@@ -417,8 +417,8 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
                         transactionSubSource = TransactionSubSource.PURCHASEOFSECURITIES
                     };
 
-                    fmdqJournal.AddDebitEntry(new() { debitAccountNumber = customerAccountNumber, debitAmount = fmdqCharge, debitNarration = $"FMDQ Charge for {securityName} purchase - {customer.AccountName}" });
-                    fmdqJournal.AddCreditEntry(new() { creditAccountNumber = bankFmdqAccount, creditAmount = fmdqCharge, creditNarration = $"FMDQ Charge received for {securityName} purchase - {customer.AccountName}" });
+                    fmdqJournal.AddDebitEntry(new() { debitAccountNumber = customerAccountNumber, debitAmount = fmdqCharge, debitNarration = $"FMDQ Charge for {securityName} - {customer.AccountName}" });
+                    fmdqJournal.AddCreditEntry(new() { creditAccountNumber = bankFmdqAccount, creditAmount = fmdqCharge, creditNarration = $"FMDQ Charge received for {securityName} - {customer.AccountName}" });
                     fmdqJournal.ValidateJournal(user);
 
                     var fmdqResponse = await _journalPostService.PostJournal(fmdqJournal, null, null);
