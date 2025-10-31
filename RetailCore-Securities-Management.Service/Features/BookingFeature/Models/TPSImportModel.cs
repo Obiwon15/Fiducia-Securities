@@ -71,7 +71,9 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature.Model
         public decimal? BuyConsideration { get; set; }
         public decimal? SellConsideration { get; set; }
         public decimal? Commission { get; set; }
-        public decimal? FMDQCharge { get; set; } 
+        public decimal? FMDQCharge { get; set; }
+        public decimal? CommissionRate { get; set; }
+
         public string Issuer { get; set; }
         public string ProductName { get; set; }
         public string InstrumentName { get; set; }

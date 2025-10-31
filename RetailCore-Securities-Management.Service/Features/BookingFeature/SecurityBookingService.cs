@@ -957,6 +957,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                 CustomerAccountNo = m.CustomerAccount,
                 BulkUploadSequence = index + 1,   
                 BulkUploadTotalCount = totalCount,
+                CommissionRate = m.CommissionRate,  
                 ApplyCommission = m.ApplyCommission,
                 ApplyFmdq = m.ApplyFmdqCharge,
                 ApplySecAndFmdq = m.ApplySECAndFmdqCharge
@@ -1019,12 +1020,17 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                     model.CustomerPortfolioId = portfolio.Id;
                     model.CustomerAccountNo = model.CustomerAccountNo ?? portfolio.AccountNumber;
 
-                    // Apply FMDQ charges and Commission
-                    //await ApplyFmdqAndCommission_TPS(model, product, token);
+                    // Apply Commission
+                    if (model.ApplyCommission?.ToUpper() == "Y")
+                    {
+                        decimal? commissionRate = model.CommissionRate;
 
-                    //Apply Commission
-                    if (model.ApplyCommission.ToUpper() == "Y")
-                        await ComputeCommission(model, product, token);
+                        if (commissionRate.HasValue)
+                            await ComputeCommission(model, product, token, commissionRate);
+                       
+                        else
+                            await ComputeCommission(model, product, token, null);
+                    }
 
                     //Apply FMDQ Charge
                     if (model.ApplyFmdq.ToUpper() == "Y")
@@ -1470,10 +1476,17 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
             booking.SecAndFMDQCharge = CalculateSecAndFmdqCharge(booking.FaceValue.Value, secAndFmdq.Charge);
         }
 
-        private async Task ComputeCommission(NewBookingModel booking, Product product, string token)
+        private async Task ComputeCommission(NewBookingModel booking, Product product, string token, decimal commissionRate)
         {
             var commissionPercent = await _bookingRequestService.FetchChargesAndCommissionInfo(product.Commsission, token);
             booking.Commission = CalculateCommission(booking.FaceValue.Value, booking.Tenor.Value, commissionPercent.Charge, product.CountBasis);
+        }
+
+        private async Task ComputeCommission(NewBookingModel booking, Product product, string token, decimal? commissionRate)
+        {
+            decimal rateToUse = commissionRate ?? (await _bookingRequestService.FetchChargesAndCommissionInfo(product.Commsission, token)).Charge;
+
+            booking.Commission = CalculateCommission(booking.FaceValue.Value, booking.Tenor.Value, rateToUse, product.CountBasis);
         }
 
         private async Task ComputeFmdq(NewBookingModel booking, Product product, string token)
@@ -1586,14 +1599,15 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
             }
         }
         #endregion
-
-        //private async Task ApplyFmdqAndCommission_TPS_Validate(TPSImportResponseModel tpsImportModel, Product product, string token)
-        //{
-        //    var fmdqPercentage = await _bookingRequestService.FetchChargesAndCommissionInfo(product.SecAndFmdqCharge, token);
-        //    tpsImportModel.FMDQCharge = CalculateFmdqCharge(tpsImportModel.FaceValue, fmdqPercentage.Charge);
-
-        //    var commissionPercent = await _bookingRequestService.FetchChargesAndCommissionInfo(product.Commsission, token);
-        //    tpsImportModel.Commission = CalculateCommission(tpsImportModel.FaceValue, tpsImportModel.Tenor, commissionPercent.Charge, product.CountBasis);
-        //}
     }
 }
+
+
+//private async Task ApplyFmdqAndCommission_TPS_Validate(TPSImportResponseModel tpsImportModel, Product product, string token)
+//{
+//    var fmdqPercentage = await _bookingRequestService.FetchChargesAndCommissionInfo(product.SecAndFmdqCharge, token);
+//    tpsImportModel.FMDQCharge = CalculateFmdqCharge(tpsImportModel.FaceValue, fmdqPercentage.Charge);
+
+//    var commissionPercent = await _bookingRequestService.FetchChargesAndCommissionInfo(product.Commsission, token);
+//    tpsImportModel.Commission = CalculateCommission(tpsImportModel.FaceValue, tpsImportModel.Tenor, commissionPercent.Charge, product.CountBasis);
+//}
