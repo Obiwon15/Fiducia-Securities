@@ -3,9 +3,6 @@ using Ganss.Excel;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.Logging;
-using Newtonsoft.Json.Linq;
-using NPOI.SS.Formula.Functions;
-using OfficeOpenXml.FormulaParsing.LexicalAnalysis;
 using RetailCore_Securities_Management.Domain.Common;
 using RetailCore_Securities_Management.Domain.Entities;
 using RetailCore_Securities_Management.Domain.Entities.Booking;
@@ -198,6 +195,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
             {
                 if (model.ProductId == null)
                     throw new ValidationException("Product is required for solo/third party trade");
+
                 var product = await _repoProduct.GetByIdAsync(model.ProductId.Value);
                 if (product == null)
                     throw new ValidationException("Product not found");
@@ -207,10 +205,13 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
 
                 if (isIB && model.Yield == null)
                     throw new ValidationException("Yield is required for Interest-Bearing instrument");
+
                 if (isDI && model.DiscountRate == null)
                     throw new ValidationException("Discount Rate is required for Discounted instrument");
+
                 if (model.FaceValue == null)
                     throw new ValidationException("Face Value is required");
+
                 if (model.Consideration == null)
                     throw new ValidationException("Consideration is required (should be calculated by frontend)");
 
@@ -723,7 +724,11 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                 BuyDiscountRate = x.BuyDiscountRate,
                 SellDiscountRate = x.SellDiscountRate,
                 CustomerAccount = x.CustomerAccount,
-                IsDraft = true
+                IsDraft = true,
+                ApplyCommission = x.ApplyCommission,
+                ApplyFmdqCharge = x.ApplyFmdqCharge,
+                ApplySECAndFmdqCharge = x.ApplySECAndFmdqCharge,
+                CommissionRate = x.CommissionRate
             })];
             return models;
         }
