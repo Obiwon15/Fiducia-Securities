@@ -678,6 +678,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
             bool existed = false;
 
             var existingSecurity = await _securityBookingRepository.GetBy(c => c.SecurityCode == product.SecurityCode && c.Portfolio_Type_Category == model.Portfolio_Type_Category);
+          
             if (existingSecurity is null)
             {
                 description = $"Security purchase created and approved for {securityBooking.BookingType.ToString()} by {user.FullName}";
@@ -691,20 +692,43 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                 securityBooking.Approved_By_Id = user.UserId;
                 securityBooking.Approved_By_Branch_Id = user.BranchCode;
             }
+
             else
             {
                 existed = true;
                 securityBooking = existingSecurity;
             }
 
+            var fmdqAccount = string.Empty;
+            var secAndFmdqAccount = string.Empty;
+            var commissionAccount = string.Empty;   
+
+            if (product.FmdqCharge != null && product.FmdqCharge != Guid.Empty)
+            {
+                var fmdqChargeAcct = await FetchChargesAndCommissionInfo(product.FmdqCharge.Value, token);
+                fmdqAccount = fmdqChargeAcct.LedgerCode;
+            }
+
+            if (product.SecAndFmdqCharge != null && product.SecAndFmdqCharge != Guid.Empty)
+            {
+                var secAndFmdqChargeAcct = await FetchChargesAndCommissionInfo(product.SecAndFmdqCharge, token);
+                secAndFmdqAccount = secAndFmdqChargeAcct.LedgerCode;
+            }
+
+            if (product.Commsission != null && product.Commsission != Guid.Empty)
+            {
+                var commissionChargeAccount = await FetchChargesAndCommissionInfo(product.Commsission, token);
+                commissionAccount = commissionChargeAccount.LedgerCode;
+            }
+
             //call charge engine to fetch charges and commission
-            var (fmdqAccount, commissionAccount) = await FetchChargesAndCommissionParallel(product.SecAndFmdqCharge, product.Commsission, token);
+            //var (fmdqAccount, commissionAccount) = await FetchChargesAndCommissionParallel(product.SecAndFmdqCharge, product.Commsission, token);
 
             if (securityBooking.ProductType == ProductType.InterestBearing)
-                await BookInterestBearingInstrumentForTPSettlementTrade(request, user, token, model, securityBooking, product, description, existed, existingSecurity, fmdqAccount, commissionAccount);
+                await BookInterestBearingInstrumentForTPSettlementTrade(request, user, token, model, securityBooking, product, description, existed, existingSecurity, fmdqAccount, commissionAccount, secAndFmdqAccount);
 
             else
-                await BookDiscountInstrumentForTPSettlementTrade(request, user, token, model, securityBooking, product, description, existed, existingSecurity, fmdqAccount, commissionAccount);
+                await BookDiscountInstrumentForTPSettlementTrade(request, user, token, model, securityBooking, product, description, existed, existingSecurity, fmdqAccount, commissionAccount, secAndFmdqAccount);
 
             await _repo.UpdateAsync(request);
 
@@ -712,7 +736,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
 
         }
 
-        private async Task<string> BookInterestBearingInstrumentForTPSettlementTrade(SecurityBookingRequest request, AppUser user, string token, NewBookingModel model, SecurityBooking securityBooking, Product product, string description, bool existed, SecurityBooking existingSecurity, string fmdqAccount, string commissionAccount)
+        private async Task<string> BookInterestBearingInstrumentForTPSettlementTrade(SecurityBookingRequest request, AppUser user, string token, NewBookingModel model, SecurityBooking securityBooking, Product product, string description, bool existed, SecurityBooking existingSecurity, string fmdqAccount, string commissionAccount, string secAndFmdqAccount)
         {
             SecurityTransaction st = new();
 
@@ -742,6 +766,8 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
             st.NetSettlement = model.NetSettlement ?? 0;
             st.BuyDiscountRate = model.BuyDiscountRate ?? 0;
             st.SellDiscountRate = model.SellDiscountRate ?? 0;
+            st.FMDQCharge = model.FMDQCharge ?? 0;
+            st.Commission = model.Commission ?? 0;
 
             if (product.CouponRate.HasValue)
                 st.CouponRate = product.CouponRate.Value;
@@ -750,34 +776,8 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
             st.OwnerId = securityBooking.CounterPartyId;
             st.CustomerTransactionType = BookingTransactionType.Settlement;
 
-            //no longer in use : instead the account no provided by frontend is used instead
-            //await SubAccountChecks(model.SubAccountId.Value, st.Consideration, st.BookingType, st.BookingTransactionType);
-
             if (!existed)
             {
-                //if (model.Price ?? 0 is null)
-                //    throw new ValidationException("Price is null");
-
-                //if (model.TradeDirection == TradeDirection.Buy)
-                //{
-                //    securityBooking.FaceValue = model.FaceValue.Value;
-                //    securityBooking.Position = model.FaceValue.Value;
-                //    securityBooking.Consideration = model.Consideration.Value;
-                //    securityBooking.Commission = model.Commission.Value;
-
-                //}
-                //else
-                //{
-                //    securityBooking.FaceValue = (-model.FaceValue.Value);
-                //    securityBooking.Position = (-model.FaceValue.Value);
-                //    securityBooking.Consideration = (-model.Consideration.Value);
-                //    securityBooking.Commission = (-model.Commission.Value);
-
-                //    st.FaceValue = (-model.FaceValue.Value);
-                //    st.Consideration = (-model.Consideration.Value);
-                //    st.Commission = (-model.Commission.Value);
-                //}
-
                 st.FaceValue = (model.FaceValue.Value);
                 st.Consideration = (model.Consideration ?? 0);
                 st.Commission = (model.Commission.Value);
@@ -786,15 +786,16 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                 securityBooking.Position = model.FaceValue.Value;
                 securityBooking.Consideration = model.Consideration ?? 0;
                 securityBooking.Commission = model.Commission.Value;
-
                 securityBooking.Price = model.Price ?? 0;
                 securityBooking.DirtyPrice = model.DirtyPrice.Value;
                 securityBooking.AccruedInterest = model.AccruedInterest.Value;
+               
                 await _securityBookingRepository.AddAsync(securityBooking);
                 request.SecurityBookingId = securityBooking.Id;
 
                 //await _repo.UpdateAsync(request);
             }
+
             else
             {
                 description = $"purchase of additional security created and approved for {securityBooking.BookingType.ToString()} by {user.FullName}";
@@ -805,8 +806,11 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
             request.RequestStatus = RequestStatus.Approved;
 
             var transactionCount = await _repoTransaction.Count(c => c.Deleted == false);
+            
             var journalTransactionCode = GenerateJournalPostIdTPSTrade(securityBooking, st, product, transactionCount);
+          
             request.JournalPostingReference = journalTransactionCode;
+           
             st.JournalPostingReference = journalTransactionCode;
 
             var portfolioAccountDetails = await _repoPortfolioCategory.GetBy(c => c.Category == Portfolio_Type_Category.ThirdPartySettlement);
@@ -839,11 +843,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
 
             try
             {
-                TPSTradeJournalDetails journalDetails = null;
-
-                decimal secAndFdmqCharge = model.SecAndFMDQCharge ?? 0;
-
-                journalDetails = await _accountingEntry.HandleTPSettlementTradeAccounting(customerPortfolio.Data, customerAccountNumber, ledgerAccountNumber, commissionAccount, fmdqAccount, st.Consideration, st.Commission, secAndFdmqCharge, st.BuyConsideration, st.SellConsideration, st.SecurityName, true, journalTransactionCode, user, st.Currency);
+                TPSTradeJournalDetails journalDetails = await _accountingEntry.HandleTPSettlementTradeAccounting(customerPortfolio.Data, customerAccountNumber, ledgerAccountNumber, commissionAccount, fmdqAccount, st.Consideration, st.Commission, st.FMDQCharge ?? 0m, model.SecAndFMDQCharge ?? 0m, secAndFmdqAccount, st.BuyConsideration, st.SellConsideration, st.SecurityName, true, journalTransactionCode, user, st.Currency);
 
                 if (journalDetails != null)
                 {
@@ -903,7 +903,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
             return journalTransactionCode;
         }
 
-        private async Task<string> BookDiscountInstrumentForTPSettlementTrade(SecurityBookingRequest request, AppUser user, string token, NewBookingModel model, SecurityBooking securityBooking, Product product, string description, bool existed, SecurityBooking existingSecurity, string fmdqAccount, string commissionAccount)
+        private async Task<string> BookDiscountInstrumentForTPSettlementTrade(SecurityBookingRequest request, AppUser user, string token, NewBookingModel model, SecurityBooking securityBooking, Product product, string description, bool existed, SecurityBooking existingSecurity, string fmdqAccount, string commissionAccount, string secAndFmdqAccount)
         {
             SecurityTransaction st = new();
 
@@ -932,39 +932,14 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
             st.NetSettlement = model.NetSettlement ?? 0;
             st.BuyDiscountRate = model.BuyDiscountRate ?? 0;
             st.SellDiscountRate = model.SellDiscountRate ?? 0;
-
-
             st.CustomerPortfolioId = securityBooking.CustomerPortfolioId.ToString();
             st.OwnerId = securityBooking.CounterPartyId?.ToString();
             st.CustomerTransactionType = BookingTransactionType.Settlement;
-
-            //no longer in use : instead the account no provided by frontend is used instead
-            //await SubAccountChecks(model.SubAccountId.Value, st.Consideration, st.BookingType, st.BookingTransactionType);
+            st.FMDQCharge = model.FMDQCharge ?? 0;
+            st.Commission = model.Commission ?? 0;
 
             if (!existed)
             {
-                //if (model.Price is null)
-                //    throw new ValidationException("Price is null");
-
-                //if (model.TradeDirection == TradeDirection.Buy)
-                //{
-                //    securityBooking.FaceValue = model.FaceValue.Value;
-                //    securityBooking.Position = model.FaceValue.Value;
-                //    securityBooking.Consideration = model.Consideration.Value;
-                //    securityBooking.Commission = model.Commission.Value;
-                //}
-                //else
-                //{
-                //    securityBooking.FaceValue = (-model.FaceValue.Value);
-                //    securityBooking.Position = (-model.FaceValue.Value);
-                //    securityBooking.Consideration = (-model.Consideration.Value);
-                //    securityBooking.Commission = (-model.Commission.Value);
-
-                //    st.FaceValue = (-model.FaceValue.Value);
-                //    st.Consideration = (-model.Consideration.Value);
-                //    st.Commission = (-model.Commission.Value);
-                //}
-
                 st.FaceValue = (model.FaceValue.Value);
                 st.Consideration = (model.Consideration.Value);
 
@@ -1026,47 +1001,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
 
             try
             {
-                TPSTradeJournalDetails journalDetails = null;
-                decimal secAndFmdqCharge = model.SecAndFMDQCharge ?? 0;
-
-                journalDetails = await _accountingEntry.HandleTPSettlementTradeAccounting(customerPortfolio.Data, customerAccountNumber, ledgerAccountNumber, commissionAccount, fmdqAccount, st.Consideration, st.Commission, secAndFmdqCharge, st.BuyConsideration, st.SellConsideration, st.SecurityName, false, journalTransactionCode, user, st.Currency);
-
-                //if (model.TradeDirection == TradeDirection.Buy)
-                //{
-                //    await _accountingEntry.HandleSoloTradeAccounting(
-                //        customerAccountNumber: customerAccountNumber,
-                //        bankInternalAccount: portfolioAccountDetails.CBN_NostroAccount,
-                //        bankCommissionAccount: portfolioAccountDetails.CBN_NostroAccount,
-                //        bankFmdqAccount: portfolioAccountDetails.CBN_NostroAccount,
-                //        consideration: st.Consideration,
-                //        commission: st.Commission,
-                //        fmdqCharge: fmdqCharge,
-                //        tradeDirection: TradeDirection.Buy,
-                //        securityName: st.SecurityName,
-                //        isInterestBearing: false,
-                //        transactionReference: journalTransactionCode,
-                //        user: user,
-                //        currency: st.Currency
-                //    );
-                //}
-                //else
-                //{
-                //    await _accountingEntry.HandleSoloTradeAccounting(
-                //        customerAccountNumber: customerAccountNumber,
-                //        bankInternalAccount: portfolioAccountDetails.CBN_NostroAccount,
-                //        bankCommissionAccount: portfolioAccountDetails.CBN_NostroAccount,
-                //        bankFmdqAccount: portfolioAccountDetails.CBN_NostroAccount,
-                //        consideration: st.Consideration,
-                //        commission: st.Commission,
-                //        fmdqCharge: fmdqCharge,
-                //        tradeDirection: TradeDirection.Sell,
-                //        securityName: st.SecurityName,
-                //        isInterestBearing: false,
-                //        transactionReference: journalTransactionCode,
-                //        user: user,
-                //        currency: st.Currency
-                //    );
-                //}
+                TPSTradeJournalDetails journalDetails = await _accountingEntry.HandleTPSettlementTradeAccounting(customerPortfolio.Data, customerAccountNumber, ledgerAccountNumber, commissionAccount, fmdqAccount, st.Consideration, st.Commission, st.FMDQCharge ?? 0m, model.SecAndFMDQCharge ?? 0m, secAndFmdqAccount, st.BuyConsideration, st.SellConsideration, st.SecurityName, false, journalTransactionCode, user, st.Currency);
 
                 if (journalDetails != null)
                 {

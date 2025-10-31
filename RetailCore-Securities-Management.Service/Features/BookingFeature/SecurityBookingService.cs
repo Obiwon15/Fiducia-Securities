@@ -758,7 +758,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
 
                 if (string.IsNullOrWhiteSpace(model.SecurityCode))
                 {
-                    response.Errors.Add("Instrument is required.");
+                    response.Errors.Add("security code is required.");
                     response.Status = false;
                     results.Add(response);
                     continue;

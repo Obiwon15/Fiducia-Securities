@@ -45,7 +45,7 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
         #region TP Settlement
         Task DebitAccount2(string accountNumber, decimal amount, string narration, string currency = "NGN");
         Task CreditAccount2(string accountNumber, decimal amount, string narration, string currency = "NGN");
-        Task<TPSTradeJournalDetails> HandleTPSettlementTradeAccounting(CustomerPortfolio customer, string customerAccountNumber, string bankInternalAccount, string bankCommissionAccount, string bankFmdqAccount, decimal consideration, decimal commission, decimal fmdqCharge, decimal buyConsideration, decimal sellConsideration, string securityName, bool isInterestBearing, string transactionReference, AppUser user, string currency = "NGN");
+        Task<TPSTradeJournalDetails> HandleTPSettlementTradeAccounting(CustomerPortfolio customer, string customerAccountNumber, string bankInternalAccount, string bankCommissionAccount, string bankFmdqAccount, decimal consideration, decimal commission, decimal fmdqCharge, decimal secAndFmdqCharge, string secAndFmdqAccount, decimal buyConsideration, decimal sellConsideration, string securityName, bool isInterestBearing, string transactionReference, AppUser user, string currency = "NGN");
         #endregion
 
 
