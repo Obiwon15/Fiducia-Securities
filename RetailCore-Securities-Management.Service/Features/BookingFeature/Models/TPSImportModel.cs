@@ -1,9 +1,7 @@
-﻿//using Ganss.Excel;
+﻿using Ganss.Excel;
 using LinqToExcel.Attributes;
 using RetailCore_Securities_Management.Domain.Common;
 using RetailCore_Securities_Management.Domain.Entities;
-using System.ComponentModel.DataAnnotations.Schema;
-using System.Text.Json.Serialization;
 
 namespace RetailCore_Securities_Management.Service.Features.BookingFeature.Models
 {
