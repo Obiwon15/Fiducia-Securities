@@ -54,7 +54,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature.Model
         [ExcelColumn("Apply FMDQ Charge")]
         public string ApplyFmdqCharge { get; set; }
 
-        [ExcelColumn("Apply SEC & FMDQ Charge")]
+        [ExcelColumn("Apply SEC And FMDQ Charge")]
         public string ApplySECAndFmdqCharge { get; set; }
 
         //public bool ApplyCommission => ApplyCommissionRaw?.Trim().ToUpper() == "Y";
@@ -137,10 +137,9 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature.Model
         public List<TPSImportResponseModel> Results { get; set; }
     }
 
-
     public class TPSImportExcelModel
     {
-        [Column("S/N")]
+        [Column("Serial Number")]
         public string SerialNumber { get; set; }
 
         [Column("Security Code")]
@@ -186,14 +185,14 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature.Model
         public decimal? CommissionRate { get; set; }
 
         // ✅ These will appear in Excel as "Y" or "N"
-        [Column("Apply Commission")]
+        [ExcelColumn("Apply Commission")]
         public string ApplyCommission { get; set; }
 
-        [Column("Apply SEC & FMDQ Charge")]
-        public string ApplySECAndFmdqCharge { get; set; }
-
-        [Column("Apply FMDQ Charge")]
+        [ExcelColumn("Apply FMDQ Charge")]
         public string ApplyFmdqCharge { get; set; }
+
+        [ExcelColumn("Apply SEC And FMDQ Charge")]
+        public string ApplySECAndFmdqCharge { get; set; }
 
         //// ✅ These are used in code, not exported to Excel
         //public bool ApplyCommission => ApplyCommissionRaw?.Trim().ToUpper() == "Y";
