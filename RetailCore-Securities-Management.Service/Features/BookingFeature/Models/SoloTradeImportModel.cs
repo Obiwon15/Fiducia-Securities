@@ -1,4 +1,5 @@
 using Ganss.Excel;
+using LinqToExcel.Attributes;
 using RetailCore_Securities_Management.Domain.Common;
 using RetailCore_Securities_Management.Domain.Entities;
 using RetailCore_Securities_Management.Domain.Entities.Booking;
@@ -41,12 +42,29 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature.Model
         public string CustomerAccount  { get; set; }
 
         [Column("Tenor")]
-        public int Tenor { get; set; }  
+        public int Tenor { get; set; }
+      
+        [Column("Holding Period")]
+        public int HoldingPeriod { get; set; }
+       
+        [Column("Apply Commission")]
+        public string ApplyCommission { get; set; }
+
+        [Column("Commission Rate")]
+        public decimal? CommissionRate { get; set; }
+
+        [Column("Apply FMDQ Charge")]
+        public string ApplyFmdqCharge { get; set; }
+
+        [Column("Apply SEC And FMDQ Charge")]
+        public string ApplySECAndFmdqCharge { get; set; }
+
+        [Column("Apply Custody Fee")]
+        public string ApplyCustodyFee { get; set; }
     }
 
     public class SoloTradeImportModel
     {
-
         [Column("Trade Date")]
         public DateOnly TradeDate { get; set; }
 
@@ -85,8 +103,25 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature.Model
         public bool IsDraft { get; set; } = false;
 
         [Column("Tenor")]
-        public int Tenor { get; set; }      
+        public int Tenor { get; set; }
 
+        [Column("Holding Period")]
+        public int HoldingPeriod { get; set; }
+
+        [Column("Apply Commission")]
+        public string ApplyCommission { get; set; }
+
+        [Column("Commission Rate")]
+        public decimal? CommissionRate { get; set; }
+
+        [Column("Apply FMDQ Charge")]
+        public string ApplyFmdqCharge { get; set; }
+
+        [Column("Apply SEC And FMDQ Charge")]
+        public string ApplySECAndFmdqCharge { get; set; }
+
+        [Column("Apply Custody Fee")]
+        public string ApplyCustodyFee { get; set; }
     }
 
     public class ProductDetailsModel
@@ -135,6 +170,12 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature.Model
         public string CustomerAccount { get; set; }
         public ProductDetailsModel ProductDetails { get; set; }
         public int Tenor { get; set; }
+        public int HoldingPeriod { get; set; }
+        public string ApplyCommission { get; set; }
+        public decimal? CommissionRate { get; set; }
+        public string ApplyFmdqCharge { get; set; }
+        public string ApplySECAndFmdqCharge { get; set; }
+        public string ApplyCustodyFee { get; set; }
     }
     public class SoloTradeImportValidationSummary
     {

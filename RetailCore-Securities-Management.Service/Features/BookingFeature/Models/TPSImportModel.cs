@@ -85,9 +85,11 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature.Model
         public string BloombergRefNo { get; set; }
         public string Description { get; set; }
         public string Currency { get; set; }
+
         //Start point of coupon calendar
         public DateOnly IssueDate { get; set; }
         public DateOnly MaturityDate { get; set; }
+
         //First Settlement Date
         public DateOnly FirstSettlementDate { get; set; }
 
@@ -108,6 +110,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature.Model
         public ProductType ProductType { get; set; }
         public ProductState State { get; set; }
         public Guid? ProductRequestId { get; set; }
+        public Guid ProductId { get; set; }
 
         public bool RecentlyUpdated { get; set; }
         public string RecentlyUpdatedMeta { get; set; }
@@ -186,7 +189,6 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature.Model
         [Column("Commission Rate")]
         public decimal? CommissionRate { get; set; }
 
-        // ✅ These will appear in Excel as "Y" or "N"
         [ExcelColumn("Apply Commission")]
         public string ApplyCommission { get; set; }
 
@@ -195,11 +197,6 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature.Model
 
         [ExcelColumn("Apply SEC And FMDQ Charge")]
         public string ApplySECAndFmdqCharge { get; set; }
-
-        //// ✅ These are used in code, not exported to Excel
-        //public bool ApplyCommission => ApplyCommissionRaw?.Trim().ToUpper() == "Y";
-        //public bool ApplySECAndFmdqCharge => ApplySECAndFmdqChargeRaw?.Trim().ToUpper() == "Y";
-        //public bool ApplyFmdqCharge => ApplyFmdqChargeRaw?.Trim().ToUpper() == "Y";
     }
 }
 
