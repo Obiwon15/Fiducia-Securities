@@ -342,7 +342,13 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                     Price = 100,
                     DiscountRate = 15m,
                     CustomerAccount = "0098978259",
-                    Tenor = 0
+                    Tenor = 0,
+                    HoldingPeriod = 90,
+                    ApplyCommission = "Y",
+                    CommissionRate = 0.05M,
+                    ApplyFmdqCharge = "Y",
+                    ApplySECAndFmdqCharge = "N",
+                    ApplyCustodyFee = "Y"
                 }
             ];
         }
@@ -368,7 +374,14 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                     DiscountRate = model.DiscountRate,
                     Tenor = model.Tenor,
                     Status = true,
-                    Errors = []
+                    Errors = [],
+                    HoldingPeriod = model.HoldingPeriod,    
+                    CommissionRate = model.CommissionRate,
+                    ApplyCommission = model.ApplyCommission,
+                    ApplyFmdqCharge = model.ApplyFmdqCharge,
+                    ApplySECAndFmdqCharge = model.ApplySECAndFmdqCharge,
+                    ApplyCustodyFee = model.ApplyCustodyFee    
+
                 };
 
                 if (string.IsNullOrWhiteSpace(model.SecurityCode))
@@ -380,16 +393,14 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                 if (string.IsNullOrWhiteSpace(model.CustomerAccountNo))
                     response.Errors.Add("Customer Account is required.");
 
-
                 if (response.Errors.Count == 0)
                 {
-
                     var productQuery = await _repoProduct.GetAllQueryable(x => x.SecurityCode.Trim().ToLower() == model.SecurityCode.Trim().ToLower());
                     var product = productQuery.FirstOrDefault();
+                    
                     if (product == null)
-                    {
                         response.Errors.Add($"Security Code '{model.SecurityCode}' does not exist in products");
-                    }
+                    
                     else
                     {
                         response.ProductDetails = new ProductDetailsModel
@@ -731,6 +742,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
             })];
             return models;
         }
+     
         public async Task<TPSTradeImportValidationSummary> ValidateTPSTradeImport(List<TPSImportModel> models, string token)
         {
             var results = new List<TPSImportResponseModel>();
@@ -924,6 +936,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
             response.CountBasis = product.CountBasis;
             response.SecurityName = product.SecurityName;
             response.SecurityCode = product.SecurityCode;
+            response.ProductId = product.Id;
             //response.SecAndFmdqCharge = product.SecAndFmdqCharge;
             response.Status = true;
         }
@@ -1171,7 +1184,6 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
             }
         }
 
-
         public async Task<CustomerRecord> ValidateDepositoryOrCounterPartyRecord(string customerName, string token)
         {
             if (string.IsNullOrWhiteSpace(customerName))
@@ -1287,7 +1299,6 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
         }
 
         #region Helper Methods
-
         private async Task<bool> ValidateSoloTradeModel(SoloTradeImportModel model, List<string> errors)
         {
             if (string.IsNullOrWhiteSpace(model.SecurityCode))
