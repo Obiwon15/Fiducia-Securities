@@ -873,11 +873,11 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                     }
 
                     //Apply FMDQ Charge
-                    if (model.ApplyFmdq.ToUpper() == "Y")
+                    if (model.ApplyFmdqCharge.ToUpper() == "Y")
                         await ComputeFmdq(model, product, token);
 
                     //Apply Sec And Fmdq Charge
-                    if (model.ApplySecAndFmdq.ToUpper() == "Y")
+                    if (model.ApplySecAndFmdqCharge.ToUpper() == "Y")
                         await ComputeSecAndFmdq(model, product, token);
 
                     // Consideration calculations
