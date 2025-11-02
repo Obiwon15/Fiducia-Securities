@@ -106,7 +106,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature.Model
         public int Tenor { get; set; }
 
         [Column("Holding Period")]
-        public int HoldingPeriod { get; set; }
+        public int? HoldingPeriod { get; set; }
 
         [Column("Apply Commission")]
         public string ApplyCommission { get; set; }
@@ -149,6 +149,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature.Model
         public CountBasis CountBasis { get; set; }
         public Security_Category? InterestBearingInstrumentType { get; set; }
         public string CustomerAccount { get; set; }
+        public int Tenor { get; set; }
     }
 
     public class SoloTradeImportResponseModel

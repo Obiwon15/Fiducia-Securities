@@ -192,6 +192,7 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
                         journalDetails.TransactionId = custodyChargeResponse.value.transactionId;
                     }
                 }
+
                 if (commission > 0)
                 {
                     JournalPostModel commissionJournal = new()
@@ -214,7 +215,6 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
                     journalDetails.CommissionCreditNarration = commissionJournal.creditEntries.FirstOrDefault()?.creditNarration;
                     journalDetails.TransactionId = commissionResponse.value.transactionId;
                 }
-
 
                 if (secAndFmdqCharge > 0)
                 {
