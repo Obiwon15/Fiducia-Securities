@@ -601,80 +601,42 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                 //Validate mandatory fields: Customer ID, Account, Security Code, Prices, Face Value.  
 
                 if (string.IsNullOrWhiteSpace(model.SecurityCode))
-                {
                     response.Errors.Add("security code is required.");
-                    response.Status = false;
-                    results.Add(response);
-                    continue;
-                }
 
                 if (string.IsNullOrWhiteSpace(model.FaceValue.ToString()))
-                {
                     response.Errors.Add("face value is required.");
-                    response.Status = false;
-                    results.Add(response);
-                    continue;
-                }
 
                 if (string.IsNullOrWhiteSpace(model.BuyPrice.ToString()))
-                {
                     response.Errors.Add("buy price is required.");
-                    response.Status = false;
-                    results.Add(response);
-                    continue;
-                }
 
                 if (string.IsNullOrWhiteSpace(model.SellPrice.ToString()))
-                {
                     response.Errors.Add("sell price is required.");
-                    response.Status = false;
-                    results.Add(response);
-                    continue;
-                }
 
                 if (string.IsNullOrWhiteSpace(model.CustomerAccount))
-                {
                     response.Errors.Add("customer account is required.");
-                    response.Status = false;
-                    results.Add(response);
-                    continue;
-                }
 
                 if (string.IsNullOrWhiteSpace(model.CustomerPortfolioCode))
-                {
                     response.Errors.Add("customer id is required.");
-                    response.Status = false;
-                    results.Add(response);
-                    continue;
-                }
 
                 if (ClassifyYN(model.ApplyCommission) is null)
-                {
                     response.Errors.Add("Apply Commission must be 'Y' or 'N'.");
-                    response.Status = false;
-                }
 
                 if (ClassifyYN(model.ApplyFmdqCharge) is null)
-                {
                     response.Errors.Add("Apply FMDQ Charge must be 'Y' or 'N'.");
-                    response.Status = false;
-                }
 
                 if (ClassifyYN(model.ApplySecAndFmdqCharge) is null)
-                {
                     response.Errors.Add("Apply SEC & FMDQ Charge must be 'Y' or 'N'.");
-                    response.Status = false;
-                }
 
                 var product = await _repoProduct.GetBy(x => x.SecurityCode == model.SecurityCode);
-               
+
                 if (product is null)
-                {
                     response.Errors.Add("Product not found.");
+
+                else
+                    MapProductToResponse(product, response, model);
+
+                if (response.Errors.Count > 0)
                     response.Status = false;
-                    results.Add(response);
-                    continue;
-                }
 
                 // Skip further processing if already invalid
                 if (!response.Status)
@@ -702,7 +664,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                 response.NetSettlement = (response.SellConsideration ?? 0) - (response.BuyConsideration ?? 0);
 
                 // Map product details
-                MapProductToResponse(product, response, model);
+                //MapProductToResponse(product, response, model);
 
                 results.Add(response);
             }
