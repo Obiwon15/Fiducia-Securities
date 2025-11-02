@@ -1,5 +1,6 @@
 ﻿using DocumentFormat.OpenXml.Presentation;
 using Excel.FinancialFunctions;
+using NPOI.HSSF.Record;
 using RetailCore_Securities_Management.Domain.Common;
 using RetailCore_Securities_Management.Domain.Entities;
 using RetailCore_Securities_Management.Domain.Entities.Booking;
@@ -297,22 +298,39 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                 securityBooking = existingSecurity;
             }
 
-            //call charge engine to fetch charges and commission
-            var (fmdqAccount, commissionAccount) = await FetchChargesAndCommissionParallel(product.FmdqCharge.Value, product.Commsission, token);
+            var fmdqAccount = string.Empty;
+            var secAndFmdqAccount = string.Empty;
+            var commissionAccount = string.Empty;
+            var custodyFeeAccount = string.Empty;
 
-            string custodyChargeAccount = string.Empty;
-
-            if (request.TakeCustodyCharge && product.CustodyCharge != null)
+            if (product.FmdqCharge != null && product.FmdqCharge != Guid.Empty && (model.FMDQCharge > 0 || model.ApplyFmdq.ToUpper() == "Y"))
             {
-                custodyChargeAccount = await FetchCustodyChargeLedger(product.CustodyCharge.Value, token);
+                var fmdqChargeAcct = await FetchChargesAndCommissionInfo(product.FmdqCharge.Value, token);
+                fmdqAccount = fmdqChargeAcct.LedgerCode;
             }
 
-            string secAndFmdqAccount = await FetchCustodyChargeLedger(product.SecAndFmdqCharge, token);
+            if (product.SecAndFmdqCharge != Guid.Empty && (model.SecAndFMDQCharge > 0 || model.ApplySecAndFmdq.ToUpper() == "Y"))
+            {
+                var secAndFmdqChargeAcct = await FetchChargesAndCommissionInfo(product.SecAndFmdqCharge, token);
+                secAndFmdqAccount = secAndFmdqChargeAcct.LedgerCode;
+            }
+
+            if (product.Commsission != Guid.Empty && (model.Commission > 0 || model.ApplyCommission.ToUpper() == "Y"))
+            {
+                var commissionChargeAccount = await FetchChargesAndCommissionInfo(product.Commsission, token);
+                commissionAccount = commissionChargeAccount.LedgerCode;
+            }
+
+            if (product.CustodyCharge != null && product.CustodyCharge != Guid.Empty && (model.TakeCustodyCharge || model.CustodyFee > 0 || model.ApplyCustodyFee.ToUpper() == "Y"))
+            {
+                var custodyChargeLedger = await FetchChargesAndCommissionInfo(product.Commsission, token);
+                custodyFeeAccount = custodyChargeLedger.LedgerCode;
+            }
 
             if (securityBooking.ProductType == ProductType.InterestBearing)
-                await BookInterestBearingInstrumentForSoloTrade(request, user, token, model, securityBooking, product, description, existed, existingSecurity, fmdqAccount, commissionAccount, custodyChargeAccount, secAndFmdqAccount);
+                await BookInterestBearingInstrumentForSoloTrade(request, user, token, model, securityBooking, product, description, existed, existingSecurity, fmdqAccount, commissionAccount, custodyFeeAccount, secAndFmdqAccount);
             else
-                await BookDiscountInstrumentForSoloTrade(request, user, token, model, securityBooking, product, description, existed, existingSecurity, fmdqAccount, commissionAccount, custodyChargeAccount, secAndFmdqAccount);
+                await BookDiscountInstrumentForSoloTrade(request, user, token, model, securityBooking, product, description, existed, existingSecurity, fmdqAccount, commissionAccount, custodyFeeAccount, secAndFmdqAccount);
 
             // request.RequestStatus = RequestStatus.Approved;
             request.LastComment = $"Solo Trade approved by {user.FullName}";
@@ -721,9 +739,6 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                 commissionAccount = commissionChargeAccount.LedgerCode;
             }
 
-            //call charge engine to fetch charges and commission
-            //var (fmdqAccount, commissionAccount) = await FetchChargesAndCommissionParallel(product.SecAndFmdqCharge, product.Commsission, token);
-
             if (securityBooking.ProductType == ProductType.InterestBearing)
                 await BookInterestBearingInstrumentForTPSettlementTrade(request, user, token, model, securityBooking, product, description, existed, existingSecurity, fmdqAccount, commissionAccount, secAndFmdqAccount);
 
@@ -1050,7 +1065,6 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
             }
             catch (Exception ex)
             {
-
                 await _securityBookingRepository.DeleteAsync(securityBooking);
 
                 throw new ValidationException($"Error in BookDiscountInstrumentForTPSettlementTrade : {ex.Message}");
@@ -2515,3 +2529,15 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                          break;
                      default:
                          break; */
+
+//call charge engine to fetch charges and commission
+//var (fmdqAccount, commissionAccount) = await FetchChargesAndCommissionParallel(product.FmdqCharge.Value, product.Commsission, token);
+
+//string custodyChargeAccount = string.Empty;
+
+//if (request.TakeCustodyCharge && product.CustodyCharge != null)
+//{
+//    custodyChargeAccount = await FetchCustodyChargeLedger(product.CustodyCharge.Value, token);
+//}
+
+//string secAndFmdqAccount = await FetchCustodyChargeLedger(product.SecAndFmdqCharge, token);
