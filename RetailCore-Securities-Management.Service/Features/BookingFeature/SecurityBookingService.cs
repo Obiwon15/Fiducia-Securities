@@ -800,8 +800,8 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                 BulkUploadTotalCount = totalCount,
                 CommissionRate = m.CommissionRate,  
                 ApplyCommission = m.ApplyCommission,
-                ApplyFmdq = m.ApplyFmdqCharge,
-                ApplySecAndFmdq = m.ApplySecAndFmdqCharge
+                ApplyFmdqCharge = m.ApplyFmdqCharge,
+                ApplySecAndFmdqCharge = m.ApplySecAndFmdqCharge
             }).ToList();
 
 

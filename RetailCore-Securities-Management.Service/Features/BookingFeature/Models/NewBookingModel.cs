@@ -1,4 +1,5 @@
-﻿using RetailCore_Securities_Management.Domain.Common;
+﻿using LinqToExcel.Attributes;
+using RetailCore_Securities_Management.Domain.Common;
 using RetailCore_Securities_Management.Domain.Entities;
 using RetailCore_Securities_Management.Domain.Entities.Booking;
 using RetailCore_Securities_Management.Domain.Models;
@@ -38,10 +39,9 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature.Model
         public int? HoldingPeriod { get; set; }
         public decimal? CommissionRate { get; set; }
         public string ApplyCommission { get; set; }
-        public string ApplyFmdq { get; set; }
-        public string ApplySecAndFmdq { get; set; }
+        public string ApplyFmdqCharge { get; set; }
+        public string ApplySecAndFmdqCharge { get; set; }
         public string ApplyCustodyFee { get; set; }
-
 
         #region for customers
         public Guid? CustomerPortfolioId { get; set; }
