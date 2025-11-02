@@ -303,13 +303,13 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
             var commissionAccount = string.Empty;
             var custodyFeeAccount = string.Empty;
 
-            if (product.FmdqCharge != null && product.FmdqCharge != Guid.Empty && (model.FMDQCharge > 0 || model.ApplyFmdq.ToUpper() == "Y"))
+            if (product.FmdqCharge != null && product.FmdqCharge != Guid.Empty && (model.FMDQCharge > 0 || model.ApplyFmdqCharge.ToUpper() == "Y"))
             {
                 var fmdqChargeAcct = await FetchChargesAndCommissionInfo(product.FmdqCharge.Value, token);
                 fmdqAccount = fmdqChargeAcct.LedgerCode;
             }
 
-            if (product.SecAndFmdqCharge != Guid.Empty && (model.SecAndFMDQCharge > 0 || model.ApplySecAndFmdq.ToUpper() == "Y"))
+            if (product.SecAndFmdqCharge != Guid.Empty && (model.SecAndFMDQCharge > 0 || model.ApplySecAndFmdqCharge.ToUpper() == "Y"))
             {
                 var secAndFmdqChargeAcct = await FetchChargesAndCommissionInfo(product.SecAndFmdqCharge, token);
                 secAndFmdqAccount = secAndFmdqChargeAcct.LedgerCode;
