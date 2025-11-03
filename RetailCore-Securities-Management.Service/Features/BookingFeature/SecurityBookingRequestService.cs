@@ -2363,12 +2363,10 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
 
         public async Task<ProductCommissionAndFMDQChareges> FetchChargesAndCommissionInfo(Guid id, string token)
         {
-            //var baseUrl = Environment.GetEnvironmentVariable(EnvNames.TaxandCharges)
-            //    ?? throw new ValidationException($"Missing environment variable: {EnvNames.TaxandCharges}");
+            var baseUrl = Environment.GetEnvironmentVariable(EnvNames.TaxandCharges)
+                ?? throw new ValidationException($"Missing environment variable: {EnvNames.TaxandCharges}");
 
             //https://product-mgt-api.dev.bepeerless.co/v1/charges/2d14246a-a4ba-49ca-a073-f5c4074c7fc3/entities
-
-            string baseUrl = "https://product-mgt-api.dev.bepeerless.co";
 
             var url = $"{baseUrl}/v1/charges/{id}/entities";
 
