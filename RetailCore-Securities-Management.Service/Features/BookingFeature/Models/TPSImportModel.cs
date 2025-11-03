@@ -103,7 +103,6 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature.Model
         public string SecurityName { get; set; }
         public string SecurityCode { get; set; }
         public decimal? SecAndFmdqCharge { get; set; }
-        public Guid Commsission { get; set; }
         public decimal? BuyYield { get; set; }
         public decimal? SellYield { get; set; }
         public bool Status { get; set; } = true;
