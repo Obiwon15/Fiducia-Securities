@@ -383,7 +383,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                     ApplyCommission = model.ApplyCommission,
                     ApplyFmdqCharge = model.ApplyFmdqCharge,
                     ApplySECAndFmdqCharge = model.ApplySECAndFmdqCharge,
-                    ApplyCustodyFee = model.ApplyCustodyFee 
+                    ApplyCustodyFee = model.ApplyCustodyFee,
                 };
 
                 if (string.IsNullOrWhiteSpace(model.SecurityCode))
@@ -394,24 +394,20 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                     response.Errors.Add("Customer Portfolio Code is required.");
                 if (string.IsNullOrWhiteSpace(model.CustomerAccountNo))
                     response.Errors.Add("Customer Account is required.");
-       
-                if (ClassifyYN(model.ApplyCustodyFee) is null)
-                {
-                    response.Errors.Add("Apply Custody Fee must be 'Y' or 'N'.");
-                }
-
-                else
-                {
-                    if (!model.HoldingPeriod.HasValue)
-                        response.Errors.Add("Holding Period is required.");
-                }
-
                 if (ClassifyYN(model.ApplyCommission) is null)
                     response.Errors.Add("Apply Commission must be 'Y' or 'N'.");
                 if (ClassifyYN(model.ApplyFmdqCharge) is null)
                     response.Errors.Add("Apply FMDQ Charge must be 'Y' or 'N'.");
                 if (ClassifyYN(model.ApplySECAndFmdqCharge) is null)
                     response.Errors.Add("Apply SEC & FMDQ Charge must be 'Y' or 'N'.");
+                if (ClassifyYN(model.ApplyCustodyFee) is null)
+                    response.Errors.Add("Apply Custody Fee must be 'Y' or 'N'.");
+                else
+                {
+                    if (!model.HoldingPeriod.HasValue)
+                        response.Errors.Add("Holding Period is required.");
+                }
+
 
                 if (response.Errors.Count == 0)
                 {
@@ -485,6 +481,54 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
 
                         if (customerPortfolio == null)
                             response.Errors.Add($"Customer Portfolio Code '{model.CustomerPortfolioCode}' or Account Number '{model.CustomerAccountNo}' does not match");
+                    }
+
+                    //Apply Commission
+                    if (ClassifyYN(model.ApplyCommission).Value)
+                    {
+                        if (product.Commsission == Guid.Empty || product.FmdqCharge is null)
+                            response.Errors.Add($"There is no configured commission Charge on product factory for Product {model.SecurityCode}");
+
+                        else
+                        {
+                            decimal? commissionRate = model.CommissionRate;
+
+                            if (commissionRate.HasValue)
+                                await ApplyCommission_SoloTrade_Validate(response, product, token, commissionRate);
+
+                            else
+                                await ApplyCommission_SoloTrade_Validate(response, product, token, null);
+                        }
+                    }
+
+                    //Apply FMDQ Charge
+                    if (ClassifyYN(model.ApplyFmdqCharge).Value)
+                    {
+                        if (product.FmdqCharge == Guid.Empty || product.FmdqCharge is null)
+                            response.Errors.Add($"There is no configured FMDQ Charge on product factory for Product {model.SecurityCode}");
+
+                        else
+                            await ApplyFmdqCharge_SoloTrade_Validate(response, product, token);
+                    }
+
+                    //Apply Sec And Fmdq Charge
+                    if (ClassifyYN(model.ApplySECAndFmdqCharge).Value)
+                    {
+                        if (product.SecAndFmdqCharge == Guid.Empty || product.FmdqCharge is null)
+                            response.Errors.Add($"There is no configured sec and Fmdq Charge on product factory for Product {model.SecurityCode}");
+
+                        else
+                            await ApplySecAndFmdqCharge_SoloTrade_Validate(response, product, token);
+                    }
+
+                    //Apply Custody Fee
+                    if (ClassifyYN(model.ApplyCustodyFee).Value && model.HoldingPeriod.HasValue)
+                    {
+                        if (product.CustodyCharge == Guid.Empty || product.FmdqCharge is null)
+                            response.Errors.Add($"There is no configured custody charge on product factory for Product {model.SecurityCode}");
+
+                        else
+                            await ApplyCommission_SoloTrade_Validate(response, product, token, model.HoldingPeriod.Value);
                     }
                 }
 
@@ -647,20 +691,38 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
 
                 if (ClassifyYN(model.ApplyCommission).Value)
                 {
-                    decimal? commissionRate = model.CommissionRate;
-
-                    if (commissionRate.HasValue)
-                        await ApplyCommission_TPS_Validate(response, product, token, commissionRate);
+                    if (product.Commsission == Guid.Empty || product.FmdqCharge is null)
+                        response.Errors.Add($"There is no configured commission Charge on product factory for Product {model.SecurityCode}");
 
                     else
-                        await ApplyCommission_TPS_Validate(response, product, token, null);
+                    {
+                        decimal? commissionRate = model.CommissionRate;
+
+                        if (commissionRate.HasValue)
+                            await ApplyCommission_TPS_Validate(response, product, token, commissionRate);
+
+                        else
+                            await ApplyCommission_TPS_Validate(response, product, token, null);
+                    }
                 }
 
                 if (ClassifyYN(model.ApplyFmdqCharge).Value)
-                    await ApplyFmdqCharge_TPS_Validate(response, product, token);
+                {
+                    if (product.FmdqCharge == Guid.Empty || product.FmdqCharge is null)
+                        response.Errors.Add($"There is no configured FMDQ Charge on product factory for Product {model.SecurityCode}");
+                   
+                    else
+                        await ApplyFmdqCharge_TPS_Validate(response, product, token);
+                }
 
-                if (ClassifyYN(model.ApplyFmdqCharge).Value)
-                    await ApplySecAndFmdqCharge_TPS_Validate(response, product, token);
+                if (ClassifyYN(model.ApplySecAndFmdqCharge).Value)
+                {
+                    if (product.SecAndFmdqCharge == Guid.Empty || product.FmdqCharge is null)
+                        response.Errors.Add($"There is no configured sec and Fmdq Charge on product factory for Product {model.SecurityCode}");
+
+                    else
+                        await ApplySecAndFmdqCharge_TPS_Validate(response, product, token);
+                }
 
                 // Consideration calculations
                 CalculateConsiderations_TPS_Validation(response, product, response.Errors);
@@ -1351,6 +1413,25 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
         {
             var fmdqAndSec = await _bookingRequestService.FetchChargesAndCommissionInfo(product.SecAndFmdqCharge, token);
             tpsImportModel.SecAndFmdqCharge = (fmdqAndSec.Charge / 100.0m) * tpsImportModel.FaceValue;
+        }
+
+        private async Task ApplyCommission_SoloTrade_Validate(SoloTradeImportResponseModel soloTradeImportModel, Product product, string token, decimal? commissionRate)
+        {
+            var tenor = (product.MaturityDate.ToDateTime(TimeOnly.MinValue) - soloTradeImportModel.ValueDate.ToDateTime(TimeOnly.MinValue)).Days;
+
+            decimal rateToUse = commissionRate ?? (await _bookingRequestService.FetchChargesAndCommissionInfo(product.Commsission, token)).Charge;
+
+            soloTradeImportModel.Commission = CalculateCommission(soloTradeImportModel.FaceValue, tenor, rateToUse, product);
+        }
+        private async Task ApplyFmdqCharge_SoloTrade_Validate(SoloTradeImportResponseModel soloTradeImportModel, Product product, string token)
+        {
+            var fmdq = await _bookingRequestService.FetchChargesAndCommissionInfo(product.FmdqCharge.Value, token);
+            soloTradeImportModel.FMDQCharge = (fmdq.Charge / 100.0m) * soloTradeImportModel.FaceValue;
+        }
+        private async Task ApplySecAndFmdqCharge_SoloTrade_Validate(SoloTradeImportResponseModel soloTradeImportModel, Product product, string token)
+        {
+            var fmdqAndSec = await _bookingRequestService.FetchChargesAndCommissionInfo(product.SecAndFmdqCharge, token);
+            soloTradeImportModel.SecAndFmdqCharge = (fmdqAndSec.Charge / 100.0m) * soloTradeImportModel.FaceValue;
         }
 
         private void CalculateConsiderations_TPS_Validation(TPSImportResponseModel model, Product product, List<string> errors)
