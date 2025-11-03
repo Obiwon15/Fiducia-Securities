@@ -44,7 +44,6 @@ namespace RetailCore_Securities_Management.Api.Controllers.v1
             return Ok(new AppResponse<object>(response, "items", ""));
         }
 
-
         [HttpPost("tps/bulk-upload")]
         [Permission(InvestmentPermissions.CREATE_PURCHASE_AND_SALE_SECURITIES)]
         public async Task<IActionResult> BulkTPSTradeUpload([FromBody] List<TPSImportResponseModel> model)
