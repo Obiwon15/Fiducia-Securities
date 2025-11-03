@@ -177,6 +177,9 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature.Model
         public string ApplyFmdqCharge { get; set; }
         public string ApplySECAndFmdqCharge { get; set; }
         public string ApplyCustodyFee { get; set; }
+        public decimal? Commission { get; set; }
+        public decimal? FMDQCharge { get; set; }
+        public decimal? SecAndFmdqCharge { get; set; }
     }
     public class SoloTradeImportValidationSummary
     {
