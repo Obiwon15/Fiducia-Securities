@@ -819,13 +819,18 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                         model.ProductId = product.Id;
                         model.ProductType = product.ProductType;
                         model.CustomerPortfolioId = portfolio.Id;
-                        model.CustomerAccountNo ??= portfolio.AccountNumber;
+                        model.CustomerAccountNo ??= portfolio.AccountNumber;                      
 
-                        // Apply commission logic
-                        if (model.ApplyCommission?.ToUpper() == "Y")
+                        // Apply Commission
+                       if (model.ApplyCommission?.ToUpper() == "Y")
                         {
                             decimal? commissionRate = model.CommissionRate;
-                            await ComputeCommission(model, product, token, commissionRate);
+
+                            if (commissionRate.HasValue)
+                                await ComputeCommission(model, product, token, commissionRate);
+
+                            else
+                                await ComputeCommission(model, product, token, null);
                         }
 
                         // Apply FMDQ charge
