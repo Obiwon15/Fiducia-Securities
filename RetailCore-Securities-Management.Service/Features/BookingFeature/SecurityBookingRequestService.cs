@@ -802,8 +802,8 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                 securityBooking.Consideration = model.Consideration ?? 0;
                 securityBooking.Commission = model.Commission.Value;
                 securityBooking.Price = model.Price ?? 0;
-                securityBooking.DirtyPrice = model.DirtyPrice.Value;
-                securityBooking.AccruedInterest = model.AccruedInterest.Value;
+                securityBooking.DirtyPrice = model.DirtyPrice ?? 0;
+                securityBooking.AccruedInterest = model.AccruedInterest ?? 0;
                
                 await _securityBookingRepository.AddAsync(securityBooking);
                 request.SecurityBookingId = securityBooking.Id;

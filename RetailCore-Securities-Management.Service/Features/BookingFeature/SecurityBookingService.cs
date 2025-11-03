@@ -378,12 +378,12 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                     DiscountRate = model.DiscountRate,
                     Status = true,
                     Errors = [],
-                    HoldingPeriod = model.HoldingPeriod.Value,    
+                    HoldingPeriod = model.HoldingPeriod.Value,   
                     CommissionRate = model.CommissionRate,
                     ApplyCommission = model.ApplyCommission,
                     ApplyFmdqCharge = model.ApplyFmdqCharge,
                     ApplySECAndFmdqCharge = model.ApplySECAndFmdqCharge,
-                    ApplyCustodyFee = model.ApplyCustodyFee    
+                    ApplyCustodyFee = model.ApplyCustodyFee 
                 };
 
                 if (string.IsNullOrWhiteSpace(model.SecurityCode))
@@ -1231,6 +1231,11 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
             booking.BulkUploadTotalCount = sequence + 1;
             booking.CustomerAccountNo = model.CustomerAccountNo;
             booking.CounterPartyName = counterParty.CustomerName;
+            booking.ApplyCommission = model.ApplyCommission;
+            booking.ApplyCustodyFee = model.ApplyCustodyFee;
+            booking.ApplyFmdqCharge = model.ApplyFmdqCharge;
+            booking.ApplySecAndFmdqCharge = model.ApplySECAndFmdqCharge;
+            booking.HoldingPeriod = model.HoldingPeriod;
         }
 
         private decimal CalculateCommission(decimal fv, int tenor, decimal commissionRatePercent, CountBasis countBasis)
