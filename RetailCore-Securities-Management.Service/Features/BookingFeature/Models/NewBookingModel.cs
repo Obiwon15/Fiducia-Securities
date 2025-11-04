@@ -84,6 +84,8 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature.Model
         public string CustomerPortfolioCode { get; set; }
 
         // Custody Charge Info
+        public decimal CustodyCharge { get; set; }
+
         public decimal CustodyChargeRate { get; set; }  
         public bool TakeCustodyCharge { get; set; }
         public List<CustodyChargeObject> CustodyChargeObjects { get; set; } = new List<CustodyChargeObject>();
