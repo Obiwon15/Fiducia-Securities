@@ -486,7 +486,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                     //Apply Commission
                     if (ClassifyYN(model.ApplyCommission).Value)
                     {
-                        if (product.Commsission == Guid.Empty || product.FmdqCharge is null)
+                        if (product.Commsission == Guid.Empty)
                             response.Errors.Add($"There is no configured commission Charge on product factory for Product {model.SecurityCode}");
 
                         else
@@ -528,7 +528,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                             response.Errors.Add($"There is no configured custody charge on product factory for Product {model.SecurityCode}");
 
                         else
-                            await ApplyCommission_SoloTrade_Validate(response, product, token, model.HoldingPeriod.Value);
+                            await ApplyCustodyCharge_SoloTrade_Validate(response, product, token, model.HoldingPeriod.Value);
                     }
                 }
 
@@ -1397,6 +1397,20 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
             return commissionRateDecimal * fv * tenor / countBasisValue;
         }
 
+        private decimal CalculateCustodyCharge(decimal fv, int holdingPeriod, decimal chargeRate, Product product)
+        {
+            decimal chargeRateDecimal = chargeRate / 100m;
+
+            decimal countBasisValue = product.CountBasis switch
+            {
+                CountBasis.Actual_Actual => DateTime.IsLeapYear(DateTime.UtcNow.Year) ? 366m : 365m,
+                CountBasis.Actual_360 or CountBasis.Thirty_360 => 360m,
+                CountBasis.Actual_365 => 365m,
+                _ => 365m
+            };
+
+            return (chargeRateDecimal * fv * holdingPeriod) / countBasisValue;
+        }
 
         private decimal CalculateFmdqCharge(decimal fv, decimal fmdq)
         {
@@ -1412,10 +1426,8 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
 
         private async Task ComputeCustodyFee(NewBookingModel booking, Product product, string token, int holdingPeriod)
         {
-            //Custody Fee = (Face Value × Custody Rate × Holding Period) / 365
-
             decimal custodyRate = (await _bookingRequestService.FetchChargesAndCommissionInfo(product.CustodyCharge.Value, token)).Charge;
-            booking.Commission = CalculateCommission(booking.FaceValue.Value, holdingPeriod, custodyRate, product);
+            booking.CustodyCharge = CalculateCustodyCharge(booking.FaceValue.Value, holdingPeriod, custodyRate, product);
         }
 
         private async Task ComputeCommission(NewBookingModel booking, Product product, string token, decimal? commissionRate)
@@ -1471,6 +1483,12 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
             decimal rateToUse = commissionRate ?? (await _bookingRequestService.FetchChargesAndCommissionInfo(product.Commsission, token)).Charge;
 
             soloTradeImportModel.Commission = CalculateCommission(soloTradeImportModel.FaceValue, tenor, rateToUse, product);
+        }
+        private async Task ApplyCustodyCharge_SoloTrade_Validate(SoloTradeImportResponseModel soloTradeImportModel, Product product, string token, decimal? commissionRate)
+        {
+            decimal custodyRate = (await _bookingRequestService.FetchChargesAndCommissionInfo(product.CustodyCharge.Value, token)).Charge;
+
+            soloTradeImportModel.CustodyCharge = CalculateCustodyCharge(soloTradeImportModel.FaceValue, soloTradeImportModel.HoldingPeriod, custodyRate, product);
         }
         private async Task ApplyFmdqCharge_SoloTrade_Validate(SoloTradeImportResponseModel soloTradeImportModel, Product product, string token)
         {
