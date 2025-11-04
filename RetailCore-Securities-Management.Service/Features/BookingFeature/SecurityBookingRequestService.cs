@@ -2361,12 +2361,10 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
 
         public async Task<ProductCommissionAndFMDQChareges> FetchChargesAndCommissionInfo(Guid id, string token)
         {
-            //var baseUrl = Environment.GetEnvironmentVariable(EnvNames.TaxandCharges)
-            //    ?? throw new ValidationException($"Missing environment variable: {EnvNames.TaxandCharges}");
+            var baseUrl = Environment.GetEnvironmentVariable(EnvNames.TaxandCharges)
+                ?? throw new ValidationException($"Missing environment variable: {EnvNames.TaxandCharges}");
 
             //https://product-mgt-api.dev.bepeerless.co/v1/charges/2d14246a-a4ba-49ca-a073-f5c4074c7fc3/entities
-
-            string baseUrl = "https://product-mgt-api.dev.bepeerless.co";
 
             var url = $"{baseUrl}/v1/charges/{id}/entities";
 
@@ -2455,7 +2453,6 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
 
             request.RequestStatus = RequestStatus.Approved;
             request.JournalPostingReference = null;
-            request.IsJournalPosted = false;
 
             await _repo.UpdateAsync(request);
 
@@ -2467,7 +2464,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
         private async Task HandleTPSBulkTransactionsUpload(SecurityBookingRequest request,AppUser user,NewBookingModel model,SecurityBooking securityBooking,Product product,string description,bool existed,SecurityBooking existingSecurity)
         {
             SecurityTransaction st = new();
-
+            st.Id = Guid.NewGuid();
             st.BookingTransactionType = model.BookingTransactionType;
             st.CustomerTransactionType = model.BookingTransactionType;
             st.Consideration = model.Consideration ?? 0m;
@@ -2492,8 +2489,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
             st.NetSettlement = model.NetSettlement ?? 0m;
             st.BuyDiscountRate = model.BuyDiscountRate ?? 0m;
             st.SellDiscountRate = model.SellDiscountRate ?? 0m;
-            st.FMDQCharge = model.FMDQCharge ?? 0m;
-            st.Commission = model.Commission ?? 0m;
+            st.SecAndFMDQCharge = model.SecAndFMDQCharge ?? 0m;
 
             if (product.CouponRate.HasValue)
                 st.CouponRate = product.CouponRate.Value;
@@ -2526,7 +2522,6 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                 await _securityBookingRepository.UpdateAsync(securityBooking);               
             }
 
-
             st.JournalPostingReference = null;
             st.IsCompleted = false;
             st.IsJournalPosted = false;
@@ -2538,12 +2533,11 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
             st.Approved_By_Branch_Id = user.BranchCode;
             st.ApprovedOn = DateTime.UtcNow;
 
-            await _repoTransaction.AddAsync(st);
-
             request.RequestStatus = RequestStatus.Approved;
-            request.IsJournalPosted = false;
             request.JournalPostingReference = null;
             await _repo.UpdateAsync(request);
+
+            await _repoTransaction.AddAsync(st);
         }
 
         public async Task<(string, string)> PostApprovedTPSSettlements(List<SecurityBooking> securityBookings, List<Product> products, List<CustomerPortfolio> customerPortfolios, AppUser user, string token)
@@ -2581,12 +2575,12 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                     }
 
                     // Build journal code 
-                    var transactionCount = await _repoTransaction.Count(c => c.Deleted == false);
+                    //var transactionCount = await _repoTransaction.Count(c => c.Deleted == false);
                     var transactiontypeCode = GetTransactType(BookingTransactionType.Settlement);
                     var type = GenerateBearingTypeCode(firstBooking.ProductType);
                     var instrumentName = (firstBooking.SecurityName ?? "INST").Replace(" ", "");
                     var maturityDate = firstBooking.MaturityDate.ToString("MMMMyyyy");
-                    var sequenceNumber = (transactionCount + groupsPosted).ToString("D5");
+                    var sequenceNumber = (1200 + groupsPosted).ToString("D5");
                     var journalTransactionCode = $"{transactiontypeCode}-{type}-{instrumentName}-{firstBooking.BuyCounterParty ?? "N/A"}-{firstBooking.SellCounterParty ?? "N/A"}-{maturityDate}-{sequenceNumber}";
 
                     // Fetch account ledgers for charges/commissions from product mapping (here we pick first product in group)
@@ -2663,15 +2657,13 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                                 if (req != null)
                                 {
                                     req.JournalPostingReference = journalTransactionCode;
-                                    req.IsJournalPosted = true;
-                                    req.PostedOn = DateTime.UtcNow;
                                     await _repo.UpdateAsync(req);
                                 }
                             }
 
                             if (booking.SecurityBookingRequestId.HasValue)
                             {
-                                var txn = await _repoTransaction.GetBy(x => x.SecurityBookingRequestId == booking.SecurityBookingRequestId.Value);
+                                SecurityTransaction txn = await _repoTransaction.GetBy(x => x.SecurityBookingRequestId == booking.SecurityBookingRequestId.Value);
                                 if (txn != null)
                                 {
                                     txn.CommissionJournalRemarks = journalDetails.CommissionJournalRemarks;
@@ -2685,6 +2677,10 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                                     txn.ConsiderationJournalRemarks = journalDetails.ConsiderationJournalRemarks;
                                     txn.ConsiderationDebitNarration = journalDetails.ConsiderationDebitNarration;
                                     txn.ConsiderationCreditNarration = journalDetails.ConsiderationCreditNarration;
+
+                                    txn.SecAndFmdqJournalRemarks = journalDetails.SecAndFmdqJournalRemarks;
+                                    txn.SecAndFmdqDebitNarration = journalDetails.SecAndFmdqDebitNarration;
+                                    txn.SecAndFmdqCreditNarration = journalDetails.SecAndFmdqCreditNarration;
 
                                     txn.CustomerAccountNumber = journalDetails.CustomerAccountNumber;
                                     txn.BankInternalAccount = journalDetails.BankInternalAccount;
@@ -2719,12 +2715,6 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                                     await _repoTransaction.UpdateAsync(txn);
                                 }
                             }
-
-                            booking.IsJournalPosted = true;
-                            booking.JournalPostingReference = journalTransactionCode;
-                            booking.PostedOn = DateTime.UtcNow;
-
-                            await _securityBookingRepository.UpdateAsync(booking);
                         }
 
                         groupsPosted++;
@@ -2744,8 +2734,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
             var msg = $"Posted {groupsPosted} TPS groups. Errors: {errors.Count}";
             var errorsSummary = errors.Any() ? string.Join(" | ", errors) : null;
             return (msg, errorsSummary);
-        }
-
+        }       
 
     }
 }

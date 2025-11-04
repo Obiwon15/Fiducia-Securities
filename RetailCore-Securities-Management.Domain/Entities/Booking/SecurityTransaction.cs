@@ -54,6 +54,7 @@
         public bool IsCompleted { get; set; }
         public bool IsJournalPosted { get; set; }
         public decimal Position { get; set; }
+        public decimal? SecAndFMDQCharge { get; set; }
 
 
         public string CommissionJournalRemarks { get; set; }
@@ -67,7 +68,11 @@
         public string ConsiderationJournalRemarks { get; set; }
         public string ConsiderationDebitNarration { get; set; }
         public string ConsiderationCreditNarration { get; set; }
-        
+
+        public string SecAndFmdqJournalRemarks { get; set; }
+        public string SecAndFmdqDebitNarration { get; set; }
+        public string SecAndFmdqCreditNarration { get; set; }
+
         public string CustomerAccountNumber { get; set; }
         public string BankInternalAccount { get; set; }
         public string BankCommissionAccount { get; set; }
