@@ -80,7 +80,7 @@ namespace RetailCore_Securities_Management.Domain.Entities.Booking
         public decimal? CustodyChargeRate { get; set; }
         public string CustodyChargeMetaInfo { get; set; }
         public bool TakeCustodyCharge { get; set; }
-
+        public decimal? SecAndFMDQCharge { get; set; }
     }
 
     public enum BookingType
