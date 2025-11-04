@@ -180,6 +180,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature.Model
         public decimal? Commission { get; set; }
         public decimal? FMDQCharge { get; set; }
         public decimal? SecAndFmdqCharge { get; set; }
+        public decimal CustodyCharge { get; set; }
     }
     public class SoloTradeImportValidationSummary
     {
