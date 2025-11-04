@@ -39,6 +39,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
             booking.HoldingPeriod = model.HoldingPeriod ?? 0;
             booking.TakeCustodyCharge = model.TakeCustodyCharge;
             booking.CustodyChargeRate = model.CustodyChargeRate;
+            booking.SecAndFMDQCharge = model.SecAndFMDQCharge;
 
             if (booking.TakeCustodyCharge)
             {

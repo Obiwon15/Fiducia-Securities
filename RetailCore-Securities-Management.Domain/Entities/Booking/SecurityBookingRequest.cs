@@ -44,5 +44,7 @@ namespace RetailCore_Securities_Management.Domain.Entities.Booking
         public decimal? CustodyChargeRate { get; set; }
         public string CustodyChargeMetaInfo { get; set;}
         public bool TakeCustodyCharge { get; set; }
+        public bool IsJournalPosted { get; set; }
+        public DateTime? PostedOn { get; set; }
     }
 }

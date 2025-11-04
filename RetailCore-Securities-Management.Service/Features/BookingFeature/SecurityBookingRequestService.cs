@@ -1,6 +1,4 @@
-﻿using DocumentFormat.OpenXml.Presentation;
-using Excel.FinancialFunctions;
-using NPOI.HSSF.Record;
+﻿using Excel.FinancialFunctions;
 using RetailCore_Securities_Management.Domain.Common;
 using RetailCore_Securities_Management.Domain.Entities;
 using RetailCore_Securities_Management.Domain.Entities.Booking;
@@ -2363,10 +2361,12 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
 
         public async Task<ProductCommissionAndFMDQChareges> FetchChargesAndCommissionInfo(Guid id, string token)
         {
-            var baseUrl = Environment.GetEnvironmentVariable(EnvNames.TaxandCharges)
-                ?? throw new ValidationException($"Missing environment variable: {EnvNames.TaxandCharges}");
+            //var baseUrl = Environment.GetEnvironmentVariable(EnvNames.TaxandCharges)
+            //    ?? throw new ValidationException($"Missing environment variable: {EnvNames.TaxandCharges}");
 
             //https://product-mgt-api.dev.bepeerless.co/v1/charges/2d14246a-a4ba-49ca-a073-f5c4074c7fc3/entities
+
+            string baseUrl = "https://product-mgt-api.dev.bepeerless.co";
 
             var url = $"{baseUrl}/v1/charges/{id}/entities";
 
@@ -2401,6 +2401,351 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
 
             throw new ValidationException($"Error fetching charge and commission info: {errorMessage}");
         }
+
+        public async Task<SecurityBooking> HandleBulkTPSBookingApproval(SecurityBookingRequest request, List<Product> products, AppUser user, string token)
+        {
+            var options = new JsonSerializerOptions { PropertyNamingPolicy = JsonNamingPolicy.CamelCase };
+            var model = JsonSerializer.Deserialize<NewBookingModel>(request.MetaInfo, options);
+
+            if (model?.ProductId == null)
+                throw new ValidationException("No product selected");
+
+            SecurityBooking securityBooking = new();
+            securityBooking.MapToBooking(model);
+
+            var product = products.FirstOrDefault(p => p.Id == securityBooking.ProductId);
+            if (product is null)
+                throw new ValidationException("Product selected for this booking not found");
+
+            if (product.ProductType == ProductType.NonInterestBearing && model.DiscountRate == null)
+                throw new ValidationException("Discount rate is required");
+
+            securityBooking.SecurityCode = product.SecurityCode;
+            securityBooking.SecurityName = product.SecurityName;
+            securityBooking.Issuer = product.Issuer;
+            securityBooking.MaturityDate = product.MaturityDate;
+            securityBooking.ProductId = product.Id;
+            securityBooking.ProductType = product.ProductType;
+
+            var description = "";
+            bool existed = false;
+
+            var existingSecurity = await _securityBookingRepository.GetBy(c => c.SecurityCode == product.SecurityCode && c.Portfolio_Type_Category == model.Portfolio_Type_Category);
+
+            if (existingSecurity is null)
+            {
+                description = $"Security purchase created and approved for {securityBooking.BookingType} by {user.FullName}";
+                securityBooking.Created_By = request.Created_By;
+                securityBooking.Created_By_Id = request.Created_By_Id;
+                securityBooking.Created_By_Branch = request.Created_By_Branch;
+                securityBooking.Created_By_BranchName = request.Created_By_BranchName;
+                securityBooking.SecurityBookingRequestId = request.Id;
+                securityBooking.ApprovedOn = DateTime.UtcNow;
+                securityBooking.Approved_By = user.FullName;
+                securityBooking.Approved_By_Id = user.UserId;
+                securityBooking.Approved_By_Branch_Id = user.BranchCode;
+            }
+            else
+            {
+                existed = true;
+                securityBooking.Id = existingSecurity.Id;
+            }
+
+            await HandleTPSBulkTransactionsUpload(request, user, model, securityBooking, product, description, existed, existingSecurity);
+
+            request.RequestStatus = RequestStatus.Approved;
+            request.JournalPostingReference = null;
+            request.IsJournalPosted = false;
+
+            await _repo.UpdateAsync(request);
+
+            await _activitylogService.AddLog(new() { Description = "Third Party Settlement approved successfully (Pending posting)", SecurityBookingRequestId = request.Id });
+
+            return securityBooking;
+        }
+
+        private async Task HandleTPSBulkTransactionsUpload(SecurityBookingRequest request,AppUser user,NewBookingModel model,SecurityBooking securityBooking,Product product,string description,bool existed,SecurityBooking existingSecurity)
+        {
+            SecurityTransaction st = new();
+
+            st.BookingTransactionType = model.BookingTransactionType;
+            st.CustomerTransactionType = model.BookingTransactionType;
+            st.Consideration = model.Consideration ?? 0m;
+            st.ValueDate = model.ValueDate.Value;
+            st.TradeDate = model.TradeDate.Value;
+            st.FMDQCharge = model.FMDQCharge ?? 0m;
+            st.Yield = model.Yield ?? 0m;
+            st.Price = model.Price ?? 0m;
+            st.FaceValue = model.FaceValue ?? 0m;
+            st.SecurityCode = product.SecurityCode;
+            st.SecurityName = product.SecurityName;
+            st.Currency = product.Currency;
+            st.Commission = model.Commission ?? 0m;
+            st.SellConsideration = model.SellConsideration ?? 0m;
+            st.BuyConsideration = model.BuyConsideration ?? 0m;
+            st.BuyCounterParty = model.BuyCounterParty;
+            st.SellCounterParty = model.SellCounterParty;
+            st.BuyPrice = model.BuyPrice ?? 0m;
+            st.SellPrice = model.SellPrice ?? 0m;
+            st.BuyYield = model.BuyYield ?? 0m;
+            st.SellYield = model.SellYield ?? 0m;
+            st.NetSettlement = model.NetSettlement ?? 0m;
+            st.BuyDiscountRate = model.BuyDiscountRate ?? 0m;
+            st.SellDiscountRate = model.SellDiscountRate ?? 0m;
+            st.FMDQCharge = model.FMDQCharge ?? 0m;
+            st.Commission = model.Commission ?? 0m;
+
+            if (product.CouponRate.HasValue)
+                st.CouponRate = product.CouponRate.Value;
+
+            st.CustomerPortfolioId = securityBooking.CustomerPortfolioId?.ToString();
+            st.OwnerId = securityBooking.CounterPartyId;
+            st.CustomerTransactionType = BookingTransactionType.Settlement;
+
+            if (!existed)
+            {
+                st.FaceValue = model.FaceValue ?? 0m;
+                st.Consideration = model.Consideration ?? 0m;
+                st.Commission = model.Commission ?? 0m;
+
+                securityBooking.FaceValue = model.FaceValue ?? securityBooking.FaceValue;
+                securityBooking.Position = model.FaceValue ?? securityBooking.Position;
+                securityBooking.Consideration = model.Consideration ?? securityBooking.Consideration;
+                securityBooking.Commission = model.Commission ?? securityBooking.Commission;
+                securityBooking.Price = model.Price ?? securityBooking.Price;
+                securityBooking.DirtyPrice = model.DirtyPrice ?? securityBooking.DirtyPrice;
+                securityBooking.AccruedInterest = model.AccruedInterest ?? securityBooking.AccruedInterest;
+
+                await _securityBookingRepository.AddAsync(securityBooking);
+                request.SecurityBookingId = securityBooking.Id;
+            }
+            else
+            {
+                description = $"purchase of additional security created and approved for {securityBooking.BookingType.ToString()} by {user.FullName}";
+                securityBooking.Id = existingSecurity.Id;
+                await _securityBookingRepository.UpdateAsync(securityBooking);               
+            }
+
+
+            st.JournalPostingReference = null;
+            st.IsCompleted = false;
+            st.IsJournalPosted = false;
+            st.SecurityBookingRequestId = request.Id;
+            st.SecurityBookingId = securityBooking.Id;
+            st.DestinationCasaAccount = model.CustomerAccountNo;
+            st.Approved_By = user.FullName;
+            st.Approved_By_Id = user.UserId;
+            st.Approved_By_Branch_Id = user.BranchCode;
+            st.ApprovedOn = DateTime.UtcNow;
+
+            await _repoTransaction.AddAsync(st);
+
+            request.RequestStatus = RequestStatus.Approved;
+            request.IsJournalPosted = false;
+            request.JournalPostingReference = null;
+            await _repo.UpdateAsync(request);
+        }
+
+        public async Task<(string, string)> PostApprovedTPSSettlements(List<SecurityBooking> securityBookings, List<Product> products, List<CustomerPortfolio> customerPortfolios, AppUser user, string token)
+        {
+            if (securityBookings == null || !securityBookings.Any())
+                return ("0 record processed", "No approved unposted TPS settlements found.");
+
+            var grouped = securityBookings
+                .GroupBy(x => new { CustomerPortfolioId = x.CustomerPortfolioId.Value, ProductType = x.ProductType })
+                .ToList();
+
+            int groupsPosted = 0;
+            var errors = new List<string>();
+
+            foreach (var group in grouped)
+            {
+                try
+                {
+                    // Consolidate totals across bookings in the group
+                    decimal totalBuy = group.Sum(g => g.BuyConsideration ?? 0m);
+                    decimal totalSell = group.Sum(g => g.SellConsideration ?? 0m);
+                    decimal totalCommission = group.Sum(g => g.Commission ?? 0m);
+                    decimal totalFmdq = group.Sum(g => g.FMDQCharge ?? 0m);
+                    decimal totalSec = group.Sum(g => g.SecAndFMDQCharge ?? 0m);
+
+                    decimal netSettlement = totalSell - totalBuy;
+
+                    var firstBooking = group.First();
+
+                    var customerPortfolio = customerPortfolios.FirstOrDefault(x => x.Id == firstBooking.CustomerPortfolioId.Value);
+                    if (customerPortfolio == null)
+                    {
+                        errors.Add($"Customer portfolio not found for id {firstBooking.CustomerPortfolioId.Value}");
+                        continue;
+                    }
+
+                    // Build journal code 
+                    var transactionCount = await _repoTransaction.Count(c => c.Deleted == false);
+                    var transactiontypeCode = GetTransactType(BookingTransactionType.Settlement);
+                    var type = GenerateBearingTypeCode(firstBooking.ProductType);
+                    var instrumentName = (firstBooking.SecurityName ?? "INST").Replace(" ", "");
+                    var maturityDate = firstBooking.MaturityDate.ToString("MMMMyyyy");
+                    var sequenceNumber = (transactionCount + groupsPosted).ToString("D5");
+                    var journalTransactionCode = $"{transactiontypeCode}-{type}-{instrumentName}-{firstBooking.BuyCounterParty ?? "N/A"}-{firstBooking.SellCounterParty ?? "N/A"}-{maturityDate}-{sequenceNumber}";
+
+                    // Fetch account ledgers for charges/commissions from product mapping (here we pick first product in group)
+                    var product = products.FirstOrDefault(x => x.SecurityCode == firstBooking.SecurityCode);
+                    var fmdqAccount = string.Empty;
+                    var secAndFmdqAccount = string.Empty;
+                    var commissionAccount = string.Empty;
+
+                    if (product != null)
+                    {
+                        if (product.FmdqCharge != null && product.FmdqCharge != Guid.Empty)
+                        {
+                            var fmdqChargeAcct = await FetchChargesAndCommissionInfo(product.FmdqCharge.Value, token);
+                            fmdqAccount = fmdqChargeAcct?.LedgerCode ?? string.Empty;
+                        }
+
+                        if (product.SecAndFmdqCharge != null && product.SecAndFmdqCharge != Guid.Empty)
+                        {
+                            var secAndFmdqChargeAcct = await FetchChargesAndCommissionInfo(product.SecAndFmdqCharge, token);
+                            secAndFmdqAccount = secAndFmdqChargeAcct?.LedgerCode ?? string.Empty;
+                        }
+
+                        if (product.Commsission != null && product.Commsission != Guid.Empty) // keep original property name
+                        {
+                            var commissionChargeAccount = await FetchChargesAndCommissionInfo(product.Commsission, token);
+                            commissionAccount = commissionChargeAccount?.LedgerCode ?? string.Empty;
+                        }
+                    }
+
+                    // Portfolio-level net settlement ledger
+                    var portfolioAccountDetails = await _repoPortfolioCategory.GetBy(c => c.Category == Portfolio_Type_Category.ThirdPartySettlement);
+                    if (portfolioAccountDetails is null)
+                        throw new ValidationException($"Portfolio mapping not found for {Portfolio_Type_Category.ThirdPartySettlement}");
+
+                    bool isInterestBearing = firstBooking.ProductType == ProductType.InterestBearing;
+                    var ledgerAccountNumber = isInterestBearing
+                        ? portfolioAccountDetails.InterestBearingNetSettlementAccount
+                        : portfolioAccountDetails.DiscountNetSettlementAccount;
+
+                    if (string.IsNullOrEmpty(ledgerAccountNumber))
+                        throw new ValidationException($"Net Settlement Account not configured for {Portfolio_Type_Category.ThirdPartySettlement}");
+
+                    if (string.IsNullOrEmpty(customerPortfolio.AccountNumber))
+                        throw new ValidationException($"Customer portfolio {customerPortfolio.PortfolioCode} has no account configured.");
+
+                    TPSTradeJournalDetails journalDetails = await _accountingEntry.HandleTPSettlementTradeAccounting(
+                        customerPortfolio,
+                        customerPortfolio.AccountNumber,
+                        ledgerAccountNumber,
+                        commissionAccount,
+                        fmdqAccount,
+                        netSettlement,
+                        totalCommission,
+                        totalFmdq,
+                        totalSec,
+                        secAndFmdqAccount,
+                        totalBuy,
+                        totalSell,
+                        $"TPS Group posting for Customer {customerPortfolio.PortfolioCode}",
+                        isInterestBearing,
+                        journalTransactionCode,
+                        user,
+                        firstBooking.Currency ?? "NGN"
+                    );
+
+                    if (journalDetails != null)
+                    {
+                        // Update every booking/request/transaction in group to mark posting success
+                        foreach (var booking in group)
+                        {
+                            if (booking.SecurityBookingRequestId.HasValue)
+                            {
+                                var req = await _repo.GetByIdAsync(booking.SecurityBookingRequestId.Value);
+                                if (req != null)
+                                {
+                                    req.JournalPostingReference = journalTransactionCode;
+                                    req.IsJournalPosted = true;
+                                    req.PostedOn = DateTime.UtcNow;
+                                    await _repo.UpdateAsync(req);
+                                }
+                            }
+
+                            if (booking.SecurityBookingRequestId.HasValue)
+                            {
+                                var txn = await _repoTransaction.GetBy(x => x.SecurityBookingRequestId == booking.SecurityBookingRequestId.Value);
+                                if (txn != null)
+                                {
+                                    txn.CommissionJournalRemarks = journalDetails.CommissionJournalRemarks;
+                                    txn.CommissionDebitNarration = journalDetails.CommissionDebitNarration;
+                                    txn.CommissionCreditNarration = journalDetails.CommissionCreditNarration;
+
+                                    txn.FmdqJournalRemarks = journalDetails.FmdqJournalRemarks;
+                                    txn.FmdqDebitNarration = journalDetails.FmdqDebitNarration;
+                                    txn.FmdqCreditNarration = journalDetails.FmdqCreditNarration;
+
+                                    txn.ConsiderationJournalRemarks = journalDetails.ConsiderationJournalRemarks;
+                                    txn.ConsiderationDebitNarration = journalDetails.ConsiderationDebitNarration;
+                                    txn.ConsiderationCreditNarration = journalDetails.ConsiderationCreditNarration;
+
+                                    txn.CustomerAccountNumber = journalDetails.CustomerAccountNumber;
+                                    txn.BankInternalAccount = journalDetails.BankInternalAccount;
+                                    txn.BankCommissionAccount = journalDetails.BankCommissionAccount;
+                                    txn.BankFmdqAccount = journalDetails.BankFmdqAccount;
+                                    txn.TransactionId = journalDetails.TransactionId ?? txn.TransactionId ?? journalTransactionCode;
+
+                                    var allJournalPayloads = new List<string>();
+                                    var allJournalResponses = new List<string>();
+
+                                    if (!string.IsNullOrEmpty(journalDetails.CommissionJournalPayload))
+                                        allJournalPayloads.Add($"Commission: {journalDetails.CommissionJournalPayload}");
+                                    if (!string.IsNullOrEmpty(journalDetails.CommissionJournalResponse))
+                                        allJournalResponses.Add($"Commission: {journalDetails.CommissionJournalResponse}");
+
+                                    if (!string.IsNullOrEmpty(journalDetails.FmdqJournalPayload))
+                                        allJournalPayloads.Add($"FMDQ: {journalDetails.FmdqJournalPayload}");
+                                    if (!string.IsNullOrEmpty(journalDetails.FmdqJournalResponse))
+                                        allJournalResponses.Add($"FMDQ: {journalDetails.FmdqJournalResponse}");
+
+                                    if (!string.IsNullOrEmpty(journalDetails.ConsiderationJournalPayload))
+                                        allJournalPayloads.Add($"Consideration: {journalDetails.ConsiderationJournalPayload}");
+                                    if (!string.IsNullOrEmpty(journalDetails.ConsiderationJournalResponse))
+                                        allJournalResponses.Add($"Consideration: {journalDetails.ConsiderationJournalResponse}");
+
+                                    txn.JournalPayload = string.Join(" | ", allJournalPayloads);
+                                    txn.JournalResponse = string.Join(" | ", allJournalResponses);
+
+                                    txn.JournalPostingReference = journalTransactionCode;
+                                    txn.IsJournalPosted = true;
+                                    txn.IsCompleted = true;
+                                    await _repoTransaction.UpdateAsync(txn);
+                                }
+                            }
+
+                            booking.IsJournalPosted = true;
+                            booking.JournalPostingReference = journalTransactionCode;
+                            booking.PostedOn = DateTime.UtcNow;
+
+                            await _securityBookingRepository.UpdateAsync(booking);
+                        }
+
+                        groupsPosted++;
+                    }
+                    else
+                    {
+                        errors.Add($"Accounting service returned null journalDetails for group Customer {group.Key.CustomerPortfolioId}, ProductType {group.Key.ProductType}");
+                    }
+                }
+                catch (Exception ex)
+                {
+                    errors.Add($"Error posting group Customer={group.Key.CustomerPortfolioId}, ProductType={group.Key.ProductType}: {ex.Message}");
+                    await _activitylogService.AddLog(new() { Description = $"Error posting TPS group for CustomerPortfolioId={group.Key.CustomerPortfolioId}, ProductType={group.Key.ProductType}: {ex.Message}" });
+                }
+            }
+
+            var msg = $"Posted {groupsPosted} TPS groups. Errors: {errors.Count}";
+            var errorsSummary = errors.Any() ? string.Join(" | ", errors) : null;
+            return (msg, errorsSummary);
+        }
+
 
     }
 }

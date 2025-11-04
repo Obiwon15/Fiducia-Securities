@@ -798,212 +798,212 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
             response.Status = true;
         }      
 
-        public async Task<AppResponse<BulkUploadResponseModel>> AddTPSTradeBulk(List<TPSImportResponseModel> models, AppUser user, string token)
-        {
-            var processedIds = new List<Guid>();
-            var errors = new List<string>();
-            var bulkUploadId = Guid.NewGuid();
-            var totalCount = models.Count;
+        //public async Task<AppResponse<BulkUploadResponseModel>> AddTPSTradeBulk(List<TPSImportResponseModel> models, AppUser user, string token)
+        //{
+        //    var processedIds = new List<Guid>();
+        //    var errors = new List<string>();
+        //    var bulkUploadId = Guid.NewGuid();
+        //    var totalCount = models.Count;
 
-            var newBookingModels = models.Select((m, index) => new NewBookingModel
-            {
-                TradeDate = m.TradeDate,
-                ValueDate = m.ValueDate,
-                FaceValue = m.FaceValue,
-                BookingTransactionType = BookingTransactionType.Settlement,
-                BuyCounterParty = m.BuyCounterParty,
-                SellCounterParty = m.SellCounterParty,
-                BuyPrice = m.BuyPrice,
-                SellPrice = m.SellPrice,
-                IsDraft = m.IsDraft,
-                SecurityCode = m.SecurityCode?.Trim(),
-                Tenor = m.Tenor,
-                SellDiscountRate = m.SellDiscountRate,
-                BuyDiscountRate = m.BuyDiscountRate,
-                BulkUploadId = bulkUploadId,
-                CustomerPortfolioCode = m.CustomerPortfolioCode,
-                CustomerAccountNo = m.CustomerAccount,
-                BulkUploadSequence = index + 1,
-                BulkUploadTotalCount = totalCount,
-                CommissionRate = m.CommissionRate,
-                ApplyCommission = m.ApplyCommission,
-                ApplyFmdqCharge = m.ApplyFmdqCharge,
-                ApplySecAndFmdqCharge = m.ApplySecAndFmdqCharge
-            }).ToList();
+        //    var newBookingModels = models.Select((m, index) => new NewBookingModel
+        //    {
+        //        TradeDate = m.TradeDate,
+        //        ValueDate = m.ValueDate,
+        //        FaceValue = m.FaceValue,
+        //        BookingTransactionType = BookingTransactionType.Settlement,
+        //        BuyCounterParty = m.BuyCounterParty,
+        //        SellCounterParty = m.SellCounterParty,
+        //        BuyPrice = m.BuyPrice,
+        //        SellPrice = m.SellPrice,
+        //        IsDraft = m.IsDraft,
+        //        SecurityCode = m.SecurityCode?.Trim(),
+        //        Tenor = m.Tenor,
+        //        SellDiscountRate = m.SellDiscountRate,
+        //        BuyDiscountRate = m.BuyDiscountRate,
+        //        BulkUploadId = bulkUploadId,
+        //        CustomerPortfolioCode = m.CustomerPortfolioCode,
+        //        CustomerAccountNo = m.CustomerAccount,
+        //        BulkUploadSequence = index + 1,
+        //        BulkUploadTotalCount = totalCount,
+        //        CommissionRate = m.CommissionRate,
+        //        ApplyCommission = m.ApplyCommission,
+        //        ApplyFmdqCharge = m.ApplyFmdqCharge,
+        //        ApplySecAndFmdqCharge = m.ApplySecAndFmdqCharge
+        //    }).ToList();
 
-            // Fetch products
-            var securityCodes = newBookingModels
-                .Where(m => !string.IsNullOrWhiteSpace(m.SecurityCode))
-                .Select(m => m.SecurityCode)
-                .Distinct(StringComparer.OrdinalIgnoreCase)
-                .ToList();
+        //    // Fetch products
+        //    var securityCodes = newBookingModels
+        //        .Where(m => !string.IsNullOrWhiteSpace(m.SecurityCode))
+        //        .Select(m => m.SecurityCode)
+        //        .Distinct(StringComparer.OrdinalIgnoreCase)
+        //        .ToList();
 
-            var products = await _repoProduct.GetAllQueryable(p => securityCodes.Contains(p.SecurityCode));
-            var productMap = products.ToDictionary(p => p.SecurityCode.Trim().ToLower(), p => p);
+        //    var products = await _repoProduct.GetAllQueryable(p => securityCodes.Contains(p.SecurityCode));
+        //    var productMap = products.ToDictionary(p => p.SecurityCode.Trim().ToLower(), p => p);
 
-            // Fetch customer portfolios
-            var customerPortfolios = newBookingModels
-                .Where(m => !string.IsNullOrWhiteSpace(m.CustomerPortfolioCode))
-                .Select(m => m.CustomerPortfolioCode)
-                .Distinct(StringComparer.OrdinalIgnoreCase)
-                .ToList();
+        //    // Fetch customer portfolios
+        //    var customerPortfolios = newBookingModels
+        //        .Where(m => !string.IsNullOrWhiteSpace(m.CustomerPortfolioCode))
+        //        .Select(m => m.CustomerPortfolioCode)
+        //        .Distinct(StringComparer.OrdinalIgnoreCase)
+        //        .ToList();
 
-            var portfolioQuery = await _repoCustomerPortfolio.GetAllQueryable(x => customerPortfolios.Contains(x.PortfolioCode));
-            var portfoliosMap = portfolioQuery.ToDictionary(p => p.PortfolioCode.Trim().ToLower(), p => p);
+        //    var portfolioQuery = await _repoCustomerPortfolio.GetAllQueryable(x => customerPortfolios.Contains(x.PortfolioCode));
+        //    var portfoliosMap = portfolioQuery.ToDictionary(p => p.PortfolioCode.Trim().ToLower(), p => p);
 
-            // Update customer product type
-            newBookingModels.ForEach(x =>
-            {
-                x.ProductType = products.FirstOrDefault(p => p.SecurityCode == x.SecurityCode).ProductType;
-            });
+        //    // Update customer product type
+        //    newBookingModels.ForEach(x =>
+        //    {
+        //        x.ProductType = products.FirstOrDefault(p => p.SecurityCode == x.SecurityCode).ProductType;
+        //    });
 
-            // Group by Customer
-            var groupedByCustomer = newBookingModels
-                .GroupBy(m => m.CustomerPortfolioCode?.Trim().ToLower())
-                .ToList();
+        //    // Group by Customer
+        //    var groupedByCustomer = newBookingModels
+        //        .GroupBy(m => m.CustomerPortfolioCode?.Trim().ToLower())
+        //        .ToList();
 
-            foreach (var customerGroup in groupedByCustomer)
-            {
-                var customerCode = customerGroup.Key;
-                if (string.IsNullOrEmpty(customerCode) || !portfoliosMap.TryGetValue(customerCode, out var portfolio))
-                {
-                    errors.Add($"Customer Portfolio not found for Portfolio Code '{customerCode ?? "N/A"}'.");
-                    continue;
-                }
+        //    foreach (var customerGroup in groupedByCustomer)
+        //    {
+        //        var customerCode = customerGroup.Key;
+        //        if (string.IsNullOrEmpty(customerCode) || !portfoliosMap.TryGetValue(customerCode, out var portfolio))
+        //        {
+        //            errors.Add($"Customer Portfolio not found for Portfolio Code '{customerCode ?? "N/A"}'.");
+        //            continue;
+        //        }
 
-                // Group by ProductType inside each customer
-                var groupedByProductType = customerGroup
-                    .GroupBy(x => x.ProductType)
-                    .ToList();
+        //        // Group by ProductType inside each customer
+        //        var groupedByProductType = customerGroup
+        //            .GroupBy(x => x.ProductType)
+        //            .ToList();
 
-                foreach (var productTypeGroup in groupedByProductType)
-                {
-                    var currentProductType = productTypeGroup.Key;
+        //        foreach (var productTypeGroup in groupedByProductType)
+        //        {
+        //            var currentProductType = productTypeGroup.Key;
 
-                    try
-                    {
-                        decimal totalBuy = 0;
-                        decimal totalSell = 0;
-                        decimal totalCommission = 0;
-                        decimal totalSec = 0;
-                        decimal totalFmdq = 0;
-                        decimal totalFaceValue = 0;
+        //            try
+        //            {
+        //                decimal totalBuy = 0;
+        //                decimal totalSell = 0;
+        //                decimal totalCommission = 0;
+        //                decimal totalSec = 0;
+        //                decimal totalFmdq = 0;
+        //                decimal totalFaceValue = 0;
 
-                        foreach (var model in productTypeGroup)
-                        {
-                            var key = model.SecurityCode?.Trim().ToLower();
-                            if (string.IsNullOrEmpty(key) || !productMap.TryGetValue(key, out var product))
-                            {
-                                errors.Add($"Product not found for Security Code '{model.SecurityCode ?? "N/A"}' (Customer: {customerCode}).");
-                                continue;
-                            }
+        //                foreach (var model in productTypeGroup)
+        //                {
+        //                    var key = model.SecurityCode?.Trim().ToLower();
+        //                    if (string.IsNullOrEmpty(key) || !productMap.TryGetValue(key, out var product))
+        //                    {
+        //                        errors.Add($"Product not found for Security Code '{model.SecurityCode ?? "N/A"}' (Customer: {customerCode}).");
+        //                        continue;
+        //                    }
 
-                            model.ProductId = product.Id;
-                            model.ProductType = product.ProductType;
-                            model.CustomerPortfolioId = portfolio.Id;
-                            model.CustomerAccountNo ??= portfolio.AccountNumber;
+        //                    model.ProductId = product.Id;
+        //                    model.ProductType = product.ProductType;
+        //                    model.CustomerPortfolioId = portfolio.Id;
+        //                    model.CustomerAccountNo ??= portfolio.AccountNumber;
 
-                            // Apply Commission
-                            if (ClassifyYN(model.ApplyCommission).Value)
-                            {
-                                decimal? commissionRate = model.CommissionRate;
+        //                    // Apply Commission
+        //                    if (ClassifyYN(model.ApplyCommission).Value)
+        //                    {
+        //                        decimal? commissionRate = model.CommissionRate;
 
-                                if (commissionRate.HasValue)
-                                    await ComputeCommission(model, product, token, commissionRate);
+        //                        if (commissionRate.HasValue)
+        //                            await ComputeCommission(model, product, token, commissionRate);
 
-                                else
-                                    await ComputeCommission(model, product, token, null);
-                            }
+        //                        else
+        //                            await ComputeCommission(model, product, token, null);
+        //                    }
 
-                            //Apply FMDQ Charge
-                            if (ClassifyYN(model.ApplyFmdqCharge).Value)
-                                await ComputeFmdq(model, product, token);
+        //                    //Apply FMDQ Charge
+        //                    if (ClassifyYN(model.ApplyFmdqCharge).Value)
+        //                        await ComputeFmdq(model, product, token);
 
-                            //Apply Sec And Fmdq Charge
-                            if (ClassifyYN(model.ApplySecAndFmdqCharge).Value)
-                                await ComputeSecAndFmdq(model, product, token);
+        //                    //Apply Sec And Fmdq Charge
+        //                    if (ClassifyYN(model.ApplySecAndFmdqCharge).Value)
+        //                        await ComputeSecAndFmdq(model, product, token);
 
-                            // Consideration calculations
-                            CalculateConsiderations_TPS(model, product, errors);
+        //                    // Consideration calculations
+        //                    CalculateConsiderations_TPS(model, product, errors);
 
-                            // Totals per product type
-                            totalBuy += model.BuyConsideration ?? 0;
-                            totalSell += model.SellConsideration ?? 0;
-                            totalCommission += model.Commission ?? 0;
-                            totalSec += model.SecAndFMDQCharge ?? 0;
-                            totalFmdq += model.FMDQCharge ?? 0;
-                            totalFaceValue += model.FaceValue ?? 0;
-                        }
+        //                    // Totals per product type
+        //                    totalBuy += model.BuyConsideration ?? 0;
+        //                    totalSell += model.SellConsideration ?? 0;
+        //                    totalCommission += model.Commission ?? 0;
+        //                    totalSec += model.SecAndFMDQCharge ?? 0;
+        //                    totalFmdq += model.FMDQCharge ?? 0;
+        //                    totalFaceValue += model.FaceValue ?? 0;
+        //                }
 
-                        // Compute consolidated settlement for this customer + productType
-                        var netSettlement = totalSell - totalBuy;
+        //                // Compute consolidated settlement for this customer + productType
+        //                var netSettlement = totalSell - totalBuy;
 
-                        // Build consolidated request
-                        var firstItem = productTypeGroup.FirstOrDefault();
-                        var consolidatedRequest = new NewBookingModel
-                        {
-                            CustomerPortfolioId = portfolio.Id,
-                            CustomerPortfolioCode = portfolio.PortfolioCode,
-                            CustomerAccountNo = portfolio.AccountNumber,
-                            BulkUploadId = bulkUploadId,
-                            NetSettlement = netSettlement,
-                            Commission = totalCommission,
-                            SecAndFMDQCharge = totalSec,
-                            FMDQCharge = totalFmdq,
-                            BookingTransactionType = BookingTransactionType.Settlement,
-                            ValueDate = firstItem?.ValueDate,
-                            TradeDate = firstItem?.TradeDate,
-                            ProductType = currentProductType,
-                            BulkUploadSequence = 1,
-                            BulkUploadTotalCount = totalCount,
-                            BuyPrice = totalBuy,
-                            SellPrice = totalSell,
-                            SecurityCode = firstItem?.SecurityCode,
-                            ProductId = firstItem?.ProductId,
-                            FaceValue = totalFaceValue,
-                            TradeDirection = firstItem?.TradeDirection,
-                            Tenor = firstItem?.Tenor
-                        };
+        //                // Build consolidated request
+        //                var firstItem = productTypeGroup.FirstOrDefault();
+        //                var consolidatedRequest = new NewBookingModel
+        //                {
+        //                    CustomerPortfolioId = portfolio.Id,
+        //                    CustomerPortfolioCode = portfolio.PortfolioCode,
+        //                    CustomerAccountNo = portfolio.AccountNumber,
+        //                    BulkUploadId = bulkUploadId,
+        //                    NetSettlement = netSettlement,
+        //                    Commission = totalCommission,
+        //                    SecAndFMDQCharge = totalSec,
+        //                    FMDQCharge = totalFmdq,
+        //                    BookingTransactionType = BookingTransactionType.Settlement,
+        //                    ValueDate = firstItem?.ValueDate,
+        //                    TradeDate = firstItem?.TradeDate,
+        //                    ProductType = currentProductType,
+        //                    BulkUploadSequence = 1,
+        //                    BulkUploadTotalCount = totalCount,
+        //                    BuyPrice = totalBuy,
+        //                    SellPrice = totalSell,
+        //                    SecurityCode = firstItem?.SecurityCode,
+        //                    ProductId = firstItem?.ProductId,
+        //                    FaceValue = totalFaceValue,
+        //                    TradeDirection = firstItem?.TradeDirection,
+        //                    Tenor = firstItem?.Tenor
+        //                };
 
-                        bool isDraft = firstItem?.IsDraft ?? false;
+        //                bool isDraft = firstItem?.IsDraft ?? false;
 
-                        var (status, message, data) = isDraft
-                            ? await SaveDraftRequest(null, consolidatedRequest, RequestType.Create, "Purchase", user)
-                            : await SaveRequest(consolidatedRequest, RequestType.Create, "Purchase", user, token);
+        //                var (status, message, data) = isDraft
+        //                    ? await SaveDraftRequest(null, consolidatedRequest, RequestType.Create, "Purchase", user)
+        //                    : await SaveRequest(consolidatedRequest, RequestType.Create, "Purchase", user, token);
 
-                        if (status)
-                            processedIds.Add(data.Id);
-                        else
-                            errors.Add($"Failed to post consolidated trade for customer '{portfolio.PortfolioCode}' (ProductType: {currentProductType}): {message}");
-                    }
-                    catch (Exception ex)
-                    {
-                        errors.Add($"Unexpected error for customer '{customerCode}' (ProductType: {currentProductType}): {ex.Message}");
-                    }
-                }
-            }
+        //                if (status)
+        //                    processedIds.Add(data.Id);
+        //                else
+        //                    errors.Add($"Failed to post consolidated trade for customer '{portfolio.PortfolioCode}' (ProductType: {currentProductType}): {message}");
+        //            }
+        //            catch (Exception ex)
+        //            {
+        //                errors.Add($"Unexpected error for customer '{customerCode}' (ProductType: {currentProductType}): {ex.Message}");
+        //            }
+        //        }
+        //    }
 
-            var errorMessage = errors.Any()
-                ? $"Processed {processedIds.Count} records with {errors.Count} errors."
-                : $"Successfully processed {processedIds.Count} records.";
+        //    var errorMessage = errors.Any()
+        //        ? $"Processed {processedIds.Count} records with {errors.Count} errors."
+        //        : $"Successfully processed {processedIds.Count} records.";
 
-            var responseModel = new BulkUploadResponseModel
-            {
-                BulkUploadId = bulkUploadId,
-                RequestIds = processedIds,
-                TotalProcessed = groupedByCustomer.Count,
-                SuccessfulCount = processedIds.Count,
-                FailedCount = errors.Count,
-                Message = errorMessage,
-                Errors = errors.Any() ? string.Join("; ", errors) : null
-            };
+        //    var responseModel = new BulkUploadResponseModel
+        //    {
+        //        BulkUploadId = bulkUploadId,
+        //        RequestIds = processedIds,
+        //        TotalProcessed = groupedByCustomer.Count,
+        //        SuccessfulCount = processedIds.Count,
+        //        FailedCount = errors.Count,
+        //        Message = errorMessage,
+        //        Errors = errors.Any() ? string.Join("; ", errors) : null
+        //    };
 
-            return new AppResponse<BulkUploadResponseModel>(
-                responseModel,
-                errorMessage,
-                errors.Any() ? string.Join("; ", errors) : null
-            );
-        }
+        //    return new AppResponse<BulkUploadResponseModel>(
+        //        responseModel,
+        //        errorMessage,
+        //        errors.Any() ? string.Join("; ", errors) : null
+        //    );
+        //}
 
 
         private void CalculateConsiderations_TPS(NewBookingModel model, Product product, List<string> errors)
@@ -1225,6 +1225,162 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
             return new AppResponse<BulkUploadResponseModel>(responseModel, responseModel.Message, responseModel.Errors);
         }
 
+        public async Task<AppResponse<BulkUploadResponseModel>> AddTPSTradeBulk(List<TPSImportResponseModel> models, AppUser user, string token)
+        {
+            var processedIds = new List<Guid>();
+            var errors = new List<string>();
+            var bulkUploadId = Guid.NewGuid();
+            var totalCount = models.Count;
+            var processedBookingModels = new List<SecurityBookingRequest>();
+            var securityBookings = new List<SecurityBooking>();
+
+            var newBookingModels = models.Select((m, index) => new NewBookingModel
+            {
+                TradeDate = m.TradeDate,
+                ValueDate = m.ValueDate,
+                FaceValue = m.FaceValue,
+                BookingTransactionType = BookingTransactionType.Settlement,
+                BuyCounterParty = m.BuyCounterParty,
+                SellCounterParty = m.SellCounterParty,
+                BuyPrice = m.BuyPrice,
+                SellPrice = m.SellPrice,
+                IsDraft = m.IsDraft,
+                SecurityCode = m.SecurityCode?.Trim(),
+                Tenor = m.Tenor,
+                SellDiscountRate = m.SellDiscountRate,
+                BuyDiscountRate = m.BuyDiscountRate,
+                BulkUploadId = bulkUploadId,
+                CustomerPortfolioCode = m.CustomerPortfolioCode,
+                CustomerAccountNo = m.CustomerAccount,
+                BulkUploadSequence = index + 1,
+                BulkUploadTotalCount = totalCount,
+                CommissionRate = m.CommissionRate,
+                ApplyCommission = m.ApplyCommission,
+                ApplyFmdqCharge = m.ApplyFmdqCharge,
+                ApplySecAndFmdqCharge = m.ApplySecAndFmdqCharge
+            }).ToList();
+
+            var securityCodes = newBookingModels
+                .Where(x => !string.IsNullOrWhiteSpace(x.SecurityCode))
+                .Select(x => x.SecurityCode)
+                .Distinct(StringComparer.OrdinalIgnoreCase)
+                .ToList();
+
+            var products = await _repoProduct.GetAllQueryable(p => securityCodes.Contains(p.SecurityCode));
+            var productMap = products.ToDictionary(p => p.SecurityCode.Trim().ToLower(), p => p);
+
+            var customerPortfolios = newBookingModels
+                .Where(x => !string.IsNullOrWhiteSpace(x.CustomerPortfolioCode))
+                .Select(x => x.CustomerPortfolioCode)
+                .Distinct(StringComparer.OrdinalIgnoreCase)
+                .ToList();
+
+            var portfolioQuery = await _repoCustomerPortfolio.GetAllQueryable(x => customerPortfolios.Contains(x.PortfolioCode));
+            var portfoliosMap = portfolioQuery.ToDictionary(p => p.PortfolioCode.Trim().ToLower(), p => p);
+
+            foreach (var model in newBookingModels)
+            {
+                try
+                {
+                    // product validation
+                    var key = model.SecurityCode?.Trim().ToLower();
+                    if (string.IsNullOrEmpty(key) || !productMap.TryGetValue(key, out var product))
+                    {
+                        errors.Add($"Product not found for Security Code '{model.SecurityCode ?? "N/A"}'.");
+                        continue;
+                    }
+
+                    // portfolio validation
+                    var portfolioKey = model.CustomerPortfolioCode?.Trim().ToLower();
+                    if (string.IsNullOrEmpty(portfolioKey) || !portfoliosMap.TryGetValue(portfolioKey, out var portfolio))
+                    {
+                        errors.Add($"Customer Portfolio not found for Portfolio Code '{model.CustomerPortfolioCode ?? "N/A"}'.");
+                        continue;
+                    }
+
+                    model.ProductId = product.Id;
+                    model.ProductType = product.ProductType;
+                    model.CustomerPortfolioId = portfolio.Id;
+                    model.CustomerAccountNo ??= portfolio.AccountNumber;
+
+                    // Apply charges/commissions safely
+                    if (ClassifyYN(model.ApplyCommission).Value)
+                        await ComputeCommission(model, product, token, model.CommissionRate);
+
+                    if (ClassifyYN(model.ApplyFmdqCharge).Value)
+                        await ComputeFmdq(model, product, token);
+
+                    if (ClassifyYN(model.ApplySecAndFmdqCharge).Value)
+                        await ComputeSecAndFmdq(model, product, token);
+
+                    CalculateConsiderations_TPS(model, product, errors);
+
+                    var (status, message, savedRequest) = model.IsDraft
+                        ? await SaveDraftRequest(null, model, RequestType.Create, "Purchase", user)
+                        : await SaveBulkRequest(model, RequestType.Create, "Purchase", user, token);
+
+                    if (status && !model.IsDraft && savedRequest != null)
+                    {
+                        processedIds.Add(savedRequest.Id);
+                        processedBookingModels.Add(savedRequest);
+                    }
+                    else if (!status)
+                    {
+                        errors.Add($"Failed to save trade for customer '{portfolio.PortfolioCode}' - {message}");
+                    }
+                }
+                catch (Exception ex)
+                {
+                    errors.Add($"Unexpected error processing record (SecurityCode: {model.SecurityCode}): {ex.Message}");
+                }
+            }
+
+            // APPROVE PROCESSED BOOKINGS (if user has super privileges)
+            if (!string.IsNullOrWhiteSpace(user.Is_Super) && user.Is_Super.ToLower() == "true")
+            {
+                foreach (var request in processedBookingModels)
+                {
+                    try
+                    {
+                        var booking = await _bookingRequestService.HandleBulkTPSBookingApproval(request, products.ToList(), user, token);
+                        if (booking != null)
+                            securityBookings.Add(booking);
+                    }
+                    catch (Exception ex)
+                    {
+                        errors.Add($"Approval failed for RequestId={request.Id}: {ex.Message}");
+                    }
+                }
+            }
+
+            // POST TRANSACTION: group and post all approved bookings in one shot
+            (string msg, string errorMsg) = await _bookingRequestService.PostApprovedTPSSettlements(securityBookings, products.ToList(), portfolioQuery.ToList(), user, token);
+
+            if (!string.IsNullOrEmpty(errorMsg))
+                errors.Add(errorMsg);
+
+            var errorMessage = errors.Any()
+                ? $"Processed {processedIds.Count} records with {errors.Count} errors."
+                : $"Successfully processed {processedIds.Count} records.";
+
+            var responseModel = new BulkUploadResponseModel
+            {
+                BulkUploadId = bulkUploadId,
+                RequestIds = processedIds,
+                TotalProcessed = newBookingModels.Count,
+                SuccessfulCount = processedIds.Count,
+                FailedCount = errors.Count,
+                Message = errorMessage,
+                Errors = errors.Any() ? string.Join("; ", errors) : null
+            };
+
+            return new AppResponse<BulkUploadResponseModel>(
+                responseModel,
+                errorMessage,
+                errors.Any() ? string.Join("; ", errors) : null
+            );
+        }
+
         #region Helper Methods
 
         private async Task<Product> GetProduct(string securityCode, List<string> errors)
@@ -1322,9 +1478,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                 errors.Add($"Error calculating values for instrument {product.SecurityName}");
                 return null;
             }
-        }
-
-        
+        }        
 
         private void PopulateBookingMetadata(NewBookingModel booking, SoloTradeImportModel model, Product product, CustomerRecord counterParty, CustomerPortfolio portfolio, Guid bulkUploadId, int sequence)
         {
@@ -1564,6 +1718,62 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                 }
             }
         }
+        private async Task<(bool status, string message, SecurityBookingRequest data)> SaveBulkRequest(NewBookingModel model, RequestType requestType, string actiontype, AppUser user, string token)
+        {
+            var options = new JsonSerializerOptions { PropertyNamingPolicy = JsonNamingPolicy.CamelCase };
+
+            NormalizeBookingModel(model);
+
+            SecurityBookingRequest request = await GetOrCreateBookingRequest(model);
+
+            if (model.BookingTransactionType == BookingTransactionType.SoloTrade || model.BookingTransactionType == BookingTransactionType.ThirdParty)
+            {
+                if (model.ProductId == null)
+                    throw new ValidationException("Product is required for solo/third party trade");
+
+                var product = await _repoProduct.GetByIdAsync(model.ProductId.Value);
+                if (product == null)
+                    throw new ValidationException("Product not found");
+
+                var isIB = product.ProductType == ProductType.InterestBearing;
+                var isDI = product.ProductType == ProductType.NonInterestBearing;
+
+                if (isIB && model.Yield == null)
+                    throw new ValidationException("Yield is required for Interest-Bearing instrument");
+
+                if (isDI && model.DiscountRate == null)
+                    throw new ValidationException("Discount Rate is required for Discounted instrument");
+
+                if (model.FaceValue == null)
+                    throw new ValidationException("Face Value is required");
+
+                if (model.Consideration == null)
+                    throw new ValidationException("Consideration is required (should be calculated by frontend)");
+
+            }
+
+            BookingMapper.RequestMapping(model, requestType, actiontype, user, options, request);
+
+            request.RequestStatus = RequestStatus.InReview;
+
+            var description = "";
+
+            SecurityBooking booking = new();
+            booking.MapToBooking(model);
+
+            if (request.Id == Guid.Empty)
+                await _repoRequest.AddAsync(request);
+            else
+                await _repoRequest.UpdateAsync(request);
+         
+           description = $"Booking creation request submitted for {booking.BookingType.ToString()} by {user.FullName}";
+           await _activitylogService.AddLog(new() { Description = description, SecurityBookingId = null, SecurityBookingRequestId = request.Id });
+            
+
+            return (true, "Request saved", request);
+        }
+
+
         #endregion
     }
 }

@@ -81,6 +81,11 @@ namespace RetailCore_Securities_Management.Domain.Entities.Booking
         public string CustodyChargeMetaInfo { get; set; }
         public bool TakeCustodyCharge { get; set; }
 
+        // Posting audit
+        public bool IsJournalPosted { get; set; }
+        public decimal? SecAndFMDQCharge { get; set; }
+        public string JournalPostingReference { get; set; }
+        public DateTime? PostedOn { get; set; }
     }
 
     public enum BookingType
