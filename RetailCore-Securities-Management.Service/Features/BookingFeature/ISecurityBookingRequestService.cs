@@ -18,5 +18,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
         Task<AppResponse<Guid>> Edit(Guid bookingId,AppUser user);
         Task<AppResponse<BulkUploadSummaryModel>> GetBulkUploadSummary(Guid bulkUploadId, AppUser user);
         Task<ProductCommissionAndFMDQChareges> FetchChargesAndCommissionInfo(Guid id, string token);
+        Task<SecurityBooking> HandleBulkTPSBookingApproval(SecurityBookingRequest request,List<Product> products, AppUser user, string token);
+        Task<(string, string)> PostApprovedTPSSettlements(List<SecurityBooking> securityBookings, List<Product> products, List<CustomerPortfolio> customerPortfolios, AppUser user, string token);
     }
 }

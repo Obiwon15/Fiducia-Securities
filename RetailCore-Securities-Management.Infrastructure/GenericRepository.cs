@@ -52,11 +52,50 @@ namespace RetailCore_Securities_Management.Infrastructure
             return entity;
         }
 
+        //public async Task UpdateAsync(T entity)
+        //{
+        //    _dbContext.Attach(entity);
+
+        //    _dbContext.Entry(entity).State = EntityState.Modified;
+        //    await _dbContext.SaveChangesAsync();
+        //}
+
         public async Task UpdateAsync(T entity)
         {
-            _dbContext.Entry(entity).State = EntityState.Modified;
-            await _dbContext.SaveChangesAsync();
+            try
+            {
+                // Get the entity type metadata
+                var entityType = _dbContext.Model.FindEntityType(typeof(T));
+                var primaryKey = entityType.FindPrimaryKey();
+                var keyProperty = primaryKey.Properties.First();
+
+                // Get the key value of the entity being updated
+                var keyValue = keyProperty.PropertyInfo.GetValue(entity);
+
+                // Check for a tracked entity with the same key
+                var localEntity = _dbContext.Set<T>()
+                    .Local
+                    .FirstOrDefault(e =>
+                        keyProperty.PropertyInfo.GetValue(e).Equals(keyValue));
+
+                if (localEntity != null)
+                {
+                    // Detach the already tracked entity to avoid identity conflict
+                    _dbContext.Entry(localEntity).State = EntityState.Detached;
+                }
+
+                // Attach and mark the new entity as modified
+                _dbContext.Attach(entity);
+                _dbContext.Entry(entity).State = EntityState.Modified;
+
+                await _dbContext.SaveChangesAsync();
+            }
+            catch (Exception ex)
+            {
+                throw;
+            }
         }
+
 
 
         public async Task DeleteAsync(T entity)
@@ -106,13 +145,15 @@ namespace RetailCore_Securities_Management.Infrastructure
 
         public async Task<T> GetBy(Expression<Func<T, bool>> predicate)
         {
-            var result = await _dbContext.Set<T>().FirstOrDefaultAsync(predicate);
+            var result = await _dbContext.Set<T>().AsNoTracking() 
+                                         .FirstOrDefaultAsync(predicate);
             return result;
         }
 
+
         public async Task<int> Count(Expression<Func<T, bool>> predicate)
         {
-            return await _dbContext.Set<T>().CountAsync(predicate);
+            return await _dbContext.Set<T>().AsNoTracking().CountAsync(predicate);
         }
 
         public async Task<int> AddManyAsync(List<T> entities)
