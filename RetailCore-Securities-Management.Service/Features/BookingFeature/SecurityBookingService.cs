@@ -1208,7 +1208,8 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                 FaceValue = model.FaceValue,
                 ValueDate = model.ValueDate,
                 Price = model.Price,
-                DiscountRate = model.DiscountRate              
+                DiscountRate = model.DiscountRate,
+                Tenor = model.Tenor
             };
 
             try
