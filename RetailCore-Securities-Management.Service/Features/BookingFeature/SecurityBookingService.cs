@@ -386,6 +386,10 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                     ApplyCustodyFee = model.ApplyCustodyFee,
                 };
 
+                if (model.TradeDate == DateOnly.MinValue)
+                    response.Errors.Add("Trade date is required.");
+                if (model.ValueDate == DateOnly.MinValue)
+                    response.Errors.Add("Value date is required.");
                 if (string.IsNullOrWhiteSpace(model.SecurityCode))
                     response.Errors.Add("Security Code is required.");
                 if (string.IsNullOrWhiteSpace(model.CounterParty))
@@ -642,7 +646,11 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                     ApplySecAndFmdqCharge = model.ApplySecAndFmdqCharge
                 };
 
-                //Validate mandatory fields: Customer ID, Account, Security Code, Prices, Face Value.  
+                if (model.TradeDate == DateOnly.MinValue)
+                    response.Errors.Add("Trade date is required.");
+
+                if (model.ValueDate == DateOnly.MinValue)
+                    response.Errors.Add("Value date is required.");
 
                 if (string.IsNullOrWhiteSpace(model.SecurityCode))
                     response.Errors.Add("security code is required.");
@@ -1259,16 +1267,16 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                     }
                     else
                     {
-                        errors.Add($"Failed to calculate discount values for discount instrument {product.SecurityName}");
+                        errors.Add($"Failed to calculate discount values for discount instrument {product.SecurityName} in the All_PN_Calculation method");
                         return null;
                     }
                 }
 
                 return booking;
             }
-            catch
+            catch(Exception ex)
             {
-                errors.Add($"Error calculating values for instrument {product.SecurityName}");
+                errors.Add($"Error calculating values for instrument {product.SecurityName} | {ex.Message}");
                 return null;
             }
         }        
