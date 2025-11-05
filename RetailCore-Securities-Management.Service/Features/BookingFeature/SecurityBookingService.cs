@@ -646,9 +646,6 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                     ApplySecAndFmdqCharge = model.ApplySecAndFmdqCharge
                 };
 
-                //Validate mandatory fields: Customer ID, Account, Security Code, Prices, Face Value.  
-
-
                 if (model.TradeDate == DateOnly.MinValue)
                     response.Errors.Add("Trade date is required.");
 
