@@ -386,6 +386,10 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                     ApplyCustodyFee = model.ApplyCustodyFee,
                 };
 
+                if (model.TradeDate == DateOnly.MinValue)
+                    response.Errors.Add("Trade date is required.");
+                if (model.ValueDate == DateOnly.MinValue)
+                    response.Errors.Add("Value date is required.");
                 if (string.IsNullOrWhiteSpace(model.SecurityCode))
                     response.Errors.Add("Security Code is required.");
                 if (string.IsNullOrWhiteSpace(model.CounterParty))
@@ -643,6 +647,13 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                 };
 
                 //Validate mandatory fields: Customer ID, Account, Security Code, Prices, Face Value.  
+
+
+                if (model.TradeDate == DateOnly.MinValue)
+                    response.Errors.Add("Trade date is required.");
+
+                if (model.ValueDate == DateOnly.MinValue)
+                    response.Errors.Add("Value date is required.");
 
                 if (string.IsNullOrWhiteSpace(model.SecurityCode))
                     response.Errors.Add("security code is required.");
