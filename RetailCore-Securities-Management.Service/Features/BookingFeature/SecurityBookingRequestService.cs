@@ -319,7 +319,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                 commissionAccount = commissionChargeAccount.LedgerCode;
             }
 
-            if (product.CustodyCharge != null && product.CustodyCharge != Guid.Empty && (model.TakeCustodyCharge || model.CustodyFee > 0 || model.ApplyCustodyFee.ToUpper() == "Y"))
+            if (product.CustodyCharge != null && product.CustodyCharge != Guid.Empty && (model.TakeCustodyCharge || model.CustodyFee > 0))
             {
                 var custodyChargeLedger = await FetchChargesAndCommissionInfo(product.Commsission, token);
                 custodyFeeAccount = custodyChargeLedger.LedgerCode;
