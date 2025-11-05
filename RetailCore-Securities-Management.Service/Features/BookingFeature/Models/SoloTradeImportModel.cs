@@ -41,9 +41,9 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature.Model
         [Column("Customer Account")]
         public string CustomerAccount  { get; set; }
 
-        [Column("Tenor")]
-        public int Tenor { get; set; }
-      
+        //[Column("Tenor")]
+        //public int Tenor { get; set; }
+
         [Column("Holding Period")]
         public int HoldingPeriod { get; set; }
        

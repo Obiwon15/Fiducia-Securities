@@ -346,7 +346,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                     Price = 100,
                     DiscountRate = 15m,
                     CustomerAccount = "0098978259",
-                    Tenor = 0,
+                    //Tenor = 0,
                     HoldingPeriod = 90,
                     ApplyCommission = "Y",
                     CommissionRate = 0.05M,
@@ -447,6 +447,8 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                         InterestBearingInstrumentType = product.InterestBearingInstrumentType,
                         Tenor = (product.MaturityDate.ToDateTime(TimeOnly.MinValue) - model.ValueDate.ToDateTime(TimeOnly.MinValue)).Days
                     };
+
+                    response.Tenor = (product.MaturityDate.ToDateTime(TimeOnly.MinValue) - model.ValueDate.ToDateTime(TimeOnly.MinValue)).Days;
                 }
 
                 if (!string.IsNullOrWhiteSpace(model.Depository))
