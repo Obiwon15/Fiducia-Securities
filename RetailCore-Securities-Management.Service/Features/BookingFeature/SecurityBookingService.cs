@@ -412,128 +412,125 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                         response.Errors.Add("Holding Period is required.");
                 }
 
+                var productQuery = await _repoProduct.GetAllQueryable(x => x.SecurityCode.Trim().ToLower() == model.SecurityCode.Trim().ToLower());
 
-                if (response.Errors.Count == 0)
+                var product = productQuery.FirstOrDefault();
+
+                if (product == null)
+                    response.Errors.Add($"Security Code '{model.SecurityCode}' does not exist in Products");
+
+                else
                 {
-                    var productQuery = await _repoProduct.GetAllQueryable(x => x.SecurityCode.Trim().ToLower() == model.SecurityCode.Trim().ToLower());
-                    var product = productQuery.FirstOrDefault();
-                    
-                    if (product == null)
-                        response.Errors.Add($"Security Code '{model.SecurityCode}' does not exist in products");
-                    
+                    response.ProductDetails = new ProductDetailsModel
+                    {
+                        Id = product.Id,
+                        SecurityName = product.SecurityName,
+                        SecurityCode = product.SecurityCode,
+                        Issuer = product.Issuer,
+                        ProductName = product.ProductName,
+                        InstrumentName = product.InstrumentName,
+                        ISIN = product.ISIN,
+                        BloombergRefNo = product.BloombergRefNo,
+                        Description = product.Description,
+                        Currency = product.Currency,
+                        IssueDate = product.IssueDate,
+                        MaturityDate = product.MaturityDate,
+                        FirstSettlementDate = product.FirstSettlementDate,
+                        CouponRate = product.CouponRate,
+                        CouponFrequency = product.CouponFrequency,
+                        LastCouponDate = product.LastCouponDate,
+                        NextCouponDate = product.NextCouponDate,
+                        WithouholdingTax = product.WithouholdingTax,
+                        ProductType = product.ProductType,
+                        State = product.State,
+                        CountBasis = product.CountBasis,
+                        InterestBearingInstrumentType = product.InterestBearingInstrumentType,
+                        Tenor = (product.MaturityDate.ToDateTime(TimeOnly.MinValue) - model.ValueDate.ToDateTime(TimeOnly.MinValue)).Days
+                    };
+                }
+
+                if (!string.IsNullOrWhiteSpace(model.Depository))
+                {
+                    var validDepository = await ValidateDepositoryOrCounterPartyRecord(model.Depository, token);
+
+                    if (validDepository is not null)
+                        response.Depository = model.Depository;
+
+                    else
+                        response.Errors.Add($"Depository '{model.Depository}' does not exist");
+                }
+
+                if (!string.IsNullOrWhiteSpace(model.CounterParty))
+                {
+                    var validCounterParty = await ValidateDepositoryOrCounterPartyRecord(model.CounterParty, token);
+
+                    if (validCounterParty is not null)
+                    {
+                        response.CounterParty = model.CounterParty;
+                        response.CounterPartyId = validCounterParty.CounterPartyId;
+                    }
+
+                    else
+                        response.Errors.Add($"Counter Party '{model.CounterParty}' does not exist");
+                }
+
+                if (!string.IsNullOrWhiteSpace(model.CustomerPortfolioCode))
+                {
+                    var customerPortfolio = await _repoCustomerPortfolio.GetBy(c =>
+                                    c.PortfolioCode.Trim().ToLower() == model.CustomerPortfolioCode.Trim().ToLower() &&
+                                    c.AccountNumber.Trim().ToLower() == model.CustomerAccountNo.Trim().ToLower()
+                    );
+
+                    if (customerPortfolio == null)
+                        response.Errors.Add($"Customer Portfolio Code '{model.CustomerPortfolioCode}' or Account Number '{model.CustomerAccountNo}' does not match");
+                }
+
+                //Apply Commission
+                if (ClassifyYN(model.ApplyCommission).Value)
+                {
+                    if (product.Commsission == Guid.Empty)
+                        response.Errors.Add($"There is no configured commission Charge on product factory for Product {model.SecurityCode}");
+
                     else
                     {
-                        response.ProductDetails = new ProductDetailsModel
-                        {
-                            Id = product.Id,
-                            SecurityName = product.SecurityName,
-                            SecurityCode = product.SecurityCode,
-                            Issuer = product.Issuer,
-                            ProductName = product.ProductName,
-                            InstrumentName = product.InstrumentName,
-                            ISIN = product.ISIN,
-                            BloombergRefNo = product.BloombergRefNo,
-                            Description = product.Description,
-                            Currency = product.Currency,
-                            IssueDate = product.IssueDate,
-                            MaturityDate = product.MaturityDate,
-                            FirstSettlementDate = product.FirstSettlementDate,
-                            CouponRate = product.CouponRate,
-                            CouponFrequency = product.CouponFrequency,
-                            LastCouponDate = product.LastCouponDate,
-                            NextCouponDate = product.NextCouponDate,
-                            WithouholdingTax = product.WithouholdingTax,
-                            ProductType = product.ProductType,
-                            State = product.State,
-                            CountBasis = product.CountBasis,
-                            InterestBearingInstrumentType = product.InterestBearingInstrumentType,
-                            Tenor = (product.MaturityDate.ToDateTime(TimeOnly.MinValue) - model.ValueDate.ToDateTime(TimeOnly.MinValue)).Days
-                        };
-                    }
+                        decimal? commissionRate = model.CommissionRate;
 
-                    if (!string.IsNullOrWhiteSpace(model.Depository))
-                    {
-                        var validDepository = await ValidateDepositoryOrCounterPartyRecord(model.Depository, token);
-                        
-                        if (validDepository is not null)
-                            response.Depository = model.Depository;
-                       
-                        else
-                            response.Errors.Add($"Depository '{model.Depository}' does not exist");
-                    }
-
-                    if (!string.IsNullOrWhiteSpace(model.CounterParty))
-                    {
-                        var validCounterParty = await ValidateDepositoryOrCounterPartyRecord(model.CounterParty, token);
-                       
-                        if (validCounterParty is not null)
-                        {
-                            response.CounterParty = model.CounterParty;
-                            response.CounterPartyId = validCounterParty.CounterPartyId;
-                        }
-                      
-                        else
-                            response.Errors.Add($"Counter Party '{model.CounterParty}' does not exist");
-                    }
-
-                    if (!string.IsNullOrWhiteSpace(model.CustomerPortfolioCode))
-                    {
-                        var customerPortfolio = await _repoCustomerPortfolio.GetBy(c =>
-                                        c.PortfolioCode.Trim().ToLower() == model.CustomerPortfolioCode.Trim().ToLower() &&
-                                        c.AccountNumber.Trim().ToLower() == model.CustomerAccountNo.Trim().ToLower()
-                        );
-
-                        if (customerPortfolio == null)
-                            response.Errors.Add($"Customer Portfolio Code '{model.CustomerPortfolioCode}' or Account Number '{model.CustomerAccountNo}' does not match");
-                    }
-
-                    //Apply Commission
-                    if (ClassifyYN(model.ApplyCommission).Value)
-                    {
-                        if (product.Commsission == Guid.Empty)
-                            response.Errors.Add($"There is no configured commission Charge on product factory for Product {model.SecurityCode}");
+                        if (commissionRate.HasValue)
+                            await ApplyCommission_SoloTrade_Validate(response, product, token, commissionRate);
 
                         else
-                        {
-                            decimal? commissionRate = model.CommissionRate;
-
-                            if (commissionRate.HasValue)
-                                await ApplyCommission_SoloTrade_Validate(response, product, token, commissionRate);
-
-                            else
-                                await ApplyCommission_SoloTrade_Validate(response, product, token, null);
-                        }
+                            await ApplyCommission_SoloTrade_Validate(response, product, token, null);
                     }
+                }
 
-                    //Apply FMDQ Charge
-                    if (ClassifyYN(model.ApplyFmdqCharge).Value)
-                    {
-                        if (product.FmdqCharge == Guid.Empty || product.FmdqCharge is null)
-                            response.Errors.Add($"There is no configured FMDQ Charge on product factory for Product {model.SecurityCode}");
+                //Apply FMDQ Charge
+                if (ClassifyYN(model.ApplyFmdqCharge).Value)
+                {
+                    if (product.FmdqCharge == Guid.Empty || product.FmdqCharge is null)
+                        response.Errors.Add($"There is no configured FMDQ Charge on product factory for Product {model.SecurityCode}");
 
-                        else
-                            await ApplyFmdqCharge_SoloTrade_Validate(response, product, token);
-                    }
+                    else
+                        await ApplyFmdqCharge_SoloTrade_Validate(response, product, token);
+                }
 
-                    //Apply Sec And Fmdq Charge
-                    if (ClassifyYN(model.ApplySECAndFmdqCharge).Value)
-                    {
-                        if (product.SecAndFmdqCharge == Guid.Empty || product.FmdqCharge is null)
-                            response.Errors.Add($"There is no configured sec and Fmdq Charge on product factory for Product {model.SecurityCode}");
+                //Apply Sec And Fmdq Charge
+                if (ClassifyYN(model.ApplySECAndFmdqCharge).Value)
+                {
+                    if (product.SecAndFmdqCharge == Guid.Empty || product.FmdqCharge is null)
+                        response.Errors.Add($"There is no configured sec and Fmdq Charge on product factory for Product {model.SecurityCode}");
 
-                        else
-                            await ApplySecAndFmdqCharge_SoloTrade_Validate(response, product, token);
-                    }
+                    else
+                        await ApplySecAndFmdqCharge_SoloTrade_Validate(response, product, token);
+                }
 
-                    //Apply Custody Fee
-                    if (ClassifyYN(model.ApplyCustodyFee).Value && model.HoldingPeriod.HasValue)
-                    {
-                        if (product.CustodyCharge == Guid.Empty || product.FmdqCharge is null)
-                            response.Errors.Add($"There is no configured custody charge on product factory for Product {model.SecurityCode}");
+                //Apply Custody Fee
+                if (ClassifyYN(model.ApplyCustodyFee).Value && model.HoldingPeriod.HasValue)
+                {
+                    if (product.CustodyCharge == Guid.Empty || product.FmdqCharge is null)
+                        response.Errors.Add($"There is no configured custody charge on product factory for Product {model.SecurityCode}");
 
-                        else
-                            await ApplyCustodyCharge_SoloTrade_Validate(response, product, token, model.HoldingPeriod.Value);
-                    }
+                    else
+                        await ApplyCustodyCharge_SoloTrade_Validate(response, product, token, model.HoldingPeriod.Value);
                 }
 
                 response.Status = response.Errors.Count == 0;
@@ -691,11 +688,11 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                     response.Status = false;
 
                 // Skip further processing if already invalid
-                if (!response.Status)
-                {
-                    results.Add(response);
-                    continue;
-                }
+                //if (!response.Status)
+                //{
+                //    results.Add(response);
+                //    continue;
+                //}
 
                 if (ClassifyYN(model.ApplyCommission).Value)
                 {
