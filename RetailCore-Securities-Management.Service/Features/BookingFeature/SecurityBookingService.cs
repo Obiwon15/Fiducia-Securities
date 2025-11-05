@@ -1310,16 +1310,16 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                     }
                     else
                     {
-                        errors.Add($"Failed to calculate discount values for discount instrument {product.SecurityName}");
+                        errors.Add($"Failed to calculate discount values for discount instrument {product.SecurityName} in the All_PN_Calculation method");
                         return null;
                     }
                 }
 
                 return booking;
             }
-            catch
+            catch(Exception ex)
             {
-                errors.Add($"Error calculating values for instrument {product.SecurityName}");
+                errors.Add($"Error calculating values for instrument {product.SecurityName} | {ex.Message}");
                 return null;
             }
         }
