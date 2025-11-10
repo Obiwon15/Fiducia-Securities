@@ -1057,7 +1057,8 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                 CommissionRate = m.CommissionRate,
                 ApplyCommission = m.ApplyCommission,
                 ApplyFmdqCharge = m.ApplyFmdqCharge,
-                ApplySecAndFmdqCharge = m.ApplySecAndFmdqCharge
+                ApplySecAndFmdqCharge = m.ApplySecAndFmdqCharge,
+                NetSettlement = m.NetSettlement,
             }).ToList();
 
             var securityCodes = newBookingModels
