@@ -1,4 +1,5 @@
 ﻿using Excel.FinancialFunctions;
+using Microsoft.Extensions.Logging;
 using RetailCore_Securities_Management.Domain.Common;
 using RetailCore_Securities_Management.Domain.Entities;
 using RetailCore_Securities_Management.Domain.Entities.Booking;
@@ -38,8 +39,9 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
         private readonly IGenericRepository<PortfolioCategory> _repoPortfolioCategory;
         private readonly ICustomerPortfolioService _customerPortfolioService;
         private readonly IHttpHelper _htppHelper;
+        private readonly ILogger<SecurityBookingRequestService> _logger;
 
-        public SecurityBookingRequestService(IGenericRepository<SecurityBooking> securityBookingRepository, IGenericRepository<SecurityBookingRequest> securityBookingRequestRepository, ISecurityActivityLogService activitylogService, IGenericRepository<Product> repoProduct, IAccountEntry accountingEntry, IBondCalculationService calculator, IGenericRepository<SecurityTransaction> repoTransaction, IGenericRepository<SubAccount> repoSubAccount, IGenericRepository<CouponSchedule> securityCouponDates, IGenericRepository<CustomerSecurityBooking> customerBooking, IDiscountCalculatorService discountCalc, IGenericRepository<PledgeInstrument> repoPledgeInstruments, IJournalPostService journalPostService, IGenericRepository<PortfolioCategory> repoPortfolioCategory, ICustomerPortfolioService customerPortfolioService, IDiscountAccountEntry discountAccountEntry, IHttpHelper htppHelper)
+        public SecurityBookingRequestService(IGenericRepository<SecurityBooking> securityBookingRepository, IGenericRepository<SecurityBookingRequest> securityBookingRequestRepository, ISecurityActivityLogService activitylogService, IGenericRepository<Product> repoProduct, IAccountEntry accountingEntry, IBondCalculationService calculator, IGenericRepository<SecurityTransaction> repoTransaction, IGenericRepository<SubAccount> repoSubAccount, IGenericRepository<CouponSchedule> securityCouponDates, IGenericRepository<CustomerSecurityBooking> customerBooking, IDiscountCalculatorService discountCalc, IGenericRepository<PledgeInstrument> repoPledgeInstruments, IJournalPostService journalPostService, IGenericRepository<PortfolioCategory> repoPortfolioCategory, ICustomerPortfolioService customerPortfolioService, IDiscountAccountEntry discountAccountEntry, IHttpHelper htppHelper, ILogger<SecurityBookingRequestService> logger)
         {
             _securityBookingRepository = securityBookingRepository;
             _repo = securityBookingRequestRepository;
@@ -58,6 +60,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
             _customerPortfolioService = customerPortfolioService;
             _discountAccountEntry = discountAccountEntry;
             _htppHelper = htppHelper;
+            _logger = logger;
         }
 
         public async Task<AppResponse<bool>> Delete(Guid requestId, AppUser user)
@@ -2450,12 +2453,6 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
             }
 
             await HandleTPSBulkTransactionsUpload(request, user, model, securityBooking, product, description, existed, existingSecurity);
-
-            request.RequestStatus = RequestStatus.Approved;
-            request.JournalPostingReference = null;
-
-            await _repo.UpdateAsync(request);
-
             await _activitylogService.AddLog(new() { Description = "Third Party Settlement approved successfully (Pending posting)", SecurityBookingRequestId = request.Id });
 
             return securityBooking;
@@ -2548,6 +2545,14 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
             var grouped = securityBookings
                 .GroupBy(x => new { CustomerPortfolioId = x.CustomerPortfolioId.Value, ProductType = x.ProductType })
                 .ToList();
+
+            // Logger grouped booking
+            _logger.LogInformation("Grouped bookings: {@Summary}", grouped.Select(g => new
+                                                 {
+                                                     g.Key.CustomerPortfolioId,
+                                                     g.Key.ProductType,
+                                                     Count = g.Count()
+                                                 }));
 
             int groupsPosted = 0;
             var errors = new List<string>();
@@ -2705,6 +2710,11 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                                         allJournalPayloads.Add($"Consideration: {journalDetails.ConsiderationJournalPayload}");
                                     if (!string.IsNullOrEmpty(journalDetails.ConsiderationJournalResponse))
                                         allJournalResponses.Add($"Consideration: {journalDetails.ConsiderationJournalResponse}");
+
+                                    if (!string.IsNullOrEmpty(journalDetails.SecAndFmdqJournalPayload))
+                                        allJournalPayloads.Add($"FMDQ: {journalDetails.SecAndFmdqJournalPayload}");
+                                    if (!string.IsNullOrEmpty(journalDetails.SecAndFmdqJournalResponse))
+                                        allJournalResponses.Add($"FMDQ: {journalDetails.SecAndFmdqJournalResponse}");
 
                                     txn.JournalPayload = string.Join(" | ", allJournalPayloads);
                                     txn.JournalResponse = string.Join(" | ", allJournalResponses);
