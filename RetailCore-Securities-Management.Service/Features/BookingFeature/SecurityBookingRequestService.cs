@@ -1608,9 +1608,13 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                 }
                 else //Booking type is customer
                 {
-                    securityBooking.FaceValue -= model.FaceValue.Value;
-                    securityBooking.Position -= model.FaceValue.Value;
-                    securityBooking.Consideration -= model.Consideration.Value;
+                    //securityBooking.FaceValue -= model.FaceValue.Value;
+                    //securityBooking.Position -= model.FaceValue.Value;
+                    //securityBooking.Consideration -= model.Consideration.Value;
+
+                    securityBooking.FaceValue = model.FaceValue.Value;
+                    securityBooking.Position = model.FaceValue.Value;
+                    securityBooking.Consideration = model.Consideration.Value;
                 }
 
                 securityBooking.Discount_Premium = calc.DiscountPremiumAmount;
