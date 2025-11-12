@@ -66,13 +66,15 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
                 });
             }
 
-            journal.AddCreditEntry(new()
+            if (AsPositive(calc.MtmAdjtAmtLongSaleShortBuy) != 0)
             {
-                creditAccountNumber = glMapping.Mtm_Adjustment_Account,
-                creditAmount = AsPositive( calc.MtmAdjtAmtLongSaleShortBuy),
-                creditNarration = $"MTM  {bookingInfo.SecurityName} {bookingInfo.Portfolio_Type_Category.ToString()}"
-            });
-
+                journal.AddCreditEntry(new()
+                {
+                    creditAccountNumber = glMapping.Mtm_Adjustment_Account,
+                    creditAmount = AsPositive(calc.MtmAdjtAmtLongSaleShortBuy),
+                    creditNarration = $"MTM  {bookingInfo.SecurityName} {bookingInfo.Portfolio_Type_Category.ToString()}"
+                });
+            }
 
             journal.AddCreditEntry(new()
             {
