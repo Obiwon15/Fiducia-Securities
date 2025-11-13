@@ -56,14 +56,15 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
                     debitNarration = $"discount/premium Sale of {bookingInfo.SecurityName} {bookingInfo.Portfolio_Type_Category.ToString()} "
                 });
             }
-            else
+
+            else if (AsPositive(calc.DiscountPremiumAmountShortBuyLongSale) > 0)
             {
-                journal.AddCreditEntry(new()
-                {
-                    creditAccountNumber = glMapping.Discount_PremiumAccount,
-                    creditAmount = AsPositive(calc.DiscountPremiumAmountShortBuyLongSale),
-                    creditNarration = $"discount/premium Sale of {bookingInfo.SecurityName} {bookingInfo.Portfolio_Type_Category.ToString()} "
-                });
+                    journal.AddCreditEntry(new()
+                    {
+                        creditAccountNumber = glMapping.Discount_PremiumAccount,
+                        creditAmount = AsPositive(calc.DiscountPremiumAmountShortBuyLongSale),
+                        creditNarration = $"discount/premium Sale of {bookingInfo.SecurityName} {bookingInfo.Portfolio_Type_Category.ToString()} "
+                    });
             }
 
             if (AsPositive(calc.MtmAdjtAmtLongSaleShortBuy) != 0)
