@@ -140,19 +140,6 @@ namespace RetailCore_Securities_Management.Service.Features.GLMappingFeature.Por
                 DiscountConsiderationAccountName = record.DiscountConsiderationAccountName,
             };
 
-            record.RecentlyUpdated = false;
-            record.RecentlyUpdatedMeta = null;
-            await _repo.UpdateAsync(record);
-
-            // Get product details for logging
-            //var options = new JsonSerializerOptions { PropertyNamingPolicy = JsonNamingPolicy.CamelCase };
-            //string auditLogJson = JsonSerializer.Serialize<AuditLogDTO>(new AuditLogDTO
-            //{
-            //    productId = model.Id == null ? "" : model.Id.ToString(),
-            //    productName = model.ProductInfo.ProductName == null ? "" : model.ProductInfo.ProductName.ToString(),
-            //    productType = model.ProductType == null ? "" : model.ProductType.ToString(),
-            //}, options);
-
             return new AppResponse<PortfolioCategoryDetailsModel>(model, "portfolio details", null);
 
         }
