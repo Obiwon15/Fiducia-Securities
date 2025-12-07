@@ -625,6 +625,12 @@ namespace RetailCore_Securities_Management.Infrastructure.Migrations
                     b.Property<string>("Currency")
                         .HasColumnType("text");
 
+                    b.Property<string>("CustodyChargeMetaInfo")
+                        .HasColumnType("text");
+
+                    b.Property<decimal?>("CustodyChargeRate")
+                        .HasColumnType("numeric");
+
                     b.Property<decimal?>("CustodyFee")
                         .HasColumnType("numeric");
 
@@ -664,6 +670,9 @@ namespace RetailCore_Securities_Management.Infrastructure.Migrations
                     b.Property<decimal>("FaceValue")
                         .HasColumnType("numeric");
 
+                    b.Property<int>("HoldingPeriod")
+                        .HasColumnType("integer");
+
                     b.Property<string>("Issuer")
                         .HasColumnType("text");
 
@@ -697,6 +706,9 @@ namespace RetailCore_Securities_Management.Infrastructure.Migrations
                     b.Property<int>("ProductType")
                         .HasColumnType("integer");
 
+                    b.Property<decimal>("Rate")
+                        .HasColumnType("numeric");
+
                     b.Property<bool>("RecentlyUpdated")
                         .HasColumnType("boolean");
 
@@ -708,6 +720,9 @@ namespace RetailCore_Securities_Management.Infrastructure.Migrations
 
                     b.Property<int>("RedemptionApprovalStatus")
                         .HasColumnType("integer");
+
+                    b.Property<decimal?>("SecAndFMDQCharge")
+                        .HasColumnType("numeric");
 
                     b.Property<Guid?>("SecurityBookingRequestId")
                         .HasColumnType("uuid");
@@ -735,6 +750,15 @@ namespace RetailCore_Securities_Management.Infrastructure.Migrations
 
                     b.Property<Guid?>("SubAccountId")
                         .HasColumnType("uuid");
+
+                    b.Property<Guid?>("SubPortfolioId")
+                        .HasColumnType("uuid");
+
+                    b.Property<bool>("TakeCustodyCharge")
+                        .HasColumnType("boolean");
+
+                    b.Property<int>("Tenor")
+                        .HasColumnType("integer");
 
                     b.Property<DateOnly>("TradeDate")
                         .HasColumnType("date");
@@ -830,6 +854,12 @@ namespace RetailCore_Securities_Management.Infrastructure.Migrations
                     b.Property<string>("Created_By_Id")
                         .HasColumnType("text");
 
+                    b.Property<string>("CustodyChargeMetaInfo")
+                        .HasColumnType("text");
+
+                    b.Property<decimal?>("CustodyChargeRate")
+                        .HasColumnType("numeric");
+
                     b.Property<bool>("Deleted")
                         .HasColumnType("boolean");
 
@@ -841,6 +871,9 @@ namespace RetailCore_Securities_Management.Infrastructure.Migrations
 
                     b.Property<string>("Department")
                         .HasColumnType("text");
+
+                    b.Property<int>("HoldingPeriod")
+                        .HasColumnType("integer");
 
                     b.Property<Guid>("InitiatorId")
                         .HasColumnType("uuid");
@@ -858,6 +891,9 @@ namespace RetailCore_Securities_Management.Infrastructure.Migrations
                         .HasColumnType("text");
 
                     b.Property<decimal?>("NetSettlement")
+                        .HasColumnType("numeric");
+
+                    b.Property<decimal>("Rate")
                         .HasColumnType("numeric");
 
                     b.Property<string>("Reason")
@@ -898,6 +934,12 @@ namespace RetailCore_Securities_Management.Infrastructure.Migrations
 
                     b.Property<decimal?>("SellYield")
                         .HasColumnType("numeric");
+
+                    b.Property<bool>("TakeCustodyCharge")
+                        .HasColumnType("boolean");
+
+                    b.Property<int>("Tenor")
+                        .HasColumnType("integer");
 
                     b.Property<DateTime>("Updated_At")
                         .HasColumnType("timestamp with time zone");
@@ -1092,6 +1134,18 @@ namespace RetailCore_Securities_Management.Infrastructure.Migrations
 
                     b.Property<decimal>("Price")
                         .HasColumnType("numeric");
+
+                    b.Property<decimal?>("SecAndFMDQCharge")
+                        .HasColumnType("numeric");
+
+                    b.Property<string>("SecAndFmdqCreditNarration")
+                        .HasColumnType("text");
+
+                    b.Property<string>("SecAndFmdqDebitNarration")
+                        .HasColumnType("text");
+
+                    b.Property<string>("SecAndFmdqJournalRemarks")
+                        .HasColumnType("text");
 
                     b.Property<Guid>("SecurityBookingId")
                         .HasColumnType("uuid");
@@ -2285,6 +2339,9 @@ namespace RetailCore_Securities_Management.Infrastructure.Migrations
                     b.Property<string>("Currency")
                         .HasColumnType("text");
 
+                    b.Property<Guid?>("CustodyCharge")
+                        .HasColumnType("uuid");
+
                     b.Property<bool>("Deleted")
                         .HasColumnType("boolean");
 
@@ -2302,6 +2359,9 @@ namespace RetailCore_Securities_Management.Infrastructure.Migrations
 
                     b.Property<DateOnly>("FirstSettlementDate")
                         .HasColumnType("date");
+
+                    b.Property<Guid?>("FmdqCharge")
+                        .HasColumnType("uuid");
 
                     b.Property<string>("ISIN")
                         .HasColumnType("text");
@@ -3013,6 +3073,89 @@ namespace RetailCore_Securities_Management.Infrastructure.Migrations
                     b.HasKey("Id");
 
                     b.ToTable("SubAccountRequests");
+                });
+
+            modelBuilder.Entity("RetailCore_Securities_Management.Domain.Entities.SubPortfolio", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime?>("ApprovedOn")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Approved_By")
+                        .HasColumnType("text");
+
+                    b.Property<string>("Approved_By_BranchName")
+                        .HasColumnType("text");
+
+                    b.Property<string>("Approved_By_Branch_Id")
+                        .HasColumnType("text");
+
+                    b.Property<string>("Approved_By_Id")
+                        .HasColumnType("text");
+
+                    b.Property<int>("Classification")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Code")
+                        .HasColumnType("text");
+
+                    b.Property<DateTime>("Created_At")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Created_By")
+                        .HasColumnType("text");
+
+                    b.Property<string>("Created_By_Branch")
+                        .HasColumnType("text");
+
+                    b.Property<string>("Created_By_BranchName")
+                        .HasColumnType("text");
+
+                    b.Property<string>("Created_By_Id")
+                        .HasColumnType("text");
+
+                    b.Property<string>("Currency")
+                        .HasColumnType("text");
+
+                    b.Property<bool>("Deleted")
+                        .HasColumnType("boolean");
+
+                    b.Property<DateTime?>("Deleted_At")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Deleted_By_Id")
+                        .HasColumnType("text");
+
+                    b.Property<string>("Department")
+                        .HasColumnType("text");
+
+                    b.Property<string>("Description")
+                        .HasColumnType("text");
+
+                    b.Property<string>("Name")
+                        .HasColumnType("text");
+
+                    b.Property<int>("Status")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTime>("Updated_At")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Classification");
+
+                    b.HasIndex("Code")
+                        .IsUnique();
+
+                    b.HasIndex("Currency");
+
+                    b.HasIndex("Status");
+
+                    b.ToTable("SubPortfolios");
                 });
 
             modelBuilder.Entity("RetailCore_Securities_Management.Domain.Entities.Booking.CouponSchedule", b =>

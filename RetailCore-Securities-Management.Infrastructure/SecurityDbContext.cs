@@ -41,6 +41,7 @@ namespace RetailCore_Securities_Management.Infrastructure
         public DbSet<SecurityActivityLog> SecurityBookingActivityLogs { get; set; }
         public DbSet<SubAccount> SubAccounts { get; set; }
         public DbSet<SubAccountRequest> SubAccountRequests { get; set; }
+        public DbSet<SubPortfolio> SubPortfolios { get; set; }
 
         public DbSet<SecurityTransaction> SecurityTransactions { get; set; }   
         public DbSet<CorporateCoupon> CorporateCoupons { get; set; }
@@ -113,6 +114,12 @@ namespace RetailCore_Securities_Management.Infrastructure
             modelBuilder.Entity<SecurityBookingRequest>().HasIndex(i => i.Created_By);
 
             modelBuilder.Entity<CustomerPortfolio>().HasIndex(i => i.AccountName);
+
+            modelBuilder.Entity<SubPortfolio>().HasQueryFilter(s => !s.Deleted);
+            modelBuilder.Entity<SubPortfolio>().HasIndex(i => i.Code).IsUnique();
+            modelBuilder.Entity<SubPortfolio>().HasIndex(i => i.Classification);
+            modelBuilder.Entity<SubPortfolio>().HasIndex(i => i.Currency);
+            modelBuilder.Entity<SubPortfolio>().HasIndex(i => i.Status);
           //  modelBuilder.Entity<CustomerPortfolio>().HasIndex(i => i.Created_By);
 
             //modelBuilder.Entity<CustomerPortfolio>()

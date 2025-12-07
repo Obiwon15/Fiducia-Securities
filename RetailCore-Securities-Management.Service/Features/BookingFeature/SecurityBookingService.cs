@@ -44,9 +44,10 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
         private readonly IHttpHelper _htppHelper;
         private readonly ILoginService _loginService;
         private readonly ILogger<SecurityBookingService> _logger;
+        private readonly IGenericRepository<SubPortfolio> _repoSubPortfolio;
 
         public SecurityBookingService(IGenericRepository<SecurityBooking> repo, IGenericRepository<SecurityBookingRequest> repoRequest, ISecurityActivityLogService activitylogService, IAccountEntry accountingEntry, IBondCalculationService calculator, IGenericRepository<Product> repoProduct, ISecurityBookingRequestService bookingRequestService, IGenericRepository<SecurityTransaction> repoSecurityTransaction, IGenericRepository<CouponSchedule> repoCouponSchedule, IGenericRepository<CustomerPortfolio> repoCustomerPortfolio,
-            IBondCalculationService bondCalculationService, IDiscountCalculatorService discountCalculatorService, IWebHostEnvironment env, IHttpContextAccessor httpContextAccessor, IHttpHelper htppHelper, ILoginService loginService, ILogger<SecurityBookingService> logger)
+            IBondCalculationService bondCalculationService, IDiscountCalculatorService discountCalculatorService, IWebHostEnvironment env, IHttpContextAccessor httpContextAccessor, IHttpHelper htppHelper, ILoginService loginService, ILogger<SecurityBookingService> logger, IGenericRepository<SubPortfolio> repoSubPortfolio)
         {
             _repo = repo;
             _repoRequest = repoRequest;
@@ -65,6 +66,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
             _htppHelper = htppHelper;
             _loginService = loginService;
             _logger = logger;
+            _repoSubPortfolio = repoSubPortfolio;
         }
 
         public async Task<AppResponse<Guid>> Add(NewBookingModel model, AppUser user, string token)
@@ -1593,6 +1595,34 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
             return (true, "Request saved", request);
         }
 
+
+        private async Task ValidateSubPortfolioForTrade(Guid subPortfolioId, Guid? productId)
+        {
+            var subPortfolio = await _repoSubPortfolio.GetByIdAsync(subPortfolioId);
+            if (subPortfolio == null || subPortfolio.Deleted)
+            {
+                throw new ValidationException("Sub-portfolio not found");
+            }
+
+            if (subPortfolio.Status == SubPortfolioStatus.Inactive)
+            {
+                throw new ValidationException($"Cannot book trade into inactive sub-portfolio '{subPortfolio.Code}'. Sub-portfolio must be Active to accept new trades.");
+            }
+
+            if (productId.HasValue)
+            {
+                var product = await _repoProduct.GetByIdAsync(productId.Value);
+                if (product != null)
+                {
+                    if (!string.Equals(product.Currency?.Trim(), subPortfolio.Currency?.Trim(), StringComparison.OrdinalIgnoreCase))
+                    {
+                        throw new ValidationException(
+                            $"Currency mismatch: Instrument currency '{product.Currency}' does not match sub-portfolio currency '{subPortfolio.Currency}'. " +
+                            $"Instrument.Currency must equal SubPortfolio.Currency to book this trade.");
+                    }
+                }
+            }
+        }
 
         #endregion
     }

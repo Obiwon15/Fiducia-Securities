@@ -22,6 +22,7 @@ using RetailCore_Securities_Management.Service.Features.NotificationFeature;
 using RetailCore_Securities_Management.Service.Features.PermissionFeature;
 using RetailCore_Securities_Management.Service.Features.ProductFeature;
 using RetailCore_Securities_Management.Service.Features.ProductRequestFeature;
+using RetailCore_Securities_Management.Service.Features.SubPortfolioFeature;
 using RetailCore_Securities_Management.Service.Features.UserFeature;
 using RetailCore_Securities_Management.Service.Util;
 using System;
@@ -53,6 +54,7 @@ namespace RetailCore_Securities_Management.Service
             services.AddTransient<IPortfolioCategoryRequestService, PortfolioCategoryRequestService>();
             services.AddTransient<ICustomerPortfolioRequestService, CustomerPortfolioRequestService>();
             services.AddTransient<ICustomerPortfolioService, CustomerPortfolioService>();
+            services.AddTransient<ISubPortfolioService, SubPortfolioService>();
 
             services.AddTransient<IJournalPostService,JournalPostingService>();
             services.AddTransient<IServiceKey, ServiceKeyService>();

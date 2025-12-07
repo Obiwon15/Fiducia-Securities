@@ -26,6 +26,7 @@ namespace RetailCore_Securities_Management.Domain.Entities.Booking
         #region for customers
         public Guid? CustomerPortfolioId { get; set; }
         public Guid? SubAccountId { get; set; }
+        public Guid? SubPortfolioId { get; set; }
         #endregion
 
 
