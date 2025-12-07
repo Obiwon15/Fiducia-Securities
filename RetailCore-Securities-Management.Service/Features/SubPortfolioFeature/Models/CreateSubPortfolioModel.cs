@@ -7,23 +7,18 @@ namespace RetailCore_Securities_Management.Service.Features.SubPortfolioFeature.
     public class CreateSubPortfolioModel : IValidatableObject
     {
         [Required(ErrorMessage = "Name is required")]
-        [StringLength(200, ErrorMessage = "Name cannot exceed 200 characters")]
         public string Name { get; set; }
 
         [Required(ErrorMessage = "Code is required")]
-        [StringLength(50, ErrorMessage = "Code cannot exceed 50 characters")]
         public string Code { get; set; }
 
         [Required(ErrorMessage = "Classification is required")]
         public Portfolio_Type_Category Classification { get; set; }
 
         [Required(ErrorMessage = "Currency is required")]
-        [StringLength(3, MinimumLength = 3, ErrorMessage = "Currency must be 3 characters")]
         public string Currency { get; set; }
 
         public SubPortfolioStatus Status { get; set; } = SubPortfolioStatus.Active;
-
-        [StringLength(500, ErrorMessage = "Description cannot exceed 500 characters")]
         public string Description { get; set; }
 
         public IEnumerable<ValidationResult> Validate(ValidationContext validationContext)

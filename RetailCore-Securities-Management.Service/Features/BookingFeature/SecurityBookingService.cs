@@ -223,6 +223,11 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
 
             }
 
+            if (model.SubPortfolioId.HasValue)
+            {
+                await ValidateSubPortfolioForTrade(model.SubPortfolioId.Value, model.ProductId);
+            }
+
             BookingMapper.RequestMapping(model, requestType, actiontype, user, options, request);
             
             request.RequestStatus = RequestStatus.InReview;
@@ -1572,6 +1577,11 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                 if (model.Consideration == null)
                     throw new ValidationException("Consideration is required (should be calculated by frontend)");
 
+            }
+
+            if (model.SubPortfolioId.HasValue)
+            {
+                await ValidateSubPortfolioForTrade(model.SubPortfolioId.Value, model.ProductId);
             }
 
             BookingMapper.RequestMapping(model, requestType, actiontype, user, options, request);
