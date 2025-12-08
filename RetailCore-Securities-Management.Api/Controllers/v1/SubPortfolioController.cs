@@ -43,6 +43,22 @@ namespace RetailCore_Securities_Management.Api.Controllers.v1
             return Ok(result);
         }
 
+        [HttpPut("activate/{id}")]
+        [ProducesResponseType(typeof(AppResponse<bool>), 200)]
+        public async Task<IActionResult> Activate([FromRoute] Guid id)
+        {
+            var result = await _service.ActivateSubPortfolio(id, CurrentUser);
+            return Ok(result);
+        }
+
+        [HttpPut("deactivate/{id}")]
+        [ProducesResponseType(typeof(AppResponse<bool>), 200)]
+        public async Task<IActionResult> Deactivate([FromRoute] Guid id)
+        {
+            var result = await _service.DeactivateSubPortfolio(id, CurrentUser);
+            return Ok(result);
+        }
+
         [HttpGet("{id}")]
         [ProducesResponseType(typeof(AppResponse<SubPortfolioDetailsModel>), 200)]
         public async Task<IActionResult> GetById([FromRoute] Guid id)
