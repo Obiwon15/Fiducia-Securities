@@ -148,6 +148,55 @@ namespace RetailCore_Securities_Management.Service.Features.SubPortfolioFeature
             return new AppResponse<bool>(true, "Sub-portfolio deleted successfully", null);
         }
 
+        public async Task<AppResponse<bool>> ActivateSubPortfolio(Guid id, AppUser user)
+        {
+            var subPortfolio = await _repo.GetByIdAsync(id);
+            if (subPortfolio == null || subPortfolio.Deleted)
+            {
+                throw new ValidationException("Sub-portfolio not found");
+            }
+
+            if (subPortfolio.Status == SubPortfolioStatus.Active)
+            {
+                return new AppResponse<bool>(true, "Sub-portfolio is already active", null);
+            }
+
+            subPortfolio.Status = SubPortfolioStatus.Active;
+            subPortfolio.Updated_At = DateTime.UtcNow;
+
+            await _repo.UpdateAsync(subPortfolio);
+
+            return new AppResponse<bool>(true, "Sub-portfolio activated successfully", null);
+        }
+
+        public async Task<AppResponse<bool>> DeactivateSubPortfolio(Guid id, AppUser user)
+        {
+            var subPortfolio = await _repo.GetByIdAsync(id);
+            if (subPortfolio == null || subPortfolio.Deleted)
+            {
+                throw new ValidationException("Sub-portfolio not found");
+            }
+
+            if (subPortfolio.Status == SubPortfolioStatus.Inactive)
+            {
+                return new AppResponse<bool>(true, "Sub-portfolio is already inactive", null);
+            }
+
+            // Check if sub-portfolio has active positions
+            var hasActivePositions = await HasActivePositions(id);
+            if (hasActivePositions)
+            {
+                throw new ValidationException("Cannot deactivate sub-portfolio with active positions. Please close all positions first.");
+            }
+
+            subPortfolio.Status = SubPortfolioStatus.Inactive;
+            subPortfolio.Updated_At = DateTime.UtcNow;
+
+            await _repo.UpdateAsync(subPortfolio);
+
+            return new AppResponse<bool>(true, "Sub-portfolio deactivated successfully", null);
+        }
+
         public async Task<AppResponse<SubPortfolioDetailsModel>> GetSubPortfolioById(Guid id)
         {
             var subPortfolio = await _repo.GetByIdAsync(id);

@@ -10,6 +10,8 @@ namespace RetailCore_Securities_Management.Service.Features.SubPortfolioFeature
         Task<AppResponse<Guid>> CreateSubPortfolio(CreateSubPortfolioModel model, AppUser user);
         Task<AppResponse<Guid>> UpdateSubPortfolio(Guid id, UpdateSubPortfolioModel model, AppUser user);
         Task<AppResponse<bool>> DeleteSubPortfolio(Guid id, AppUser user);
+        Task<AppResponse<bool>> ActivateSubPortfolio(Guid id, AppUser user);
+        Task<AppResponse<bool>> DeactivateSubPortfolio(Guid id, AppUser user);
         Task<AppResponse<SubPortfolioDetailsModel>> GetSubPortfolioById(Guid id);
         Task<AppResponse<PagedResponse<List<SubPortfolioDetailsModel>>>> GetSubPortfolios(SubPortfolioFilterModel filter);
         Task<AppResponse<bool>> VerifyCodeUnique(string code, Guid? excludeId = null);
