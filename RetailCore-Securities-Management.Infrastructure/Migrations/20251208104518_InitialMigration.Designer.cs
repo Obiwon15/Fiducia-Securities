@@ -12,7 +12,7 @@ using RetailCore_Securities_Management.Infrastructure;
 namespace RetailCore_Securities_Management.Infrastructure.Migrations
 {
     [DbContext(typeof(SecurityDbContext))]
-    [Migration("20251207125509_InitialMigration")]
+    [Migration("20251208104518_InitialMigration")]
     partial class InitialMigration
     {
         /// <inheritdoc />
@@ -752,9 +752,6 @@ namespace RetailCore_Securities_Management.Infrastructure.Migrations
                         .HasColumnType("numeric");
 
                     b.Property<Guid?>("SubAccountId")
-                        .HasColumnType("uuid");
-
-                    b.Property<Guid?>("SubPortfolioId")
                         .HasColumnType("uuid");
 
                     b.Property<bool>("TakeCustodyCharge")
@@ -3076,89 +3073,6 @@ namespace RetailCore_Securities_Management.Infrastructure.Migrations
                     b.HasKey("Id");
 
                     b.ToTable("SubAccountRequests");
-                });
-
-            modelBuilder.Entity("RetailCore_Securities_Management.Domain.Entities.SubPortfolio", b =>
-                {
-                    b.Property<Guid>("Id")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("uuid");
-
-                    b.Property<DateTime?>("ApprovedOn")
-                        .HasColumnType("timestamp with time zone");
-
-                    b.Property<string>("Approved_By")
-                        .HasColumnType("text");
-
-                    b.Property<string>("Approved_By_BranchName")
-                        .HasColumnType("text");
-
-                    b.Property<string>("Approved_By_Branch_Id")
-                        .HasColumnType("text");
-
-                    b.Property<string>("Approved_By_Id")
-                        .HasColumnType("text");
-
-                    b.Property<int>("Classification")
-                        .HasColumnType("integer");
-
-                    b.Property<string>("Code")
-                        .HasColumnType("text");
-
-                    b.Property<DateTime>("Created_At")
-                        .HasColumnType("timestamp with time zone");
-
-                    b.Property<string>("Created_By")
-                        .HasColumnType("text");
-
-                    b.Property<string>("Created_By_Branch")
-                        .HasColumnType("text");
-
-                    b.Property<string>("Created_By_BranchName")
-                        .HasColumnType("text");
-
-                    b.Property<string>("Created_By_Id")
-                        .HasColumnType("text");
-
-                    b.Property<string>("Currency")
-                        .HasColumnType("text");
-
-                    b.Property<bool>("Deleted")
-                        .HasColumnType("boolean");
-
-                    b.Property<DateTime?>("Deleted_At")
-                        .HasColumnType("timestamp with time zone");
-
-                    b.Property<string>("Deleted_By_Id")
-                        .HasColumnType("text");
-
-                    b.Property<string>("Department")
-                        .HasColumnType("text");
-
-                    b.Property<string>("Description")
-                        .HasColumnType("text");
-
-                    b.Property<string>("Name")
-                        .HasColumnType("text");
-
-                    b.Property<int>("Status")
-                        .HasColumnType("integer");
-
-                    b.Property<DateTime>("Updated_At")
-                        .HasColumnType("timestamp with time zone");
-
-                    b.HasKey("Id");
-
-                    b.HasIndex("Classification");
-
-                    b.HasIndex("Code")
-                        .IsUnique();
-
-                    b.HasIndex("Currency");
-
-                    b.HasIndex("Status");
-
-                    b.ToTable("SubPortfolios");
                 });
 
             modelBuilder.Entity("RetailCore_Securities_Management.Domain.Entities.Booking.CouponSchedule", b =>
