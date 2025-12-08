@@ -15,7 +15,6 @@ using System.Text.Json;
 using System.Threading.Tasks;
 using System.ComponentModel.DataAnnotations;
 using RetailCore_Securities_Management.Service.Features.CustomerPortfolioFeature.Model;
-using RetailCore_Securities_Management.Infrastructure.Migrations;
 using RetailCore_Securities_Management.Service.Features.CustomerPortfolioRequestFeature.Model;
 using Azure.Core;
 

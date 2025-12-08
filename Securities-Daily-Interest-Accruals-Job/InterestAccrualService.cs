@@ -4,7 +4,6 @@ using Newtonsoft.Json;
 using RetailCore_Securities_Management.Domain.Entities.GLMapping;
 using RetailCore_Securities_Management.Domain.Models;
 using RetailCore_Securities_Management.Infrastructure.Data;
-using RetailCore_Securities_Management.Infrastructure.Migrations;
 using RetailCore_Securities_Management.Service.Features.EocLogFeature;
 using RetailCore_Securities_Management.Service.Features.FiscalPeriodFeature;
 using RetailCore_Securities_Management.Service.Features.JobModels;

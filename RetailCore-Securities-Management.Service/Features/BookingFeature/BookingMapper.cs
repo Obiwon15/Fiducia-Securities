@@ -31,6 +31,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
             booking.DiscountValue = model.DiscountValue ?? 0;
             booking.CustomerPortfolioId = model.CustomerPortfolioId;
             booking.SubAccountId = model.SubAccountId ?? Guid.Empty;
+            booking.SubPortfolioId = model.SubPortfolioId;
             booking.CounterPartyId = model.CounterPartyId ?? "";
             booking.CounterPartyName = model.CounterPartyName ?? "";
             booking.BookingTransactionType = model.BookingTransactionType;

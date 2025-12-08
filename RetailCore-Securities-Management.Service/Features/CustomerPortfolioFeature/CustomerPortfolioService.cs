@@ -2,7 +2,6 @@
 using RetailCore_Securities_Management.Domain.Entities;
 using RetailCore_Securities_Management.Domain.Models;
 using RetailCore_Securities_Management.Infrastructure;
-using RetailCore_Securities_Management.Infrastructure.Migrations;
 using RetailCore_Securities_Management.Service.Features.CustomerPortfolioFeature.Model;
 using RetailCore_Securities_Management.Service.Features.CustomerPortfolioRequestFeature;
 using System.ComponentModel.DataAnnotations;
@@ -15,15 +14,13 @@ namespace RetailCore_Securities_Management.Service.Features.CustomerPortfolioFea
         private readonly IGenericRepository<CustomerPortfolio> _customerRepo;
         private readonly IGenericRepository<CustomerPortfolioRequest> _repoRequest;
         private readonly IGenericRepository<SubAccount> _repoSubAccount;
-        private readonly IGenericRepository<subaccountRequest> _subRequestRepo;
 
         public CustomerPortfolioService(IGenericRepository<CustomerPortfolio> customerRepo, IGenericRepository<CustomerPortfolioRequest> repoRequest, 
-            IGenericRepository<SubAccount> repoSubAccount, IGenericRepository<subaccountRequest> subRequestRepo)
+            IGenericRepository<SubAccount> repoSubAccount)
         {
             _customerRepo = customerRepo;
             _repoRequest = repoRequest;
             _repoSubAccount = repoSubAccount;
-            _subRequestRepo = subRequestRepo;
         }
 
         public async Task<AppResponse<Guid>> AddCustomerPortfolio(CustomerPortfolioModel model, AppUser user)

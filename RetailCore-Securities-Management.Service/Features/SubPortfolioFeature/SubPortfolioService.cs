@@ -1,0 +1,325 @@
+using Microsoft.EntityFrameworkCore;
+using RetailCore_Securities_Management.Domain.Common;
+using RetailCore_Securities_Management.Domain.Entities;
+using RetailCore_Securities_Management.Domain.Entities.Booking;
+using RetailCore_Securities_Management.Domain.Models;
+using RetailCore_Securities_Management.Infrastructure;
+using RetailCore_Securities_Management.Service.Exceptions;
+using RetailCore_Securities_Management.Service.Features.SubPortfolioFeature.Models;
+using System.ComponentModel.DataAnnotations;
+
+namespace RetailCore_Securities_Management.Service.Features.SubPortfolioFeature
+{
+    public class SubPortfolioService : ISubPortfolioService
+    {
+        private readonly IGenericRepository<SubPortfolio> _repo;
+        private readonly IGenericRepository<SecurityBooking> _repoBooking;
+
+        public SubPortfolioService(
+            IGenericRepository<SubPortfolio> repo,
+            IGenericRepository<SecurityBooking> repoBooking)
+        {
+            _repo = repo;
+            _repoBooking = repoBooking;
+        }
+
+        public async Task<AppResponse<Guid>> CreateSubPortfolio(CreateSubPortfolioModel model, AppUser user)
+        {
+            var validationContext = new ValidationContext(model);
+            var validationResults = new List<ValidationResult>();
+            Validator.TryValidateObject(model, validationContext, validationResults, true);
+
+            if (validationResults.Any())
+            {
+                var errors = string.Join("; ", validationResults.Select(r => r.ErrorMessage));
+                throw new ValidationException(errors);
+            }
+
+            var existingCode = await _repo.GetBy(x => x.Code.Trim().ToLower() == model.Code.Trim().ToLower() && !x.Deleted);
+            if (existingCode != null)
+            {
+                throw new ValidationException($"Sub-portfolio code '{model.Code}' already exists. Code must be globally unique.");
+            }
+
+            if (model.Classification != Portfolio_Type_Category.FVPL &&
+                model.Classification != Portfolio_Type_Category.FVOCI &&
+                model.Classification != Portfolio_Type_Category.Amortized_Cost)
+            {
+                throw new ValidationException("Classification must be FVPL, FVOCI, or HTM (Amortized_Cost)");
+            }
+
+            var subPortfolio = new SubPortfolio
+            {
+                Name = model.Name.Trim(),
+                Code = model.Code.Trim().ToUpper(),
+                Classification = model.Classification,
+                Currency = model.Currency.Trim().ToUpper(),
+                Status = model.Status,
+                Description = model.Description?.Trim(),
+                Created_By = user.FullName,
+                Created_By_Id = user.UserId,
+                Created_By_Branch = user.BranchCode,
+                Created_By_BranchName = user.BranchName
+            };
+
+            await _repo.AddAsync(subPortfolio);
+
+            return new AppResponse<Guid>(subPortfolio.Id, "Sub-portfolio created successfully", null);
+        }
+
+        public async Task<AppResponse<Guid>> UpdateSubPortfolio(Guid id, UpdateSubPortfolioModel model, AppUser user)
+        {
+            var subPortfolio = await _repo.GetByIdAsync(id);
+            if (subPortfolio == null || subPortfolio.Deleted)
+            {
+                throw new ValidationException("Sub-portfolio not found");
+            }
+
+            var validationContext = new ValidationContext(model);
+            var validationResults = new List<ValidationResult>();
+            Validator.TryValidateObject(model, validationContext, validationResults, true);
+
+            if (validationResults.Any())
+            {
+                var errors = string.Join("; ", validationResults.Select(r => r.ErrorMessage));
+                throw new ValidationException(errors);
+            }
+
+            var existingCode = await _repo.GetBy(x => 
+                x.Code.Trim().ToLower() == model.Code.Trim().ToLower() && 
+                x.Id != id && 
+                !x.Deleted);
+            if (existingCode != null)
+            {
+                throw new ValidationException($"Sub-portfolio code '{model.Code}' already exists. Code must be globally unique.");
+            }
+
+            if (model.Classification != Portfolio_Type_Category.FVPL &&
+                model.Classification != Portfolio_Type_Category.FVOCI &&
+                model.Classification != Portfolio_Type_Category.Amortized_Cost)
+            {
+                throw new ValidationException("Classification must be FVPL, FVOCI, or HTM (Amortized_Cost)");
+            }
+
+            // Check if deactivating and has active positions
+            if (subPortfolio.Status == SubPortfolioStatus.Active && 
+                model.Status == SubPortfolioStatus.Inactive)
+            {
+                var hasActivePositions = await HasActivePositions(id);
+                if (hasActivePositions)
+                {
+                    throw new ValidationException("Cannot deactivate sub-portfolio with active positions. Please close all positions first.");
+                }
+            }
+
+            subPortfolio.Name = model.Name.Trim();
+            subPortfolio.Code = model.Code.Trim().ToUpper();
+            subPortfolio.Classification = model.Classification;
+            subPortfolio.Status = model.Status;
+            subPortfolio.Description = model.Description?.Trim();
+            subPortfolio.Updated_At = DateTime.UtcNow;
+
+            await _repo.UpdateAsync(subPortfolio);
+
+            return new AppResponse<Guid>(subPortfolio.Id, "Sub-portfolio updated successfully", null);
+        }
+
+        public async Task<AppResponse<bool>> DeleteSubPortfolio(Guid id, AppUser user)
+        {
+            var subPortfolio = await _repo.GetByIdAsync(id);
+            if (subPortfolio == null || subPortfolio.Deleted)
+            {
+                throw new ValidationException("Sub-portfolio not found");
+            }
+
+            // Check if sub-portfolio has historical trades
+            var hasHistoricalTrades = await HasHistoricalTrades(id);
+            if (hasHistoricalTrades)
+            {
+                throw new ValidationException("Cannot delete sub-portfolio with historical trades. Sub-portfolios with trade history cannot be deleted.");
+            }
+
+            subPortfolio.Deleted = true;
+            subPortfolio.Deleted_At = DateTime.UtcNow;
+            subPortfolio.Deleted_By_Id = user.UserId;
+
+            await _repo.UpdateAsync(subPortfolio);
+
+            return new AppResponse<bool>(true, "Sub-portfolio deleted successfully", null);
+        }
+
+        public async Task<AppResponse<SubPortfolioDetailsModel>> GetSubPortfolioById(Guid id)
+        {
+            var subPortfolio = await _repo.GetByIdAsync(id);
+            if (subPortfolio == null || subPortfolio.Deleted)
+            {
+                throw new ValidationException("Sub-portfolio not found");
+            }
+
+            var hasHistoricalTrades = await HasHistoricalTrades(id);
+            var hasActivePositions = await HasActivePositions(id);
+
+            var details = new SubPortfolioDetailsModel
+            {
+                Id = subPortfolio.Id,
+                Name = subPortfolio.Name,
+                Code = subPortfolio.Code,
+                Classification = subPortfolio.Classification,
+                Currency = subPortfolio.Currency,
+                Status = subPortfolio.Status,
+                Description = subPortfolio.Description,
+                Created_At = subPortfolio.Created_At,
+                Updated_At = subPortfolio.Updated_At,
+                Created_By = subPortfolio.Created_By,
+                HasHistoricalTrades = hasHistoricalTrades,
+                HasActivePositions = hasActivePositions
+            };
+
+            return new AppResponse<SubPortfolioDetailsModel>(details, "Sub-portfolio retrieved successfully", null);
+        }
+
+        public async Task<AppResponse<PagedResponse<List<SubPortfolioDetailsModel>>>> GetSubPortfolios(SubPortfolioFilterModel filter)
+        {
+            var query = await _repo.GetAllQueryable(x => !x.Deleted);
+
+            if (filter.Classification.HasValue)
+            {
+                var classificationFilter = filter.Classification.Value;
+                query = query.Where(x => x.Classification == classificationFilter);
+            }
+
+            if (!string.IsNullOrWhiteSpace(filter.Currency))
+            {
+                var currencyFilter = filter.Currency.Trim().ToUpper();
+                query = query.Where(x => x.Currency.ToUpper() == currencyFilter);
+            }
+
+            if (filter.Status.HasValue)
+            {
+                var statusFilter = filter.Status.Value;
+                query = query.Where(x => x.Status == statusFilter);
+            }
+
+            if (!string.IsNullOrWhiteSpace(filter.Code))
+            {
+                var codeFilter = filter.Code.Trim();
+                query = query.Where(x => x.Code.Contains(codeFilter));
+            }
+
+            if (!string.IsNullOrWhiteSpace(filter.Name))
+            {
+                var nameFilter = filter.Name.Trim();
+                query = query.Where(x => x.Name.Contains(nameFilter));
+            }
+
+            var totalCount = query.Count();
+
+            var pageNumber = filter.Page > 0 ? filter.Page : 1;
+            var pageSize = filter.Page_Size > 0 ? filter.Page_Size : 10;
+            var skip = (pageNumber - 1) * pageSize;
+
+            var subPortfolios = query
+                .OrderBy(x => x.Code)
+                .Skip(skip)
+                .Take(pageSize)
+                .ToList();
+
+            var details = subPortfolios.Select(sp => new SubPortfolioDetailsModel
+            {
+                Id = sp.Id,
+                Name = sp.Name,
+                Code = sp.Code,
+                Classification = sp.Classification,
+                Currency = sp.Currency,
+                Status = sp.Status,
+                Description = sp.Description,
+                Created_At = sp.Created_At,
+                Updated_At = sp.Updated_At,
+                Created_By = sp.Created_By,
+                HasHistoricalTrades = false, 
+                HasActivePositions = false 
+            }).ToList();
+
+            var pagedResponse = new PagedResponse<List<SubPortfolioDetailsModel>>(
+                "",
+                details,
+                totalCount,
+                pageNumber,
+                pageSize);
+
+            return new AppResponse<PagedResponse<List<SubPortfolioDetailsModel>>>(
+                pagedResponse,
+                "Sub-portfolios retrieved successfully",
+                null);
+        }
+
+        public async Task<AppResponse<bool>> VerifyCodeUnique(string code, Guid? excludeId = null)
+        {
+            if (string.IsNullOrWhiteSpace(code))
+            {
+                return new AppResponse<bool>(false, "Code is required", "Code cannot be empty");
+            }
+
+            var codeFilter = code.Trim().ToLower();
+            var query = await _repo.GetAllQueryable(x => 
+                x.Code.Trim().ToLower() == codeFilter && !x.Deleted);
+
+            if (excludeId.HasValue)
+            {
+                query = query.Where(x => x.Id != excludeId.Value);
+            }
+
+            var exists = query.Any();
+
+            return new AppResponse<bool>(!exists, exists ? "Code already exists" : "Code is available", null);
+        }
+
+        public async Task<AppResponse<List<SubPortfolioDetailsModel>>> GetSubPortfoliosByClassification(Portfolio_Type_Category classification)
+        {
+            var subPortfolios = await _repo.GetAllQueryable(x => 
+                x.Classification == classification && 
+                !x.Deleted &&
+                x.Status == SubPortfolioStatus.Active);
+
+            var details = subPortfolios.Select(sp => new SubPortfolioDetailsModel
+            {
+                Id = sp.Id,
+                Name = sp.Name,
+                Code = sp.Code,
+                Classification = sp.Classification,
+                Currency = sp.Currency,
+                Status = sp.Status,
+                Description = sp.Description,
+                Created_At = sp.Created_At,
+                Updated_At = sp.Updated_At,
+                Created_By = sp.Created_By,
+                HasHistoricalTrades = false,
+                HasActivePositions = false
+            }).ToList();
+
+            return new AppResponse<List<SubPortfolioDetailsModel>>(details, "Sub-portfolios retrieved successfully", null);
+        }
+
+        private async Task<bool> HasHistoricalTrades(Guid subPortfolioId)
+        {
+            // Check if there are any bookings (trades) associated with this sub-portfolio
+            var query = await _repoBooking.GetAllQueryable(x => 
+                x.SubPortfolioId == subPortfolioId && 
+                !x.Deleted);
+
+            return query.Any();
+        }
+
+        private async Task<bool> HasActivePositions(Guid subPortfolioId)
+        {
+            // Check if there are any active positions (bookings with non-zero position)
+            var query = await _repoBooking.GetAllQueryable(x => 
+                x.SubPortfolioId == subPortfolioId && 
+                !x.Deleted &&
+                x.Position != 0);
+
+            return query.Any();
+        }
+    }
+}
+

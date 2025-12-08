@@ -46,6 +46,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature.Model
         #region for customers
         public Guid? CustomerPortfolioId { get; set; }
         public Guid? SubAccountId { get; set; }
+        public Guid? SubPortfolioId { get; set; }
         #endregion
         public string CustomerAccountNo { get; set; }
 
