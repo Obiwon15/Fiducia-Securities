@@ -90,6 +90,17 @@ namespace RetailCore_Securities_Management.Api.Controllers.v1
             var result = await _service.GetSubPortfoliosByClassification(classification);
             return Ok(result);
         }
+
+        [HttpGet("categories")]
+        [ProducesResponseType(typeof(AppResponse<List<string>>), 200)]
+        public IActionResult GetCategories()
+        {
+            var categories = Enum.GetValues(typeof(Portfolio_Type_Category))
+                .Cast<Portfolio_Type_Category>()
+                .Select(e => e.ToString())
+                .ToList();
+            return Ok(new AppResponse<List<string>>(categories, "Portfolio categories retrieved successfully", null));
+        }
     }
 
     public class VerifySubPortfolioCodeModel

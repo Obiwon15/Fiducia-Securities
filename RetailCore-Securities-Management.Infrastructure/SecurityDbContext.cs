@@ -116,9 +116,9 @@ namespace RetailCore_Securities_Management.Infrastructure
             modelBuilder.Entity<CustomerPortfolio>().HasIndex(i => i.AccountName);
 
             modelBuilder.Entity<SubPortfolio>().HasQueryFilter(s => !s.Deleted);
-            modelBuilder.Entity<SubPortfolio>().HasIndex(i => i.Code).IsUnique();
-            modelBuilder.Entity<SubPortfolio>().HasIndex(i => i.Classification);
-            modelBuilder.Entity<SubPortfolio>().HasIndex(i => i.Currency);
+            modelBuilder.Entity<SubPortfolio>().HasIndex(i => i.SubPortfolioCode).IsUnique();
+            modelBuilder.Entity<SubPortfolio>().HasIndex(i => i.PortfolioCategory);
+            modelBuilder.Entity<SubPortfolio>().HasIndex(i => i.SubPortfolioCurrency);
             modelBuilder.Entity<SubPortfolio>().HasIndex(i => i.Status);
           //  modelBuilder.Entity<CustomerPortfolio>().HasIndex(i => i.Created_By);
 

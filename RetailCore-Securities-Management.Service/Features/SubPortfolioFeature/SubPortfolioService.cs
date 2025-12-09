@@ -35,7 +35,7 @@ namespace RetailCore_Securities_Management.Service.Features.SubPortfolioFeature
                 throw new ValidationException(errors);
             }
 
-            var existingCode = await _repo.GetBy(x => x.Code.Trim().ToLower() == model.Code.Trim().ToLower() && !x.Deleted);
+            var existingCode = await _repo.GetBy(x => x.SubPortfolioCode.Trim().ToLower() == model.Code.Trim().ToLower() && !x.Deleted);
             if (existingCode != null)
             {
                 throw new ValidationException($"Sub-portfolio code '{model.Code}' already exists. Code must be globally unique.");
@@ -50,10 +50,10 @@ namespace RetailCore_Securities_Management.Service.Features.SubPortfolioFeature
 
             var subPortfolio = new SubPortfolio
             {
-                Name = model.Name.Trim(),
-                Code = model.Code.Trim().ToUpper(),
-                Classification = model.Classification,
-                Currency = model.Currency.Trim().ToUpper(),
+                SubPortfolioName = model.Name.Trim(),
+                SubPortfolioCode = model.Code.Trim().ToUpper(),
+                PortfolioCategory = model.Classification,
+                SubPortfolioCurrency = model.Currency.Trim().ToUpper(),
                 Status = model.Status,
                 Description = model.Description?.Trim(),
                 Created_By = user.FullName,
@@ -86,7 +86,7 @@ namespace RetailCore_Securities_Management.Service.Features.SubPortfolioFeature
             }
 
             var existingCode = await _repo.GetBy(x => 
-                x.Code.Trim().ToLower() == model.Code.Trim().ToLower() && 
+                x.SubPortfolioCode.Trim().ToLower() == model.Code.Trim().ToLower() && 
                 x.Id != id && 
                 !x.Deleted);
             if (existingCode != null)
@@ -112,9 +112,9 @@ namespace RetailCore_Securities_Management.Service.Features.SubPortfolioFeature
                 }
             }
 
-            subPortfolio.Name = model.Name.Trim();
-            subPortfolio.Code = model.Code.Trim().ToUpper();
-            subPortfolio.Classification = model.Classification;
+            subPortfolio.SubPortfolioName = model.Name.Trim();
+            subPortfolio.SubPortfolioCode = model.Code.Trim().ToUpper();
+            subPortfolio.PortfolioCategory = model.Classification;
             subPortfolio.Status = model.Status;
             subPortfolio.Description = model.Description?.Trim();
             subPortfolio.Updated_At = DateTime.UtcNow;
@@ -211,13 +211,15 @@ namespace RetailCore_Securities_Management.Service.Features.SubPortfolioFeature
             var details = new SubPortfolioDetailsModel
             {
                 Id = subPortfolio.Id,
-                Name = subPortfolio.Name,
-                Code = subPortfolio.Code,
-                Classification = subPortfolio.Classification,
-                Currency = subPortfolio.Currency,
+                SubPortfolioName = subPortfolio.SubPortfolioName,
+                SubPortfolioCode = subPortfolio.SubPortfolioCode,
+                PortfolioCategory = subPortfolio.PortfolioCategory,
+                SubPortfolioCurrency = subPortfolio.SubPortfolioCurrency,
                 Status = subPortfolio.Status,
                 Description = subPortfolio.Description,
                 Created_At = subPortfolio.Created_At,
+                FaceValue = 0,
+                ProfitOrLossOnMTM = 0,
                 Updated_At = subPortfolio.Updated_At,
                 Created_By = subPortfolio.Created_By,
                 HasHistoricalTrades = hasHistoricalTrades,
@@ -234,13 +236,13 @@ namespace RetailCore_Securities_Management.Service.Features.SubPortfolioFeature
             if (filter.Classification.HasValue)
             {
                 var classificationFilter = filter.Classification.Value;
-                query = query.Where(x => x.Classification == classificationFilter);
+                query = query.Where(x => x.PortfolioCategory == classificationFilter);
             }
 
             if (!string.IsNullOrWhiteSpace(filter.Currency))
             {
                 var currencyFilter = filter.Currency.Trim().ToUpper();
-                query = query.Where(x => x.Currency.ToUpper() == currencyFilter);
+                query = query.Where(x => x.SubPortfolioCurrency.ToUpper() == currencyFilter);
             }
 
             if (filter.Status.HasValue)
@@ -252,13 +254,13 @@ namespace RetailCore_Securities_Management.Service.Features.SubPortfolioFeature
             if (!string.IsNullOrWhiteSpace(filter.Code))
             {
                 var codeFilter = filter.Code.Trim();
-                query = query.Where(x => x.Code.Contains(codeFilter));
+                query = query.Where(x => x.SubPortfolioCode.Contains(codeFilter));
             }
 
             if (!string.IsNullOrWhiteSpace(filter.Name))
             {
                 var nameFilter = filter.Name.Trim();
-                query = query.Where(x => x.Name.Contains(nameFilter));
+                query = query.Where(x => x.SubPortfolioName.Contains(nameFilter));
             }
 
             var totalCount = query.Count();
@@ -268,7 +270,7 @@ namespace RetailCore_Securities_Management.Service.Features.SubPortfolioFeature
             var skip = (pageNumber - 1) * pageSize;
 
             var subPortfolios = query
-                .OrderBy(x => x.Code)
+                .OrderBy(x => x.SubPortfolioCode)
                 .Skip(skip)
                 .Take(pageSize)
                 .ToList();
@@ -276,12 +278,14 @@ namespace RetailCore_Securities_Management.Service.Features.SubPortfolioFeature
             var details = subPortfolios.Select(sp => new SubPortfolioDetailsModel
             {
                 Id = sp.Id,
-                Name = sp.Name,
-                Code = sp.Code,
-                Classification = sp.Classification,
-                Currency = sp.Currency,
+                SubPortfolioName = sp.SubPortfolioName,
+                SubPortfolioCode = sp.SubPortfolioCode,
+                PortfolioCategory = sp.PortfolioCategory,
+                SubPortfolioCurrency = sp.SubPortfolioCurrency,
                 Status = sp.Status,
                 Description = sp.Description,
+                FaceValue = 0,
+                ProfitOrLossOnMTM = 0,
                 Created_At = sp.Created_At,
                 Updated_At = sp.Updated_At,
                 Created_By = sp.Created_By,
@@ -311,7 +315,7 @@ namespace RetailCore_Securities_Management.Service.Features.SubPortfolioFeature
 
             var codeFilter = code.Trim().ToLower();
             var query = await _repo.GetAllQueryable(x => 
-                x.Code.Trim().ToLower() == codeFilter && !x.Deleted);
+                x.SubPortfolioCode.Trim().ToLower() == codeFilter && !x.Deleted);
 
             if (excludeId.HasValue)
             {
@@ -326,20 +330,22 @@ namespace RetailCore_Securities_Management.Service.Features.SubPortfolioFeature
         public async Task<AppResponse<List<SubPortfolioDetailsModel>>> GetSubPortfoliosByClassification(Portfolio_Type_Category classification)
         {
             var subPortfolios = await _repo.GetAllQueryable(x => 
-                x.Classification == classification && 
+                x.PortfolioCategory == classification && 
                 !x.Deleted &&
                 x.Status == SubPortfolioStatus.Active);
 
             var details = subPortfolios.Select(sp => new SubPortfolioDetailsModel
             {
                 Id = sp.Id,
-                Name = sp.Name,
-                Code = sp.Code,
-                Classification = sp.Classification,
-                Currency = sp.Currency,
+                SubPortfolioName = sp.SubPortfolioName,
+                SubPortfolioCode = sp.SubPortfolioCode,
+                PortfolioCategory = sp.PortfolioCategory,
+                SubPortfolioCurrency = sp.SubPortfolioCurrency,
                 Status = sp.Status,
                 Description = sp.Description,
                 Created_At = sp.Created_At,
+                FaceValue = 0,
+                ProfitOrLossOnMTM = 0,
                 Updated_At = sp.Updated_At,
                 Created_By = sp.Created_By,
                 HasHistoricalTrades = false,

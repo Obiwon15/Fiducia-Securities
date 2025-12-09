@@ -3096,12 +3096,6 @@ namespace RetailCore_Securities_Management.Infrastructure.Migrations
                     b.Property<string>("Approved_By_Id")
                         .HasColumnType("text");
 
-                    b.Property<int>("Classification")
-                        .HasColumnType("integer");
-
-                    b.Property<string>("Code")
-                        .HasColumnType("text");
-
                     b.Property<DateTime>("Created_At")
                         .HasColumnType("timestamp with time zone");
 
@@ -3115,9 +3109,6 @@ namespace RetailCore_Securities_Management.Infrastructure.Migrations
                         .HasColumnType("text");
 
                     b.Property<string>("Created_By_Id")
-                        .HasColumnType("text");
-
-                    b.Property<string>("Currency")
                         .HasColumnType("text");
 
                     b.Property<bool>("Deleted")
@@ -3135,25 +3126,34 @@ namespace RetailCore_Securities_Management.Infrastructure.Migrations
                     b.Property<string>("Description")
                         .HasColumnType("text");
 
-                    b.Property<string>("Name")
-                        .HasColumnType("text");
+                    b.Property<int>("PortfolioCategory")
+                        .HasColumnType("integer");
 
                     b.Property<int>("Status")
                         .HasColumnType("integer");
+
+                    b.Property<string>("SubPortfolioCode")
+                        .HasColumnType("text");
+
+                    b.Property<string>("SubPortfolioCurrency")
+                        .HasColumnType("text");
+
+                    b.Property<string>("SubPortfolioName")
+                        .HasColumnType("text");
 
                     b.Property<DateTime>("Updated_At")
                         .HasColumnType("timestamp with time zone");
 
                     b.HasKey("Id");
 
-                    b.HasIndex("Classification");
-
-                    b.HasIndex("Code")
-                        .IsUnique();
-
-                    b.HasIndex("Currency");
+                    b.HasIndex("PortfolioCategory");
 
                     b.HasIndex("Status");
+
+                    b.HasIndex("SubPortfolioCode")
+                        .IsUnique();
+
+                    b.HasIndex("SubPortfolioCurrency");
 
                     b.ToTable("SubPortfolios");
                 });

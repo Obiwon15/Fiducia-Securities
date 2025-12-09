@@ -1616,7 +1616,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
 
             if (subPortfolio.Status == SubPortfolioStatus.Inactive)
             {
-                throw new ValidationException($"Cannot book trade into inactive sub-portfolio '{subPortfolio.Code}'. Sub-portfolio must be Active to accept new trades.");
+                throw new ValidationException($"Cannot book trade into inactive sub-portfolio '{subPortfolio.SubPortfolioCode}'. Sub-portfolio must be Active to accept new trades.");
             }
 
             if (productId.HasValue)
@@ -1624,10 +1624,10 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                 var product = await _repoProduct.GetByIdAsync(productId.Value);
                 if (product != null)
                 {
-                    if (!string.Equals(product.Currency?.Trim(), subPortfolio.Currency?.Trim(), StringComparison.OrdinalIgnoreCase))
+                    if (!string.Equals(product.Currency?.Trim(), subPortfolio.SubPortfolioCurrency?.Trim(), StringComparison.OrdinalIgnoreCase))
                     {
                         throw new ValidationException(
-                            $"Currency mismatch: Instrument currency '{product.Currency}' does not match sub-portfolio currency '{subPortfolio.Currency}'. " +
+                            $"Currency mismatch: Instrument currency '{product.Currency}' does not match sub-portfolio currency '{subPortfolio.SubPortfolioCurrency}'. " +
                             $"Instrument.Currency must equal SubPortfolio.Currency to book this trade.");
                     }
                 }
