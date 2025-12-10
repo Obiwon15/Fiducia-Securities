@@ -79,15 +79,15 @@ namespace RetailCore_Securities_Management.Api.Controllers.v1
         [ProducesResponseType(typeof(AppResponse<bool>), 200)]
         public async Task<IActionResult> VerifyCode([FromBody] VerifySubPortfolioCodeModel model)
         {
-            var result = await _service.VerifyCodeUnique(model.Code, model.ExcludeId);
+            var result = await _service.VerifyCodeUnique(model.SubPortfolioCode, model.ExcludeId);
             return Ok(result);
         }
 
-        [HttpGet("by-classification/{classification}")]
+        [HttpGet("by-portfolioCategory/{portfolioCategory}")]
         [ProducesResponseType(typeof(AppResponse<List<SubPortfolioDetailsModel>>), 200)]
-        public async Task<IActionResult> GetByClassification([FromRoute] Portfolio_Type_Category classification)
+        public async Task<IActionResult> GetByClassification([FromRoute] Portfolio_Type_Category portfolioCategory)
         {
-            var result = await _service.GetSubPortfoliosByClassification(classification);
+            var result = await _service.GetSubPortfoliosByClassification(portfolioCategory);
             return Ok(result);
         }
 
@@ -105,7 +105,7 @@ namespace RetailCore_Securities_Management.Api.Controllers.v1
 
     public class VerifySubPortfolioCodeModel
     {
-        public string Code { get; set; }
+        public string SubPortfolioCode { get; set; }
         public Guid? ExcludeId { get; set; }
     }
 }

@@ -6,11 +6,11 @@ namespace RetailCore_Securities_Management.Service.Features.SubPortfolioFeature.
 {
     public class SubPortfolioFilterModel : BaseFilter
     {
-        public Portfolio_Type_Category? Classification { get; set; }
-        public string Currency { get; set; }
+        public Portfolio_Type_Category? PortfolioCategory { get; set; }
+        public string SubPortfolioCurrency { get; set; }
         public SubPortfolioStatus? Status { get; set; }
-        public string Code { get; set; }
-        public string Name { get; set; }
+        public string SubPortfolioCode { get; set; }
+        public string SubPortfolioName { get; set; }
     }
 }
 

@@ -8,14 +8,14 @@ namespace RetailCore_Securities_Management.Service.Features.SubPortfolioFeature.
     {
         [Required(ErrorMessage = "Name is required")]
         [StringLength(200, ErrorMessage = "Name cannot exceed 200 characters")]
-        public string Name { get; set; }
+        public string SubPortfolioName { get; set; }
 
         [Required(ErrorMessage = "Code is required")]
         [StringLength(50, ErrorMessage = "Code cannot exceed 50 characters")]
-        public string Code { get; set; }
+        public string SubPortfolioCode { get; set; }
 
         [Required(ErrorMessage = "Classification is required")]
-        public Portfolio_Type_Category Classification { get; set; }
+        public Portfolio_Type_Category PortfolioCategory { get; set; }
 
         public SubPortfolioStatus Status { get; set; }
 
@@ -27,22 +27,22 @@ namespace RetailCore_Securities_Management.Service.Features.SubPortfolioFeature.
             var results = new List<ValidationResult>();
 
             // Validate Classification is one of the allowed values
-            if (Classification != Portfolio_Type_Category.FVPL &&
-                Classification != Portfolio_Type_Category.FVOCI &&
-                Classification != Portfolio_Type_Category.Amortized_Cost)
+            if (PortfolioCategory != Portfolio_Type_Category.FVPL &&
+                PortfolioCategory != Portfolio_Type_Category.FVOCI &&
+                PortfolioCategory != Portfolio_Type_Category.Amortized_Cost)
             {
                 results.Add(new ValidationResult(
                     "Classification must be FVPL, FVOCI, or HTM (Amortized_Cost)",
-                    new[] { nameof(Classification) }));
+                    new[] { nameof(PortfolioCategory) }));
             }
 
             // Validate Code format
-            if (!string.IsNullOrWhiteSpace(Code) && 
-                !System.Text.RegularExpressions.Regex.IsMatch(Code, @"^[A-Za-z0-9_-]+$"))
+            if (!string.IsNullOrWhiteSpace(SubPortfolioCode) && 
+                !System.Text.RegularExpressions.Regex.IsMatch(SubPortfolioCode, @"^[A-Za-z0-9_-]+$"))
             {
                 results.Add(new ValidationResult(
                     "Code must contain only alphanumeric characters, underscores, or hyphens",
-                    new[] { nameof(Code) }));
+                    new[] { nameof(SubPortfolioCode) }));
             }
 
             return results;
