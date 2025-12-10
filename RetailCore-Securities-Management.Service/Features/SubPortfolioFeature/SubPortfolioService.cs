@@ -35,25 +35,25 @@ namespace RetailCore_Securities_Management.Service.Features.SubPortfolioFeature
                 throw new ValidationException(errors);
             }
 
-            var existingCode = await _repo.GetBy(x => x.SubPortfolioCode.Trim().ToLower() == model.Code.Trim().ToLower() && !x.Deleted);
+            var existingCode = await _repo.GetBy(x => x.SubPortfolioCode.Trim().ToLower() == model.SubPortfolioCode.Trim().ToLower() && !x.Deleted);
             if (existingCode != null)
             {
-                throw new ValidationException($"Sub-portfolio code '{model.Code}' already exists. Code must be globally unique.");
+                throw new ValidationException($"Sub-portfolio code '{model.SubPortfolioCode}' already exists. Code must be globally unique.");
             }
 
-            if (model.Classification != Portfolio_Type_Category.FVPL &&
-                model.Classification != Portfolio_Type_Category.FVOCI &&
-                model.Classification != Portfolio_Type_Category.Amortized_Cost)
+            if (model.PortfolioCategory != Portfolio_Type_Category.FVPL &&
+                model.PortfolioCategory != Portfolio_Type_Category.FVOCI &&
+                model.PortfolioCategory != Portfolio_Type_Category.Amortized_Cost)
             {
                 throw new ValidationException("Classification must be FVPL, FVOCI, or HTM (Amortized_Cost)");
             }
 
             var subPortfolio = new SubPortfolio
             {
-                SubPortfolioName = model.Name.Trim(),
-                SubPortfolioCode = model.Code.Trim().ToUpper(),
-                PortfolioCategory = model.Classification,
-                SubPortfolioCurrency = model.Currency.Trim().ToUpper(),
+                SubPortfolioName = model.SubPortfolioName.Trim(),
+                SubPortfolioCode = model.SubPortfolioCode.Trim().ToUpper(),
+                PortfolioCategory = model.PortfolioCategory,
+                SubPortfolioCurrency = model.SubPortfolioCurrency.Trim().ToUpper(),
                 Status = model.Status,
                 Description = model.Description?.Trim(),
                 Created_By = user.FullName,
@@ -86,17 +86,17 @@ namespace RetailCore_Securities_Management.Service.Features.SubPortfolioFeature
             }
 
             var existingCode = await _repo.GetBy(x => 
-                x.SubPortfolioCode.Trim().ToLower() == model.Code.Trim().ToLower() && 
+                x.SubPortfolioCode.Trim().ToLower() == model.SubPortfolioCode.Trim().ToLower() && 
                 x.Id != id && 
                 !x.Deleted);
             if (existingCode != null)
             {
-                throw new ValidationException($"Sub-portfolio code '{model.Code}' already exists. Code must be globally unique.");
+                throw new ValidationException($"Sub-portfolio code '{model.SubPortfolioCode}' already exists. Code must be globally unique.");
             }
 
-            if (model.Classification != Portfolio_Type_Category.FVPL &&
-                model.Classification != Portfolio_Type_Category.FVOCI &&
-                model.Classification != Portfolio_Type_Category.Amortized_Cost)
+            if (model.PortfolioCategory != Portfolio_Type_Category.FVPL &&
+                model.PortfolioCategory != Portfolio_Type_Category.FVOCI &&
+                model.PortfolioCategory != Portfolio_Type_Category.Amortized_Cost)
             {
                 throw new ValidationException("Classification must be FVPL, FVOCI, or HTM (Amortized_Cost)");
             }
@@ -112,9 +112,9 @@ namespace RetailCore_Securities_Management.Service.Features.SubPortfolioFeature
                 }
             }
 
-            subPortfolio.SubPortfolioName = model.Name.Trim();
-            subPortfolio.SubPortfolioCode = model.Code.Trim().ToUpper();
-            subPortfolio.PortfolioCategory = model.Classification;
+            subPortfolio.SubPortfolioName = model.SubPortfolioName.Trim();
+            subPortfolio.SubPortfolioCode = model.SubPortfolioCode.Trim().ToUpper();
+            subPortfolio.PortfolioCategory = model.PortfolioCategory;
             subPortfolio.Status = model.Status;
             subPortfolio.Description = model.Description?.Trim();
             subPortfolio.Updated_At = DateTime.UtcNow;
@@ -233,15 +233,15 @@ namespace RetailCore_Securities_Management.Service.Features.SubPortfolioFeature
         {
             var query = await _repo.GetAllQueryable(x => !x.Deleted);
 
-            if (filter.Classification.HasValue)
+            if (filter.PortfolioCategory.HasValue)
             {
-                var classificationFilter = filter.Classification.Value;
+                var classificationFilter = filter.PortfolioCategory.Value;
                 query = query.Where(x => x.PortfolioCategory == classificationFilter);
             }
 
-            if (!string.IsNullOrWhiteSpace(filter.Currency))
+            if (!string.IsNullOrWhiteSpace(filter.SubPortfolioCurrency))
             {
-                var currencyFilter = filter.Currency.Trim().ToUpper();
+                var currencyFilter = filter.SubPortfolioCurrency.Trim().ToUpper();
                 query = query.Where(x => x.SubPortfolioCurrency.ToUpper() == currencyFilter);
             }
 
@@ -251,15 +251,15 @@ namespace RetailCore_Securities_Management.Service.Features.SubPortfolioFeature
                 query = query.Where(x => x.Status == statusFilter);
             }
 
-            if (!string.IsNullOrWhiteSpace(filter.Code))
+            if (!string.IsNullOrWhiteSpace(filter.SubPortfolioCode))
             {
-                var codeFilter = filter.Code.Trim();
+                var codeFilter = filter.SubPortfolioCode.Trim();
                 query = query.Where(x => x.SubPortfolioCode.Contains(codeFilter));
             }
 
-            if (!string.IsNullOrWhiteSpace(filter.Name))
+            if (!string.IsNullOrWhiteSpace(filter.SubPortfolioName))
             {
-                var nameFilter = filter.Name.Trim();
+                var nameFilter = filter.SubPortfolioName.Trim();
                 query = query.Where(x => x.SubPortfolioName.Contains(nameFilter));
             }
 
