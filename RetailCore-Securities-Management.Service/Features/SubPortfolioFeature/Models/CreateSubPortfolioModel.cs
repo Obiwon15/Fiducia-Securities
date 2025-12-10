@@ -20,6 +20,8 @@ namespace RetailCore_Securities_Management.Service.Features.SubPortfolioFeature.
 
         public SubPortfolioStatus Status { get; set; } = SubPortfolioStatus.Active;
         public string Description { get; set; }
+        public bool SaveAsDraft { get; set; } = false;
+        public string RequestId { get; set; }
 
         public IEnumerable<ValidationResult> Validate(ValidationContext validationContext)
         {

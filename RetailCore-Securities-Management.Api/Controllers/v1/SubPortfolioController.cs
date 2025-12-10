@@ -2,6 +2,7 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using RetailCore_Securities_Management.Api.Attributes;
 using RetailCore_Securities_Management.Domain.Common;
+using RetailCore_Securities_Management.Domain.Entities;
 using RetailCore_Securities_Management.Domain.Models;
 using RetailCore_Securities_Management.Service.Features.SubPortfolioFeature;
 using RetailCore_Securities_Management.Service.Features.SubPortfolioFeature.Models;
@@ -13,17 +14,51 @@ namespace RetailCore_Securities_Management.Api.Controllers.v1
     public class SubPortfolioController : BaseApiController
     {
         private readonly ISubPortfolioService _service;
+        private readonly ISubPortfolioRequestService _requestService;
 
-        public SubPortfolioController(ISubPortfolioService service)
+        public SubPortfolioController(ISubPortfolioService service, ISubPortfolioRequestService requestService)
         {
             _service = service;
+            _requestService = requestService;
         }
 
         [HttpPost("add")]
         [ProducesResponseType(typeof(AppResponse<Guid>), 200)]
         public async Task<IActionResult> Add([FromBody] CreateSubPortfolioModel model)
         {
-            var result = await _service.CreateSubPortfolio(model, CurrentUser);
+            var result = await _requestService.CreateRequest(model, CurrentUser, GetBearerToken());
+            return Ok(result);
+        }
+
+        [HttpPut("approve-request/{id}")]
+        [ProducesResponseType(typeof(AppResponse<bool>), 200)]
+        public async Task<IActionResult> ApproveRequest([FromRoute] Guid id, [FromBody] ApproveRejectRequestModel model)
+        {
+            var result = await _requestService.ApproveOrRejectRequest(id, CurrentUser, GetBearerToken(), model);
+            return Ok(result);
+        }
+
+        [HttpDelete("delete-request/{id}")]
+        [ProducesResponseType(typeof(AppResponse<bool>), 200)]
+        public async Task<IActionResult> DeleteRequest([FromRoute] Guid id)
+        {
+            var result = await _requestService.Delete(id, CurrentUser);
+            return Ok(result);
+        }
+
+        [HttpGet("request/{requestId}")]
+        [ProducesResponseType(typeof(AppResponse<SubPortfolioRequestDetailsModel>), 200)]
+        public async Task<IActionResult> GetRequestDetails([FromRoute] string requestId)
+        {
+            var result = await _requestService.GetDetails(requestId);
+            return Ok(result);
+        }
+
+        [HttpPost("requests")]
+        [ProducesResponseType(typeof(PagedResponse<IReadOnlyList<SubPortfolioRequest>>), 200)]
+        public async Task<IActionResult> GetRequests([FromBody] GetSubPortfolioRequestFilter filter)
+        {
+            var result = await _requestService.GetAll(filter, CurrentUser);
             return Ok(result);
         }
 
@@ -31,7 +66,7 @@ namespace RetailCore_Securities_Management.Api.Controllers.v1
         [ProducesResponseType(typeof(AppResponse<Guid>), 200)]
         public async Task<IActionResult> Edit([FromBody] UpdateSubPortfolioModel model, [FromRoute] Guid id)
         {
-            var result = await _service.UpdateSubPortfolio(id, model, CurrentUser);
+            var result = await _requestService.CreateUpdateRequest(id, model, CurrentUser, GetBearerToken());
             return Ok(result);
         }
 
@@ -52,10 +87,22 @@ namespace RetailCore_Securities_Management.Api.Controllers.v1
         }
 
         [HttpPut("deactivate/{id}")]
-        [ProducesResponseType(typeof(AppResponse<bool>), 200)]
-        public async Task<IActionResult> Deactivate([FromRoute] Guid id)
+        [ProducesResponseType(typeof(AppResponse<Guid>), 200)]
+        public async Task<IActionResult> Deactivate([FromRoute] Guid id, [FromBody] DeactivateSubPortfolioModel model = null)
         {
-            var result = await _service.DeactivateSubPortfolio(id, CurrentUser);
+            if (model == null)
+            {
+                model = new DeactivateSubPortfolioModel
+                {
+                    SubPortfolioId = id,
+                    SaveAsDraft = false
+                };
+            }
+            else
+            {
+                model.SubPortfolioId = id;
+            }
+            var result = await _requestService.CreateDeactivationRequest(id, model, CurrentUser, GetBearerToken());
             return Ok(result);
         }
 
@@ -67,7 +114,7 @@ namespace RetailCore_Securities_Management.Api.Controllers.v1
             return Ok(result);
         }
 
-        [HttpGet("list")]
+        [HttpPost("list")]
         [ProducesResponseType(typeof(AppResponse<PagedResponse<SubPortfolioDetailsModel>>), 200)]
         public async Task<IActionResult> GetSubPortfolios([FromBody] SubPortfolioFilterModel filter)
         {
@@ -100,6 +147,22 @@ namespace RetailCore_Securities_Management.Api.Controllers.v1
                 .Select(e => e.ToString())
                 .ToList();
             return Ok(new AppResponse<List<string>>(categories, "Portfolio categories retrieved successfully", null));
+        }
+
+        [HttpGet("{id}/interest-bearing-instruments")]
+        [ProducesResponseType(typeof(AppResponse<List<SubPortfolioIBIInstrumentModel>>), 200)]
+        public async Task<IActionResult> GetInterestBearingInstruments([FromRoute] Guid id)
+        {
+            var result = await _service.GetInterestBearingInstruments(id);
+            return Ok(result);
+        }
+
+        [HttpGet("{id}/discount-instruments")]
+        [ProducesResponseType(typeof(AppResponse<List<SubPortfolioDIInstrumentModel>>), 200)]
+        public async Task<IActionResult> GetDiscountInstruments([FromRoute] Guid id)
+        {
+            var result = await _service.GetDiscountInstruments(id);
+            return Ok(result);
         }
     }
 

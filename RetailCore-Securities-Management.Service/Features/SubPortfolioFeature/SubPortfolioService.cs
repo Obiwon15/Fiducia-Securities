@@ -5,8 +5,10 @@ using RetailCore_Securities_Management.Domain.Entities.Booking;
 using RetailCore_Securities_Management.Domain.Models;
 using RetailCore_Securities_Management.Infrastructure;
 using RetailCore_Securities_Management.Service.Exceptions;
+using RetailCore_Securities_Management.Service.Features.ActivityLogFeatures;
 using RetailCore_Securities_Management.Service.Features.SubPortfolioFeature.Models;
 using System.ComponentModel.DataAnnotations;
+using System.Linq;
 
 namespace RetailCore_Securities_Management.Service.Features.SubPortfolioFeature
 {
@@ -14,114 +16,22 @@ namespace RetailCore_Securities_Management.Service.Features.SubPortfolioFeature
     {
         private readonly IGenericRepository<SubPortfolio> _repo;
         private readonly IGenericRepository<SecurityBooking> _repoBooking;
+        private readonly IGenericRepository<Product> _repoProduct;
+        private readonly ISecurityActivityLogService _activitylogService;
+        private readonly ISubPortfolioRequestService _requestService;
 
         public SubPortfolioService(
             IGenericRepository<SubPortfolio> repo,
-            IGenericRepository<SecurityBooking> repoBooking)
+            IGenericRepository<SecurityBooking> repoBooking,
+            IGenericRepository<Product> repoProduct,
+            ISecurityActivityLogService activitylogService,
+            ISubPortfolioRequestService requestService)
         {
             _repo = repo;
             _repoBooking = repoBooking;
-        }
-
-        public async Task<AppResponse<Guid>> CreateSubPortfolio(CreateSubPortfolioModel model, AppUser user)
-        {
-            var validationContext = new ValidationContext(model);
-            var validationResults = new List<ValidationResult>();
-            Validator.TryValidateObject(model, validationContext, validationResults, true);
-
-            if (validationResults.Any())
-            {
-                var errors = string.Join("; ", validationResults.Select(r => r.ErrorMessage));
-                throw new ValidationException(errors);
-            }
-
-            var existingCode = await _repo.GetBy(x => x.SubPortfolioCode.Trim().ToLower() == model.SubPortfolioCode.Trim().ToLower() && !x.Deleted);
-            if (existingCode != null)
-            {
-                throw new ValidationException($"Sub-portfolio code '{model.SubPortfolioCode}' already exists. Code must be globally unique.");
-            }
-
-            if (model.PortfolioCategory != Portfolio_Type_Category.FVPL &&
-                model.PortfolioCategory != Portfolio_Type_Category.FVOCI &&
-                model.PortfolioCategory != Portfolio_Type_Category.Amortized_Cost)
-            {
-                throw new ValidationException("Classification must be FVPL, FVOCI, or HTM (Amortized_Cost)");
-            }
-
-            var subPortfolio = new SubPortfolio
-            {
-                SubPortfolioName = model.SubPortfolioName.Trim(),
-                SubPortfolioCode = model.SubPortfolioCode.Trim().ToUpper(),
-                PortfolioCategory = model.PortfolioCategory,
-                SubPortfolioCurrency = model.SubPortfolioCurrency.Trim().ToUpper(),
-                Status = model.Status,
-                Description = model.Description?.Trim(),
-                Created_By = user.FullName,
-                Created_By_Id = user.UserId,
-                Created_By_Branch = user.BranchCode,
-                Created_By_BranchName = user.BranchName
-            };
-
-            await _repo.AddAsync(subPortfolio);
-
-            return new AppResponse<Guid>(subPortfolio.Id, "Sub-portfolio created successfully", null);
-        }
-
-        public async Task<AppResponse<Guid>> UpdateSubPortfolio(Guid id, UpdateSubPortfolioModel model, AppUser user)
-        {
-            var subPortfolio = await _repo.GetByIdAsync(id);
-            if (subPortfolio == null || subPortfolio.Deleted)
-            {
-                throw new ValidationException("Sub-portfolio not found");
-            }
-
-            var validationContext = new ValidationContext(model);
-            var validationResults = new List<ValidationResult>();
-            Validator.TryValidateObject(model, validationContext, validationResults, true);
-
-            if (validationResults.Any())
-            {
-                var errors = string.Join("; ", validationResults.Select(r => r.ErrorMessage));
-                throw new ValidationException(errors);
-            }
-
-            var existingCode = await _repo.GetBy(x => 
-                x.SubPortfolioCode.Trim().ToLower() == model.SubPortfolioCode.Trim().ToLower() && 
-                x.Id != id && 
-                !x.Deleted);
-            if (existingCode != null)
-            {
-                throw new ValidationException($"Sub-portfolio code '{model.SubPortfolioCode}' already exists. Code must be globally unique.");
-            }
-
-            if (model.PortfolioCategory != Portfolio_Type_Category.FVPL &&
-                model.PortfolioCategory != Portfolio_Type_Category.FVOCI &&
-                model.PortfolioCategory != Portfolio_Type_Category.Amortized_Cost)
-            {
-                throw new ValidationException("Classification must be FVPL, FVOCI, or HTM (Amortized_Cost)");
-            }
-
-            // Check if deactivating and has active positions
-            if (subPortfolio.Status == SubPortfolioStatus.Active && 
-                model.Status == SubPortfolioStatus.Inactive)
-            {
-                var hasActivePositions = await HasActivePositions(id);
-                if (hasActivePositions)
-                {
-                    throw new ValidationException("Cannot deactivate sub-portfolio with active positions. Please close all positions first.");
-                }
-            }
-
-            subPortfolio.SubPortfolioName = model.SubPortfolioName.Trim();
-            subPortfolio.SubPortfolioCode = model.SubPortfolioCode.Trim().ToUpper();
-            subPortfolio.PortfolioCategory = model.PortfolioCategory;
-            subPortfolio.Status = model.Status;
-            subPortfolio.Description = model.Description?.Trim();
-            subPortfolio.Updated_At = DateTime.UtcNow;
-
-            await _repo.UpdateAsync(subPortfolio);
-
-            return new AppResponse<Guid>(subPortfolio.Id, "Sub-portfolio updated successfully", null);
+            _repoProduct = repoProduct;
+            _activitylogService = activitylogService;
+            _requestService = requestService;
         }
 
         public async Task<AppResponse<bool>> DeleteSubPortfolio(Guid id, AppUser user)
@@ -145,6 +55,13 @@ namespace RetailCore_Securities_Management.Service.Features.SubPortfolioFeature
 
             await _repo.UpdateAsync(subPortfolio);
 
+            await _activitylogService.AddLog(new() 
+            { 
+                Description = $"Sub-portfolio '{subPortfolio.SubPortfolioName}' ({subPortfolio.SubPortfolioCode}) deleted by {user.FullName}",
+                SecurityBookingId = null,
+                SecurityBookingRequestId = null
+            });
+
             return new AppResponse<bool>(true, "Sub-portfolio deleted successfully", null);
         }
 
@@ -166,35 +83,24 @@ namespace RetailCore_Securities_Management.Service.Features.SubPortfolioFeature
 
             await _repo.UpdateAsync(subPortfolio);
 
+            await _activitylogService.AddLog(new() 
+            { 
+                Description = $"Sub-portfolio '{subPortfolio.SubPortfolioName}' ({subPortfolio.SubPortfolioCode}) activated by {user.FullName}",
+                SecurityBookingId = null,
+                SecurityBookingRequestId = null
+            });
+
             return new AppResponse<bool>(true, "Sub-portfolio activated successfully", null);
         }
 
-        public async Task<AppResponse<bool>> DeactivateSubPortfolio(Guid id, AppUser user)
+        public async Task<AppResponse<Guid>> DeactivateSubPortfolio(Guid id, AppUser user, string token)
         {
-            var subPortfolio = await _repo.GetByIdAsync(id);
-            if (subPortfolio == null || subPortfolio.Deleted)
+            var model = new DeactivateSubPortfolioModel
             {
-                throw new ValidationException("Sub-portfolio not found");
-            }
-
-            if (subPortfolio.Status == SubPortfolioStatus.Inactive)
-            {
-                return new AppResponse<bool>(true, "Sub-portfolio is already inactive", null);
-            }
-
-            // Check if sub-portfolio has active positions
-            var hasActivePositions = await HasActivePositions(id);
-            if (hasActivePositions)
-            {
-                throw new ValidationException("Cannot deactivate sub-portfolio with active positions. Please close all positions first.");
-            }
-
-            subPortfolio.Status = SubPortfolioStatus.Inactive;
-            subPortfolio.Updated_At = DateTime.UtcNow;
-
-            await _repo.UpdateAsync(subPortfolio);
-
-            return new AppResponse<bool>(true, "Sub-portfolio deactivated successfully", null);
+                SubPortfolioId = id,
+                SaveAsDraft = false
+            };
+            return await _requestService.CreateDeactivationRequest(id, model, user, token);
         }
 
         public async Task<AppResponse<SubPortfolioDetailsModel>> GetSubPortfolioById(Guid id)
@@ -374,6 +280,150 @@ namespace RetailCore_Securities_Management.Service.Features.SubPortfolioFeature
                 x.Position != 0);
 
             return query.Any();
+        }
+
+        public async Task<AppResponse<List<SubPortfolioIBIInstrumentModel>>> GetInterestBearingInstruments(Guid subPortfolioId)
+        {
+            var subPortfolio = await _repo.GetByIdAsync(subPortfolioId);
+            if (subPortfolio == null || subPortfolio.Deleted)
+                throw new ValidationException("Sub-portfolio not found");
+
+            var today = DateOnly.FromDateTime(DateTime.UtcNow);
+            
+            // Get all Interest Bearing bookings for this sub-portfolio
+            var bookings = await _repoBooking.GetAllQueryable(x => 
+                x.SubPortfolioId == subPortfolioId && 
+                x.ProductType == ProductType.InterestBearing &&
+                (x.BookingTransactionType == BookingTransactionType.Buy || 
+                 x.BookingTransactionType == BookingTransactionType.Sell) &&
+                !x.Deleted);
+
+            var productIds = bookings.Select(x => x.ProductId).Distinct().ToList();
+            var products = (await _repoProduct.GetAsync(p => 
+                productIds.Contains(p.Id) && 
+                p.ProductType == ProductType.InterestBearing &&
+                p.State == ProductState.Active))
+                .ToDictionary(p => p.Id, p => p);
+
+            // Group by ProductId and aggregate
+            var groupedBookings = bookings
+                .AsEnumerable()
+                .Where(b => products.ContainsKey(b.ProductId))
+                .GroupBy(b => b.ProductId)
+                .Select(g =>
+                {
+                    var product = products[g.Key];
+                    var bookingsList = g.ToList();
+                    
+                    var settledBookings = bookingsList.Where(b => b.ValueDate <= today);
+                    var unsettledBookings = bookingsList.Where(b => b.ValueDate > today);
+                    
+                    var totalFaceValue = bookingsList.Sum(b => b.FaceValue);
+                    var settledBookValue = settledBookings.Sum(b => b.Consideration);
+                    var unsettledBookValue = unsettledBookings.Sum(b => b.Consideration);
+                    var totalBookValue = bookingsList.Sum(b => b.Consideration);
+                    
+                    // Calculate weighted average price and dirty price
+                    decimal weightedAveragePrice = 0;
+                    decimal weightedAverageDirtyPrice = 0;
+                    
+                    if (totalFaceValue > 0)
+                    {
+                        var totalPriceWeighted = bookingsList.Sum(b => b.Price * b.FaceValue);
+                        var totalDirtyPriceWeighted = bookingsList.Sum(b => b.DirtyPrice * b.FaceValue);
+                        weightedAveragePrice = totalPriceWeighted / totalFaceValue;
+                        weightedAverageDirtyPrice = totalDirtyPriceWeighted / totalFaceValue;
+                    }
+
+                    return new SubPortfolioIBIInstrumentModel
+                    {
+                        InstrumentName = product.SecurityName,
+                        InstrumentId = product.Id,
+                        FaceValue = totalFaceValue,
+                        SettledBookValue = settledBookValue,
+                        UnsettledBookValue = unsettledBookValue,
+                        TotalBookValue = totalBookValue,
+                        WeightedAveragePrice = Math.Round(weightedAveragePrice, 2),
+                        WeightedAverageDirtyPrice = Math.Round(weightedAverageDirtyPrice, 2)
+                    };
+                })
+                .ToList();
+
+            return new AppResponse<List<SubPortfolioIBIInstrumentModel>>(groupedBookings, "Interest Bearing Instruments retrieved successfully", null);
+        }
+
+        public async Task<AppResponse<List<SubPortfolioDIInstrumentModel>>> GetDiscountInstruments(Guid subPortfolioId)
+        {
+            var subPortfolio = await _repo.GetByIdAsync(subPortfolioId);
+            if (subPortfolio == null || subPortfolio.Deleted)
+                throw new ValidationException("Sub-portfolio not found");
+
+            var today = DateOnly.FromDateTime(DateTime.UtcNow);
+            
+            // Get all Discount Instrument bookings for this sub-portfolio
+            var bookings = await _repoBooking.GetAllQueryable(x => 
+                x.SubPortfolioId == subPortfolioId && 
+                x.ProductType == ProductType.NonInterestBearing &&
+                (x.BookingTransactionType == BookingTransactionType.Buy || 
+                 x.BookingTransactionType == BookingTransactionType.Sell) &&
+                !x.Deleted);
+
+            var productIds = bookings.Select(x => x.ProductId).Distinct().ToList();
+            var products = (await _repoProduct.GetAsync(p => 
+                productIds.Contains(p.Id) && 
+                p.ProductType == ProductType.NonInterestBearing &&
+                p.State == ProductState.Active))
+                .ToDictionary(p => p.Id, p => p);
+
+            // Group by ProductId and aggregate
+            var groupedBookings = bookings
+                .AsEnumerable()
+                .Where(b => products.ContainsKey(b.ProductId))
+                .GroupBy(b => b.ProductId)
+                .Select(g =>
+                {
+                    var product = products[g.Key];
+                    var bookingsList = g.ToList();
+                    
+                    var settledBookings = bookingsList.Where(b => b.ValueDate <= today);
+                    var unsettledBookings = bookingsList.Where(b => b.ValueDate > today);
+                    
+                    var totalFaceValue = bookingsList.Sum(b => b.FaceValue);
+                    var settledBookValue = settledBookings.Sum(b => b.Consideration);
+                    var unsettledBookValue = unsettledBookings.Sum(b => b.Consideration);
+                    var totalBookValue = bookingsList.Sum(b => b.Consideration);
+                    
+                    // Calculate weighted average price and dirty price
+                    decimal weightedAveragePrice = 0;
+                    decimal weightedAverageDirtyPrice = 0;
+                    decimal weightedAverageYield = 0;
+                    
+                    if (totalFaceValue > 0)
+                    {
+                        var totalPriceWeighted = bookingsList.Sum(b => b.Price * b.FaceValue);
+                        var totalDirtyPriceWeighted = bookingsList.Sum(b => b.DirtyPrice * b.FaceValue);
+                        var totalYieldWeighted = bookingsList.Sum(b => b.Yield * b.FaceValue);
+                        weightedAveragePrice = totalPriceWeighted / totalFaceValue;
+                        weightedAverageDirtyPrice = totalDirtyPriceWeighted / totalFaceValue;
+                        weightedAverageYield = totalYieldWeighted / totalFaceValue;
+                    }
+
+                    return new SubPortfolioDIInstrumentModel
+                    {
+                        InstrumentName = product.SecurityName,
+                        InstrumentId = product.Id,
+                        FaceValue = totalFaceValue,
+                        SettledBookValue = settledBookValue,
+                        UnsettledBookValue = unsettledBookValue,
+                        TotalBookValue = totalBookValue,
+                        WeightedAveragePrice = Math.Round(weightedAveragePrice, 2),
+                        WeightedAverageDirtyPrice = Math.Round(weightedAverageDirtyPrice, 2),
+                        Yield = Math.Round(weightedAverageYield, 2)
+                    };
+                })
+                .ToList();
+
+            return new AppResponse<List<SubPortfolioDIInstrumentModel>>(groupedBookings, "Discount Instruments retrieved successfully", null);
         }
     }
 }
