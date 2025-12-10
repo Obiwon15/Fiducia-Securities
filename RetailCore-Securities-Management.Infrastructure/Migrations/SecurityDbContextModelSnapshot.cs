@@ -3158,6 +3158,98 @@ namespace RetailCore_Securities_Management.Infrastructure.Migrations
                     b.ToTable("SubPortfolios");
                 });
 
+            modelBuilder.Entity("RetailCore_Securities_Management.Domain.Entities.SubPortfolioRequest", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime?>("ApprovedOn")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Approved_By")
+                        .HasColumnType("text");
+
+                    b.Property<string>("Approved_By_BranchName")
+                        .HasColumnType("text");
+
+                    b.Property<string>("Approved_By_Branch_Id")
+                        .HasColumnType("text");
+
+                    b.Property<string>("Approved_By_Id")
+                        .HasColumnType("text");
+
+                    b.Property<DateTime>("Created_At")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Created_By")
+                        .HasColumnType("text");
+
+                    b.Property<string>("Created_By_Branch")
+                        .HasColumnType("text");
+
+                    b.Property<string>("Created_By_BranchName")
+                        .HasColumnType("text");
+
+                    b.Property<string>("Created_By_Id")
+                        .HasColumnType("text");
+
+                    b.Property<bool>("Deleted")
+                        .HasColumnType("boolean");
+
+                    b.Property<DateTime?>("Deleted_At")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Deleted_By_Id")
+                        .HasColumnType("text");
+
+                    b.Property<string>("Department")
+                        .HasColumnType("text");
+
+                    b.Property<Guid>("InitiatorId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("InitiatorName")
+                        .HasColumnType("text");
+
+                    b.Property<string>("LastComment")
+                        .HasColumnType("text");
+
+                    b.Property<string>("MetaInfo")
+                        .HasColumnType("text");
+
+                    b.Property<string>("Reason")
+                        .HasColumnType("text");
+
+                    b.Property<bool>("RecentlyUpdated")
+                        .HasColumnType("boolean");
+
+                    b.Property<string>("RecentlyUpdatedMeta")
+                        .HasColumnType("text");
+
+                    b.Property<string>("Request")
+                        .HasColumnType("text");
+
+                    b.Property<string>("RequestId")
+                        .HasColumnType("text");
+
+                    b.Property<int>("RequestStatus")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("RequestType")
+                        .HasColumnType("integer");
+
+                    b.Property<Guid?>("SubPortfolioId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("Updated_At")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("SubPortfolioRequests");
+                });
+
             modelBuilder.Entity("RetailCore_Securities_Management.Domain.Entities.Booking.CouponSchedule", b =>
                 {
                     b.HasOne("RetailCore_Securities_Management.Domain.Entities.Booking.SecurityBooking", "SecurityBooking")

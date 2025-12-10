@@ -22,6 +22,8 @@ namespace RetailCore_Securities_Management.Service.Features.SubPortfolioFeature.
         [StringLength(500, ErrorMessage = "Description cannot exceed 500 characters")]
         public string Description { get; set; }
 
+        public bool SaveAsDraft { get; set; } = false;
+
         public IEnumerable<ValidationResult> Validate(ValidationContext validationContext)
         {
             var results = new List<ValidationResult>();

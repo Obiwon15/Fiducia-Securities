@@ -42,6 +42,7 @@ namespace RetailCore_Securities_Management.Infrastructure
         public DbSet<SubAccount> SubAccounts { get; set; }
         public DbSet<SubAccountRequest> SubAccountRequests { get; set; }
         public DbSet<SubPortfolio> SubPortfolios { get; set; }
+        public DbSet<SubPortfolioRequest> SubPortfolioRequests { get; set; }
 
         public DbSet<SecurityTransaction> SecurityTransactions { get; set; }   
         public DbSet<CorporateCoupon> CorporateCoupons { get; set; }
@@ -93,6 +94,7 @@ namespace RetailCore_Securities_Management.Infrastructure
 
             modelBuilder.Entity<SecurityBooking>().HasQueryFilter(s => !s.Deleted);
             modelBuilder.Entity<SecurityBookingRequest>().HasQueryFilter(s => !s.Deleted);
+            modelBuilder.Entity<SubPortfolioRequest>().HasQueryFilter(s => !s.Deleted);
 
             modelBuilder.Entity<SecurityBooking>().Property(c=>c.Yield).HasColumnType("decimal(18,4)");
             modelBuilder.Entity<SecurityBooking>().Property(c => c.DirtyPrice).HasColumnType("decimal(18,4)");

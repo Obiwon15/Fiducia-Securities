@@ -55,6 +55,7 @@ namespace RetailCore_Securities_Management.Service
             services.AddTransient<ICustomerPortfolioRequestService, CustomerPortfolioRequestService>();
             services.AddTransient<ICustomerPortfolioService, CustomerPortfolioService>();
             services.AddTransient<ISubPortfolioService, SubPortfolioService>();
+            services.AddTransient<ISubPortfolioRequestService, SubPortfolioRequestService>();
 
             services.AddTransient<IJournalPostService,JournalPostingService>();
             services.AddTransient<IServiceKey, ServiceKeyService>();
