@@ -10,6 +10,9 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature.Model
         [ExcelColumn("S/N")]
         public string SerialNumber { get; set; } = "0";
 
+        [Column("TPS Group Identifier")]
+        public string GroupIdentifier { get; set; }
+
         [ExcelColumn("Security Code")]
         public string SecurityCode { get; set; }
 
@@ -122,6 +125,9 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature.Model
     {
         [Column("Serial Number")]
         public string SerialNumber { get; set; }
+
+        [Column("TPS Group Identifier")]
+        public string GroupIdentifier { get; set; }
 
         [Column("Security Code")]
         public string SecurityCode { get; set; }

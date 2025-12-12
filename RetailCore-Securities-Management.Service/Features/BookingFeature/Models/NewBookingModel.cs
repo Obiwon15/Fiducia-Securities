@@ -11,6 +11,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature.Model
     public class NewBookingModel : IValidatableObject
     {
         public Guid? ProductId { get; set; }
+        public string GroupIdentifier { get; set; }
         public ProductType? ProductType { get; set; }
         public BookingTransactionType BookingTransactionType { get; set; }
         public BookingType? BookingType { get; set; }

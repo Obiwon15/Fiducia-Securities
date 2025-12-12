@@ -573,6 +573,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                 new TPSImportExcelModel
                 {
                     SerialNumber = "1",
+                    GroupIdentifier = "Set1",
                     SecurityCode = "FGN Bond",
                     BuyCounterParty = "Buy CounerParty",
                     SellCounterParty = "Sell CounterParty",
@@ -603,6 +604,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
             models = [.. items.Select(x => new TPSImportModel()
             {
                 SerialNumber = x.SerialNumber,
+                GroupIdentifier = x.GroupIdentifier,
                 SecurityCode = x.SecurityCode,
                 BuyCounterParty = x.BuyCounterParty,
                 SellCounterParty = x.SellCounterParty,
@@ -632,6 +634,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
             {
                 var response = new TPSImportResponseModel
                 {
+                    GroupIdentifier = model.GroupIdentifier,
                     SecurityCode = model.SecurityCode,
                     CustomerPortfolioCode = model.CustomerPortfolioCode,
                     TradeDate = model.TradeDate,
@@ -651,6 +654,9 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                     ApplyFmdqCharge = model.ApplyFmdqCharge,
                     ApplySecAndFmdqCharge = model.ApplySecAndFmdqCharge
                 };
+
+                if (string.IsNullOrWhiteSpace(model.GroupIdentifier))
+                    response.Errors.Add("TPS Group Identifier is required.");
 
                 if (model.TradeDate == DateOnly.MinValue)
                     response.Errors.Add("Trade date is required.");
@@ -1043,6 +1049,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
 
             var newBookingModels = models.Select((m, index) => new NewBookingModel
             {
+                GroupIdentifier = m.GroupIdentifier,
                 TradeDate = m.TradeDate,
                 ValueDate = m.ValueDate,
                 FaceValue = m.FaceValue,
