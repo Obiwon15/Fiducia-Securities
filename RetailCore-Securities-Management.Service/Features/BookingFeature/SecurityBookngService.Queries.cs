@@ -124,8 +124,12 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
             if (filter.ProductType is not null)
                 bookings = bookings.Where(c => c.ProductType == filter.ProductType.Value);
 
-            if (filter.Portfolio_Category is not null)
-                bookings = bookings.Where(c => c.Portfolio_Type_Category == filter.Portfolio_Category);
+
+            if (filter.Portfolio_Category_In is not null && filter.Portfolio_Category_In.Length > 0)
+            {
+                bookings = bookings.Where(c =>
+                    filter.Portfolio_Category_In.Contains(c.Portfolio_Type_Category));
+            }
 
             // Step 5.5: Filter for InterestBearing products with Buy/Sell transactions only
             bookings = bookings.Where(b =>
@@ -137,11 +141,11 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
 
             var productsList = new List<Product>();
 
-            if (filter.Status is not null)
+            if (filter.Status_In is not null)
             {
               productsList = await _repoProduct.GetAsync(p =>
               productIds.Contains(p.Id) && p.ProductType == ProductType.InterestBearing &&
-              p.State == filter.Status);
+              filter.Status_In.Contains(p.State));
             }
 
             else
@@ -323,8 +327,11 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                 bookings = bookings.Where(c => c.ProductType == filter.ProductType.Value);
 
 
-            if (filter.Portfolio_Category is not null)
-                bookings = bookings.Where(c => c.Portfolio_Type_Category == filter.Portfolio_Category);
+            if (filter.Portfolio_Category_In is not null && filter.Portfolio_Category_In.Length > 0)
+            {
+                bookings = bookings.Where(c =>
+                    filter.Portfolio_Category_In.Contains(c.Portfolio_Type_Category));
+            }
 
 
             // Step 3.3: Filter for discount instruments with Buy/Sell transactions only
@@ -338,11 +345,11 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
 
             var productsList = new List<Product>();
 
-            if (filter.Status is not null)
+            if (filter.Status_In is not null && filter.Status_In.Length > 0)
             {
                 productsList = await _repoProduct.GetAsync(p =>
                 productIds.Contains(p.Id) && p.ProductType == ProductType.NonInterestBearing &&
-                p.State == filter.Status);
+                filter.Status_In.Contains(p.State));
             }
 
             else
