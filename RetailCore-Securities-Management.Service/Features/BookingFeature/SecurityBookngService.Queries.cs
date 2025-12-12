@@ -554,6 +554,21 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                              && c.BookingTransactionType != BookingTransactionType.Settlement)
                     .Sum(c => c.Position);
 
+            var settledBookValue = securityrecords
+                    .Where(c => c.BookingTransactionType != BookingTransactionType.ThirdParty
+                             && c.BookingTransactionType != BookingTransactionType.SoloTrade
+                             && c.BookingTransactionType != BookingTransactionType.Settlement
+                             && c.SettlementStatus == SettlementStatus.Settled)
+                    .Sum(c => c.Position);
+
+            var unSettledBookValue = securityrecords
+                    .Where(c => c.BookingTransactionType != BookingTransactionType.ThirdParty
+                             && c.BookingTransactionType != BookingTransactionType.SoloTrade
+                             && c.BookingTransactionType != BookingTransactionType.Settlement
+                               && c.SettlementStatus == SettlementStatus.UnSettled)
+                    .Sum(c => c.Position);
+
+
             var totalFVPL = securityrecords.Where(c => c.Portfolio_Type_Category == Portfolio_Type_Category.FVPL).Sum(c => c.Position);
 
             var totalFVOCI = securityrecords.Where(c => c.Portfolio_Type_Category == Portfolio_Type_Category.FVOCI).Sum(c => c.Position);
@@ -562,6 +577,11 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
 
             var analytics = new Dictionary<string, object>();
             analytics.Add("All Securities", new { TotalValue = totalSecurityValue });
+
+            analytics.Add("Settled Book Value", new { Value = settledBookValue });
+            analytics.Add("Unsettled Book Value", new { Value = unSettledBookValue });
+            analytics.Add("Total Booked Value", new { TotalValue = totalSecurityValue });
+
             analytics.Add("Fair Value Through Profit or Loss Portfolio", new { TotalValue = totalFVPL });
             analytics.Add("Fair Value Through Other Comprehensive Income Portfolio", new { TotalValue = totalFVOCI });
             return new AppResponse<object>(analytics, "SecurityBookingStats");

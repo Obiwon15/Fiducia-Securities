@@ -748,6 +748,12 @@ namespace RetailCore_Securities_Management.Infrastructure.Migrations
                     b.Property<decimal?>("SellYield")
                         .HasColumnType("numeric");
 
+                    b.Property<DateOnly>("SettleDate")
+                        .HasColumnType("date");
+
+                    b.Property<int>("SettlementStatus")
+                        .HasColumnType("integer");
+
                     b.Property<Guid?>("SubAccountId")
                         .HasColumnType("uuid");
 
@@ -762,6 +768,9 @@ namespace RetailCore_Securities_Management.Infrastructure.Migrations
 
                     b.Property<DateOnly>("TradeDate")
                         .HasColumnType("date");
+
+                    b.Property<string>("TransactionId")
+                        .HasColumnType("text");
 
                     b.Property<DateTime>("Updated_At")
                         .HasColumnType("timestamp with time zone");
@@ -1105,6 +1114,9 @@ namespace RetailCore_Securities_Management.Infrastructure.Migrations
                     b.Property<bool>("IsCompleted")
                         .HasColumnType("boolean");
 
+                    b.Property<bool>("IsFutureTransaction")
+                        .HasColumnType("boolean");
+
                     b.Property<bool>("IsJournalPosted")
                         .HasColumnType("boolean");
 
@@ -1173,6 +1185,12 @@ namespace RetailCore_Securities_Management.Infrastructure.Migrations
 
                     b.Property<decimal?>("SellYield")
                         .HasColumnType("numeric");
+
+                    b.Property<DateOnly>("SettleDate")
+                        .HasColumnType("date");
+
+                    b.Property<int>("SettlementStatus")
+                        .HasColumnType("integer");
 
                     b.Property<string>("SubAccountId")
                         .HasColumnType("text");
