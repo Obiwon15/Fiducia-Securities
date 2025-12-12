@@ -11,7 +11,7 @@ namespace RetailCore_Securities_Management.Service.Features.SubPortfolioFeature
         Task<AppResponse<bool>> ActivateSubPortfolio(Guid id, AppUser user);
         Task<AppResponse<Guid>> DeactivateSubPortfolio(Guid id, AppUser user, string token);
         Task<AppResponse<SubPortfolioDetailsModel>> GetSubPortfolioById(Guid id);
-        Task<AppResponse<SubPortfolioListResponse>> GetSubPortfolios(SubPortfolioFilterModel filter);
+        Task<AppResponse<SubPortfolioListResponse>> GetSubPortfolios(SubPortfolioFilterModel filter, AppUser user = null);
         Task<AppResponse<bool>> VerifyCodeUnique(string code, Guid? excludeId = null);
         Task<AppResponse<List<SubPortfolioDetailsModel>>> GetSubPortfoliosByClassification(Portfolio_Type_Category classification);
         Task<AppResponse<List<SubPortfolioIBIInstrumentModel>>> GetInterestBearingInstruments(Guid subPortfolioId);

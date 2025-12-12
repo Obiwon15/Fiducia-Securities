@@ -126,7 +126,7 @@ namespace RetailCore_Securities_Management.Api.Controllers.v1
         [ProducesResponseType(typeof(AppResponse<SubPortfolioListResponse>), 200)]
         public async Task<IActionResult> GetSubPortfolios([FromBody] SubPortfolioFilterModel filter)
         {
-            var result = await _service.GetSubPortfolios(filter);
+            var result = await _service.GetSubPortfolios(filter, CurrentUser);
             return Ok(result);
         }
 

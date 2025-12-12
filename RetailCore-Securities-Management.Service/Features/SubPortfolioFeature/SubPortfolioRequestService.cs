@@ -688,22 +688,6 @@ namespace RetailCore_Securities_Management.Service.Features.SubPortfolioFeature
             records = GenericFilters<SubPortfolioRequest>
                 .ApplyOwnerFilter(filter.Filter_by, user, records);
 
-            if (filter.Filter_By.HasValue)
-            {
-                records = filter.Filter_By.Value switch
-                {
-                    SubPortfolioUser.CreatedByMe => records.Where(x => x.Created_By_Id == user.UserId),
-                    SubPortfolioUser.CreatedByBranch => records.Where(x => x.Created_By_Branch == user.BranchCode),
-                    SubPortfolioUser.ApprovedByMe => records.Where(x => x.Approved_By_Id == user.UserId),
-                    SubPortfolioUser.ApprovedByBranch => records.Where(x => x.Approved_By_Branch_Id == user.BranchCode && x.RequestStatus == RequestStatus.Approved),
-                    SubPortfolioUser.ApprovedBySystemWide => records.Where(x => x.RequestStatus == RequestStatus.Approved),
-                    SubPortfolioUser.InitiatedByMe => records.Where(x => x.Created_By_Id == user.UserId),
-                    SubPortfolioUser.SentToMyBranch => records.Where(x => x.Created_By_Branch == user.BranchCode && x.RequestStatus != RequestStatus.Draft),
-                    SubPortfolioUser.SentToMe => records.Where(x => x.Approved_By_Id == user.UserId),
-                    _ => records,
-                };
-            }
-
             if (filter.Status_In != null && filter.Status_In.Any())
                 records = records.Where(c => filter.Status_In.Contains(c.RequestStatus));
 
