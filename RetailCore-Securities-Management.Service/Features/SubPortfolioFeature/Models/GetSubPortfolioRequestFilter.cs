@@ -15,6 +15,7 @@ namespace RetailCore_Securities_Management.Service.Features.SubPortfolioFeature.
         public DateTime? Start_Date { get; set; }
         public DateTime? End_Date { get; set; }
         public SubPortfolioRequestFilterParam? FilterParam { get; set; }
+        public SubPortfolioUser? Filter_By { get; set; }
     }
 
     public enum SubPortfolioRequestFilterParam
@@ -23,6 +24,18 @@ namespace RetailCore_Securities_Management.Service.Features.SubPortfolioFeature.
         RequestId = 1,
         InitiatorName = 2,
         SubPortfolioName = 3
+    }
+
+    public enum SubPortfolioUser
+    {
+        CreatedByMe = 0,
+        CreatedByBranch = 1,
+        ApprovedByMe = 2,
+        ApprovedByBranch = 3,
+        ApprovedBySystemWide = 4,
+        InitiatedByMe = 5,
+        SentToMyBranch = 6,
+        SentToMe = 7
     }
 }
 
