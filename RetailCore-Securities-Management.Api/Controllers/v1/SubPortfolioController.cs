@@ -46,6 +46,14 @@ namespace RetailCore_Securities_Management.Api.Controllers.v1
             return Ok(result);
         }
 
+        [HttpPut("withdraw-request/{id}")]
+        [ProducesResponseType(typeof(AppResponse<Guid>), 200)]
+        public async Task<IActionResult> WithdrawRequest([FromRoute] Guid id)
+        {
+            var result = await _requestService.WithdrawRequest(id, CurrentUser);
+            return Ok(result);
+        }
+
         [HttpGet("request/{requestId}")]
         [ProducesResponseType(typeof(AppResponse<SubPortfolioRequestDetailsModel>), 200)]
         public async Task<IActionResult> GetRequestDetails([FromRoute] string requestId)
@@ -55,7 +63,7 @@ namespace RetailCore_Securities_Management.Api.Controllers.v1
         }
 
         [HttpPost("requests")]
-        [ProducesResponseType(typeof(PagedResponse<IReadOnlyList<SubPortfolioRequest>>), 200)]
+        [ProducesResponseType(typeof(AppResponse<SubPortfolioRequestListResponse>), 200)]
         public async Task<IActionResult> GetRequests([FromBody] GetSubPortfolioRequestFilter filter)
         {
             var result = await _requestService.GetAll(filter, CurrentUser);
@@ -115,7 +123,7 @@ namespace RetailCore_Securities_Management.Api.Controllers.v1
         }
 
         [HttpPost("list")]
-        [ProducesResponseType(typeof(AppResponse<PagedResponse<SubPortfolioDetailsModel>>), 200)]
+        [ProducesResponseType(typeof(AppResponse<SubPortfolioListResponse>), 200)]
         public async Task<IActionResult> GetSubPortfolios([FromBody] SubPortfolioFilterModel filter)
         {
             var result = await _service.GetSubPortfolios(filter);

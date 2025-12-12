@@ -135,7 +135,7 @@ namespace RetailCore_Securities_Management.Service.Features.SubPortfolioFeature
             return new AppResponse<SubPortfolioDetailsModel>(details, "Sub-portfolio retrieved successfully", null);
         }
 
-        public async Task<AppResponse<PagedResponse<List<SubPortfolioDetailsModel>>>> GetSubPortfolios(SubPortfolioFilterModel filter)
+        public async Task<AppResponse<SubPortfolioListResponse>> GetSubPortfolios(SubPortfolioFilterModel filter)
         {
             var query = await _repo.GetAllQueryable(x => !x.Deleted);
 
@@ -168,6 +168,12 @@ namespace RetailCore_Securities_Management.Service.Features.SubPortfolioFeature
                 var nameFilter = filter.SubPortfolioName.Trim();
                 query = query.Where(x => x.SubPortfolioName.Contains(nameFilter));
             }
+
+            var summary = new Dictionary<string, int>
+            {
+                { "Active", query.Count(x => x.Status == SubPortfolioStatus.Active) },
+                { "Inactive", query.Count(x => x.Status == SubPortfolioStatus.Inactive) }
+            };
 
             var totalCount = query.Count();
 
@@ -206,8 +212,14 @@ namespace RetailCore_Securities_Management.Service.Features.SubPortfolioFeature
                 pageNumber,
                 pageSize);
 
-            return new AppResponse<PagedResponse<List<SubPortfolioDetailsModel>>>(
-                pagedResponse,
+            var response = new SubPortfolioListResponse
+            {
+                Data = pagedResponse,
+                Summary = summary
+            };
+
+            return new AppResponse<SubPortfolioListResponse>(
+                response,
                 "Sub-portfolios retrieved successfully",
                 null);
         }
