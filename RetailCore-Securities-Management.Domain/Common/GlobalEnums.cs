@@ -122,4 +122,10 @@ namespace RetailCore_Securities_Management.Domain.Common
         Successful = 1,
         Failed = 2
     }
+
+    public enum SettlementStatus
+    {
+        Settled = 0,
+        UnSettled
+    }
 }

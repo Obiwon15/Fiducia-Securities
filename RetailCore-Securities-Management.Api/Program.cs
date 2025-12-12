@@ -19,6 +19,7 @@ using Securities_Daily_Interest_Accruals_Job.Repositories;
 using Securities_Maturity_Processing.Services;
 using Securities_Revaluation_Job.Services;
 using Serilog;
+using Settlement_Processor.Service;
 using Swashbuckle.AspNetCore.SwaggerUI;
 using System.Net;
 
@@ -161,6 +162,7 @@ builder.Services.AddScoped<IInterestAccrualService, InterestAccrualService>();
 builder.Services.AddScoped<IInterestAccrualRepository, InterestAccrualRepository>();
 builder.Services.AddScoped<ICouponPaymentService, CouponPaymentService>();
 builder.Services.AddScoped<IMaturityProcessorService, MaturityProcessingService>();
+builder.Services.AddScoped<ISettlementProcessor, SettlementProcessor>();
 
 // NOTE: SSL and Build are called by the build-in services already.
 

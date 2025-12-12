@@ -1,7 +1,7 @@
 ﻿
 Microsoft Visual Studio Solution File, Format Version 12.00
-# Visual Studio Version 17
-VisualStudioVersion = 17.11.35431.28
+# Visual Studio Version 18
+VisualStudioVersion = 18.0.11222.15 d18.0
 MinimumVisualStudioVersion = 10.0.40219.1
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "RetailCore-Securities-Management.Api", "RetailCore-Securities-Management.Api\RetailCore-Securities-Management.Api.csproj", "{67C62CCD-7855-4951-A20B-55049F4BAEF2}"
 EndProject
@@ -19,13 +19,15 @@ Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Securities-Daily-Interest-A
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Securities-Coupon-Pay-Processing", "Securities-Coupon-Pay-Processing-Job\Securities-Coupon-Pay-Processing.csproj", "{94ECEC77-D9B6-434F-A186-6F52730F289D}"
 EndProject
-Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Securities-Revaluation", "Securities-Revaluation-Job\Securities-Revaluation.csproj", "{9B166AA9-44C3-4658-A34E-3294A36FD3A4}"
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Securities-MTM-Revaluation", "Securities-Revaluation-Job\Securities-MTM-Revaluation.csproj", "{9B166AA9-44C3-4658-A34E-3294A36FD3A4}"
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Securities-Maturity-Processing", "Securities-Maturity-Processing\Securities-Maturity-Processing.csproj", "{91AB9E91-9A17-49AF-B18C-8BEEA3FFDA4C}"
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Securities-Amortization", "Securities-Amortization\Securities-Amortization.csproj", "{E1D8DADF-A0CA-41CB-9053-F21ED5C7B614}"
 EndProject
 Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "Jobs", "Jobs", "{02EA681E-C7D8-13C7-8484-4AC65E1B71E8}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Settlement_Processor", "Settlement_Processor\Settlement_Processor.csproj", "{B0F13D86-5E62-4958-9169-7987E7FBC520}"
 EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
@@ -77,6 +79,10 @@ Global
 		{E1D8DADF-A0CA-41CB-9053-F21ED5C7B614}.Debug|Any CPU.Build.0 = Debug|Any CPU
 		{E1D8DADF-A0CA-41CB-9053-F21ED5C7B614}.Release|Any CPU.ActiveCfg = Release|Any CPU
 		{E1D8DADF-A0CA-41CB-9053-F21ED5C7B614}.Release|Any CPU.Build.0 = Release|Any CPU
+		{B0F13D86-5E62-4958-9169-7987E7FBC520}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{B0F13D86-5E62-4958-9169-7987E7FBC520}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{B0F13D86-5E62-4958-9169-7987E7FBC520}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{B0F13D86-5E62-4958-9169-7987E7FBC520}.Release|Any CPU.Build.0 = Release|Any CPU
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE
@@ -87,6 +93,7 @@ Global
 		{9B166AA9-44C3-4658-A34E-3294A36FD3A4} = {02EA681E-C7D8-13C7-8484-4AC65E1B71E8}
 		{91AB9E91-9A17-49AF-B18C-8BEEA3FFDA4C} = {02EA681E-C7D8-13C7-8484-4AC65E1B71E8}
 		{E1D8DADF-A0CA-41CB-9053-F21ED5C7B614} = {02EA681E-C7D8-13C7-8484-4AC65E1B71E8}
+		{B0F13D86-5E62-4958-9169-7987E7FBC520} = {02EA681E-C7D8-13C7-8484-4AC65E1B71E8}
 	EndGlobalSection
 	GlobalSection(ExtensibilityGlobals) = postSolution
 		SolutionGuid = {AE7507D2-080E-41A2-91E9-EB8FE349BFA6}
