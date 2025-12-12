@@ -573,6 +573,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                 new TPSImportExcelModel
                 {
                     SerialNumber = "1",
+                    GroupIdentifier = "Set1",
                     SecurityCode = "FGN Bond",
                     BuyCounterParty = "Buy CounerParty",
                     SellCounterParty = "Sell CounterParty",
@@ -603,6 +604,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
             models = [.. items.Select(x => new TPSImportModel()
             {
                 SerialNumber = x.SerialNumber,
+                GroupIdentifier = x.GroupIdentifier,
                 SecurityCode = x.SecurityCode,
                 BuyCounterParty = x.BuyCounterParty,
                 SellCounterParty = x.SellCounterParty,
@@ -632,6 +634,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
             {
                 var response = new TPSImportResponseModel
                 {
+                    GroupIdentifier = model.GroupIdentifier,
                     SecurityCode = model.SecurityCode,
                     CustomerPortfolioCode = model.CustomerPortfolioCode,
                     TradeDate = model.TradeDate,
@@ -651,6 +654,9 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                     ApplyFmdqCharge = model.ApplyFmdqCharge,
                     ApplySecAndFmdqCharge = model.ApplySecAndFmdqCharge
                 };
+
+                if (string.IsNullOrWhiteSpace(model.GroupIdentifier))
+                    response.Errors.Add("Group Identifier is required for TPS Grouped Settlement.");
 
                 if (model.TradeDate == DateOnly.MinValue)
                     response.Errors.Add("Trade date is required.");
@@ -750,6 +756,37 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                 results.Add(response);
             }
 
+            var groups = results
+                .Where(r => r.Status && !string.IsNullOrWhiteSpace(r.GroupIdentifier))
+                .GroupBy(r => new { r.CustomerPortfolioCode, r.GroupIdentifier })
+                .ToList();
+
+            foreach (var group in groups)
+            {
+                var groupRows = group.ToList();
+                var groupKey = $"[{group.Key.CustomerPortfolioCode} | {group.Key.GroupIdentifier}]";
+                
+                // Get distinct values for the consistency checks
+                var distinctAccounts = groupRows.Select(r => r.CustomerAccount).Distinct().ToList();
+                var distinctCurrencies = groupRows.Select(r => r.Currency).Distinct().ToList();
+
+                // 1. EC4 (Inconsistent Customer Accounts) & EH3
+                if (distinctAccounts.Count > 1)
+                {
+                    var errorMessage = $"Inconsistent customer account within group {groupKey}. All rows in this group must have the same Customer Account.";
+                    ApplyGroupFailure(groupRows, errorMessage);
+                    continue; 
+                }
+                
+                // 3. EC13 (Mixed Currency)
+                if (distinctCurrencies.Count > 1)
+                {
+                    var errorMessage = $"All trades in a group must use the same currency. Conflicting currencies found in group {groupKey}.";
+                    ApplyGroupFailure(groupRows, errorMessage);
+                    continue;
+                }
+            }
+
             return new TPSTradeImportValidationSummary
             {
                 Total = results.Count,
@@ -757,6 +794,23 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                 Failed = results.Count(x => !x.Status),
                 Results = results
             };
+        }
+
+        //Helper method to mark all rows in a group as failed with the specified error message.
+        private void ApplyGroupFailure(List<TPSImportResponseModel> groupRows, string errorMessage)
+        {
+            foreach (var row in groupRows)
+            {
+                // Set status to failed and append the error message.
+                if (row.Status)
+                {
+                    row.Status = false;
+                }
+                if (!row.Errors.Contains(errorMessage))
+                {
+                    row.Errors.Add(errorMessage);
+                }
+            }
         }
 
         private bool? ClassifyYN(string value)
@@ -1043,6 +1097,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
 
             var newBookingModels = models.Select((m, index) => new NewBookingModel
             {
+                GroupIdentifier = m.GroupIdentifier,
                 TradeDate = m.TradeDate,
                 ValueDate = m.ValueDate,
                 FaceValue = m.FaceValue,

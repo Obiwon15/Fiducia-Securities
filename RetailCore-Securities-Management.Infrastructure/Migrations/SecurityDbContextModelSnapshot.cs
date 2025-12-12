@@ -670,6 +670,9 @@ namespace RetailCore_Securities_Management.Infrastructure.Migrations
                     b.Property<decimal>("FaceValue")
                         .HasColumnType("numeric");
 
+                    b.Property<string>("GroupIdentifier")
+                        .HasColumnType("text");
+
                     b.Property<int>("HoldingPeriod")
                         .HasColumnType("integer");
 
@@ -748,7 +751,7 @@ namespace RetailCore_Securities_Management.Infrastructure.Migrations
                     b.Property<decimal?>("SellYield")
                         .HasColumnType("numeric");
 
-                    b.Property<DateOnly>("SettleDate")
+                    b.Property<DateOnly?>("SettleDate")
                         .HasColumnType("date");
 
                     b.Property<int>("SettlementStatus")
@@ -879,6 +882,9 @@ namespace RetailCore_Securities_Management.Infrastructure.Migrations
                         .HasColumnType("text");
 
                     b.Property<string>("Department")
+                        .HasColumnType("text");
+
+                    b.Property<string>("GroupIdentifier")
                         .HasColumnType("text");
 
                     b.Property<int>("HoldingPeriod")
@@ -1111,6 +1117,9 @@ namespace RetailCore_Securities_Management.Infrastructure.Migrations
                     b.Property<string>("FmdqJournalRemarks")
                         .HasColumnType("text");
 
+                    b.Property<string>("GroupIdentifier")
+                        .HasColumnType("text");
+
                     b.Property<bool>("IsCompleted")
                         .HasColumnType("boolean");
 
@@ -1186,7 +1195,7 @@ namespace RetailCore_Securities_Management.Infrastructure.Migrations
                     b.Property<decimal?>("SellYield")
                         .HasColumnType("numeric");
 
-                    b.Property<DateOnly>("SettleDate")
+                    b.Property<DateOnly?>("SettleDate")
                         .HasColumnType("date");
 
                     b.Property<int>("SettlementStatus")

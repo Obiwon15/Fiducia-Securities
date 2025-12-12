@@ -44,6 +44,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
             booking.SettlementStatus = model.ValueDate > DateOnly.FromDateTime(DateTime.Now.Date)
                                         ? SettlementStatus.UnSettled
                                         : SettlementStatus.Settled;
+            booking.GroupIdentifier = model.GroupIdentifier;
 
             if (booking.TakeCustodyCharge)
             {

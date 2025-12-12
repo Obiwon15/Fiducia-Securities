@@ -180,6 +180,7 @@ namespace RetailCore_Securities_Management.Service.Features.SubPortfolioFeature
 
             var options = new JsonSerializerOptions { PropertyNamingPolicy = JsonNamingPolicy.CamelCase };
             var request = new SubPortfolioRequest();
+            request.RequestId = $"SPF{UniqueIdGenerator.GetUniqueIdentifier(3)}".ToUpper();
             SubPortfolioMapper.RequestMapping(model, subPortfolioId, RequestType.Modify, "modification", user, options, request);
             request.RequestStatus = model.SaveAsDraft ? RequestStatus.Draft : RequestStatus.InReview;
 
@@ -245,6 +246,7 @@ namespace RetailCore_Securities_Management.Service.Features.SubPortfolioFeature
             model.SubPortfolioId = subPortfolioId;
             var options = new JsonSerializerOptions { PropertyNamingPolicy = JsonNamingPolicy.CamelCase };
             var request = new SubPortfolioRequest();
+            request.RequestId = $"SPF{UniqueIdGenerator.GetUniqueIdentifier(3)}".ToUpper();
             SubPortfolioMapper.RequestMapping(model, subPortfolioId, RequestType.Deactivation, "deactivation", user, options, request);
             request.RequestStatus = model.SaveAsDraft ? RequestStatus.Draft : RequestStatus.InReview;
 
@@ -519,6 +521,33 @@ namespace RetailCore_Securities_Management.Service.Features.SubPortfolioFeature
             return new AppResponse<bool>(true, "Request has been deleted", null);
         }
 
+        public async Task<AppResponse<Guid>> WithdrawRequest(Guid requestId, AppUser user)
+        {
+            var record = await _requestRepo.GetByIdAsync(requestId);
+            if (record is null)
+                throw new ValidationException("Request not found");
+
+            if (record.RequestStatus != RequestStatus.InReview)
+            {
+                throw new ValidationException("Request must be in InReview status to withdraw");
+            }
+
+            record.Updated_At = DateTime.UtcNow;
+            record.RequestStatus = RequestStatus.Draft;
+
+            await _requestRepo.UpdateAsync(record);
+
+            var description = $"Sub-portfolio {record.RequestType.ToString().ToLower()} request withdrawn (moved to draft) for {record.Request} by {user.FullName}";
+            await _activitylogService.AddLog(new() 
+            { 
+                Description = description,
+                SecurityBookingId = null,
+                SecurityBookingRequestId = null
+            });
+
+            return new AppResponse<Guid>(record.Id, "Request withdrawn and saved as draft", null);
+        }
+
         private async Task<AppResponse<bool>> RejectRequest(Guid requestId, AppUser user, ApproveRejectRequestModel model)
         {
             var rejectrecord = await _requestRepo.GetByIdAsync(requestId);
@@ -610,7 +639,7 @@ namespace RetailCore_Securities_Management.Service.Features.SubPortfolioFeature
             return new AppResponse<SubPortfolioRequestDetailsModel>(model, "Sub-portfolio request details retrieved successfully", null);
         }
 
-        public async Task<PagedResponse<IReadOnlyList<SubPortfolioRequest>>> GetAll(GetSubPortfolioRequestFilter filter, AppUser user)
+        public async Task<AppResponse<SubPortfolioRequestListResponse>> GetAll(GetSubPortfolioRequestFilter filter, AppUser user)
         {
             var records = await _requestRepo.GetAllQueryable(null, null, null);
             records = records.OrderByDescending(c => c.Updated_At).AsQueryable();
@@ -674,10 +703,26 @@ namespace RetailCore_Securities_Management.Service.Features.SubPortfolioFeature
             if (filter.End_Date != null)
                 records = records.Where(c => c.Updated_At <= filter.End_Date.Value.EndofDay());
 
+            var summary = new Dictionary<string, int>
+            {
+                { "InReview", records.Count(c => c.RequestStatus == RequestStatus.InReview) },
+                { "Draft", records.Count(c => c.RequestStatus == RequestStatus.Draft) },
+                { "Approved", records.Count(c => c.RequestStatus == RequestStatus.Approved) },
+                { "InIssue", records.Count(c => c.RequestStatus == RequestStatus.InIssue) }
+            };
+
             var count = records.Count();
             var pagedData = records.GetPaginatedReponseAsync(filter.Page, filter.Page_Size);
 
-            return new PagedResponse<IReadOnlyList<SubPortfolioRequest>>("Success", pagedData, count, filter.Page, filter.Page_Size);
+            var pagedResponse = new PagedResponse<IReadOnlyList<SubPortfolioRequest>>("Success", pagedData, count, filter.Page, filter.Page_Size);
+            
+            var response = new SubPortfolioRequestListResponse
+            {
+                Data = pagedResponse,
+                Summary = summary
+            };
+
+            return new AppResponse<SubPortfolioRequestListResponse>(response, "Sub-portfolio requests retrieved successfully", null);
         }
 
         private async Task<bool> HasActivePositions(Guid subPortfolioId)

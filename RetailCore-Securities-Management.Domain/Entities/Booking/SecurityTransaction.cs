@@ -2,7 +2,7 @@
 
 namespace RetailCore_Securities_Management.Domain.Entities.Booking
 {
-    public class SecurityTransaction:BaseEntity
+    public class SecurityTransaction : BaseEntity
     {
         public Guid SecurityBookingId { get; set; }
         public Guid SecurityBookingRequestId { get; set; }
@@ -25,7 +25,7 @@ namespace RetailCore_Securities_Management.Domain.Entities.Booking
         public string SecurityCode { get; set; }
         public string OwnerId { get; set; }
         public string CustomerPortfolioId { get; set; }
-        public string SubAccountId { get;set; }
+        public string SubAccountId { get; set; }
         public decimal CouponRate { get; set; }
         public string Currency { get; set; }
         public decimal Discount_Premium { get; set; }
@@ -49,7 +49,7 @@ namespace RetailCore_Securities_Management.Domain.Entities.Booking
         public decimal? BuyDiscountRate { get; set; }
         public decimal? SellDiscountRate { get; set; }
 
-      ///Newly aded
+        ///Newly aded
         public string TransactionId { get; set; }
         public string DestinationCasaAccount { get; set; }
         public string Narration { get; set; }
@@ -62,11 +62,11 @@ namespace RetailCore_Securities_Management.Domain.Entities.Booking
         public string CommissionJournalRemarks { get; set; }
         public string CommissionDebitNarration { get; set; }
         public string CommissionCreditNarration { get; set; }
-        
+
         public string FmdqJournalRemarks { get; set; }
         public string FmdqDebitNarration { get; set; }
         public string FmdqCreditNarration { get; set; }
-        
+
         public string ConsiderationJournalRemarks { get; set; }
         public string ConsiderationDebitNarration { get; set; }
         public string ConsiderationCreditNarration { get; set; }
@@ -82,6 +82,7 @@ namespace RetailCore_Securities_Management.Domain.Entities.Booking
         public bool IsFutureTransaction { get; set; }
         public SettlementStatus SettlementStatus { get; set; }
         public DateOnly? SettleDate { get; set; }
+        public string GroupIdentifier { get; set; }
     }
 
 

@@ -7,6 +7,7 @@ using RetailCore_Securities_Management.Infrastructure;
 using RetailCore_Securities_Management.Service.Exceptions;
 using RetailCore_Securities_Management.Service.Features.ActivityLogFeatures;
 using RetailCore_Securities_Management.Service.Features.SubPortfolioFeature.Models;
+using RetailCore_Securities_Management.Service.Util;
 using System.ComponentModel.DataAnnotations;
 using System.Linq;
 
@@ -135,9 +136,51 @@ namespace RetailCore_Securities_Management.Service.Features.SubPortfolioFeature
             return new AppResponse<SubPortfolioDetailsModel>(details, "Sub-portfolio retrieved successfully", null);
         }
 
-        public async Task<AppResponse<PagedResponse<List<SubPortfolioDetailsModel>>>> GetSubPortfolios(SubPortfolioFilterModel filter)
+        public async Task<AppResponse<SubPortfolioListResponse>> GetSubPortfolios(SubPortfolioFilterModel filter, AppUser user = null)
         {
             var query = await _repo.GetAllQueryable(x => !x.Deleted);
+            query = query.OrderByDescending(c => c.Updated_At).AsQueryable();
+
+            if (!string.IsNullOrEmpty(filter.Search))
+            {
+                if (filter.FilterParam == null)
+                {
+                    query = query.Where(
+                        c => c.SubPortfolioName.ToLower().Contains(filter.Search.ToLower()) ||
+                        c.SubPortfolioCode.ToLower().Contains(filter.Search.ToLower()) ||
+                        (c.Description != null && c.Description.ToLower().Contains(filter.Search.ToLower()))
+                    ).AsQueryable();
+                }
+                else
+                {
+                    switch (filter.FilterParam)
+                    {
+                        case SubPortfolioFilterParam.SubPortfolioName:
+                            query = query.Where(
+                                c => c.SubPortfolioName.ToLower().Contains(filter.Search.ToLower())
+                            ).AsQueryable();
+                            break;
+
+                        case SubPortfolioFilterParam.SubPortfolioCode:
+                            query = query.Where(
+                                c => c.SubPortfolioCode.ToLower().Contains(filter.Search.ToLower())
+                            ).AsQueryable();
+                            break;
+
+                        case SubPortfolioFilterParam.Description:
+                            query = query.Where(
+                                c => c.Description != null && c.Description.ToLower().Contains(filter.Search.ToLower())
+                            ).AsQueryable();
+                            break;
+                    }
+                }
+            }
+
+            if (user != null && !string.IsNullOrEmpty(filter.Filter_by))
+            {
+                query = GenericFilters<SubPortfolio>
+                    .ApplyOwnerFilter(filter.Filter_by, user, query);
+            }
 
             if (filter.PortfolioCategory.HasValue)
             {
@@ -157,17 +200,38 @@ namespace RetailCore_Securities_Management.Service.Features.SubPortfolioFeature
                 query = query.Where(x => x.Status == statusFilter);
             }
 
+            if (filter.Status_In != null && filter.Status_In.Any())
+            {
+                query = query.Where(x => filter.Status_In.Contains(x.Status));
+            }
+
+            // Apply SubPortfolioCode filter
             if (!string.IsNullOrWhiteSpace(filter.SubPortfolioCode))
             {
                 var codeFilter = filter.SubPortfolioCode.Trim();
                 query = query.Where(x => x.SubPortfolioCode.Contains(codeFilter));
             }
 
+            // Apply SubPortfolioName filter
             if (!string.IsNullOrWhiteSpace(filter.SubPortfolioName))
             {
                 var nameFilter = filter.SubPortfolioName.Trim();
                 query = query.Where(x => x.SubPortfolioName.Contains(nameFilter));
             }
+
+            // Apply Date range filters
+            if (filter.Start_Date != null)
+                query = query.Where(c => c.Updated_At >= filter.Start_Date.Value.StartofDay());
+
+            if (filter.End_Date != null)
+                query = query.Where(c => c.Updated_At <= filter.End_Date.Value.EndofDay());
+
+            // Calculate summary counts before pagination
+            var summary = new Dictionary<string, int>
+            {
+                { "Active", query.Count(x => x.Status == SubPortfolioStatus.Active) },
+                { "Inactive", query.Count(x => x.Status == SubPortfolioStatus.Inactive) }
+            };
 
             var totalCount = query.Count();
 
@@ -176,7 +240,8 @@ namespace RetailCore_Securities_Management.Service.Features.SubPortfolioFeature
             var skip = (pageNumber - 1) * pageSize;
 
             var subPortfolios = query
-                .OrderBy(x => x.SubPortfolioCode)
+                .OrderByDescending(x => x.Updated_At)
+                .ThenBy(x => x.SubPortfolioCode)
                 .Skip(skip)
                 .Take(pageSize)
                 .ToList();
@@ -206,8 +271,14 @@ namespace RetailCore_Securities_Management.Service.Features.SubPortfolioFeature
                 pageNumber,
                 pageSize);
 
-            return new AppResponse<PagedResponse<List<SubPortfolioDetailsModel>>>(
-                pagedResponse,
+            var response = new SubPortfolioListResponse
+            {
+                Data = pagedResponse,
+                Summary = summary
+            };
+
+            return new AppResponse<SubPortfolioListResponse>(
+                response,
                 "Sub-portfolios retrieved successfully",
                 null);
         }

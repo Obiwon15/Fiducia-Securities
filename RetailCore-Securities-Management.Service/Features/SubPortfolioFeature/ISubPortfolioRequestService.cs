@@ -12,8 +12,9 @@ namespace RetailCore_Securities_Management.Service.Features.SubPortfolioFeature
         Task<AppResponse<Guid>> CreateDeactivationRequest(Guid subPortfolioId, DeactivateSubPortfolioModel model, AppUser user, string token);
         Task<AppResponse<bool>> ApproveOrRejectRequest(Guid requestId, AppUser user, string token, ApproveRejectRequestModel model);
         Task<AppResponse<bool>> Delete(Guid requestId, AppUser user);
+        Task<AppResponse<Guid>> WithdrawRequest(Guid requestId, AppUser user);
         Task<AppResponse<SubPortfolioRequestDetailsModel>> GetDetails(string requestId);
-        Task<PagedResponse<IReadOnlyList<SubPortfolioRequest>>> GetAll(GetSubPortfolioRequestFilter filter, AppUser user);
+        Task<AppResponse<SubPortfolioRequestListResponse>> GetAll(GetSubPortfolioRequestFilter filter, AppUser user);
     }
 }
 
