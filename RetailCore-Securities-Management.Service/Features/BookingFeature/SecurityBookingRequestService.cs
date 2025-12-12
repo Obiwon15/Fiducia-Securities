@@ -244,6 +244,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                 securityBooking.Approved_By = user.FullName;
                 securityBooking.Approved_By_Id = user.UserId;
                 securityBooking.Approved_By_Branch_Id = user.BranchCode;
+            
             }
             else
             {
@@ -1138,8 +1139,10 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
             (st.BuyDiscountRate, st.SellDiscountRate) = model.BookingTransactionType == BookingTransactionType.Buy
                                             ? (model.DiscountRate, st.SellDiscountRate)
                                             : (st.BuyDiscountRate, model.DiscountRate);
-            st.SettlementStatus = securityBooking.SettlementStatus;
-            st.IsFutureTransaction = securityBooking.SettlementStatus == SettlementStatus.Settled ? false : true;
+            st.SettlementStatus = model.ValueDate > DateOnly.FromDateTime(DateTime.Now.Date)
+                           ? SettlementStatus.UnSettled
+                           : SettlementStatus.Settled;
+            st.IsFutureTransaction = model.ValueDate > DateOnly.FromDateTime(DateTime.Now.Date) ? true : false;
 
 
             if (product.CouponRate.HasValue)
@@ -1560,8 +1563,10 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
             securityTransaction.Approved_By_Id = user.UserId;
             securityTransaction.Approved_By_Branch_Id = user.BranchCode;
             securityTransaction.ApprovedOn = DateTime.UtcNow;
-            securityTransaction.SettlementStatus = securityBooking.SettlementStatus;
-            securityTransaction.IsFutureTransaction = securityBooking.SettlementStatus == SettlementStatus.Settled ? false : true;
+            securityTransaction.SettlementStatus = model.ValueDate > DateOnly.FromDateTime(DateTime.Now.Date)
+                                    ? SettlementStatus.UnSettled
+                                    : SettlementStatus.Settled;
+            securityTransaction.IsFutureTransaction = model.ValueDate > DateOnly.FromDateTime(DateTime.Now.Date) ? true : false;
 
             if (product.CouponRate.HasValue)
                 securityTransaction.CouponRate = product.CouponRate.Value;
