@@ -2487,6 +2487,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
             st.BuyDiscountRate = model.BuyDiscountRate ?? 0m;
             st.SellDiscountRate = model.SellDiscountRate ?? 0m;
             st.SecAndFMDQCharge = model.SecAndFMDQCharge ?? 0m;
+            st.GroupIdentifier = model.GroupIdentifier;
 
             if (product.CouponRate.HasValue)
                 st.CouponRate = product.CouponRate.Value;
@@ -2539,11 +2540,20 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
 
         public async Task<(string, string)> PostApprovedTPSSettlements(List<SecurityBooking> securityBookings, List<Product> products, List<CustomerPortfolio> customerPortfolios, AppUser user, string token)
         {
+            string defaultGroup = "SetA";
             if (securityBookings == null || !securityBookings.Any())
                 return ("0 record processed", "No approved unposted TPS settlements found.");
 
             var grouped = securityBookings
-                .GroupBy(x => new { CustomerPortfolioId = x.CustomerPortfolioId.Value, ProductType = x.ProductType })
+                .GroupBy(x => new
+                {
+                    CustomerPortfolioId = x.CustomerPortfolioId.Value,
+                    GroupIdentifier = string.IsNullOrWhiteSpace(x.GroupIdentifier)
+                                ? defaultGroup
+                                : x.GroupIdentifier.Trim().ToUpper(),
+                    ProductType = x.ProductType
+                    
+                })
                 .ToList();
 
             // Logger grouped booking
@@ -2551,6 +2561,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                                                  {
                                                      g.Key.CustomerPortfolioId,
                                                      g.Key.ProductType,
+                                                     g.Key.GroupIdentifier,
                                                      Count = g.Count()
                                                  }));
 
@@ -2579,6 +2590,8 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                         continue;
                     }
 
+                    var groupIdentifier = firstBooking.GroupIdentifier;
+
                     // Build journal code 
                     //var transactionCount = await _repoTransaction.Count(c => c.Deleted == false);
                     var transactiontypeCode = GetTransactType(BookingTransactionType.Settlement);
@@ -2586,7 +2599,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                     var instrumentName = (firstBooking.SecurityName ?? "INST").Replace(" ", "");
                     var maturityDate = firstBooking.MaturityDate.ToString("MMMMyyyy");
                     var sequenceNumber = (1200 + groupsPosted).ToString("D5");
-                    var journalTransactionCode = $"{transactiontypeCode}-{type}-{instrumentName}-{firstBooking.BuyCounterParty ?? "N/A"}-{firstBooking.SellCounterParty ?? "N/A"}-{maturityDate}-{sequenceNumber}";
+                    var journalTransactionCode = $"{transactiontypeCode}-{type}-{instrumentName}-GRP-{group.Key.GroupIdentifier}-{firstBooking.BuyCounterParty ?? "N/A"}-{firstBooking.SellCounterParty ?? "N/A"}-{maturityDate}-{sequenceNumber}";
 
                     // Fetch account ledgers for charges/commissions from product mapping (here we pick first product in group)
                     var product = products.FirstOrDefault(x => x.SecurityCode == firstBooking.SecurityCode);
@@ -2644,10 +2657,11 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                         secAndFmdqAccount,
                         totalBuy,
                         totalSell,
-                        $"TPS Group posting for Customer {customerPortfolio.PortfolioCode}",
+                        $"TPS Group - Group {group.Key.GroupIdentifier} posting for Customer {customerPortfolio.PortfolioCode}",
                         isInterestBearing,
                         journalTransactionCode,
                         user,
+                        groupIdentifier,
                         firstBooking.Currency ?? "NGN"
                     );
 

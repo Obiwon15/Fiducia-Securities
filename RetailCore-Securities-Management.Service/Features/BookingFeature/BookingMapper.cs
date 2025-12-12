@@ -41,6 +41,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
             booking.TakeCustodyCharge = model.TakeCustodyCharge;
             booking.CustodyChargeRate = model.CustodyChargeRate;
             booking.SecAndFMDQCharge = model.SecAndFMDQCharge;
+            booking.GroupIdentifier = model.GroupIdentifier;
 
             if (booking.TakeCustodyCharge)
             {

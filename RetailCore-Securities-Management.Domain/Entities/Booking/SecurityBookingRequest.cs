@@ -15,7 +15,7 @@ namespace RetailCore_Securities_Management.Domain.Entities.Booking
         public bool RecentlyUpdated { get; set; }
         public string RecentlyUpdatedMeta { get; set; }
         public string Reason { get; set; }
-        public Guid? SecurityBookingId  { get; set; }
+        public Guid? SecurityBookingId { get; set; }
 
         public BookingTransactionType BookingTransactionType { get; set; }
         public string JournalPostingReference { get; set; }
@@ -42,7 +42,8 @@ namespace RetailCore_Securities_Management.Domain.Entities.Booking
         public decimal Rate { get; set; }
         public int HoldingPeriod { get; set; }
         public decimal? CustodyChargeRate { get; set; }
-        public string CustodyChargeMetaInfo { get; set;}
+        public string CustodyChargeMetaInfo { get; set; }
         public bool TakeCustodyCharge { get; set; }
+        public string GroupIdentifier { get; set; }
     }
 }
