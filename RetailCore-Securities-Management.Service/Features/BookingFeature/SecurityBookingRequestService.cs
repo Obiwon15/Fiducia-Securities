@@ -954,6 +954,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
             st.FMDQCharge = model.FMDQCharge ?? 0;
             st.Commission = model.Commission ?? 0;
 
+
             if (!existed)
             {
                 st.FaceValue = (model.FaceValue.Value);
@@ -1137,6 +1138,9 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
             (st.BuyDiscountRate, st.SellDiscountRate) = model.BookingTransactionType == BookingTransactionType.Buy
                                             ? (model.DiscountRate, st.SellDiscountRate)
                                             : (st.BuyDiscountRate, model.DiscountRate);
+            st.SettlementStatus = securityBooking.SettlementStatus;
+            st.IsFutureTransaction = securityBooking.SettlementStatus == SettlementStatus.Settled ? false : true;
+
 
             if (product.CouponRate.HasValue)
                 st.CouponRate = product.CouponRate.Value;
@@ -1556,6 +1560,8 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
             securityTransaction.Approved_By_Id = user.UserId;
             securityTransaction.Approved_By_Branch_Id = user.BranchCode;
             securityTransaction.ApprovedOn = DateTime.UtcNow;
+            securityTransaction.SettlementStatus = securityBooking.SettlementStatus;
+            securityTransaction.IsFutureTransaction = securityBooking.SettlementStatus == SettlementStatus.Settled ? false : true;
 
             if (product.CouponRate.HasValue)
                 securityTransaction.CouponRate = product.CouponRate.Value;

@@ -129,6 +129,9 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
 
             journal.ValidateJournal(user);
 
+            journal.valueDate = transaction.ValueDate;
+            journal.isFuture = transaction.IsFutureTransaction;
+
             var journalResponse = await _journalPostService.PostJournal(journal, user, token);
 
             transaction.JournalPayload = System.Text.Json.JsonSerializer.Serialize(journal);
@@ -220,6 +223,9 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
 
             journal.ValidateJournal(user);
 
+            journal.valueDate = transaction.ValueDate;
+            journal.isFuture = transaction.IsFutureTransaction;
+
             var journalResponse = await _journalPostService.PostJournal(journal, user, token);
 
             transaction.JournalPayload = System.Text.Json.JsonSerializer.Serialize(journal);
@@ -292,6 +298,9 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
             });
 
             journal.ValidateJournal(user);
+
+            journal.valueDate = transaction.ValueDate;
+            journal.isFuture = transaction.IsFutureTransaction;
 
             var journalResponse = await _journalPostService.PostJournal(journal, user, token);
 

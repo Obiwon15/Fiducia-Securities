@@ -41,6 +41,9 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
             booking.TakeCustodyCharge = model.TakeCustodyCharge;
             booking.CustodyChargeRate = model.CustodyChargeRate;
             booking.SecAndFMDQCharge = model.SecAndFMDQCharge;
+            booking.SettlementStatus = model.ValueDate > DateOnly.FromDateTime(DateTime.Now.Date)
+                                        ? SettlementStatus.UnSettled
+                                        : SettlementStatus.Settled;
             booking.GroupIdentifier = model.GroupIdentifier;
 
             if (booking.TakeCustodyCharge)
