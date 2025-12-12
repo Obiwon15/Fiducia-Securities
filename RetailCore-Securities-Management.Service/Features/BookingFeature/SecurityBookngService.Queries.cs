@@ -124,6 +124,9 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
             if (filter.ProductType is not null)
                 bookings = bookings.Where(c => c.ProductType == filter.ProductType.Value);
 
+            if (filter.Portfolio_Category is not null)
+                bookings = bookings.Where(c => c.Portfolio_Type_Category == filter.Portfolio_Category);
+
             // Step 5.5: Filter for InterestBearing products with Buy/Sell transactions only
             bookings = bookings.Where(b =>
                 b.BookingTransactionType == BookingTransactionType.Buy ||
@@ -132,10 +135,25 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
             // Step 6: Materialize list of productIds
             var productIds = bookings.Select(x => x.ProductId).Distinct().ToList();
 
+            var productsList = new List<Product>();
+
+            if (filter.Status is not null)
+            {
+              productsList = await _repoProduct.GetAsync(p =>
+              productIds.Contains(p.Id) && p.ProductType == ProductType.InterestBearing &&
+              p.State == filter.Status);
+            }
+
+            else
+            {
+              productsList = await _repoProduct.GetAsync(p =>
+              productIds.Contains(p.Id) && p.ProductType == ProductType.InterestBearing);
+            }
+
             // Step 7: Fetch corresponding interest-bearing Products
-            var productsList = await _repoProduct.GetAsync(p =>
-                productIds.Contains(p.Id) && p.ProductType == ProductType.InterestBearing &&
-                p.State == ProductState.Active); // ✅ Only Active products
+            //var productsList = await _repoProduct.GetAsync(p =>
+            //    productIds.Contains(p.Id) && p.ProductType == ProductType.InterestBearing &&
+            //    p.State == ProductState.Active); // ✅ Only Active products
 
             var products = productsList.ToDictionary(p => p.Id, p => p);
 
@@ -146,6 +164,16 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                 .AsEnumerable() // ✅ Switch to LINQ to Objects (in-memory)
                 .Where(b => products.ContainsKey(b.ProductId));
             //.ToList(); // ✅ Materialize the query into memory
+
+            var settledBookValue = bookingList
+                .Where(x => x.SettlementStatus == SettlementStatus.Settled)
+                .Sum(x => x.FaceValue);
+
+            var unsettledBookValue = bookingList
+                .Where(x => x.SettlementStatus == SettlementStatus.UnSettled)
+                .Sum(x => x.FaceValue);
+
+            var totalBookValue = settledBookValue + unsettledBookValue;
 
             // Step 9: Project to IBISecurity
             var result = bookingList
@@ -167,9 +195,14 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                         //WeightedAverageDiscountRate = 0,
                         //WeightedAveragePrice = b.DirtyPrice - b.AccruedInterest,
                         WeightedAveragePrice = b.Price,
-                        Status = product.State == ProductState.Active ? "Active" : "Inactive",
+                        //Status = product.State == ProductState.Active ? "Active" : "Inactive",
+                        Status = product.State.ToString(),
                         LastDate = DateOnly.FromDateTime(b.Updated_At),
-                        SubPortfolio = b.Portfolio_Type_Sub_Category
+                        SubPortfolio = b.Portfolio_Type_Sub_Category,
+                        PortfolioCategory = b.Portfolio_Type_Category,
+                        settledBookValue = settledBookValue,
+                        UnsettledBookValue = unsettledBookValue,
+                        TotalBookValue = totalBookValue
                     };
                 })
                 .ToList(); // Materialize before pagination
@@ -289,6 +322,11 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
             if (filter.ProductType is not null)
                 bookings = bookings.Where(c => c.ProductType == filter.ProductType.Value);
 
+
+            if (filter.Portfolio_Category is not null)
+                bookings = bookings.Where(c => c.Portfolio_Type_Category == filter.Portfolio_Category);
+
+
             // Step 3.3: Filter for discount instruments with Buy/Sell transactions only
             bookings = bookings.Where(b =>
               b.ProductType == ProductType.NonInterestBearing &&
@@ -298,13 +336,38 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
             // Step 4: Get related products (only Discount Instruments)
             var productIds = bookings.Select(x => x.ProductId).Distinct().ToList();
 
-            var productsList = await _repoProduct.GetAsync(p =>
+            var productsList = new List<Product>();
+
+            if (filter.Status is not null)
+            {
+                productsList = await _repoProduct.GetAsync(p =>
                 productIds.Contains(p.Id) && p.ProductType == ProductType.NonInterestBearing &&
-                p.State == ProductState.Active); // ✅ Only Active products
+                p.State == filter.Status);
+            }
+
+            else
+            {
+                productsList = await _repoProduct.GetAsync(p =>
+                productIds.Contains(p.Id) && p.ProductType == ProductType.NonInterestBearing);
+            }
+
+            //var productsList = await _repoProduct.GetAsync(p =>
+            //    productIds.Contains(p.Id) && p.ProductType == ProductType.NonInterestBearing &&
+            //    p.State == ProductState.Active); // ✅ Only Active products
 
             var products = productsList.ToDictionary(p => p.Id, p => p);
 
             var now = DateOnly.FromDateTime(DateTime.UtcNow);
+
+            var settledBookValue = bookings
+                .Where(x => x.SettlementStatus == SettlementStatus.Settled)
+                .Sum(x => x.FaceValue);
+
+            var unsettledBookValue = bookings
+                .Where(x => x.SettlementStatus == SettlementStatus.UnSettled)
+                .Sum(x => x.FaceValue);
+
+            var totalBookValue = settledBookValue + unsettledBookValue;
 
             // Step 5: Project to DISecurity
             var disSecurities = bookings
@@ -342,8 +405,13 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                         Yield = b.Yield,
                         WeightedAverageDiscountRate = Math.Round(weightedDiscountRate, 2),
                         WeightedAverageYield = Math.Round(bookValue / faceValue * 100, 2),
-                        Status = product.State == ProductState.Active? "Active" : "Inactive",
-                        LastDate = DateOnly.FromDateTime(b.Updated_At)
+                        //Status = product.State == ProductState.Active? "Active" : "Inactive",
+                        Status = product.State.ToString(),
+                        LastDate = DateOnly.FromDateTime(b.Updated_At),
+                        PortfolioCategory = b.Portfolio_Type_Category,
+                        settledBookValue = settledBookValue,
+                        UnsettledBookValue = unsettledBookValue,
+                        TotalBookValue = totalBookValue
                     };
                 })
                 .ToList();

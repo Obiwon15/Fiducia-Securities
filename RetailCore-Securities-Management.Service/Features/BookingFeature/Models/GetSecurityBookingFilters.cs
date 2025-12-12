@@ -15,8 +15,9 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature.Model
       
         public int? FilterParam { get; set; }
         public string Filter_by { get; set; }
+        public ProductState? Status { get; set; }
         public Portfolio_Sub[] Sub_Category_In { get; set; }
-        public Portfolio_Type_Category[] Category_In { get; set; }
+        public Portfolio_Type_Category? Portfolio_Category { get; set; }
         public DateTime? Start_Date { get; set; }
         public DateTime? End_Date { get; set; }
         public ProductType? ProductType { get; set; }
