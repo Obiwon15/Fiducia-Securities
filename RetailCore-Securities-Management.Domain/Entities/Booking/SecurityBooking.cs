@@ -140,7 +140,7 @@ namespace RetailCore_Securities_Management.Domain.Entities.Booking
         public DateOnly LastDate { get; set; }
         public Portfolio_Sub SubPortfolio { get; set; }
         public Portfolio_Type_Category PortfolioCategory { get; set; }
-        public decimal settledBookValue { get; set; }
+        public decimal SettledBookValue { get; set; }
         public decimal UnsettledBookValue { get; set; }
         public decimal TotalBookValue { get; set; }
 
