@@ -1113,59 +1113,59 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
             model.Yield = calc.YieldRate;
             model.Consideration = calc.TotalConsideration;//.BondConsideration;
 
-            SecurityTransaction st = new();
+            SecurityTransaction securityTransaction = new();
 
-            st.IsCompleted = false;
-            st.IsJournalPosted = false;
+            securityTransaction.IsCompleted = false;
+            securityTransaction.IsJournalPosted = false;
 
-            st.AccruedInterest = calc.AccruedInterest;
-            st.BookingType = model.BookingType.Value;
-            st.BookingTransactionType = model.BookingTransactionType;
-            st.CustomerTransactionType = model.BookingTransactionType;
-            st.Consideration = calc.TotalConsideration;
-            st.ValueDate = model.ValueDate.Value;
-            st.TradeDate = model.TradeDate.Value;
-            st.CustodyFee = model.CustodyFee;
-            st.DirtyPrice = calc.DirtyPrice;
-            st.FMDQCharge = model.FMDQCharge;
-            st.WithHoldingTax = model.WithHoldingTax;
-            st.Yield = calc.YieldRate;
-            st.Price = model.Price.Value;
-            st.FaceValue = model.FaceValue.Value;
-            st.SecurityCode = product.SecurityCode;
-            st.SecurityName = product.SecurityName;
-            st.Discount_Premium = model.DiscountValue.Value;
-            st.Currency = product.Currency;
-            (st.BuyDiscountRate, st.SellDiscountRate) = model.BookingTransactionType == BookingTransactionType.Buy
-                                            ? (model.DiscountRate, st.SellDiscountRate)
-                                            : (st.BuyDiscountRate, model.DiscountRate);
-            st.SettlementStatus = model.ValueDate > DateOnly.FromDateTime(DateTime.Now.Date)
+            securityTransaction.AccruedInterest = calc.AccruedInterest;
+            securityTransaction.BookingType = model.BookingType.Value;
+            securityTransaction.BookingTransactionType = model.BookingTransactionType;
+            securityTransaction.CustomerTransactionType = model.BookingTransactionType;
+            securityTransaction.Consideration = calc.TotalConsideration;
+            securityTransaction.ValueDate = model.ValueDate.Value;
+            securityTransaction.TradeDate = model.TradeDate.Value;
+            securityTransaction.CustodyFee = model.CustodyFee;
+            securityTransaction.DirtyPrice = calc.DirtyPrice;
+            securityTransaction.FMDQCharge = model.FMDQCharge;
+            securityTransaction.WithHoldingTax = model.WithHoldingTax;
+            securityTransaction.Yield = calc.YieldRate;
+            securityTransaction.Price = model.Price.Value;
+            securityTransaction.FaceValue = model.FaceValue.Value;
+            securityTransaction.SecurityCode = product.SecurityCode;
+            securityTransaction.SecurityName = product.SecurityName;
+            securityTransaction.Discount_Premium = model.DiscountValue.Value;
+            securityTransaction.Currency = product.Currency;
+            (securityTransaction.BuyDiscountRate, securityTransaction.SellDiscountRate) = model.BookingTransactionType == BookingTransactionType.Buy
+                                            ? (model.DiscountRate, securityTransaction.SellDiscountRate)
+                                            : (securityTransaction.BuyDiscountRate, model.DiscountRate);
+            securityTransaction.SettlementStatus = model.ValueDate > DateOnly.FromDateTime(DateTime.Now.Date)
                            ? SettlementStatus.UnSettled
                            : SettlementStatus.Settled;
-            st.IsFutureTransaction = model.ValueDate > DateOnly.FromDateTime(DateTime.Now.Date) ? true : false;
+            securityTransaction.IsFutureTransaction = model.ValueDate > DateOnly.FromDateTime(DateTime.Now.Date) ? true : false;
 
 
             if (product.CouponRate.HasValue)
-                st.CouponRate = product.CouponRate.Value;
+                securityTransaction.CouponRate = product.CouponRate.Value;
 
             if (model.BookingType == BookingType.Customer)
             {
-                st.CustomerPortfolioId = securityBooking.CustomerPortfolioId.ToString();
-                st.OwnerId = securityBooking.CustomerPortfolioId?.ToString();
-                st.SubAccountId = model.SubAccountId?.ToString();
-                if (st.BookingTransactionType == BookingTransactionType.Sell)
-                    st.CustomerTransactionType = BookingTransactionType.Sell;
+                securityTransaction.CustomerPortfolioId = securityBooking.CustomerPortfolioId.ToString();
+                securityTransaction.OwnerId = securityBooking.CustomerPortfolioId?.ToString();
+                securityTransaction.SubAccountId = model.SubAccountId?.ToString();
+                if (securityTransaction.BookingTransactionType == BookingTransactionType.Sell)
+                    securityTransaction.CustomerTransactionType = BookingTransactionType.Sell;
                 else
-                    st.CustomerTransactionType = BookingTransactionType.Buy;
+                    securityTransaction.CustomerTransactionType = BookingTransactionType.Buy;
 
-                await SubAccountChecks(model.SubAccountId.Value, st.Consideration, st.BookingType, st.BookingTransactionType);
+                await SubAccountChecks(model.SubAccountId.Value, securityTransaction.Consideration, securityTransaction.BookingType, securityTransaction.BookingTransactionType);
             }
             else
             {
-                st.OwnerId = securityBooking.CounterPartyId;
+                securityTransaction.OwnerId = securityBooking.CounterPartyId;
             }
 
-            if (!existed)
+            if (!existed || securityTransaction.IsFutureTransaction)
             {
                 if (model.DirtyPrice is null)
                     throw new ValidationException("Dirty price is null");
@@ -1174,38 +1174,42 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                 if (model.Price is null)
                     throw new ValidationException("Price is null");
 
-                if (model.BookingType == BookingType.CouterParty)
+                if (!securityTransaction.IsFutureTransaction)
                 {
-                    if (model.BookingTransactionType == BookingTransactionType.Buy)
+                    if (model.BookingType == BookingType.CouterParty)
                     {
-                        securityBooking.FaceValue = model.FaceValue.Value;
-                        securityBooking.Position = model.FaceValue.Value;
-                        securityBooking.Consideration = model.Consideration.Value;
+                        if (model.BookingTransactionType == BookingTransactionType.Buy)
+                        {
+                            securityBooking.FaceValue = model.FaceValue.Value;
+                            securityBooking.Position = model.FaceValue.Value;
+                            securityBooking.Consideration = model.Consideration.Value;
+                        }
+                        else
+                        {
+                            securityBooking.FaceValue = (-model.FaceValue.Value);
+                            securityBooking.Position = (-model.FaceValue.Value);
+                            securityBooking.Consideration = (-model.Consideration.Value);
+
+                            securityTransaction.FaceValue = (-model.FaceValue.Value);
+                            securityTransaction.Consideration = (-model.Consideration.Value);
+                        }
                     }
                     else
                     {
-                        securityBooking.FaceValue = (-model.FaceValue.Value);
-                        securityBooking.Position = (-model.FaceValue.Value);
-                        securityBooking.Consideration = (-model.Consideration.Value);
-
-                        st.FaceValue = (-model.FaceValue.Value);
-                        st.Consideration = (-model.Consideration.Value);
+                        securityBooking.FaceValue -= model.FaceValue.Value;
+                        securityBooking.Position -= model.FaceValue.Value;
+                        securityBooking.Consideration -= model.Consideration.Value;
                     }
                 }
-                else
-                {
-                    securityBooking.FaceValue -= model.FaceValue.Value;
-                    securityBooking.Position -= model.FaceValue.Value;
-                    securityBooking.Consideration -= model.Consideration.Value;
-                }
-                // securityBooking.Discount_Premium = calc.DiscountPremiumAmount;
-                securityBooking.Price = model.Price.Value;
-                securityBooking.DirtyPrice = model.DirtyPrice.Value;
-                securityBooking.AccruedInterest = model.AccruedInterest.Value;
-                //   st.Discount_Premium = calc.DiscountPremiumAmount;
 
-                await _securityBookingRepository.AddAsync(securityBooking);
-                request.SecurityBookingId = securityBooking.Id;
+                    //securityBooking.Discount_Premium = calc.DiscountPremiumAmount;
+                    securityBooking.Price = model.Price.Value;
+                    securityBooking.DirtyPrice = model.DirtyPrice.Value;
+                    securityBooking.AccruedInterest = model.AccruedInterest.Value;
+                    //st.Discount_Premium = calc.DiscountPremiumAmount;
+
+                    await _securityBookingRepository.AddAsync(securityBooking);
+                    request.SecurityBookingId = securityBooking.Id;
             }
             else
             {
@@ -1217,7 +1221,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
 
             request.RequestStatus = RequestStatus.Approved;
 
-            await SetJournalReference(request, securityBooking, product, st);
+            await SetJournalReference(request, securityBooking, product, securityTransaction);
 
             switch (model.BookingTransactionType)
             {
@@ -1230,19 +1234,19 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                             switch (model.Portfolio_Type_Category)
                             {
                                 case Portfolio_Type_Category.FVPL:
-                                    await _discountAccountEntry.LongBuy(securityBooking.Id, request.Id, user, st, token, model);
+                                    await _discountAccountEntry.LongBuy(securityBooking.Id, request.Id, user, securityTransaction, token, model);
                                     break;
                                 case Portfolio_Type_Category.FVOCI:
-                                    await _discountAccountEntry.Fvoci_LongBuy(securityBooking.Id, request.Id, user, st, token, model);
+                                    await _discountAccountEntry.Fvoci_LongBuy(securityBooking.Id, request.Id, user, securityTransaction, token, model);
                                     break;
                                 case Portfolio_Type_Category.Amortized_Cost:
-                                    await _discountAccountEntry.Amortised_Buy(securityBooking.Id, request.Id, user, st, token, model);
+                                    await _discountAccountEntry.Amortised_Buy(securityBooking.Id, request.Id, user, securityTransaction, token, model);
                                     break;
                                 default:
                                     break;
                             }
-                            st.IsCompleted = true;
-                            st.IsJournalPosted = true;
+                            securityTransaction.IsCompleted = true;
+                            securityTransaction.IsJournalPosted = true;
                         }
                         catch (Exception ex)
                         {
@@ -1261,32 +1265,33 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                         {
                             var newFaceValues = 0m;
 
-                            if (st.BookingType == BookingType.CouterParty)
-                                newFaceValues = st.FaceValue + existingSecurity.FaceValue;
+                            if (securityTransaction.BookingType == BookingType.CouterParty)
+                                newFaceValues = securityTransaction.FaceValue + existingSecurity.FaceValue;
                             else
-                                newFaceValues = existingSecurity.FaceValue - st.FaceValue;
+                                newFaceValues = existingSecurity.FaceValue - securityTransaction.FaceValue;
 
                             if (newFaceValues < 0)
                             {
-                                if (st.BookingType == BookingType.CouterParty)
-                                    await _accountingEntry.ShortBuy_TB(securityBooking.Id, request.Id, user, st.ValueDate, st.Price, st.FaceValue, 0, st, token);
+                                if (securityTransaction.BookingType == BookingType.CouterParty)
+                                    await _accountingEntry.ShortBuy_TB(securityBooking.Id, request.Id, user, securityTransaction.ValueDate, securityTransaction.Price, securityTransaction.FaceValue, 0, securityTransaction, token);
                                 else
-                                    await _accountingEntry.ShortSale_TB(securityBooking.Id, model, user, st, token);
+                                    await _accountingEntry.ShortSale_TB(securityBooking.Id, model, user, securityTransaction, token);
 
-                                securityBooking.ShortBuyBalancing(st);
+                                if (!securityTransaction.IsFutureTransaction)
+                                    securityBooking.ShortBuyBalancing(securityTransaction);
 
                                 break;
                             }
                             if (newFaceValues >= 0)
                             {
-                                await _accountingEntry.OverBuyingTopUp_TB(securityBooking.Id, model, user, st, token);
+                                await _accountingEntry.OverBuyingTopUp_TB(securityBooking.Id, model, user, securityTransaction, token);
 
-                                securityBooking.OverBuyingTopUpBalancing(st);
+                                securityBooking.OverBuyingTopUpBalancing(securityTransaction);
 
                                 break;
                             }
-                            st.IsCompleted = true;
-                            st.IsJournalPosted = true;
+                            securityTransaction.IsCompleted = true;
+                            securityTransaction.IsJournalPosted = true;
                         }
                         catch (Exception ex)
                         {
@@ -1300,9 +1305,9 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                     {
                         try
                         {
-                            if (st.BookingType == BookingType.CouterParty)
+                            if (securityTransaction.BookingType == BookingType.CouterParty)
                             {
-                                await _accountingEntry.TopUp_TB(securityBooking.Id, model, user, st, token);
+                                await _accountingEntry.TopUp_TB(securityBooking.Id, model, user, securityTransaction, token);
 
                                 //switch (model.Portfolio_Type_Category)
                                 //{
@@ -1321,12 +1326,13 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                             }
                             else
                             {
-                                await _accountingEntry.LongplusSell_TB(securityBooking.Id, request.Id, user, st, token, model);
+                                await _accountingEntry.LongplusSell_TB(securityBooking.Id, request.Id, user, securityTransaction, token, model);
                             }
+                            if (!securityTransaction.IsFutureTransaction)
+                                securityBooking.TopUpBalancing(securityTransaction);
 
-                            securityBooking.TopUpBalancing(st);
-                            st.IsCompleted = true;
-                            st.IsJournalPosted = true;
+                            securityTransaction.IsCompleted = true;
+                            securityTransaction.IsJournalPosted = true;
                         }
                         catch (Exception ex)
                         {
@@ -1348,11 +1354,11 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                         // 🔹 No existing position = Short Sale
                         try
                         {
-                            await _accountingEntry.ShortSale_TB(securityBooking.Id, model, user, st, token);
+                            await _accountingEntry.ShortSale_TB(securityBooking.Id, model, user, securityTransaction, token);
 
                             securityBooking.DirtyPrice = (securityBooking.Consideration / securityBooking.FaceValue) * 100;
-                            st.IsCompleted = true;
-                            st.IsJournalPosted = true;
+                            securityTransaction.IsCompleted = true;
+                            securityTransaction.IsJournalPosted = true;
                         }
                         catch (Exception ex)
                         {
@@ -1365,14 +1371,14 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                     }
 
                     // 🔹 We have an existing security
-                    var newFaceValue = st.FaceValue - existingSecurity.FaceValue;
+                    var newFaceValue = securityTransaction.FaceValue - existingSecurity.FaceValue;
 
                     if (newFaceValue < 0)
                     {
                         // 🔹 Oversell (selling more than held)
                         try
                         {
-                            await _accountingEntry.OverSell_TB(securityBooking.Id, model, user, st, token);
+                            await _accountingEntry.OverSell_TB(securityBooking.Id, model, user, securityTransaction, token);
 
                             //switch (model.Portfolio_Type_Category)
                             //{
@@ -1384,10 +1390,11 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                             //        break;
                             //}
 
-                            securityBooking.OverSellBalancing(st);
+                            if (!securityTransaction.IsFutureTransaction)
+                                securityBooking.OverSellBalancing(securityTransaction);
 
-                            st.IsCompleted = true;
-                            st.IsJournalPosted = true;
+                            securityTransaction.IsCompleted = true;
+                            securityTransaction.IsJournalPosted = true;
                         }
                         catch (Exception ex)
                         {
@@ -1402,7 +1409,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                         // 🔹 Full liquidation (selling everything)
                         try
                         {
-                            await _accountingEntry.LongplusSell_TB(securityBooking.Id, request.Id, user, st, token, model);
+                            await _accountingEntry.LongplusSell_TB(securityBooking.Id, request.Id, user, securityTransaction, token, model);
 
                             //switch (model.Portfolio_Type_Category)
                             //{
@@ -1417,10 +1424,11 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                             //        break;
                             //}
 
-                            securityBooking.LongSellBalancing(st);
+                            if (!securityTransaction.IsFutureTransaction)
+                                securityBooking.LongSellBalancing(securityTransaction);
 
-                            st.IsCompleted = true;
-                            st.IsJournalPosted = true;
+                            securityTransaction.IsCompleted = true;
+                            securityTransaction.IsJournalPosted = true;
                         }
                         catch (Exception ex)
                         {
@@ -1436,9 +1444,9 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                         try
                         {
 
-                            if (st.BookingType == BookingType.CouterParty)
+                            if (securityTransaction.BookingType == BookingType.CouterParty)
                             {
-                                await _accountingEntry.LongplusSell_TB(securityBooking.Id, request.Id, user, st, token, model);
+                                await _accountingEntry.LongplusSell_TB(securityBooking.Id, request.Id, user, securityTransaction, token, model);
 
                                 //switch (model.Portfolio_Type_Category)
                                 //{
@@ -1452,12 +1460,12 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                             }
                             else
                             {
-                                st.OwnerId = securityBooking.CustomerPortfolioId?.ToString();
-                                st.SubAccountId = model.SubAccountId?.ToString();
+                                securityTransaction.OwnerId = securityBooking.CustomerPortfolioId?.ToString();
+                                securityTransaction.SubAccountId = model.SubAccountId?.ToString();
 
-                                await SubAccountChecks(model.SubAccountId.Value, st.Consideration, st.BookingType, st.BookingTransactionType);
+                                await SubAccountChecks(model.SubAccountId.Value, securityTransaction.Consideration, securityTransaction.BookingType, securityTransaction.BookingTransactionType);
 
-                                await _accountingEntry.AdditionalPurchase_TB(securityBooking.Id, request.Id, user, st, token);
+                                await _accountingEntry.AdditionalPurchase_TB(securityBooking.Id, request.Id, user, securityTransaction, token);
 
                                 //switch (model.Portfolio_Type_Category)
                                 //{
@@ -1470,11 +1478,13 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                                 //}
                             }
 
-                            securityBooking.Discount_Premium = st.Discount_Premium;
-                            securityBooking.LongSellBalancing(st);
+                            securityBooking.Discount_Premium = securityTransaction.Discount_Premium;
 
-                            st.IsCompleted = true;
-                            st.IsJournalPosted = true;
+                            if (!securityTransaction.IsFutureTransaction)
+                                securityBooking.LongSellBalancing(securityTransaction);
+
+                            securityTransaction.IsCompleted = true;
+                            securityTransaction.IsJournalPosted = true;
                         }
                         catch (Exception ex)
                         {
@@ -1488,24 +1498,23 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                     break;
             }
 
-
             await _repo.UpdateAsync(request);
 
-            st.SecurityBookingId = securityBooking.Id;
-            st.SecurityBookingRequestId = request.Id;
-            st.SetSettlementNarration();
-            await _repoTransaction.AddAsync(st);
+            securityTransaction.SecurityBookingId = securityBooking.Id;
+            securityTransaction.SecurityBookingRequestId = request.Id;
+            securityTransaction.SetSettlementNarration();
+            await _repoTransaction.AddAsync(securityTransaction);
             await _securityBookingRepository.UpdateAsync(securityBooking);
 
-            if (model.BookingType != BookingType.CouterParty)
-                await UpdateSubAccount(model.SubAccountId.Value, st.FaceValue, model.BookingType.Value, model.BookingTransactionType);
+            if (model.BookingType != BookingType.CouterParty && !securityTransaction.IsFutureTransaction)
+                await UpdateSubAccount(model.SubAccountId.Value, securityTransaction.FaceValue, model.BookingType.Value, model.BookingTransactionType);
 
-            if (product.ProductType == ProductType.InterestBearing && !existed)
+            if (product.ProductType == ProductType.InterestBearing && !existed && !securityTransaction.IsFutureTransaction)
                 await CreateCouponSchedule(securityBooking, product, model.Portfolio_Type_Category.Value);
 
 
-            if (model.BookingType == BookingType.Customer)
-                await UpdateCustomerSecurityPosition(st);
+            if (model.BookingType == BookingType.Customer && !securityTransaction.IsFutureTransaction)
+                await UpdateCustomerSecurityPosition(securityTransaction);
 
             await _activitylogService.AddLog(new() { Description = description, SecurityBookingId = securityBooking.Id, SecurityBookingRequestId = request.Id });
             return description;
@@ -1588,7 +1597,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                 securityTransaction.OwnerId = securityBooking.CounterPartyId;
             }
 
-            if (!existed)
+            if (!existed || securityTransaction.IsFutureTransaction)
             {
                 if (model.DirtyPrice is null)
                     throw new ValidationException("Dirty price is null");
@@ -1597,45 +1606,50 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                 if (model.Price is null)
                     throw new ValidationException("Price is null");
 
-                if (model.BookingType == BookingType.CouterParty)
+                if (!securityTransaction.IsFutureTransaction)
                 {
-                    if (model.BookingTransactionType == BookingTransactionType.Buy)
-                    {
-                        securityBooking.FaceValue = model.FaceValue.Value;
-                        securityBooking.Position = model.FaceValue.Value;
-                        securityBooking.Consideration = model.Consideration.Value;
 
-                        securityTransaction.FaceValue = model.FaceValue.Value;
-                        securityTransaction.Consideration = model.Consideration.Value;
-                    }
-                    else
+                    if (model.BookingType == BookingType.CouterParty)
                     {
-                        securityBooking.FaceValue = -model.FaceValue.Value;
-                        securityBooking.Position = -model.FaceValue.Value;
-                        securityBooking.Consideration = -model.Consideration.Value;
-                        securityTransaction.FaceValue = -model.FaceValue.Value;
-                        securityTransaction.Consideration = -model.Consideration.Value;
+                        if (model.BookingTransactionType == BookingTransactionType.Buy)
+                        {
+                            securityBooking.FaceValue = model.FaceValue.Value;
+                            securityBooking.Position = model.FaceValue.Value;
+                            securityBooking.Consideration = model.Consideration.Value;
+                            securityTransaction.FaceValue = model.FaceValue.Value;
+                            securityTransaction.Consideration = model.Consideration.Value;
+                        }
+                        else
+                        {
+                            securityBooking.FaceValue = -model.FaceValue.Value;
+                            securityBooking.Position = -model.FaceValue.Value;
+                            securityBooking.Consideration = -model.Consideration.Value;
+                            securityTransaction.FaceValue = -model.FaceValue.Value;
+                            securityTransaction.Consideration = -model.Consideration.Value;
+                        }
+                    }
+                    else //Booking type is customer
+                    {
+                        securityBooking.FaceValue -= model.FaceValue.Value;
+                        securityBooking.Position -= model.FaceValue.Value;
+                        securityBooking.Consideration -= model.Consideration.Value;
                     }
                 }
-                else //Booking type is customer
-                {
-                    securityBooking.FaceValue -= model.FaceValue.Value;
-                    securityBooking.Position -= model.FaceValue.Value;
-                    securityBooking.Consideration -= model.Consideration.Value;
-                }
+                    securityBooking.Discount_Premium = calc.DiscountPremiumAmount;
+                    //securityBooking.Discount_Premium = model.DiscountValue ?? 0M;
+                    securityBooking.Price = model.Price.Value;
+                    securityBooking.DirtyPrice = model.DirtyPrice.Value;
+                    securityBooking.AccruedInterest = model.AccruedInterest.Value;
+                    securityBooking.SettlementStatus = securityTransaction.SettlementStatus;
+                    securityTransaction.Discount_Premium = calc.DiscountPremiumAmount;
 
-                securityBooking.Discount_Premium = calc.DiscountPremiumAmount;
-                //securityBooking.Discount_Premium = model.DiscountValue ?? 0M;
-                securityBooking.Price = model.Price.Value;
-                securityBooking.DirtyPrice = model.DirtyPrice.Value;
-                securityBooking.AccruedInterest = model.AccruedInterest.Value;
-                securityTransaction.Discount_Premium = calc.DiscountPremiumAmount;
-                //securityTransaction.Discount_Premium = model.DiscountValue ?? 0M;
+                    //securityTransaction.Discount_Premium = model.DiscountValue ?? 0M;
 
-                await _securityBookingRepository.AddAsync(securityBooking);
+                    await _securityBookingRepository.AddAsync(securityBooking);
 
-                request.SecurityBookingId = securityBooking.Id;
+                    request.SecurityBookingId = securityBooking.Id;
             }
+
             else
             {
                 description = $"purchase of additional security created and approved for {securityBooking.BookingType.ToString()} by {user.FullName}";
@@ -1718,7 +1732,10 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                             securityTransaction.IsCompleted = true;
                             securityTransaction.IsJournalPosted = true;
 
-                            securityBooking.ShortSellBalancing(securityTransaction);
+                            if (!securityTransaction.IsFutureTransaction)
+                            {
+                                securityBooking.ShortSellBalancing(securityTransaction);
+                            }
 
                             break;
                         }
@@ -1763,10 +1780,10 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                                         break;
                                 }
 
-                                if (securityTransaction.BookingType == BookingType.CouterParty)
+                                if (securityTransaction.BookingType == BookingType.CouterParty && !securityTransaction.IsFutureTransaction)
                                     securityBooking.ShortBuyBalancing(securityTransaction);
 
-                                if (securityTransaction.BookingType == BookingType.Customer)
+                                if (securityTransaction.BookingType == BookingType.Customer && !securityTransaction.IsFutureTransaction)
                                     securityBooking.ShortSellBalancing(securityTransaction);
 
                                 break;
@@ -1791,10 +1808,10 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                                         break;
                                 }
 
-                                if (securityTransaction.BookingType == BookingType.CouterParty)
+                                if (securityTransaction.BookingType == BookingType.CouterParty && !securityTransaction.IsFutureTransaction)
                                     securityBooking.OverBuyingTopUpBalancing(securityTransaction);
 
-                                if (securityTransaction.BookingType == BookingType.Customer)
+                                if (securityTransaction.BookingType == BookingType.Customer && !securityTransaction.IsFutureTransaction)
                                     securityBooking.LongSellBalancing(securityTransaction);
 
                                 break;
@@ -1838,7 +1855,10 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                                 await _accountingEntry.LongplusSell(securityBooking.Id, request.Id, user, securityTransaction, token);
                             }
 
-                            securityBooking.TopUpBalancing(securityTransaction);
+                            if (!securityTransaction.IsFutureTransaction)
+                            {
+                                securityBooking.TopUpBalancing(securityTransaction);
+                            }
 
                             securityTransaction.IsCompleted = true;
                             securityTransaction.IsJournalPosted = true;
@@ -1911,7 +1931,9 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                                     default:
                                         break;
                                 }
-                                securityBooking.OverSellBalancing(securityTransaction);
+                                if (!securityTransaction.IsFutureTransaction)
+                                    securityBooking.OverSellBalancing(securityTransaction);
+
                                 break;
                             }
                             catch (Exception ex)
@@ -1963,7 +1985,8 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
 
                                 securityBooking.Discount_Premium = securityTransaction.Discount_Premium;
 
-                                securityBooking.LongSellBalancing(securityTransaction);
+                                if (!securityTransaction.IsFutureTransaction)
+                                    securityBooking.LongSellBalancing(securityTransaction);
                             }
                             catch (Exception ex)
                             {
@@ -1996,7 +2019,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
 
             await _securityBookingRepository.UpdateAsync(securityBooking);
 
-            if (model.BookingType == BookingType.Customer)
+            if (model.BookingType == BookingType.Customer && !securityTransaction.IsFutureTransaction)
             {
                 await UpdateSubAccount(model.SubAccountId.Value, securityTransaction.FaceValue, model.BookingType.Value, model.BookingTransactionType);
                 await UpdateCustomerSecurityPosition(securityTransaction);
