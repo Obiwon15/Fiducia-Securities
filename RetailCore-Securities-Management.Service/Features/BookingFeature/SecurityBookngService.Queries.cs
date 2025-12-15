@@ -169,47 +169,90 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                 .Where(b => products.ContainsKey(b.ProductId));
             //.ToList(); // ✅ Materialize the query into memory
 
-            var settledBookValue = bookingList
-                .Where(x => x.SettlementStatus == SettlementStatus.Settled)
-                .Sum(x => x.FaceValue);
+            //var settledBookValue = bookingList
+            //    .Where(x => x.SettlementStatus == SettlementStatus.Settled)
+            //    .Sum(x => x.FaceValue);
 
-            var unsettledBookValue = bookingList
-                .Where(x => x.SettlementStatus == SettlementStatus.UnSettled)
-                .Sum(x => x.FaceValue);
+            //var unsettledBookValue = bookingList
+            //    .Where(x => x.SettlementStatus == SettlementStatus.UnSettled)
+            //    .Sum(x => x.FaceValue);
 
-            var totalBookValue = settledBookValue + unsettledBookValue;
+            //var totalBookValue = settledBookValue + unsettledBookValue;
+
+            var bookValuesByProduct = bookingList
+                                        .GroupBy(b => b.ProductId)
+                                        .ToDictionary(
+                                            g => g.Key,
+                                            g => new
+                                            {
+                                                SettledValue = g
+                                                    .Where(x => x.SettlementStatus == SettlementStatus.Settled)
+                                                    .Sum(x => x.FaceValue),
+
+                                                UnsettledValue = g
+                                                    .Where(x => x.SettlementStatus == SettlementStatus.UnSettled)
+                                                    .Sum(x => x.FaceValue)
+                                            }
+                                        );
 
             // Step 9: Project to IBISecurity
             var result = bookingList
-                .Select(b =>
-                {
-                    var product = products[b.ProductId];
-                    var maturityDate = product.MaturityDate;
-                    var daysToMaturity = (maturityDate.ToDateTime(new TimeOnly()) - now.ToDateTime(new TimeOnly())).Days;
+                   .Select(b =>
+                   {
+                       var product = products[b.ProductId];
+                       var bookValues = bookValuesByProduct[b.ProductId];
 
-                    return new IBISecurity
-                    {
-                        InstrumentName = product.SecurityCode,
-                        MaturityDate = product.MaturityDate,
-                        //DaysToMaturity = daysToMaturity.ToString(),
-                        BookValue = b.Consideration,
-                        FaceValue = b.FaceValue,
-                        DirtyPrice = b.DirtyPrice,
-                        CouponRate = product.CouponRate,
-                        //WeightedAverageDiscountRate = 0,
-                        //WeightedAveragePrice = b.DirtyPrice - b.AccruedInterest,
-                        WeightedAveragePrice = b.Price,
-                        //Status = product.State == ProductState.Active ? "Active" : "Inactive",
-                        Status = product.State.ToString(),
-                        LastDate = DateOnly.FromDateTime(b.Updated_At),
-                        SubPortfolio = b.Portfolio_Type_Sub_Category,
-                        PortfolioCategory = b.Portfolio_Type_Category,
-                        settledBookValue = settledBookValue,
-                        UnsettledBookValue = unsettledBookValue,
-                        TotalBookValue = totalBookValue
-                    };
-                })
-                .ToList(); // Materialize before pagination
+                       return new IBISecurity
+                       {
+                           InstrumentName = product.SecurityCode,
+                           MaturityDate = product.MaturityDate,
+                           BookValue = b.Consideration,
+                           FaceValue = b.FaceValue,
+                           DirtyPrice = b.DirtyPrice,
+                           CouponRate = product.CouponRate,
+                           WeightedAveragePrice = b.Price,
+                           Status = product.State.ToString(),
+                           LastDate = DateOnly.FromDateTime(b.Updated_At),
+                           SubPortfolio = b.Portfolio_Type_Sub_Category,
+                           PortfolioCategory = b.Portfolio_Type_Category,
+
+                           // ✅ PER PRODUCT VALUES
+                           SettledBookValue = bookValues.SettledValue,
+                           UnsettledBookValue = bookValues.UnsettledValue,
+                           TotalBookValue = bookValues.SettledValue + bookValues.UnsettledValue
+                       };
+                   })
+                   .ToList();
+            //var result = bookingList
+            //    .Select(b =>
+            //    {
+            //        var product = products[b.ProductId];
+            //        var maturityDate = product.MaturityDate;
+            //        var daysToMaturity = (maturityDate.ToDateTime(new TimeOnly()) - now.ToDateTime(new TimeOnly())).Days;
+
+            //        return new IBISecurity
+            //        {
+            //            InstrumentName = product.SecurityCode,
+            //            MaturityDate = product.MaturityDate,
+            //            //DaysToMaturity = daysToMaturity.ToString(),
+            //            BookValue = b.Consideration,
+            //            FaceValue = b.FaceValue,
+            //            DirtyPrice = b.DirtyPrice,
+            //            CouponRate = product.CouponRate,
+            //            //WeightedAverageDiscountRate = 0,
+            //            //WeightedAveragePrice = b.DirtyPrice - b.AccruedInterest,
+            //            WeightedAveragePrice = b.Price,
+            //            //Status = product.State == ProductState.Active ? "Active" : "Inactive",
+            //            Status = product.State.ToString(),
+            //            LastDate = DateOnly.FromDateTime(b.Updated_At),
+            //            SubPortfolio = b.Portfolio_Type_Sub_Category,
+            //            PortfolioCategory = b.Portfolio_Type_Category,
+            //            settledBookValue = settledBookValue,
+            //            UnsettledBookValue = unsettledBookValue,
+            //            TotalBookValue = totalBookValue
+            //        };
+            //    })
+            //    .ToList(); // Materialize before pagination
 
             // Step 10: Apply Pagination
             var count = result.Count;
