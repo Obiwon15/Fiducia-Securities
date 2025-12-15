@@ -7,6 +7,7 @@ using Securities_Coupon_Pay_Processing_Job;
 using Securities_Daily_Interest_Accruals_Job;
 using Securities_Maturity_Processing.Services;
 using Securities_Revaluation_Job.Services;
+using Settlement_Processor.Service;
 
 namespace RetailCore_Securities_Management.Api.Controllers.v1
 {
@@ -18,18 +19,15 @@ namespace RetailCore_Securities_Management.Api.Controllers.v1
         private readonly IInterestAccrualService _interestAccrualService;
         private readonly ICouponPaymentService _couponPaymentService;
         private readonly IMaturityProcessorService _maturityProcessorService;
-        public EodController(
-            IMarkToMarketProcessor markToMarketProcessor,
-            IInterestAccrualService interestAccrualService,
-            ICouponPaymentService couponPaymentService,
-            IAmortizationService amortizationService,
-            IMaturityProcessorService maturityProcessorService)
+        private readonly ISettlementProcessor _settlement;
+        public EodController(IMarkToMarketProcessor markToMarketProcessor, IInterestAccrualService interestAccrualService, ICouponPaymentService couponPaymentService, IAmortizationService amortizationService, IMaturityProcessorService maturityProcessorService, ISettlementProcessor settlement)
         {
             _markToMarketProcessor = markToMarketProcessor;
             _interestAccrualService = interestAccrualService;
             _couponPaymentService = couponPaymentService;
             _amortizationService = amortizationService;
             _maturityProcessorService = maturityProcessorService;
+            _settlement = settlement;
         }
 
         [HttpPost("daily-interest-accruals")]
@@ -41,14 +39,7 @@ namespace RetailCore_Securities_Management.Api.Controllers.v1
 
         [HttpGet("accruals")]
         [ProducesResponseType(typeof(PagedResponse<AccrualDetailsResponse>), StatusCodes.Status200OK)]
-        public async Task<IActionResult> GetAccruals(
-            [FromQuery] DateTime? startDate,
-            [FromQuery] DateTime? endDate,
-            [FromQuery] string? securityCode,
-            [FromQuery] Portfolio_Type_Category? portfolioType,
-            [FromQuery] string? status,
-            [FromQuery] int pageNumber = 1,
-            [FromQuery] int pageSize = 20)
+        public async Task<IActionResult> GetAccruals([FromQuery] DateTime? startDate, [FromQuery] DateTime? endDate, [FromQuery] string? securityCode, [FromQuery] Portfolio_Type_Category? portfolioType, [FromQuery] string? status, [FromQuery] int pageNumber = 1, [FromQuery] int pageSize = 20)
         {
             try
             {
@@ -82,18 +73,25 @@ namespace RetailCore_Securities_Management.Api.Controllers.v1
         [HttpPost("maturity-processing")]
         public async Task<IActionResult> Maturity(EocRequestModel model)
         {
-            //BackgroundJob.Enqueue(() => _maturityProcessorService.ProcessMaturingSecuritiesAsync(model));
-            //return Ok("Processing...");
+            BackgroundJob.Enqueue(() => _maturityProcessorService.ProcessMaturingSecuritiesAsync(model));
+            return Ok("Processing...");
 
-            var a = await _maturityProcessorService.ProcessMaturingSecuritiesAsync(model);
-           
-            return Ok("");
+            //var a = await _maturityProcessorService.ProcessMaturingSecuritiesAsync(model);
+
+            //return Ok("");
         }
 
         [HttpPost("armortization")]
         public async Task<IActionResult> Armortization(EocRequestModel model)
         {
             BackgroundJob.Enqueue(() => _amortizationService.ProcessAmortization(model));
+            return Ok("Processing...");
+        }
+
+        [HttpPost("settlement")]
+        public async Task<IActionResult> Settlement(EocRequestModel model)
+        {
+            BackgroundJob.Enqueue(() => _settlement.ProcessAsync(model));
             return Ok("Processing...");
         }
     }

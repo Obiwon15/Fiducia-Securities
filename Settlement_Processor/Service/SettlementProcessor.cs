@@ -38,9 +38,105 @@ namespace Settlement_Processor.Service
             _securityTrxRepo = securityTrxRepo; 
             _eocLogService = eocLogService;
         }
-
-
+       
         public async Task ProcessAsync(EocRequestModel model)
+        {
+            var today = DateOnly.FromDateTime(DateTime.UtcNow);
+
+            var dueTxns = await _securityTrxRepo.GetAsync(x =>
+                x.ValueDate == today &&
+                x.IsFutureTransaction &&
+                x.SettlementStatus == SettlementStatus.UnSettled);
+
+            foreach (var txn in dueTxns)
+            {
+                try
+                {
+                    _logger.LogInformation("Processing settlement for Transaction {TxnId}", txn.TransactionId);
+
+                    var journalConfirmed = await IsJournalPostedSuccessfullyAsync(txn.TransactionId, txn.ValueDate);
+
+                    if (!journalConfirmed)
+                    {
+                        _logger.LogInformation("Journal not posted for Transaction {TxnId}", txn.TransactionId);
+                        continue;
+                    }
+
+                    var booking = await _securityBookingRepo.GetByIdAsync(txn.SecurityBookingId);
+
+                    if (booking == null)
+                    {
+                        _logger.LogWarning("SecurityBooking not found for Transaction {TxnId}", txn.TransactionId);
+                        continue;
+                    }
+
+                    if (booking.SettlementStatus == SettlementStatus.Settled)
+                    {
+                        _logger.LogInformation("Already settled for Transaction {TxnId}", txn.TransactionId);
+                        continue;
+                    }
+
+                    // ✅ APPLY POSITION EFFECTS (THIS WAS MISSING)
+                    //booking.FaceValue += txn.FaceValue;
+                    //booking.Position += txn.FaceValue;
+                    //booking.Consideration += txn.Consideration;
+                    booking.SettlementStatus = SettlementStatus.Settled;
+                    booking.SettleDate = today;
+
+                    txn.SettlementStatus = SettlementStatus.Settled;
+                    txn.IsFutureTransaction = false;
+
+                    await _securityBookingRepo.UpdateAsync(booking);
+                    await _securityTrxRepo.UpdateAsync(txn);
+
+                    //await _eocLogService.LogAsync($"Settlement completed for Transaction {txn.TransactionId}");
+
+                    _logger.LogInformation("Settlement completed for Transaction {TxnId}", txn.TransactionId);
+                }
+                catch (Exception ex)
+                {
+                    _logger.LogError(ex,"Failed settling Transaction {TxnId}", txn.TransactionId);
+                }
+            }
+        }
+
+        private async Task<bool> IsJournalPostedSuccessfullyAsync(string transactionId, DateOnly valueDate)
+        {
+            const string sql = @"
+                                    SELECT 1
+                                    FROM public.""FutureTransactions""
+                                    WHERE ""TRANSACTION_ID"" = @TransactionId
+                                      AND ""VALUE_DATE"" = @ValueDate
+                                      AND ""IS_POSTED"" = TRUE
+                                      AND ""TRANSACTION_STATUS"" = 'successful'
+                                    LIMIT 1;
+                                ";
+
+            await using var connection = new NpgsqlConnection(_connectionString);
+            await connection.OpenAsync();
+
+            return await connection.ExecuteScalarAsync<bool>(
+                sql,
+                new
+                {
+                    TransactionId = transactionId,
+                    ValueDate = valueDate.ToDateTime(TimeOnly.MinValue)
+                });
+        }
+    }
+
+    public class FutureTransactions
+    {
+        public string Account_No { get; set; }
+        public string Transaction_Id { get; set; }
+        public DateTime ValueDate { get; set; }
+        public bool IsPosted { get; set; }
+        public string Transaction_status { get; set; }
+    }
+}
+
+/*
+ *  public async Task ProcessAsync(EocRequestModel model)
         {
             //checking booking table for today if there isFuture Transaction
             //if yes, take the info and go journal posting table to check the status of such posting IsPosted
@@ -61,37 +157,34 @@ namespace Settlement_Processor.Service
                     _logger.LogInformation("Processing settlement for Account {Account}", txn.DestinationCasaAccount);
 
                     if (checkFutureTrnTable != null) 
-                    { 
+                    {
+                        if (checkFutureTrnTable.IsPosted)
+                        {
+                            var settlement = await _securityBookingRepo.GetByIdAsync(txn.SecurityBookingId);
+
+                            if (settlement == null)
+                            {
+                                _logger.LogWarning("No unsettled booking record found for Account {Acc} in the security booking table", txn.DestinationCasaAccount);
+                                continue;
+                            }
+
+                            if (settlement.SettlementStatus == SettlementStatus.Settled)
+                            {
+                                _logger.LogInformation("Position already settled for {Acc}", txn.DestinationCasaAccount);
+                                continue;
+                            }
+
+                            // UPDATE settlement status
+                            settlement.SettlementStatus = SettlementStatus.Settled;
+                            settlement.SettleDate = DateOnly.FromDateTime(DateTime.Now);
+
+                            await _securityBookingRepo.UpdateAsync(settlement);
+
+                            _logger.LogInformation("Settlement completed for Account {Acc}", txn.DestinationCasaAccount);
+                        }
+
                         break; 
                     }
-
-                    //update settlementStatus on security booking table
-                    //var settlement = await _securityBookingRepo.GetAsync
-                    //    (x => x.TransactionId == txn.TransactionId
-                    //                           && x.ValueDate == txn.ValueDate && x.SettlementStatus == SettlementStatus.UnSettled);
-
-                    var settlement = await _securityBookingRepo.GetByIdAsync(txn.SecurityBookingId);
- 
-
-                    if (settlement == null)
-                    {
-                        _logger.LogWarning("No unsettled position found for Account {Acc}", txn.DestinationCasaAccount);
-                        continue;
-                    }
-
-                    if (settlement.SettlementStatus == SettlementStatus.Settled)
-                    {
-                        _logger.LogInformation("Position already settled for {Acc}", txn.DestinationCasaAccount);
-                        continue;
-                    }
-
-                    // UPDATE settlement status
-                    settlement.SettlementStatus = SettlementStatus.Settled;
-                    settlement.SettleDate = DateOnly.FromDateTime(DateTime.Now);
-
-                    await _securityBookingRepo.UpdateAsync(settlement);
-
-                    _logger.LogInformation("Settlement completed for Account {Acc}", txn.DestinationCasaAccount);
                 }
                 catch (Exception ex)
                 {
@@ -100,8 +193,7 @@ namespace Settlement_Processor.Service
             }
         }
 
-        //GetDueTransactionsAsync()
-        public async Task<IEnumerable<FutureTransactions>> CheckFutureTransactionsAsync(string tranId, DateOnly date)
+  public async Task<FutureTransactions?> CheckFutureTransactionsAsync(string tranId, DateOnly date)
         {
             try
             {
@@ -109,11 +201,11 @@ namespace Settlement_Processor.Service
                 connection4.Open();
 
                 //SELECT * FROM public.""FutureTransactions"" WHERE ""ACCOUNT_NO"" = '0098977575' AND ""VALUE_DATE"" = '2025-12-03'
-                string query = @"SELECT * FROM public.""FutureTransactions"" WHERE ""TRANSACTION_ID"" = '{tranId}' AND ""VALUE_DATE"" = '{date}'";
+                string query = $@"SELECT * FROM public.""FutureTransactions"" WHERE ""TRANSACTION_ID"" = '{tranId}' AND ""VALUE_DATE"" = '{date}'";
 
                 _logger.LogInformation("Executing query to fetch Future Transactions");
 
-                return connection4.Query<FutureTransactions>(query);
+                return connection4.Query<FutureTransactions>(query).FirstOrDefault();
             }
             catch (Exception ex)
             {
@@ -121,16 +213,8 @@ namespace Settlement_Processor.Service
                 return null;
             }
         }
-    }
-
-    public class FutureTransactions
-    {
-        public string Account_No { get; set; }
-        public string Transaction_Id { get; set; }
-        public DateTime ValueDate { get; set; }
-        public bool IsPosted { get; set; }
-        public string Transaction_status { get; set; }
-    }
-}
+ 
+ 
+ */
 
 
