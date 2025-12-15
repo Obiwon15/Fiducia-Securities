@@ -232,7 +232,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
 
             var existingSecurity = await _securityBookingRepository.GetBy(c => c.SecurityCode == product.SecurityCode && c.Portfolio_Type_Category == model.Portfolio_Type_Category);
 
-            if (existingSecurity is null)
+            if (existingSecurity is null || securityBooking.SettlementStatus == SettlementStatus.UnSettled)
             {
                 description = $"Security purchase created and approved for {securityBooking.BookingType.ToString()} by {user.FullName}";
                 securityBooking.Created_By = request.Created_By;
@@ -1174,8 +1174,8 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                 if (model.Price is null)
                     throw new ValidationException("Price is null");
 
-                if (!securityTransaction.IsFutureTransaction)
-                {
+                //if (!securityTransaction.IsFutureTransaction)
+                //{
                     if (model.BookingType == BookingType.CouterParty)
                     {
                         if (model.BookingTransactionType == BookingTransactionType.Buy)
@@ -1200,15 +1200,18 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                         securityBooking.Position -= model.FaceValue.Value;
                         securityBooking.Consideration -= model.Consideration.Value;
                     }
-                }
+                //}
 
                     //securityBooking.Discount_Premium = calc.DiscountPremiumAmount;
                     securityBooking.Price = model.Price.Value;
                     securityBooking.DirtyPrice = model.DirtyPrice.Value;
                     securityBooking.AccruedInterest = model.AccruedInterest.Value;
-                    //st.Discount_Premium = calc.DiscountPremiumAmount;
+                //st.Discount_Premium = calc.DiscountPremiumAmount;
 
-                    await _securityBookingRepository.AddAsync(securityBooking);
+                //if (securityTransaction.IsFutureTransaction)
+                //    securityBooking.Id = new Guid();
+
+                await _securityBookingRepository.AddAsync(securityBooking);
                     request.SecurityBookingId = securityBooking.Id;
             }
             else
@@ -1503,6 +1506,8 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
             securityTransaction.SecurityBookingId = securityBooking.Id;
             securityTransaction.SecurityBookingRequestId = request.Id;
             securityTransaction.SetSettlementNarration();
+            securityBooking.TransactionId = securityTransaction.TransactionId ?? "";
+
             await _repoTransaction.AddAsync(securityTransaction);
             await _securityBookingRepository.UpdateAsync(securityBooking);
 
@@ -1597,6 +1602,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                 securityTransaction.OwnerId = securityBooking.CounterPartyId;
             }
 
+            //records does not exist or trade is future transaction
             if (!existed || securityTransaction.IsFutureTransaction)
             {
                 if (model.DirtyPrice is null)
@@ -1606,8 +1612,8 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                 if (model.Price is null)
                     throw new ValidationException("Price is null");
 
-                if (!securityTransaction.IsFutureTransaction)
-                {
+                //if (!securityTransaction.IsFutureTransaction)
+                //{
 
                     if (model.BookingType == BookingType.CouterParty)
                     {
@@ -1634,20 +1640,24 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                         securityBooking.Position -= model.FaceValue.Value;
                         securityBooking.Consideration -= model.Consideration.Value;
                     }
-                }
-                    securityBooking.Discount_Premium = calc.DiscountPremiumAmount;
-                    //securityBooking.Discount_Premium = model.DiscountValue ?? 0M;
-                    securityBooking.Price = model.Price.Value;
-                    securityBooking.DirtyPrice = model.DirtyPrice.Value;
-                    securityBooking.AccruedInterest = model.AccruedInterest.Value;
-                    securityBooking.SettlementStatus = securityTransaction.SettlementStatus;
-                    securityTransaction.Discount_Premium = calc.DiscountPremiumAmount;
+                //}
 
-                    //securityTransaction.Discount_Premium = model.DiscountValue ?? 0M;
+                securityBooking.Discount_Premium = calc.DiscountPremiumAmount;
+                //securityBooking.Discount_Premium = model.DiscountValue ?? 0M;
+                securityBooking.Price = model.Price.Value;
+                securityBooking.DirtyPrice = model.DirtyPrice.Value;
+                securityBooking.AccruedInterest = model.AccruedInterest.Value;
+                securityBooking.SettlementStatus = securityTransaction.SettlementStatus;
+                securityTransaction.Discount_Premium = calc.DiscountPremiumAmount;
 
-                    await _securityBookingRepository.AddAsync(securityBooking);
+                //securityTransaction.Discount_Premium = model.DiscountValue ?? 0M;
 
-                    request.SecurityBookingId = securityBooking.Id;
+
+                //if (securityTransaction.IsFutureTransaction)
+                //    securityBooking.Id = new Guid();
+               
+                await _securityBookingRepository.AddAsync(securityBooking);
+                request.SecurityBookingId = securityBooking.Id;
             }
 
             else
@@ -2015,6 +2025,8 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
             securityTransaction.SecurityBookingId = securityBooking.Id;
             securityTransaction.SecurityBookingRequestId = request.Id;
             securityTransaction.SetSettlementNarration();
+            securityBooking.TransactionId = securityTransaction.TransactionId ?? "";
+
             await _repoTransaction.AddAsync(securityTransaction);
 
             await _securityBookingRepository.UpdateAsync(securityBooking);
