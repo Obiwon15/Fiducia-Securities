@@ -33,7 +33,7 @@ namespace RetailCore_Securities_Management.Domain.Entities
         public bool IsSubAccount { get; set; }
         public Guid SubAccountId { get; set; }
         public string PortfolioCode { get; set; }
-
+        public string CustomerNumber { get; set; }
     }
 
     public class SubAccount: BaseEntity

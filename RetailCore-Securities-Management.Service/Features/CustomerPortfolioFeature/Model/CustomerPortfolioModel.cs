@@ -15,6 +15,7 @@ namespace RetailCore_Securities_Management.Service.Features.CustomerPortfolioFea
         public string LastName { get; set; }
         public string OtherName { get; set; }
         public string CustomerId { get; set; }
+        public string CustomerNumber { get; set; }
         public string CustomerType { get; set; }
         public string CustomerBVN { get; set; }
         public string PhoneNumber { get; set; }

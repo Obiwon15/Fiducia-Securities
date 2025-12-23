@@ -37,6 +37,7 @@ namespace RetailCore_Securities_Management.Service.Features.CustomerPortfolioReq
             customer.Signature = model.Signature;
             customer.AccountId = model.AccountId;
             customer.RequestId = model.RequestId ?? Guid.NewGuid();
+            customer.CustomerNumber = model.CustomerNumber; 
 
             return customer;
         }
@@ -88,6 +89,7 @@ namespace RetailCore_Securities_Management.Service.Features.CustomerPortfolioReq
             request.CustomerId = model.CustomerId;
             request.AccountId = model.AccountId;
             request.RequestId = model.RequestId ?? Guid.NewGuid();
+            request.CustomerNumber = model.CustomerNumber;
         }
 
         //public static void RequestSubAccountMapping(SubAccountModel model, RequestType requestType, string actiontype, AppUser user, JsonSerializerOptions options, CustomerPortfolioRequest request)
