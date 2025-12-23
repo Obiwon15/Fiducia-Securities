@@ -25,5 +25,6 @@ namespace RetailCore_Securities_Management.Domain.Entities
         public string Reason { get; set; }
         public Guid RequestId { get; set; }
         public string AccountId { get; set; }
+        public string CustomerNumber { get; set; }
     }
 }
