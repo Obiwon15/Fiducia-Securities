@@ -670,11 +670,8 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                 if (string.IsNullOrWhiteSpace(model.FaceValue.ToString()))
                     response.Errors.Add("face value is required.");
 
-                if (string.IsNullOrWhiteSpace(model.BuyPrice.ToString()))
-                    response.Errors.Add("buy price is required.");
-
-                if (string.IsNullOrWhiteSpace(model.SellPrice.ToString()))
-                    response.Errors.Add("sell price is required.");
+                if (!model.BuyPrice.HasValue && !model.SellPrice.HasValue)
+                    response.Errors.Add("buy price or sell price is required.");
 
                 if (string.IsNullOrWhiteSpace(model.CustomerAccount))
                     response.Errors.Add("customer account is required.");
