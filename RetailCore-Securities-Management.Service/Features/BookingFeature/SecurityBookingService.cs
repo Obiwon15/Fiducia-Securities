@@ -1528,7 +1528,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                     return;
                 }
 
-                if (model.BuyPrice.HasValue)
+                if (model.BuyPrice.HasValue && model.BuyPrice > 0)
                 {
                     var buy = _bondCalculationService.AllBondCalc(new CalcInvestmentBondModel
                     {
@@ -1544,7 +1544,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                     model.BuyConsideration = buy.Data.BondConsideration;
                 }
 
-                if (model.SellPrice.HasValue)
+                if (model.SellPrice.HasValue && model.SellPrice > 0)
                 {
                     var sell = _bondCalculationService.AllBondCalc(new CalcInvestmentBondModel
                     {
