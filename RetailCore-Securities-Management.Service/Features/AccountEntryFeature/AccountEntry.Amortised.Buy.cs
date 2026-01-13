@@ -28,17 +28,17 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
                 requestId = transaction.JournalPostingReference
             };
 
-            //if(transaction.Price < 100)
-                if (transaction.Consideration < transaction.FaceValue)
-                    Amrotised_DiscountJournalEntry(transaction, glMapping, bookingInfo, calc, journal);
+            if(transaction.Price < 100)
+               Amrotised_DiscountJournalEntry(transaction, glMapping, bookingInfo, calc, journal);
+            //if (transaction.Consideration < transaction.FaceValue)
 
-            //if(transaction.Price == 100)
-                if (transaction.Consideration == transaction.FaceValue)
-                    Armotised_AtPar_JournalEntry(transaction, glMapping, bookingInfo, calc, journal);
+            if (transaction.Price == 100)
+                Armotised_AtPar_JournalEntry(transaction, glMapping, bookingInfo, calc, journal);
+            //if (transaction.Consideration == transaction.FaceValue)
 
-            //if (transaction.Price > 100)
-            if (transaction.Consideration > transaction.FaceValue)
+            if (transaction.Price > 100)
                 Armotised_PremiumJournalEntry(transaction, glMapping, bookingInfo, calc, journal);
+                //if (transaction.Consideration > transaction.FaceValue)
 
             journal.ValidateJournal(user);
 
@@ -63,11 +63,11 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
                 CR: Discount_PremiumAccount
                 CR: CBN_NostroAccount
             */
-
+            var cleanValue = AsPositive(transaction.FaceValue) * (transaction.Price / 100);
             journal.AddDebitEntry(new()
             {
                 debitAccountNumber = glMapping.FaceValueAccount,
-                debitAmount = transaction.FaceValue,
+                debitAmount = cleanValue,
                 debitNarration = $"debit of facevalue amount for {bookingInfo.SecurityName} security"
             });
 
@@ -81,14 +81,14 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
             journal.AddCreditEntry(new()
             {
                 creditAccountNumber = glMapping.Discount_PremiumAccount,
-                creditAmount = AsPositive(calc.DiscountPremiumAmount),
+                creditAmount = AsPositive(transaction.FaceValue) - cleanValue,
                 creditNarration = $"credit Premium/Discount amount of {bookingInfo.SecurityName} security"
             });
 
             journal.AddCreditEntry(new()
             {
                 creditAccountNumber = glMapping.CBN_NostroAccount,
-                creditAmount = transaction.Consideration,
+                creditAmount = cleanValue + AsPositive(calc.CouponReceivable),
                 creditNarration = $"credit Consideration amount of {bookingInfo.SecurityName} security"
             });
         }
@@ -103,10 +103,11 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
                CR: CBN_NostroAccount
              */
 
+            var cleanValue = AsPositive(transaction.FaceValue) * (transaction.Price / 100);
             journal.AddDebitEntry(new()
             {
                 debitAccountNumber = glMapping.FaceValueAccount,
-                debitAmount = AsPositive(transaction.FaceValue),
+                debitAmount = cleanValue,
                 debitNarration = $"debit facevalue amount for {bookingInfo.SecurityName} security"
             });
 
@@ -120,14 +121,14 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
             journal.AddDebitEntry(new()
             {
                 debitAccountNumber = glMapping.Discount_PremiumAccount,
-                debitAmount = AsPositive(calc.DiscountPremiumAmount),
+                debitAmount = cleanValue - transaction.FaceValue,
                 debitNarration = $"debit Premium/Discount amount for {bookingInfo.SecurityName} security"
             });
 
             journal.AddCreditEntry(new()
             {
                 creditAccountNumber = glMapping.CBN_NostroAccount,
-                creditAmount = transaction.Consideration,
+                creditAmount = cleanValue + AsPositive(calc.CouponReceivable),
                 creditNarration = $"credit Consideration amount of {bookingInfo.SecurityName} security "
             });
         }
@@ -138,7 +139,7 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
                 Armotized At PAR
                 DR: FaceValueAccount
                 DR: CouponRecievableAccount
-                CR: CBN_NostroAccount
+                CR: CBN_NostroAccount = CouponRecievableAccount + FaceValueAccount
             */
 
             journal.AddDebitEntry(new()
@@ -158,7 +159,7 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
             journal.AddCreditEntry(new()
             {
                 creditAccountNumber = glMapping.CBN_NostroAccount,
-                creditAmount = AsPositive(transaction.Consideration),
+                creditAmount = AsPositive(calc.CouponReceivable) + AsPositive(transaction.FaceValue),
                 creditNarration = $"credit Consideration amount of {bookingInfo.SecurityName} security"
             });
         }
