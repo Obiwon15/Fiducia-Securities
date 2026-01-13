@@ -121,7 +121,7 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
             journal.AddDebitEntry(new()
             {
                 debitAccountNumber = glMapping.Discount_PremiumAccount,
-                debitAmount = cleanValue - transaction.FaceValue,
+                debitAmount = cleanValue - AsPositive(transaction.FaceValue),
                 debitNarration = $"debit Premium/Discount amount for {bookingInfo.SecurityName} security"
             });
 
