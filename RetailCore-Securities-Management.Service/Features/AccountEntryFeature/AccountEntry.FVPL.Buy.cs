@@ -179,6 +179,22 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
         //If a customer wants to sell to a bank
         public async Task AdditionalPurchase(Guid bookingId, Guid requestId, AppUser user, SecurityTransaction transaction, string token, CalcInvestmentBondResponse calc)
         {
+            /*
+             FVPL additional buy at par
+             DR      Investment           3, 500.00
+             DR      Coupon Receivable    347.53
+
+             if DiscountPremiumAmount < 0: 
+                DR      Discount/ Premium    347.53
+             if DiscountPremiumAmount > 0: 
+                CR      Discount/ Premium    347.53
+
+             if  CouterParty:
+                CR: CBN_NostroAccount: BondConsideration
+            if Customer: 
+                CR: portfolio.AccountNumber: BondConsideration
+             */
+
             var accountingInfo = await Initialize(bookingId);
             var glMapping = accountingInfo.glMapping;
             var bookingInfo = accountingInfo.booking;
@@ -265,8 +281,12 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
              FVPL additional buy at par
              DR      Investment           3, 500.00
              DR      Coupon Receivable    347.53
-             CR      Discount/ Premium    347.53
              CR      CBN Nostro           3,500.00
+
+             if DiscountPremiumAmount < 0: 
+                DR      Discount/ Premium    347.53
+             if DiscountPremiumAmount > 0: 
+                CR      Discount/ Premium    347.53
              */
 
             var accountingInfo = await Initialize(bookingId);
@@ -363,19 +383,25 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
                 requestId = st.JournalPostingReference
             };
 
-            journal.AddDebitEntry(new()
+            if (st.FaceValue > 0)
             {
-                debitAccountNumber = glMapping.NewInvestmentAccount,
-                debitAmount = st.FaceValue,
-                debitNarration = $"Face value for buy {bookingInfo.SecurityName} security"
-            });
+                journal.AddDebitEntry(new()
+                {
+                    debitAccountNumber = glMapping.NewInvestmentAccount,
+                    debitAmount = st.FaceValue,
+                    debitNarration = $"Face value for buy {bookingInfo.SecurityName} security"
+                });
+            }
 
-            journal.AddDebitEntry(new()
+            if (calc.CouponReceivable > 0)
             {
-                debitAccountNumber = glMapping.CouponRecievableAccount,
-                debitAmount = calc.CouponReceivable,
-                debitNarration = $"Coupon receivable for long position  buy {bookingInfo.SecurityName} security",
-            });
+                journal.AddDebitEntry(new()
+                {
+                    debitAccountNumber = glMapping.CouponRecievableAccount,
+                    debitAmount = calc.CouponReceivable,
+                    debitNarration = $"Coupon receivable for long position  buy {bookingInfo.SecurityName} security",
+                });
+            }
 
             if (calc.DiscountPremiumAmount < 0)
             {
