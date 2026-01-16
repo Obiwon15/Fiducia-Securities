@@ -259,6 +259,17 @@ using (var scope = app.Services.CreateScope())
 
 app.UseMiddleware<ClientInfoMiddleware>();
 
+using (var scope = app.Services.CreateScope())
+{
+    var recurringJobs = scope.ServiceProvider.GetRequiredService<IRecurringJobManager>();
 
+    recurringJobs.AddOrUpdate<ISettlementProcessor>(
+        "EOD-Settlement-Job",
+        x => x.ProcessAsync(null),
+        Cron.Hourly // runs every 2 hours, every day
+    );
+}
+
+app.UseHangfireDashboard("/hangfire");
 
 app.Run();

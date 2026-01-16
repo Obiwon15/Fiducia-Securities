@@ -82,6 +82,9 @@ namespace RetailCore_Securities_Management.Domain.Entities.Booking
         public bool IsFutureTransaction { get; set; }
         public SettlementStatus SettlementStatus { get; set; }
         public DateOnly? SettleDate { get; set; }
+        public DateTime? SettlementAttemptedAt { get; set; }
+        public bool IsSettlementSuccessful { get; set; }
+        public string? SettlementErrorMessage { get; set; }
         public string GroupIdentifier { get; set; }
     }
 

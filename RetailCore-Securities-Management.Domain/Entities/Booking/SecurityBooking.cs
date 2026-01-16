@@ -86,6 +86,8 @@ namespace RetailCore_Securities_Management.Domain.Entities.Booking
         public string TransactionId { get; set; }
         public SettlementStatus SettlementStatus { get; set; }
         public DateOnly? SettleDate { get; set; }
+        public string? SettlementRemark { get; set; }
+        public bool IsSettlementFinalized { get; set; }
     }
 
     public enum BookingType

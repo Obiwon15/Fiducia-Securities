@@ -676,6 +676,9 @@ namespace RetailCore_Securities_Management.Infrastructure.Migrations
                     b.Property<int>("HoldingPeriod")
                         .HasColumnType("integer");
 
+                    b.Property<bool>("IsSettlementFinalized")
+                        .HasColumnType("boolean");
+
                     b.Property<string>("Issuer")
                         .HasColumnType("text");
 
@@ -753,6 +756,12 @@ namespace RetailCore_Securities_Management.Infrastructure.Migrations
 
                     b.Property<DateOnly?>("SettleDate")
                         .HasColumnType("date");
+
+                    b.Property<string>("SettlementBatchId")
+                        .HasColumnType("text");
+
+                    b.Property<string>("SettlementRemark")
+                        .HasColumnType("text");
 
                     b.Property<int>("SettlementStatus")
                         .HasColumnType("integer");
@@ -1129,6 +1138,9 @@ namespace RetailCore_Securities_Management.Infrastructure.Migrations
                     b.Property<bool>("IsJournalPosted")
                         .HasColumnType("boolean");
 
+                    b.Property<bool>("IsSettlementSuccessful")
+                        .HasColumnType("boolean");
+
                     b.Property<string>("JournalPayload")
                         .HasColumnType("text");
 
@@ -1197,6 +1209,15 @@ namespace RetailCore_Securities_Management.Infrastructure.Migrations
 
                     b.Property<DateOnly?>("SettleDate")
                         .HasColumnType("date");
+
+                    b.Property<DateTime?>("SettlementAttemptedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("SettlementErrorMessage")
+                        .HasColumnType("text");
+
+                    b.Property<string>("SettlementReference")
+                        .HasColumnType("text");
 
                     b.Property<int>("SettlementStatus")
                         .HasColumnType("integer");

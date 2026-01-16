@@ -9,6 +9,6 @@ namespace Settlement_Processor.Service
 {
     public interface ISettlementProcessor
     {
-        Task ProcessAsync(EocRequestModel model);
+        Task ProcessAsync(EocRequestModel? model = null);
     }
 }
