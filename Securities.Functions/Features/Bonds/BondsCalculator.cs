@@ -1,10 +1,4 @@
 ﻿using Excel.FinancialFunctions;
-using RetailCore_Securities_Management.Domain.Entities.Booking;
-using System;
-using System.Collections.Generic;
-using System.Linq;
-using System.Text;
-using System.Threading.Tasks;
 
 namespace Securities.Functions.Features.Bonds
 {

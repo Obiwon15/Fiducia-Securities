@@ -19,7 +19,6 @@ namespace Securities.Functions.Features.Bonds
         {
             var nextCouponDate = Financial.CoupNCD(valueDate.ToDateTime(TimeOnly.MinValue), maturityDate.ToDateTime(TimeOnly.MinValue), (Frequency)interval, (DayCountBasis)dayCountBasis);
             return DateOnly.FromDateTime(nextCouponDate);
-
         }
     }
 }

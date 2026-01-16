@@ -39,9 +39,10 @@ namespace Settlement_Processor.Service
             _eocLogService = eocLogService;
         }
        
-        public async Task ProcessAsync(EocRequestModel model)
+        public async Task ProcessAsync(EocRequestModel? model = null)
         {
-            var today = DateOnly.FromDateTime(DateTime.UtcNow);
+            var today = DateOnly.FromDateTime(DateTime.Now);
+
 
             var dueTxns = await _securityTrxRepo.GetAsync(x =>
                 x.ValueDate == today &&
@@ -59,6 +60,7 @@ namespace Settlement_Processor.Service
                     if (!journalConfirmed)
                     {
                         _logger.LogInformation("Journal not posted for Transaction {TxnId}", txn.TransactionId);
+                        
                         continue;
                     }
 
@@ -77,14 +79,21 @@ namespace Settlement_Processor.Service
                     }
 
                     // ✅ APPLY POSITION EFFECTS (THIS WAS MISSING)
-                    //booking.FaceValue += txn.FaceValue;
-                    //booking.Position += txn.FaceValue;
-                    //booking.Consideration += txn.Consideration;
+                    booking.FaceValue += txn.FaceValue;
+                    booking.Position += txn.FaceValue;
+                    booking.Consideration += txn.Consideration;
+
                     booking.SettlementStatus = SettlementStatus.Settled;
                     booking.SettleDate = today;
+                    booking.SettlementRemark = "success";
+                    booking.IsSettlementFinalized = true;
 
                     txn.SettlementStatus = SettlementStatus.Settled;
                     txn.IsFutureTransaction = false;
+                    txn.SettleDate = today;
+                    txn.SettlementAttemptedAt = DateTime.UtcNow;
+                    txn.IsSettlementSuccessful = true;
+
 
                     await _securityBookingRepo.UpdateAsync(booking);
                     await _securityTrxRepo.UpdateAsync(txn);
@@ -95,6 +104,13 @@ namespace Settlement_Processor.Service
                 }
                 catch (Exception ex)
                 {
+                    txn.SettlementAttemptedAt = DateTime.UtcNow;
+                    txn.IsSettlementSuccessful = false;
+                    txn.SettlementErrorMessage = ex.Message;
+
+                    await _securityTrxRepo.UpdateAsync(txn);
+
+                    _logger.LogError(ex, "Settlement failed for TransactionId: {TxnId}", txn.TransactionId);
                     _logger.LogError(ex,"Failed settling Transaction {TxnId}", txn.TransactionId);
                 }
             }
@@ -108,7 +124,7 @@ namespace Settlement_Processor.Service
                                     WHERE ""TRANSACTION_ID"" = @TransactionId
                                       AND ""VALUE_DATE"" = @ValueDate
                                       AND ""IS_POSTED"" = TRUE
-                                      AND ""TRANSACTION_STATUS"" = 'successful'
+                                      AND ""TRANSACTION_STATUS"" = 'Successful'
                                     LIMIT 1;
                                 ";
 
@@ -120,7 +136,7 @@ namespace Settlement_Processor.Service
                 new
                 {
                     TransactionId = transactionId,
-                    ValueDate = valueDate.ToDateTime(TimeOnly.MinValue)
+                    ValueDate = valueDate
                 });
         }
     }

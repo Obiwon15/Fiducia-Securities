@@ -188,7 +188,6 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
             return request;
         }
 
-
         private async Task<(bool status, string message, SecurityBookingRequest data)> SaveRequest(NewBookingModel model, RequestType requestType, string actiontype, AppUser user, string token)
         {
             var options = new JsonSerializerOptions { PropertyNamingPolicy = JsonNamingPolicy.CamelCase };
@@ -220,7 +219,6 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
 
                 if (model.Consideration == null)
                     throw new ValidationException("Consideration is required (should be calculated by frontend)");
-
             }
 
             if (model.SubPortfolioId.HasValue)
@@ -259,11 +257,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
             return (true, "Request saved", request);
         }
 
-        private async Task<List<AppResponse<Guid>>> BulkAdd(
-            List<NewBookingModel> models,
-            AppUser user,
-            string token,
-            Func<NewBookingModel, AppUser, string, Task<AppResponse<Guid>>> singleAddMethod)
+        private async Task<List<AppResponse<Guid>>> BulkAdd(List<NewBookingModel> models, AppUser user, string token, Func<NewBookingModel, AppUser, string, Task<AppResponse<Guid>>> singleAddMethod)
         {
             var responses = new List<AppResponse<Guid>>();
             foreach (var model in models)

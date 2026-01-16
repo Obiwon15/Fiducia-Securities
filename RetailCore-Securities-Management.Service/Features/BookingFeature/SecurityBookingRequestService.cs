@@ -206,11 +206,11 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
             if (model.ProductId is null)
                 throw new ValidationException("No product selected");
 
-
             SecurityBooking securityBooking = new();
             securityBooking.MapToBooking(model);
 
             var product = await _repoProduct.GetByIdAsync(securityBooking.ProductId);
+
             if (product is null)
                 throw new ValidationException("Product selected for this booking not found");
 
@@ -245,7 +245,6 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                 securityBooking.Approved_By = user.FullName;
                 securityBooking.Approved_By_Id = user.UserId;
                 securityBooking.Approved_By_Branch_Id = user.BranchCode;
-            
             }
             else
             {
