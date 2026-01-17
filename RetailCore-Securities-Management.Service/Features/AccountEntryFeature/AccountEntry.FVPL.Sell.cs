@@ -286,6 +286,7 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
                 creditNarration = $"Consideration, Sale of {bookingInfo.SecurityName} {bookingInfo.Portfolio_Type_Category.ToString()}"
             });
 
+            // if (calc.DiscountPremiumAmount < 0)
             if (calc.DiscountPremiumAmount != 0)
             {
                 journal.AddDebitEntry(new()

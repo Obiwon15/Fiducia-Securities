@@ -64,22 +64,6 @@ namespace RetailCore_Securities_Management.Service.Features.JournalPostingFeatur
 
         public static void ValidateJournal(this JournalPostModel journalPost, AppUser user)
         {
-            // Validate that all debit amounts are greater than 0
-            var invalidDebitEntries = journalPost.debitEntries.Where(d => d.debitAmount < 0).ToList();
-            if (invalidDebitEntries.Any())
-            {
-                var invalidEntries = string.Join(", ", invalidDebitEntries.Select(d => $"Account: {d.debitAccountNumber}, Amount: {d.debitAmount}, Narration: {d.debitNarration}"));
-                throw new ValidationException($"Debit amount must be greater than 0. Invalid entries: {invalidEntries}");
-            }
-
-            // Validate that all credit amounts are greater than 0
-            var invalidCreditEntries = journalPost.creditEntries.Where(c => c.creditAmount < 0).ToList();
-            if (invalidCreditEntries.Any())
-            {
-                var invalidEntries = string.Join(", ", invalidCreditEntries.Select(c => $"Account: {c.creditAccountNumber}, Amount: {c.creditAmount}, Narration: {c.creditNarration}"));
-                throw new ValidationException($"Credit amount must be greater than 0. Invalid entries: {invalidEntries}");
-            }
-
             var totalCredits = journalPost.creditEntries.Sum(c => c.creditAmount);
             var totalDebits = journalPost.debitEntries.Sum(c => c.debitAmount);
             decimal tolerance = 0.000001m;
@@ -94,22 +78,6 @@ namespace RetailCore_Securities_Management.Service.Features.JournalPostingFeatur
         }
         public static void ValidateJournalEod(this JournalPostModel journalPost, string branchCode)
         {
-            // Validate that all debit amounts are greater than 0
-            var invalidDebitEntries = journalPost.debitEntries.Where(d => d.debitAmount <= 0).ToList();
-            if (invalidDebitEntries.Any())
-            {
-                var invalidEntries = string.Join(", ", invalidDebitEntries.Select(d => $"Account: {d.debitAccountNumber}, Amount: {d.debitAmount}, Narration: {d.debitNarration}"));
-                throw new ValidationException($"Debit amount must be greater than 0. Invalid entries: {invalidEntries}");
-            }
-
-            // Validate that all credit amounts are greater than 0
-            var invalidCreditEntries = journalPost.creditEntries.Where(c => c.creditAmount <= 0).ToList();
-            if (invalidCreditEntries.Any())
-            {
-                var invalidEntries = string.Join(", ", invalidCreditEntries.Select(c => $"Account: {c.creditAccountNumber}, Amount: {c.creditAmount}, Narration: {c.creditNarration}"));
-                throw new ValidationException($"Credit amount must be greater than 0. Invalid entries: {invalidEntries}");
-            }
-
             var totalCredits = journalPost.creditEntries.Sum(c => c.creditAmount);
             var totalDebits = journalPost.debitEntries.Sum(c => c.debitAmount);
             decimal tolerance = 0.000001m;
