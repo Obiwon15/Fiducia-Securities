@@ -256,6 +256,24 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
 
             }).Data;
 
+
+            /*
+                1. -1200000M debit for face value
+                2. -833.33 debit for coupon receivable
+                3. Credit 1308833.33M to CBN_NostroAccount
+                4. crdit 108000.00M to premium discount
+                
+                           
+                    1200000
+                    833.33
+                    
+                    1308833.33
+                    108000.00
+                    
+                    Dr: 1.20083e6
+                    Cr : 1.41683e6
+             */
+
             JournalPostModel journal = new()
             {
                 currencyCode = accountingInfo.product.Currency,
