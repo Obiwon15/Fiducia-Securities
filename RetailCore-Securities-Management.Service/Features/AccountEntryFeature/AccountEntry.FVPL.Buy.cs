@@ -476,12 +476,30 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
             //DR Coupon Receivable
             //DR PoL with total amount (total credit + total debit)
             //CR MTM Adjustment
-            
+
             // if DiscountPremiumAmount < 0
             //DR: discount Premium
             //if DiscountPremiumAmount > 0 
             //CR : discount Premium
 
+            /* corrected
+            Cr FVPL Investment Asset
+
+            If you buy cheaper than you sold (profit):
+            Dr Securities Sold Short        100
+            Cr Cash/Bank                    98
+            Cr Trading Gain (P&L)           2
+
+            If you buy higher than you sold (loss):
+            Dr Securities Sold Short        100
+            Dr Trading Loss (P&L)           2
+            Cr Cash/Bank                    102
+
+
+
+
+
+            */
 
 
             journal.AddDebitEntry(new()
@@ -496,12 +514,13 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
                 journal.AddDebitEntry(new()
                 {
                     debitAccountNumber = glMapping.Discount_PremiumAccount,
-                    debitAmount = calc.DiscountPremiumAmount,
+                    debitAmount = AsPositive(calc.DiscountPremiumAmount),
                     debitNarration = $"Discount/premium for shot buy {bookingInfo.SecurityName} security",
 
                 });
             }
-            else
+
+            else if(calc.DiscountPremiumAmount != 0)
             {
                 journal.AddCreditEntry(new()
                 {
@@ -520,12 +539,16 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
 
             });
 
-            journal.AddCreditEntry(new()
+            if(calc.MtmAdjtAmtLongSaleShortBuy != 0)
             {
-                creditAccountNumber = glMapping.Mtm_Adjustment_Account,
-                creditAmount = calc.MtmAdjtAmtLongSaleShortBuy,
-                creditNarration = $"MTM Adjustment for short buy {bookingInfo.SecurityName} security"
-            });
+                journal.AddCreditEntry(new()
+                {
+                    creditAccountNumber = glMapping.Mtm_Adjustment_Account,
+                    creditAmount = calc.MtmAdjtAmtLongSaleShortBuy,
+                    creditNarration = $"MTM Adjustment for short buy {bookingInfo.SecurityName} security"
+                });
+            }
+        
 
             if (bookingInfo.BookingType == BookingType.CouterParty)
             {
@@ -546,16 +569,16 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
                 });
             }
 
-            var total = journal.creditEntries.Sum(c => c.creditAmount) + journal.debitEntries.Sum(c => c.debitAmount);
+            //var total = journal.creditEntries.Sum(c => c.creditAmount) + journal.debitEntries.Sum(c => c.debitAmount);
 
-            //TODO: PorL Amount
-            journal.AddDebitEntry(new()
-            {
-                debitAccountNumber = glMapping.PorLAccount,
-                debitAmount = AsPositive(total),
-                debitNarration = $"P or L for shot buy {bookingInfo.SecurityName} security",
+            ////TODO: PorL Amount
+            //journal.AddDebitEntry(new()
+            //{
+            //    debitAccountNumber = glMapping.PorLAccount,
+            //    debitAmount = AsPositive(total),
+            //    debitNarration = $"P or L for shot buy {bookingInfo.SecurityName} security",
 
-            });
+            //});
 
             journal.ValidateJournal(user);
 
