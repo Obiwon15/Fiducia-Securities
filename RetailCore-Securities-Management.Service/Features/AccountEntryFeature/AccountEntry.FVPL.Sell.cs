@@ -256,6 +256,24 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
 
             }).Data;
 
+
+            /*
+                1. -1200000M debit for face value
+                2. -833.33 debit for coupon receivable
+                3. Credit 1308833.33M to CBN_NostroAccount
+                4. crdit 108000.00M to premium discount
+                
+                           
+                    1200000
+                    833.33
+                    
+                    1308833.33
+                    108000.00
+                    
+                    Dr: 1.20083e6
+                    Cr : 1.41683e6
+             */
+
             JournalPostModel journal = new()
             {
                 currencyCode = accountingInfo.product.Currency,
@@ -286,8 +304,7 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
                 creditNarration = $"Consideration, Sale of {bookingInfo.SecurityName} {bookingInfo.Portfolio_Type_Category.ToString()}"
             });
 
-            // if (calc.DiscountPremiumAmount < 0)
-            if (calc.DiscountPremiumAmount != 0)
+            if (calc.DiscountPremiumAmount > 0 && calc.DiscountPremiumAmount != 0) 
             {
                 journal.AddDebitEntry(new()
                 {
@@ -296,17 +313,17 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
                     debitNarration = $"Premium/Discount  Sale of {bookingInfo.SecurityName} {bookingInfo.Portfolio_Type_Category.ToString()}"
                 });
             }
-            //else if (calc.DiscountPremiumAmount > 0)
-            //{
-            //    journal.AddCreditEntry(new()
-            //    {
-            //        creditAccountNumber = glMapping.Discount_PremiumAccount,
-            //        creditAmount = calc.DiscountPremiumAmount,
-            //        creditNarration = $"Premium/Discount  Sale of {bookingInfo.SecurityName} {bookingInfo.Portfolio_Type_Category.ToString()}"
-            //    });
-            //}
+            else if (calc.DiscountPremiumAmount < 0 && calc.DiscountPremiumAmount != 0)
+            {
+                journal.AddCreditEntry(new()
+                {
+                    creditAccountNumber = glMapping.Discount_PremiumAccount,
+                    creditAmount = AsPositive(calc.DiscountPremiumAmount),
+                    creditNarration = $"Premium/Discount  Sale of {bookingInfo.SecurityName} {bookingInfo.Portfolio_Type_Category.ToString()}"
+                });
+            }
 
-           
+
             journal.ValidateJournal(user);
 
             journal.valueDate = st.ValueDate;
