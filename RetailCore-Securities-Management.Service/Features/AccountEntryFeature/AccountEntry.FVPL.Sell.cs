@@ -267,14 +267,14 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
             journal.AddDebitEntry(new()
             {
                 debitAccountNumber = glMapping.NewInvestmentAccount,
-                debitAmount = st.FaceValue,
+                debitAmount = AsPositive(st.FaceValue),
                 debitNarration = $"FaceValue, Sale of {bookingInfo.SecurityName} {bookingInfo.Portfolio_Type_Category.ToString()}"
             });
 
             journal.AddDebitEntry(new()
             {
                 debitAccountNumber = glMapping.CouponRecievableAccount,
-                debitAmount = calc.CouponReceivable,
+                debitAmount = AsPositive(calc.CouponReceivable),
                 debitNarration = $"coupon receivable, Sale of {bookingInfo.SecurityName} {bookingInfo.Portfolio_Type_Category.ToString()}",
 
             });
@@ -286,7 +286,7 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
                 creditNarration = $"Consideration, Sale of {bookingInfo.SecurityName} {bookingInfo.Portfolio_Type_Category.ToString()}"
             });
 
-            if (calc.DiscountPremiumAmount < 0)
+            //if (calc.DiscountPremiumAmount < 0)
             {
                 journal.AddDebitEntry(new()
                 {
@@ -295,15 +295,15 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
                     debitNarration = $"Premium/Discount  Sale of {bookingInfo.SecurityName} {bookingInfo.Portfolio_Type_Category.ToString()}"
                 });
             }
-            else if (calc.DiscountPremiumAmount > 0)
-            {
-                journal.AddCreditEntry(new()
-                {
-                    creditAccountNumber = glMapping.Discount_PremiumAccount,
-                    creditAmount = calc.DiscountPremiumAmount,
-                    creditNarration = $"Premium/Discount  Sale of {bookingInfo.SecurityName} {bookingInfo.Portfolio_Type_Category.ToString()}"
-                });
-            }
+            //else if (calc.DiscountPremiumAmount > 0)
+            //{
+            //    journal.AddCreditEntry(new()
+            //    {
+            //        creditAccountNumber = glMapping.Discount_PremiumAccount,
+            //        creditAmount = calc.DiscountPremiumAmount,
+            //        creditNarration = $"Premium/Discount  Sale of {bookingInfo.SecurityName} {bookingInfo.Portfolio_Type_Category.ToString()}"
+            //    });
+            //}
 
            
             journal.ValidateJournal(user);
