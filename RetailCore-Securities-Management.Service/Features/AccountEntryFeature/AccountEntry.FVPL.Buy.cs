@@ -314,13 +314,16 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
                 debitNarration = $"Facevalue for additional buy {bookingInfo.SecurityName} {bookingInfo.Portfolio_Type_Category.ToString()}/ {bookingInfo.Portfolio_Type_Sub_Category.ToString()}"
             });
 
-            journal.AddDebitEntry(new()
+            if (calc.CouponReceivable != 0)
             {
-                debitAccountNumber = glMapping.CouponRecievableAccount,
-                debitAmount =  AsPositive(calc.CouponReceivable),
-                debitNarration = $"Coupon receivable {bookingInfo.SecurityName} {bookingInfo.Portfolio_Type_Category.ToString()}/ {bookingInfo.Portfolio_Type_Sub_Category.ToString()}",
+                journal.AddDebitEntry(new()
+                {
+                    debitAccountNumber = glMapping.CouponRecievableAccount,
+                    debitAmount =  AsPositive(calc.CouponReceivable),
+                    debitNarration = $"Coupon receivable {bookingInfo.SecurityName} {bookingInfo.Portfolio_Type_Category.ToString()}/ {bookingInfo.Portfolio_Type_Sub_Category.ToString()}",
 
-            });
+                });
+            }
            
             journal.AddCreditEntry(new()
             {

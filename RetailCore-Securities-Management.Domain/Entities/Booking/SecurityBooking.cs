@@ -1,4 +1,5 @@
 ﻿using RetailCore_Securities_Management.Domain.Common;
+using System.ComponentModel.DataAnnotations.Schema;
 
 namespace RetailCore_Securities_Management.Domain.Entities.Booking
 {
@@ -88,6 +89,9 @@ namespace RetailCore_Securities_Management.Domain.Entities.Booking
         public DateOnly? SettleDate { get; set; }
         public string? SettlementRemark { get; set; }
         public bool IsSettlementFinalized { get; set; }
+
+        [NotMapped]
+        public string InstrumentName { get; set; }
     }
 
     public enum BookingType
