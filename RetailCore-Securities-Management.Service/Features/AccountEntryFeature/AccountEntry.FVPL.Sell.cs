@@ -163,6 +163,18 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
             //cr: New Investment account
             //cr: coupon receivable
 
+
+            /*
+                Dome Doc 
+             
+                Dr Cash  = Sale proceeds
+                Cr Short Securities – Face Value
+                Cr Short Sale Holding / Suspense (if needed)
+                
+                Dr Interest Expense
+                Cr Accrued Interest Payable
+             */
+
             journal.AddDebitEntry(new()
             {
                 debitAccountNumber = glMapping.CBN_NostroAccount,
@@ -170,7 +182,14 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
                 debitNarration = $"Consideration, Sale of {bookingInfo.SecurityName} {bookingInfo.Portfolio_Type_Category.ToString()}"
             });
 
-            if (calc.DiscountPremiumAmount < 0)
+            //journal.AddDebitEntry(new()
+            //{
+            //    debitAccountNumber = glMapping.Discount_PremiumAccount,
+            //    debitAmount = AsPositive(calc.DiscountPremiumAmount),
+            //    debitNarration = $"discount premium, Sale of {bookingInfo.SecurityName} {bookingInfo.Portfolio_Type_Category.ToString()}"
+            //});
+
+            if (calc.DiscountPremiumAmount > 0)
             {
                 journal.AddDebitEntry(new()
                 {
@@ -179,7 +198,7 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
                     debitNarration = $"discount premium, Sale of {bookingInfo.SecurityName} {bookingInfo.Portfolio_Type_Category.ToString()}"
                 });
             }
-            else if (calc.DiscountPremiumAmount > 0)
+            else if (calc.DiscountPremiumAmount < 0)
             {
                 journal.AddCreditEntry(new()
                 {
