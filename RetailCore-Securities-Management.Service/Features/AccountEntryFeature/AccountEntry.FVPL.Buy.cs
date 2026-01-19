@@ -115,13 +115,16 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
                 debitNarration = $"Debit of facevalue for {bookingInfo.SecurityName} {bookingInfo.Portfolio_Type_Category.ToString()}/ {bookingInfo.Portfolio_Type_Sub_Category.ToString()} security"
             });
 
-            journal.AddDebitEntry(new()
+            if (calc.CouponReceivable != 0)
             {
-                debitAccountNumber = glMapping.CouponRecievableAccount,
-                debitAmount = calc.CouponReceivable,
-                debitNarration = $"Coupon recieveable {bookingInfo.SecurityName} {bookingInfo.Portfolio_Type_Category.ToString()}/ {bookingInfo.Portfolio_Type_Sub_Category.ToString()}",
+                journal.AddDebitEntry(new()
+                {
+                    debitAccountNumber = glMapping.CouponRecievableAccount,
+                    debitAmount = AsPositive(calc.CouponReceivable),
+                    debitNarration = $"Coupon recieveable {bookingInfo.SecurityName} {bookingInfo.Portfolio_Type_Category.ToString()}/ {bookingInfo.Portfolio_Type_Sub_Category.ToString()}",
 
-            });
+                });
+            }
 
             if (calc.DiscountPremiumAmount < 0)
             {
@@ -215,12 +218,15 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
                 debitNarration = $"Debit of facevalue for {bookingInfo.SecurityName} {bookingInfo.Portfolio_Type_Category.ToString()}/ {bookingInfo.Portfolio_Type_Sub_Category.ToString()}"
             });
 
-            journal.AddDebitEntry(new()
+            if (calc.CouponReceivable != 0)
             {
-                debitAccountNumber = glMapping.CouponRecievableAccount,
-                debitAmount = calc.CouponReceivable,
-                debitNarration = $"Coupon recieveable {bookingInfo.Portfolio_Type_Category.ToString()}/ {bookingInfo.Portfolio_Type_Sub_Category.ToString()}",
-            });
+                journal.AddDebitEntry(new()
+                {
+                    debitAccountNumber = glMapping.CouponRecievableAccount,
+                    debitAmount = AsPositive(calc.CouponReceivable),
+                    debitNarration = $"Coupon recieveable {bookingInfo.Portfolio_Type_Category.ToString()}/ {bookingInfo.Portfolio_Type_Sub_Category.ToString()}",
+                });
+            }
 
             if (calc.DiscountPremiumAmount < 0)
             {
@@ -311,7 +317,7 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
             journal.AddDebitEntry(new()
             {
                 debitAccountNumber = glMapping.CouponRecievableAccount,
-                debitAmount =  AsPositive( calc.CouponReceivable),
+                debitAmount =  AsPositive(calc.CouponReceivable),
                 debitNarration = $"Coupon receivable {bookingInfo.SecurityName} {bookingInfo.Portfolio_Type_Category.ToString()}/ {bookingInfo.Portfolio_Type_Sub_Category.ToString()}",
 
             });
@@ -398,7 +404,7 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
                 journal.AddDebitEntry(new()
                 {
                     debitAccountNumber = glMapping.CouponRecievableAccount,
-                    debitAmount = calc.CouponReceivable,
+                    debitAmount = AsPositive(calc.CouponReceivable),
                     debitNarration = $"Coupon receivable for long position  buy {bookingInfo.SecurityName} security",
                 });
             }
@@ -531,13 +537,15 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
                 });
             }
 
-            journal.AddDebitEntry(new()
+            if (calc.CouponReceivable != 0)
             {
-                debitAccountNumber = glMapping.CouponRecievableAccount,
-                debitAmount = calc.CouponReceivable,
-                debitNarration = $"CouponReceivable for shot buy {bookingInfo.SecurityName} security",
-
-            });
+                journal.AddDebitEntry(new()
+                {
+                    debitAccountNumber = glMapping.CouponRecievableAccount,
+                    debitAmount = AsPositive(calc.CouponReceivable),
+                    debitNarration = $"CouponReceivable for shot buy {bookingInfo.SecurityName} security",
+                });
+            }
 
             if(calc.MtmAdjtAmtLongSaleShortBuy != 0)
             {
