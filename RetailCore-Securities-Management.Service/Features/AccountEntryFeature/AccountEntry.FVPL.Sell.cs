@@ -84,12 +84,15 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
                 creditNarration = $"Face value of {bookingInfo.SecurityName} {bookingInfo.Portfolio_Type_Category.ToString()}"
             });
 
-            journal.AddCreditEntry(new()
+            if (calc.CouponReceivable != 0)
             {
-                creditAccountNumber = glMapping.CouponRecievableAccount,
-                creditAmount = AsPositive( calc.CouponReceivable),
-                creditNarration = $"Coupon {bookingInfo.SecurityName} {bookingInfo.Portfolio_Type_Category.ToString()}"
-            });
+                journal.AddCreditEntry(new()
+                {
+                    creditAccountNumber = glMapping.CouponRecievableAccount,
+                    creditAmount = AsPositive( calc.CouponReceivable),
+                    creditNarration = $"Coupon {bookingInfo.SecurityName} {bookingInfo.Portfolio_Type_Category.ToString()}"
+                });
+            }
 
             var total = -(transaction.Consideration) + calc.DiscountPremiumAmountShortBuyLongSale + calc.MtmAdjtAmtLongSaleShortBuy + transaction.FaceValue + calc.CouponReceivable;
             total = total * -1;
@@ -215,12 +218,15 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
                 creditNarration = $"Face value, Sale of {bookingInfo.SecurityName} {bookingInfo.Portfolio_Type_Category.ToString()}"
             });
 
-            journal.AddCreditEntry(new()
+            if (calc.CouponReceivable != 0)
             {
-                creditAccountNumber = glMapping.CouponRecievableAccount,
-                creditAmount =AsPositive(calc.CouponReceivable),
-                creditNarration = $"coupon receivable, Sale of {bookingInfo.SecurityName} {bookingInfo.Portfolio_Type_Category.ToString()}"
-            });
+                journal.AddCreditEntry(new()
+                {
+                    creditAccountNumber = glMapping.CouponRecievableAccount,
+                    creditAmount =AsPositive(calc.CouponReceivable),
+                    creditNarration = $"coupon receivable, Sale of {bookingInfo.SecurityName} {bookingInfo.Portfolio_Type_Category.ToString()}"
+                });
+            }
 
             if (bookingInfo.BookingType == BookingType.Customer)
             {
@@ -308,13 +314,16 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
                 debitNarration = $"FaceValue, Sale of {bookingInfo.SecurityName} {bookingInfo.Portfolio_Type_Category.ToString()}"
             });
 
-            journal.AddDebitEntry(new()
+            if (calc.CouponReceivable != 0)
             {
-                debitAccountNumber = glMapping.CouponRecievableAccount,
-                debitAmount = AsPositive(calc.CouponReceivable),
-                debitNarration = $"coupon receivable, Sale of {bookingInfo.SecurityName} {bookingInfo.Portfolio_Type_Category.ToString()}",
+                journal.AddDebitEntry(new()
+                {
+                    debitAccountNumber = glMapping.CouponRecievableAccount,
+                    debitAmount = AsPositive(calc.CouponReceivable),
+                    debitNarration = $"coupon receivable, Sale of {bookingInfo.SecurityName} {bookingInfo.Portfolio_Type_Category.ToString()}",
 
-            });
+                });
+            }
 
             journal.AddCreditEntry(new()
             {

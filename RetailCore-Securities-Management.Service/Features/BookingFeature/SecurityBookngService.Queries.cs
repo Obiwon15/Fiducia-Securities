@@ -54,9 +54,23 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
 
             var count = records.Count();
 
-            var pagedResult = records.Paginate(filter.Page, filter.Page_Size);
+            var pagedResult = records.Paginate(filter.Page, filter.Page_Size).ToList();
 
-            return new PagedResponse<IReadOnlyList<SecurityBooking>>("Success", pagedResult.ToList(), count, filter.Page, filter.Page_Size);
+            // Fetch products to get InstrumentName
+            var productIds = pagedResult.Select(r => r.ProductId).Distinct().ToList();
+            var products = (await _repoProduct.GetAsync(p => productIds.Contains(p.Id)))
+                .ToDictionary(p => p.Id, p => p);
+
+            // Populate InstrumentName for each booking
+            foreach (var booking in pagedResult)
+            {
+                if (products.ContainsKey(booking.ProductId))
+                {
+                    booking.InstrumentName = products[booking.ProductId].InstrumentName;
+                }
+            }
+
+            return new PagedResponse<IReadOnlyList<SecurityBooking>>("Success", pagedResult, count, filter.Page, filter.Page_Size);
         }
 
         public static class CsvExporter
