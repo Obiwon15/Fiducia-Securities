@@ -93,20 +93,51 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
             bookings = bookings.OrderByDescending(c => c.Updated_At).AsQueryable();
 
             // Step 2: Apply Search Filters
+            var matchingProductIds = new List<Guid>();
             if (!string.IsNullOrEmpty(filter.Search))
             {
+                var search = filter.Search.ToLower();
+                var isExactMatch = filter.FilterParam == 0;
+
+                // Pre-fetch products that match search criteria on InstrumentName/ProductName
+                var allInterestBearingProducts = await _repoProduct.GetAsync(p =>
+                    p.ProductType == ProductType.InterestBearing);
+
+                if (filter.Status_In is not null)
+                {
+                    allInterestBearingProducts = allInterestBearingProducts
+                        .Where(p => filter.Status_In.Contains(p.State))
+                        .ToList();
+                }
+
+                matchingProductIds = allInterestBearingProducts
+                    .Where(p =>
+                        (!string.IsNullOrEmpty(p.InstrumentName) &&
+                         (isExactMatch ? p.InstrumentName.ToLower() == search : p.InstrumentName.ToLower().Contains(search))) ||
+                        (!string.IsNullOrEmpty(p.ProductName) &&
+                         (isExactMatch ? p.ProductName.ToLower() == search : p.ProductName.ToLower().Contains(search))))
+                    .Select(p => p.Id)
+                    .ToList();
+
+                // Apply search on booking fields OR product fields
                 if (filter.FilterParam == 0)
                 {
-                    bookings = bookings.Where(c => c.SecurityCode.ToLower() == filter.Search.ToLower());
+                    bookings = bookings.Where(c => 
+                        c.SecurityCode.ToLower() == search ||
+                        (matchingProductIds.Any() && matchingProductIds.Contains(c.ProductId)));
                 }
                 else if (filter.FilterParam == 1)
                 {
-                    bookings = bookings.Where(c => c.SecurityName.ToLower().Contains(filter.Search.ToLower()));
+                    bookings = bookings.Where(c => 
+                        c.SecurityName.ToLower().Contains(search) ||
+                        (matchingProductIds.Any() && matchingProductIds.Contains(c.ProductId)));
                 }
                 else
                 {
-                    bookings = bookings.Where(c => c.SecurityCode.ToLower() == filter.Search.ToLower() ||
-                                                   c.SecurityName.ToLower().Contains(filter.Search.ToLower()));
+                    bookings = bookings.Where(c => 
+                        c.SecurityCode.ToLower() == search ||
+                        c.SecurityName.ToLower().Contains(search) ||
+                        (matchingProductIds.Any() && matchingProductIds.Contains(c.ProductId)));
                 }
             }
 
@@ -135,9 +166,11 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
             bookings = bookings.Where(b =>
                 b.BookingTransactionType == BookingTransactionType.Buy ||
                 b.BookingTransactionType == BookingTransactionType.Sell);
+            var h = bookings.ToList();
 
             // Step 6: Materialize list of productIds
             var productIds = bookings.Select(x => x.ProductId).Distinct().ToList();
+            var k = productIds.ToList();
 
             var productsList = new List<Product>();
 
@@ -160,6 +193,20 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
             //    p.State == ProductState.Active); // ✅ Only Active products
 
             var products = productsList.ToDictionary(p => p.Id, p => p);
+
+            // Step 7.5: Fetch SubPortfolio names
+            var subPortfolioIds = bookings
+                .Where(b => b.SubPortfolioId.HasValue)
+                .Select(b => b.SubPortfolioId.Value)
+                .Distinct()
+                .ToList();
+
+            var subPortfolios = new Dictionary<Guid, string>();
+            if (subPortfolioIds.Any())
+            {
+                var subPortfolioList = await _repoSubPortfolio.GetAsync(sp => subPortfolioIds.Contains(sp.Id));
+                subPortfolios = subPortfolioList.ToDictionary(sp => sp.Id, sp => sp.SubPortfolioName);
+            }
 
             var now = DateOnly.FromDateTime(DateTime.UtcNow);
 
@@ -204,7 +251,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
 
                        return new IBISecurity
                        {
-                           InstrumentName = product.SecurityCode,
+                           InstrumentName = product.InstrumentName,
                            MaturityDate = product.MaturityDate,
                            BookValue = b.Consideration,
                            FaceValue = b.FaceValue,
@@ -213,8 +260,12 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                            WeightedAveragePrice = b.Price,
                            Status = product.State.ToString(),
                            LastDate = DateOnly.FromDateTime(b.Updated_At),
-                           SubPortfolio = b.Portfolio_Type_Sub_Category,
+                           SubPortfolioCategory = b.Portfolio_Type_Sub_Category,
                            PortfolioCategory = b.Portfolio_Type_Category,
+                           SubPortfolioId = b.SubPortfolioId?.ToString(),
+                           SubPortfolioName = b.SubPortfolioId.HasValue && subPortfolios.ContainsKey(b.SubPortfolioId.Value) 
+                               ? subPortfolios[b.SubPortfolioId.Value] 
+                               : null,
 
                            // ✅ PER PRODUCT VALUES
                            SettledBookValue = bookValues.SettledValue,

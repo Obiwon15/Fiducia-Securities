@@ -140,8 +140,10 @@ namespace RetailCore_Securities_Management.Domain.Entities.Booking
         public decimal WeightedAveragePrice { get; set; }
         public string Status { get; set; }
         public DateOnly LastDate { get; set; }
-        public Portfolio_Sub SubPortfolio { get; set; }
+        public Portfolio_Sub SubPortfolioCategory { get; set; }
         public Portfolio_Type_Category PortfolioCategory { get; set; }
+        public string SubPortfolioId { get; set; }
+        public string SubPortfolioName { get; set; }
         public decimal SettledBookValue { get; set; }
         public decimal UnsettledBookValue { get; set; }
         public decimal TotalBookValue { get; set; }
