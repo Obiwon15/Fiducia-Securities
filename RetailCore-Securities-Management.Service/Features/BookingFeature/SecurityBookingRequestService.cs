@@ -1814,8 +1814,10 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                 try
                 {
                     await ExecutePortfolioSellAccounting(model.Portfolio_Type_Category.Value, securityBooking.Id, request.Id, user, securityTransaction, token, calc);
+                    
                     if (securityBooking.FaceValue != 0)
                         securityBooking.DirtyPrice = (securityBooking.Consideration / securityBooking.FaceValue) * 100;
+                    
                     securityTransaction.IsCompleted = true;
                     securityTransaction.IsJournalPosted = true;
                 }
@@ -1828,22 +1830,30 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
 
             var newFaceValue = existingSecurity.FaceValue - securityTransaction.FaceValue;
 
-            // Over-sell
+            // Short-sell
             if (newFaceValue < 0)
             {
                 try
                 {
                     switch (model.Portfolio_Type_Category.Value)
                     {
+                        //case Portfolio_Type_Category.FVPL:
+                        //    await _accountingEntry.OverSell(securityBooking.Id, request.Id, securityTransaction, user, token);
+                        //    break;
+                        //case Portfolio_Type_Category.FVOCI:
+                        //    await _accountingEntry.Fvoci_OverSell(securityBooking.Id, request.Id, securityTransaction, user, token);
+                        //    break;
+
                         case Portfolio_Type_Category.FVPL:
-                            await _accountingEntry.OverSell(securityBooking.Id, request.Id, securityTransaction, user, token);
+                            await _accountingEntry.ShortSale(securityBooking.Id, request.Id, securityTransaction, user, token, calc);
                             break;
                         case Portfolio_Type_Category.FVOCI:
-                            await _accountingEntry.Fvoci_OverSell(securityBooking.Id, request.Id, securityTransaction, user, token);
+                            await _accountingEntry.Fvoci_ShortSale(securityBooking.Id, request.Id, securityTransaction, user, token, calc);
                             break;
                     }
                     if (!securityTransaction.IsFutureTransaction)
                         securityBooking.OverSellBalancing(securityTransaction);
+
                     securityTransaction.IsCompleted = true;
                     securityTransaction.IsJournalPosted = true;
                 }
@@ -1851,6 +1861,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                 {
                     await HandleErrorCleanup(existed, securityBooking, "Sell (over-sell)", ex);
                 }
+
                 return;
             }
 
