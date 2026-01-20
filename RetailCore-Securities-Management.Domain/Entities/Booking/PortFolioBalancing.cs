@@ -127,27 +127,59 @@
             //}
         }
 
-        public static void CalculateWeightedAveragePrice(SecurityBooking booking, SecurityTransaction securityTransaction)
+        //public static void CalculateWeightedAveragePrice(SecurityBooking booking, SecurityTransaction securityTransaction)
+        //{
+        //    var totalConsideration = (booking?.Consideration ?? 0m) + (securityTransaction?.Consideration ?? 0m);
+        //    var totalFaceValue = (booking?.FaceValue ?? 0m) + (securityTransaction?.FaceValue ?? 0m);
+
+        //    if (totalFaceValue <= 0)
+        //        return;
+
+        //    // Weighted Average Dirty Price
+        //    var weightedDirtyPrice = (totalConsideration / totalFaceValue) * 100;
+
+        //    // Accrued interest comes from the latest purchase
+        //    var accruedInterest = securityTransaction?.AccruedInterest ?? 0m;
+
+        //    // Weighted Clean Price
+        //    var weightedPrice = weightedDirtyPrice - accruedInterest;
+
+        //    // Update Booking
+        //    booking.DirtyPrice = Math.Round(weightedDirtyPrice,2);
+        //    booking.AccruedInterest = Math.Round(accruedInterest, 2);
+        //    booking.Price = Math.Round(weightedPrice,2);
+        //}
+
+        public static void CalculateWeightedAveragePrice(SecurityBooking booking, SecurityTransaction tx)
         {
-            var totalConsideration = (booking?.Consideration ?? 0m) + (securityTransaction?.Consideration ?? 0m);
-            var totalFaceValue = (booking?.FaceValue ?? 0m) + (securityTransaction?.FaceValue ?? 0m);
+            var totalConsideration =
+                (booking?.Consideration ?? 0m) +
+                (tx?.Consideration ?? 0m);
+
+            var totalFaceValue =
+                (booking?.FaceValue ?? 0m) +
+                (tx?.FaceValue ?? 0m);
+
+            var totalAccruedInterest =
+                (booking?.AccruedInterest ?? 0m) +
+                (tx?.AccruedInterest ?? 0m);
 
             if (totalFaceValue <= 0)
                 return;
 
-            // Weighted Average Dirty Price
-            var weightedDirtyPrice = (totalConsideration / totalFaceValue) * 100;
+            // ✅ Book value (amortised cost basis)
+            var bookValue = totalConsideration - totalAccruedInterest;
 
-            // Accrued interest comes from the latest purchase
-            var accruedInterest = securityTransaction?.AccruedInterest ?? 0m;
+            // ✅ Weighted Average Dirty Price
+            var weightedDirtyPrice = (totalConsideration / totalFaceValue) * 100m;
 
-            // Weighted Clean Price
-            var weightedPrice = weightedDirtyPrice - accruedInterest;
+            // ✅ Weighted Average Clean Price
+            var weightedCleanPrice = (bookValue / totalFaceValue) * 100m;
 
-            // Update Booking
-            booking.DirtyPrice = Math.Round(weightedDirtyPrice,2);
-            booking.AccruedInterest = Math.Round(accruedInterest, 2);
-            booking.Price = Math.Round(weightedPrice,2);
+            booking.DirtyPrice = Math.Round(weightedDirtyPrice, 6);
+            booking.AccruedInterest = Math.Round(totalAccruedInterest, 2);
+            booking.Price = Math.Round(weightedCleanPrice, 6);
         }
+
     }
 }

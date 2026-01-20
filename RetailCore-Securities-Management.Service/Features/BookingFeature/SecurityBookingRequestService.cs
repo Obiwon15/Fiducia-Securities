@@ -1792,7 +1792,8 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
             {
                 case Portfolio_Type_Category.FVPL:
                     if (securityTransaction.BookingType == BookingType.CouterParty)
-                        await _accountingEntry.OverBuyingTopUp(securityBooking.Id, request.Id, user, securityTransaction.ValueDate, securityTransaction, 0, token);
+                        //await _accountingEntry.OverBuyingTopUp(securityBooking.Id, request.Id, user, securityTransaction.ValueDate, securityTransaction, 0, token);
+                        await _accountingEntry.LongBuy(securityBooking.Id, request.Id, user, securityTransaction, token, calc);
                     else
                         await _accountingEntry.LongplusSell(securityBooking.Id, request.Id, user, securityTransaction, token);
                     break;
