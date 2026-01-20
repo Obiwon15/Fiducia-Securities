@@ -126,7 +126,9 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
                 });
             }
 
-            if (calc.DiscountPremiumAmount < 0)
+            //At Premium
+            //if (calc.DiscountPremiumAmount < 0)
+            if (transaction.Price > 100)
             {
                 journal.AddDebitEntry(new()
                 {
@@ -135,7 +137,10 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
                     debitNarration = $"Premium/Discount {bookingInfo.SecurityName} {bookingInfo.Portfolio_Type_Category.ToString()}/ {bookingInfo.Portfolio_Type_Sub_Category.ToString()}"
                 });
             }
-            else if (calc.DiscountPremiumAmount > 0)
+
+            //At Discount
+            //else if (calc.DiscountPremiumAmount > 0)
+            if (transaction.Price < 100)
             {
                 journal.AddCreditEntry(new()
                 {
