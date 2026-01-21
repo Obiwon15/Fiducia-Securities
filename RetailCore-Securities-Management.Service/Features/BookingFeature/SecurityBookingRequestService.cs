@@ -1945,15 +1945,16 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                 if (model.DirtyPrice is null || model.AccruedInterest is null || model.Price is null)
                     throw new ValidationException("Required pricing values (DirtyPrice, AccruedInterest, Price) cannot be null");
 
+                if (securityBooking.Id == Guid.Empty)
+                    securityBooking.Id = Guid.NewGuid();
+                
                 UpdateBookingForNewTransaction(model, securityBooking, securityTransaction, calc);
-                await _securityBookingRepository.AddAsync(securityBooking);
                 request.SecurityBookingId = securityBooking.Id;
             }
             else
             {
                 description = $"purchase of additional security created and approved for {securityBooking.BookingType} by {user.FullName}";
                 securityBooking.Id = existingSecurity.Id;
-                await _securityBookingRepository.UpdateAsync(securityBooking);
             }
 
             //request.RequestStatus = RequestStatus.Approved;
@@ -1965,7 +1966,6 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
             {
                 case BookingTransactionType.Buy:
                     await ProcessBuyTransaction(request, securityBooking, securityTransaction, model, user, token, calc, existed, existingSecurity);
-                    await _securityBookingRepository.UpdateAsync(securityBooking);
                     break;
 
 
@@ -1976,18 +1976,23 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                     break;
             }
 
-            request.RequestStatus = RequestStatus.Approved;
-
-            await _repo.UpdateAsync(request);
-
             securityTransaction.SecurityBookingId = securityBooking.Id;
             securityTransaction.SecurityBookingRequestId = request.Id;
             securityTransaction.SetSettlementNarration();
             securityBooking.TransactionId = securityTransaction.TransactionId ?? "";
 
-            await _repoTransaction.AddAsync(securityTransaction);
+            if (!existed || securityTransaction.IsFutureTransaction)
+            {
+                await _securityBookingRepository.AddAsync(securityBooking);
+            }
+            else
+            {
+                await _securityBookingRepository.UpdateAsync(securityBooking);
+            }
 
-            await _securityBookingRepository.UpdateAsync(securityBooking);
+            request.RequestStatus = RequestStatus.Approved;
+            await _repo.UpdateAsync(request);
+            await _repoTransaction.AddAsync(securityTransaction);
 
             if (model.BookingType == BookingType.Customer && !securityTransaction.IsFutureTransaction)
             {
