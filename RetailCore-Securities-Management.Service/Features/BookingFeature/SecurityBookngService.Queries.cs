@@ -923,6 +923,12 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
             var securityBooking = await _repo
                 .GetBy(c => c.Id == securityTransaction.SecurityBookingId) ?? new SecurityBooking();
 
+            SubPortfolio subPortfolio = null;
+            if (securityBooking.SubPortfolioId.HasValue)
+            {
+                subPortfolio = await _repoSubPortfolio.GetBy(sp => sp.Id == securityBooking.SubPortfolioId.Value);
+            }
+
             var record = new SecuritiesPurchaseDto
             {
                 Issuer = securityBooking.Issuer,
@@ -935,7 +941,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                 AccruedInterest = securityTransaction.AccruedInterest,
                 Counterparty = securityBooking.CounterPartyName,
                 PortfolioCategory = securityBooking.Portfolio_Type_Category.ToString(),
-                PortfolioSubCategory = securityBooking.Portfolio_Type_Sub_Category.ToString(),
+                PortfolioSubCategory = subPortfolio?.SubPortfolioName ?? string.Empty,
                 TradeDate = securityTransaction.TradeDate,
                 ValueDate = securityTransaction.ValueDate,
                 FaceValue = securityTransaction.FaceValue,
