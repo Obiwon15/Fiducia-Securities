@@ -1977,16 +1977,16 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                     break;
             }
 
+            request.RequestStatus = RequestStatus.Approved;
+            await _repo.UpdateAsync(request);
+
             securityTransaction.SecurityBookingId = securityBooking.Id;
             securityTransaction.SecurityBookingRequestId = request.Id;
             securityTransaction.SetSettlementNarration();
             securityBooking.TransactionId = securityTransaction.TransactionId ?? "";
 
-            await _securityBookingRepository.UpdateAsync(securityBooking);
-
-            request.RequestStatus = RequestStatus.Approved;
-            await _repo.UpdateAsync(request);
             await _repoTransaction.AddAsync(securityTransaction);
+            await _securityBookingRepository.UpdateAsync(securityBooking);
 
             if (model.BookingType == BookingType.Customer && !securityTransaction.IsFutureTransaction)
             {
