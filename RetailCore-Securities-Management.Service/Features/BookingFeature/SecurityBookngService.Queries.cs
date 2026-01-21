@@ -241,7 +241,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
             //var totalBookValue = settledBookValue + unsettledBookValue;
 
             var bookValuesByProduct = bookingList
-                                        .GroupBy(b => b.ProductId)
+                                          .GroupBy(b => new { b.ProductId, b.SubPortfolioId })
                                         .ToDictionary(
                                             g => g.Key,
                                             g => new
@@ -256,12 +256,16 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                                             }
                                         );
 
+
             // Step 9: Project to IBISecurity
             var result = bookingList
                    .Select(b =>
                    {
                        var product = products[b.ProductId];
-                       var bookValues = bookValuesByProduct[b.ProductId];
+
+                       var key = new { b.ProductId, b.SubPortfolioId };
+
+                       var bookValues = bookValuesByProduct[key];
 
                        return new IBISecurity
                        {
