@@ -1953,9 +1953,8 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
             {
                 description = $"purchase of additional security created and approved for {securityBooking.BookingType} by {user.FullName}";
                 securityBooking.Id = existingSecurity.Id;
+                //await _securityBookingRepository.UpdateAsync(securityBooking);
             }
-
-            //request.RequestStatus = RequestStatus.Approved;
 
             await SetJournalReference(request, securityBooking, product, securityTransaction);
 
@@ -1964,6 +1963,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
             {
                 case BookingTransactionType.Buy:
                     await ProcessBuyTransaction(request, securityBooking, securityTransaction, model, user, token, calc, existed, existingSecurity);
+                    await _securityBookingRepository.UpdateAsync(securityBooking);
                     break;
 
 
@@ -1974,23 +1974,16 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                     break;
             }
 
+            request.RequestStatus = RequestStatus.Approved;
+            await _repo.UpdateAsync(request);
+
             securityTransaction.SecurityBookingId = securityBooking.Id;
             securityTransaction.SecurityBookingRequestId = request.Id;
             securityTransaction.SetSettlementNarration();
             securityBooking.TransactionId = securityTransaction.TransactionId ?? "";
 
-            if (!existed || securityTransaction.IsFutureTransaction)
-            {
-                await _securityBookingRepository.AddAsync(securityBooking);
-            }
-            else
-            {
-                await _securityBookingRepository.UpdateAsync(securityBooking);
-            }
-
-            request.RequestStatus = RequestStatus.Approved;
-            await _repo.UpdateAsync(request);
             await _repoTransaction.AddAsync(securityTransaction);
+            await _securityBookingRepository.UpdateAsync(securityBooking);
 
             if (model.BookingType == BookingType.Customer && !securityTransaction.IsFutureTransaction)
             {
