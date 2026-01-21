@@ -505,11 +505,6 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
             Dr Securities Sold Short        100
             Dr Trading Loss (P&L)           2
             Cr Cash/Bank                    102
-
-
-
-
-
             */
 
 

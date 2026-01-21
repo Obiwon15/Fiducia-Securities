@@ -231,7 +231,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
             var description = "";
             bool existed = false;
 
-            var existingSecurity = await _securityBookingRepository.GetBy(c => c.SecurityCode == product.SecurityCode && c.Portfolio_Type_Category == model.Portfolio_Type_Category);
+            var existingSecurity = await _securityBookingRepository.GetBy(c => c.SecurityCode == product.SecurityCode && c.Portfolio_Type_Category == model.Portfolio_Type_Category && c.SubPortfolioId == model.SubPortfolioId);
 
             if (existingSecurity is null || securityBooking.SettlementStatus == SettlementStatus.UnSettled)
             {
@@ -1281,7 +1281,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                                     await _accountingEntry.ShortSale_TB(securityBooking.Id, model, user, securityTransaction, token);
 
                                 if (!securityTransaction.IsFutureTransaction)
-                                    securityBooking.ShortBuyBalancing(securityTransaction);
+                                    securityBooking.porfolioUpdateForBuy(securityTransaction);
 
                                 break;
                             }
@@ -1289,7 +1289,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                             {
                                 await _accountingEntry.OverBuyingTopUp_TB(securityBooking.Id, model, user, securityTransaction, token);
 
-                                securityBooking.OverBuyingTopUpBalancing(securityTransaction);
+                                securityBooking.porfolioUpdateForBuy(securityTransaction);
 
                                 break;
                             }
@@ -1332,7 +1332,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                                 await _accountingEntry.LongplusSell_TB(securityBooking.Id, request.Id, user, securityTransaction, token, model);
                             }
                             if (!securityTransaction.IsFutureTransaction)
-                                securityBooking.TopUpBalancing(securityTransaction);
+                                securityBooking.porfolioUpdateForBuy(securityTransaction);
 
                             securityTransaction.IsCompleted = true;
                             securityTransaction.IsJournalPosted = true;
@@ -1394,7 +1394,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                             //}
 
                             if (!securityTransaction.IsFutureTransaction)
-                                securityBooking.OverSellBalancing(securityTransaction);
+                                securityBooking.porfolioUpdateForSell(securityTransaction);
 
                             securityTransaction.IsCompleted = true;
                             securityTransaction.IsJournalPosted = true;
@@ -1428,7 +1428,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                             //}
 
                             if (!securityTransaction.IsFutureTransaction)
-                                securityBooking.LongSellBalancing(securityTransaction);
+                                securityBooking.porfolioUpdateForSell(securityTransaction);
 
                             securityTransaction.IsCompleted = true;
                             securityTransaction.IsJournalPosted = true;
@@ -1484,7 +1484,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                             securityBooking.Discount_Premium = securityTransaction.Discount_Premium;
 
                             if (!securityTransaction.IsFutureTransaction)
-                                securityBooking.LongSellBalancing(securityTransaction);
+                                securityBooking.porfolioUpdateForSell(securityTransaction);
 
                             securityTransaction.IsCompleted = true;
                             securityTransaction.IsJournalPosted = true;
@@ -1678,7 +1678,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                     securityTransaction.IsCompleted = true;
                     securityTransaction.IsJournalPosted = true;
                     if (!securityTransaction.IsFutureTransaction)
-                        securityBooking.ShortSellBalancing(securityTransaction);
+                        securityBooking.porfolioUpdateForSell(securityTransaction);
                 }
                 catch (Exception ex)
                 {
@@ -1703,9 +1703,9 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                         if (!securityTransaction.IsFutureTransaction)
                         {
                             if (securityTransaction.BookingType == BookingType.CouterParty)
-                                securityBooking.ShortBuyBalancing(securityTransaction);
+                                securityBooking.porfolioUpdateForBuy(securityTransaction);
                             else
-                                securityBooking.ShortSellBalancing(securityTransaction);
+                                securityBooking.porfolioUpdateForSell(securityTransaction);
                         }
                     }
                     else
@@ -1715,9 +1715,9 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                         if (!securityTransaction.IsFutureTransaction)
                         {
                             if (securityTransaction.BookingType == BookingType.CouterParty)
-                                securityBooking.OverBuyingTopUpBalancing(securityTransaction);
+                                securityBooking.porfolioUpdateForBuy(securityTransaction);
                             else
-                                securityBooking.LongSellBalancing(securityTransaction);
+                                securityBooking.porfolioUpdateForSell(securityTransaction);
                         }
                     }
                     securityTransaction.IsCompleted = true;
@@ -1754,7 +1754,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                 }
 
                 if (!securityTransaction.IsFutureTransaction)
-                    securityBooking.TopUpBalancing(securityTransaction);
+                    securityBooking.porfolioUpdateForBuy(securityTransaction);
 
                 securityTransaction.IsCompleted = true;
                 securityTransaction.IsJournalPosted = true;
@@ -1853,7 +1853,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                             break;
                     }
                     if (!securityTransaction.IsFutureTransaction)
-                        securityBooking.OverSellBalancing(securityTransaction);
+                        securityBooking.porfolioUpdateForSell(securityTransaction);
 
                     securityTransaction.IsCompleted = true;
                     securityTransaction.IsJournalPosted = true;
@@ -1900,7 +1900,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
 
                 securityBooking.Discount_Premium = securityTransaction.Discount_Premium;
                 if (!securityTransaction.IsFutureTransaction)
-                    securityBooking.LongSellBalancing(securityTransaction);
+                    securityBooking.porfolioUpdateForSell(securityTransaction);
 
                 securityTransaction.IsCompleted = true;
                 securityTransaction.IsJournalPosted = true;
@@ -1953,7 +1953,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
             {
                 description = $"purchase of additional security created and approved for {securityBooking.BookingType} by {user.FullName}";
                 securityBooking.Id = existingSecurity.Id;
-                await _securityBookingRepository.UpdateAsync(securityBooking);
+                //await _securityBookingRepository.UpdateAsync(securityBooking);
             }
 
             //request.RequestStatus = RequestStatus.Approved;
