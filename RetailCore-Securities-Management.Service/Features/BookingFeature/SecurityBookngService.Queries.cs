@@ -316,6 +316,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                 {
                     InstrumentName = product.InstrumentName,
                     MaturityDate = product.MaturityDate,
+                    ProductName = product.ProductName,
 
                     // portfolio position
                     FaceValue = g.Sum(x => x.FaceValue),
@@ -585,6 +586,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                     return new DISecurity
                     {
                         InstrumentName = product.InstrumentName,
+                        ProductName = product.ProductName,
                         MaturityDate = product.MaturityDate.ToString("yyyy-MM-dd"),
                         DaysToMaturity = daysToMaturity.ToString(),
                         BookValue = bookValue,

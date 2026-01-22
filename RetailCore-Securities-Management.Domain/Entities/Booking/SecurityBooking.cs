@@ -136,6 +136,7 @@ namespace RetailCore_Securities_Management.Domain.Entities.Booking
     public class IBISecurity
     {
         public string InstrumentName { get; set; }
+        public string ProductName { get; set; }
         public DateOnly MaturityDate { get; set; }
         public decimal BookValue { get; set; }
         public decimal FaceValue { get; set; }
@@ -158,6 +159,7 @@ namespace RetailCore_Securities_Management.Domain.Entities.Booking
     public class DISecurity
     {
         public string InstrumentName { get; set; }
+        public string ProductName { get; set; }
         public string MaturityDate { get; set; }
         public string DaysToMaturity { get; set; }
         public decimal BookValue { get; set; }
