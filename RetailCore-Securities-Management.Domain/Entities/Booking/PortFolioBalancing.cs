@@ -79,10 +79,11 @@
             }
 
             var newBookValue = booking.BookValue + cleanValue;
-            var weightedAverage = (booking.BookValue + bookedValue) / (booking.FaceValue + tx.FaceValue);
+            var weightedAverage = (booking.BookValue + bookedValue) / (booking.FaceValue);
 
             booking.BookValue = newBookValue;
-            booking.WeightedAverage = weightedAverage;   
+            //booking.WeightedAverage = weightedAverage;
+            booking.WeightedAverage = (booking.BookValue / booking.FaceValue) * 100;
             tx.BookValue = bookedValue; 
 
             var totalConsideration =
