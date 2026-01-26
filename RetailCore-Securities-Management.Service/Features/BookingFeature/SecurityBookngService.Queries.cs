@@ -325,7 +325,8 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                     DirtyPrice = sample.DirtyPrice,
                     CouponRate = product.CouponRate,
                     //WeightedAveragePrice = sample.Price,
-                    WeightedAveragePrice = sample.WeightedAverage,
+                    //WeightedAveragePrice = sample.WeightedAverage,
+                    WeightedAveragePrice = (sample.BookValue / sample.FaceValue) * 100,
 
                     Status = product.State.ToString(),
                     LastDate = DateOnly.FromDateTime(sample.Updated_At),
@@ -341,7 +342,8 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                             : null,
 
                     // ✅ grouped values
-                    SettledBookValue = settled,
+                    //SettledBookValue = settled,
+                    SettledBookValue = sample.BookValue,
                     UnsettledBookValue = unsettled,
                     TotalBookValue = settled + unsettled
                 };
