@@ -92,6 +92,8 @@ namespace RetailCore_Securities_Management.Domain.Entities.Booking
 
         [NotMapped]
         public string InstrumentName { get; set; }
+        public decimal BookValue { get; set; }
+        public decimal WeightedAverage { get; set; }
     }
 
     public enum BookingType

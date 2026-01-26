@@ -574,6 +574,9 @@ namespace RetailCore_Securities_Management.Infrastructure.Migrations
                     b.Property<string>("Approved_By_Id")
                         .HasColumnType("text");
 
+                    b.Property<decimal>("BookValue")
+                        .HasColumnType("numeric");
+
                     b.Property<int>("BookingTransactionType")
                         .HasColumnType("integer");
 
@@ -757,9 +760,6 @@ namespace RetailCore_Securities_Management.Infrastructure.Migrations
                     b.Property<DateOnly?>("SettleDate")
                         .HasColumnType("date");
 
-                    b.Property<string>("SettlementBatchId")
-                        .HasColumnType("text");
-
                     b.Property<string>("SettlementRemark")
                         .HasColumnType("text");
 
@@ -789,6 +789,9 @@ namespace RetailCore_Securities_Management.Infrastructure.Migrations
 
                     b.Property<DateOnly>("ValueDate")
                         .HasColumnType("date");
+
+                    b.Property<decimal>("WeightedAverage")
+                        .HasColumnType("numeric");
 
                     b.Property<decimal?>("WithHoldingTax")
                         .HasColumnType("numeric");
@@ -1012,6 +1015,9 @@ namespace RetailCore_Securities_Management.Infrastructure.Migrations
                     b.Property<string>("BankInternalAccount")
                         .HasColumnType("text");
 
+                    b.Property<decimal>("BookValue")
+                        .HasColumnType("numeric");
+
                     b.Property<int>("BookingTransactionType")
                         .HasColumnType("integer");
 
@@ -1214,9 +1220,6 @@ namespace RetailCore_Securities_Management.Infrastructure.Migrations
                         .HasColumnType("timestamp with time zone");
 
                     b.Property<string>("SettlementErrorMessage")
-                        .HasColumnType("text");
-
-                    b.Property<string>("SettlementReference")
                         .HasColumnType("text");
 
                     b.Property<int>("SettlementStatus")

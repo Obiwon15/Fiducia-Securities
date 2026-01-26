@@ -86,6 +86,8 @@ namespace RetailCore_Securities_Management.Domain.Entities.Booking
         public bool IsSettlementSuccessful { get; set; }
         public string? SettlementErrorMessage { get; set; }
         public string GroupIdentifier { get; set; }
+        public decimal BookValue { get; set; }
+
     }
 
 

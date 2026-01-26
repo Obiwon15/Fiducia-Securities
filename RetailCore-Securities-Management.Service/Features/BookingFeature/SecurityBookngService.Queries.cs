@@ -324,7 +324,8 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
 
                     DirtyPrice = sample.DirtyPrice,
                     CouponRate = product.CouponRate,
-                    WeightedAveragePrice = sample.Price,
+                    //WeightedAveragePrice = sample.Price,
+                    WeightedAveragePrice = sample.WeightedAverage,
 
                     Status = product.State.ToString(),
                     LastDate = DateOnly.FromDateTime(sample.Updated_At),
