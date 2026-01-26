@@ -1,5 +1,7 @@
 ﻿using Excel.FinancialFunctions;
 using Microsoft.Extensions.Logging;
+using NPOI.SS.Formula.Functions;
+using OfficeOpenXml.FormulaParsing.Excel.Functions.Finance.Implementations;
 using RetailCore_Securities_Management.Domain.Common;
 using RetailCore_Securities_Management.Domain.Entities;
 using RetailCore_Securities_Management.Domain.Entities.Booking;
@@ -1595,6 +1597,24 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                 securityBooking.Consideration = consideration * multiplier;
                 securityTransaction.FaceValue = faceValue * multiplier;
                 securityTransaction.Consideration = consideration * multiplier;
+
+                if (model.Price == 0)
+                {
+                    securityBooking.BookValue = faceValue * multiplier;
+                    securityTransaction.BookValue = faceValue * multiplier;
+                }
+
+                else if (model.Price < 0)
+                {
+                    securityBooking.BookValue = faceValue - (faceValue - (faceValue * (model.Price.Value / 100))) * multiplier;
+                    securityTransaction.BookValue = faceValue - (faceValue - (faceValue * (model.Price.Value / 100))) * multiplier;
+                }
+
+                else if (model.Price > 0)
+                {
+                    securityBooking.BookValue = faceValue + (faceValue - (faceValue * (model.Price.Value / 100))) * multiplier;
+                    securityTransaction.BookValue = faceValue + (faceValue - (faceValue * (model.Price.Value / 100))) * multiplier;
+                }
             }
             else
             {
@@ -1607,8 +1627,12 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
             securityBooking.Price = model.Price.Value;
             securityBooking.DirtyPrice = model.DirtyPrice.Value;
             securityBooking.AccruedInterest = model.AccruedInterest.Value;
+            securityBooking.WeightedAverage = model.Price.Value;
+
             securityBooking.SettlementStatus = securityTransaction.SettlementStatus;
             securityTransaction.Discount_Premium = calc.DiscountPremiumAmount;
+
+          
         }
 
         // Helper method to handle portfolio type accounting for buy operations
