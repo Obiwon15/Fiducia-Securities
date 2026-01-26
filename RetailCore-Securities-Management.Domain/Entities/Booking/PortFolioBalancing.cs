@@ -60,6 +60,32 @@
 
         public static void CalculateWeightedAveragePrice(SecurityBooking booking, SecurityTransaction tx)
         {
+            decimal bookedValue = 0m;
+            var cleanValue = tx.FaceValue * (tx.Price / 100m);
+
+            if (tx.Price == 100)
+            {
+              bookedValue = tx.FaceValue;
+            }
+
+            else if (tx.Price > 100)
+            {
+                bookedValue = tx.FaceValue + (cleanValue - tx.FaceValue); 
+            }
+
+            else if (tx.Price < 100)
+            {
+                bookedValue = tx.FaceValue + (tx.FaceValue - cleanValue);
+            }
+
+            var newBookValue = booking.BookValue + cleanValue;
+            var weightedAverage = (booking.BookValue + bookedValue) / (booking.FaceValue + tx.FaceValue);
+
+            booking.BookValue = newBookValue;
+            booking.WeightedAverage = weightedAverage;   
+            tx.BookValue = bookedValue; 
+
+
             var totalConsideration =
                 (booking?.Consideration ?? 0m) +
                 (tx?.Consideration ?? 0m);
@@ -88,7 +114,6 @@
             booking.AccruedInterest = Math.Round(totalAccruedInterest, 2);
             booking.Price = Math.Round(weightedCleanPrice, 6);
         }
-
     }
 }
 
