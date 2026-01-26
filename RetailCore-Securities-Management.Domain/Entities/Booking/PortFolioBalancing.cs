@@ -4,18 +4,19 @@
     {
         public static SecurityBooking porfolioUpdateForBuy(this SecurityBooking booking, SecurityTransaction transaction)
         {
-            CalculateWeightedAveragePrice(booking, transaction);
-
             UpdatePositionforBuy(booking, transaction);
+
+            CalculateWeightedAveragePrice(booking, transaction);
 
             return booking;
         }
 
         public static SecurityBooking porfolioUpdateForSell(this SecurityBooking booking, SecurityTransaction transaction)
         {
-            CalculateWeightedAveragePrice(booking, transaction);
-
             UpdatePositionforSell(booking, transaction);
+
+            //no weightd average calculation for sell
+            //CalculateWeightedAveragePrice(booking, transaction);
 
             return booking;
         }
