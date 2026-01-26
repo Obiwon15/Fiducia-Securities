@@ -1610,8 +1610,8 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
 
                 else if (model.Price > 0)
                 {
-                    securityBooking.BookValue = faceValue + (faceValue - (faceValue * (model.Price.Value / 100))) * multiplier;
-                    securityTransaction.BookValue = faceValue + (faceValue - (faceValue * (model.Price.Value / 100))) * multiplier;
+                    securityBooking.BookValue = faceValue + ((faceValue * (model.Price.Value / 100)) - faceValue) * multiplier;
+                    securityTransaction.BookValue = faceValue + ((faceValue * (model.Price.Value / 100)) - faceValue) * multiplier;
                 }
             }
             else
@@ -1629,8 +1629,6 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
 
             securityBooking.SettlementStatus = securityTransaction.SettlementStatus;
             securityTransaction.Discount_Premium = calc.DiscountPremiumAmount;
-
-          
         }
 
         // Helper method to handle portfolio type accounting for buy operations
