@@ -85,7 +85,6 @@
             booking.WeightedAverage = weightedAverage;   
             tx.BookValue = bookedValue; 
 
-
             var totalConsideration =
                 (booking?.Consideration ?? 0m) +
                 (tx?.Consideration ?? 0m);
