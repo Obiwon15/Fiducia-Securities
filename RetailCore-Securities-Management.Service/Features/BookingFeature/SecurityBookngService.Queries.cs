@@ -565,6 +565,10 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                         .Where(x => x.SettlementStatus == SettlementStatus.Settled)
                         .Sum(x => x.FaceValue);
 
+                    var settledBookValue = g
+                        .Where(x => x.SettlementStatus == SettlementStatus.Settled)
+                        .Sum(x => x.BookValue);
+
                     var unsettledFaceValue = g
                         .Where(x => x.SettlementStatus == SettlementStatus.UnSettled)
                         .Sum(x => x.FaceValue);
@@ -599,9 +603,9 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                             : null,
 
                         // Settlement values
-                        SettledBookValue = sample.BookValue,
+                        SettledBookValue = settledBookValue,
                         UnsettledBookValue = unsettledFaceValue,
-                        TotalBookValue = settledFaceValue + unsettledFaceValue
+                        TotalBookValue = settledBookValue
                     };
                 })
                 .ToList();
