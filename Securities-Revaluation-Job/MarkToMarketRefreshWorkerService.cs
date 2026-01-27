@@ -30,8 +30,18 @@ namespace Securities_Revaluation_Job
                     EocRequestModel model = new EocRequestModel();
 
                     _logger.LogInformation("Starting MarkToMarketProcessor...");
-                    //await processor.ProcessAsync();
-                    await Task.Delay(TimeSpan.FromHours(1), stoppingToken); //run hourly
+                    model = new EocRequestModel
+                    {
+                        coreBankingDate = DateOnly.FromDateTime(DateTime.UtcNow).ToString(),
+                        eocRunId = Guid.NewGuid(),
+                        stageName = "MTM Processing",
+                        totalNumberOfStages = 1,
+                        activityName = "Mark to Market",
+                        totalNumberOfActivities = 1,
+                        branchName = "SYSTEM"
+                    };
+                    await processor.ProcessAsync(model);
+                    await Task.Delay(TimeSpan.FromMinutes(30), stoppingToken); //run every 30 minutes
                 }
                 catch (Exception ex)
                 {
