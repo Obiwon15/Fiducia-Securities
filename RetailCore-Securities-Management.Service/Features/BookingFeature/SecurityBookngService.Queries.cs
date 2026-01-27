@@ -561,17 +561,15 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                     var totalFaceValue = g.Sum(x => x.FaceValue);
                     var totalConsideration = g.Sum(x => x.Consideration);
 
-                    var settledFaceValue = g
-                        .Where(x => x.SettlementStatus == SettlementStatus.Settled)
-                        .Sum(x => x.FaceValue);
-
+                    // SettlementStatus: 0 = Settled, 1 = Unsettled
+                    // Use BookValue property for both settled and unsettled
                     var settledBookValue = g
                         .Where(x => x.SettlementStatus == SettlementStatus.Settled)
                         .Sum(x => x.BookValue);
 
-                    var unsettledFaceValue = g
+                    var unsettledBookValue = g
                         .Where(x => x.SettlementStatus == SettlementStatus.UnSettled)
-                        .Sum(x => x.FaceValue);
+                        .Sum(x => x.BookValue);
 
                     // Calculate weighted average price using sample's values
                     var weightedAveragePrice = sample.FaceValue != 0
@@ -604,8 +602,8 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
 
                         // Settlement values
                         SettledBookValue = settledBookValue,
-                        UnsettledBookValue = unsettledFaceValue,
-                        TotalBookValue = settledBookValue
+                        UnsettledBookValue = unsettledBookValue,
+                        TotalBookValue = settledBookValue + unsettledBookValue
                     };
                 })
                 .ToList();
