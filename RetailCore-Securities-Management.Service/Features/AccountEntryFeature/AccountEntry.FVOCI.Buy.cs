@@ -93,7 +93,7 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
             transaction.BankInternalAccount = glMapping.CBN_NostroAccount;
         }
 
-        public async Task Fvoci_AdditionalPurchase(Guid bookingId, Guid requestId, AppUser user, SecurityTransaction transaction, string token, CalcInvestmentBondResponse calc)
+        public async Task Fvoci_AdditionalBuy(Guid bookingId, Guid requestId, AppUser user, SecurityTransaction transaction, string token, CalcInvestmentBondResponse calc)
         {
             /*
                 FVOCI additional purchase

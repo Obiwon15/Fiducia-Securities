@@ -1758,10 +1758,10 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                     switch (model.Portfolio_Type_Category.Value)
                     {
                         case Portfolio_Type_Category.FVPL:
-                            await _accountingEntry.TopUp(securityBooking.Id, request.Id, user, DateOnly.FromDateTime(DateTime.Now.Date), securityTransaction, token, calc);
+                            await _accountingEntry.FVPL_AdditionalBuy(securityBooking.Id, request.Id, user, DateOnly.FromDateTime(DateTime.Now.Date), securityTransaction, token, calc);
                             break;
                         case Portfolio_Type_Category.FVOCI:
-                            await _accountingEntry.Fvoci_AdditionalPurchase(securityBooking.Id, request.Id, user, securityTransaction, token, calc);
+                            await _accountingEntry.Fvoci_AdditionalBuy(securityBooking.Id, request.Id, user, securityTransaction, token, calc);
                             break;
                         case Portfolio_Type_Category.Amortized_Cost:
                             await _accountingEntry.Amortised_Buy(securityBooking.Id, request.Id, user, securityTransaction, token, calc);
