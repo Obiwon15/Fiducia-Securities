@@ -43,7 +43,6 @@ namespace Settlement_Processor.Service
         {
             var today = DateOnly.FromDateTime(DateTime.Now);
 
-
             var dueTxns = await _securityTrxRepo.GetAsync(x =>
                 x.ValueDate == today &&
                 x.IsFutureTransaction &&
