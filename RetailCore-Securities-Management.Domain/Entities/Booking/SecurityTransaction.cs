@@ -87,7 +87,25 @@ namespace RetailCore_Securities_Management.Domain.Entities.Booking
         public string? SettlementErrorMessage { get; set; }
         public string GroupIdentifier { get; set; }
         public decimal BookValue { get; set; }
+        /// <summary>
+        /// Reference to parent transaction when this is a split transaction
+        /// </summary>
+        public Guid? ParentTransactionId { get; set; }
 
+        /// <summary>
+        /// Indicates if this transaction is part of a split (Long portion or Short portion)
+        /// </summary>
+        public SplitType TransactionSplitType { get; set; } = SplitType.None;
+
+        /// <summary>
+        /// Reference to the Long portion transaction when parent was split
+        /// </summary>
+        public Guid? SplitLongTransactionId { get; set; }
+
+        /// <summary>
+        /// Reference to the Short portion transaction when parent was split
+        /// </summary>
+        public Guid? SplitShortTransactionId { get; set; }
     }
 
 
