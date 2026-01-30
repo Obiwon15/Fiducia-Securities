@@ -72,6 +72,9 @@ namespace RetailCore_Securities_Management.Service.Features.MarkToMarketFeature
                 decimal newConsideration = BondsCalculator.CalcBondsTotalConsideration(bookingRecord.Position, item.NewPrice.Value, product.CouponRate.Value, 
                     item.RevaluationDate, product.MaturityDate, (int)product.CouponFrequency, 
                     (int)product.CountBasis);
+                // Calculate MTM Adjustment per FVPL requirement: Fair Value = Face Value × (Market Price / 100)
+                // MTM Adjustment = New Fair Value - Previous Fair Value = Face Value × (New Price - Previous Price) / 100
+                var mtmAdjustmentAmount = DiscountsCalculator.CalculateMtmAdjustmentAmt_EOD(item.NewPrice.Value, bookingRecord.Price, bookingRecord.Position);
                 var mtmInstrument = new MarkToMarketInstrument
                 {
                     InstrumentName = item.InstrumentName,
@@ -83,12 +86,8 @@ namespace RetailCore_Securities_Management.Service.Features.MarkToMarketFeature
                     NewYield = item.NewYield,
                     PreviousRate = bookingRecord.DiscountRate,
                     NewRate = item.NewRate,
-                    MtmAdjustmentAmount = item.ProductType == ProductType.InterestBearing ? 
-                        BondsCalculator.MtmAdjtAmtLongBuy(newConsideration, bookingRecord.Consideration) :
-                        DiscountsCalculator.CalculateMtmAdjustmentAmt_EOD(item.NewPrice.Value, bookingRecord.Price, bookingRecord.Position),
-                    GainOrLossAmount = item.ProductType == ProductType.InterestBearing ?
-                        BondsCalculator.MtmAdjtAmtLongBuy(newConsideration, bookingRecord.Consideration) :
-                        DiscountsCalculator.CalculateMtmAdjustmentAmt_EOD(item.NewPrice.Value, bookingRecord.Price, bookingRecord.Position),
+                    MtmAdjustmentAmount = mtmAdjustmentAmount,
+                    GainOrLossAmount = mtmAdjustmentAmount,
                     ProductType = item.ProductType
                 };
                 mtmInstrumentRecords.Add(mtmInstrument);
@@ -209,9 +208,9 @@ namespace RetailCore_Securities_Management.Service.Features.MarkToMarketFeature
                 product.NewYield = item.NewYield;
                 product.PreviousRate = bookingRecord.DiscountRate;
                 product.NewRate = item.NewRate;
-                product.MtmAdjustmentAmount = item.ProductType == ProductType.InterestBearing ?
-                    BondsCalculator.MtmAdjtAmtLongBuy(newConsideration, bookingRecord.Consideration) :
-                    DiscountsCalculator.CalculateMtmAdjustmentAmt_EOD(item.NewPrice.Value, bookingRecord.Price, bookingRecord.Position);
+                // Calculate MTM Adjustment per FVPL requirement: Fair Value = Face Value × (Market Price / 100)
+                // MTM Adjustment = New Fair Value - Previous Fair Value = Face Value × (New Price - Previous Price) / 100
+                product.MtmAdjustmentAmount = DiscountsCalculator.CalculateMtmAdjustmentAmt_EOD(item.NewPrice.Value, bookingRecord.Price, bookingRecord.Position);
                 product.GainOrLossAmount = item.MtmAdjustmentAmount;
                 product.ProductType = item.ProductType;
                 product.MarkToMarketRequestId = request.Id;
