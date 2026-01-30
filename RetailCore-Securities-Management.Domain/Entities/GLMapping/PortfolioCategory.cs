@@ -50,6 +50,29 @@ namespace RetailCore_Securities_Management.Domain.Entities.GLMapping
         public bool RecentlyUpdated { get; set; }
         public string RecentlyUpdatedMeta { get; set; }
 
+        /// <summary>
+        /// Short Sale Holding/Suspense Account
+        /// Per Dome Doc: "Credit Short Sale Gain (temporary holding)"
+        /// </summary>
+        public string ShortSaleHoldingAccount { get; set; }
+        public string ShortSaleHoldingAccountName { get; set; }
+
+        /// <summary>
+        /// Interest Expense Account for Short Sales
+        /// Per Dome Doc: "Debit Interest Expense"
+        /// </summary>
+        public string InterestExpenseAccount { get; set; }
+        public string InterestExpenseAccountName { get; set; }
+
+        /// <summary>
+        /// Accrued Interest Payable Account for Short Sales
+        /// Per Dome Doc: "Credit Accrued Interest Payable"
+        /// </summary>
+        public string AccruedInterestPayableAccount { get; set; }
+        public string AccruedInterestPayableAccountName { get; set; }
+        public string PremiumAccount { get; set; }
+        public string PremiumAccountName { get; set; }
+
 
         #region Treasury Bill
         // FVPL

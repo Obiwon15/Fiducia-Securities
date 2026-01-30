@@ -1770,7 +1770,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                 }
                 else
                 {
-                    await _accountingEntry.LongplusSell(securityBooking.Id, request.Id, user, securityTransaction, token);
+                    await _accountingEntry.LongplusSell(securityBooking.Id, request.Id, user, securityTransaction, token, securityBooking);
                 }
 
                 if (!securityTransaction.IsFutureTransaction)
@@ -1815,63 +1815,71 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                         //await _accountingEntry.OverBuyingTopUp(securityBooking.Id, request.Id, user, securityTransaction.ValueDate, securityTransaction, 0, token);
                         await _accountingEntry.LongBuy(securityBooking.Id, request.Id, user, securityTransaction, token, calc);
                     else
-                        await _accountingEntry.LongplusSell(securityBooking.Id, request.Id, user, securityTransaction, token);
+                        await _accountingEntry.LongplusSell(securityBooking.Id, request.Id, user, securityTransaction, token, securityBooking);
                     break;
                 case Portfolio_Type_Category.FVOCI:
                     if (securityTransaction.BookingType == BookingType.CouterParty)
                         await _accountingEntry.Fvoci_OverBuyingTopUp(securityBooking.Id, request.Id, user, securityTransaction, token);
                     else
-                        await _accountingEntry.Fvoci_LongplusSell(securityBooking.Id, request.Id, user, securityTransaction, token);
+                        await _accountingEntry.Fvoci_LongplusSell(securityBooking.Id, request.Id, user, securityTransaction, token, securityBooking);
                     break;
             }
         }
 
-        // Helper method to process sell transaction scenarios
+        #region ProcessSellTransaction - CORRECTED
+        /// <summary>
+        /// Processes sell transactions for Interest Bearing instruments according to Dome Doc specifications.
+        ///
+        /// Scenarios handled:
+        /// 1. New Short Sale (no existing position) → ShortSale
+        /// 2. Partial Sale (remains long) → LongplusSell
+        /// 3. Sale into Short (exceeds position) → Split: LongplusSell + ShortSale
+        ///
+        /// Per Dome Doc:
+        /// - "Long + Sale (Partial Sale)" - uses Moving WA, pro-rata Premium/Discount
+        /// - "Long + Sale (into short Position)" - SPLIT is mandatory and explicit
+        /// </summary>
         private async Task ProcessSellTransaction(SecurityBookingRequest request, SecurityBooking securityBooking, SecurityTransaction securityTransaction, NewBookingModel model, AppUser user, string token, CalcInvestmentBondResponse calc, bool existed, SecurityBooking existingSecurity)
         {
-            // New sell (short sale)
+            // ═══════════════════════════════════════════════════════════════════════════
+            // SCENARIO 1: New Short Sale (No existing position)
+            // Per Dome Doc: Pure short sale - no long position to close
+            // ═══════════════════════════════════════════════════════════════════════════
             if (existingSecurity is null)
             {
                 try
                 {
-                    await ExecutePortfolioSellAccounting(model.Portfolio_Type_Category.Value, securityBooking.Id, request.Id, user, securityTransaction, token, calc);
-                    
+                    await ExecuteShortSale(model.Portfolio_Type_Category.Value, securityBooking.Id, request.Id, securityTransaction, user, token, calc);
+
                     if (securityBooking.FaceValue != 0)
                         securityBooking.DirtyPrice = (securityBooking.Consideration / securityBooking.FaceValue) * 100;
-                    
+
                     securityTransaction.IsCompleted = true;
                     securityTransaction.IsJournalPosted = true;
                 }
                 catch (Exception ex)
                 {
-                    await HandleErrorCleanup(existed, securityBooking, "Sell (new)", ex);
+                    await HandleErrorCleanup(existed, securityBooking, "Sell (new short)", ex);
                 }
                 return;
             }
 
+            // Calculate remaining position after sale
             var newFaceValue = existingSecurity.FaceValue - securityTransaction.FaceValue;
 
-            // Short-sell
-            if (newFaceValue < 0)
+            // ═══════════════════════════════════════════════════════════════════════════
+            // SCENARIO 2: Partial Sale (Remains Long)
+            // Per Dome Doc: "Long + Sale (Partial Sale)" - position stays positive
+            // Uses Moving Weighted Average and pro-rata Premium/Discount allocation
+            // ═══════════════════════════════════════════════════════════════════════════
+            if (newFaceValue >= 0)
             {
                 try
                 {
-                    switch (model.Portfolio_Type_Category.Value)
-                    {
-                        //case Portfolio_Type_Category.FVPL:
-                        //    await _accountingEntry.OverSell(securityBooking.Id, request.Id, securityTransaction, user, token);
-                        //    break;
-                        //case Portfolio_Type_Category.FVOCI:
-                        //    await _accountingEntry.Fvoci_OverSell(securityBooking.Id, request.Id, securityTransaction, user, token);
-                        //    break;
+                    await ExecuteLongPlusSell(model.Portfolio_Type_Category.Value, securityBooking.Id, request.Id, securityTransaction, model, user, token, existingSecurity);
 
-                        case Portfolio_Type_Category.FVPL:
-                            await _accountingEntry.ShortSale(securityBooking.Id, request.Id, securityTransaction, user, token, calc);
-                            break;
-                        case Portfolio_Type_Category.FVOCI:
-                            await _accountingEntry.Fvoci_ShortSale(securityBooking.Id, request.Id, securityTransaction, user, token, calc);
-                            break;
-                    }
+                    securityBooking.Discount_Premium = securityTransaction.Discount_Premium;
+
                     if (!securityTransaction.IsFutureTransaction)
                         securityBooking.porfolioUpdateForSell(securityTransaction);
 
@@ -1880,56 +1888,313 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                 }
                 catch (Exception ex)
                 {
-                    await HandleErrorCleanup(existed, securityBooking, "Sell (over-sell)", ex);
+                    await HandleErrorCleanup(existed, securityBooking, "Sell (partial)", ex);
                 }
-
                 return;
             }
 
-            // Normal sell
+            // ═══════════════════════════════════════════════════════════════════════════
+            // SCENARIO 3: Sale into Short Position (Exceeds Holding)
+            // Per Dome Doc: "Long + Sale (into short Position)"
+            //
+            // CRITICAL: System must SPLIT the sale into two logical parts:
+            // Part A: Long Sale Portion (closes existing position) → LongplusSell
+            // Part B: Short Sale Portion (creates short position) → ShortSale
+            //
+            // "This split is mandatory and explicit. No single blended calculation is allowed."
+            // ═══════════════════════════════════════════════════════════════════════════
             try
             {
-                if (securityTransaction.BookingType == BookingType.CouterParty)
-                {
-                    switch (model.Portfolio_Type_Category.Value)
-                    {
-                        case Portfolio_Type_Category.FVPL:
-                            await _accountingEntry.LongplusSell(securityBooking.Id, request.Id, user, securityTransaction, token);
-                            break;
-                        case Portfolio_Type_Category.FVOCI:
-                            await _accountingEntry.Fvoci_LongplusSell(securityBooking.Id, request.Id, user, securityTransaction, token);
-                            break;
-                    }
-                }
-                else
-                {
-                    securityTransaction.OwnerId = securityBooking.CustomerPortfolioId?.ToString();
-                    securityTransaction.SubAccountId = model.SubAccountId?.ToString();
-                    await SubAccountChecks(model.SubAccountId.Value, securityTransaction.Consideration, securityTransaction.BookingType, securityTransaction.BookingTransactionType);
+                // Calculate the split
+                var longSaleFaceValue = existingSecurity.FaceValue;  // Close entire long position
+                var shortSaleFaceValue = securityTransaction.FaceValue - existingSecurity.FaceValue;  // Excess becomes short
 
-                    switch (model.Portfolio_Type_Category.Value)
-                    {
-                        case Portfolio_Type_Category.FVPL:
-                            await _accountingEntry.AdditionalPurchase(securityBooking.Id, request.Id, user, securityTransaction, token, calc);
-                            break;
-                        case Portfolio_Type_Category.FVOCI:
-                            await _accountingEntry.Fvoci_AdditionalPurchase(securityBooking.Id, request.Id, user, securityTransaction, token, calc);
-                            break;
-                    }
-                }
+                // Get product info for calculations
+                var product = await _repoProduct.GetByIdAsync(securityBooking.ProductId);
 
-                securityBooking.Discount_Premium = securityTransaction.Discount_Premium;
+                // ─────────────────────────────────────────────────────────────────────
+                // PART A: Process Long Sale Portion (Close existing long position)
+                // Per Dome Doc: Uses Moving WA, pro-rata Premium/Discount allocation
+                // ─────────────────────────────────────────────────────────────────────
+                var longSaleTransaction = CreateSplitTransaction(securityTransaction, longSaleFaceValue, true);
+
+                // Calculate values for long portion
+                var longCalc = _calculator.AllBondCalc(new()
+                {
+                    CleanPrice = model.Price.Value,
+                    FaceValue = longSaleFaceValue,
+                    CouponRate = product.CouponRate ?? 0,
+                    Interval = product.CouponFrequency,
+                    CurrentFaceValuePostition = existingSecurity.FaceValue,
+                    CurrrentDiscountPremiumAmount = existingSecurity.Discount_Premium,
+                    ValueDate = model.ValueDate.Value,
+                    MaturityDate = product.MaturityDate,
+                }).Data;
+
+                longSaleTransaction.Consideration = longCalc.BondConsideration;
+                longSaleTransaction.AccruedInterest = longCalc.AccruedInterest;
+                longSaleTransaction.Price = model.Price.Value;
+
+                await ExecuteLongPlusSell(model.Portfolio_Type_Category.Value, securityBooking.Id, request.Id, longSaleTransaction, model, user, token, existingSecurity);
+
+                // Save the long portion transaction
+                longSaleTransaction.SecurityBookingId = securityBooking.Id;
+                longSaleTransaction.SecurityBookingRequestId = request.Id;
+                longSaleTransaction.SetSettlementNarration();
+                await _repoTransaction.AddAsync(longSaleTransaction);
+
+                // After long portion: Premium and Discount are fully exhausted
+                // Per Dome Doc: "Premium and discount are fully exhausted before shorting"
+
+                // ─────────────────────────────────────────────────────────────────────
+                // PART B: Process Short Sale Portion (Create short position)
+                // Per Dome Doc: "No premium or discount is created for short positions"
+                // "No weighted average applies to shorts"
+                // ─────────────────────────────────────────────────────────────────────
+                var shortSaleTransaction = CreateSplitTransaction(securityTransaction, shortSaleFaceValue, false);
+
+                // Calculate values for short portion
+                var shortCalc = _calculator.AllBondCalc(new()
+                {
+                    CleanPrice = model.Price.Value,
+                    FaceValue = shortSaleFaceValue,
+                    CouponRate = product.CouponRate ?? 0,
+                    Interval = product.CouponFrequency,
+                    ValueDate = model.ValueDate.Value,
+                    MaturityDate = product.MaturityDate,
+                }).Data;
+
+                shortSaleTransaction.Consideration = shortCalc.BondConsideration;
+                shortSaleTransaction.AccruedInterest = shortCalc.AccruedInterest;
+                shortSaleTransaction.Price = model.Price.Value;
+
+                await ExecuteShortSale(model.Portfolio_Type_Category.Value, securityBooking.Id, request.Id, shortSaleTransaction, user, token, shortCalc);
+
+                // Save the short portion transaction
+                shortSaleTransaction.SecurityBookingId = securityBooking.Id;
+                shortSaleTransaction.SecurityBookingRequestId = request.Id;
+                shortSaleTransaction.SetSettlementNarration();
+                await _repoTransaction.AddAsync(shortSaleTransaction);
+
+                // Update portfolio to reflect short position
                 if (!securityTransaction.IsFutureTransaction)
                     securityBooking.porfolioUpdateForSell(securityTransaction);
 
+                // Update original transaction with combined results
                 securityTransaction.IsCompleted = true;
                 securityTransaction.IsJournalPosted = true;
+
+                // Store split transaction references for audit trail
+                securityTransaction.SplitLongTransactionId = longSaleTransaction.Id;
+                securityTransaction.SplitShortTransactionId = shortSaleTransaction.Id;
+                securityTransaction.TransactionSplitType = SplitType.None; // Parent transaction
             }
             catch (Exception ex)
             {
-                await HandleErrorCleanup(existed, securityBooking, "Sell (normal)", ex);
+                await HandleErrorCleanup(existed, securityBooking, "Sell (into short)", ex);
             }
         }
+
+        #endregion
+
+        #region Helper Methods for ProcessSellTransaction
+
+        /// <summary>
+        /// Creates a split transaction for Long+Sale into Short scenarios
+        /// Per Dome Doc: "This split is mandatory and explicit"
+        /// </summary>
+        private SecurityTransaction CreateSplitTransaction(SecurityTransaction originalTransaction, decimal faceValue, bool isLongPortion)
+        {
+            return new SecurityTransaction
+            {
+                Id = Guid.NewGuid(),
+                FaceValue = faceValue,
+                Price = originalTransaction.Price,
+                ValueDate = originalTransaction.ValueDate,
+                BookingType = originalTransaction.BookingType,
+                BookingTransactionType = originalTransaction.BookingTransactionType,
+                IsFutureTransaction = originalTransaction.IsFutureTransaction,
+                OwnerId = originalTransaction.OwnerId,
+                SubAccountId = originalTransaction.SubAccountId,
+                JournalPostingReference = $"{originalTransaction.JournalPostingReference}-{(isLongPortion ? "LONG" : "SHORT")}",
+                ParentTransactionId = originalTransaction.Id,
+                TransactionSplitType = isLongPortion ? SplitType.LongPortion : SplitType.ShortPortion
+                //Created_At = DateTime.UtcNow,
+                //Created_By = originalTransaction.Created_By
+            };
+        }
+
+        /// <summary>
+        /// Executes LongplusSell accounting based on portfolio type
+        /// Per Dome Doc: Uses Moving WA, pro-rata Premium/Discount allocation
+        /// </summary>
+        private async Task ExecuteLongPlusSell(Portfolio_Type_Category portfolioType, Guid securityBookingId, Guid requestId, SecurityTransaction transaction, NewBookingModel model, AppUser user, string token, SecurityBooking existingSecurity)
+        {
+            if (transaction.BookingType == BookingType.CouterParty)
+            {
+                switch (portfolioType)
+                {
+                    case Portfolio_Type_Category.FVPL:
+                        await _accountingEntry.LongplusSell(securityBookingId, requestId, user, transaction, token, existingSecurity);
+                        break;
+                    case Portfolio_Type_Category.FVOCI:
+                        await _accountingEntry.Fvoci_LongplusSell(securityBookingId, requestId, user, transaction, token, existingSecurity);
+                        break;
+                }
+            }
+            else // Customer
+            {
+                transaction.OwnerId = model.CustomerPortfolioId?.ToString();
+                transaction.SubAccountId = model.SubAccountId?.ToString();
+
+                if (model.SubAccountId.HasValue)
+                {
+                    await SubAccountChecks(
+                        model.SubAccountId.Value,
+                        transaction.Consideration,
+                        transaction.BookingType,
+                        transaction.BookingTransactionType);
+                }
+
+                switch (portfolioType)
+                {
+                    case Portfolio_Type_Category.FVPL:
+                        await _accountingEntry.LongplusSell(securityBookingId, requestId, user, transaction, token, existingSecurity);
+                        break;
+                    case Portfolio_Type_Category.FVOCI:
+                        await _accountingEntry.Fvoci_LongplusSell(securityBookingId, requestId, user, transaction, token, existingSecurity);
+                        break;
+                }
+            }
+        }
+
+        /// <summary>
+        /// Executes ShortSale accounting based on portfolio type
+        /// Per Dome Doc:
+        /// - No premium or discount is created for short positions
+        /// - No weighted average applies to shorts
+        /// - Accrued interest is PAYABLE (not receivable)
+        /// </summary>
+        private async Task ExecuteShortSale(Portfolio_Type_Category portfolioType, Guid securityBookingId, Guid requestId, SecurityTransaction transaction, AppUser user, string token, CalcInvestmentBondResponse calc)
+        {
+            switch (portfolioType)
+            {
+                case Portfolio_Type_Category.FVPL:
+                    await _accountingEntry.ShortSale(securityBookingId, requestId, transaction, user, token, calc);
+                    break;
+                case Portfolio_Type_Category.FVOCI:
+                    await _accountingEntry.Fvoci_ShortSale(securityBookingId, requestId, transaction, user, token, calc);
+                    break;
+            }
+        }
+
+        #endregion
+
+
+        // Helper method to process sell transaction scenarios
+        //private async Task ProcessSellTransaction(SecurityBookingRequest request, SecurityBooking securityBooking, SecurityTransaction securityTransaction, NewBookingModel model, AppUser user, string token, CalcInvestmentBondResponse calc, bool existed, SecurityBooking existingSecurity)
+        //{
+        //    // New sell (short sale)
+        //    if (existingSecurity is null)
+        //    {
+        //        try
+        //        {
+        //            await ExecutePortfolioSellAccounting(model.Portfolio_Type_Category.Value, securityBooking.Id, request.Id, user, securityTransaction, token, calc);
+
+        //            if (securityBooking.FaceValue != 0)
+        //                securityBooking.DirtyPrice = (securityBooking.Consideration / securityBooking.FaceValue) * 100;
+
+        //            securityTransaction.IsCompleted = true;
+        //            securityTransaction.IsJournalPosted = true;
+        //        }
+        //        catch (Exception ex)
+        //        {
+        //            await HandleErrorCleanup(existed, securityBooking, "Sell (new)", ex);
+        //        }
+        //        return;
+        //    }
+
+        //    var newFaceValue = existingSecurity.FaceValue - securityTransaction.FaceValue;
+
+        //    // Short-sell
+        //    if (newFaceValue < 0)
+        //    {
+        //        try
+        //        {
+        //            switch (model.Portfolio_Type_Category.Value)
+        //            {
+        //                //case Portfolio_Type_Category.FVPL:
+        //                //    await _accountingEntry.OverSell(securityBooking.Id, request.Id, securityTransaction, user, token);
+        //                //    break;
+        //                //case Portfolio_Type_Category.FVOCI:
+        //                //    await _accountingEntry.Fvoci_OverSell(securityBooking.Id, request.Id, securityTransaction, user, token);
+        //                //    break;
+
+        //                case Portfolio_Type_Category.FVPL:
+        //                    await _accountingEntry.ShortSale(securityBooking.Id, request.Id, securityTransaction, user, token, calc);
+        //                    break;
+        //                case Portfolio_Type_Category.FVOCI:
+        //                    await _accountingEntry.Fvoci_ShortSale(securityBooking.Id, request.Id, securityTransaction, user, token, calc);
+        //                    break;
+        //            }
+        //            if (!securityTransaction.IsFutureTransaction)
+        //                securityBooking.porfolioUpdateForSell(securityTransaction);
+
+        //            securityTransaction.IsCompleted = true;
+        //            securityTransaction.IsJournalPosted = true;
+        //        }
+        //        catch (Exception ex)
+        //        {
+        //            await HandleErrorCleanup(existed, securityBooking, "Sell (over-sell)", ex);
+        //        }
+
+        //        return;
+        //    }
+
+        //    // Normal sell
+        //    try
+        //    {
+        //        if (securityTransaction.BookingType == BookingType.CouterParty)
+        //        {
+        //            switch (model.Portfolio_Type_Category.Value)
+        //            {
+        //                case Portfolio_Type_Category.FVPL:
+        //                    await _accountingEntry.LongplusSell(securityBooking.Id, request.Id, user, securityTransaction, token);
+        //                    break;
+        //                case Portfolio_Type_Category.FVOCI:
+        //                    await _accountingEntry.Fvoci_LongplusSell(securityBooking.Id, request.Id, user, securityTransaction, token);
+        //                    break;
+        //            }
+        //        }
+        //        else
+        //        {
+        //            securityTransaction.OwnerId = securityBooking.CustomerPortfolioId?.ToString();
+        //            securityTransaction.SubAccountId = model.SubAccountId?.ToString();
+        //            await SubAccountChecks(model.SubAccountId.Value, securityTransaction.Consideration, securityTransaction.BookingType, securityTransaction.BookingTransactionType);
+
+        //            switch (model.Portfolio_Type_Category.Value)
+        //            {
+        //                case Portfolio_Type_Category.FVPL:
+        //                    await _accountingEntry.AdditionalPurchase(securityBooking.Id, request.Id, user, securityTransaction, token, calc);
+        //                    break;
+        //                case Portfolio_Type_Category.FVOCI:
+        //                    await _accountingEntry.Fvoci_AdditionalPurchase(securityBooking.Id, request.Id, user, securityTransaction, token, calc);
+        //                    break;
+        //            }
+        //        }
+
+        //        securityBooking.Discount_Premium = securityTransaction.Discount_Premium;
+        //        if (!securityTransaction.IsFutureTransaction)
+        //            securityBooking.porfolioUpdateForSell(securityTransaction);
+
+        //        securityTransaction.IsCompleted = true;
+        //        securityTransaction.IsJournalPosted = true;
+        //    }
+        //    catch (Exception ex)
+        //    {
+        //        await HandleErrorCleanup(existed, securityBooking, "Sell (normal)", ex);
+        //    }
+        //}
 
         private async Task<string> BookInterestBearingInstrument(SecurityBookingRequest request, AppUser user, string token, NewBookingModel model, SecurityBooking securityBooking, Product product, string description, bool existed, SecurityBooking existingSecurity)
         {

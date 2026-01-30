@@ -8,118 +8,188 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
 {
     public partial class AccountEntry
     {
-        //when the sale quantity is less than the facevalue
-        public async Task LongplusSell(Guid bookingId, Guid requestId, AppUser user, SecurityTransaction transaction, string token)
+        #region LongplusSell - FVPL
+
+        /// <summary>
+        /// Long Plus Sell (Partial Sale) Accounting for FVPL
+        /// Per Dome Doc "Long + Sale (Partial Sale)" Section:
+        ///
+        /// Entries:
+        /// - Dr Cash/Settlement (proceeds)
+        /// - Cr Investment Securities – Face Value (sold portion)
+        /// - Cr Premium on Securities (pro-rata)
+        /// - Dr Discount on Securities (pro-rata - reduces discount balance)
+        /// - Cr/Dr Realized Gain/Loss (P&L)
+        /// - Cr Accrued Interest Receivable / Interest Income
+        ///
+        /// Key Rules:
+        /// - Uses Moving Weighted Average for cost calculation
+        /// - Pro-rata allocation of Premium and Discount on sale
+        /// - CostOfSale_BV = FV_sell + Premium_sold - Discount_sold
+        /// </summary>
+        public async Task LongplusSell(Guid bookingId, Guid requestId, AppUser user, SecurityTransaction transaction, string token, SecurityBooking existingPosition = null)
         {
             var accountingInfo = await Initialize(bookingId);
             var glMapping = accountingInfo.glMapping;
             var bookingInfo = accountingInfo.booking;
             var productInfo = accountingInfo.product;
 
+            // Use existing position data if provided, otherwise use booking info
+            var currentFaceValue = existingPosition?.FaceValue ?? bookingInfo.FaceValue;
+            var currentPremium = existingPosition?.Premium ?? bookingInfo.Premium;
+            var currentDiscount = existingPosition?.Discount ?? bookingInfo.Discount;
+            var currentDiscountPremium = existingPosition?.Discount_Premium ?? bookingInfo.Discount_Premium;
+
+            // Calculate using Moving Weighted Average
             var calc = _calculator.AllBondCalc(new()
             {
                 CleanPrice = transaction.Price,
                 FaceValue = transaction.FaceValue,
                 CouponRate = productInfo.CouponRate.Value,
                 Interval = productInfo.CouponFrequency.Value,
-                CurrentFaceValuePostition = - (bookingInfo.Position),
+                CurrentFaceValuePostition = -currentFaceValue,
                 CurrentMtmAdjustmentAmount = 0,
-                CurrrentDiscountPremiumAmount = bookingInfo.Discount_Premium,
+                CurrrentDiscountPremiumAmount = currentDiscountPremium,
                 ValueDate = bookingInfo.ValueDate,
                 MaturityDate = productInfo.MaturityDate,
-
             }).Data;
 
             transaction.Discount_Premium = calc.DiscountPremiumAmountShortBuyLongSale;
 
             JournalPostModel journal = new()
             {
-                currencyCode = accountingInfo.product.Currency,
-                reconciliationRemarks = $"Long sale for ${bookingInfo.SecurityName} {bookingInfo.Portfolio_Type_Category.ToString()}",
+                currencyCode = productInfo.Currency,
+                reconciliationRemarks = $"Long sale for {bookingInfo.SecurityName} {bookingInfo.Portfolio_Type_Category}",
                 transactionSubSource = TransactionSubSource.SALEOFSECURITIES,
                 requestId = transaction.JournalPostingReference
             };
-            
+
+            // ═══════════════════════════════════════════════════════════════════════
+            // Per Dome Doc: "CAMS posting intent" for Partial Sale
+            // ═══════════════════════════════════════════════════════════════════════
+
+            // Calculate Pro-Rata Premium/Discount allocation
+            // Per Dome Doc: "Sale ratio: r = FV_sell / TotalFV"
+            var saleRatio = transaction.FaceValue / currentFaceValue;
+            var premiumSold = currentPremium * saleRatio;
+            var discountSold = currentDiscount * saleRatio;
+
+            // DR: Cash / Settlement (Sale Proceeds - Principal)
+            // Per Dome Doc: "Dr Cash/Settlement = ₦412,000,000"
             journal.AddDebitEntry(new()
             {
                 debitAccountNumber = glMapping.CBN_NostroAccount,
                 debitAmount = AsPositive(transaction.Consideration),
-                debitNarration = $"Consideration, Sale of {bookingInfo.SecurityName} {bookingInfo.Portfolio_Type_Category.ToString()}"
+                debitNarration = $"Sale Proceeds, {bookingInfo.SecurityName} {bookingInfo.Portfolio_Type_Category}"
             });
 
-            if (calc.DiscountPremiumAmountShortBuyLongSale < 0)
-            {
-                journal.AddDebitEntry(new()
-                {
-                    debitAccountNumber = glMapping.Discount_PremiumAccount,
-                    debitAmount = AsPositive(calc.DiscountPremiumAmountShortBuyLongSale),
-                    debitNarration = $"discount/premium Sale of {bookingInfo.SecurityName} {bookingInfo.Portfolio_Type_Category.ToString()} "
-                });
-            }
-
-            else if (AsPositive(calc.DiscountPremiumAmountShortBuyLongSale) > 0)
-            {
-                    journal.AddCreditEntry(new()
-                    {
-                        creditAccountNumber = glMapping.Discount_PremiumAccount,
-                        creditAmount = AsPositive(calc.DiscountPremiumAmountShortBuyLongSale),
-                        creditNarration = $"discount/premium Sale of {bookingInfo.SecurityName} {bookingInfo.Portfolio_Type_Category.ToString()} "
-                    });
-            }
-
-            if (AsPositive(calc.MtmAdjtAmtLongSaleShortBuy) != 0)
-            {
-                journal.AddCreditEntry(new()
-                {
-                    creditAccountNumber = glMapping.Mtm_Adjustment_Account,
-                    creditAmount = AsPositive(calc.MtmAdjtAmtLongSaleShortBuy),
-                    creditNarration = $"MTM  {bookingInfo.SecurityName} {bookingInfo.Portfolio_Type_Category.ToString()}"
-                });
-            }
-
+            // CR: Investment Securities – Face Value (sold portion)
+            // Per Dome Doc: "Cr Investment Securities – Face Value = ₦400,000,000"
             journal.AddCreditEntry(new()
             {
                 creditAccountNumber = glMapping.NewInvestmentAccount,
                 creditAmount = AsPositive(transaction.FaceValue),
-                creditNarration = $"Face value of {bookingInfo.SecurityName} {bookingInfo.Portfolio_Type_Category.ToString()}"
+                creditNarration = $"Face Value Sold, {bookingInfo.SecurityName} {bookingInfo.Portfolio_Type_Category}"
             });
 
+            // CR: Premium on Securities (pro-rata)
+            // Per Dome Doc: "Cr Premium on Securities = ₦13,333,333"
+            if (premiumSold > 0)
+            {
+                journal.AddCreditEntry(new()
+                {
+                    creditAccountNumber = glMapping.Discount_PremiumAccount,
+                    creditAmount = AsPositive(premiumSold),
+                    creditNarration = $"Premium Allocated to Sale, {bookingInfo.SecurityName} {bookingInfo.Portfolio_Type_Category}"
+                });
+            }
+
+            // DR: Discount on Securities (pro-rata - reduces discount balance)
+            // Per Dome Doc: "Dr Discount on Securities = ₦2,666,667 (reduces the discount balance)"
+            if (discountSold > 0)
+            {
+                journal.AddDebitEntry(new()
+                {
+                    debitAccountNumber = glMapping.Discount_PremiumAccount,
+                    debitAmount = AsPositive(discountSold),
+                    debitNarration = $"Discount Allocated to Sale, {bookingInfo.SecurityName} {bookingInfo.Portfolio_Type_Category}"
+                });
+            }
+
+            // Calculate Realized Gain/Loss using Moving Weighted Average
+            // Per Dome Doc: "Cost of sale using WA (book value method)"
+            // "CostOfSale_BV = FV_sell × WA = FV_sell + Premium_sold - Discount_sold"
+            var costOfSale = transaction.FaceValue + premiumSold - discountSold;
+            var realizedGainLoss = transaction.Consideration - costOfSale;
+
+            // CR/DR: Realized Gain/Loss (P&L)
+            // Per Dome Doc: "Cr/Dr Realized Gain/Loss (P&L) = ₦1,333,333 gain"
+            if (realizedGainLoss > 0)
+            {
+                // Gain
+                journal.AddCreditEntry(new()
+                {
+                    creditAccountNumber = glMapping.PorLAccount,
+                    creditAmount = AsPositive(realizedGainLoss),
+                    creditNarration = $"Realized Gain on Sale, {bookingInfo.SecurityName} {bookingInfo.Portfolio_Type_Category}"
+                });
+            }
+            else if (realizedGainLoss < 0)
+            {
+                // Loss
+                journal.AddDebitEntry(new()
+                {
+                    debitAccountNumber = glMapping.PorLAccount,
+                    debitAmount = AsPositive(realizedGainLoss),
+                    debitNarration = $"Realized Loss on Sale, {bookingInfo.SecurityName} {bookingInfo.Portfolio_Type_Category}"
+                });
+            }
+
+            // ═══════════════════════════════════════════════════════════════════════
+            // Accrued Interest Leg (Received from buyer)
+            // Per Dome Doc: "Dr Cash/Settlement = ₦7,890,411"
+            //               "Cr Interest Income (Accrued Interest on Sale) = ₦7,890,411"
+            // ═══════════════════════════════════════════════════════════════════════
             if (calc.CouponReceivable != 0)
             {
                 journal.AddCreditEntry(new()
                 {
                     creditAccountNumber = glMapping.CouponRecievableAccount,
-                    creditAmount = AsPositive( calc.CouponReceivable),
-                    creditNarration = $"Coupon {bookingInfo.SecurityName} {bookingInfo.Portfolio_Type_Category.ToString()}"
+                    creditAmount = AsPositive(calc.CouponReceivable),
+                    creditNarration = $"Accrued Interest on Sale, {bookingInfo.SecurityName} {bookingInfo.Portfolio_Type_Category}"
                 });
             }
 
-            var total = -(transaction.Consideration) + calc.DiscountPremiumAmountShortBuyLongSale + calc.MtmAdjtAmtLongSaleShortBuy + transaction.FaceValue + calc.CouponReceivable;
-            total = total * -1;
-
-            //journal.creditEntries.Sum(c => c.creditAmount) + journal.debitEntries.Sum(c => c.debitAmount);
-            //TODO: SET p OR L Amount
-           
-            if (total < 0)
-            {
-                journal.AddDebitEntry(new()
-                {
-                    debitAccountNumber = glMapping.PorLAccount,
-                    debitAmount = AsPositive(total),
-                    debitNarration = $"P or Loss of {bookingInfo.SecurityName} {bookingInfo.Portfolio_Type_Category.ToString()}"
-                });
-            }
-            else
+            // MTM Adjustment (if applicable for FVPL)
+            if (calc.MtmAdjtAmtLongSaleShortBuy != 0)
             {
                 journal.AddCreditEntry(new()
                 {
-                    creditAccountNumber = glMapping.PorLAccount,
-                    creditAmount = AsPositive(total),
-                    creditNarration = $"P or Loss of {bookingInfo.SecurityName} {bookingInfo.Portfolio_Type_Category.ToString()}"
+                    creditAccountNumber = glMapping.Mtm_Adjustment_Account,
+                    creditAmount = AsPositive(calc.MtmAdjtAmtLongSaleShortBuy),
+                    creditNarration = $"MTM Adjustment, {bookingInfo.SecurityName} {bookingInfo.Portfolio_Type_Category}"
                 });
             }
-            journal.ValidateJournal(user);
 
+            // Customer-specific entries
+            if (bookingInfo.BookingType == BookingType.Customer)
+            {
+                journal.AddDebitEntry(new()
+                {
+                    debitAccountNumber = accountingInfo.portfolio.AccountNumber,
+                    debitAmount = AsPositive(transaction.Consideration),
+                    debitNarration = $"Customer Sale Debit, {bookingInfo.SecurityName} {bookingInfo.Portfolio_Type_Category}"
+                });
+
+                journal.AddCreditEntry(new()
+                {
+                    creditAccountNumber = glMapping.CBN_NostroAccount,
+                    creditAmount = AsPositive(transaction.Consideration),
+                    creditNarration = $"Customer Sale Credit, {bookingInfo.SecurityName} {bookingInfo.Portfolio_Type_Category}"
+                });
+            }
+
+            journal.ValidateJournal(user);
             journal.valueDate = transaction.ValueDate;
             journal.isFuture = transaction.IsFutureTransaction;
 
@@ -132,121 +202,152 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
             transaction.BankInternalAccount = glMapping.CBN_NostroAccount;
         }
 
-        //line 20
-        public async Task ShortSale(Guid bookingId, Guid requestId,SecurityTransaction transaction, AppUser user, string token, CalcInvestmentBondResponse calc)
+        #endregion
+
+        #region ShortSale - FVPL
+
+        /// <summary>
+        /// Short Sale Accounting for FVPL
+        /// Per Dome Doc "Long + Sale (into short Position)" Section F:
+        ///
+        /// Entries for Short Portion:
+        /// - Dr Cash (proceeds)
+        /// - Cr Short Securities – Face Value
+        /// - Cr Short Sale Gain (temporary holding) [if proceeds > face value]
+        /// - Dr Interest Expense
+        /// - Cr Accrued Interest Payable
+        ///
+        /// Important:
+        /// - No premium or discount is created for short positions
+        /// - No weighted average applies to shorts
+        /// - Accrued interest is PAYABLE, not receivable
+        /// </summary>
+        public async Task ShortSale(Guid bookingId, Guid requestId, SecurityTransaction transaction, AppUser user, string token, CalcInvestmentBondResponse calc)
         {
             var accountingInfo = await Initialize(bookingId);
             var glMapping = accountingInfo.glMapping;
             var bookingInfo = accountingInfo.booking;
             var productInfo = accountingInfo.product;
 
-            //var calc = _calculator.AllBondCalc(new()
-            //{
-            //    CleanPrice = transaction.Price,
-            //    FaceValue = transaction.FaceValue,
-            //    CouponRate = productInfo.CouponRate.Value,
-            //    Interval = productInfo.CouponFrequency.Value,
-            //    ValueDate = bookingInfo.ValueDate,
-            //    MaturityDate = productInfo.MaturityDate,
-            //}).Data;
-
             JournalPostModel journal = new()
             {
-                currencyCode = accountingInfo.product.Currency,
-                reconciliationRemarks = $"Short sale for security {bookingInfo.SecurityCode} {bookingInfo.Portfolio_Type_Category.ToString()}",
+                currencyCode = productInfo.Currency,
+                reconciliationRemarks = $"Short sale for security {bookingInfo.SecurityCode} {bookingInfo.Portfolio_Type_Category}",
                 transactionSubSource = TransactionSubSource.SALEOFSECURITIES,
                 requestId = transaction.JournalPostingReference
             };
 
-            //dr: cust acct : consideration amount
-            //cr: cbn nostro : consideration amount
+            // ═══════════════════════════════════════════════════════════════════════
+            // Per Dome Doc: "Accounting Entries for Short Portion"
+            // ═══════════════════════════════════════════════════════════════════════
 
-            //dr; cbn nostro : consideration
-            //dr: premium discount
-            //cr: New Investment account
-            //cr: coupon receivable
-
-
-            /*
-                Dome Doc 
-             
-                Dr Cash  = Sale proceeds
-                Cr Short Securities – Face Value
-                Cr Short Sale Holding / Suspense (if needed)
-                
-                Dr Interest Expense
-                Cr Accrued Interest Payable
-             */
-
+            // DR: Cash / Settlement (Sale Proceeds)
+            // Per Dome Doc: "Debit Cash ₦412,000,000"
             journal.AddDebitEntry(new()
             {
                 debitAccountNumber = glMapping.CBN_NostroAccount,
                 debitAmount = AsPositive(calc.BondConsideration),
-                debitNarration = $"Consideration, Sale of {bookingInfo.SecurityName} {bookingInfo.Portfolio_Type_Category.ToString()}"
+                debitNarration = $"Short Sale Proceeds, {bookingInfo.SecurityName} {bookingInfo.Portfolio_Type_Category}"
             });
 
-            //journal.AddDebitEntry(new()
-            //{
-            //    debitAccountNumber = glMapping.Discount_PremiumAccount,
-            //    debitAmount = AsPositive(calc.DiscountPremiumAmount),
-            //    debitNarration = $"discount premium, Sale of {bookingInfo.SecurityName} {bookingInfo.Portfolio_Type_Category.ToString()}"
-            //});
-
-            if (calc.DiscountPremiumAmount > 0)
-            {
-                journal.AddDebitEntry(new()
-                {
-                    debitAccountNumber = glMapping.Discount_PremiumAccount,
-                    debitAmount = AsPositive(calc.DiscountPremiumAmount),
-                    debitNarration = $"discount premium, Sale of {bookingInfo.SecurityName} {bookingInfo.Portfolio_Type_Category.ToString()}"
-                });
-            }
-            else if (calc.DiscountPremiumAmount < 0)
-            {
-                journal.AddCreditEntry(new()
-                {
-                    creditAccountNumber = glMapping.Discount_PremiumAccount,
-                    creditAmount = calc.DiscountPremiumAmount,
-                    creditNarration = $"discount premium, Sale of {bookingInfo.SecurityName} {bookingInfo.Portfolio_Type_Category.ToString()}"
-                });
-            }
-
+            // CR: Short Securities – Face Value
+            // Per Dome Doc: "Credit Short Securities – Face Value ₦400,000,000"
             journal.AddCreditEntry(new()
             {
                 creditAccountNumber = glMapping.NewInvestmentAccount,
-                creditAmount =AsPositive(transaction.FaceValue),
-                creditNarration = $"Face value, Sale of {bookingInfo.SecurityName} {bookingInfo.Portfolio_Type_Category.ToString()}"
+                creditAmount = AsPositive(transaction.FaceValue),
+                creditNarration = $"Short Securities Face Value, {bookingInfo.SecurityName} {bookingInfo.Portfolio_Type_Category}"
             });
 
-            if (calc.CouponReceivable != 0)
+            // CR/DR: Short Sale Holding (Gain/Loss)
+            // Per Dome Doc: "Credit Short Sale Gain (temporary holding) ₦12,000,000"
+            // This represents the difference between sale proceeds and face value
+            var shortSaleGainLoss = calc.BondConsideration - transaction.FaceValue;
+
+            if (shortSaleGainLoss > 0)
             {
+                // Gain: Sold above face value
+                var holdingAccount = !string.IsNullOrEmpty(glMapping.ShortSaleHoldingAccount)
+                    ? glMapping.ShortSaleHoldingAccount
+                    : glMapping.PorLAccount;
+
                 journal.AddCreditEntry(new()
                 {
-                    creditAccountNumber = glMapping.CouponRecievableAccount,
-                    creditAmount =AsPositive(calc.CouponReceivable),
-                    creditNarration = $"coupon receivable, Sale of {bookingInfo.SecurityName} {bookingInfo.Portfolio_Type_Category.ToString()}"
+                    creditAccountNumber = holdingAccount,
+                    creditAmount = AsPositive(shortSaleGainLoss),
+                    creditNarration = $"Short Sale Holding Gain, {bookingInfo.SecurityName} {bookingInfo.Portfolio_Type_Category}"
+                });
+            }
+            else if (shortSaleGainLoss < 0)
+            {
+                // Loss: Sold below face value
+                var holdingAccount = !string.IsNullOrEmpty(glMapping.ShortSaleHoldingAccount)
+                    ? glMapping.ShortSaleHoldingAccount
+                    : glMapping.PorLAccount;
+
+                journal.AddDebitEntry(new()
+                {
+                    debitAccountNumber = holdingAccount,
+                    debitAmount = AsPositive(shortSaleGainLoss),
+                    debitNarration = $"Short Sale Holding Loss, {bookingInfo.SecurityName} {bookingInfo.Portfolio_Type_Category}"
                 });
             }
 
+            // ═══════════════════════════════════════════════════════════════════════
+            // Accrued Interest for Short Sale
+            // Per Dome Doc: "For a short sale: Accrued interest is PAYABLE, not receivable"
+            // "The seller owes accrued interest to the buyer"
+            // ═══════════════════════════════════════════════════════════════════════
+            if (calc.CouponReceivable != 0)
+            {
+                // DR: Interest Expense
+                // Per Dome Doc: "Debit Interest Expense ₦7,890,411"
+                var interestExpenseAccount = !string.IsNullOrEmpty(glMapping.InterestExpenseAccount)
+                    ? glMapping.InterestExpenseAccount
+                    : glMapping.CouponRecievableAccount;
+
+                journal.AddDebitEntry(new()
+                {
+                    debitAccountNumber = interestExpenseAccount,
+                    debitAmount = AsPositive(calc.CouponReceivable),
+                    debitNarration = $"Interest Expense on Short Sale, {bookingInfo.SecurityName} {bookingInfo.Portfolio_Type_Category}"
+                });
+
+                // CR: Accrued Interest Payable
+                // Per Dome Doc: "Credit Accrued Interest Payable ₦7,890,411"
+                var accruedInterestPayableAccount = !string.IsNullOrEmpty(glMapping.AccruedInterestPayableAccount)
+                    ? glMapping.AccruedInterestPayableAccount
+                    : glMapping.CouponRecievableAccount;
+
+                journal.AddCreditEntry(new()
+                {
+                    creditAccountNumber = accruedInterestPayableAccount,
+                    creditAmount = AsPositive(calc.CouponReceivable),
+                    creditNarration = $"Accrued Interest Payable on Short Sale, {bookingInfo.SecurityName} {bookingInfo.Portfolio_Type_Category}"
+                });
+            }
+
+            // ═══════════════════════════════════════════════════════════════════════
+            // Customer-specific entries (if applicable)
+            // ═══════════════════════════════════════════════════════════════════════
             if (bookingInfo.BookingType == BookingType.Customer)
             {
                 journal.AddDebitEntry(new()
                 {
                     debitAccountNumber = accountingInfo.portfolio.AccountNumber,
                     debitAmount = AsPositive(calc.BondConsideration),
-                    debitNarration = $"Customer Consideration debit of {bookingInfo.SecurityName} {bookingInfo.Portfolio_Type_Category.ToString()}"
+                    debitNarration = $"Customer Short Sale Debit, {bookingInfo.SecurityName} {bookingInfo.Portfolio_Type_Category}"
                 });
 
                 journal.AddCreditEntry(new()
                 {
                     creditAccountNumber = glMapping.CBN_NostroAccount,
                     creditAmount = AsPositive(calc.BondConsideration),
-                    creditNarration = $"Customer consideration credit of {bookingInfo.SecurityName} {bookingInfo.Portfolio_Type_Category.ToString()}/ {bookingInfo.Portfolio_Type_Sub_Category.ToString()}"
+                    creditNarration = $"Customer Short Sale Credit, {bookingInfo.SecurityName} {bookingInfo.Portfolio_Type_Category}"
                 });
             }
 
             journal.ValidateJournal(user);
-
             journal.valueDate = transaction.ValueDate;
             journal.isFuture = transaction.IsFutureTransaction;
 
@@ -258,6 +359,366 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
             transaction.CustomerAccountNumber = accountingInfo.portfolio?.AccountNumber;
             transaction.BankInternalAccount = glMapping.CBN_NostroAccount;
         }
+
+        #endregion
+
+
+        //when the sale quantity is less than the facevalue
+        //public async Task LongplusSell(Guid bookingId, Guid requestId, AppUser user, SecurityTransaction transaction, string token)
+        //{
+        //    var accountingInfo = await Initialize(bookingId);
+        //    var glMapping = accountingInfo.glMapping;
+        //    var bookingInfo = accountingInfo.booking;
+        //    var productInfo = accountingInfo.product;
+
+        //    var calc = _calculator.AllBondCalc(new()
+        //    {
+        //        CleanPrice = transaction.Price,
+        //        FaceValue = transaction.FaceValue,
+        //        CouponRate = productInfo.CouponRate.Value,
+        //        Interval = productInfo.CouponFrequency.Value,
+        //        CurrentFaceValuePostition = - (bookingInfo.Position),
+        //        CurrentMtmAdjustmentAmount = 0,
+        //        CurrrentDiscountPremiumAmount = bookingInfo.Discount_Premium,
+        //        ValueDate = bookingInfo.ValueDate,
+        //        MaturityDate = productInfo.MaturityDate,
+
+        //    }).Data;
+
+        //    transaction.Discount_Premium = calc.DiscountPremiumAmountShortBuyLongSale;
+
+        //    JournalPostModel journal = new()
+        //    {
+        //        currencyCode = accountingInfo.product.Currency,
+        //        reconciliationRemarks = $"Long sale for ${bookingInfo.SecurityName} {bookingInfo.Portfolio_Type_Category.ToString()}",
+        //        transactionSubSource = TransactionSubSource.SALEOFSECURITIES,
+        //        requestId = transaction.JournalPostingReference
+        //    };
+
+        //    journal.AddDebitEntry(new()
+        //    {
+        //        debitAccountNumber = glMapping.CBN_NostroAccount,
+        //        debitAmount = AsPositive(transaction.Consideration),
+        //        debitNarration = $"Consideration, Sale of {bookingInfo.SecurityName} {bookingInfo.Portfolio_Type_Category.ToString()}"
+        //    });
+
+        //    if (calc.DiscountPremiumAmountShortBuyLongSale < 0)
+        //    {
+        //        journal.AddDebitEntry(new()
+        //        {
+        //            debitAccountNumber = glMapping.Discount_PremiumAccount,
+        //            debitAmount = AsPositive(calc.DiscountPremiumAmountShortBuyLongSale),
+        //            debitNarration = $"discount/premium Sale of {bookingInfo.SecurityName} {bookingInfo.Portfolio_Type_Category.ToString()} "
+        //        });
+        //    }
+
+        //    else if (AsPositive(calc.DiscountPremiumAmountShortBuyLongSale) > 0)
+        //    {
+        //            journal.AddCreditEntry(new()
+        //            {
+        //                creditAccountNumber = glMapping.Discount_PremiumAccount,
+        //                creditAmount = AsPositive(calc.DiscountPremiumAmountShortBuyLongSale),
+        //                creditNarration = $"discount/premium Sale of {bookingInfo.SecurityName} {bookingInfo.Portfolio_Type_Category.ToString()} "
+        //            });
+        //    }
+
+        //    if (AsPositive(calc.MtmAdjtAmtLongSaleShortBuy) != 0)
+        //    {
+        //        journal.AddCreditEntry(new()
+        //        {
+        //            creditAccountNumber = glMapping.Mtm_Adjustment_Account,
+        //            creditAmount = AsPositive(calc.MtmAdjtAmtLongSaleShortBuy),
+        //            creditNarration = $"MTM  {bookingInfo.SecurityName} {bookingInfo.Portfolio_Type_Category.ToString()}"
+        //        });
+        //    }
+
+        //    journal.AddCreditEntry(new()
+        //    {
+        //        creditAccountNumber = glMapping.NewInvestmentAccount,
+        //        creditAmount = AsPositive(transaction.FaceValue),
+        //        creditNarration = $"Face value of {bookingInfo.SecurityName} {bookingInfo.Portfolio_Type_Category.ToString()}"
+        //    });
+
+        //    if (calc.CouponReceivable != 0)
+        //    {
+        //        journal.AddCreditEntry(new()
+        //        {
+        //            creditAccountNumber = glMapping.CouponRecievableAccount,
+        //            creditAmount = AsPositive( calc.CouponReceivable),
+        //            creditNarration = $"Coupon {bookingInfo.SecurityName} {bookingInfo.Portfolio_Type_Category.ToString()}"
+        //        });
+        //    }
+
+        //    var total = -(transaction.Consideration) + calc.DiscountPremiumAmountShortBuyLongSale + calc.MtmAdjtAmtLongSaleShortBuy + transaction.FaceValue + calc.CouponReceivable;
+        //    total = total * -1;
+
+        //    //journal.creditEntries.Sum(c => c.creditAmount) + journal.debitEntries.Sum(c => c.debitAmount);
+        //    //TODO: SET p OR L Amount
+
+        //    if (total < 0)
+        //    {
+        //        journal.AddDebitEntry(new()
+        //        {
+        //            debitAccountNumber = glMapping.PorLAccount,
+        //            debitAmount = AsPositive(total),
+        //            debitNarration = $"P or Loss of {bookingInfo.SecurityName} {bookingInfo.Portfolio_Type_Category.ToString()}"
+        //        });
+        //    }
+        //    else
+        //    {
+        //        journal.AddCreditEntry(new()
+        //        {
+        //            creditAccountNumber = glMapping.PorLAccount,
+        //            creditAmount = AsPositive(total),
+        //            creditNarration = $"P or Loss of {bookingInfo.SecurityName} {bookingInfo.Portfolio_Type_Category.ToString()}"
+        //        });
+        //    }
+        //    journal.ValidateJournal(user);
+
+        //    journal.valueDate = transaction.ValueDate;
+        //    journal.isFuture = transaction.IsFutureTransaction;
+
+        //    var journalResponse = await _journalPostService.PostJournal(journal, user, token);
+
+        //    transaction.JournalPayload = System.Text.Json.JsonSerializer.Serialize(journal);
+        //    transaction.JournalResponse = System.Text.Json.JsonSerializer.Serialize(journalResponse);
+        //    transaction.TransactionId = journalResponse?.value?.transactionId;
+        //    transaction.CustomerAccountNumber = accountingInfo.portfolio?.AccountNumber;
+        //    transaction.BankInternalAccount = glMapping.CBN_NostroAccount;
+        //}
+
+        //line 20
+        //public async Task ShortSale(Guid bookingId, Guid requestId,SecurityTransaction transaction, AppUser user, string token, CalcInvestmentBondResponse calc)
+        //{
+        //    var accountingInfo = await Initialize(bookingId);
+        //    var glMapping = accountingInfo.glMapping;
+        //    var bookingInfo = accountingInfo.booking;
+        //    var productInfo = accountingInfo.product;
+
+        //    //var calc = _calculator.AllBondCalc(new()
+        //    //{
+        //    //    CleanPrice = transaction.Price,
+        //    //    FaceValue = transaction.FaceValue,
+        //    //    CouponRate = productInfo.CouponRate.Value,
+        //    //    Interval = productInfo.CouponFrequency.Value,
+        //    //    ValueDate = bookingInfo.ValueDate,
+        //    //    MaturityDate = productInfo.MaturityDate,
+        //    //}).Data;
+
+        //    JournalPostModel journal = new()
+        //    {
+        //        currencyCode = accountingInfo.product.Currency,
+        //        reconciliationRemarks = $"Short sale for security {bookingInfo.SecurityCode} {bookingInfo.Portfolio_Type_Category.ToString()}",
+        //        transactionSubSource = TransactionSubSource.SALEOFSECURITIES,
+        //        requestId = transaction.JournalPostingReference
+        //    };
+
+        //    //dr: cust acct : consideration amount
+        //    //cr: cbn nostro : consideration amount
+
+        //    //dr; cbn nostro : consideration
+        //    //dr: premium discount
+        //    //cr: New Investment account
+        //    //cr: coupon receivable
+
+
+        //    /*
+        //        Dome Doc 
+
+        //        Dr Cash  = Sale proceeds
+        //        Cr Short Securities – Face Value
+        //        Cr Short Sale Holding / Suspense (if needed)
+
+        //        Dr Interest Expense
+        //        Cr Accrued Interest Payable
+        //     */
+
+        //    //journal.AddDebitEntry(new()
+        //    //{
+        //    //    debitAccountNumber = glMapping.CBN_NostroAccount,
+        //    //    debitAmount = AsPositive(calc.BondConsideration),
+        //    //    debitNarration = $"Consideration, Sale of {bookingInfo.SecurityName} {bookingInfo.Portfolio_Type_Category.ToString()}"
+        //    //});
+
+        //    ////journal.AddDebitEntry(new()
+        //    ////{
+        //    ////    debitAccountNumber = glMapping.Discount_PremiumAccount,
+        //    ////    debitAmount = AsPositive(calc.DiscountPremiumAmount),
+        //    ////    debitNarration = $"discount premium, Sale of {bookingInfo.SecurityName} {bookingInfo.Portfolio_Type_Category.ToString()}"
+        //    ////});
+
+        //    //if (calc.DiscountPremiumAmount > 0)
+        //    //{
+        //    //    journal.AddDebitEntry(new()
+        //    //    {
+        //    //        debitAccountNumber = glMapping.Discount_PremiumAccount,
+        //    //        debitAmount = AsPositive(calc.DiscountPremiumAmount),
+        //    //        debitNarration = $"discount premium, Sale of {bookingInfo.SecurityName} {bookingInfo.Portfolio_Type_Category.ToString()}"
+        //    //    });
+        //    //}
+        //    //else if (calc.DiscountPremiumAmount < 0)
+        //    //{
+        //    //    journal.AddCreditEntry(new()
+        //    //    {
+        //    //        creditAccountNumber = glMapping.Discount_PremiumAccount,
+        //    //        creditAmount = calc.DiscountPremiumAmount,
+        //    //        creditNarration = $"discount premium, Sale of {bookingInfo.SecurityName} {bookingInfo.Portfolio_Type_Category.ToString()}"
+        //    //    });
+        //    //}
+
+        //    //journal.AddCreditEntry(new()
+        //    //{
+        //    //    creditAccountNumber = glMapping.NewInvestmentAccount,
+        //    //    creditAmount =AsPositive(transaction.FaceValue),
+        //    //    creditNarration = $"Face value, Sale of {bookingInfo.SecurityName} {bookingInfo.Portfolio_Type_Category.ToString()}"
+        //    //});
+
+        //    //if (calc.CouponReceivable != 0)
+        //    //{
+        //    //    journal.AddCreditEntry(new()
+        //    //    {
+        //    //        creditAccountNumber = glMapping.CouponRecievableAccount,
+        //    //        creditAmount =AsPositive(calc.CouponReceivable),
+        //    //        creditNarration = $"coupon receivable, Sale of {bookingInfo.SecurityName} {bookingInfo.Portfolio_Type_Category.ToString()}"
+        //    //    });
+        //    //}
+
+        //    //if (bookingInfo.BookingType == BookingType.Customer)
+        //    //{
+        //    //    journal.AddDebitEntry(new()
+        //    //    {
+        //    //        debitAccountNumber = accountingInfo.portfolio.AccountNumber,
+        //    //        debitAmount = AsPositive(calc.BondConsideration),
+        //    //        debitNarration = $"Customer Consideration debit of {bookingInfo.SecurityName} {bookingInfo.Portfolio_Type_Category.ToString()}"
+        //    //    });
+
+        //    //    journal.AddCreditEntry(new()
+        //    //    {
+        //    //        creditAccountNumber = glMapping.CBN_NostroAccount,
+        //    //        creditAmount = AsPositive(calc.BondConsideration),
+        //    //        creditNarration = $"Customer consideration credit of {bookingInfo.SecurityName} {bookingInfo.Portfolio_Type_Category.ToString()}/ {bookingInfo.Portfolio_Type_Sub_Category.ToString()}"
+        //    //    });
+        //    //}
+
+        //    // DR: Cash (Sale Proceeds) - Matches requirement
+        //    journal.AddDebitEntry(new()
+        //    {
+        //        debitAccountNumber = glMapping.CBN_NostroAccount,
+        //        debitAmount = AsPositive(calc.BondConsideration),
+        //        debitNarration = $"Consideration, Sale of {bookingInfo.SecurityName} {bookingInfo.Portfolio_Type_Category}"
+        //    });
+
+        //    // Handle Discount/Premium conditionally
+        //    if (calc.DiscountPremiumAmount > 0)
+        //    {
+        //        journal.AddDebitEntry(new()
+        //        {
+        //            debitAccountNumber = glMapping.Discount_PremiumAccount,
+        //            debitAmount = AsPositive(calc.DiscountPremiumAmount),
+        //            debitNarration = $"Discount/Premium, Sale of {bookingInfo.SecurityName} {bookingInfo.Portfolio_Type_Category}"
+        //        });
+        //    }
+        //    else if (calc.DiscountPremiumAmount < 0)
+        //    {
+        //        journal.AddCreditEntry(new()
+        //        {
+        //            creditAccountNumber = glMapping.Discount_PremiumAccount,
+        //            creditAmount = AsPositive(calc.DiscountPremiumAmount),
+        //            creditNarration = $"Discount/Premium, Sale of {bookingInfo.SecurityName} {bookingInfo.Portfolio_Type_Category}"
+        //        });
+        //    }
+
+        //    // CR: Short Securities (Face Value) - Matches requirement
+        //    journal.AddCreditEntry(new()
+        //    {
+        //        creditAccountNumber = glMapping.NewInvestmentAccount,
+        //        creditAmount = AsPositive(transaction.FaceValue),
+        //        creditNarration = $"Face value, Sale of {bookingInfo.SecurityName} {bookingInfo.Portfolio_Type_Category}"
+        //    });
+
+        //    // CR: Short Sale Holding/Suspense (if needed - per Dome Doc)
+        //    if (!string.IsNullOrEmpty(glMapping.ShortSaleHoldingAccount))
+        //    {
+        //        var shortSaleDifference = calc.BondConsideration - transaction.FaceValue
+        //                                  - calc.CouponReceivable - calc.DiscountPremiumAmount;
+
+        //        if (shortSaleDifference > 0)
+        //        {
+        //            journal.AddCreditEntry(new()
+        //            {
+        //                creditAccountNumber = glMapping.ShortSaleHoldingAccount,
+        //                creditAmount = AsPositive(shortSaleDifference),
+        //                creditNarration = $"Short Sale Holding, {bookingInfo.SecurityName} {bookingInfo.Portfolio_Type_Category}"
+        //            });
+        //        }
+        //        else if (shortSaleDifference < 0)
+        //        {
+        //            journal.AddDebitEntry(new()
+        //            {
+        //                debitAccountNumber = glMapping.ShortSaleHoldingAccount,
+        //                debitAmount = AsPositive(shortSaleDifference),
+        //                debitNarration = $"Short Sale Holding, {bookingInfo.SecurityName} {bookingInfo.Portfolio_Type_Category}"
+        //            });
+        //        }
+        //    }
+
+        //    // DR: Interest Expense (per Dome Doc requirement)
+        //    if (calc.CouponReceivable != 0)
+        //    {
+        //        if (!string.IsNullOrEmpty(glMapping.InterestExpenseAccount))
+        //        {
+        //            journal.AddDebitEntry(new()
+        //            {
+        //                debitAccountNumber = glMapping.InterestExpenseAccount,
+        //                debitAmount = AsPositive(calc.CouponReceivable),
+        //                debitNarration = $"Interest Expense, Sale of {bookingInfo.SecurityName} {bookingInfo.Portfolio_Type_Category}"
+        //            });
+        //        }
+
+        //        // CR: Accrued Interest Payable (per Dome Doc requirement)
+        //        var accruedInterestAccount = !string.IsNullOrEmpty(glMapping.AccruedInterestPayableAccount)
+        //            ? glMapping.AccruedInterestPayableAccount
+        //            : glMapping.CouponRecievableAccount; // Fallback for backward compatibility
+
+        //        journal.AddCreditEntry(new()
+        //        {
+        //            creditAccountNumber = accruedInterestAccount,
+        //            creditAmount = AsPositive(calc.CouponReceivable),
+        //            creditNarration = $"Accrued Interest Payable, Sale of {bookingInfo.SecurityName} {bookingInfo.Portfolio_Type_Category}"
+        //        });
+        //    }
+
+        //    // Customer-specific entries (existing logic preserved)
+        //    if (bookingInfo.BookingType == BookingType.Customer)
+        //    {
+        //        journal.AddDebitEntry(new()
+        //        {
+        //            debitAccountNumber = accountingInfo.portfolio.AccountNumber,
+        //            debitAmount = AsPositive(calc.BondConsideration),
+        //            debitNarration = $"Customer Consideration debit of {bookingInfo.SecurityName} {bookingInfo.Portfolio_Type_Category}"
+        //        });
+
+        //        journal.AddCreditEntry(new()
+        //        {
+        //            creditAccountNumber = glMapping.CBN_NostroAccount,
+        //            creditAmount = AsPositive(calc.BondConsideration),
+        //            creditNarration = $"Customer consideration credit of {bookingInfo.SecurityName} {bookingInfo.Portfolio_Type_Category}/{bookingInfo.Portfolio_Type_Sub_Category}"
+        //        });
+        //    }
+
+        //    journal.ValidateJournal(user);
+
+        //    journal.valueDate = transaction.ValueDate;
+        //    journal.isFuture = transaction.IsFutureTransaction;
+
+        //    var journalResponse = await _journalPostService.PostJournal(journal, user, token);
+
+        //    transaction.JournalPayload = System.Text.Json.JsonSerializer.Serialize(journal);
+        //    transaction.JournalResponse = System.Text.Json.JsonSerializer.Serialize(journalResponse);
+        //    transaction.TransactionId = journalResponse?.value?.transactionId;
+        //    transaction.CustomerAccountNumber = accountingInfo.portfolio?.AccountNumber;
+        //    transaction.BankInternalAccount = glMapping.CBN_NostroAccount;
+        //}
 
         //line 16
 
