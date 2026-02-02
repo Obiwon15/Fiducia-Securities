@@ -270,13 +270,17 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                     // ============================================================
                     // CORRECTED: Calculate totals from ALL bookings in the group
                     // ============================================================
-                    var totalFaceValue = g.Sum(x => x.FaceValue);
+                    var totalFaceValue = g
+                    .Where(x => x.SettlementStatus == SettlementStatus.Settled)
+                    .Sum(x => x.FaceValue);
 
                     // CORRECTED: Use BookValue property, not Consideration
                     // BookValue = FaceValue + Premium - Discount (per Dome Doc)
                     // If BookValue is not populated, fall back to calculation:
                     // BookValue = FaceValue + Discount_Premium (where Discount_Premium is positive for premium, negative for discount)
-                    var totalBookValue = g.Sum(x => x.BookValue != 0
+                    var totalBookValue = g
+                    .Where(x => x.SettlementStatus == SettlementStatus.Settled)
+                    .Sum(x => x.BookValue != 0
                         ? x.BookValue
                         : x.FaceValue + x.Discount_Premium);
 
