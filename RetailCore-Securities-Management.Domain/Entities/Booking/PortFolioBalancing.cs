@@ -60,30 +60,6 @@
             }
         }
 
-        //private static void UpdatePositionforSell(SecurityBooking booking, SecurityTransaction tx)
-        //{
-        //    booking.Consideration = (booking.Consideration - tx.Consideration);
-        //    booking.FaceValue = (booking.FaceValue - tx.FaceValue);
-        //    booking.Position = (booking.Position - tx.FaceValue);
-        //    booking.Premium = (booking.Premium - tx.Premium);
-        //    booking.Discount = (booking.Discount - tx.Discount);
-        //    booking.BookValue = tx.FaceValue + (booking.Premium - booking.Discount);  
-        //    //Book Value = FV + Premium − Discount
-        //    //if (transaction.BookingType == BookingType.CouterParty)
-        //    //{
-        //    //    booking.Consideration = (booking.Consideration - transaction.Consideration);
-        //    //    booking.FaceValue = (booking.FaceValue - transaction.FaceValue);
-        //    //    booking.Position = (booking.Position - transaction.FaceValue);
-        //    //}
-        //    //else
-        //    //{
-
-        //    //    booking.Consideration = (booking.Consideration + transaction.Consideration);
-        //    //    booking.FaceValue = (booking.FaceValue + transaction.FaceValue);
-        //    //    booking.Position = (booking.Position + transaction.FaceValue);
-        //    //}
-        //}
-
         public static void CalculateWeightedAveragePrice(SecurityBooking booking, SecurityTransaction tx)
         {
             decimal bookedValue = 0m;
@@ -146,27 +122,3 @@
         }
     }
 }
-
-
-//public static void CalculateWeightedAveragePrice(SecurityBooking booking, SecurityTransaction securityTransaction)
-//{
-//    var totalConsideration = (booking?.Consideration ?? 0m) + (securityTransaction?.Consideration ?? 0m);
-//    var totalFaceValue = (booking?.FaceValue ?? 0m) + (securityTransaction?.FaceValue ?? 0m);
-
-//    if (totalFaceValue <= 0)
-//        return;
-
-//    // Weighted Average Dirty Price
-//    var weightedDirtyPrice = (totalConsideration / totalFaceValue) * 100;
-
-//    // Accrued interest comes from the latest purchase
-//    var accruedInterest = securityTransaction?.AccruedInterest ?? 0m;
-
-//    // Weighted Clean Price
-//    var weightedPrice = weightedDirtyPrice - accruedInterest;
-
-//    // Update Booking
-//    booking.DirtyPrice = Math.Round(weightedDirtyPrice,2);
-//    booking.AccruedInterest = Math.Round(accruedInterest, 2);
-//    booking.Price = Math.Round(weightedPrice,2);
-//}
