@@ -31,6 +31,19 @@
             //CalculateWeightedAveragePrice(booking, transaction);
         }
 
+        public static SecurityBooking porfolioUpdateForShortSale(this SecurityBooking booking, SecurityTransaction tx)
+        {
+            booking.FaceValue = -tx.FaceValue;
+            booking.Position = -tx.FaceValue;
+            booking.Premium = 0;          // No premium for shorts
+            booking.Discount = 0;         // No discount for shorts
+            booking.Discount_Premium = 0;
+            booking.BookValue = 0;        // No cost basis for shorts
+            booking.WeightedAverage = 0;  // No WA for shorts
+            booking.Consideration = -tx.Consideration;
+            return booking;
+        }
+
         private static void UpdatePositionforBuy(SecurityBooking booking, SecurityTransaction transaction)
         {
             if (transaction.BookingType == BookingType.CouterParty)

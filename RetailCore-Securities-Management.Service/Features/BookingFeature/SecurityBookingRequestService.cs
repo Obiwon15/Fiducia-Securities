@@ -1981,8 +1981,15 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                 await _repoTransaction.AddAsync(shortSaleTransaction);
 
                 // Update portfolio to reflect short position
+                //if (!securityTransaction.IsFutureTransaction)
+                //    securityBooking.porfolioUpdateForSell(securityTransaction);
+
+                // ✅ CORRECT - Process LONG portion first (exhausts premium/discount)
                 if (!securityTransaction.IsFutureTransaction)
-                    securityBooking.porfolioUpdateForSell(securityTransaction);
+                {
+                    securityBooking.porfolioUpdateForSell(longSaleTransaction);  // Exhausts premium/discount
+                    securityBooking.porfolioUpdateForShortSale(shortSaleTransaction);  // Sets short position
+                }
 
                 // Update original transaction with combined results
                 securityTransaction.IsCompleted = true;
