@@ -277,21 +277,21 @@ namespace Securities_Revaluation_Job.Services
                         var product = products[booking.ProductId];
                         
                         // Find market data snapshot by instrument name
-                        if (!snapshotsByInstrumentName.ContainsKey(product.InstrumentName))
+                        if (!snapshotsByInstrumentName.ContainsKey(product.SecurityName))
                         {
                             _logger.LogWarning(
-                                "Market price not found for instrument - BookingId: {BookingId}, InstrumentName: {InstrumentName}, RunId: {RunId}",
-                                booking.Id, product.InstrumentName, model.eocRunId);
+                                "Market price not found for instrument - BookingId: {BookingId}, SecurityName: {SecurityName}, RunId: {RunId}",
+                                booking.Id, product.SecurityName, model.eocRunId);
                             failedCount++;
                             continue;
                         }
 
-                        var snapshot = snapshotsByInstrumentName[product.InstrumentName];
+                        var snapshot = snapshotsByInstrumentName[product.SecurityName];
                         if (!snapshot.LatestPrice.HasValue)
                         {
                             _logger.LogWarning(
-                                "Market price is null for instrument - BookingId: {BookingId}, InstrumentName: {InstrumentName}, RunId: {RunId}",
-                                booking.Id, product.InstrumentName, model.eocRunId);
+                                "Market price is null for instrument - BookingId: {BookingId}, SecurityName: {SecurityName}, RunId: {RunId}",
+                                booking.Id, product.SecurityName, model.eocRunId);
                             failedCount++;
                             continue;
                         }
@@ -413,7 +413,7 @@ namespace Securities_Revaluation_Job.Services
                     reconciliationRemarks = $"MTM adjustment for {product.InstrumentName} - {sampleBooking.Portfolio_Type_Category}",
                     transactionCategory = TransactionCategory.SI,
                     transactionSubSource = TransactionSubSource.WithinBankTransfer,
-                    valueDate = DateOnly.Parse(model.coreBankingDate),
+                    valueDate = DateOnly.FromDateTime(DateTime.Now),
                     ChannelId = "EOC_001"
                 };
 
