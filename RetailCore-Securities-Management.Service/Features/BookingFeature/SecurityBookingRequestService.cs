@@ -1603,7 +1603,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                     securityTransaction.BookValue = faceValue * multiplier;
                 }
 
-                else if (model.Price < 0)
+                else if (model.Price < 100)
                 {
                     securityBooking.BookValue = faceValue - (faceValue - (faceValue * (model.Price.Value / 100))) * multiplier;
                     securityTransaction.BookValue = faceValue - (faceValue - (faceValue * (model.Price.Value / 100))) * multiplier;
@@ -1611,7 +1611,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                     securityTransaction.Discount = faceValue - (faceValue * (model.Price.Value / 100));
                 }
 
-                else if (model.Price > 0)
+                else if (model.Price > 100)
                 {
                     securityBooking.BookValue = faceValue + ((faceValue * (model.Price.Value / 100)) - faceValue) * multiplier;
                     securityTransaction.BookValue = faceValue + ((faceValue * (model.Price.Value / 100)) - faceValue) * multiplier;
