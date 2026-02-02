@@ -400,6 +400,261 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
         //    );
         //}
 
+        //public async Task<PagedResponse<IReadOnlyList<IBISecurity>>> GetAllIBISecurities(GetSecurityBookingFilters filter, AppUser user)
+        //{
+        //    // Step 1: Build base query with filters applied at database level
+        //    var bookingsQuery = await _repo.GetAllQueryable(null, null, null);
+
+        //    // Step 2: Filter for InterestBearing products with Buy/Sell transactions only
+        //    bookingsQuery = bookingsQuery.Where(b =>
+        //        b.BookingTransactionType == BookingTransactionType.Buy ||
+        //        b.BookingTransactionType == BookingTransactionType.Sell);
+
+        //    // Step 3: Apply Ownership Filter
+        //    bookingsQuery = GenericFilters<SecurityBooking>.ApplyOwnerFilter(filter.Filter_by, user, bookingsQuery);
+
+        //    // Step 4: Apply Date Range Filters
+        //    if (filter.Start_Date is not null)
+        //        bookingsQuery = bookingsQuery.Where(c => c.Updated_At >= filter.Start_Date.Value.StartofDay());
+
+        //    if (filter.End_Date is not null)
+        //        bookingsQuery = bookingsQuery.Where(c => c.Updated_At <= filter.End_Date.Value.EndofDay());
+
+        //    // Step 5: Apply ProductType Filter
+        //    if (filter.ProductType is not null)
+        //        bookingsQuery = bookingsQuery.Where(c => c.ProductType == filter.ProductType.Value);
+
+        //    // Step 6: Apply Portfolio Category Filter
+        //    if (filter.Portfolio_Category_In is not null && filter.Portfolio_Category_In.Length > 0)
+        //    {
+        //        bookingsQuery = bookingsQuery.Where(c =>
+        //            filter.Portfolio_Category_In.Contains(c.Portfolio_Type_Category));
+        //    }
+
+        //    // Step 7: Apply Search Filters
+        //    if (!string.IsNullOrEmpty(filter.Search))
+        //    {
+        //        var search = filter.Search.ToLower();
+        //        var isExactMatch = filter.FilterParam == 0;
+
+        //        if (filter.FilterParam == 0) // Exact match on SecurityCode
+        //        {
+        //            bookingsQuery = bookingsQuery.Where(c => c.SecurityCode.ToLower() == search);
+        //        }
+        //        else if (filter.FilterParam == 1) // Contains on SecurityName
+        //        {
+        //            bookingsQuery = bookingsQuery.Where(c => c.SecurityName.ToLower().Contains(search));
+        //        }
+        //        else // Both SecurityCode and SecurityName
+        //        {
+        //            bookingsQuery = bookingsQuery.Where(c =>
+        //                c.SecurityCode.ToLower() == search ||
+        //                c.SecurityName.ToLower().Contains(search));
+        //        }
+        //    }
+
+        //    // Step 8: Get distinct ProductIds for efficient product lookup
+        //    var productIds = await bookingsQuery
+        //        .Select(x => x.ProductId)
+        //        .Distinct()
+        //        .ToListAsync();
+
+        //    if (!productIds.Any())
+        //    {
+        //        return new PagedResponse<IReadOnlyList<IBISecurity>>(
+        //            "Success",
+        //            new List<IBISecurity>(),
+        //            0,
+        //            filter.Page,
+        //            filter.Page_Size,
+        //            null,
+        //            null
+        //        );
+        //    }
+
+        //    // Step 9: Fetch products in a single query with status filter
+        //    List<Product> productsList;
+
+        //    if (filter.Status_In is not null && filter.Status_In.Any())
+        //    {
+        //        productsList = await _repoProduct.GetAsync(p =>
+        //            productIds.Contains(p.Id) &&
+        //            p.ProductType == ProductType.InterestBearing &&
+        //            filter.Status_In.Contains(p.State));
+        //    }
+        //    else
+        //    {
+        //        productsList = await _repoProduct.GetAsync(p =>
+        //            productIds.Contains(p.Id) &&
+        //            p.ProductType == ProductType.InterestBearing);
+        //    }
+
+        //    var products = productsList.ToDictionary(p => p.Id, p => p);
+
+        //    // Step 10: Apply product name/instrument name search if needed
+        //    if (!string.IsNullOrEmpty(filter.Search))
+        //    {
+        //        var search = filter.Search.ToLower();
+        //        var isExactMatch = filter.FilterParam == 0;
+
+        //        var matchingProductIds = products.Values
+        //            .Where(p =>
+        //                (!string.IsNullOrEmpty(p.InstrumentName) &&
+        //                 (isExactMatch ? p.InstrumentName.ToLower() == search : p.InstrumentName.ToLower().Contains(search))) ||
+        //                (!string.IsNullOrEmpty(p.ProductName) &&
+        //                 (isExactMatch ? p.ProductName.ToLower() == search : p.ProductName.ToLower().Contains(search))))
+        //            .Select(p => p.Id)
+        //            .ToHashSet();
+
+        //        if (matchingProductIds.Any())
+        //        {
+        //            // Include bookings that match product search criteria
+        //            bookingsQuery = bookingsQuery.Where(b => matchingProductIds.Contains(b.ProductId));
+        //        }
+        //    }
+
+        //    // Step 11: Filter bookings to only include those with valid products
+        //    var validProductIds = products.Keys.ToHashSet();
+        //    bookingsQuery = bookingsQuery.Where(b => validProductIds.Contains(b.ProductId));
+
+        //    // Step 12: Order by Updated_At
+        //    bookingsQuery = bookingsQuery.OrderByDescending(c => c.Updated_At);
+
+        //    // Step 13: Materialize bookings into memory for grouping
+        //    var bookingList = await bookingsQuery.ToListAsync();
+
+        //    if (!bookingList.Any())
+        //    {
+        //        return new PagedResponse<IReadOnlyList<IBISecurity>>(
+        //            "Success",
+        //            new List<IBISecurity>(),
+        //            0,
+        //            filter.Page,
+        //            filter.Page_Size,
+        //            null,
+        //            null
+        //        );
+        //    }
+
+        //    // Step 14: Fetch SubPortfolio names
+        //    var subPortfolioIds = bookingList
+        //        .Where(b => b.SubPortfolioId.HasValue)
+        //        .Select(b => b.SubPortfolioId.Value)
+        //        .Distinct()
+        //        .ToList();
+
+        //    var subPortfolios = new Dictionary<Guid, string>();
+        //    if (subPortfolioIds.Any())
+        //    {
+        //        var subPortfolioList = await _repoSubPortfolio.GetAsync(sp => subPortfolioIds.Contains(sp.Id));
+        //        subPortfolios = subPortfolioList.ToDictionary(sp => sp.Id, sp => sp.SubPortfolioName);
+        //    }
+
+        //    // Step 15: Group by ProductId and SubPortfolioId, then project to IBISecurity
+        //    var grouped = bookingList
+        //        .GroupBy(b => new { b.ProductId, b.SubPortfolioId })
+        //        .Select(g =>
+        //        {
+        //            var sample = g.OrderByDescending(x => x.Updated_At).First();
+        //            var product = products[sample.ProductId];
+
+        //            var totalFaceValue = g.Sum(x => x.FaceValue);
+        //            var totalConsideration = g.Sum(x => x.Consideration);
+
+        //            // SettlementStatus: 0 = Settled, 1 = Unsettled
+        //            // Use BookValue property for both settled and unsettled
+        //            var settledBookValue = g
+        //                .Where(x => x.SettlementStatus == SettlementStatus.Settled)
+        //                .Sum(x => x.BookValue);
+
+        //            var unsettledBookValue = g
+        //                .Where(x => x.SettlementStatus == SettlementStatus.UnSettled)
+        //                .Sum(x => x.BookValue);
+
+        //            // Calculate weighted average price using sample's values
+        //            var weightedAveragePrice = sample.FaceValue != 0
+        //                ? (sample.BookValue / sample.FaceValue) * 100
+        //                : 0;
+
+        //            return new IBISecurity
+        //            {
+        //                InstrumentName = product.InstrumentName,
+        //                ProductName = product.ProductName,
+        //                MaturityDate = product.MaturityDate,
+
+        //                // Grouped position values
+        //                FaceValue = totalFaceValue,
+        //                BookValue = totalConsideration,
+
+        //                DirtyPrice = sample.DirtyPrice,
+        //                CouponRate = product.CouponRate,
+        //                WeightedAveragePrice = weightedAveragePrice,
+
+        //                Status = product.State.ToString(),
+        //                LastDate = DateOnly.FromDateTime(sample.Updated_At),
+
+        //                PortfolioCategory = sample.Portfolio_Type_Category,
+        //                SubPortfolioCategory = sample.Portfolio_Type_Sub_Category,
+        //                SubPortfolioId = sample.SubPortfolioId?.ToString(),
+        //                SubPortfolioName = sample.SubPortfolioId.HasValue && subPortfolios.ContainsKey(sample.SubPortfolioId.Value)
+        //                    ? subPortfolios[sample.SubPortfolioId.Value]
+        //                    : null,
+
+        //                // Settlement values
+        //                SettledBookValue = settledBookValue,
+        //                UnsettledBookValue = unsettledBookValue,
+        //                TotalBookValue = settledBookValue + unsettledBookValue
+        //            };
+        //        })
+        //        .ToList();
+
+        //    // Step 16: Apply Pagination
+        //    var totalCount = grouped.Count;
+        //    var pagedResult = grouped
+        //        .Skip((filter.Page - 1) * filter.Page_Size)
+        //        .Take(filter.Page_Size)
+        //        .ToList();
+
+        //    // Step 17: Generate CSV if requested (use full result, not paged)
+        //    string csv = null;
+        //    string downloadUrl = null;
+
+        //    if (filter.DownloadAsCsv)
+        //    {
+        //        csv = CsvExporter.ToCsv(grouped);
+
+        //        var fileName = $"IBISecurities_{DateTime.UtcNow:yyyyMMdd_HHmmss}.csv";
+        //        var filePath = Path.Combine(_env.WebRootPath, "downloads", fileName);
+
+        //        Directory.CreateDirectory(Path.GetDirectoryName(filePath));
+        //        await File.WriteAllTextAsync(filePath, csv);
+
+        //        var baseUrl = _httpContextAccessor.HttpContext?.Request?.Host.Value;
+        //        var scheme = _httpContextAccessor.HttpContext?.Request?.Scheme;
+        //        downloadUrl = $"{scheme}://{baseUrl}/downloads/{fileName}";
+        //    }
+
+        //    // Step 18: Return response
+        //    return new PagedResponse<IReadOnlyList<IBISecurity>>(
+        //        "Success",
+        //        pagedResult,
+        //        totalCount,
+        //        filter.Page,
+        //        filter.Page_Size,
+        //        csv,
+        //        downloadUrl
+        //    );
+        //}
+
+        // ============================================================================
+        // CORRECTED GetAllIBISecurities Method
+        // ============================================================================
+        // Issues Fixed:
+        // 1. BookValue was using Consideration instead of actual BookValue
+        // 2. WeightedAveragePrice was calculated from sample instead of grouped totals
+        // 3. settledBookValue/unsettledBookValue need proper BookValue population
+        // ============================================================================
+
         public async Task<PagedResponse<IReadOnlyList<IBISecurity>>> GetAllIBISecurities(GetSecurityBookingFilters filter, AppUser user)
         {
             // Step 1: Build base query with filters applied at database level
@@ -558,22 +813,41 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                     var sample = g.OrderByDescending(x => x.Updated_At).First();
                     var product = products[sample.ProductId];
 
+                    // ============================================================
+                    // CORRECTED: Calculate totals from ALL bookings in the group
+                    // ============================================================
                     var totalFaceValue = g.Sum(x => x.FaceValue);
-                    var totalConsideration = g.Sum(x => x.Consideration);
 
-                    // SettlementStatus: 0 = Settled, 1 = Unsettled
-                    // Use BookValue property for both settled and unsettled
+                    // CORRECTED: Use BookValue property, not Consideration
+                    // BookValue = FaceValue + Premium - Discount (per Dome Doc)
+                    // If BookValue is not populated, fall back to calculation:
+                    // BookValue = FaceValue + Discount_Premium (where Discount_Premium is positive for premium, negative for discount)
+                    var totalBookValue = g.Sum(x => x.BookValue != 0
+                        ? x.BookValue
+                        : x.FaceValue + x.Discount_Premium);
+
+                    // ============================================================
+                    // CORRECTED: SettlementStatus calculations using proper BookValue
+                    // ============================================================
                     var settledBookValue = g
                         .Where(x => x.SettlementStatus == SettlementStatus.Settled)
-                        .Sum(x => x.BookValue);
+                        .Sum(x => x.BookValue != 0
+                            ? x.BookValue
+                            : x.FaceValue + x.Discount_Premium);
 
                     var unsettledBookValue = g
                         .Where(x => x.SettlementStatus == SettlementStatus.UnSettled)
-                        .Sum(x => x.BookValue);
+                        .Sum(x => x.BookValue != 0
+                            ? x.BookValue
+                            : x.FaceValue + x.Discount_Premium);
 
-                    // Calculate weighted average price using sample's values
-                    var weightedAveragePrice = sample.FaceValue != 0
-                        ? (sample.BookValue / sample.FaceValue) * 100
+                    // ============================================================
+                    // CORRECTED: WeightedAveragePrice calculation per Dome Doc
+                    // Formula: Weighted Average = (Total Book Value / Total Face Value) * 100
+                    // This should use the GROUPED totals, not just the sample
+                    // ============================================================
+                    var weightedAveragePrice = totalFaceValue != 0
+                        ? (totalBookValue / totalFaceValue) * 100
                         : 0;
 
                     return new IBISecurity
@@ -582,13 +856,13 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                         ProductName = product.ProductName,
                         MaturityDate = product.MaturityDate,
 
-                        // Grouped position values
+                        // CORRECTED: Use grouped totals
                         FaceValue = totalFaceValue,
-                        BookValue = totalConsideration,
+                        BookValue = totalBookValue, // Was: totalConsideration (WRONG)
 
                         DirtyPrice = sample.DirtyPrice,
                         CouponRate = product.CouponRate,
-                        WeightedAveragePrice = weightedAveragePrice,
+                        WeightedAveragePrice = weightedAveragePrice, // CORRECTED: Uses grouped totals
 
                         Status = product.State.ToString(),
                         LastDate = DateOnly.FromDateTime(sample.Updated_At),
@@ -600,7 +874,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                             ? subPortfolios[sample.SubPortfolioId.Value]
                             : null,
 
-                        // Settlement values
+                        // CORRECTED: Settlement values using proper BookValue
                         SettledBookValue = settledBookValue,
                         UnsettledBookValue = unsettledBookValue,
                         TotalBookValue = settledBookValue + unsettledBookValue
@@ -645,7 +919,6 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                 downloadUrl
             );
         }
-
 
         public static class DICsvExporter
         {
