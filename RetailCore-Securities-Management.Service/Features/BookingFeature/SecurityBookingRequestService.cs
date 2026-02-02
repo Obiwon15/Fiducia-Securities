@@ -1593,8 +1593,8 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                 securityBooking.FaceValue = faceValue * multiplier;
                 securityBooking.Position = faceValue * multiplier;
                 securityBooking.Consideration = consideration * multiplier;
-                securityTransaction.FaceValue = faceValue * multiplier;
-                securityTransaction.Consideration = consideration * multiplier;
+                securityTransaction.FaceValue = faceValue;
+                securityTransaction.Consideration = consideration;
 
                 if (model.Price == 0)
                 {
