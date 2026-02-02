@@ -37,14 +37,15 @@
             }
         }
 
-        private static void UpdatePositionforSell(SecurityBooking booking, SecurityTransaction transaction)
+        private static void UpdatePositionforSell(SecurityBooking booking, SecurityTransaction tx)
         {
-            booking.Consideration = (booking.Consideration - transaction.Consideration);
-            booking.FaceValue = (booking.FaceValue - transaction.FaceValue);
-            booking.Position = (booking.Position - transaction.FaceValue);
-            booking.Premium = (booking.Premium - transaction.Premium);
-            booking.Discount = (booking.Discount - transaction.Discount);
-
+            booking.Consideration = (booking.Consideration - tx.Consideration);
+            booking.FaceValue = (booking.FaceValue - tx.FaceValue);
+            booking.Position = (booking.Position - tx.FaceValue);
+            booking.Premium = (booking.Premium - tx.Premium);
+            booking.Discount = (booking.Discount - tx.Discount);
+            booking.BookValue = tx.FaceValue + (booking.Premium - booking.Discount);  
+            //Book Value = FV + Premium − Discount
             //if (transaction.BookingType == BookingType.CouterParty)
             //{
             //    booking.Consideration = (booking.Consideration - transaction.Consideration);
