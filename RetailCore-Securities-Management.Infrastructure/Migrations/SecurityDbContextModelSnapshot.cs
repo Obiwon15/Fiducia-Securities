@@ -1126,6 +1126,9 @@ namespace RetailCore_Securities_Management.Infrastructure.Migrations
                     b.Property<decimal>("DirtyPrice")
                         .HasColumnType("numeric");
 
+                    b.Property<decimal>("Discount")
+                        .HasColumnType("numeric");
+
                     b.Property<decimal>("Discount_Premium")
                         .HasColumnType("numeric");
 
@@ -1184,6 +1187,9 @@ namespace RetailCore_Securities_Management.Infrastructure.Migrations
                         .HasColumnType("uuid");
 
                     b.Property<decimal>("Position")
+                        .HasColumnType("numeric");
+
+                    b.Property<decimal>("Premium")
                         .HasColumnType("numeric");
 
                     b.Property<decimal>("Price")

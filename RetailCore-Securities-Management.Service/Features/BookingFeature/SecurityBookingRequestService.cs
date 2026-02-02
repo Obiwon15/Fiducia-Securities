@@ -1,5 +1,6 @@
 ﻿using Excel.FinancialFunctions;
 using Microsoft.Extensions.Logging;
+using NPOI.SS.Formula.Functions;
 using RetailCore_Securities_Management.Domain.Common;
 using RetailCore_Securities_Management.Domain.Entities;
 using RetailCore_Securities_Management.Domain.Entities.Booking;
@@ -1606,12 +1607,16 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                 {
                     securityBooking.BookValue = faceValue - (faceValue - (faceValue * (model.Price.Value / 100))) * multiplier;
                     securityTransaction.BookValue = faceValue - (faceValue - (faceValue * (model.Price.Value / 100))) * multiplier;
+                    securityBooking.Discount = faceValue - (faceValue * (model.Price.Value / 100));
+                    securityTransaction.Discount = faceValue - (faceValue * (model.Price.Value / 100));
                 }
 
                 else if (model.Price > 0)
                 {
                     securityBooking.BookValue = faceValue + ((faceValue * (model.Price.Value / 100)) - faceValue) * multiplier;
                     securityTransaction.BookValue = faceValue + ((faceValue * (model.Price.Value / 100)) - faceValue) * multiplier;
+                    securityBooking.Premium = (faceValue * (model.Price.Value / 100)) - faceValue;
+                    securityTransaction.Premium = (faceValue * (model.Price.Value / 100)) - faceValue;
                 }
             }
             else
