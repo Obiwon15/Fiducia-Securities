@@ -138,7 +138,15 @@ namespace RetailCore_Securities_Management.Service.Features.GLMappingFeature.Por
                 InterestBearingConsiderationAccountName = record.InterestBearingConsiderationAccountName,
                 DiscountConsiderationAccount = record.DiscountConsiderationAccount,
                 DiscountConsiderationAccountName = record.DiscountConsiderationAccountName,
-            };
+                ShortSaleHoldingAccount = record.ShortSaleHoldingAccount,
+                ShortSaleHoldingAccountName = record.ShortSaleHoldingAccountName,
+                InterestExpenseAccount = record.InterestExpenseAccount,
+                InterestExpenseAccountName = record.InterestExpenseAccountName,
+                AccruedInterestPayableAccount = record.AccruedInterestPayableAccount,
+                AccruedInterestPayableAccountName = record.AccruedInterestPayableAccountName,
+                PremiumAccount = record.PremiumAccount,
+                PremiumAccountName = record.PremiumAccountName
+    };
 
             return new AppResponse<PortfolioCategoryDetailsModel>(model, "portfolio details", null);
 
