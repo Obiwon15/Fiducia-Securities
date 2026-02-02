@@ -1612,14 +1612,14 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
             if (securityTransaction.IsFutureTransaction)
             {
                 // Set booking to zero/pending state
-                securityBooking.FaceValue = faceValue;
-                securityBooking.Position = faceValue;
-                securityBooking.Consideration = consideration;
-                securityBooking.BookValue = 0;
+                securityBooking.FaceValue += faceValue;
+                securityBooking.Position += faceValue;
+                securityBooking.Consideration += consideration;
+                securityBooking.BookValue += securityTransaction.BookValue;
                 securityBooking.WeightedAverage = 0;
-                securityBooking.Premium = 0;
-                securityBooking.Discount = 0;
-                securityBooking.Discount_Premium = 0;
+                securityBooking.Premium += securityTransaction.Premium;
+                securityBooking.Discount += securityTransaction.Discount;
+                securityBooking.Discount_Premium += calc.DiscountPremiumAmount;
 
                 // Store trade details for reference (but not as portfolio state)
                 securityBooking.Price = model.Price.Value;
@@ -1669,77 +1669,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
             securityBooking.WeightedAverage = model.Price.Value;
             securityBooking.SettlementStatus = SettlementStatus.Settled;
         }
-        //private void UpdateBookingForNewTransaction(NewBookingModel model, SecurityBooking securityBooking, SecurityTransaction securityTransaction, CalcInvestmentBondResponse calc)
-        //{
-        //    var faceValue = model.FaceValue.Value;
-        //    var consideration = model.Consideration.Value;
-        //    var cleanValue = faceValue * (model.Price.Value / 100m);
-
-        //    if (model.BookingType == BookingType.CouterParty)
-        //    {
-        //        var multiplier = model.BookingTransactionType == BookingTransactionType.Buy ? 1 : -1;
-
-        //        securityBooking.FaceValue = faceValue * multiplier;
-        //        securityBooking.Position = faceValue * multiplier;
-        //        securityBooking.Consideration = consideration * multiplier;
-        //        securityTransaction.FaceValue = faceValue;
-        //        securityTransaction.Consideration = consideration;
-
-        //        // Calculate Premium/Discount
-        //        decimal premium = 0;
-        //        decimal discount = 0;
-
-        //        if (model.Price > 100)
-        //        {
-        //            premium = cleanValue - faceValue;
-        //        }
-        //        else if (model.Price < 100)
-        //        {
-        //            discount = faceValue - cleanValue;
-        //        }
-
-        //        // Set Premium/Discount
-        //        securityBooking.Premium = premium;
-        //        securityBooking.Discount = discount;
-        //        securityBooking.Discount_Premium = premium - discount;
-        //        securityTransaction.Premium = premium;
-        //        securityTransaction.Discount = discount;
-
-        //        // ✅ FIX: Calculate BookValue per Dome Doc
-        //        // BookValue = FaceValue + Premium - Discount = CleanValue
-        //        securityBooking.BookValue = (faceValue + premium - discount) * multiplier;
-        //        securityTransaction.BookValue = (faceValue + premium - discount) * multiplier;
-        //    }
-        //    else
-        //    {
-        //        securityBooking.FaceValue -= faceValue;
-        //        securityBooking.Position -= faceValue;
-        //        securityBooking.Consideration -= consideration;
-        //    }
-
-        //    securityBooking.Price = model.Price.Value;
-        //    securityBooking.DirtyPrice = model.DirtyPrice.Value;
-        //    securityBooking.AccruedInterest = model.AccruedInterest.Value;
-
-        //    // ✅ FIX: Calculate WeightedAverage per Dome Doc
-        //    // WA = BookValue / FaceValue * 100
-        //    if (securityBooking.FaceValue > 0)
-        //    {
-        //        securityBooking.WeightedAverage = (securityBooking.BookValue / securityBooking.FaceValue) * 100;
-        //    }
-        //    else if (securityBooking.FaceValue < 0)
-        //    {
-        //        securityBooking.WeightedAverage = 0;  // Short position
-        //    }
-        //    else
-        //    {
-        //        securityBooking.WeightedAverage = model.Price.Value;  // Fallback for zero position
-        //    }
-
-        //    securityBooking.SettlementStatus = securityTransaction.SettlementStatus;
-        //    securityTransaction.Discount_Premium = calc.DiscountPremiumAmount;
-        //}
-
+       
 
         // Helper method to handle portfolio type accounting for buy operations
         private async Task ExecutePortfolioBuyAccounting(Portfolio_Type_Category portfolioType, Guid securityBookingId, Guid requestId, AppUser user, SecurityTransaction securityTransaction, string token, CalcInvestmentBondResponse calc)
