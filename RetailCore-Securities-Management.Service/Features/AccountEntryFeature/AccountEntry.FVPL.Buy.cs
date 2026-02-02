@@ -122,7 +122,6 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
                     debitAccountNumber = glMapping.CouponRecievableAccount,
                     debitAmount = AsPositive(calc.CouponReceivable),
                     debitNarration = $"Coupon recieveable {bookingInfo.SecurityName} {bookingInfo.Portfolio_Type_Category.ToString()}/ {bookingInfo.Portfolio_Type_Sub_Category.ToString()}",
-
                 });
             }
 
@@ -134,7 +133,7 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
                 {
                     debitAccountNumber = glMapping.Discount_PremiumAccount,
                     debitAmount = AsPositive(calc.DiscountPremiumAmount),
-                    debitNarration = $"Premium/Discount {bookingInfo.SecurityName} {bookingInfo.Portfolio_Type_Category.ToString()}/ {bookingInfo.Portfolio_Type_Sub_Category.ToString()}"
+                    debitNarration = $"Debit Premium {bookingInfo.SecurityName} {bookingInfo.Portfolio_Type_Category.ToString()}/ {bookingInfo.Portfolio_Type_Sub_Category.ToString()}"
                 });
             }
 
@@ -146,7 +145,7 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
                 {
                     creditAccountNumber = glMapping.Discount_PremiumAccount,
                     creditAmount = calc.DiscountPremiumAmount,
-                    creditNarration = $"Premium/Discount {bookingInfo.SecurityName} {bookingInfo.Portfolio_Type_Category.ToString()}/ {bookingInfo.Portfolio_Type_Sub_Category.ToString()}"
+                    creditNarration = $"Credit Discount {bookingInfo.SecurityName} {bookingInfo.Portfolio_Type_Category.ToString()}/ {bookingInfo.Portfolio_Type_Sub_Category.ToString()}"
                 });
             }
 
@@ -286,7 +285,7 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
         }
 
         //bank wants to buy more and top up existing instrument
-        public async Task TopUp(Guid bookingId, Guid requestId, AppUser user, DateOnly valueDate, SecurityTransaction st, string token, CalcInvestmentBondResponse calc)
+        public async Task FVPL_AdditionalBuy(Guid bookingId, Guid requestId, AppUser user, DateOnly valueDate, SecurityTransaction st, string token, CalcInvestmentBondResponse calc)
         {
             /*
              FVPL additional buy at par

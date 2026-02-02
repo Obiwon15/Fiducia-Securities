@@ -130,4 +130,17 @@ namespace RetailCore_Securities_Management.Domain.Common
         Processing,
         Failed
     }
+
+
+
+    /// <summary>
+    /// Indicates the type of split for transactions that are decomposed
+    /// Per Dome Doc: "Long + Sale (into short Position)" requires splitting
+    /// </summary>
+    public enum SplitType
+    {
+        None = 0,
+        LongPortion = 1,
+        ShortPortion = 2
+    }
 }

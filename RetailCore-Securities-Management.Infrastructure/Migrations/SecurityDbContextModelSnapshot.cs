@@ -610,6 +610,12 @@ namespace RetailCore_Securities_Management.Infrastructure.Migrations
                     b.Property<string>("CounterPartyName")
                         .HasColumnType("text");
 
+                    b.Property<int>("CouponFrequency")
+                        .HasColumnType("integer");
+
+                    b.Property<decimal>("CouponRate")
+                        .HasColumnType("numeric");
+
                     b.Property<DateTime>("Created_At")
                         .HasColumnType("timestamp with time zone");
 
@@ -658,6 +664,9 @@ namespace RetailCore_Securities_Management.Infrastructure.Migrations
                     b.Property<decimal>("DirtyPrice")
                         .HasColumnType("decimal(18,4)");
 
+                    b.Property<decimal>("Discount")
+                        .HasColumnType("numeric");
+
                     b.Property<decimal?>("DiscountRate")
                         .HasColumnType("numeric");
 
@@ -704,6 +713,9 @@ namespace RetailCore_Securities_Management.Infrastructure.Migrations
                         .HasColumnType("integer");
 
                     b.Property<decimal>("Position")
+                        .HasColumnType("numeric");
+
+                    b.Property<decimal>("Premium")
                         .HasColumnType("numeric");
 
                     b.Property<decimal>("Price")
@@ -1114,6 +1126,9 @@ namespace RetailCore_Securities_Management.Infrastructure.Migrations
                     b.Property<decimal>("DirtyPrice")
                         .HasColumnType("numeric");
 
+                    b.Property<decimal>("Discount")
+                        .HasColumnType("numeric");
+
                     b.Property<decimal>("Discount_Premium")
                         .HasColumnType("numeric");
 
@@ -1168,7 +1183,13 @@ namespace RetailCore_Securities_Management.Infrastructure.Migrations
                     b.Property<string>("OwnerId")
                         .HasColumnType("text");
 
+                    b.Property<Guid?>("ParentTransactionId")
+                        .HasColumnType("uuid");
+
                     b.Property<decimal>("Position")
+                        .HasColumnType("numeric");
+
+                    b.Property<decimal>("Premium")
                         .HasColumnType("numeric");
 
                     b.Property<decimal>("Price")
@@ -1225,6 +1246,12 @@ namespace RetailCore_Securities_Management.Infrastructure.Migrations
                     b.Property<int>("SettlementStatus")
                         .HasColumnType("integer");
 
+                    b.Property<Guid?>("SplitLongTransactionId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid?>("SplitShortTransactionId")
+                        .HasColumnType("uuid");
+
                     b.Property<string>("SubAccountId")
                         .HasColumnType("text");
 
@@ -1236,6 +1263,9 @@ namespace RetailCore_Securities_Management.Infrastructure.Migrations
 
                     b.Property<string>("TransactionId")
                         .HasColumnType("text");
+
+                    b.Property<int>("TransactionSplitType")
+                        .HasColumnType("integer");
 
                     b.Property<int?>("TransactionType")
                         .HasColumnType("integer");
@@ -1724,6 +1754,12 @@ namespace RetailCore_Securities_Management.Infrastructure.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("uuid");
 
+                    b.Property<string>("AccruedInterestPayableAccount")
+                        .HasColumnType("text");
+
+                    b.Property<string>("AccruedInterestPayableAccountName")
+                        .HasColumnType("text");
+
                     b.Property<DateTime?>("ApprovedOn")
                         .HasColumnType("timestamp with time zone");
 
@@ -1817,6 +1853,12 @@ namespace RetailCore_Securities_Management.Infrastructure.Migrations
                     b.Property<string>("InterestBearingNetSettlementAccountName")
                         .HasColumnType("text");
 
+                    b.Property<string>("InterestExpenseAccount")
+                        .HasColumnType("text");
+
+                    b.Property<string>("InterestExpenseAccountName")
+                        .HasColumnType("text");
+
                     b.Property<string>("Mtm_Adjustment_Account")
                         .HasColumnType("text");
 
@@ -1838,6 +1880,12 @@ namespace RetailCore_Securities_Management.Infrastructure.Migrations
                     b.Property<Guid>("PortfolioRequestId")
                         .HasColumnType("uuid");
 
+                    b.Property<string>("PremiumAccount")
+                        .HasColumnType("text");
+
+                    b.Property<string>("PremiumAccountName")
+                        .HasColumnType("text");
+
                     b.Property<bool>("RecentlyUpdated")
                         .HasColumnType("boolean");
 
@@ -1848,6 +1896,12 @@ namespace RetailCore_Securities_Management.Infrastructure.Migrations
                         .HasColumnType("text");
 
                     b.Property<string>("ReserveAccountName")
+                        .HasColumnType("text");
+
+                    b.Property<string>("ShortSaleHoldingAccount")
+                        .HasColumnType("text");
+
+                    b.Property<string>("ShortSaleHoldingAccountName")
                         .HasColumnType("text");
 
                     b.Property<int>("State")

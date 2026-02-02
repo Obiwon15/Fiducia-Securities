@@ -31,7 +31,6 @@ namespace RetailCore_Securities_Management.Service.Features.GLMappingFeature.Por
         public string CBN_NostroAccount { get; set; }
         public string CBN_NostroAccountName { get; set; }
 
-
         //fvoci
         public string ReserveAccount { get; set; }
         public string ReserveAccountName { get; set; }
@@ -46,6 +45,15 @@ namespace RetailCore_Securities_Management.Service.Features.GLMappingFeature.Por
         public string InterestBearingConsiderationAccountName { get; set; }
         public string DiscountConsiderationAccount { get; set; }
         public string DiscountConsiderationAccountName { get; set; }
+        
+        public string ShortSaleHoldingAccount { get; set; }
+        public string ShortSaleHoldingAccountName { get; set; }
+        public string InterestExpenseAccount { get; set; }
+        public string InterestExpenseAccountName { get; set; }
+        public string AccruedInterestPayableAccount { get; set; }
+        public string AccruedInterestPayableAccountName { get; set; }
+        public string PremiumAccount { get; set; }
+        public string PremiumAccountName { get; set; }
 
         public Guid? RequestId { get; set; }
         public bool IsDraft { get; set; }
