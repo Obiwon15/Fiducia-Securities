@@ -195,6 +195,9 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
 
             var journalResponse = await _journalPostService.PostJournal(journal, user, token);
 
+            transaction.Premium = premiumSold;
+            transaction.Discount = discountSold;
+
             transaction.JournalPayload = System.Text.Json.JsonSerializer.Serialize(journal);
             transaction.JournalResponse = System.Text.Json.JsonSerializer.Serialize(journalResponse);
             transaction.TransactionId = journalResponse?.value?.transactionId;

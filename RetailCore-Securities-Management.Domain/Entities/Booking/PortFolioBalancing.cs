@@ -42,6 +42,8 @@
             booking.Consideration = (booking.Consideration - transaction.Consideration);
             booking.FaceValue = (booking.FaceValue - transaction.FaceValue);
             booking.Position = (booking.Position - transaction.FaceValue);
+            booking.Premium = (booking.Premium - transaction.Premium);
+            booking.Discount = (booking.Discount - transaction.Discount);
 
             //if (transaction.BookingType == BookingType.CouterParty)
             //{
@@ -70,12 +72,14 @@
 
             else if (tx.Price > 100)
             {
-                bookedValue = tx.FaceValue + (cleanValue - tx.FaceValue); 
+                bookedValue = tx.FaceValue + (cleanValue - tx.FaceValue);
+                booking.Premium = cleanValue - tx.FaceValue;
             }
 
             else if (tx.Price < 100)
             {
                 bookedValue = tx.FaceValue + (tx.FaceValue - cleanValue);
+                booking.Discount = tx.FaceValue - cleanValue;
             }
 
             var newBookValue = booking.BookValue + cleanValue;
@@ -84,7 +88,9 @@
             booking.BookValue = newBookValue;
             //booking.WeightedAverage = weightedAverage;
             booking.WeightedAverage = (booking.BookValue / booking.FaceValue) * 100;
-            tx.BookValue = bookedValue; 
+            tx.BookValue = bookedValue;
+
+
 
             var totalConsideration =
                 (booking?.Consideration ?? 0m) +

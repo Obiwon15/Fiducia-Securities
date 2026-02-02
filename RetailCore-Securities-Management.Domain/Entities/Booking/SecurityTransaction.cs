@@ -106,6 +106,8 @@ namespace RetailCore_Securities_Management.Domain.Entities.Booking
         /// Reference to the Short portion transaction when parent was split
         /// </summary>
         public Guid? SplitShortTransactionId { get; set; }
+        public decimal Premium { get; set; }
+        public decimal Discount { get; set; }
     }
 
 
