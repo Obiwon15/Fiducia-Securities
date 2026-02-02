@@ -47,5 +47,14 @@ namespace RetailCore_Securities_Management.Service.Features.GLMappingFeature.Por
         public Guid PortfolioRequestId { get; set; }
 
         public ProductState State { get; set; }
+
+        public string ShortSaleHoldingAccount { get; set; }
+        public string ShortSaleHoldingAccountName { get; set; }
+        public string InterestExpenseAccount { get; set; }
+        public string InterestExpenseAccountName { get; set; }
+        public string AccruedInterestPayableAccount { get; set; }
+        public string AccruedInterestPayableAccountName { get; set; }
+        public string PremiumAccount { get; set; }
+        public string PremiumAccountName { get; set; }
     }
 }
