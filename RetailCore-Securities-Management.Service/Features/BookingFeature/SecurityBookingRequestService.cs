@@ -1882,7 +1882,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                 {
                     await ExecuteLongPlusSell(model.Portfolio_Type_Category.Value, securityBooking.Id, request.Id, securityTransaction, model, user, token, existingSecurity);
 
-                    securityBooking.Discount_Premium = securityTransaction.Discount_Premium;
+                    //securityBooking.Discount_Premium = securityTransaction.Discount_Premium;
 
                     if (!securityTransaction.IsFutureTransaction)
                         securityBooking.porfolioUpdateForSell(securityTransaction);
