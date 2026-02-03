@@ -1612,14 +1612,14 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
             if (securityTransaction.IsFutureTransaction)
             {
                 // Set booking to zero/pending state
-                securityBooking.FaceValue += faceValue;
-                securityBooking.Position += faceValue;
-                securityBooking.Consideration += consideration;
-                securityBooking.BookValue += securityTransaction.BookValue;
+                securityBooking.FaceValue = faceValue;
+                securityBooking.Position = faceValue;
+                securityBooking.Consideration = consideration;
+                securityBooking.BookValue = securityTransaction.BookValue;
                 securityBooking.WeightedAverage = 0;
-                securityBooking.Premium += securityTransaction.Premium;
-                securityBooking.Discount += securityTransaction.Discount;
-                securityBooking.Discount_Premium += calc.DiscountPremiumAmount;
+                securityBooking.Premium = securityTransaction.Premium;
+                securityBooking.Discount = securityTransaction.Discount;
+                securityBooking.Discount_Premium = calc.DiscountPremiumAmount;
 
                 // Store trade details for reference (but not as portfolio state)
                 securityBooking.Price = model.Price.Value;
