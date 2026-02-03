@@ -54,7 +54,9 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
                 MaturityDate = productInfo.MaturityDate,
             }).Data;
 
-            transaction.Discount_Premium = calc.DiscountPremiumAmountShortBuyLongSale;
+            //transaction.Discount_Premium = calc.DiscountPremiumAmountShortBuyLongSale;
+            transaction.Discount_Premium = calc.DiscountPremiumAmount;
+      
 
             JournalPostModel journal = new()
             {
@@ -152,6 +154,14 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
             // ═══════════════════════════════════════════════════════════════════════
             if (calc.CouponReceivable != 0)
             {
+                // DR: Cash/Settlement (Accrued Interest portion) ← ADD THIS!
+                journal.AddDebitEntry(new()
+                {
+                    debitAccountNumber = glMapping.CBN_NostroAccount,
+                    debitAmount = AsPositive(calc.CouponReceivable),
+                    debitNarration = $"Accrued Interest Received, {bookingInfo.SecurityName} {bookingInfo.Portfolio_Type_Category}"
+                });
+
                 journal.AddCreditEntry(new()
                 {
                     creditAccountNumber = glMapping.CouponRecievableAccount,
