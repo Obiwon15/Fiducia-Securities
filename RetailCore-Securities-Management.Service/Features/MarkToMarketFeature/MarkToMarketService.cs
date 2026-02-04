@@ -1,29 +1,31 @@
-﻿using Newtonsoft.Json.Linq;
+﻿using DocumentFormat.OpenXml.InkML;
+using Microsoft.Extensions.Logging;
+using Newtonsoft.Json.Linq;
+using RetailCore_Securities_Management.Domain.Common;
 using RetailCore_Securities_Management.Domain.Entities;
 using RetailCore_Securities_Management.Domain.Entities.Booking;
+using RetailCore_Securities_Management.Domain.Entities.GLMapping;
+using RetailCore_Securities_Management.Domain.Entities.MarkToMarket;
 using RetailCore_Securities_Management.Domain.Models;
 using RetailCore_Securities_Management.Infrastructure;
-using RetailCore_Securities_Management.Service.Features.BookingFeature.Models;
-using RetailCore_Securities_Management.Service.Features.BookingFeature;
+using RetailCore_Securities_Management.Service.Features.ActivityLogFeatures;
+using RetailCore_Securities_Management.Service.Features.BondCalculationFeature;
+using RetailCore_Securities_Management.Service.Features.DiscountCalculationFeature.cs;
+using RetailCore_Securities_Management.Service.Features.JournalPostingFeatures;
+using RetailCore_Securities_Management.Service.Features.JournalPostingFeatures.Models;
+using RetailCore_Securities_Management.Service.Features.MarkToMarketFeature.Model;
+using RetailCore_Securities_Management.Service.Features.ProductRequestFeature.Models;
+using RetailCore_Securities_Management.Service.Util;
+using Securities.Functions.Features.Bonds;
+using Securities.Functions.Features.Discounts;
 using System;
 using System.Collections.Generic;
+using System.ComponentModel.DataAnnotations;
+using System.Diagnostics.Metrics;
 using System.Linq;
 using System.Text;
 using System.Text.Json;
 using System.Threading.Tasks;
-using RetailCore_Securities_Management.Domain.Common;
-using RetailCore_Securities_Management.Service.Features.MarkToMarketFeature.Model;
-using RetailCore_Securities_Management.Domain.Entities.MarkToMarket;
-using RetailCore_Securities_Management.Service.Features.ActivityLogFeatures;
-using System.ComponentModel.DataAnnotations;
-using RetailCore_Securities_Management.Service.Features.DiscountCalculationFeature.cs;
-using Securities.Functions.Features.Discounts;
-using Securities.Functions.Features.Bonds;
-using RetailCore_Securities_Management.Service.Features.ProductFeature.Models;
-using RetailCore_Securities_Management.Service.Features.ProductFeature;
-using RetailCore_Securities_Management.Service.Util;
-using RetailCore_Securities_Management.Service.Features.BondCalculationFeature;
-using RetailCore_Securities_Management.Service.Features.ProductRequestFeature.Models;
 
 namespace RetailCore_Securities_Management.Service.Features.MarkToMarketFeature
 {
@@ -33,20 +35,26 @@ namespace RetailCore_Securities_Management.Service.Features.MarkToMarketFeature
         private readonly IGenericRepository<MarkToMarketInstrument> _repo;
         private readonly IGenericRepository<MarkToMarketRequest> _repoRequest;
         private readonly IGenericRepository<Product> _repoProduct;
+        private readonly IGenericRepository<PortfolioCategory> _repoPortfolioCategory;
         private readonly ISecurityActivityLogService _activitylogService;
         private readonly IBondCalculationService _calculator;
         private readonly IDiscountCalculatorService _discountCalc;
+        private readonly IJournalPostService _journalPostService;
+        private readonly ILogger<MarkToMarketService> _logger;
         public MarkToMarketService(IGenericRepository<SecurityBooking> repoBooking, IGenericRepository<MarkToMarketInstrument> repo, IGenericRepository<MarkToMarketRequest> repoRequest,
-            IGenericRepository<Product> repoProduct, ISecurityActivityLogService activitylogService,
-            IBondCalculationService calculator, IDiscountCalculatorService discountCalc)
+            IGenericRepository<Product> repoProduct, IGenericRepository<PortfolioCategory> repoPortfolioCategory, ISecurityActivityLogService activitylogService,
+            IBondCalculationService calculator, IDiscountCalculatorService discountCalc, IJournalPostService journalPostService, ILogger<MarkToMarketService> logger)
         {
             _repoBooking = repoBooking;
             _repo = repo;
             _repoRequest = repoRequest;
             _repoProduct = repoProduct;
+            _repoPortfolioCategory = repoPortfolioCategory;
             _activitylogService = activitylogService;
             _calculator = calculator;
             _discountCalc = discountCalc;
+            _journalPostService = journalPostService;
+            _logger = logger;
         }
 
         public async Task<AppResponse<Guid>> UpdatePriceMTM(MarkToMarketSecuritiesModel model, AppUser user)
@@ -69,12 +77,27 @@ namespace RetailCore_Securities_Management.Service.Features.MarkToMarketFeature
             {
                 var bookingRecord = (await _repoBooking.GetAllQueryable(x => x.SecurityName == item.InstrumentName)).FirstOrDefault();
                 var product = await _repoProduct.GetByIdAsync(bookingRecord.ProductId);
-                decimal newConsideration = BondsCalculator.CalcBondsTotalConsideration(bookingRecord.Position, item.NewPrice.Value, product.CouponRate.Value, 
-                    item.RevaluationDate, product.MaturityDate, (int)product.CouponFrequency, 
-                    (int)product.CountBasis);
+                //decimal newConsideration = BondsCalculator.CalcBondsTotalConsideration(bookingRecord.Position, item.NewPrice.Value, product.CouponRate.Value, 
+                //    item.RevaluationDate, product.MaturityDate, (int)product.CouponFrequency, 
+                //    (int)product.CountBasis);
                 // Calculate MTM Adjustment per FVPL requirement: Fair Value = Face Value × (Market Price / 100)
                 // MTM Adjustment = New Fair Value - Previous Fair Value = Face Value × (New Price - Previous Price) / 100
-                var mtmAdjustmentAmount = DiscountsCalculator.CalculateMtmAdjustmentAmt_EOD(item.NewPrice.Value, bookingRecord.Price, bookingRecord.Position);
+                   // mtmAdjustmentAmount = BondsCalculator.MtmAdjtAmtLongBuy(newConsideration, bookingRecord.Consideration);
+                decimal mtmAdjustmentAmount = 0;
+                if (item.ProductType == ProductType.InterestBearing)
+                {
+                    var bookValue = bookingRecord.FaceValue + bookingRecord.Premium - bookingRecord.Discount;
+
+                    // Calculate Fair Value = Face Value × (Market Price / 100)
+                    var fairValue = bookingRecord.FaceValue * (item.NewPrice.Value / 100m);
+
+                    // Calculate FV Difference = Fair Value - Book Value
+                    mtmAdjustmentAmount = fairValue - bookValue;
+                }
+                else
+                    mtmAdjustmentAmount = DiscountsCalculator.CalculateMtmAdjustmentAmt_EOD(
+                        item.NewPrice.Value, bookingRecord.Price, bookingRecord.Position);
+
                 var mtmInstrument = new MarkToMarketInstrument
                 {
                     InstrumentName = item.InstrumentName,
@@ -95,7 +118,7 @@ namespace RetailCore_Securities_Management.Service.Features.MarkToMarketFeature
             return new AppResponse<List<MarkToMarketInstrument>>(mtmInstrumentRecords, "MTM records", null);
         }
 
-        public async Task<AppResponse<bool>> ApproveRequest(Guid requestId, AppUser user)
+        public async Task<AppResponse<bool>> ApproveRequest(Guid requestId, AppUser user, string token = null)
         {
             var record = await _repoRequest.GetByIdAsync(requestId);
 
@@ -116,7 +139,7 @@ namespace RetailCore_Securities_Management.Service.Features.MarkToMarketFeature
             switch (record.RequestType)
             {
                 case RequestType.Create:
-                    await ApproveMTMCreation(record, user);
+                    await ApproveMTMCreation(record, user, token);
                     break;
                 case RequestType.Modify:
                     //await ApproveModification(record, user);
@@ -173,7 +196,7 @@ namespace RetailCore_Securities_Management.Service.Features.MarkToMarketFeature
             return new AppResponse<bool>(true, $"Security booking {rejectrecord.RequestType.ToString()} rejected", null);
         }
 
-        private async Task ApproveMTMCreation(MarkToMarketRequest request, AppUser user)
+        private async Task ApproveMTMCreation(MarkToMarketRequest request, AppUser user, string token = null)
         {
             var options = new JsonSerializerOptions { PropertyNamingPolicy = JsonNamingPolicy.CamelCase };
             var model = JsonSerializer.Deserialize<MarkToMarketSecuritiesModel>(request.MetaInfo, options);
@@ -182,7 +205,7 @@ namespace RetailCore_Securities_Management.Service.Features.MarkToMarketFeature
             {
                 var bookingRecord = (await _repoBooking.GetAllQueryable(x => x.SecurityName == item.InstrumentName)).FirstOrDefault();
                 var productRepo = await _repoProduct.GetByIdAsync(bookingRecord.ProductId);
-                decimal newConsideration = BondsCalculator.CalcBondsTotalConsideration(bookingRecord.Position, item.NewPrice.Value, productRepo.CouponRate.Value, item.RevaluationDate, productRepo.MaturityDate, (int)productRepo.CouponFrequency, (int)productRepo.CountBasis);
+               // decimal newConsideration = BondsCalculator.CalcBondsTotalConsideration(bookingRecord.Position, item.NewPrice.Value, productRepo.CouponRate.Value, item.RevaluationDate, productRepo.MaturityDate, (int)productRepo.CouponFrequency, (int)productRepo.CountBasis);
 
                 var instrument = new MarkToMarketInstrument();
                 var product = MarkToMarketMapper.MapToBooking(instrument, item, bookingRecord);
@@ -210,12 +233,31 @@ namespace RetailCore_Securities_Management.Service.Features.MarkToMarketFeature
                 product.NewRate = item.NewRate;
                 // Calculate MTM Adjustment per FVPL requirement: Fair Value = Face Value × (Market Price / 100)
                 // MTM Adjustment = New Fair Value - Previous Fair Value = Face Value × (New Price - Previous Price) / 100
-                product.MtmAdjustmentAmount = DiscountsCalculator.CalculateMtmAdjustmentAmt_EOD(item.NewPrice.Value, bookingRecord.Price, bookingRecord.Position);
+                //product.MtmAdjustmentAmount = item.ProductType == ProductType.InterestBearing ? 
+                //    BondsCalculator.MtmAdjtAmtLongBuy(newConsideration, bookingRecord.BookValue) : 
+                //    DiscountsCalculator.CalculateMtmAdjustmentAmt_EOD(item.NewPrice.Value, bookingRecord.Price, bookingRecord.Position);
+                if (item.ProductType == ProductType.InterestBearing)
+                {
+                    var bookValue = bookingRecord.FaceValue + bookingRecord.Premium - bookingRecord.Discount;
+
+                    // Calculate Fair Value = Face Value × (Market Price / 100)
+                    var fairValue = bookingRecord.FaceValue * (item.NewPrice.Value / 100m);
+
+                    // Calculate FV Difference = Fair Value - Book Value
+                    product.MtmAdjustmentAmount = fairValue - bookValue;
+                }
+                else
+                {
+                    product.MtmAdjustmentAmount = DiscountsCalculator.CalculateMtmAdjustmentAmt_EOD(item.NewPrice.Value, bookingRecord.Price, bookingRecord.Position);
+                }
                 product.GainOrLossAmount = item.MtmAdjustmentAmount;
                 product.ProductType = item.ProductType;
                 product.MarkToMarketRequestId = request.Id;
 
                 await _repo.AddAsync(product);
+
+                // Calculate the change in MTM adjustment
+                var mtmAdjustmentChange = product.MtmAdjustmentAmount - bookingRecord.Mtm_Adjustment_Amount;
 
                 if (product.ProductType == ProductType.InterestBearing)
                 {
@@ -257,7 +299,17 @@ namespace RetailCore_Securities_Management.Service.Features.MarkToMarketFeature
                     bookingRecord.DirtyPrice = calc.DirtyPrice;
                     bookingRecord.Consideration = calc.TotalConsideration;
                 }
+
+                // Update MTM adjustment amount in booking
+                bookingRecord.Mtm_Adjustment_Amount = product.MtmAdjustmentAmount;
                 bookingRecord.Updated_At = DateTime.UtcNow;
+
+                if (Math.Abs(mtmAdjustmentChange) >= 0.01m)
+                {
+                    await PostMtmJournalEntries(bookingRecord, productRepo, product, mtmAdjustmentChange, user, token);
+                }
+                
+                await _repoBooking.UpdateAsync(bookingRecord);
             }
 
             request.RequestStatus = RequestStatus.Approved;
@@ -296,7 +348,7 @@ namespace RetailCore_Securities_Management.Service.Features.MarkToMarketFeature
             return request;
         }
 
-        private async Task<(bool status, string message, MarkToMarketRequest data)> SaveRequest(MarkToMarketSecuritiesModel model, RequestType requestType, string actiontype, AppUser user)
+        private async Task<(bool status, string message, MarkToMarketRequest data)> SaveRequest(MarkToMarketSecuritiesModel model, RequestType requestType, string actiontype, AppUser user, string token = null)
         {
             var options = new JsonSerializerOptions { PropertyNamingPolicy = JsonNamingPolicy.CamelCase };
             MarkToMarketRequest request = await GetOrCreateBookingRequest(model);
@@ -326,7 +378,7 @@ namespace RetailCore_Securities_Management.Service.Features.MarkToMarketFeature
 
             if (user.Is_Super.ToLower() == "true")
             {
-                await ApproveRequest(request.Id, user);
+                await ApproveRequest(request.Id, user, token);
             }
             else
             {
@@ -456,6 +508,105 @@ namespace RetailCore_Securities_Management.Service.Features.MarkToMarketFeature
                 return "Approved";
 
             return "";
+        }
+
+        private async Task PostMtmJournalEntries(SecurityBooking booking, Product product, MarkToMarketInstrument mtmInstrument, 
+            decimal mtmAdjustmentChange, AppUser user, string token)
+        {
+            try
+            {
+                var sanitizedValue = product.InstrumentName.Replace(" ", "_");
+                if (!Enum.TryParse<Security_Category>(sanitizedValue, out var securityCategory))
+                {
+                    return;
+                }
+
+                var portfolioCategories = await _repoPortfolioCategory.GetAsync(c =>
+                    c.Category == booking.Portfolio_Type_Category &&
+                    c.Sub_Category == securityCategory &&
+                    !c.Deleted);
+
+                var portfolioCategory = portfolioCategories.FirstOrDefault();
+                if (portfolioCategory == null)
+                {
+                    return;
+                }
+
+                var journal = new JournalPostModel
+                {
+                    requestId = Guid.NewGuid().ToString(),
+                    currencyCode = booking.Currency ?? "NGN",
+                    reconciliationRemarks = $"MTM adjustment for {product.InstrumentName} - {booking.Portfolio_Type_Category}",
+                    transactionCategory = TransactionCategory.SI,
+                    transactionSubSource = TransactionSubSource.WithinBankTransfer,
+                    valueDate = DateOnly.FromDateTime(DateTime.UtcNow),
+                    ChannelId = "MTM_001"
+                };
+
+                // According to documentation:
+                // If FV Difference > 0 (unrealised gain):
+                //   Dr Investment Securities – FV Adjustment
+                //   Cr Fair Value Gain (P&L)
+                // If FV Difference < 0 (unrealised loss):
+                //   Dr Fair Value Loss (P&L)
+                //   Cr Investment Securities – FV Adjustment
+
+                var absAmount = Math.Abs(mtmAdjustmentChange);
+
+                if (mtmAdjustmentChange > 0)
+                {
+                    // Unrealised gain
+                    journal.AddDebitEntry(new Debitentry
+                    {
+                        debitAccountNumber = portfolioCategory.Mtm_Adjustment_Account,
+                        debitAmount = absAmount,
+                        debitNarration = $"Fair Value Adjustment - Gain for {product.InstrumentName}"
+                    });
+
+                    journal.AddCreditEntry(new Creditentry
+                    {
+                        creditAccountNumber = portfolioCategory.PorLAccount,
+                        creditAmount = absAmount,
+                        creditNarration = $"Fair Value Gain (P&L) for {product.InstrumentName}"
+                    });
+                }
+                else
+                {
+                    // Unrealised loss
+                    journal.AddDebitEntry(new Debitentry
+                    {
+                        debitAccountNumber = portfolioCategory.PorLAccount,
+                        debitAmount = absAmount,
+                        debitNarration = $"Fair Value Loss (P&L) for {product.InstrumentName}"
+                    });
+
+                    journal.AddCreditEntry(new Creditentry
+                    {
+                        creditAccountNumber = portfolioCategory.Mtm_Adjustment_Account,
+                        creditAmount = absAmount,
+                        creditNarration = $"Fair Value Adjustment - Loss for {product.InstrumentName}"
+                    });
+                }
+
+                // Set journal defaults
+                journal.approvedBy = user.FullName;
+                journal.postedBy = user.FullName;
+                journal.InitiatedBy = user.FullName;
+                journal.InitiatedByBranchCode = user.BranchCode ?? Guid.Empty.ToString();
+                journal.PostedByBranchCode = journal.InitiatedByBranchCode;
+                journal.ApprovedByBranchCode = journal.InitiatedByBranchCode;
+
+                var result = await _journalPostService.PostJournal(journal, user, token);
+
+                if (!result.IsSuccess)
+                {
+                    throw new ValidationException($"MTM journal posting failed - Instrument: {product.InstrumentName}: {result.ErrorMessage}");
+                }
+            }
+            catch (Exception ex)
+            {
+                throw new ValidationException($"Error posting MTM journal entries - Instrument: {product.InstrumentName}: {ex.Message}");
+            }
         }
     }
 }

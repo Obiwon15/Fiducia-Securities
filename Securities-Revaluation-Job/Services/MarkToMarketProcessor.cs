@@ -300,7 +300,7 @@ namespace Securities_Revaluation_Job.Services
 
                         // Calculate Book Value = Face Value + Premium - Discount
                         // Discount_Premium: positive = premium, negative = discount
-                        var bookValue = booking.FaceValue + booking.Discount_Premium;
+                        var bookValue = booking.FaceValue + booking.Premium - booking.Discount;
 
                         // Calculate Fair Value = Face Value × (Market Price / 100)
                         var fairValue = booking.FaceValue * (marketPrice / 100m);
