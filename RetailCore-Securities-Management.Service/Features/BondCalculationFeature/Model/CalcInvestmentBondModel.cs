@@ -61,6 +61,9 @@ namespace RetailCore_Securities_Management.Service.Features.BondCalculationFeatu
         public decimal MtmAdjtAmtLongBuy { get; set; }
         public decimal MtmAdjtAmtLongSaleShortBuy { get; set; }
         public decimal MtmAdjtAmtPortfolioBalancingEod { get; set; }
+        public decimal CleanValue { get; set; }
+        public decimal Premium { get; set; }
+        public decimal Discount { get; set; }
     }
 
     public class CalTenorRequest

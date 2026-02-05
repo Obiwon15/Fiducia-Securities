@@ -75,10 +75,30 @@ namespace RetailCore_Securities_Management.Service.Features.BondCalculationFeatu
                     model.MaturityDate.Value, model.CouponRate.Value, 
                     (int)model.Interval.Value, mapBasis);
             }
+            //if (model.CleanPrice != null && model.FaceValue != null)
+            //{
+            //    discountPremiumAmount = BondsCalculator.DiscountOrPremiumAmount(model.FaceValue, model.CleanPrice.Value);
+            //}
+            decimal cleanValue = 0;
+            decimal premiumAmount = 0;
+            decimal discountAmount = 0;
+
             if (model.CleanPrice != null && model.FaceValue != null)
             {
+                // Calculate clean value
+                cleanValue = BondsCalculator.CalculateCleanValue(model.FaceValue, model.CleanPrice.Value);
+
+                // Calculate premium and discount separately (not netted)
+                var (premium, discount) = BondsCalculator.CalculatePremiumAndDiscount(
+                    model.FaceValue, model.CleanPrice.Value);
+
+                premiumAmount = premium;
+                discountAmount = discount;
+
+                // Keep old calculation for backward compatibility if needed
                 discountPremiumAmount = BondsCalculator.DiscountOrPremiumAmount(model.FaceValue, model.CleanPrice.Value);
             }
+
             if (model.CurrrentDiscountPremiumAmount != null && model.ValueDate != null && model.MaturityDate != null)
             {
                 discountPremiumAmountEod = BondsCalculator.DiscountOrPremiumAmountEod(model.CurrrentDiscountPremiumAmount.Value,
@@ -109,6 +129,9 @@ namespace RetailCore_Securities_Management.Service.Features.BondCalculationFeatu
             {
                 result = new CalcInvestmentBondResponse
                 {
+                    CleanValue = Math.Round(cleanValue, 2),
+                    Premium = Math.Round(premiumAmount, 2),
+                    Discount = Math.Round(discountAmount, 2),
                     AccruedInterest = Math.Round(accruedInterest, 2),
                     YieldRate = Math.Round((yieldRate * 100), 2),
                     LastCouponDate = lastCouponDate,
@@ -128,6 +151,9 @@ namespace RetailCore_Securities_Management.Service.Features.BondCalculationFeatu
             {
                 result = new CalcInvestmentBondResponse
                 {
+                    CleanValue = cleanValue,
+                    Premium = premiumAmount, 
+                    Discount = discountAmount,
                     AccruedInterest = accruedInterest,
                     YieldRate = yieldRate * 100,
                     LastCouponDate = lastCouponDate,

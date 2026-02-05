@@ -43,7 +43,10 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature.Model
         public string ApplyFmdqCharge { get; set; }
         public string ApplySecAndFmdqCharge { get; set; }
         public string ApplyCustodyFee { get; set; }
-
+        public decimal BookValue { get; set; }
+        public decimal WeightedAverage { get; set; }
+        public decimal Premium { get; set; }
+        public decimal Discount { get; set; }
         #region for customers
         public Guid? CustomerPortfolioId { get; set; }
         public Guid? SubAccountId { get; set; }
