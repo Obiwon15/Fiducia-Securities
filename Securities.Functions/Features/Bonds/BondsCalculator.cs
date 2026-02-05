@@ -63,10 +63,36 @@ namespace Securities.Functions.Features.Bonds
             return Math.Round(result,2);
         }
 
+        [Obsolete("Use CalculatePremiumAndDiscount instead. This method returns a single value " +
+          "which doesn't properly separate premium from discount per accounting standards.")]
         public static decimal DiscountOrPremiumAmount(decimal faceValue, decimal cleanPrice)
         {
             var discountOrPremiumAmount = faceValue * ((100 - cleanPrice) / 100);
             return discountOrPremiumAmount;
+        }
+
+        public static (decimal Premium, decimal Discount) CalculatePremiumAndDiscount(decimal faceValue, decimal cleanPrice)
+        {
+            decimal premium = 0;
+            decimal discount = 0;
+
+            decimal cleanValue = faceValue * (cleanPrice / 100m);
+
+            if (cleanPrice > 100m)
+            {
+                premium = cleanValue - faceValue;
+            }
+            else if (cleanPrice < 100m)
+            {
+                discount = faceValue - cleanValue;
+            }
+
+            return (Math.Round(premium, 2), Math.Round(discount, 2));
+        }
+
+        public static decimal CalculateCleanValue(decimal faceValue, decimal cleanPrice)
+        {
+            return Math.Round(faceValue * (cleanPrice / 100m), 2);
         }
 
         public static decimal DiscountOrPremiumAmountEod(decimal currentDiscountAmount, DateOnly maturityDate, DateOnly valueDate)

@@ -1288,6 +1288,9 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                     {
                         booking.DirtyPrice = bondResponse.Data.DirtyPrice;
                         booking.AccruedInterest = bondResponse.Data.AccruedInterest;
+                        booking.BookValue = bondResponse.Data.CleanValue;
+                        booking.Premium = bondResponse.Data.Premium;       
+                        booking.Discount = bondResponse.Data.Discount;     
                         booking.Consideration = bondResponse.Data.BondConsideration;
                         booking.Yield = bondResponse.Data.YieldRate;
                     }
@@ -1653,7 +1656,6 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
             return (true, "Request saved", request);
         }
 
-
         private async Task ValidateSubPortfolioForTrade(Guid subPortfolioId, Guid? productId)
         {
             var subPortfolio = await _repoSubPortfolio.GetByIdAsync(subPortfolioId);
@@ -1682,6 +1684,48 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
             }
         }
 
+        /// <summary>
+        /// Gets aggregated portfolio position for a specific sub-portfolio and instrument
+        /// </summary>
+        /// <param name="subPortfolioId">Sub-portfolio GUID</param>
+        /// <param name="productId">Product/Instrument GUID</param>
+        /// <returns>Aggregated portfolio position with WAC</returns>
+        public async Task<AppResponse<PortfolioPositionModel>> GetPortfolioPosition(Guid subPortfolioId, Guid productId)
+        {
+            // Get all buy trades for this sub-portfolio and instrument
+            var bookingsQuery = await _repo.GetAllQueryable(b =>
+                b.SubPortfolioId == subPortfolioId &&
+                b.ProductId == productId &&
+                b.BookingTransactionType == BookingTransactionType.Buy &&
+                b.Deleted == false);
+
+            var bookings = bookingsQuery.ToList();
+
+            if (!bookings.Any())
+            {
+                return new AppResponse<PortfolioPositionModel>(null, "No bookings found");
+            }
+
+            var position = new PortfolioPositionModel
+            {
+                SubPortfolioId = subPortfolioId,
+                ProductId = productId,
+                ProductName = bookings.First().SecurityName,
+                TotalFaceValue = bookings.Sum(b => b.FaceValue),
+                TotalBookValue = bookings.Sum(b => b.BookValue),
+                TotalPremiumRemaining = bookings.Sum(b => b.Premium),
+                TotalDiscountRemaining = bookings.Sum(b => b.Discount),
+            };
+
+            // Calculate Weighted Average Cost (WAC)
+            if (position.TotalFaceValue > 0)
+            {
+                position.WAC = Math.Round(
+                    (position.TotalBookValue / position.TotalFaceValue) * 100, 2);
+            }
+
+            return new AppResponse<PortfolioPositionModel>(position, "Success");
+        }
         #endregion
     }
 }

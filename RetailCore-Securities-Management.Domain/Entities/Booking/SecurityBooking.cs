@@ -94,26 +94,25 @@ namespace RetailCore_Securities_Management.Domain.Entities.Booking
         public string InstrumentName { get; set; }
         public decimal BookValue { get; set; }
         public decimal WeightedAverage { get; set; }
-
-        /// <summary>
-        /// Premium amount on the security position
-        /// </summary>
         public decimal Premium { get; set; }
-
-        /// <summary>
-        /// Discount amount on the security position
-        /// </summary>
         public decimal Discount { get; set; }
-
-        /// <summary>
-        /// Coupon rate for the security
-        /// </summary>
         public decimal CouponRate { get; set; }
 
         /// <summary>
         /// Coupon frequency (e.g., 2 for semi-annual)
         /// </summary>
         public int CouponFrequency { get; set; }
+   
+        [NotMapped]
+        public decimal CleanValue
+        {
+            get
+            {
+                if (Price > 0)
+                    return Math.Round(FaceValue * (Price / 100m), 2);
+                return 0;
+            }
+        }
     }
 
     public enum BookingType

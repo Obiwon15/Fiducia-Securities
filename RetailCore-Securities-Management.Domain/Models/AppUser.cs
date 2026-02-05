@@ -53,10 +53,7 @@ namespace RetailCore_Securities_Management.Domain.Models
                 var claim = Claims.FirstOrDefault(c => c.Type == "is_super");
                 return claim?.Value;
             }
-
         }
-
-
 
         public string Branch
         {
@@ -67,7 +64,6 @@ namespace RetailCore_Securities_Management.Domain.Models
                 var claim = Claims.FirstOrDefault(c => c.Type == "branch");
                 return claim?.Value;
             }
-
         }
 
         public string LoginTime
@@ -80,7 +76,6 @@ namespace RetailCore_Securities_Management.Domain.Models
                 return claim?.Value;
             }
         }
-
         public string TenantId
         {
             get
@@ -135,7 +130,6 @@ namespace RetailCore_Securities_Management.Domain.Models
                 return claim?.Value;
             }
         }
-
         public string Department
         {
             get
@@ -146,7 +140,5 @@ namespace RetailCore_Securities_Management.Domain.Models
                 return claim?.Value;
             }
         }
-
-
     }
 }
