@@ -37,7 +37,7 @@ namespace RetailCore_Securities_Management.Api.Controllers
         [HttpPut("approve/{id}")]
         public async Task<IActionResult> Approve([FromRoute] Guid id)
         {
-            var result = await _markToMarketService.ApproveRequest(id, CurrentUser);
+            var result = await _markToMarketService.ApproveRequest(id, CurrentUser, GetBearerToken());
 
             return Ok(result);
         }
