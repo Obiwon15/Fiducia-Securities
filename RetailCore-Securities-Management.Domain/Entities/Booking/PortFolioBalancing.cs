@@ -17,18 +17,19 @@
             booking.Consideration = (booking.Consideration - tx.Consideration);
             booking.FaceValue = (booking.FaceValue - tx.FaceValue);
             booking.Position = (booking.Position - tx.FaceValue);
-            booking.Premium = (booking.Premium - tx.Premium);
-            booking.Discount = (booking.Discount - tx.Discount);
+            //booking.Premium = (booking.Premium - tx.Premium);
+            //booking.Discount = (booking.Discount - tx.Discount);
 
-            booking.BookValue = booking.FaceValue + booking.Premium - booking.Discount; 
-            booking.Discount_Premium = booking.Premium - booking.Discount;
+            //booking.BookValue = booking.FaceValue + booking.Premium - booking.Discount; 
+            //booking.Discount_Premium = booking.Premium - booking.Discount;
+
+            CalculateWeightedAveragePrice(booking, tx);
 
             return booking;
 
             //UpdatePositionforSell(booking, tx);
 
             //no weightd average calculation for sell
-            //CalculateWeightedAveragePrice(booking, transaction);
         }
 
         public static SecurityBooking porfolioUpdateForShortSale(this SecurityBooking booking, SecurityTransaction tx)
