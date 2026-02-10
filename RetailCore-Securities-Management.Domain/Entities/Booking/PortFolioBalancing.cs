@@ -17,13 +17,15 @@
             booking.Consideration = (booking.Consideration - tx.Consideration);
             booking.FaceValue = (booking.FaceValue - tx.FaceValue);
             booking.Position = (booking.Position - tx.FaceValue);
-            //booking.Premium = (booking.Premium - tx.Premium);
-            //booking.Discount = (booking.Discount - tx.Discount);
+            booking.Premium = (booking.Premium - tx.Premium);
+            booking.Discount = (booking.Discount - tx.Discount);
 
-            //booking.BookValue = booking.FaceValue + booking.Premium - booking.Discount; 
-            //booking.Discount_Premium = booking.Premium - booking.Discount;
+            booking.BookValue = booking.FaceValue + booking.Premium - booking.Discount;
+            booking.Discount_Premium = booking.Premium - booking.Discount;
 
-            CalculateWeightedAveragePrice(booking, tx);
+            booking.WeightedAverage = (booking.BookValue / booking.FaceValue) * 100;
+
+            //CalculateWeightedAveragePrice(booking, tx);
 
             return booking;
 
