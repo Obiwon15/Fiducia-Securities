@@ -56,7 +56,6 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
 
             //transaction.Discount_Premium = calc.DiscountPremiumAmountShortBuyLongSale;
             transaction.Discount_Premium = calc.DiscountPremiumAmount;
-      
 
             JournalPostModel journal = new()
             {
