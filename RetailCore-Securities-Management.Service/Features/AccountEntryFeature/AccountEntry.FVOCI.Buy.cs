@@ -17,26 +17,23 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
         public async Task Fvoci_LongBuy(Guid bookingId, Guid requestId, AppUser user, SecurityTransaction transaction, string token, CalcInvestmentBondResponse calc )
         {
             /*
-            FVOCI at PAR : when the face value is equal to the consideration
-            DR	    AFS BOND(Face value account)	 1,500.00
-            DR	    Coupon Receivable	             103.94
-            CR	    Discount/Premium	             103.94 
-            CR	    CBN Nostro	                     1,500.00
+             FVOCI at PAR (Price = 100):
+             DR      FVOCI Investment Securities (Face Value)   FV
+             DR      Accrued Interest Receivable                AI
+             CR      Cash / Settlement                          FV + AI
 
+             FVOCI at Premium (Price > 100):
+             DR      FVOCI Investment Securities – Face Value   FV
+             DR      Premium on Securities                      Premium
+             DR      Accrued Interest Receivable                AI
+             CR      Cash / Settlement                          CleanValue + AI
 
-            FVOCI at premium : when consideration is > than faceValue
-            DR	    AFS BOND(facevalue)	             1,500.00
-            DR	    Coupon Receivable	             103.94
-            CR	    Discount/Premium	             750.00
-            CR	    CBN Nostro	                     2,353.94
-
-
-            FVOCI at discount : when consideration is < than faceValue
-            DR	    AFS BOND(faceValue)	            1,500.00
-            DR	    Coupon Receivable	            103.94
-            CR	    Discount/Premium	            1,350.00 
-            CR	    CBN Nostro	                    253.94
-             */
+             FVOCI at Discount (Price < 100):
+             DR      FVOCI Investment Securities – Face Value   FV
+             CR      Discount on Securities                     Discount
+             DR      Accrued Interest Receivable                AI
+             CR      Cash / Settlement                          CleanValue + AI
+              */
 
             var accountingInfo = await Initialize(bookingId);
             var glMapping = accountingInfo.glMapping;
@@ -51,6 +48,7 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
                 requestId = transaction.JournalPostingReference
             };
 
+            // DR: FVOCI Investment Securities – Face Value
             journal.AddDebitEntry(new()
             {
                 debitAccountNumber = glMapping.FaceValueAccount,
@@ -58,25 +56,45 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
                 debitNarration = $"Debit of facevalue for {bookingInfo.SecurityName} security"
             });
 
-            journal.AddDebitEntry(new()
+            // Premium/Discount: cleanly separated per FVOCI spec
+            if (transaction.Price > 100)
             {
-                debitAccountNumber = glMapping.CouponRecievableAccount,
-                debitAmount = calc.CouponReceivable,
-                debitNarration = $"Coupon receivable for {bookingInfo.SecurityName} security"
-            });
-
-            journal.AddCreditEntry(new()
+                // At Premium: DR Premium on Securities
+                journal.AddDebitEntry(new()
+                {
+                    debitAccountNumber = glMapping.PremiumAccount,
+                    debitAmount = AsPositive(calc.Premium),
+                    debitNarration = $"Premium on {bookingInfo.SecurityName} security"
+                });
+            }
+            else if (transaction.Price < 100)
             {
-                creditAccountNumber = glMapping.Discount_PremiumAccount,
-                creditAmount = AsPositive(calc.DiscountPremiumAmount),
-                creditNarration = $"Premium/Discount"
-            });
+                // At Discount: CR Discount on Securities
+                journal.AddCreditEntry(new()
+                {
+                    creditAccountNumber = glMapping.Discount_PremiumAccount,
+                    creditAmount = AsPositive(calc.Discount),
+                    creditNarration = $"Discount on {bookingInfo.SecurityName} security"
+                });
+            }
 
+            // DR: Accrued Interest Receivable
+            if (calc.CouponReceivable != 0)
+            {
+                journal.AddDebitEntry(new()
+                {
+                    debitAccountNumber = glMapping.CouponRecievableAccount,
+                    debitAmount = AsPositive(calc.CouponReceivable),
+                    debitNarration = $"Accrued interest receivable for {bookingInfo.SecurityName} security"
+                });
+            }
+
+            // CR: Cash / Settlement = CleanValue + AI (BondConsideration)
             journal.AddCreditEntry(new()
             {
                 creditAccountNumber = glMapping.CBN_NostroAccount,
-                creditAmount = transaction.Consideration,
-                creditNarration = $"Consideration"
+                creditAmount = calc.BondConsideration,
+                creditNarration = $"Settlement for {bookingInfo.SecurityName} security"
             });
 
             journal.ValidateJournal(user);
@@ -96,18 +114,19 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
         public async Task Fvoci_AdditionalBuy(Guid bookingId, Guid requestId, AppUser user, SecurityTransaction transaction, string token, CalcInvestmentBondResponse calc)
         {
             /*
-                FVOCI additional purchase
-                DR	    AFS BOND(Face value account)	3,500.00
-                DR	    Coupon Receivable	            347.53)
-                CR	    Discount/Premium	            347.53 
-                CR	    CBN Nostro	                    3,500.00
+            FVOCI Additional Purchase - same entry structure as initial:
+            DR      FVOCI Investment Securities – Face Value   FV
+            DR      Premium on Securities (if Price > 100)     Premium
+            CR      Discount on Securities (if Price < 100)    Discount
+            DR      Accrued Interest Receivable                AI
+            CR      Cash / Settlement                          BondConsideration
             */
 
             var accountingInfo = await Initialize(bookingId);
             var glMapping = accountingInfo.glMapping;
             var bookingInfo = accountingInfo.booking;
             var productInfo = accountingInfo.product;
-           
+
             JournalPostModel journal = new()
             {
                 currencyCode = accountingInfo.product.Currency,
@@ -116,6 +135,7 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
                 requestId = transaction.JournalPostingReference
             };
 
+            // DR: FVOCI Investment Securities – Face Value
             journal.AddDebitEntry(new()
             {
                 debitAccountNumber = glMapping.FaceValueAccount,
@@ -123,38 +143,56 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
                 debitNarration = $"Debit of facevalue for {bookingInfo.SecurityName} security"
             });
 
-            journal.AddDebitEntry(new()
+            // Premium/Discount: cleanly separated per FVOCI spec
+            if (transaction.Price > 100)
             {
-                debitAccountNumber = glMapping.CouponRecievableAccount,
-                debitAmount = AsPositive(calc.CouponReceivable),
-                debitNarration = $"Coupon recieveable for {bookingInfo.SecurityName} security",
-
-            });
-
-            journal.AddCreditEntry(new()
+                // At Premium: DR Premium on Securities
+                journal.AddDebitEntry(new()
+                {
+                    debitAccountNumber = glMapping.PremiumAccount,
+                    debitAmount = AsPositive(calc.Premium),
+                    debitNarration = $"Premium on {bookingInfo.SecurityName} security"
+                });
+            }
+            else if (transaction.Price < 100)
             {
-                creditAccountNumber = glMapping.Discount_PremiumAccount,
-                creditAmount = AsPositive(calc.DiscountPremiumAmount),
-                creditNarration = $"credit of Premium Discount of {bookingInfo.SecurityName} security"
-            });
+                // At Discount: CR Discount on Securities
+                journal.AddCreditEntry(new()
+                {
+                    creditAccountNumber = glMapping.Discount_PremiumAccount,
+                    creditAmount = AsPositive(calc.Discount),
+                    creditNarration = $"Discount on {bookingInfo.SecurityName} security"
+                });
+            }
 
+            // DR: Accrued Interest Receivable
+            if (calc.CouponReceivable != 0)
+            {
+                journal.AddDebitEntry(new()
+                {
+                    debitAccountNumber = glMapping.CouponRecievableAccount,
+                    debitAmount = AsPositive(calc.CouponReceivable),
+                    debitNarration = $"Accrued interest receivable for {bookingInfo.SecurityName} security",
+                });
+            }
+
+            // CR: Cash / Settlement
             if (bookingInfo.BookingType == BookingType.CouterParty)
             {
                 journal.AddCreditEntry(new()
                 {
                     creditAccountNumber = glMapping.CBN_NostroAccount,
-                    creditAmount = AsPositive( calc.BondConsideration),
-                    creditNarration = $"credit of Booking Consideration of {bookingInfo.SecurityName} security"
+                    creditAmount = AsPositive(calc.BondConsideration),
+                    creditNarration = $"Settlement for {bookingInfo.SecurityName} security"
                 });
             }
-
             else
             {
                 journal.AddCreditEntry(new()
                 {
                     creditAccountNumber = accountingInfo.portfolio.AccountNumber,
                     creditAmount = AsPositive(calc.BondConsideration),
-                    creditNarration = $"credit of Booking Consideration of {bookingInfo.SecurityName} security"
+                    creditNarration = $"Settlement for {bookingInfo.SecurityName} security"
                 });
             }
 
@@ -164,7 +202,7 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
             journal.isFuture = transaction.IsFutureTransaction;
 
             var journalResponse = await _journalPostService.PostJournal(journal, user, token);
-            
+
             transaction.JournalPayload = System.Text.Json.JsonSerializer.Serialize(journal);
             transaction.JournalResponse = System.Text.Json.JsonSerializer.Serialize(journalResponse);
             transaction.TransactionId = journalResponse?.value?.transactionId;
@@ -201,7 +239,7 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
             };
 
             //Ugo to provide the correct entries
-            
+
             //DR FaceValue Acct
             //DR Coupon Receivable
             //CR MTM Adjustment
@@ -224,34 +262,38 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
                 debitNarration = $"Face value for short buy {bookingInfo.SecurityName} security"
             });
 
-            if (calc.DiscountPremiumAmount < 0)
+            // Premium/Discount: cleanly separated per FVOCI spec
+            if (transaction.Price > 100)
             {
+                // At Premium: DR Premium on Securities
                 journal.AddDebitEntry(new()
                 {
-                    debitAccountNumber = glMapping.Discount_PremiumAccount,
-                    debitAmount = AsPositive(calc.DiscountPremiumAmount),
-                    debitNarration = $"Discount/premium for shot buy {bookingInfo.SecurityName} security",
-
+                    debitAccountNumber = glMapping.PremiumAccount,
+                    debitAmount = AsPositive(calc.Premium),
+                    debitNarration = $"Premium for short buy {bookingInfo.SecurityName} security",
                 });
             }
-            else
+            else if (transaction.Price < 100)
             {
+                // At Discount: CR Discount on Securities
                 journal.AddCreditEntry(new()
                 {
                     creditAccountNumber = glMapping.Discount_PremiumAccount,
-                    creditAmount = AsPositive(calc.DiscountPremiumAmount),
-                    creditNarration = $"Discount/premium for shot buy {bookingInfo.SecurityName} security",
-
+                    creditAmount = AsPositive(calc.Discount),
+                    creditNarration = $"Discount for short buy {bookingInfo.SecurityName} security",
                 });
             }
 
-            journal.AddDebitEntry(new()
+            // DR: Accrued Interest Receivable
+            if (calc.CouponReceivable != 0)
             {
-                debitAccountNumber = glMapping.CouponRecievableAccount,
-                debitAmount = calc.CouponReceivable,
-                debitNarration = $"CouponReceivable for shot buy {bookingInfo.SecurityName} security",
-
-            });
+                journal.AddDebitEntry(new()
+                {
+                    debitAccountNumber = glMapping.CouponRecievableAccount,
+                    debitAmount = AsPositive(calc.CouponReceivable),
+                    debitNarration = $"Accrued interest receivable for short buy {bookingInfo.SecurityName} security",
+                });
+            }
 
             journal.AddCreditEntry(new()
             {
@@ -279,10 +321,8 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
                 });
             }
 
-
-
             //var total = journal.creditEntries.Sum(c => c.creditAmount) + journal.debitEntries.Sum(c => c.debitAmount);
-            var total = (-transaction.FaceValue) + calc.DiscountPremiumAmount +  (-calc.CouponReceivable) + calc.MtmAdjtAmtLongSaleShortBuy + calc.BondConsideration;
+            var total = (-transaction.FaceValue) + calc.DiscountPremiumAmount + (-calc.CouponReceivable) + calc.MtmAdjtAmtLongSaleShortBuy + calc.BondConsideration;
 
             if (total < 0)
             {
@@ -358,26 +398,45 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
                 debitNarration = $"Facevalue for buy {bookingInfo.SecurityName} security"
             });
 
-            journal.AddDebitEntry(new()
+            // Premium/Discount: cleanly separated per FVOCI spec
+            if (transaction.Price > 100)
             {
-                debitAccountNumber = glMapping.CouponRecievableAccount,
-                debitAmount = AsPositive(calc.CouponReceivable),
-                debitNarration = $"Coupon receiveable for long position  buy {bookingInfo.SecurityName} security",
-
-            });
-
-            journal.AddCreditEntry(new()
+                // At Premium: DR Premium on Securities
+                journal.AddDebitEntry(new()
+                {
+                    debitAccountNumber = glMapping.PremiumAccount,
+                    debitAmount = AsPositive(calc.Premium),
+                    debitNarration = $"Premium for long position buy {bookingInfo.SecurityName} security",
+                });
+            }
+            else if (transaction.Price < 100)
             {
-                creditAccountNumber = glMapping.Discount_PremiumAccount,
-                creditAmount = AsPositive(calc.DiscountPremiumAmount),
-                creditNarration = $"Discount/Premium for long position  buy {bookingInfo.SecurityName} security",
-            });
+                // At Discount: CR Discount on Securities
+                journal.AddCreditEntry(new()
+                {
+                    creditAccountNumber = glMapping.Discount_PremiumAccount,
+                    creditAmount = AsPositive(calc.Discount),
+                    creditNarration = $"Discount for long position buy {bookingInfo.SecurityName} security",
+                });
+            }
 
+            // DR: Accrued Interest Receivable
+            if (calc.CouponReceivable != 0)
+            {
+                journal.AddDebitEntry(new()
+                {
+                    debitAccountNumber = glMapping.CouponRecievableAccount,
+                    debitAmount = AsPositive(calc.CouponReceivable),
+                    debitNarration = $"Accrued interest receivable for long position buy {bookingInfo.SecurityName} security",
+                });
+            }
+
+            // CR: Cash / Settlement
             journal.AddCreditEntry(new()
             {
                 creditAccountNumber = glMapping.CBN_NostroAccount,
                 creditAmount = AsPositive(calc.BondConsideration),
-                creditNarration = $"Consideration for long position  buy {bookingInfo.SecurityName} security",
+                creditNarration = $"Settlement for long position buy {bookingInfo.SecurityName} security",
             });
 
             journal.ValidateJournal(user);
