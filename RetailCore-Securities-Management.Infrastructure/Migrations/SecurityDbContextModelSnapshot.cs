@@ -772,6 +772,21 @@ namespace RetailCore_Securities_Management.Infrastructure.Migrations
                     b.Property<DateOnly?>("SettleDate")
                         .HasColumnType("date");
 
+                    b.Property<decimal>("SettledBookValue")
+                        .HasColumnType("numeric");
+
+                    b.Property<decimal>("SettledConsideration")
+                        .HasColumnType("numeric");
+
+                    b.Property<decimal>("SettledDiscount")
+                        .HasColumnType("numeric");
+
+                    b.Property<decimal>("SettledFaceValue")
+                        .HasColumnType("numeric");
+
+                    b.Property<decimal>("SettledPremium")
+                        .HasColumnType("numeric");
+
                     b.Property<string>("SettlementRemark")
                         .HasColumnType("text");
 
@@ -795,6 +810,21 @@ namespace RetailCore_Securities_Management.Infrastructure.Migrations
 
                     b.Property<string>("TransactionId")
                         .HasColumnType("text");
+
+                    b.Property<decimal>("UnsettledBookValue")
+                        .HasColumnType("numeric");
+
+                    b.Property<decimal>("UnsettledConsideration")
+                        .HasColumnType("numeric");
+
+                    b.Property<decimal>("UnsettledDiscount")
+                        .HasColumnType("numeric");
+
+                    b.Property<decimal>("UnsettledFaceValue")
+                        .HasColumnType("numeric");
+
+                    b.Property<decimal>("UnsettledPremium")
+                        .HasColumnType("numeric");
 
                     b.Property<DateTime>("Updated_At")
                         .HasColumnType("timestamp with time zone");
