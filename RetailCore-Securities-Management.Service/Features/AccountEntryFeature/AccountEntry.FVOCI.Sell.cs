@@ -18,27 +18,24 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
 
         /// <summary>
         /// Long Plus Sell (Partial Sale) Accounting for FVOCI
-        /// Per Dome Doc "Long + Sale (Partial Sale)" Section:
+        /// Per FVOCI Spec:
         ///
-        /// FVOCI specific entries:
-        /// - Dr CBN Nostro (Consideration)
-        /// - Dr/Cr Discount/Premium (pro-rata, conditional on sign)
-        /// - Cr MTM Adjustment
-        /// - Cr Face Value Account
-        /// - Cr Coupon Receivable
-        /// - Dr/Cr P&L (Realized Gain/Loss)
+        /// Cost layer derecognition:
+        /// - DR Cash = Clean Sale Value + Accrued Interest
+        /// - CR FVOCI Investment Securities – Face Value = FV_sold
+        /// - CR Premium on Securities = Premium_unwind (if premium exists)
+        /// - DR Discount on Securities = Discount_unwind (if discount exists)
+        /// - CR Accrued Interest Receivable = Accrued Interest
         ///
-        /// Key Rules:
-        /// - Uses Moving Weighted Average for cost calculation
-        /// - Pro-rata allocation of Premium and Discount on sale
+        /// Gain/Loss to P&L:
+        /// - Realised Gain/Loss = Clean Sale Value − Book Value Sold
+        ///
+        /// OCI Recycling on Disposal (FVOCI signature rule):
+        /// - Pro-rata OCI reserve MUST be reclassified to P&L
+        /// - Full disposal: recycle 100%
+        /// - Partial disposal: recycle pro-rata only
         /// </summary>
-        public async Task Fvoci_LongplusSell(
-            Guid bookingId,
-            Guid requestId,
-            AppUser user,
-            SecurityTransaction transaction,
-            string token,
-            SecurityBooking existingPosition = null)
+        public async Task Fvoci_LongplusSell(Guid bookingId, Guid requestId, AppUser user, SecurityTransaction transaction, string token, SecurityBooking existingPosition = null)
         {
             var accountingInfo = await Initialize(bookingId);
             var glMapping = accountingInfo.glMapping;
@@ -50,6 +47,7 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
             var currentPremium = existingPosition?.Premium ?? bookingInfo.Premium;
             var currentDiscount = existingPosition?.Discount ?? bookingInfo.Discount;
             var currentDiscountPremium = existingPosition?.Discount_Premium ?? bookingInfo.Discount_Premium;
+            var currentMtmAdjustment = existingPosition?.Mtm_Adjustment_Amount ?? bookingInfo.Mtm_Adjustment_Amount;
 
             var calc = _calculator.AllBondCalc(new()
             {
@@ -74,12 +72,13 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
                 requestId = transaction.JournalPostingReference
             };
 
-            // Calculate Pro-Rata Premium/Discount allocation
+            // Calculate Pro-Rata allocation
             var saleRatio = transaction.FaceValue / currentFaceValue;
             var premiumSold = currentPremium * saleRatio;
             var discountSold = currentDiscount * saleRatio;
+            var ociUnwind = currentMtmAdjustment * saleRatio;
 
-            // DR: CBN Nostro (Consideration)
+            // DR: Cash / Settlement (Sale Proceeds)
             journal.AddDebitEntry(new()
             {
                 debitAccountNumber = glMapping.CBN_NostroAccount,
@@ -87,21 +86,20 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
                 debitNarration = $"Consideration, Sale of {bookingInfo.SecurityName}"
             });
 
-            // DR/CR: Discount/Premium (pro-rata, CONDITIONAL on sign) - FIXED BUG
+            // Premium unwind: CR Premium on Securities (separate account per FVOCI spec)
             if (premiumSold > 0)
             {
-                // Premium sold - Credit to reduce premium balance
                 journal.AddCreditEntry(new()
                 {
-                    creditAccountNumber = glMapping.Discount_PremiumAccount,
+                    creditAccountNumber = glMapping.PremiumAccount,
                     creditAmount = AsPositive(premiumSold),
                     creditNarration = $"Premium Allocated to Sale, {bookingInfo.SecurityName}"
                 });
             }
 
+            // Discount unwind: DR Discount on Securities (separate account per FVOCI spec)
             if (discountSold > 0)
             {
-                // Discount sold - Debit to reduce discount balance
                 journal.AddDebitEntry(new()
                 {
                     debitAccountNumber = glMapping.Discount_PremiumAccount,
@@ -110,18 +108,18 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
                 });
             }
 
-            // CR: MTM Adjustment
+            // CR: FVOCI Fair Value Adjustment (reverse pro-rata valuation layer)
             if (calc.MtmAdjtAmtLongSaleShortBuy != 0)
             {
                 journal.AddCreditEntry(new()
                 {
                     creditAccountNumber = glMapping.Mtm_Adjustment_Account,
                     creditAmount = AsPositive(calc.MtmAdjtAmtLongSaleShortBuy),
-                    creditNarration = $"MTM adjustment {bookingInfo.SecurityName}"
+                    creditNarration = $"FVOCI Fair Value Adjustment reversal, {bookingInfo.SecurityName}"
                 });
             }
 
-            // CR: Face Value Account
+            // CR: FVOCI Investment Securities – Face Value
             journal.AddCreditEntry(new()
             {
                 creditAccountNumber = glMapping.FaceValueAccount,
@@ -129,22 +127,23 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
                 creditNarration = $"Face value of {bookingInfo.SecurityName}"
             });
 
-            // CR: Coupon Receivable
+            // CR: Accrued Interest Receivable
             if (calc.CouponReceivable != 0)
             {
                 journal.AddCreditEntry(new()
                 {
                     creditAccountNumber = glMapping.CouponRecievableAccount,
                     creditAmount = AsPositive(calc.CouponReceivable),
-                    creditNarration = $"Coupon receivable of {bookingInfo.SecurityName}"
+                    creditNarration = $"Accrued interest receivable, {bookingInfo.SecurityName}"
                 });
             }
 
             // Calculate Realized Gain/Loss
+            // Book Value Sold = FV_sold + Premium_unwind − Discount_unwind
             var costOfSale = transaction.FaceValue + premiumSold - discountSold;
             var PorL = transaction.Consideration - costOfSale;
 
-            // DR/CR: P&L (Realized Gain/Loss)
+            // DR/CR: Realized Gain/Loss to P&L
             if (PorL < 0)
             {
                 journal.AddDebitEntry(new()
@@ -162,6 +161,50 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
                     creditAmount = AsPositive(PorL),
                     creditNarration = $"Realized Gain, {bookingInfo.SecurityName}"
                 });
+            }
+
+            // ═══════════════════════════════════════════════════════════════════════
+            // OCI RECYCLING ON DISPOSAL (FVOCI signature rule)
+            // On disposal, the related OCI balance MUST be reclassified to P&L.
+            // Full disposal: recycle 100% of OCI reserve
+            // Partial disposal: recycle pro-rata only
+            // ═══════════════════════════════════════════════════════════════════════
+            if (ociUnwind != 0 && !string.IsNullOrEmpty(glMapping.ReserveAccount))
+            {
+                if (ociUnwind > 0)
+                {
+                    // Recycling unrealised gain from OCI to P&L
+                    journal.AddDebitEntry(new()
+                    {
+                        debitAccountNumber = glMapping.ReserveAccount,
+                        debitAmount = AsPositive(ociUnwind),
+                        debitNarration = $"OCI Recycling on Disposal, {bookingInfo.SecurityName}"
+                    });
+
+                    journal.AddCreditEntry(new()
+                    {
+                        creditAccountNumber = glMapping.PorLAccount,
+                        creditAmount = AsPositive(ociUnwind),
+                        creditNarration = $"OCI Recycled to P&L, {bookingInfo.SecurityName}"
+                    });
+                }
+                else
+                {
+                    // Recycling unrealised loss from OCI to P&L
+                    journal.AddCreditEntry(new()
+                    {
+                        creditAccountNumber = glMapping.ReserveAccount,
+                        creditAmount = AsPositive(ociUnwind),
+                        creditNarration = $"OCI Recycling on Disposal, {bookingInfo.SecurityName}"
+                    });
+
+                    journal.AddDebitEntry(new()
+                    {
+                        debitAccountNumber = glMapping.PorLAccount,
+                        debitAmount = AsPositive(ociUnwind),
+                        debitNarration = $"OCI Recycled to P&L, {bookingInfo.SecurityName}"
+                    });
+                }
             }
 
             // Customer-specific entries
@@ -218,13 +261,7 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
         ///
         /// BUG FIX: Discount/Premium is now CONDITIONAL (was always debiting)
         /// </summary>
-        public async Task Fvoci_ShortSale(
-            Guid bookingId,
-            Guid requestId,
-            SecurityTransaction transaction,
-            AppUser user,
-            string token,
-            CalcInvestmentBondResponse calc)
+        public async Task Fvoci_ShortSale(Guid bookingId, Guid requestId, SecurityTransaction transaction, AppUser user, string token, CalcInvestmentBondResponse calc)
         {
             var accountingInfo = await Initialize(bookingId);
             var glMapping = accountingInfo.glMapping;
@@ -354,249 +391,14 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
 
         #endregion
 
-        //when the sale quantity is less than the facevalue
-        //line 8
-        //public async Task Fvoci_LongplusSell(Guid bookingId, Guid requestId, AppUser user, SecurityTransaction transaction, string token)
-        //{
-        //    /*
-        //        DR      CBN Nostro              60, 097.46
-        //        DR      Discount/ Premium       333.77
-        //        CR      MTM Adjustment          461.42
-        //        CR      Face value account      60,000.00
-        //        CR      Coupon Receivable       97.46
-        //        DR      P or L                  127.66
-        //    */
-
-        //    var accountingInfo = await Initialize(bookingId);
-        //    var glMapping = accountingInfo.glMapping;
-        //    var bookingInfo = accountingInfo.booking;
-        //    var productInfo = accountingInfo.product;
-
-        //    var calc = _calculator.AllBondCalc(new()
-        //    {
-        //        CleanPrice = transaction.Price,
-        //        FaceValue = -(transaction.FaceValue),
-        //        CouponRate = productInfo.CouponRate.Value,
-        //        Interval = productInfo.CouponFrequency.Value,
-        //        CurrentFaceValuePostition = -(bookingInfo.Position),
-        //        CurrentMtmAdjustmentAmount = 0,
-        //        CurrrentDiscountPremiumAmount = bookingInfo.Discount_Premium,
-        //        ValueDate = bookingInfo.ValueDate,
-        //        MaturityDate = productInfo.MaturityDate,
-        //    }).Data;
-
-        //    transaction.Discount_Premium = calc.DiscountPremiumAmountShortBuyLongSale;
-
-        //    JournalPostModel journal = new()
-        //    {
-        //        currencyCode = accountingInfo.product.Currency,
-        //        reconciliationRemarks = $"Long sale for ${bookingInfo.SecurityName}",
-        //        transactionSubSource = TransactionSubSource.SALEOFSECURITIES,
-        //        requestId = transaction.JournalPostingReference
-        //    };
-
-        //    journal.AddDebitEntry(new()
-        //    {
-        //        debitAccountNumber = glMapping.CBN_NostroAccount,
-        //        debitAmount = AsPositive(transaction.Consideration),
-        //        debitNarration = $"Consideration, Sale of {bookingInfo.SecurityName}"
-        //    });
-
-        //    journal.AddDebitEntry(new()
-        //    {
-        //        debitAccountNumber = glMapping.Discount_PremiumAccount,
-        //        debitAmount = AsPositive(calc.DiscountPremiumAmountShortBuyLongSale),
-        //        debitNarration = $"discount/premium Sale of {bookingInfo.SecurityName}"
-        //    });
-
-        //    journal.AddCreditEntry(new()
-        //    {
-        //        creditAccountNumber = glMapping.Mtm_Adjustment_Account,
-        //        creditAmount = AsPositive(calc.MtmAdjtAmtLongSaleShortBuy),
-        //        creditNarration = $"MTM adjustment {bookingInfo.SecurityName}"
-        //    });
-
-        //    journal.AddCreditEntry(new()
-        //    {
-        //        creditAccountNumber = glMapping.FaceValueAccount,
-        //        creditAmount = AsPositive(transaction.FaceValue),
-        //        creditNarration = $"Face value of {bookingInfo.SecurityName}"
-        //    });
-
-        //    journal.AddCreditEntry(new()
-        //    {
-        //        creditAccountNumber = glMapping.CouponRecievableAccount,
-        //        creditAmount = AsPositive(calc.CouponReceivable),
-        //        creditNarration = $"Coupon receivable of {bookingInfo.SecurityName}"
-        //    });
-
-
-        //    //journal.AddCreditEntry(new()
-        //    //{
-        //    //    creditAccountNumber = glMapping.PorLAccount,
-        //    //    creditAmount = AsPositive(calc.MtmAdjtAmtLongSaleShortBuy),
-        //    //    creditNarration = $"P or Loss of {bookingInfo.SecurityName}"
-        //    //});
-
-        //    //var total = transaction.Consideration + calc.DiscountPremiumAmountShortBuyLongSale + calc.MtmAdjtAmtLongSaleShortBuy + -(transaction.FaceValue) + -(calc.CouponReceivable);
-        //    //total = total * -1;
-
-        //    // Formula: (FaceValue * (CleanPrice / 100)) - (DiscountPremium + MTM + FaceValue)
-        //    var PorL = (transaction.FaceValue * (transaction.Price / 100)) - (calc.DiscountPremiumAmountShortBuyLongSale + calc.MtmAdjtAmtLongSaleShortBuy + transaction.FaceValue);
-
-        //    //journal.creditEntries.Sum(c => c.creditAmount) + journal.debitEntries.Sum(c => c.debitAmount);
-        //    //TODO: SET p OR L Amount
-
-        //    if (PorL < 0)
-        //    {
-        //        journal.AddDebitEntry(new()
-        //        {
-        //            debitAccountNumber = glMapping.PorLAccount,
-        //            debitAmount = AsPositive(PorL),
-        //            debitNarration = $"debit P or Loss of {bookingInfo.SecurityName}"
-        //        });
-        //    }
-        //    else
-        //    {
-        //        journal.AddCreditEntry(new()
-        //        {
-        //            creditAccountNumber = glMapping.PorLAccount,
-        //            creditAmount = AsPositive(PorL),
-        //            creditNarration = $"credit P or Loss of {bookingInfo.SecurityName}"
-        //        });
-        //    }
-
-        //    journal.ValidateJournal(user);
-
-        //    journal.valueDate = transaction.ValueDate;
-        //    journal.isFuture = transaction.IsFutureTransaction;
-
-        //    var journalResponse = await _journalPostService.PostJournal(journal, user, token);
-
-        //    transaction.JournalPayload = System.Text.Json.JsonSerializer.Serialize(journal);
-        //    transaction.JournalResponse = System.Text.Json.JsonSerializer.Serialize(journalResponse);
-        //    transaction.TransactionId = journalResponse?.value?.transactionId;
-        //    transaction.CustomerAccountNumber = accountingInfo.portfolio?.AccountNumber;
-        //    transaction.BankInternalAccount = glMapping.CBN_NostroAccount;
-        //}
-
-        ////line 20
-        //public async Task Fvoci_ShortSale(Guid bookingId, Guid requestId, SecurityTransaction transaction, AppUser user, string token, CalcInvestmentBondResponse calc  )
-        //{
-        //    var accountingInfo = await Initialize(bookingId);
-        //    var glMapping = accountingInfo.glMapping;
-        //    var bookingInfo = accountingInfo.booking;
-        //    var productInfo = accountingInfo.product;
-
-        //    //var calc = _calculator.AllBondCalc(new()
-        //    //{
-        //    //    CleanPrice = transaction.Price,
-        //    //    FaceValue = -(transaction.FaceValue),
-        //    //    CouponRate = productInfo.CouponRate.Value,
-        //    //    Interval = productInfo.CouponFrequency.Value,
-
-        //    //    ValueDate = bookingInfo.ValueDate,
-        //    //    MaturityDate = productInfo.MaturityDate,
-
-        //    //}).Data;
-
-        //    JournalPostModel journal = new()
-        //    {
-        //        currencyCode = accountingInfo.product.Currency,
-        //        reconciliationRemarks = $"Short sale for security {bookingInfo.SecurityCode}",
-        //        transactionSubSource = TransactionSubSource.SALEOFSECURITIES,
-        //    };
-
-        //    //dr: cust acct : consideration amount
-        //    //cr: cbn nostro : consideration amount
-
-        //    //dr: Discount / Premium
-        //    //dr: CBN Nostro
-        //    //Cr: Facevalue Account
-        //    //Cr: Coupon Receivable
-
-        //    //journal.AddDebitEntry(new()
-        //    //{
-        //    //    debitAccountNumber = glMapping.Discount_PremiumAccount,
-        //    //    debitAmount = AsPositive(calc.DiscountPremiumAmount),
-        //    //    debitNarration = $"Premium/Discount, Sale of {bookingInfo.SecurityName}"
-        //    //});
-
-        //    // Handle Discount/Premium conditionally (FIXED)
-        //    if (calc.DiscountPremiumAmount > 0)
-        //    {
-        //        journal.AddDebitEntry(new()
-        //        {
-        //            debitAccountNumber = glMapping.Discount_PremiumAccount,
-        //            debitAmount = AsPositive(calc.DiscountPremiumAmount),
-        //            debitNarration = $"Premium/Discount, Sale of {bookingInfo.SecurityName}"
-        //        });
-        //    }
-        //    else if (calc.DiscountPremiumAmount < 0)
-        //    {
-        //        journal.AddCreditEntry(new()
-        //        {
-        //            creditAccountNumber = glMapping.Discount_PremiumAccount,
-        //            creditAmount = AsPositive(calc.DiscountPremiumAmount),
-        //            creditNarration = $"Premium/Discount, Sale of {bookingInfo.SecurityName}"
-        //        });
-        //    }
-
-        //    journal.AddDebitEntry(new()
-        //    {
-        //        debitAccountNumber = glMapping.CBN_NostroAccount,
-        //        debitAmount = AsPositive(calc.BondConsideration),
-        //        debitNarration = $"Consideration, Sale of {bookingInfo.SecurityName}"
-        //    });
-
-        //    journal.AddCreditEntry(new()
-        //    {
-        //        creditAccountNumber = glMapping.FaceValueAccount,
-        //        creditAmount = AsPositive(transaction.FaceValue),
-        //        creditNarration = $"Face Value Sale of {bookingInfo.SecurityName}",
-        //    });
-
-        //    journal.AddCreditEntry(new()
-        //    {
-        //        creditAccountNumber = glMapping.CouponRecievableAccount,
-        //        creditAmount = AsPositive(calc.CouponReceivable),
-        //        creditNarration = $"coupon receivable Sale of {bookingInfo.SecurityName}",
-        //    });
-
-        //    if (bookingInfo.BookingType == BookingType.Customer)
-        //    {
-        //        journal.AddDebitEntry(new()
-        //        {
-        //            debitAccountNumber = accountingInfo.portfolio.AccountNumber,
-        //            debitAmount = AsPositive(transaction.Consideration),
-        //            debitNarration = $"Consideration, Sale of {bookingInfo.SecurityName} {bookingInfo.Portfolio_Type_Category.ToString()}"
-        //        });
-
-        //        journal.AddCreditEntry(new()
-        //        {
-        //            creditAccountNumber = glMapping.CBN_NostroAccount,
-        //            creditAmount = AsPositive(transaction.Consideration),
-        //            creditNarration = $"Booking Consideration {bookingInfo.SecurityName} {bookingInfo.Portfolio_Type_Category.ToString()}/ {bookingInfo.Portfolio_Type_Sub_Category.ToString()}"
-        //        });
-        //    }
-
-        //    journal.ValidateJournal(user);
-
-        //    journal.valueDate = transaction.ValueDate;
-        //    journal.isFuture = transaction.IsFutureTransaction;
-
-        //    var journalResponse = await _journalPostService.PostJournal(journal, user, token);
-
-        //    transaction.JournalPayload = System.Text.Json.JsonSerializer.Serialize(journal);
-        //    transaction.JournalResponse = System.Text.Json.JsonSerializer.Serialize(journalResponse);
-        //    transaction.TransactionId = journalResponse?.value?.transactionId;
-        //    transaction.CustomerAccountNumber = accountingInfo.portfolio?.AccountNumber;
-        //    transaction.BankInternalAccount = glMapping.CBN_NostroAccount;
-        //}
-
-        //line 16
-
-        //over selling a long position
+        /// <summary>
+        /// Over-selling a long position for FVOCI
+        /// Per FVOCI spec: When selling more than the current position, the long portion
+        /// must be fully unwound (with OCI recycling) and the excess becomes a short position.
+        ///
+        /// This method handles the over-sell entries with separated premium/discount
+        /// accounts and OCI recycling on the disposed long portion.
+        /// </summary>
         public async Task Fvoci_OverSell(Guid bookingId, Guid requestId, SecurityTransaction transaction, AppUser user, string token)
         {
             var accountingInfo = await Initialize(bookingId);
@@ -610,24 +412,19 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
                 FaceValue = -(transaction.FaceValue),
                 CouponRate = productInfo.CouponRate.Value,
                 Interval = productInfo.CouponFrequency.Value,
-
                 ValueDate = bookingInfo.ValueDate,
                 MaturityDate = productInfo.MaturityDate,
-
             }).Data;
 
             JournalPostModel journal = new()
             {
                 currencyCode = accountingInfo.product.Currency,
-                reconciliationRemarks = $"Short sale for security {bookingInfo.SecurityCode}",
+                reconciliationRemarks = $"Over-sell for security {bookingInfo.SecurityCode} FVOCI",
                 transactionSubSource = TransactionSubSource.SALEOFSECURITIES,
+                requestId = transaction.JournalPostingReference
             };
 
-            //Facevalue Account           1,000,000.00
-            //Coupon Receivable           9,861.88
-            //Discount / Premium          10, 000.00
-            //CBN Nostro(consideration)   999, 861.88
-
+            // DR: FVOCI Investment Securities – Face Value (derecognise)
             journal.AddDebitEntry(new()
             {
                 debitAccountNumber = glMapping.FaceValueAccount,
@@ -635,26 +432,87 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
                 debitNarration = $"Face Value, Sale of {bookingInfo.SecurityName}"
             });
 
-            journal.AddDebitEntry(new()
+            // DR: Accrued Interest Receivable
+            if (calc.CouponReceivable != 0)
             {
-                debitAccountNumber = glMapping.CouponRecievableAccount,
-                debitAmount = AsPositive(calc.CouponReceivable),
-                debitNarration = $"Consideration, Sale of {bookingInfo.SecurityName}"
-            });
+                journal.AddDebitEntry(new()
+                {
+                    debitAccountNumber = glMapping.CouponRecievableAccount,
+                    debitAmount = AsPositive(calc.CouponReceivable),
+                    debitNarration = $"Accrued interest receivable, Sale of {bookingInfo.SecurityName}"
+                });
+            }
 
-            journal.AddCreditEntry(new()
+            // Premium/Discount: cleanly separated per FVOCI spec
+            if (calc.Premium > 0)
             {
-                creditAccountNumber = glMapping.Discount_PremiumAccount,
-                creditAmount = AsPositive(calc.DiscountPremiumAmount),
-                creditNarration = $"Premium/Discount Sale of {bookingInfo.SecurityName}",
-            });
+                // CR Premium on Securities (unwind premium)
+                journal.AddCreditEntry(new()
+                {
+                    creditAccountNumber = glMapping.PremiumAccount,
+                    creditAmount = AsPositive(calc.Premium),
+                    creditNarration = $"Premium unwind, Sale of {bookingInfo.SecurityName}",
+                });
+            }
+            else if (calc.Discount > 0)
+            {
+                // DR Discount on Securities (unwind discount)
+                journal.AddDebitEntry(new()
+                {
+                    debitAccountNumber = glMapping.Discount_PremiumAccount,
+                    debitAmount = AsPositive(calc.Discount),
+                    debitNarration = $"Discount unwind, Sale of {bookingInfo.SecurityName}",
+                });
+            }
 
+            // CR: Cash / Settlement
             journal.AddCreditEntry(new()
             {
                 creditAccountNumber = glMapping.CBN_NostroAccount,
                 creditAmount = AsPositive(calc.BondConsideration),
-                creditNarration = $"consideration Sale of {bookingInfo.SecurityName}",
+                creditNarration = $"Settlement, Sale of {bookingInfo.SecurityName}",
             });
+
+            // OCI RECYCLING ON DISPOSAL (FVOCI signature rule)
+            // Recycle the entire OCI balance since this is over-selling (full disposal of long)
+            var ociBalance = bookingInfo.Mtm_Adjustment_Amount;
+            if (ociBalance != 0 && !string.IsNullOrEmpty(glMapping.ReserveAccount))
+            {
+                if (ociBalance > 0)
+                {
+                    // Recycling unrealised gain from OCI to P&L
+                    journal.AddDebitEntry(new()
+                    {
+                        debitAccountNumber = glMapping.ReserveAccount,
+                        debitAmount = AsPositive(ociBalance),
+                        debitNarration = $"OCI Recycling on Disposal, {bookingInfo.SecurityName}"
+                    });
+
+                    journal.AddCreditEntry(new()
+                    {
+                        creditAccountNumber = glMapping.PorLAccount,
+                        creditAmount = AsPositive(ociBalance),
+                        creditNarration = $"OCI Recycled to P&L, {bookingInfo.SecurityName}"
+                    });
+                }
+                else
+                {
+                    // Recycling unrealised loss from OCI to P&L
+                    journal.AddCreditEntry(new()
+                    {
+                        creditAccountNumber = glMapping.ReserveAccount,
+                        creditAmount = AsPositive(ociBalance),
+                        creditNarration = $"OCI Recycling on Disposal, {bookingInfo.SecurityName}"
+                    });
+
+                    journal.AddDebitEntry(new()
+                    {
+                        debitAccountNumber = glMapping.PorLAccount,
+                        debitAmount = AsPositive(ociBalance),
+                        debitNarration = $"OCI Recycled to P&L, {bookingInfo.SecurityName}"
+                    });
+                }
+            }
 
             journal.ValidateJournal(user);
 
@@ -672,254 +530,3 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
 
     }
 }
-
-
-
-
-//if (calc.DiscountPremiumAmount < 0)
-//{
-//    journal.AddDebitEntry(new()
-//    {
-//        debitAccountNumber = glMapping.Discount_PremiumAccount,
-//        debitAmount = AsPositive(calc.DiscountPremiumAmount),
-//        debitNarration = $"Premium/Discount Sale of {bookingInfo.SecurityName}",
-
-//    });
-//}
-//else
-//{
-//    journal.AddCreditEntry(new()
-//    {
-//        creditAccountNumber = glMapping.Discount_PremiumAccount,
-//        creditAmount = AsPositive(calc.DiscountPremiumAmount),
-//        creditNarration = $"Premium/Discount Sale of {bookingInfo.SecurityName}",
-
-//    });
-//}
-
-//journal.AddCreditEntry(new()
-//{
-//    creditAccountNumber = glMapping.FaceValueAccount,
-//    creditAmount = AsPositive(transaction.FaceValue),
-//    creditNarration = $"Facevalue, Sale of {bookingInfo.SecurityName}"
-//});
-
-//journal.AddCreditEntry(new()
-//{
-//    creditAccountNumber = glMapping.CouponRecievableAccount,
-//    creditAmount = AsPositive(calc.CouponReceivable),
-//    creditNarration = $"Sale of {bookingInfo.SecurityName}"
-//});
-
-
-//Facevalue Account               1,000,000.00
-//Coupon Receivable               9,861.88
-//Discount / Premium              10, 000.00
-//CBN Nostro(consideration)       999, 861.88
-
-//journal.AddDebitEntry(new()
-//{
-//    debitAccountNumber = glMapping.CBN_NostroAccount,
-//    debitAmount = AsPositive(calc.BondConsideration),
-//    debitNarration = $"Consideration, Sale of {bookingInfo.SecurityName}"
-//});
-
-//journal.AddDebitEntry(new()
-//{
-//    debitAccountNumber = glMapping.Discount_PremiumAccount,
-//    debitAmount = AsPositive(bookingInfo.Discount_Premium),
-//    debitNarration = $"Premium/Discount Sale of {bookingInfo.SecurityName}",
-
-//});
-
-////TODO: why mupleple discount/premium value
-
-//if (calc.DiscountPremiumAmount < 0)
-//{
-//    journal.AddDebitEntry(new()
-//    {
-//        debitAccountNumber = glMapping.Discount_PremiumAccount,
-//        debitAmount = calc.DiscountPremiumAmount,
-//        debitNarration = $"Premium/Discount Sale of {bookingInfo.SecurityName}",
-
-//    });
-//}
-//else
-//{
-//    journal.AddCreditEntry(new()
-//    {
-//        creditAccountNumber = glMapping.Discount_PremiumAccount,
-//        creditAmount = calc.DiscountPremiumAmount,
-//        creditNarration = $"Premium/Discount Sale of {bookingInfo.SecurityName}",
-
-//    });
-//}
-
-//journal.AddCreditEntry(new()
-//{
-//    creditAccountNumber = glMapping.Mtm_Adjustment_Account,
-//    creditAmount = bookingInfo.Mtm_Adjustment_Amount,
-//    creditNarration = $"MTM adjustment, Sale of {bookingInfo.SecurityName}"
-//});
-
-//journal.AddDebitEntry(new()
-//{
-//    debitAccountNumber = glMapping.ReserveAccount,
-//    debitAmount = AsPositive(bookingInfo.Mtm_Adjustment_Amount),
-//    debitNarration = $"Reserve Sale of {bookingInfo.SecurityName}",
-
-//});
-
-//journal.AddCreditEntry(new()
-//{
-//    creditAccountNumber = glMapping.PorLAccount,
-//    creditAmount = AsPositive(bookingInfo.Mtm_Adjustment_Amount),
-//    creditNarration = $"Sale of {bookingInfo.SecurityName}"
-//});
-
-//journal.AddCreditEntry(new()
-//{
-//    creditAccountNumber = glMapping.NewInvestmentAccount,
-//    creditAmount = AsPositive(transaction.FaceValue),
-//    creditNarration = $"AFS Bond, Sale of {bookingInfo.SecurityName}"
-//});
-
-//journal.AddCreditEntry(new()
-//{
-//    creditAccountNumber = glMapping.CouponRecievableAccount,
-//    creditAmount = AsPositive(calc.CouponReceivable),
-//    creditNarration = $"Sale of {bookingInfo.SecurityName}"
-//});
-
-//var total = calc.BondConsideration + (-bookingInfo.Discount_Premium) + calc.DiscountPremiumAmount + (-bookingInfo.Mtm_Adjustment_Amount) + (-transaction.FaceValue) + (-calc.CouponReceivable);
-
-////TODO: PL Amount
-////if (total < 0)
-////{
-////    journal.AddDebitEntry(new()
-////    {
-////        debitAccountNumber = glMapping.PorLAccount,
-////        debitAmount = AsPositive(total),
-////        debitNarration = $"Sale of {bookingInfo.SecurityName}"
-////    });
-////}
-////else
-////{
-////    journal.AddCreditEntry(new()
-////    {
-////        creditAccountNumber = glMapping.PorLAccount,
-////        creditAmount = AsPositive(total),
-////        creditNarration = $"Sale of {bookingInfo.SecurityName}"
-////    });
-
-////}
-
-//if (total < 0)
-//{
-//    journal.AddDebitEntry(new()
-//    {
-//        debitAccountNumber = glMapping.PorLAccount,
-//        debitAmount = AsPositive(total),
-//        debitNarration = $"Sale of {bookingInfo.SecurityName}"
-//    });
-//}
-//else
-//{
-//    journal.AddCreditEntry(new()
-//    {
-//        creditAccountNumber = glMapping.PorLAccount,
-//        creditAmount = AsPositive(total),
-//        creditNarration = $"Sale of {bookingInfo.SecurityName}"
-//    });
-
-//}
-
-/*
-FVOCI LONG + SELL
-journal.AddDebitEntry(new()
-            {
-                debitAccountNumber = glMapping.CBN_NostroAccount,
-                debitAmount = AsPositive(transaction.Consideration),
-                debitNarration = $"Consideration, Sale of {bookingInfo.SecurityName}"
-            });
-
-            if (calc.DiscountPremiumAmountShortBuyLongSale < 0)
-            {
-                journal.AddDebitEntry(new()
-                {
-                    debitAccountNumber = glMapping.Discount_PremiumAccount,
-                    debitAmount = AsPositive(calc.DiscountPremiumAmountShortBuyLongSale),
-                    debitNarration = $"discount/premium Sale of {bookingInfo.SecurityName}"
-                });
-            }
-            else
-            {
-                journal.AddCreditEntry(new()
-                {
-                    creditAccountNumber = glMapping.Discount_PremiumAccount,
-                    creditAmount = AsPositive(calc.DiscountPremiumAmountShortBuyLongSale),
-                    creditNarration = $"discount/premium Sale of {bookingInfo.SecurityName}"
-                });
-            }
-
-            journal.AddCreditEntry(new()
-            {
-                creditAccountNumber = glMapping.Mtm_Adjustment_Account,
-                creditAmount = AsPositive(calc.MtmAdjtAmtLongSaleShortBuy),
-                creditNarration = $"MTM  {bookingInfo.SecurityName}"
-            });
-
-            journal.AddDebitEntry(new()
-            {
-                debitAccountNumber = glMapping.ReserveAccount,
-                debitAmount = AsPositive(calc.MtmAdjtAmtLongSaleShortBuy),
-                debitNarration = $"Reserve -Sale of {bookingInfo.SecurityName}"
-            });
-
-            journal.AddCreditEntry(new()
-            {
-                creditAccountNumber = glMapping.PorLAccount,
-                creditAmount = AsPositive(calc.MtmAdjtAmtLongSaleShortBuy),
-                creditNarration = $"P or Loss of {bookingInfo.SecurityName}"
-            });
-
-            journal.AddCreditEntry(new()
-            {
-                creditAccountNumber = glMapping.NewInvestmentAccount,
-                creditAmount = AsPositive(transaction.FaceValue),
-                creditNarration = $"Face value of {bookingInfo.SecurityName}"
-            });
-
-            journal.AddCreditEntry(new()
-            {
-                creditAccountNumber = glMapping.CouponRecievableAccount,
-                creditAmount = AsPositive(calc.CouponReceivable),
-                creditNarration = $"Coupon {bookingInfo.SecurityName}"
-            });
-
-            var total = transaction.Consideration + calc.DiscountPremiumAmountShortBuyLongSale + calc.MtmAdjtAmtLongSaleShortBuy + -(transaction.FaceValue) + -(calc.CouponReceivable);
-            total = total * -1;
-
-            //journal.creditEntries.Sum(c => c.creditAmount) + journal.debitEntries.Sum(c => c.debitAmount);
-            //TODO: SET p OR L Amount
-
-            if (total < 0)
-            {
-                journal.AddDebitEntry(new()
-                {
-                    debitAccountNumber = glMapping.PorLAccount,
-                    debitAmount = AsPositive(total),
-                    debitNarration = $"P or Loss of {bookingInfo.SecurityName}"
-                });
-            }
-            else
-            {
-                journal.AddCreditEntry(new()
-                {
-                    creditAccountNumber = glMapping.PorLAccount,
-                    creditAmount = AsPositive(total),
-                    creditNarration = $"P or Loss of {bookingInfo.SecurityName}"
-                });
-            }
-
- */
