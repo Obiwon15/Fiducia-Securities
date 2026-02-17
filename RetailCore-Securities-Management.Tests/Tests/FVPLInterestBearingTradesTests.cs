@@ -38,7 +38,7 @@ namespace InterestBearingTrades.CompleteIntegrationTests
     /// - FVPL_AdditionalBuy (lines 288-370)
     /// - ShortBuy (lines 460-605)
     /// </summary>
-    public class InterestBearingTradesCompleteTests
+    public class FVPLInterestBearingTradesTests
     {
         private const string INSTRUMENT_NAME = "FGN 12.00% 2028";
         private const string SECURITY_CODE = "FGN-2028-12";
@@ -63,7 +63,7 @@ namespace InterestBearingTrades.CompleteIntegrationTests
         // Track journal entries created
         private List<JournalPostModel> _journalEntries = new List<JournalPostModel>();
 
-        public InterestBearingTradesCompleteTests()
+        public FVPLInterestBearingTradesTests()
         {
             _mockBookingRepo = new Mock<IGenericRepository<SecurityBooking>>();
             _mockProductRepo = new Mock<IGenericRepository<Product>>();

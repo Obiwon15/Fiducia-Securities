@@ -97,10 +97,20 @@ namespace RetailCore_Securities_Management.Domain.Entities.Booking
         public decimal Premium { get; set; }
         public decimal Discount { get; set; }
         public decimal CouponRate { get; set; }
-
-        /// <summary>
-        /// Coupon frequency (e.g., 2 for semi-annual)
-        /// </summary>
+        public decimal SettledAccruedInterest { get; set; }
+        public decimal UnSettledAccruedInterest { get; set; }
+        public decimal SettledBookValue { get; set; }
+        public decimal UnsettledBookValue { get; set; }
+        [NotMapped]
+        public decimal TotalBookValue => SettledBookValue + UnsettledBookValue;
+        public decimal SettledFaceValue { get; set; }
+        public decimal UnsettledFaceValue { get; set; }
+        public decimal SettledConsideration { get; set; }
+        public decimal UnsettledConsideration { get; set; }
+        public decimal SettledPremium { get; set; }
+        public decimal SettledDiscount { get; set; }
+        public decimal UnsettledPremium { get; set; }
+        public decimal UnsettledDiscount { get; set; }
         public int CouponFrequency { get; set; }
    
         [NotMapped]
