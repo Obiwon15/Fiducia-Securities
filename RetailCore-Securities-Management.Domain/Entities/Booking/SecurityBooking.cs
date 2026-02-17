@@ -98,7 +98,7 @@ namespace RetailCore_Securities_Management.Domain.Entities.Booking
         public decimal Discount { get; set; }
         public decimal CouponRate { get; set; }
         public decimal SettledAccruedInterest { get; set; }
-        public decimal UnSettledAccruedInterest { get; set; }
+        public decimal UnsettledAccruedInterest { get; set; }
         public decimal SettledBookValue { get; set; }
         public decimal UnsettledBookValue { get; set; }
         [NotMapped]
