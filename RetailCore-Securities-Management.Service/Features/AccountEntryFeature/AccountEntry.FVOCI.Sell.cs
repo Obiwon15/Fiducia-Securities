@@ -109,12 +109,13 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
             }
 
             // CR: FVOCI Fair Value Adjustment (reverse pro-rata valuation layer)
-            if (calc.MtmAdjtAmtLongSaleShortBuy != 0)
+            // Per FVOCI spec: OCI_unwind = FVOCI Valuation Reserve × Ratio (pro-rata)
+            if (ociUnwind != 0)
             {
                 journal.AddCreditEntry(new()
                 {
                     creditAccountNumber = glMapping.Mtm_Adjustment_Account,
-                    creditAmount = AsPositive(calc.MtmAdjtAmtLongSaleShortBuy),
+                    creditAmount = AsPositive(ociUnwind),
                     creditNarration = $"FVOCI Fair Value Adjustment reversal, {bookingInfo.SecurityName}"
                 });
             }
@@ -127,9 +128,19 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
                 creditNarration = $"Face value of {bookingInfo.SecurityName}"
             });
 
-            // CR: Accrued Interest Receivable
+            // Accrued Interest Leg (Received from buyer)
+            // Per FVOCI spec: AI on sale is interest receivable, not gain/loss
             if (calc.CouponReceivable != 0)
             {
+                // DR: Cash / Settlement (Accrued Interest portion received from buyer)
+                journal.AddDebitEntry(new()
+                {
+                    debitAccountNumber = glMapping.CBN_NostroAccount,
+                    debitAmount = AsPositive(calc.CouponReceivable),
+                    debitNarration = $"Accrued Interest Received, {bookingInfo.SecurityName}"
+                });
+
+                // CR: Accrued Interest Receivable (reduce the receivable)
                 journal.AddCreditEntry(new()
                 {
                     creditAccountNumber = glMapping.CouponRecievableAccount,
@@ -230,6 +241,9 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
             journal.isFuture = transaction.IsFutureTransaction;
 
             var journalResponse = await _journalPostService.PostJournal(journal, user, token);
+
+            transaction.Premium = premiumSold;
+            transaction.Discount = discountSold;
 
             transaction.JournalPayload = System.Text.Json.JsonSerializer.Serialize(journal);
             transaction.JournalResponse = System.Text.Json.JsonSerializer.Serialize(journalResponse);
@@ -364,14 +378,14 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
                 journal.AddDebitEntry(new()
                 {
                     debitAccountNumber = accountingInfo.portfolio.AccountNumber,
-                    debitAmount = AsPositive(transaction.Consideration),
+                    debitAmount = AsPositive(calc.BondConsideration),
                     debitNarration = $"Customer Short Sale Debit, {bookingInfo.SecurityName} FVOCI"
                 });
 
                 journal.AddCreditEntry(new()
                 {
                     creditAccountNumber = glMapping.CBN_NostroAccount,
-                    creditAmount = AsPositive(transaction.Consideration),
+                    creditAmount = AsPositive(calc.BondConsideration),
                     creditNarration = $"Customer Short Sale Credit, {bookingInfo.SecurityName} FVOCI"
                 });
             }
