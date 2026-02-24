@@ -13,7 +13,6 @@
 
         public static SecurityBooking porfolioUpdateForSell(this SecurityBooking booking, SecurityTransaction tx)
         {
-
             booking.Consideration = (booking.Consideration - tx.Consideration);
             booking.FaceValue = (booking.FaceValue - tx.FaceValue);
             booking.Position = (booking.Position - tx.FaceValue);
