@@ -13,7 +13,6 @@
 
         public static SecurityBooking porfolioUpdateForSell(this SecurityBooking booking, SecurityTransaction tx)
         {
-
             booking.Consideration = (booking.Consideration - tx.Consideration);
             booking.FaceValue = (booking.FaceValue - tx.FaceValue);
             booking.Position = (booking.Position - tx.FaceValue);
@@ -23,9 +22,14 @@
             booking.BookValue = booking.FaceValue + booking.Premium - booking.Discount;
             booking.Discount_Premium = booking.Premium - booking.Discount;
 
-            booking.WeightedAverage = (booking.BookValue / booking.FaceValue) * 100;
+            //booking.WeightedAverage = (booking.BookValue / booking.FaceValue) * 100;
 
             //CalculateWeightedAveragePrice(booking, tx);
+
+            if (booking.FaceValue > 0)
+                booking.WeightedAverage = (booking.BookValue / booking.FaceValue) * 100;
+            else
+                booking.WeightedAverage = 0;
 
             return booking;
 
