@@ -1699,6 +1699,8 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                 case Portfolio_Type_Category.FVOCI:
                     await _accountingEntry.Fvoci_ShortSale(securityBookingId, requestId, securityTransaction, user, token, calc);
                     break;
+                case Portfolio_Type_Category.Amortized_Cost:
+                    throw new ValidationException("Short selling is not allowed for HTM (Amortised Cost) portfolios.");
             }
         }
 
@@ -1804,13 +1806,25 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                             await _accountingEntry.Fvoci_AdditionalBuy(securityBooking.Id, request.Id, user, securityTransaction, token, calc);
                             break;
                         case Portfolio_Type_Category.Amortized_Cost:
-                            await _accountingEntry.Amortised_Buy(securityBooking.Id, request.Id, user, securityTransaction, token, calc);
+                            await _accountingEntry.Amortised_AdditionalBuy(securityBooking.Id, request.Id, user, securityTransaction, token, calc);
                             break;
                     }
                 }
                 else
                 {
-                    await _accountingEntry.LongplusSell(securityBooking.Id, request.Id, user, securityTransaction, token, securityBooking);
+                    // Customer additional buy: bank side is a sell entry
+                    switch (model.Portfolio_Type_Category.Value)
+                    {
+                        case Portfolio_Type_Category.FVPL:
+                            await _accountingEntry.LongplusSell(securityBooking.Id, request.Id, user, securityTransaction, token, securityBooking);
+                            break;
+                        case Portfolio_Type_Category.FVOCI:
+                            await _accountingEntry.Fvoci_LongplusSell(securityBooking.Id, request.Id, user, securityTransaction, token, securityBooking);
+                            break;
+                        case Portfolio_Type_Category.Amortized_Cost:
+                            await _accountingEntry.Amortised_LongplusSell(securityBooking.Id, request.Id, user, securityTransaction, token, securityBooking);
+                            break;
+                    }
                 }
 
                 if (!securityTransaction.IsFutureTransaction)
@@ -1842,6 +1856,8 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                     else
                         await _accountingEntry.Fvoci_ShortSale(securityBooking.Id, request.Id, securityTransaction, user, token, calc);
                     break;
+                case Portfolio_Type_Category.Amortized_Cost:
+                    throw new ValidationException("Short positions are not allowed for HTM (Amortised Cost) portfolios.");
             }
         }
 
@@ -2087,6 +2103,9 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                     case Portfolio_Type_Category.FVOCI:
                         await _accountingEntry.Fvoci_LongplusSell(securityBookingId, requestId, user, transaction, token, existingSecurity);
                         break;
+                    case Portfolio_Type_Category.Amortized_Cost:
+                        await _accountingEntry.Amortised_LongplusSell(securityBookingId, requestId, user, transaction, token, existingSecurity);
+                        break;
                 }
             }
             else // Customer
@@ -2111,6 +2130,9 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                     case Portfolio_Type_Category.FVOCI:
                         await _accountingEntry.Fvoci_LongplusSell(securityBookingId, requestId, user, transaction, token, existingSecurity);
                         break;
+                    case Portfolio_Type_Category.Amortized_Cost:
+                        await _accountingEntry.Amortised_LongplusSell(securityBookingId, requestId, user, transaction, token, existingSecurity);
+                        break;
                 }
             }
         }
@@ -2132,6 +2154,8 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                 case Portfolio_Type_Category.FVOCI:
                     await _accountingEntry.Fvoci_ShortSale(securityBookingId, requestId, transaction, user, token, calc);
                     break;
+                case Portfolio_Type_Category.Amortized_Cost:
+                    throw new ValidationException("Short selling is not allowed for HTM (Amortised Cost) portfolios.");
             }
         }
 

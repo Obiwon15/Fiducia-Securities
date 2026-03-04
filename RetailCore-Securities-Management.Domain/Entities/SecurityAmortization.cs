@@ -30,5 +30,11 @@ namespace RetailCore_Securities_Management.Domain.Entities
         //public string SecurityAssetGl { get; set; } // NGN1LPL06A255 // to be added as env credit
         //public string InterestIncomeGl { get; set; } // PROD1NGNGT3XA126104A255  // to be addede as env debit
         public DateTime CreatedAt { get; set; }
+
+        // HTM GL Accounts from PortfolioCategory (populated by stored procedure or service)
+        public string PremiumAccount { get; set; }
+        public string DiscountPremiumAccount { get; set; }
+        public string InterestIncomeAccount { get; set; }
+        public string PorLAccount { get; set; }
     }
 }

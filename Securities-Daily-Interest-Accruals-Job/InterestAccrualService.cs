@@ -156,11 +156,18 @@ public class InterestAccrualService : IInterestAccrualService
                     continue;
                 }
 
+                // For HTM (Amortized_Cost): use InterestIncomeAccount if available, otherwise fall back to PorLAccount
+                // Per HTM Spec: DR Accrued Interest Receivable, CR Interest Income (EIR-based)
+                var incomeAccount = portfolioCategory.Category == Portfolio_Type_Category.Amortized_Cost
+                    && !string.IsNullOrEmpty(portfolioCategory.InterestIncomeAccount)
+                    ? portfolioCategory.InterestIncomeAccount
+                    : portfolioCategory.PorLAccount;
+
                 // Prepare journal entries using portfolio accounts
                 var journalResponse = await PostToLedgerForDailyInterestAccural(
                                 totalAccrualAmount,
                                 portfolioCategory.CouponRecievableAccount,  // Debit - Accrued Interest Receivable
-                                portfolioCategory.PorLAccount,  // Credit - Interest Income Account
+                                incomeAccount,  // Credit - Interest Income Account (EIR-based for HTM)
                                 productIds?.FirstOrDefault()?.Currency ?? "NGN",
                                 $"Daily Interest Accrual - {portfolioCategory.Category}",
                                   productIds?.FirstOrDefault()?.Approved_By_BranchName,
