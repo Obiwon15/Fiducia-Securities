@@ -5,25 +5,11 @@
 namespace RetailCore_Securities_Management.Infrastructure.Migrations
 {
     /// <inheritdoc />
-    public partial class NewColumnsToPortfolioCategoriesTables : Migration
+    public partial class AddNewColumnsToPortfolioCategory : Migration
     {
         /// <inheritdoc />
         protected override void Up(MigrationBuilder migrationBuilder)
         {
-            migrationBuilder.AddColumn<decimal>(
-                name: "SettledAccruedInterest",
-                table: "SecurityBookings",
-                type: "numeric",
-                nullable: false,
-                defaultValue: 0m);
-
-            migrationBuilder.AddColumn<decimal>(
-                name: "UnsettledAccruedInterest",
-                table: "SecurityBookings",
-                type: "numeric",
-                nullable: false,
-                defaultValue: 0m);
-
             migrationBuilder.AddColumn<string>(
                 name: "DiscountPremiumAccount",
                 table: "SecurityAmortization",
@@ -65,16 +51,8 @@ namespace RetailCore_Securities_Management.Infrastructure.Migrations
         protected override void Down(MigrationBuilder migrationBuilder)
         {
             migrationBuilder.DropColumn(
-                name: "SettledAccruedInterest",
-                table: "SecurityBookings");
-
-            migrationBuilder.DropColumn(
-                name: "UnsettledAccruedInterest",
-                table: "SecurityBookings");
-
-            migrationBuilder.DropColumn(
-                name: "DiscountPremiumAccount",
-                table: "SecurityAmortization");
+              name: "DiscountPremiumAccount",
+              table: "SecurityAmortization");
 
             migrationBuilder.DropColumn(
                 name: "InterestIncomeAccount",

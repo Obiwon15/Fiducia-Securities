@@ -12,7 +12,7 @@ using RetailCore_Securities_Management.Infrastructure;
 namespace RetailCore_Securities_Management.Infrastructure.Migrations
 {
     [DbContext(typeof(SecurityDbContext))]
-    [Migration("20260304120027_NewColumnsToPortfolioCategoriesTables")]
+    [Migration("20260304123810_NewColumnsToPortfolioCategoriesTables")]
     partial class NewColumnsToPortfolioCategoriesTables
     {
         /// <inheritdoc />
