@@ -73,6 +73,13 @@ namespace RetailCore_Securities_Management.Domain.Entities.GLMapping
         public string PremiumAccount { get; set; }
         public string PremiumAccountName { get; set; }
 
+        /// <summary>
+        /// Interest Income Account for HTM (Amortised Cost)
+        /// Per HTM Spec: EIR-based interest income is credited here during daily accrual.
+        /// Journal: DR Accrued Interest Receivable, CR Interest Income (EIR-based)
+        /// </summary>
+        public string InterestIncomeAccount { get; set; }
+        public string InterestIncomeAccountName { get; set; }
 
         #region Treasury Bill
         // FVPL

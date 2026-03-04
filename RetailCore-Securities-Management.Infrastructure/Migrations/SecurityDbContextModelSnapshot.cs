@@ -772,6 +772,9 @@ namespace RetailCore_Securities_Management.Infrastructure.Migrations
                     b.Property<DateOnly?>("SettleDate")
                         .HasColumnType("date");
 
+                    b.Property<decimal>("SettledAccruedInterest")
+                        .HasColumnType("numeric");
+
                     b.Property<decimal>("SettledBookValue")
                         .HasColumnType("numeric");
 
@@ -810,6 +813,9 @@ namespace RetailCore_Securities_Management.Infrastructure.Migrations
 
                     b.Property<string>("TransactionId")
                         .HasColumnType("text");
+
+                    b.Property<decimal>("UnsettledAccruedInterest")
+                        .HasColumnType("numeric");
 
                     b.Property<decimal>("UnsettledBookValue")
                         .HasColumnType("numeric");
@@ -1889,6 +1895,12 @@ namespace RetailCore_Securities_Management.Infrastructure.Migrations
                     b.Property<string>("InterestExpenseAccountName")
                         .HasColumnType("text");
 
+                    b.Property<string>("InterestIncomeAccount")
+                        .HasColumnType("text");
+
+                    b.Property<string>("InterestIncomeAccountName")
+                        .HasColumnType("text");
+
                     b.Property<string>("Mtm_Adjustment_Account")
                         .HasColumnType("text");
 
@@ -2819,6 +2831,9 @@ namespace RetailCore_Securities_Management.Infrastructure.Migrations
                     b.Property<decimal>("CurrentCarryingValue")
                         .HasColumnType("numeric");
 
+                    b.Property<string>("DiscountPremiumAccount")
+                        .HasColumnType("text");
+
                     b.Property<decimal>("FaceValue")
                         .HasColumnType("numeric");
 
@@ -2834,14 +2849,23 @@ namespace RetailCore_Securities_Management.Infrastructure.Migrations
                     b.Property<decimal>("InitialPrice")
                         .HasColumnType("numeric");
 
+                    b.Property<string>("InterestIncomeAccount")
+                        .HasColumnType("text");
+
                     b.Property<DateTime>("LastAmortizationDate")
                         .HasColumnType("timestamp with time zone");
 
                     b.Property<DateTime>("MaturityDate")
                         .HasColumnType("timestamp with time zone");
 
+                    b.Property<string>("PorLAccount")
+                        .HasColumnType("text");
+
                     b.Property<int>("Portfolio_Type_Category")
                         .HasColumnType("integer");
+
+                    b.Property<string>("PremiumAccount")
+                        .HasColumnType("text");
 
                     b.Property<decimal>("PremiumOrDiscountAmount")
                         .HasColumnType("numeric");

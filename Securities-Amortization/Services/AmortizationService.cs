@@ -244,8 +244,6 @@ namespace Securities_Amortization.Services
         }
         public async Task<JournalPostResponse> JournalPostAmortizationsed(SecurityAmortization amortization, decimal amount, decimal Consideration, string branchCode)
         {
-            
-
             JournalPostModel journal = new()
             {
                 currencyCode = amortization.Currency,
@@ -253,25 +251,95 @@ namespace Securities_Amortization.Services
                 transactionSubSource = TransactionSubSource.PURCHASEOFSECURITIES,
                 requestId = Guid.NewGuid().ToString(),
             };
-            journal.AddDebitEntry(new()
-            {
-                debitAccountNumber = Environment.GetEnvironmentVariable(EnvNames.InterestIncomeGl),
-                debitAmount = amount,
-                debitNarration = $"Amortization for {amortization.SecurityName} security"
-            });
 
-            journal.AddCreditEntry(new()
+            // ═══════════════════════════════════════════════════════════════════════
+            // For HTM (Amortized_Cost): Use portfolio-level GL accounts
+            // Per HTM Spec:
+            //   Premium Amortisation: DR Interest Income/P&L, CR Premium on HTM Securities
+            //   Discount Accretion:   DR Discount on HTM Securities, CR Interest Income/P&L
+            //
+            // The amortisation component is the difference between EIR-based interest
+            // and coupon accrual. If total discount > 0 (FV > Carrying), the carrying
+            // value accretes up; if < 0 (premium), the carrying value amortises down.
+            // ═══════════════════════════════════════════════════════════════════════
+            if (amortization.Portfolio_Type_Category == Portfolio_Type_Category.Amortized_Cost)
             {
-                creditAccountNumber = Environment.GetEnvironmentVariable(EnvNames.SecurityAssetGl),
-                creditAmount = amount,
-                creditNarration = $"Amortization for {amortization.SecurityName} security"
-            });
+                var incomeAccount = !string.IsNullOrEmpty(amortization.InterestIncomeAccount)
+                    ? amortization.InterestIncomeAccount
+                    : !string.IsNullOrEmpty(amortization.PorLAccount)
+                        ? amortization.PorLAccount
+                        : Environment.GetEnvironmentVariable(EnvNames.InterestIncomeGl);
+
+                // totalDiscount = InitialFaceValue - CurrentCarryingValue
+                // If positive: bond was bought at discount (carrying < face) -> accretion
+                // If negative: bond was bought at premium (carrying > face) -> amortisation
+                var totalDiscount = amortization.InitialFaceValue - amortization.CurrentCarryingValue;
+
+                if (totalDiscount >= 0)
+                {
+                    // Discount Accretion: DR Discount Account, CR Interest Income
+                    var discountAccount = !string.IsNullOrEmpty(amortization.DiscountPremiumAccount)
+                        ? amortization.DiscountPremiumAccount
+                        : Environment.GetEnvironmentVariable(EnvNames.SecurityAssetGl);
+
+                    journal.AddDebitEntry(new()
+                    {
+                        debitAccountNumber = discountAccount,
+                        debitAmount = Math.Abs(amount),
+                        debitNarration = $"Discount Accretion for {amortization.SecurityName}"
+                    });
+
+                    journal.AddCreditEntry(new()
+                    {
+                        creditAccountNumber = incomeAccount,
+                        creditAmount = Math.Abs(amount),
+                        creditNarration = $"Discount Accretion Income for {amortization.SecurityName}"
+                    });
+                }
+                else
+                {
+                    // Premium Amortisation: DR Interest Income/P&L, CR Premium Account
+                    var premiumAccount = !string.IsNullOrEmpty(amortization.PremiumAccount)
+                        ? amortization.PremiumAccount
+                        : Environment.GetEnvironmentVariable(EnvNames.SecurityAssetGl);
+
+                    journal.AddDebitEntry(new()
+                    {
+                        debitAccountNumber = incomeAccount,
+                        debitAmount = Math.Abs(amount),
+                        debitNarration = $"Premium Amortisation for {amortization.SecurityName}"
+                    });
+
+                    journal.AddCreditEntry(new()
+                    {
+                        creditAccountNumber = premiumAccount,
+                        creditAmount = Math.Abs(amount),
+                        creditNarration = $"Premium Amortisation for {amortization.SecurityName}"
+                    });
+                }
+            }
+            else
+            {
+                // Non-HTM amortization: use original env-var based approach
+                journal.AddDebitEntry(new()
+                {
+                    debitAccountNumber = Environment.GetEnvironmentVariable(EnvNames.InterestIncomeGl),
+                    debitAmount = amount,
+                    debitNarration = $"Amortization for {amortization.SecurityName} security"
+                });
+
+                journal.AddCreditEntry(new()
+                {
+                    creditAccountNumber = Environment.GetEnvironmentVariable(EnvNames.SecurityAssetGl),
+                    creditAmount = amount,
+                    creditNarration = $"Amortization for {amortization.SecurityName} security"
+                });
+            }
 
             //journal.ValidateJournal(user);
             journal.ValidateJournalEod(branchCode);
 
-            return await _postService.PostJournal(journal, null, null);          
-
+            return await _postService.PostJournal(journal, null, null);
         }
 
     }

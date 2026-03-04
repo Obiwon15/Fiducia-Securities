@@ -513,7 +513,8 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
             journal.AddDebitEntry(new()
             {
                 debitAccountNumber = glMapping.NewInvestmentAccount,
-                debitAmount = bookingInfo.FaceValue,
+                //debitAmount = bookingInfo.FaceValue,
+                debitAmount = AsPositive(st.FaceValue),
                 debitNarration = $"Face value for short buy {bookingInfo.SecurityName} security"
             });
 
