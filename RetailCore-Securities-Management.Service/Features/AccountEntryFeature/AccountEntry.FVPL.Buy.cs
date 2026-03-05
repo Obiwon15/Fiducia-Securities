@@ -111,7 +111,8 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
             journal.AddDebitEntry(new()
             {
                 debitAccountNumber = glMapping.NewInvestmentAccount,
-                debitAmount = bookingInfo.FaceValue,
+                //debitAmount = bookingInfo.FaceValue,
+                debitAmount = transaction.FaceValue,
                 debitNarration = $"Debit of facevalue for {bookingInfo.SecurityName} {bookingInfo.Portfolio_Type_Category.ToString()}/ {bookingInfo.Portfolio_Type_Sub_Category.ToString()} security"
             });
 
