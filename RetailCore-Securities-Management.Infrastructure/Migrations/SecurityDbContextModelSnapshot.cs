@@ -706,6 +706,9 @@ namespace RetailCore_Securities_Management.Infrastructure.Migrations
                     b.Property<decimal?>("NetSettlement")
                         .HasColumnType("numeric");
 
+                    b.Property<decimal>("PortfolioEIR")
+                        .HasColumnType("numeric");
+
                     b.Property<int>("Portfolio_Type_Category")
                         .HasColumnType("integer");
 

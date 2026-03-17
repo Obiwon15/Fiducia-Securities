@@ -2213,6 +2213,34 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
             {
                 case BookingTransactionType.Buy:
                     await ProcessBuyTransaction(request, securityBooking, securityTransaction, model, user, token, calc, existed, existingSecurity);
+
+                    // Recompute Portfolio EIR after successful buy settlement (not for future transactions)
+                    if (!securityTransaction.IsFutureTransaction
+                        && securityTransaction.BookingType == BookingType.CouterParty
+                        && securityBooking.FaceValue > 0
+                        && product.CouponRate.HasValue
+                        && product.CouponFrequency.HasValue
+                        && product.MaturityDate > (model.ValueDate ?? DateOnly.FromDateTime(DateTime.Now)))
+                    {
+                        try
+                        {
+                            var valuationDate = model.ValueDate ?? DateOnly.FromDateTime(DateTime.Now);
+                            securityBooking.PortfolioEIR = Securities.Functions.Features.Bonds.BondsCalculator.ComputePortfolioEir(
+                                securityBooking.BookValue,
+                                securityBooking.FaceValue,
+                                product.CouponRate.Value,
+                                valuationDate,
+                                product.MaturityDate,
+                                (int)product.CouponFrequency.Value,
+                                (int)product.CountBasis);
+                        }
+                        catch (InvalidOperationException ex)
+                        {
+                            _logger.LogError(ex, "Portfolio EIR validation failed for booking {BookingId}. EIR not persisted.", securityBooking.Id);
+                            // Do not persist PortfolioEIR - leave as previous value
+                        }
+                    }
+
                     await _securityBookingRepository.UpdateAsync(securityBooking);
                     break;
 
