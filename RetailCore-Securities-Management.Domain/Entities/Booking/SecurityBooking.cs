@@ -112,7 +112,8 @@ namespace RetailCore_Securities_Management.Domain.Entities.Booking
         public decimal UnsettledPremium { get; set; }
         public decimal UnsettledDiscount { get; set; }
         public int CouponFrequency { get; set; }
-   
+        public decimal PortfolioEIR { get; set; }
+
         [NotMapped]
         public decimal CleanValue
         {
