@@ -119,6 +119,61 @@ namespace Securities.Functions.Features.Bonds
             return mtmAdjustmentAmount;
         }
 
+        /// <summary>
+        /// Computes the Portfolio EIR (Effective Interest Rate) after a buy settlement.
+        /// Uses BondCal (ExcelFinancialFunctions) to solve for the yield that makes
+        /// PV of remaining cashflows = BookValue.
+        /// </summary>
+        /// <param name="bookValue">Current portfolio BookValue (TotalFace + Premium - Discount)</param>
+        /// <param name="totalFace">Current total face value of the position</param>
+        /// <param name="couponRate">Coupon rate (e.g. 12 for 12%)</param>
+        /// <param name="valuationDate">Settlement/valuation date</param>
+        /// <param name="maturityDate">Instrument maturity date</param>
+        /// <param name="interval">Coupon frequency (1=Annual, 2=Semi, etc.)</param>
+        /// <param name="countBasis">Day count basis</param>
+        /// <returns>Portfolio EIR as a decimal (e.g. 0.12 for 12%)</returns>
+        public static decimal ComputePortfolioEir( decimal bookValue, decimal totalFace, decimal couponRate, DateOnly valuationDate, DateOnly maturityDate, int interval, int countBasis = 1)
+        {
+            if (totalFace <= 0 || bookValue <= 0)
+                return 0;
+
+            if (maturityDate <= valuationDate)
+                return 0;
+
+            // Derive effective clean price from portfolio state
+            // BookValue = TotalFace * (EffectiveCleanPrice / 100)
+            // => EffectiveCleanPrice = (BookValue / TotalFace) * 100
+            var effectiveCleanPrice = (bookValue / totalFace) * 100m;
+
+            // Use BondCal (Financial.Yield) to solve for yield
+            var portfolioEir = YieldRate(effectiveCleanPrice, couponRate, valuationDate, maturityDate, interval, countBasis);
+
+            // Validation: recompute PV at the solved yield and check tolerance
+            // Financial.Price returns clean price per 100 face at the given yield
+            var couponRateDecimal = couponRate / 100m;
+            var priceCheck = (decimal)Financial.Price(
+                valuationDate.ToDateTime(TimeOnly.MinValue),
+                maturityDate.ToDateTime(TimeOnly.MinValue),
+                (double)couponRateDecimal,
+                (double)portfolioEir,
+                100,
+                (Frequency)interval,
+                (DayCountBasis)countBasis);
+
+            var pvCheck = totalFace * (priceCheck / 100m);
+            var tolerance = 0.01m; // 1 kobo
+
+            if (Math.Abs(pvCheck - bookValue) > tolerance)
+            {
+                throw new InvalidOperationException(
+                    $"Portfolio EIR validation failed. PV_check={pvCheck:N4}, BookValue={bookValue:N4}, " +
+                    $"Difference={Math.Abs(pvCheck - bookValue):N6}, Tolerance={tolerance}. " +
+                    $"The yield computation did not converge properly.");
+            }
+
+            return portfolioEir;
+        }
+
         public static decimal MtmAdjtAmtPortfolioBalancingEod(decimal faceValueAmount, decimal newPrice, 
             decimal currentFaceValuePostition, decimal currentDiscountAmount, decimal currentMtmAdjustmentAmount)
         {
