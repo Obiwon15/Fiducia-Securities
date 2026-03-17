@@ -17,7 +17,6 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
 {
     public partial class AccountEntry : IAccountEntry
     {
-
         private readonly IGenericRepository<PortfolioCategory> _repoPortfolioCategory;
         private readonly IGenericRepository<SecurityBooking> _repoBooking;
         private readonly IGenericRepository<Product> _repoProduct;
@@ -35,7 +34,6 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
             _discountCalculator = discountCalculator;
             _customerPortfolioService = customerPortfolioService;
         }
-
         private async Task<(PortfolioCategory glMapping, SecurityBooking booking, Product product, CustomerPortfolio portfolio)> Initialize(Guid bookingId)
         {
             var booking = await _repoBooking.GetByIdAsync(bookingId);
