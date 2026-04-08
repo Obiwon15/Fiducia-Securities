@@ -1,4 +1,4 @@
-﻿using RetailCore_Securities_Management.Domain.Entities;
+using RetailCore_Securities_Management.Domain.Entities;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -10,6 +10,7 @@ namespace RetailCore_Securities_Management.Service.Features.MarkToMarketFeature.
     public class MarkToMarketModel
     {
         public Guid? MarkToMarketRequestId { get; set; }
+        public string InstrumentCode { get; set; }
         public string InstrumentName { get; set; }
         public DateOnly RevaluationDate { get; set; }
         #region Interest Bearing Instruments

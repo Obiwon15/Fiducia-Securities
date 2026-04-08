@@ -1,4 +1,4 @@
-﻿using Ganss.Excel;
+using Ganss.Excel;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using RetailCore_Securities_Management.Api.Attributes;
@@ -25,7 +25,7 @@ namespace RetailCore_Securities_Management.Api.Controllers
             _bulkUploadMtmService = bulkUploadMtmService;
         }
 
-        //[Permission(InvestmentPermissions.CREATE_PURCHASE_AND_SALE_SECURITIES)]
+        [Permission(InvestmentPermissions.CREATE_PURCHASE_AND_SALE_SECURITIES)]
         [HttpPost("add")]
         public async Task<IActionResult> Add([FromBody] MarkToMarketSecuritiesModel model)
         {
@@ -33,7 +33,7 @@ namespace RetailCore_Securities_Management.Api.Controllers
             return Ok(result);
         }
 
-        //[Permission($"{InvestmentPermissions.APPROVE_SECURITIES}")]
+        [Permission($"{InvestmentPermissions.APPROVE_PURCHASE_AND_SALE_SECURITIES}")]
         [HttpPut("approve/{id}")]
         public async Task<IActionResult> Approve([FromRoute] Guid id)
         {
@@ -42,6 +42,7 @@ namespace RetailCore_Securities_Management.Api.Controllers
             return Ok(result);
         }
 
+        [Permission($"{InvestmentPermissions.APPROVE_PURCHASE_AND_SALE_SECURITIES}")]
         [HttpPut("reject/{id}")]
         public async Task<IActionResult> Reject([FromRoute] Guid id, [FromBody] RejectRequestModel model)
         {

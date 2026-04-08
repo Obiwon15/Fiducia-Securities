@@ -1,4 +1,4 @@
-﻿using DocumentFormat.OpenXml.InkML;
+using DocumentFormat.OpenXml.InkML;
 using Microsoft.Extensions.Logging;
 using Newtonsoft.Json.Linq;
 using RetailCore_Securities_Management.Domain.Common;
@@ -65,6 +65,7 @@ namespace RetailCore_Securities_Management.Service.Features.MarkToMarketFeature
 
                 return new AppResponse<Guid>(draftresult.data.Id, draftresult.message, null);
             }
+
             var result = await SaveRequest(model, RequestType.Create, "Purchase", user);
 
             return new AppResponse<Guid>(result.data.Id, result.message, null);
@@ -203,8 +204,16 @@ namespace RetailCore_Securities_Management.Service.Features.MarkToMarketFeature
 
             foreach (var item in model.markToMarketModel)
             {
-                var bookingRecord = (await _repoBooking.GetAllQueryable(x => x.SecurityName == item.InstrumentName)).FirstOrDefault();
-                var productRepo = await _repoProduct.GetByIdAsync(bookingRecord.ProductId);
+                //var bookingRecord = (await _repoBooking.GetAllQueryable(x => x.SecurityName == item.InstrumentName)).FirstOrDefault();
+                //var productRepo = await _repoProduct.GetByIdAsync(bookingRecord.ProductId);
+
+                var productRepo = await ResolveProduct(item);
+                if (productRepo is null)
+                    continue;
+
+                var bookingRecord = (await _repoBooking.GetAllQueryable(x => x.ProductId == productRepo.Id))
+                    .OrderByDescending(x => Math.Abs(x.Position))
+                    .FirstOrDefault();
                // decimal newConsideration = BondsCalculator.CalcBondsTotalConsideration(bookingRecord.Position, item.NewPrice.Value, productRepo.CouponRate.Value, item.RevaluationDate, productRepo.MaturityDate, (int)productRepo.CouponFrequency, (int)productRepo.CountBasis);
 
                 var instrument = new MarkToMarketInstrument();
@@ -224,19 +233,19 @@ namespace RetailCore_Securities_Management.Service.Features.MarkToMarketFeature
 
                 product.InstrumentName = item.InstrumentName;
                 product.RevaluationDate = item.RevaluationDate;
-                product.PreviousPrice = bookingRecord.Price;
+                product.PreviousPrice = bookingRecord?.Price;
                 product.NewPrice = item.NewPrice;
-                product.ClosingRate = bookingRecord.DiscountRate;
-                product.PreviousYield = bookingRecord.Yield;
+                product.ClosingRate = bookingRecord?.DiscountRate;
+                product.PreviousYield = bookingRecord?.Yield;
                 product.NewYield = item.NewYield;
-                product.PreviousRate = bookingRecord.DiscountRate;
+                product.PreviousRate = bookingRecord?.DiscountRate;
                 product.NewRate = item.NewRate;
                 // Calculate MTM Adjustment per FVPL requirement: Fair Value = Face Value × (Market Price / 100)
                 // MTM Adjustment = New Fair Value - Previous Fair Value = Face Value × (New Price - Previous Price) / 100
                 //product.MtmAdjustmentAmount = item.ProductType == ProductType.InterestBearing ? 
                 //    BondsCalculator.MtmAdjtAmtLongBuy(newConsideration, bookingRecord.BookValue) : 
                 //    DiscountsCalculator.CalculateMtmAdjustmentAmt_EOD(item.NewPrice.Value, bookingRecord.Price, bookingRecord.Position);
-                if (item.ProductType == ProductType.InterestBearing)
+                if (item.ProductType == ProductType.InterestBearing && bookingRecord is not null)
                 {
                     var bookValue = bookingRecord.FaceValue + bookingRecord.Premium - bookingRecord.Discount;
 
@@ -248,7 +257,9 @@ namespace RetailCore_Securities_Management.Service.Features.MarkToMarketFeature
                 }
                 else
                 {
-                    product.MtmAdjustmentAmount = DiscountsCalculator.CalculateMtmAdjustmentAmt_EOD(item.NewPrice.Value, bookingRecord.Price, bookingRecord.Position);
+                    product.MtmAdjustmentAmount = bookingRecord is null
+                        ? 0m
+                        : DiscountsCalculator.CalculateMtmAdjustmentAmt_EOD(item.NewPrice.Value, bookingRecord.Price, bookingRecord.Position);
                 }
                 product.GainOrLossAmount = item.MtmAdjustmentAmount;
                 product.ProductType = item.ProductType;
@@ -257,6 +268,9 @@ namespace RetailCore_Securities_Management.Service.Features.MarkToMarketFeature
                 await _repo.AddAsync(product);
 
                 // Calculate the change in MTM adjustment
+                if (bookingRecord is null)
+                    continue;
+
                 var mtmAdjustmentChange = product.MtmAdjustmentAmount - bookingRecord.Mtm_Adjustment_Amount;
 
                 if (product.ProductType == ProductType.InterestBearing)
@@ -355,11 +369,22 @@ namespace RetailCore_Securities_Management.Service.Features.MarkToMarketFeature
 
             foreach (var item in model.markToMarketModel)
             {
-                var booking = (await _repoBooking.GetAllQueryable(x => x.SecurityName == item.InstrumentName)).FirstOrDefault();
+                var product = await ResolveProduct(item);
+                if (product is not null)
+                {
+                    item.InstrumentName = product.SecurityName;
+                    item.InstrumentCode = product.SecurityCode;
+                }
 
-                item.PrevPrice = booking.Price;
-                item.PrevYield = booking.Yield;
-                item.ClosingRate = booking.DiscountRate;
+                var booking = product is null
+                    ? null
+                    : (await _repoBooking.GetAllQueryable(x => x.ProductId == product.Id))
+                        .OrderByDescending(x => Math.Abs(x.Position))
+                        .FirstOrDefault();
+
+                item.PrevPrice = booking?.Price;
+                item.PrevYield = booking?.Yield;
+                item.ClosingRate = booking?.DiscountRate;
             }
 
             MarkToMarketMapper.RequestMapping(model, requestType, actiontype, user, options, request);
@@ -498,6 +523,27 @@ namespace RetailCore_Securities_Management.Service.Features.MarkToMarketFeature
 
             await _repoRequest.UpdateAsync(record);
             return new AppResponse<bool>(true, "Request has been deleted", null);
+        }
+
+        private async Task<Product> ResolveProduct(MarkToMarketModel item)
+        {
+            if (!string.IsNullOrWhiteSpace(item.InstrumentCode))
+            {
+                var code = item.InstrumentCode.Trim();
+                var byCode = await _repoProduct.GetBy(x => x.SecurityCode == code);
+                if (byCode is not null)
+                    return byCode;
+            }
+
+            if (!string.IsNullOrWhiteSpace(item.InstrumentName))
+            {
+                var name = item.InstrumentName.Trim();
+                var byName = await _repoProduct.GetBy(x => x.SecurityName == name || x.InstrumentName == name);
+                if (byName is not null)
+                    return byName;
+            }
+
+            return null;
         }
 
         private static string Approvemsg(RequestStatus status)
