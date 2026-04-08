@@ -52,8 +52,6 @@ namespace RetailCore_Securities_Management.Service.Features.MarkToMarketFeature.
             if (product is null)
             {
                 response.Errors.Add("Instrument does not exist");
-                response.status = false;
-                return response;
             }
 
             if (product.State != ProductState.Active)
@@ -72,15 +70,15 @@ namespace RetailCore_Securities_Management.Service.Features.MarkToMarketFeature.
                 response.PreviousPrice = checkBookingExist.Price;
                 response.PreviousYield = checkBookingExist.Yield;
                 response.PreviousRate = checkBookingExist.DiscountRate;
-            }
 
-            response.ProductType = checkBookingExist.ProductType;
+                response.ProductType = checkBookingExist.ProductType;
 
-            if (response.ProductType != ProductType.InterestBearing)
-            {
-                if (response.ProductType != ProductType.NonInterestBearing)
+                if (response.ProductType != ProductType.InterestBearing)
                 {
-                    response.Errors.Add($"Product type {response.ProductType} is invalid");
+                    if (response.ProductType != ProductType.NonInterestBearing)
+                    {
+                        response.Errors.Add($"Product type {response.ProductType} is invalid");
+                    }
                 }
             }
 
