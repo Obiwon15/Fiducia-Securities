@@ -1,4 +1,4 @@
-﻿using DocumentFormat.OpenXml.InkML;
+using DocumentFormat.OpenXml.InkML;
 using Microsoft.Extensions.Logging;
 using Newtonsoft.Json.Linq;
 using RetailCore_Securities_Management.Domain.Common;
@@ -65,9 +65,120 @@ namespace RetailCore_Securities_Management.Service.Features.MarkToMarketFeature
 
                 return new AppResponse<Guid>(draftresult.data.Id, draftresult.message, null);
             }
+
+            var validationResult = await RunValidation(model);
+            if (validationResult.Data.FailedRecords > 0)
+                throw new ValidationException($"Validation failed for {validationResult.Data.FailedRecords} record(s). Run validation and fix the failed rows before submission.");
+
             var result = await SaveRequest(model, RequestType.Create, "Purchase", user);
 
             return new AppResponse<Guid>(result.data.Id, result.message, null);
+        }
+
+        public async Task<AppResponse<MtmValidationResult>> RunValidation(MarkToMarketSecuritiesModel model)
+        {
+            var result = new MtmValidationResult();
+            if (model?.markToMarketModel == null || model.markToMarketModel.Count == 0)
+            {
+                result.TotalRecords = 0;
+                result.FailedRecords = 1;
+                result.Lines.Add(new MtmValidationLineResult
+                {
+                    Passed = false,
+                    Errors = new List<string> { "No records supplied for validation" }
+                });
+                return new AppResponse<MtmValidationResult>(result, "Validation completed");
+            }
+
+            var duplicateInBatch = model.markToMarketModel
+                .GroupBy(x => new { Instrument = (x.InstrumentCode ?? x.InstrumentName ?? string.Empty).Trim(), x.RevaluationDate })
+                .Where(g => !string.IsNullOrWhiteSpace(g.Key.Instrument) && g.Count() > 1)
+                .Select(g => $"{g.Key.Instrument}::{g.Key.RevaluationDate:yyyy-MM-dd}")
+                .ToHashSet(StringComparer.OrdinalIgnoreCase);
+
+            foreach (var item in model.markToMarketModel)
+            {
+                var line = new MtmValidationLineResult
+                {
+                    InstrumentCode = item.InstrumentCode,
+                    InstrumentName = item.InstrumentName
+                };
+
+                var product = await ResolveProduct(item);
+                if (product is null)
+                {
+                    line.Errors.Add("Instrument does not exist");
+                    line.Passed = false;
+                    result.Lines.Add(line);
+                    continue;
+                }
+
+                line.InstrumentCode = product.SecurityCode;
+                line.InstrumentName = product.SecurityName;
+
+                if (product.State != ProductState.Active)
+                    line.Errors.Add("Instrument is not active");
+
+                var bookings = (await _repoBooking.GetAllQueryable(x => x.ProductId == product.Id)).ToList();
+                var activePositionBooking = bookings.FirstOrDefault(x => Math.Abs(x.Position) > 0m);
+                var anyEligibleCategory = bookings.Any(x => x.Portfolio_Type_Category == Portfolio_Type_Category.FVPL || x.Portfolio_Type_Category == Portfolio_Type_Category.FVOCI);
+                if (!anyEligibleCategory)
+                    line.Errors.Add("Instrument category does not support MTM (FVPL/FVOCI only)");
+
+                if (activePositionBooking is null)
+                    line.Warnings.Add("No active position - price will be stored but excluded from valuation");
+
+                var basisBooking = activePositionBooking ?? bookings.FirstOrDefault();
+                if (basisBooking != null)
+                {
+                    if (item.RevaluationDate < basisBooking.TradeDate)
+                        line.Errors.Add("Valuation date cannot be earlier than instrument trade date");
+                    if (item.RevaluationDate > basisBooking.MaturityDate)
+                        line.Errors.Add("Instrument matured before valuation date");
+                }
+
+                var allowFutureDate = string.Equals(Environment.GetEnvironmentVariable("MTM_ALLOW_FUTURE_DATE"), "true", StringComparison.OrdinalIgnoreCase);
+                if (!allowFutureDate && item.RevaluationDate > DateOnly.FromDateTime(DateTime.UtcNow))
+                    line.Errors.Add("Future valuation date is not allowed");
+
+                var latestApprovedDate = (await _repo.GetAllQueryable(x => x.InstrumentName == product.SecurityName))
+                    .OrderByDescending(x => x.RevaluationDate)
+                    .Select(x => (DateOnly?)x.RevaluationDate)
+                    .FirstOrDefault();
+                if (latestApprovedDate.HasValue && item.RevaluationDate < latestApprovedDate.Value)
+                    line.Errors.Add($"Valuation date cannot be earlier than last approved MTM date ({latestApprovedDate.Value:yyyy-MM-dd})");
+
+                var duplicateApprovedDate = (await _repo.GetAllQueryable(x => x.InstrumentName == product.SecurityName && x.RevaluationDate == item.RevaluationDate)).Any();
+                if (duplicateApprovedDate)
+                    line.Errors.Add("Duplicate valuation date already exists for instrument");
+
+                var batchKey = $"{(item.InstrumentCode ?? item.InstrumentName ?? string.Empty).Trim()}::{item.RevaluationDate:yyyy-MM-dd}";
+                if (duplicateInBatch.Contains(batchKey))
+                    line.Errors.Add("Duplicate instrument and valuation date within batch");
+
+                if (model.ProductType == ProductType.InterestBearing)
+                {
+                    if (!item.NewPrice.HasValue)
+                        line.Errors.Add("New price is required");
+                    else if (item.NewPrice.Value <= 0)
+                        line.Errors.Add("New price must be greater than zero");
+                }
+                else
+                {
+                    if (!item.NewRate.HasValue || !item.NewYield.HasValue)
+                        line.Errors.Add("New rate and new yield are required");
+                    else if (item.NewRate.Value <= 0 || item.NewYield.Value <= 0)
+                        line.Errors.Add("New rate and new yield must be greater than zero");
+                }
+
+                line.Passed = line.Errors.Count == 0;
+                result.Lines.Add(line);
+            }
+
+            result.TotalRecords = result.Lines.Count;
+            result.PassedRecords = result.Lines.Count(x => x.Passed);
+            result.FailedRecords = result.Lines.Count(x => !x.Passed);
+            return new AppResponse<MtmValidationResult>(result, "Validation completed");
         }
 
         public async Task<AppResponse<List<MarkToMarketInstrument>>> SimulateMtmSecurities(List<MarkToMarketModel> model)
@@ -203,8 +314,16 @@ namespace RetailCore_Securities_Management.Service.Features.MarkToMarketFeature
 
             foreach (var item in model.markToMarketModel)
             {
-                var bookingRecord = (await _repoBooking.GetAllQueryable(x => x.SecurityName == item.InstrumentName)).FirstOrDefault();
-                var productRepo = await _repoProduct.GetByIdAsync(bookingRecord.ProductId);
+                //var bookingRecord = (await _repoBooking.GetAllQueryable(x => x.SecurityName == item.InstrumentName)).FirstOrDefault();
+                //var productRepo = await _repoProduct.GetByIdAsync(bookingRecord.ProductId);
+
+                var productRepo = await ResolveProduct(item);
+                if (productRepo is null)
+                    continue;
+
+                var bookingRecord = (await _repoBooking.GetAllQueryable(x => x.ProductId == productRepo.Id))
+                    .OrderByDescending(x => Math.Abs(x.Position))
+                    .FirstOrDefault();
                // decimal newConsideration = BondsCalculator.CalcBondsTotalConsideration(bookingRecord.Position, item.NewPrice.Value, productRepo.CouponRate.Value, item.RevaluationDate, productRepo.MaturityDate, (int)productRepo.CouponFrequency, (int)productRepo.CountBasis);
 
                 var instrument = new MarkToMarketInstrument();
@@ -224,19 +343,19 @@ namespace RetailCore_Securities_Management.Service.Features.MarkToMarketFeature
 
                 product.InstrumentName = item.InstrumentName;
                 product.RevaluationDate = item.RevaluationDate;
-                product.PreviousPrice = bookingRecord.Price;
+                product.PreviousPrice = bookingRecord?.Price;
                 product.NewPrice = item.NewPrice;
-                product.ClosingRate = bookingRecord.DiscountRate;
-                product.PreviousYield = bookingRecord.Yield;
+                product.ClosingRate = bookingRecord?.DiscountRate;
+                product.PreviousYield = bookingRecord?.Yield;
                 product.NewYield = item.NewYield;
-                product.PreviousRate = bookingRecord.DiscountRate;
+                product.PreviousRate = bookingRecord?.DiscountRate;
                 product.NewRate = item.NewRate;
                 // Calculate MTM Adjustment per FVPL requirement: Fair Value = Face Value × (Market Price / 100)
                 // MTM Adjustment = New Fair Value - Previous Fair Value = Face Value × (New Price - Previous Price) / 100
                 //product.MtmAdjustmentAmount = item.ProductType == ProductType.InterestBearing ? 
                 //    BondsCalculator.MtmAdjtAmtLongBuy(newConsideration, bookingRecord.BookValue) : 
                 //    DiscountsCalculator.CalculateMtmAdjustmentAmt_EOD(item.NewPrice.Value, bookingRecord.Price, bookingRecord.Position);
-                if (item.ProductType == ProductType.InterestBearing)
+                if (item.ProductType == ProductType.InterestBearing && bookingRecord is not null)
                 {
                     var bookValue = bookingRecord.FaceValue + bookingRecord.Premium - bookingRecord.Discount;
 
@@ -248,7 +367,9 @@ namespace RetailCore_Securities_Management.Service.Features.MarkToMarketFeature
                 }
                 else
                 {
-                    product.MtmAdjustmentAmount = DiscountsCalculator.CalculateMtmAdjustmentAmt_EOD(item.NewPrice.Value, bookingRecord.Price, bookingRecord.Position);
+                    product.MtmAdjustmentAmount = bookingRecord is null
+                        ? 0m
+                        : DiscountsCalculator.CalculateMtmAdjustmentAmt_EOD(item.NewPrice.Value, bookingRecord.Price, bookingRecord.Position);
                 }
                 product.GainOrLossAmount = item.MtmAdjustmentAmount;
                 product.ProductType = item.ProductType;
@@ -257,6 +378,9 @@ namespace RetailCore_Securities_Management.Service.Features.MarkToMarketFeature
                 await _repo.AddAsync(product);
 
                 // Calculate the change in MTM adjustment
+                if (bookingRecord is null)
+                    continue;
+
                 var mtmAdjustmentChange = product.MtmAdjustmentAmount - bookingRecord.Mtm_Adjustment_Amount;
 
                 if (product.ProductType == ProductType.InterestBearing)
@@ -355,11 +479,22 @@ namespace RetailCore_Securities_Management.Service.Features.MarkToMarketFeature
 
             foreach (var item in model.markToMarketModel)
             {
-                var booking = (await _repoBooking.GetAllQueryable(x => x.SecurityName == item.InstrumentName)).FirstOrDefault();
+                var product = await ResolveProduct(item);
+                if (product is not null)
+                {
+                    item.InstrumentName = product.SecurityName;
+                    item.InstrumentCode = product.SecurityCode;
+                }
 
-                item.PrevPrice = booking.Price;
-                item.PrevYield = booking.Yield;
-                item.ClosingRate = booking.DiscountRate;
+                var booking = product is null
+                    ? null
+                    : (await _repoBooking.GetAllQueryable(x => x.ProductId == product.Id))
+                        .OrderByDescending(x => Math.Abs(x.Position))
+                        .FirstOrDefault();
+
+                item.PrevPrice = booking?.Price;
+                item.PrevYield = booking?.Yield;
+                item.ClosingRate = booking?.DiscountRate;
             }
 
             MarkToMarketMapper.RequestMapping(model, requestType, actiontype, user, options, request);
@@ -498,6 +633,27 @@ namespace RetailCore_Securities_Management.Service.Features.MarkToMarketFeature
 
             await _repoRequest.UpdateAsync(record);
             return new AppResponse<bool>(true, "Request has been deleted", null);
+        }
+
+        private async Task<Product> ResolveProduct(MarkToMarketModel item)
+        {
+            if (!string.IsNullOrWhiteSpace(item.InstrumentCode))
+            {
+                var code = item.InstrumentCode.Trim();
+                var byCode = await _repoProduct.GetBy(x => x.SecurityCode == code);
+                if (byCode is not null)
+                    return byCode;
+            }
+
+            if (!string.IsNullOrWhiteSpace(item.InstrumentName))
+            {
+                var name = item.InstrumentName.Trim();
+                var byName = await _repoProduct.GetBy(x => x.SecurityName == name || x.InstrumentName == name);
+                if (byName is not null)
+                    return byName;
+            }
+
+            return null;
         }
 
         private static string Approvemsg(RequestStatus status)
