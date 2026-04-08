@@ -1,8 +1,6 @@
-﻿using System;
-using System.Collections.Generic;
-using System.Linq;
-using System.Text;
-using System.Threading.Tasks;
+﻿using DocumentFormat.OpenXml.Wordprocessing;
+using NPOI.SS.Formula.Functions;
+using RetailCore_Securities_Management.Domain.Common;
 using RetailCore_Securities_Management.Domain.Entities;
 using RetailCore_Securities_Management.Domain.Entities.Booking;
 using RetailCore_Securities_Management.Domain.Models;
@@ -16,12 +14,14 @@ namespace RetailCore_Securities_Management.Service.Features.MarkToMarketFeature.
     public class BulkUploadMtmService : IBulkUploadMtmService
     {
         private readonly IGenericRepository<SecurityBooking> _repoBooking;
+        private readonly IGenericRepository<Product> _repoProduct;
         public readonly IMarkToMarketService _markToMarketService;
 
-        public BulkUploadMtmService(IGenericRepository<SecurityBooking> repoBooking, IMarkToMarketService markToMarketService)
+        public BulkUploadMtmService(IGenericRepository<SecurityBooking> repoBooking, IMarkToMarketService markToMarketService, IGenericRepository<Product> repoProduct)
         {
             _repoBooking = repoBooking;
             _markToMarketService = markToMarketService;
+            _repoProduct = repoProduct;
         }
         public async Task<List<BulkMtmImportResponseModel>> Validate(List<BulkMtmImportModel> model)
         {
@@ -35,20 +35,34 @@ namespace RetailCore_Securities_Management.Service.Features.MarkToMarketFeature.
 
         private async Task<BulkMtmImportResponseModel> MapResponse(BulkMtmImportModel item)
         {
-            BulkMtmImportResponseModel response = new();
-            List<string> errors = new List<string>();
+            var response = new BulkMtmImportResponseModel
+            {
+                InstrumentName = item.InstrumentName,
+                RevaluationDate = item.RevaluationDate,
+                NewPrice = item.NewPrice,
+                NewYield = item.NewYield,
+                NewRate = item.NewRate,
+                Errors = new List<string>()
+            };
+
             var validator = new ValidatorMtmBulkUpload();
+            response.Errors.AddRange(validator.Validate(response));
 
-            response.InstrumentName = item.InstrumentName;
-            response.RevaluationDate = item.RevaluationDate;
-            response.NewPrice = item.NewPrice;
-            response.NewYield = item.NewYield;
-            response.NewRate = item.NewRate;
+            var product = await _repoProduct.GetBy(x => x.SecurityName == item.InstrumentName || x.InstrumentName == item.InstrumentName);
+            if (product is null)
+            {
+                response.Errors.Add("Instrument does not exist");
+                response.status = false;
+                return response;
+            }
 
-            var validationErrors = validator.Validate(response);
-            response.Errors = validationErrors;
+            if (product.State != ProductState.Active)
+                response.Errors.Add("Instrument is not active");
 
-            var checkBookingExist = (await _repoBooking.GetAllQueryable(x => x.SecurityName == item.InstrumentName)).FirstOrDefault();
+            var bookings = (await _repoBooking
+                .GetAllQueryable(x => x.ProductId == product.Id)).ToList();
+
+            var checkBookingExist = bookings.FirstOrDefault(x => x.SecurityName == item.InstrumentName || x.InstrumentName == item.InstrumentName);
             if (checkBookingExist is null)
             {
                 response.Errors.Add($"Instrument name {response.InstrumentName} does not exist in bookings");
@@ -70,18 +84,58 @@ namespace RetailCore_Securities_Management.Service.Features.MarkToMarketFeature.
                 }
             }
 
+            // Booking checks
+            var activePositionBooking = bookings.FirstOrDefault(x => Math.Abs(x.Position) > 0m);
+
+            var anyEligibleCategory = bookings.Any(x =>
+                x.Portfolio_Type_Category == Portfolio_Type_Category.FVPL ||
+                x.Portfolio_Type_Category == Portfolio_Type_Category.FVOCI);
+
+            if (!anyEligibleCategory)
+                response.Errors.Add("Instrument category does not support MTM (FVPL/FVOCI only)");
+
+            if (activePositionBooking is null)
+                response.Errors.Add("No active position");
+
+            var basisBooking = activePositionBooking ?? bookings.FirstOrDefault();
+
+            if (basisBooking != null)
+            {
+                if (item.RevaluationDate < basisBooking.TradeDate)
+                    response.Errors.Add("Valuation date cannot be earlier than trade date");
+
+                if (item.RevaluationDate > basisBooking.MaturityDate)
+                    response.Errors.Add("Instrument matured before valuation date");
+            }
+
+            var allowFutureDate = string.Equals(
+                Environment.GetEnvironmentVariable("MTM_ALLOW_FUTURE_DATE"),
+                "true",
+                StringComparison.OrdinalIgnoreCase);
+
+            if (!allowFutureDate && item.RevaluationDate > DateOnly.FromDateTime(DateTime.UtcNow))
+                response.Errors.Add("Future valuation date is not allowed");
+
             if (response.ProductType == ProductType.InterestBearing)
             {
-                if (response.NewPrice is null)
+                if (!response.NewPrice.HasValue)
                 {
-                    response.Errors.Add($"New Price is empty for interest bearing");
+                    response.Errors.Add("New Price is empty for interest bearing");
+                }
+                else if (item.NewPrice <= 0)
+                {
+                    response.Errors.Add("New price must be greater than zero");
                 }
             }
             else
             {
-                if (response.NewRate is null || response.NewYield is null)
+                if (!response.NewRate.HasValue || !response.NewYield.HasValue)
                 {
-                    response.Errors.Add($"These fields new rate or new yield is empty for non interest bearing");
+                    response.Errors.Add("hese fields new rate or new yield is empty for non interest bearin");
+                }
+                else if (response.NewRate <= 0 || response.NewYield <= 0)
+                {
+                    response.Errors.Add("New rate and yield must be greater than zero");
                 }
             }
 

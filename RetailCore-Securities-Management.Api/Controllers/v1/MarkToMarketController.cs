@@ -26,14 +26,6 @@ namespace RetailCore_Securities_Management.Api.Controllers
         }
 
         [Permission(InvestmentPermissions.CREATE_PURCHASE_AND_SALE_SECURITIES)]
-        [HttpPost("run-validation")]
-        public async Task<IActionResult> RunValidation([FromBody] MarkToMarketSecuritiesModel model)
-        {
-            var result = await _markToMarketService.RunValidation(model);
-            return Ok(result);
-        }
-
-        [Permission(InvestmentPermissions.CREATE_PURCHASE_AND_SALE_SECURITIES)]
         [HttpPost("add")]
         public async Task<IActionResult> Add([FromBody] MarkToMarketSecuritiesModel model)
         {
