@@ -584,7 +584,7 @@ namespace RetailCore_Securities_Management.Service.Features.MarkToMarketFeature
                     currencyCode = booking.Currency ?? "NGN",
                     reconciliationRemarks = $"MTM adjustment for {product.InstrumentName} - {booking.Portfolio_Type_Category}",
                     transactionCategory = TransactionCategory.SI,
-                    transactionSubSource = TransactionSubSource.WithinBankTransfer,
+                    transactionSubSource = TransactionSubSource.PURCHASEOFSECURITIES,
                     valueDate = DateOnly.FromDateTime(DateTime.UtcNow),
                     ChannelId = "MTM_001"
                 };
