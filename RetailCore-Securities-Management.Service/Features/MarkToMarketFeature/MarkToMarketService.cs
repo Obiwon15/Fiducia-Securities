@@ -211,6 +211,9 @@ namespace RetailCore_Securities_Management.Service.Features.MarkToMarketFeature
                 if (productRepo is null)
                     continue;
 
+                if (productRepo.State != ProductState.Active)
+                    throw new ValidationException($"MTM update is not allowed for inactive instrument ({productRepo.SecurityCode}).");
+
                 var bookingRecord = (await _repoBooking.GetAllQueryable(x => x.ProductId == productRepo.Id))
                     .OrderByDescending(x => Math.Abs(x.Position))
                     .FirstOrDefault();
@@ -336,6 +339,7 @@ namespace RetailCore_Securities_Management.Service.Features.MarkToMarketFeature
             var options = new JsonSerializerOptions { PropertyNamingPolicy = JsonNamingPolicy.CamelCase };
 
             MarkToMarketRequest request = await GetOrCreateBookingRequest(model);
+            await EnsureActiveInstrumentsForMtmAsync(model.markToMarketModel);
             MarkToMarketMapper.RequestMapping(model, requestType, actiontype, user, options, request);
 
             if (model.MarkToMarketRequestId is null)
@@ -366,6 +370,12 @@ namespace RetailCore_Securities_Management.Service.Features.MarkToMarketFeature
         {
             var options = new JsonSerializerOptions { PropertyNamingPolicy = JsonNamingPolicy.CamelCase };
             MarkToMarketRequest request = await GetOrCreateBookingRequest(model);
+            model.markToMarketModel = await FilterExistingMtmInstruments(model.markToMarketModel);
+
+            if (!model.markToMarketModel.Any())
+                throw new ValidationException("All provided instruments already exist in MTM records");
+
+            await EnsureActiveInstrumentsForMtmAsync(model.markToMarketModel);
 
             foreach (var item in model.markToMarketModel)
             {
@@ -415,6 +425,71 @@ namespace RetailCore_Securities_Management.Service.Features.MarkToMarketFeature
             }
 
             return (true, "Request saved", request);
+        }
+
+        private async Task<List<MarkToMarketModel>> FilterExistingMtmInstruments(List<MarkToMarketModel> requestItems)
+        {
+            if (requestItems is null || !requestItems.Any())
+                return requestItems ?? new List<MarkToMarketModel>();
+
+            var existingMtmRecords = await _repo.GetAllQueryable(x =>
+                !x.Deleted &&
+                !string.IsNullOrWhiteSpace(x.InstrumentName));
+
+            var existingCodes = new HashSet<string>();
+            var existingNames = existingMtmRecords
+                .Select(x => x.InstrumentName)
+                .Where(x => !string.IsNullOrWhiteSpace(x))
+                .Distinct()
+                .ToList();
+
+            foreach (var existingName in existingNames)
+            {
+                var product = await _repoProduct.GetBy(x => x.SecurityName == existingName || x.InstrumentName == existingName);
+                var existingCode = NormalizeInstrumentCode(product?.SecurityCode);
+                if (!string.IsNullOrWhiteSpace(existingCode))
+                    existingCodes.Add(existingCode);
+            }
+
+            var includedRequestCodes = new HashSet<string>();
+            var filteredItems = new List<MarkToMarketModel>();
+
+            foreach (var item in requestItems)
+            {
+                var instrumentCode = NormalizeInstrumentCode(item.InstrumentCode);
+
+                if (string.IsNullOrWhiteSpace(instrumentCode))
+                    continue;
+
+                if (includedRequestCodes.Contains(instrumentCode))
+                    continue;
+
+                if (existingCodes.Contains(instrumentCode))
+                    continue;
+
+                includedRequestCodes.Add(instrumentCode);
+                filteredItems.Add(item);
+            }
+
+            return filteredItems;
+        }
+
+        private async Task EnsureActiveInstrumentsForMtmAsync(List<MarkToMarketModel> items)
+        {
+            if (items is null || !items.Any())
+                return;
+
+            foreach (var item in items)
+            {
+                var product = await ResolveProduct(item);
+                if (product is not null && product.State != ProductState.Active)
+                    throw new ValidationException($"MTM update is not allowed for inactive instrument ({product.SecurityCode}).");
+            }
+        }
+
+        private static string NormalizeInstrumentCode(string instrumentCode)
+        {
+            return (instrumentCode ?? string.Empty).Trim().ToUpperInvariant();
         }
 
         public async Task<PagedResponse<IReadOnlyList<MarkToMarketInstrument>>> GetMtmSecurities(MarkToMarketFilter filter)
