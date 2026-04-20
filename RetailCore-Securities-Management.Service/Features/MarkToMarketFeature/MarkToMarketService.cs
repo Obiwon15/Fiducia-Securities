@@ -274,57 +274,57 @@ namespace RetailCore_Securities_Management.Service.Features.MarkToMarketFeature
                 if (bookingRecord is null)
                     continue;
 
-                var mtmAdjustmentChange = product.MtmAdjustmentAmount - bookingRecord.Mtm_Adjustment_Amount;
+                // var mtmAdjustmentChange = product.MtmAdjustmentAmount - bookingRecord.Mtm_Adjustment_Amount;
 
-                if (product.ProductType == ProductType.InterestBearing)
-                {
-                    var calc = _calculator.AllBondCalc(new()
-                    {
-                        CleanPrice = product.NewPrice,
-                        FaceValue = bookingRecord.Position,
-                        CouponRate = productRepo.CouponRate,
-                        Interval = productRepo.CouponFrequency,
-                        ValueDate = product.RevaluationDate,
-                        MaturityDate = productRepo.MaturityDate,
-
-                    }).Data;
-
-                    bookingRecord.Price = product.NewPrice.Value;
-                    bookingRecord.ValueDate = product.RevaluationDate;
-                    bookingRecord.AccruedInterest = calc.AccruedInterest;
-                    bookingRecord.DirtyPrice = calc.DirtyPrice;
-                    bookingRecord.Yield = calc.YieldRate;
-                    bookingRecord.Consideration = calc.BondConsideration;
-                }
-                else
-                {
-                    var calc = _discountCalc.AllTreasuryBillCalculation(new()
-                    {
-                        FaceValue = bookingRecord.Position,
-                        DiscountInstrumentType = DiscountInstrubmentType.NIGPN,
-                        Basis = productRepo.CountBasis,
-                        DiscountRate = product.NewRate.Value,
-                        ValueDate = product.RevaluationDate,
-                        MaturityDate = productRepo.MaturityDate,
-
-                    }).Data;
-
-                    bookingRecord.DiscountRate = item.NewRate;
-                    bookingRecord.Yield = item.NewYield.Value;
-                    bookingRecord.ValueDate = product.RevaluationDate;
-                    bookingRecord.AccruedInterest = calc.AccruedInterest;
-                    bookingRecord.DirtyPrice = calc.DirtyPrice;
-                    bookingRecord.Consideration = calc.TotalConsideration;
-                }
+                // if (product.ProductType == ProductType.InterestBearing)
+                // {
+                //     var calc = _calculator.AllBondCalc(new()
+                //     {
+                //         CleanPrice = product.NewPrice,
+                //         FaceValue = bookingRecord.Position,
+                //         CouponRate = productRepo.CouponRate,
+                //         Interval = productRepo.CouponFrequency,
+                //         ValueDate = product.RevaluationDate,
+                //         MaturityDate = productRepo.MaturityDate,
+                //
+                //     }).Data;
+                //
+                //     bookingRecord.Price = product.NewPrice.Value;
+                //     bookingRecord.ValueDate = product.RevaluationDate;
+                //     bookingRecord.AccruedInterest = calc.AccruedInterest;
+                //     bookingRecord.DirtyPrice = calc.DirtyPrice;
+                //     bookingRecord.Yield = calc.YieldRate;
+                //     bookingRecord.Consideration = calc.BondConsideration;
+                // }
+                // else
+                // {
+                //     var calc = _discountCalc.AllTreasuryBillCalculation(new()
+                //     {
+                //         FaceValue = bookingRecord.Position,
+                //         DiscountInstrumentType = DiscountInstrubmentType.NIGPN,
+                //         Basis = productRepo.CountBasis,
+                //         DiscountRate = product.NewRate.Value,
+                //         ValueDate = product.RevaluationDate,
+                //         MaturityDate = productRepo.MaturityDate,
+                //
+                //     }).Data;
+                //
+                //     bookingRecord.DiscountRate = item.NewRate;
+                //     bookingRecord.Yield = item.NewYield.Value;
+                //     bookingRecord.ValueDate = product.RevaluationDate;
+                //     bookingRecord.AccruedInterest = calc.AccruedInterest;
+                //     bookingRecord.DirtyPrice = calc.DirtyPrice;
+                //     bookingRecord.Consideration = calc.TotalConsideration;
+                // }
 
                 // Update MTM adjustment amount in booking
                 bookingRecord.Mtm_Adjustment_Amount = product.MtmAdjustmentAmount;
                 bookingRecord.Updated_At = DateTime.UtcNow;
 
-                if (Math.Abs(mtmAdjustmentChange) >= 0.01m)
-                {
-                    await PostMtmJournalEntries(bookingRecord, productRepo, product, mtmAdjustmentChange, user, token);
-                }
+                // if (Math.Abs(mtmAdjustmentChange) >= 0.01m)
+                // {
+                //     await PostMtmJournalEntries(bookingRecord, productRepo, product, mtmAdjustmentChange, user, token);
+                // }
                 
                 await _repoBooking.UpdateAsync(bookingRecord);
             }
