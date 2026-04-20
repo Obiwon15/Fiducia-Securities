@@ -220,29 +220,29 @@ namespace RetailCore_Securities_Management.Service.Features.MarkToMarketFeature
                // decimal newConsideration = BondsCalculator.CalcBondsTotalConsideration(bookingRecord.Position, item.NewPrice.Value, productRepo.CouponRate.Value, item.RevaluationDate, productRepo.MaturityDate, (int)productRepo.CouponFrequency, (int)productRepo.CountBasis);
 
                 var instrument = new MarkToMarketInstrument();
-                var product = MarkToMarketMapper.MapToBooking(instrument, item, bookingRecord);
-                var description = $"Mtm instrument added and approved for {product.InstrumentName} by {user.FullName}";
+                var markToMarketInstrument = MarkToMarketMapper.MapToBooking(instrument, item, bookingRecord);
+                var description = $"Mtm instrument added and approved for {markToMarketInstrument.InstrumentName} by {user.FullName}";
 
-                product.Created_By = request.Created_By;
-                product.Created_By_Id = request.Created_By_Id;
-                product.Created_By_Branch = request.Created_By_Branch;
-                product.Created_By_BranchName = request.Created_By_BranchName;
+                markToMarketInstrument.Created_By = request.Created_By;
+                markToMarketInstrument.Created_By_Id = request.Created_By_Id;
+                markToMarketInstrument.Created_By_Branch = request.Created_By_Branch;
+                markToMarketInstrument.Created_By_BranchName = request.Created_By_BranchName;
 
-                product.MarkToMarketRequestId = request.Id;
-                product.ApprovedOn = DateTime.UtcNow;
-                product.Approved_By = user.FullName;
-                product.Approved_By_Id = user.UserId;
-                product.Approved_By_Branch_Id = user.BranchCode;
+                markToMarketInstrument.MarkToMarketRequestId = request.Id;
+                markToMarketInstrument.ApprovedOn = DateTime.UtcNow;
+                markToMarketInstrument.Approved_By = user.FullName;
+                markToMarketInstrument.Approved_By_Id = user.UserId;
+                markToMarketInstrument.Approved_By_Branch_Id = user.BranchCode;
 
-                product.InstrumentName = item.InstrumentName;
-                product.RevaluationDate = item.RevaluationDate;
-                product.PreviousPrice = bookingRecord?.Price;
-                product.NewPrice = item.NewPrice;
-                product.ClosingRate = bookingRecord?.DiscountRate;
-                product.PreviousYield = bookingRecord?.Yield;
-                product.NewYield = item.NewYield;
-                product.PreviousRate = bookingRecord?.DiscountRate;
-                product.NewRate = item.NewRate;
+                markToMarketInstrument.InstrumentName = item.InstrumentName;
+                markToMarketInstrument.RevaluationDate = item.RevaluationDate;
+                markToMarketInstrument.PreviousPrice = bookingRecord?.Price;
+                markToMarketInstrument.NewPrice = item.NewPrice;
+                markToMarketInstrument.ClosingRate = bookingRecord?.DiscountRate;
+                markToMarketInstrument.PreviousYield = bookingRecord?.Yield;
+                markToMarketInstrument.NewYield = item.NewYield;
+                markToMarketInstrument.PreviousRate = bookingRecord?.DiscountRate;
+                markToMarketInstrument.NewRate = item.NewRate;
                 // Calculate MTM Adjustment per FVPL requirement: Fair Value = Face Value × (Market Price / 100)
                 // MTM Adjustment = New Fair Value - Previous Fair Value = Face Value × (New Price - Previous Price) / 100
                 //product.MtmAdjustmentAmount = item.ProductType == ProductType.InterestBearing ? 
@@ -256,19 +256,19 @@ namespace RetailCore_Securities_Management.Service.Features.MarkToMarketFeature
                     var fairValue = bookingRecord.FaceValue * (item.NewPrice.Value / 100m);
 
                     // Calculate FV Difference = Fair Value - Book Value
-                    product.MtmAdjustmentAmount = fairValue - bookValue;
+                    markToMarketInstrument.MtmAdjustmentAmount = fairValue - bookValue;
                 }
                 else
                 {
-                    product.MtmAdjustmentAmount = bookingRecord is null
+                    markToMarketInstrument.MtmAdjustmentAmount = bookingRecord is null
                         ? 0m
                         : DiscountsCalculator.CalculateMtmAdjustmentAmt_EOD(item.NewPrice.Value, bookingRecord.Price, bookingRecord.Position);
                 }
-                product.GainOrLossAmount = item.MtmAdjustmentAmount;
-                product.ProductType = item.ProductType;
-                product.MarkToMarketRequestId = request.Id;
+                markToMarketInstrument.GainOrLossAmount = item.MtmAdjustmentAmount;
+                markToMarketInstrument.ProductType = item.ProductType;
+                markToMarketInstrument.MarkToMarketRequestId = request.Id;
 
-                await _repo.AddAsync(product);
+                await _repo.AddAsync(markToMarketInstrument);
 
                 // Calculate the change in MTM adjustment
                 if (bookingRecord is null)
@@ -318,7 +318,7 @@ namespace RetailCore_Securities_Management.Service.Features.MarkToMarketFeature
                 // }
 
                 // Update MTM adjustment amount in booking
-                bookingRecord.Mtm_Adjustment_Amount = product.MtmAdjustmentAmount;
+                bookingRecord.Mtm_Adjustment_Amount = markToMarketInstrument.MtmAdjustmentAmount;
                 bookingRecord.Updated_At = DateTime.UtcNow;
 
                 // if (Math.Abs(mtmAdjustmentChange) >= 0.01m)
