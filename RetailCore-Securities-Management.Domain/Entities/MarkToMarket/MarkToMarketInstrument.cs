@@ -1,5 +1,6 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
+using System.ComponentModel.DataAnnotations.Schema;
 using System.Linq;
 using System.Text;
 using System.Threading.Tasks;
@@ -26,5 +27,20 @@ namespace RetailCore_Securities_Management.Domain.Entities.MarkToMarket
         public decimal MtmAdjustmentAmount { get; set; }
         public decimal? GainOrLossAmount { get; set; }
         public ProductType ProductType { get; set; }
+
+        [NotMapped]
+        public string InstrumentCode { get; set; }
+
+        [NotMapped]
+        public string Category { get; set; }
+
+        [NotMapped]
+        public DateTime? LastMtmDate { get; set; }
+
+        [NotMapped]
+        public decimal? CurrentPrice { get; set; }
+
+        [NotMapped]
+        public string Status { get; set; }
     }
 }

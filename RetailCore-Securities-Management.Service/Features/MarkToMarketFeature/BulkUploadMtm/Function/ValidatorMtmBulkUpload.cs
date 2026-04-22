@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text;
@@ -24,21 +24,30 @@ namespace RetailCore_Securities_Management.Service.Features.MarkToMarketFeature.
             validationRules = new Dictionary<string, Func<BulkMtmImportResponseModel, ValidationResult>>
             {
                 {
-                    nameof(BulkMtmImportResponseModel.InstrumentName),
+                    nameof(BulkMtmImportResponseModel.InstrumentCode),
                     response => new ValidationResult
                     {
-                        IsValid = response.InstrumentName != null,
-                        PropertyName = nameof(BulkMtmImportResponseModel.InstrumentName),
-                        ErrorMessage = "Instrument Name is required"
+                        IsValid = !string.IsNullOrWhiteSpace(response.InstrumentCode),
+                        PropertyName = nameof(BulkMtmImportResponseModel.InstrumentCode),
+                        ErrorMessage = "Instrument Code is required"
                     }
                 },
                 {
                     nameof(BulkMtmImportResponseModel.RevaluationDate),
                     response => new ValidationResult
                     {
-                        IsValid = response.RevaluationDate != null,
+                        IsValid = response.RevaluationDate != default,
                         PropertyName = nameof(BulkMtmImportResponseModel.RevaluationDate),
-                        ErrorMessage = "Revaluation Date is required"
+                        ErrorMessage = "Valuation Date is required"
+                    }
+                },
+                {
+                    nameof(BulkMtmImportResponseModel.MarketPrice),
+                    response => new ValidationResult
+                    {
+                        IsValid = response.MarketPrice.HasValue && response.MarketPrice.Value > 0,
+                        PropertyName = nameof(BulkMtmImportResponseModel.MarketPrice),
+                        ErrorMessage = "Market Price is required"
                     }
                 },
             };

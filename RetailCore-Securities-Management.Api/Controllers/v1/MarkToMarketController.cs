@@ -108,7 +108,22 @@ namespace RetailCore_Securities_Management.Api.Controllers
 
             var items = mapper.Fetch<BulkMtmImportModel>();
             var response = await _bulkUploadMtmService.Validate(items.ToList());
-            return Ok(new AppResponse<object>(response, "items", ""));
+            var totalRecords = response.Count;
+            var passedRecords = response.Count(x => x.status && (x.Errors?.Count ?? 0) == 0);
+            var failedRecords = totalRecords - passedRecords;
+
+            var payload = new
+            {
+                summary = new
+                {
+                    totalRecords,
+                    passedRecords,
+                    failedRecords
+                },
+                items = response
+            };
+
+            return Ok(new AppResponse<object>(payload, "items", ""));
         }
 
         [HttpPost("bulk-upload")]

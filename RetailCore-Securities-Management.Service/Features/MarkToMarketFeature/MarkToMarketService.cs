@@ -35,6 +35,7 @@ namespace RetailCore_Securities_Management.Service.Features.MarkToMarketFeature
         private readonly IGenericRepository<MarkToMarketInstrument> _repo;
         private readonly IGenericRepository<MarkToMarketRequest> _repoRequest;
         private readonly IGenericRepository<Product> _repoProduct;
+        private readonly IGenericRepository<MarketDataSnapshot> _repoMarketDataSnapshot;
         private readonly IGenericRepository<PortfolioCategory> _repoPortfolioCategory;
         private readonly ISecurityActivityLogService _activitylogService;
         private readonly IBondCalculationService _calculator;
@@ -42,13 +43,14 @@ namespace RetailCore_Securities_Management.Service.Features.MarkToMarketFeature
         private readonly IJournalPostService _journalPostService;
         private readonly ILogger<MarkToMarketService> _logger;
         public MarkToMarketService(IGenericRepository<SecurityBooking> repoBooking, IGenericRepository<MarkToMarketInstrument> repo, IGenericRepository<MarkToMarketRequest> repoRequest,
-            IGenericRepository<Product> repoProduct, IGenericRepository<PortfolioCategory> repoPortfolioCategory, ISecurityActivityLogService activitylogService,
+            IGenericRepository<Product> repoProduct, IGenericRepository<MarketDataSnapshot> repoMarketDataSnapshot, IGenericRepository<PortfolioCategory> repoPortfolioCategory, ISecurityActivityLogService activitylogService,
             IBondCalculationService calculator, IDiscountCalculatorService discountCalc, IJournalPostService journalPostService, ILogger<MarkToMarketService> logger)
         {
             _repoBooking = repoBooking;
             _repo = repo;
             _repoRequest = repoRequest;
             _repoProduct = repoProduct;
+            _repoMarketDataSnapshot = repoMarketDataSnapshot;
             _repoPortfolioCategory = repoPortfolioCategory;
             _activitylogService = activitylogService;
             _calculator = calculator;
@@ -270,6 +272,38 @@ namespace RetailCore_Securities_Management.Service.Features.MarkToMarketFeature
 
                 await _repo.AddAsync(markToMarketInstrument);
 
+                // Persist approved market data into instrument price table and flag as queued for valuation.
+                var existingSnapshot = await _repoMarketDataSnapshot.GetBy(s => s.InstrumentId == markToMarketInstrument.Id);
+                if (existingSnapshot is null)
+                {
+                    await _repoMarketDataSnapshot.AddAsync(new MarketDataSnapshot
+                    {
+                        InstrumentId = markToMarketInstrument.Id,
+                        InstrumentName = markToMarketInstrument.InstrumentName,
+                        EffectiveDate = markToMarketInstrument.RevaluationDate,
+                        BatchId = request.Id,
+                        LatestPrice = markToMarketInstrument.NewPrice,
+                        Yield = markToMarketInstrument.NewYield,
+                        ReadyForEodProcessing = true,
+                        Status = MarketDataSnapshot.PendingEodStatus,
+                        IsValidated = false,
+                        CreatedAt = DateTime.UtcNow
+                    });
+                }
+                else
+                {
+                    existingSnapshot.InstrumentName = markToMarketInstrument.InstrumentName;
+                    existingSnapshot.EffectiveDate = markToMarketInstrument.RevaluationDate;
+                    existingSnapshot.BatchId = request.Id;
+                    existingSnapshot.LatestPrice = markToMarketInstrument.NewPrice;
+                    existingSnapshot.Yield = markToMarketInstrument.NewYield;
+                    existingSnapshot.ReadyForEodProcessing = true;
+                    existingSnapshot.Status = MarketDataSnapshot.PendingEodStatus;
+                    existingSnapshot.IsValidated = false;
+                    existingSnapshot.CreatedAt = DateTime.UtcNow;
+                    await _repoMarketDataSnapshot.UpdateAsync(existingSnapshot);
+                }
+
                 // Calculate the change in MTM adjustment
                 if (bookingRecord is null)
                     continue;
@@ -330,6 +364,9 @@ namespace RetailCore_Securities_Management.Service.Features.MarkToMarketFeature
             }
 
             request.RequestStatus = RequestStatus.Approved;
+            request.RecentlyUpdated = true;
+            request.RecentlyUpdatedMeta = "Queued";
+            request.LastComment = "Approved and queued for valuation";
 
             await _repoRequest.UpdateAsync(request);
         }
@@ -362,6 +399,8 @@ namespace RetailCore_Securities_Management.Service.Features.MarkToMarketFeature
                 request = await _repoRequest.GetByIdAsync(model.MarkToMarketRequestId.Value);
                 if (request is null)
                     throw new ValidationException("Request not found");
+                if (request.RequestStatus == RequestStatus.Approved)
+                    throw new ValidationException("Approved MTM batch is locked and cannot be modified");
             }
             return request;
         }
@@ -421,7 +460,14 @@ namespace RetailCore_Securities_Management.Service.Features.MarkToMarketFeature
                 request.RequestStatus = RequestStatus.InReview;
 
                 description = $"MTM creation request submitted by {user.FullName} at {DateTime.UtcNow.ToString()}";
-                await _activitylogService.AddLog(new() { Description = description, SecurityBookingId = null, SecurityBookingRequestId = request.Id });
+                await _activitylogService.AddLog(new()
+                {
+                    Description = description,
+                    SecurityBookingId = null,
+                    SecurityBookingRequestId = request.Id,
+                    MakerId = user.UserId,
+                    MakerName = user.FullName
+                });
             }
 
             return (true, "Request saved", request);
@@ -502,6 +548,66 @@ namespace RetailCore_Securities_Management.Service.Features.MarkToMarketFeature
                 records = records.Where(c => c.InstrumentName.ToLower().Contains(filter.Search.ToLower()));
             }
 
+            if (!string.IsNullOrWhiteSpace(filter.Instrument))
+            {
+                var instrumentTerm = filter.Instrument.Trim().ToLower();
+                var filteredProducts = await _repoProduct.GetAsync(p =>
+                    p.ProductType == filter.ProductType &&
+                    (
+                        p.SecurityCode.ToLower().Contains(instrumentTerm) ||
+                        p.SecurityName.ToLower().Contains(instrumentTerm) ||
+                        p.InstrumentName.ToLower().Contains(instrumentTerm)
+                    ));
+
+                var matchingInstrumentNames = filteredProducts
+                    .Select(p => p.SecurityName)
+                    .Where(n => !string.IsNullOrWhiteSpace(n))
+                    .ToList();
+
+                if (matchingInstrumentNames.Count == 0)
+                {
+                    return new PagedResponse<IReadOnlyList<MarkToMarketInstrument>>(
+                        "Success",
+                        new List<MarkToMarketInstrument>(),
+                        0,
+                        filter.Page,
+                        filter.Page_Size);
+                }
+
+                records = records.Where(c => matchingInstrumentNames.Contains(c.InstrumentName));
+            }
+
+            if (filter.SubPortfolioId.HasValue)
+            {
+                var bookings = await _repoBooking.GetAsync(b =>
+                    b.SubPortfolioId == filter.SubPortfolioId &&
+                    b.ProductType == filter.ProductType);
+
+                var productIdsInSubPortfolio = bookings
+                    .Select(b => b.ProductId)
+                    .Distinct()
+                    .ToList();
+
+                if (productIdsInSubPortfolio.Count == 0)
+                {
+                    return new PagedResponse<IReadOnlyList<MarkToMarketInstrument>>(
+                        "Success",
+                        new List<MarkToMarketInstrument>(),
+                        0,
+                        filter.Page,
+                        filter.Page_Size);
+                }
+
+                var products = await _repoProduct.GetAsync(p => productIdsInSubPortfolio.Contains(p.Id));
+                var matchingInstrumentNames = products
+                    .Select(p => p.SecurityName)
+                    .Where(n => !string.IsNullOrWhiteSpace(n))
+                    .Distinct()
+                    .ToList();
+
+                records = records.Where(c => matchingInstrumentNames.Contains(c.InstrumentName));
+            }
+
             if (filter.Start_Date is not null)
                 records = records.Where(c => c.Updated_At >= filter.Start_Date.Value.StartofDay());
 
@@ -510,9 +616,42 @@ namespace RetailCore_Securities_Management.Service.Features.MarkToMarketFeature
 
             var count = records.Count();
 
-            var pagedResult = records.Paginate(filter.Page, filter.Page_Size);
+            var pagedResult = records.Paginate(filter.Page, filter.Page_Size).ToList();
 
-            return new PagedResponse<IReadOnlyList<MarkToMarketInstrument>>("Success", pagedResult.ToList(), count, filter.Page, filter.Page_Size);
+            var instrumentNames = pagedResult
+                .Select(x => x.InstrumentName)
+                .Where(x => !string.IsNullOrWhiteSpace(x))
+                .Distinct()
+                .ToList();
+
+            var productsBySecurityName = (await _repoProduct.GetAsync(p => instrumentNames.Contains(p.SecurityName)))
+                .GroupBy(p => p.SecurityName)
+                .ToDictionary(g => g.Key, g => g.First());
+
+            var productIds = productsBySecurityName.Values.Select(p => p.Id).Distinct().ToList();
+            var latestBookingsByProductId = (await _repoBooking.GetAsync(b => productIds.Contains(b.ProductId)))
+                .GroupBy(b => b.ProductId)
+                .ToDictionary(
+                    g => g.Key,
+                    g => g.OrderByDescending(x => x.Updated_At).First());
+
+            foreach (var item in pagedResult)
+            {
+                if (!productsBySecurityName.TryGetValue(item.InstrumentName, out var product))
+                    continue;
+
+                item.InstrumentCode = product.SecurityCode;
+                item.Status = product.State.ToString();
+                item.LastMtmDate = item.Updated_At;
+                item.CurrentPrice = item.PreviousPrice;
+
+                if (latestBookingsByProductId.TryGetValue(product.Id, out var booking))
+                {
+                    item.Category = booking.Portfolio_Type_Category.ToString();
+                }
+            }
+
+            return new PagedResponse<IReadOnlyList<MarkToMarketInstrument>>("Success", pagedResult, count, filter.Page, filter.Page_Size);
         }
 
         public async Task<AppResponse<object>> GetStats(string filterBy, ProductType? productType, AppUser user)

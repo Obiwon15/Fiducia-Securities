@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.ComponentModel.DataAnnotations.Schema;
 using System.Linq;
@@ -10,6 +10,9 @@ namespace RetailCore_Securities_Management.Service.Features.MarkToMarketFeature.
 {
     public class BulkMtmImportModel
     {
+        [Column("InstrumentCode")]
+        public string InstrumentCode { get; set; }
+
         [Column("InstrumentName")]
         public string InstrumentName { get; set; }
 
@@ -20,6 +23,9 @@ namespace RetailCore_Securities_Management.Service.Features.MarkToMarketFeature.
 
         [Column("NewPrice")]
         public decimal? NewPrice { get; set; }
+
+        [Column("MarketPrice")]
+        public decimal? MarketPrice { get; set; }
 
         #endregion
 

@@ -1,10 +1,11 @@
-﻿using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore;
 using RetailCore_Securities_Management.Domain.Common;
 using RetailCore_Securities_Management.Domain.Entities;
 using RetailCore_Securities_Management.Domain.Entities.Booking;
 using RetailCore_Securities_Management.Domain.Models;
 using RetailCore_Securities_Management.Service.Features.BookingFeature.Models;
 using RetailCore_Securities_Management.Service.Util;
+using System.Collections.Generic;
 using System.ComponentModel.DataAnnotations;
 using System.Text;
 
@@ -67,6 +68,28 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                 if (products.ContainsKey(booking.ProductId))
                 {
                     booking.InstrumentName = products[booking.ProductId].InstrumentName;
+                }
+            }
+
+            var subPortfolioIds = pagedResult
+                .Where(b => b.SubPortfolioId.HasValue)
+                .Select(b => b.SubPortfolioId.Value)
+                .Distinct()
+                .ToList();
+
+            var subPortfolios = new Dictionary<Guid, string>();
+            if (subPortfolioIds.Count > 0)
+            {
+                var subPortfolioList = await _repoSubPortfolio.GetAsync(sp => subPortfolioIds.Contains(sp.Id));
+                subPortfolios = subPortfolioList.ToDictionary(sp => sp.Id, sp => sp.SubPortfolioName);
+            }
+
+            foreach (var booking in pagedResult)
+            {
+                if (booking.SubPortfolioId.HasValue &&
+                    subPortfolios.TryGetValue(booking.SubPortfolioId.Value, out var subPortfolioName))
+                {
+                    booking.SubPortfolioName = subPortfolioName;
                 }
             }
 

@@ -25,6 +25,8 @@ namespace RetailCore_Securities_Management.Service.Features.ActivityLogFeatures
                 SecurityBookingId = model.SecurityBookingId,
                 SecurityBookingRequestId = model.SecurityBookingRequestId,
                 Description = model.Description, 
+                Created_By_Id = model.MakerId,
+                Created_By = model.MakerName
             };
 
             await _logRepo.AddAsync(log);

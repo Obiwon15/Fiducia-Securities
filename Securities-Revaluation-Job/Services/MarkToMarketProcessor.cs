@@ -119,6 +119,8 @@ namespace Securities_Revaluation_Job.Services
                         snapshot.LatestPrice = instrument.NewPrice;
                         snapshot.Yield = instrument.NewYield;
                         snapshot.IsValidated = true;
+                        snapshot.ReadyForEodProcessing = false;
+                        snapshot.Status = MarketDataSnapshot.ProcessedStatus;
                         snapshot.CreatedAt = DateTime.UtcNow;
 
                         snapshotsToUpdate.Add(snapshot);
@@ -138,6 +140,8 @@ namespace Securities_Revaluation_Job.Services
                             EffectiveDate = DateOnly.FromDateTime(DateTime.UtcNow),
                             LatestPrice = instrument.NewPrice,
                             Yield = instrument.NewYield,
+                            ReadyForEodProcessing = false,
+                            Status = MarketDataSnapshot.ProcessedStatus,
                             IsValidated = true,
                             CreatedAt = DateTime.UtcNow
                         });
