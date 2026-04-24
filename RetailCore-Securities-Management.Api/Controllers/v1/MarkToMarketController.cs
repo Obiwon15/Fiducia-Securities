@@ -50,11 +50,44 @@ namespace RetailCore_Securities_Management.Api.Controllers
             return Ok(result);
         }
 
-        [HttpPost("simulate")]
+        [HttpPost("validate")]
         public async Task<IActionResult> Simulate([FromBody] List<MarkToMarketModel> model)
         {
-            var result = await _markToMarketService.SimulateMtmSecurities(model);
-            return Ok(result);
+            // Flow-aligned behavior: validate first and return validation outcome summary.
+            // Valuation simulation is intentionally not triggered at this stage.
+            // Old behavior (kept for reference):
+            // var result = await _markToMarketService.SimulateMtmSecurities(model);
+            // return Ok(result);
+            var validationInput = model.Select(x => new BulkMtmImportModel
+            {
+                InstrumentCode = x.InstrumentCode,
+                InstrumentName = x.InstrumentName,
+                RevaluationDate = x.RevaluationDate,
+                MarketPrice = x.NewPrice,
+                NewPrice = x.NewPrice,
+                NewYield = x.NewYield,
+                NewRate = x.NewRate,
+                ProductType = x.ProductType
+            }).ToList();
+
+            var validationResult = await _bulkUploadMtmService.Validate(validationInput);
+            var passedList = validationResult
+                .Where(x => x.status && (x.Errors?.Count ?? 0) == 0)
+                .ToList();
+            var failedList = validationResult
+                .Where(x => !x.status || (x.Errors?.Count ?? 0) > 0)
+                .ToList();
+
+            var payload = new
+            {
+                totalRecords = validationResult.Count,
+                passedRecords = passedList.Count,
+                failedRecords = failedList.Count,
+                passedRecordList = passedList,
+                failedRecordList = failedList
+            };
+
+            return Ok(new AppResponse<object>(payload, "validation result", ""));
         }
 
         [HttpPost("")]
@@ -108,7 +141,22 @@ namespace RetailCore_Securities_Management.Api.Controllers
 
             var items = mapper.Fetch<BulkMtmImportModel>();
             var response = await _bulkUploadMtmService.Validate(items.ToList());
-            return Ok(new AppResponse<object>(response, "items", ""));
+            var totalRecords = response.Count;
+            var passedRecords = response.Count(x => x.status && (x.Errors?.Count ?? 0) == 0);
+            var failedRecords = totalRecords - passedRecords;
+
+            var payload = new
+            {
+                summary = new
+                {
+                    totalRecords,
+                    passedRecords,
+                    failedRecords
+                },
+                items = response
+            };
+
+            return Ok(new AppResponse<object>(payload, "items", ""));
         }
 
         [HttpPost("bulk-upload")]

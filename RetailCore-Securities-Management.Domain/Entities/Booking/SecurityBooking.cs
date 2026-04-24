@@ -1,4 +1,4 @@
-﻿using RetailCore_Securities_Management.Domain.Common;
+using RetailCore_Securities_Management.Domain.Common;
 using System.ComponentModel.DataAnnotations.Schema;
 
 namespace RetailCore_Securities_Management.Domain.Entities.Booking
@@ -92,6 +92,9 @@ namespace RetailCore_Securities_Management.Domain.Entities.Booking
 
         [NotMapped]
         public string InstrumentName { get; set; }
+
+        [NotMapped]
+        public string SubPortfolioName { get; set; }
         public decimal BookValue { get; set; }
         public decimal WeightedAverage { get; set; }
         public decimal Premium { get; set; }

@@ -32,17 +32,17 @@ namespace RetailCore_Securities_Management.Service.Features.MarkToMarketFeature.
             List<BulkMtmImportResponseModel> items = new();
             foreach (var item in model)
             {
-                items.Add(await MapResponse(item, existingMtmCodes));
+                items.Add(await MapResponse(item, existingMtmCodes, items));
             }
             return items;
         }
 
-        private async Task<HashSet<string>> GetExistingMtmInstrumentCodesAsync()
+        private async Task<List<string>> GetExistingMtmInstrumentCodesAsync()
         {
             var existingMtmRecords = await _repoMtm.GetAllQueryable(x =>
                 !x.Deleted && !string.IsNullOrWhiteSpace(x.InstrumentName));
 
-            var existingCodes = new HashSet<string>();
+            var existingCodes = new List<string>();
             var existingNames = existingMtmRecords
                 .Select(x => x.InstrumentName)
                 .Where(x => !string.IsNullOrWhiteSpace(x))
@@ -53,7 +53,7 @@ namespace RetailCore_Securities_Management.Service.Features.MarkToMarketFeature.
             {
                 var product = await _repoProduct.GetBy(x => x.SecurityName == existingName || x.InstrumentName == existingName);
                 var code = NormalizeInstrumentCode(product?.SecurityCode);
-                if (!string.IsNullOrWhiteSpace(code))
+                if (!string.IsNullOrWhiteSpace(code) && !existingCodes.Contains(code))
                     existingCodes.Add(code);
             }
 
@@ -65,10 +65,12 @@ namespace RetailCore_Securities_Management.Service.Features.MarkToMarketFeature.
             return (instrumentCode ?? string.Empty).Trim().ToUpperInvariant();
         }
 
-        private async Task<BulkMtmImportResponseModel> MapResponse(BulkMtmImportModel item, HashSet<string> existingMtmCodes)
+        private async Task<BulkMtmImportResponseModel> MapResponse(BulkMtmImportModel item,
+            List<string> existingMtmCodes, List<BulkMtmImportResponseModel> processedItems)
         {
             var response = new BulkMtmImportResponseModel
             {
+                InstrumentCode = item.InstrumentCode,
                 InstrumentName = item.InstrumentName,
                 RevaluationDate = item.RevaluationDate,
                 NewPrice = item.NewPrice,
@@ -87,12 +89,37 @@ namespace RetailCore_Securities_Management.Service.Features.MarkToMarketFeature.
             }
             else
             {
+                response.InstrumentCode = product.SecurityCode;
+                response.InstrumentName = product.SecurityName ?? response.InstrumentName;
                 if (product.State != ProductState.Active)
                     response.Errors.Add("Instrument is not active");
 
                 var instrumentCode = NormalizeInstrumentCode(product.SecurityCode);
                 if (!string.IsNullOrWhiteSpace(instrumentCode) && existingMtmCodes.Contains(instrumentCode))
                     response.Errors.Add("An MTM record already exists for this instrument");
+
+                var existingMtmRows = await _repoMtm.GetAsync(x =>
+                    !x.Deleted &&
+                    (x.InstrumentName == product.SecurityName || x.InstrumentName == product.InstrumentName));
+
+                if (existingMtmRows.Any(x => x.RevaluationDate == item.RevaluationDate))
+                    response.Errors.Add("Duplicate valuation date for this instrument");
+
+                var duplicateUploadKey = $"{instrumentCode}:{item.RevaluationDate:yyyy-MM-dd}";
+                var hasDuplicateInUpload = processedItems.Any(x =>
+                    NormalizeInstrumentCode(x.InstrumentCode) == instrumentCode &&
+                    x.RevaluationDate == item.RevaluationDate);
+                if (hasDuplicateInUpload)
+                    response.Errors.Add("Duplicate valuation date for this instrument in upload file");
+
+                var lastApprovedMtmDate = existingMtmRows
+                    .Where(x => x.ApprovedOn.HasValue)
+                    .Select(x => x.RevaluationDate)
+                    .OrderByDescending(x => x)
+                    .FirstOrDefault();
+
+                if (lastApprovedMtmDate != default && item.RevaluationDate < lastApprovedMtmDate)
+                    response.Errors.Add("Valuation date cannot be earlier than last approved MTM date");
 
                 var bookings = (await _repoBooking
                     .GetAllQueryable(x => x.ProductId == product.Id)).ToList();
@@ -130,7 +157,9 @@ namespace RetailCore_Securities_Management.Service.Features.MarkToMarketFeature.
                     response.Errors.Add("Instrument category does not support MTM (FVPL/FVOCI only)");
 
                 if (activePositionBooking is null)
-                    response.Errors.Add("No active position");
+                {
+                    response.Errors.Add("No active position — Price will be stored but excluded from valuation");
+                }
 
                 var basisBooking = activePositionBooking ?? bookings.FirstOrDefault();
 
@@ -155,11 +184,11 @@ namespace RetailCore_Securities_Management.Service.Features.MarkToMarketFeature.
                 {
                     if (!response.NewPrice.HasValue)
                     {
-                        response.Errors.Add("New Price is empty for interest bearing");
+                        response.Errors.Add("Market Price is empty for interest bearing");
                     }
-                    else if (item.NewPrice <= 0)
+                    else if (response.NewPrice <= 0)
                     {
-                        response.Errors.Add("New price must be greater than zero");
+                        response.Errors.Add("Market Price must be greater than zero");
                     }
                 }
                 else
@@ -193,7 +222,7 @@ namespace RetailCore_Securities_Management.Service.Features.MarkToMarketFeature.
                 var product = await _repoProduct.GetBy(x => x.SecurityName == item.InstrumentName || x.InstrumentName == item.InstrumentName);
                 var mtmRecord = new MarkToMarketModel
                 {
-                    InstrumentName = item.InstrumentName,
+                    InstrumentName = product?.SecurityName ?? item.InstrumentName,
                     InstrumentCode = product?.SecurityCode,
                     RevaluationDate = item.RevaluationDate,
                     NewPrice = item.NewPrice,

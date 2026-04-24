@@ -1,4 +1,4 @@
-﻿using RetailCore_Securities_Management.Domain.Entities.MarkToMarket;
+using RetailCore_Securities_Management.Domain.Entities.MarkToMarket;
 using RetailCore_Securities_Management.Domain.Entities.Booking;
 using RetailCore_Securities_Management.Domain.Entities.GLMapping;
 using RetailCore_Securities_Management.Domain.Entities;
@@ -10,6 +10,7 @@ using RetailCore_Securities_Management.Service.Features.JournalPostingFeatures;
 using RetailCore_Securities_Management.Service.Features.JournalPostingFeatures.Models;
 using RetailCore_Securities_Management.Service.Features.LoginFeature;
 using RetailCore_Securities_Management.Service.Util;
+using Securities.Functions.Features.Discounts;
 using System.ComponentModel.DataAnnotations;
 using System.Data;
 
@@ -118,6 +119,8 @@ namespace Securities_Revaluation_Job.Services
                         snapshot.LatestPrice = instrument.NewPrice;
                         snapshot.Yield = instrument.NewYield;
                         snapshot.IsValidated = true;
+                        snapshot.ReadyForEodProcessing = false;
+                        snapshot.Status = MarketDataSnapshot.ProcessedStatus;
                         snapshot.CreatedAt = DateTime.UtcNow;
 
                         snapshotsToUpdate.Add(snapshot);
@@ -137,6 +140,8 @@ namespace Securities_Revaluation_Job.Services
                             EffectiveDate = DateOnly.FromDateTime(DateTime.UtcNow),
                             LatestPrice = instrument.NewPrice,
                             Yield = instrument.NewYield,
+                            ReadyForEodProcessing = false,
+                            Status = MarketDataSnapshot.ProcessedStatus,
                             IsValidated = true,
                             CreatedAt = DateTime.UtcNow
                         });
@@ -337,8 +342,14 @@ namespace Securities_Revaluation_Job.Services
                         // Calculate previous MTM adjustment amount
                         var previousMtmAdjustment = booking.Mtm_Adjustment_Amount;
                         
-                        // New MTM adjustment is the FV difference
-                        var newMtmAdjustment = fvDifference;
+                        // Old logic retained for traceability:
+                        // var newMtmAdjustment = fvDifference;
+
+                        // - Interest bearing uses FV difference
+                        // - Non-interest bearing uses discount instrument MTM adjustment
+                        var newMtmAdjustment = booking.ProductType == ProductType.InterestBearing
+                            ? fvDifference
+                            : DiscountsCalculator.CalculateMtmAdjustmentAmt_EOD(marketPrice, booking.Price, booking.Position);
                         
                         // Calculate the change in MTM adjustment
                         var mtmAdjustmentChange = newMtmAdjustment - previousMtmAdjustment;
@@ -412,9 +423,13 @@ namespace Securities_Revaluation_Job.Services
                     currencyCode = sampleBooking.Currency ?? "NGN",
                     reconciliationRemarks = $"MTM adjustment for {product.InstrumentName} - {sampleBooking.Portfolio_Type_Category}",
                     transactionCategory = TransactionCategory.SI,
-                    transactionSubSource = TransactionSubSource.WithinBankTransfer,
-                    valueDate = DateOnly.FromDateTime(DateTime.Now),
-                    ChannelId = "EOC_001"
+                    // Old values retained for reference:
+                    // transactionSubSource = TransactionSubSource.WithinBankTransfer,
+                    // valueDate = DateOnly.FromDateTime(DateTime.Now),
+                    // ChannelId = "EOC_001"
+                    transactionSubSource = TransactionSubSource.PURCHASEOFSECURITIES,
+                    valueDate = DateOnly.FromDateTime(DateTime.UtcNow),
+                    ChannelId = "MTM_001"
                 };
 
                 // According to documentation:
@@ -482,42 +497,48 @@ namespace Securities_Revaluation_Job.Services
 
                 var token = await _loginService.SystemUserLogin(model);
 
-                var baseUrl = Environment.GetEnvironmentVariable(EnvNames.journalPostingUrl);
-                var url = $"{baseUrl}/postjournal";
+                var postResult = await _journalPostService.PostJournal(journal, null, token.access);
+                _logger.LogInformation(
+                    "MTM journal posted successfully - Instrument: {Instrument}, RunId: {RunId}, JournalId: {JournalId}",
+                    product.InstrumentName, model.eocRunId, postResult.value?.transactionId);
 
-                var result = await _httpHelper.PostDatawithkey<JournalPostResponse>(journal, url, token.access, EnvNames.ServiceKey, true);
-                if (!result.status && result.message != null && result.message.Contains("ERROR401", StringComparison.OrdinalIgnoreCase))
-                {
-                    _logger.LogWarning(
-                        "Token expired or unauthorized. Retrying MTM journal posting with new system login - Instrument: {Instrument}, RunId: {RunId}",
-                        product.InstrumentName, model.eocRunId);
-
-                    token = await _loginService.SystemUserLogin(model);
-
-                    result = await _httpHelper.PostDatawithkey<JournalPostResponse>(journal, url, token.access, EnvNames.ServiceKey, true);
-                }
-
-                if (!result.status)
-                {
-                    _logger.LogError(
-                        "MTM journal posting failed - Instrument: {Instrument}, RunId: {RunId}, Error: {Error}",
-                        product.InstrumentName, model.eocRunId, result.message);
-                }
-                else if (!result.data.IsSuccess)
-                {
-                    var errorText = string.Join(",",
-                        result.data.errors?.Values.SelectMany(e => e).Select(er => er) ?? Array.Empty<string>());
-
-                    _logger.LogError(
-                        "MTM journal posting returned error - Instrument: {Instrument}, RunId: {RunId}, Error: {Error}",
-                        product.InstrumentName, model.eocRunId, errorText);
-                }
-                else
-                {
-                    _logger.LogInformation(
-                        "MTM journal posted successfully - Instrument: {Instrument}, RunId: {RunId}, JournalId: {JournalId}",
-                        product.InstrumentName, model.eocRunId, result.data.value?.transactionId);
-                }
+                // Old direct HTTP posting logic retained for traceability:
+                // var baseUrl = Environment.GetEnvironmentVariable(EnvNames.journalPostingUrl);
+                // var url = $"{baseUrl}/postjournal";
+                //
+                // var result = await _httpHelper.PostDatawithkey<JournalPostResponse>(journal, url, token.access, EnvNames.ServiceKey, true);
+                // if (!result.status && result.message != null && result.message.Contains("ERROR401", StringComparison.OrdinalIgnoreCase))
+                // {
+                //     _logger.LogWarning(
+                //         "Token expired or unauthorized. Retrying MTM journal posting with new system login - Instrument: {Instrument}, RunId: {RunId}",
+                //         product.InstrumentName, model.eocRunId);
+                //
+                //     token = await _loginService.SystemUserLogin(model);
+                //
+                //     result = await _httpHelper.PostDatawithkey<JournalPostResponse>(journal, url, token.access, EnvNames.ServiceKey, true);
+                // }
+                //
+                // if (!result.status)
+                // {
+                //     _logger.LogError(
+                //         "MTM journal posting failed - Instrument: {Instrument}, RunId: {RunId}, Error: {Error}",
+                //         product.InstrumentName, model.eocRunId, result.message);
+                // }
+                // else if (!result.data.IsSuccess)
+                // {
+                //     var errorText = string.Join(",",
+                //         result.data.errors?.Values.SelectMany(e => e).Select(er => er) ?? Array.Empty<string>());
+                //
+                //     _logger.LogError(
+                //         "MTM journal posting returned error - Instrument: {Instrument}, RunId: {RunId}, Error: {Error}",
+                //         product.InstrumentName, model.eocRunId, errorText);
+                // }
+                // else
+                // {
+                //     _logger.LogInformation(
+                //         "MTM journal posted successfully - Instrument: {Instrument}, RunId: {RunId}, JournalId: {JournalId}",
+                //         product.InstrumentName, model.eocRunId, result.data.value?.transactionId);
+                // }
             }
             catch (Exception ex)
             {
