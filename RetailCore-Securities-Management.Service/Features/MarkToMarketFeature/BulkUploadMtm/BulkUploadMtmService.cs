@@ -73,7 +73,8 @@ namespace RetailCore_Securities_Management.Service.Features.MarkToMarketFeature.
                 InstrumentCode = item.InstrumentCode,
                 InstrumentName = item.InstrumentName,
                 RevaluationDate = item.RevaluationDate,
-                NewPrice = item.NewPrice,
+                MarketPrice = item.MarketPrice ?? item.NewPrice,
+                NewPrice = item.NewPrice ?? item.MarketPrice,
                 NewYield = item.NewYield,
                 NewRate = item.NewRate,
                 Errors = new List<string>()
