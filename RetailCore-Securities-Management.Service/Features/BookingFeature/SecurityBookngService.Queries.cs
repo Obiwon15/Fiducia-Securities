@@ -52,6 +52,17 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
             if (filter.ProductType is not null)
                 records = records.Where(c => c.ProductType == filter.ProductType.Value);
 
+            var latestBookingIdsPerInstrument = records
+                .GroupBy(c => c.ProductId)
+                .Select(g => g
+                    .OrderByDescending(x => x.Updated_At)
+                    .ThenByDescending(x => x.Created_At)
+                    .ThenByDescending(x => x.Id)
+                    .Select(x => x.Id)
+                    .First());
+
+            records = records.Where(c => latestBookingIdsPerInstrument.Contains(c.Id));
+
             var count = records.Count();
 
             var pagedResult = records.Paginate(filter.Page, filter.Page_Size).ToList();
