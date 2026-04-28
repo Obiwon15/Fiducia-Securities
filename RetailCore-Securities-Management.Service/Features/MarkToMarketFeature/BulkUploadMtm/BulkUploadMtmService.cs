@@ -28,36 +28,12 @@ namespace RetailCore_Securities_Management.Service.Features.MarkToMarketFeature.
         }
         public async Task<List<BulkMtmImportResponseModel>> Validate(List<BulkMtmImportModel> model)
         {
-            var existingMtmCodes = await GetExistingMtmInstrumentCodesAsync();
             List<BulkMtmImportResponseModel> items = new();
             foreach (var item in model)
             {
-                items.Add(await MapResponse(item, existingMtmCodes, items));
+                items.Add(await MapResponse(item, items));
             }
             return items;
-        }
-
-        private async Task<List<string>> GetExistingMtmInstrumentCodesAsync()
-        {
-            var existingMtmRecords = await _repoMtm.GetAllQueryable(x =>
-                !x.Deleted && !string.IsNullOrWhiteSpace(x.InstrumentName));
-
-            var existingCodes = new List<string>();
-            var existingNames = existingMtmRecords
-                .Select(x => x.InstrumentName)
-                .Where(x => !string.IsNullOrWhiteSpace(x))
-                .Distinct()
-                .ToList();
-
-            foreach (var existingName in existingNames)
-            {
-                var product = await _repoProduct.GetBy(x => x.SecurityName == existingName || x.InstrumentName == existingName);
-                var code = NormalizeInstrumentCode(product?.SecurityCode);
-                if (!string.IsNullOrWhiteSpace(code) && !existingCodes.Contains(code))
-                    existingCodes.Add(code);
-            }
-
-            return existingCodes;
         }
 
         private static string NormalizeInstrumentCode(string instrumentCode)
@@ -66,7 +42,7 @@ namespace RetailCore_Securities_Management.Service.Features.MarkToMarketFeature.
         }
 
         private async Task<BulkMtmImportResponseModel> MapResponse(BulkMtmImportModel item,
-            List<string> existingMtmCodes, List<BulkMtmImportResponseModel> processedItems)
+            List<BulkMtmImportResponseModel> processedItems)
         {
             var response = new BulkMtmImportResponseModel
             {
@@ -96,8 +72,6 @@ namespace RetailCore_Securities_Management.Service.Features.MarkToMarketFeature.
                     response.Errors.Add("Instrument is not active");
 
                 var instrumentCode = NormalizeInstrumentCode(product.SecurityCode);
-                if (!string.IsNullOrWhiteSpace(instrumentCode) && existingMtmCodes.Contains(instrumentCode))
-                    response.Errors.Add("An MTM record already exists for this instrument");
 
                 var existingMtmRows = await _repoMtm.GetAsync(x =>
                     !x.Deleted &&
