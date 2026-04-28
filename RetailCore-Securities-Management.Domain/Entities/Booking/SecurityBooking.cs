@@ -95,6 +95,9 @@ namespace RetailCore_Securities_Management.Domain.Entities.Booking
 
         [NotMapped]
         public string SubPortfolioName { get; set; }
+
+        [NotMapped]
+        public DateTime? LastMtmDate { get; set; }
         public decimal BookValue { get; set; }
         public decimal WeightedAverage { get; set; }
         public decimal Premium { get; set; }

@@ -37,12 +37,11 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
             records = GenericFilters<SecurityBooking>
                      .ApplyOwnerFilter(filter.Filter_by, user, records);
 
-            //if (filter.Status_In is not null)
-            //    records = records.Where(c => filter.Status_In.Contains(c.State));
-            
+            if (filter.Sub_Category_In is not null && filter.Sub_Category_In.Length > 0)
+                records = records.Where(c => filter.Sub_Category_In.Contains(c.Portfolio_Type_Sub_Category));
 
-            //if (filter.Category is not null)
-            //    records = records.Where(c => filter.Category == filter.Category.Value);
+            if (filter.Portfolio_Category_In is not null && filter.Portfolio_Category_In.Length > 0)
+                records = records.Where(c => filter.Portfolio_Category_In.Contains(c.Portfolio_Type_Category));
 
             if (filter.Start_Date is not null)
                 records = records.Where(c => c.Updated_At >= filter.Start_Date.Value.StartofDay());
@@ -90,6 +89,36 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                     subPortfolios.TryGetValue(booking.SubPortfolioId.Value, out var subPortfolioName))
                 {
                     booking.SubPortfolioName = subPortfolioName;
+                }
+            }
+
+            var instrumentNames = pagedResult
+                .SelectMany(b => new[] { b.SecurityName, b.InstrumentName })
+                .Where(x => !string.IsNullOrWhiteSpace(x))
+                .Distinct()
+                .ToList();
+
+            if (instrumentNames.Count > 0)
+            {
+                var mtmRecords = await _repoMtmInstrument.GetAsync(m => instrumentNames.Contains(m.InstrumentName));
+                var latestMtmByInstrumentName = mtmRecords
+                    .GroupBy(m => m.InstrumentName)
+                    .ToDictionary(g => g.Key, g => g.Max(x => x.Updated_At));
+
+                foreach (var booking in pagedResult)
+                {
+                    if (!string.IsNullOrWhiteSpace(booking.SecurityName) &&
+                        latestMtmByInstrumentName.TryGetValue(booking.SecurityName, out var securityNameMtmDate))
+                    {
+                        booking.LastMtmDate = securityNameMtmDate;
+                        continue;
+                    }
+
+                    if (!string.IsNullOrWhiteSpace(booking.InstrumentName) &&
+                        latestMtmByInstrumentName.TryGetValue(booking.InstrumentName, out var instrumentNameMtmDate))
+                    {
+                        booking.LastMtmDate = instrumentNameMtmDate;
+                    }
                 }
             }
 
