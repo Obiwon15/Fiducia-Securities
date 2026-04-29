@@ -1,4 +1,4 @@
-﻿using RetailCore_Securities_Management.Domain.Common;
+using RetailCore_Securities_Management.Domain.Common;
 using RetailCore_Securities_Management.Domain.Entities;
 using RetailCore_Securities_Management.Domain.Models;
 using System;
@@ -18,6 +18,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature.Model
         public ProductState[] Status_In { get; set; }
         public Portfolio_Sub[] Sub_Category_In { get; set; }
         public Portfolio_Type_Category[] Portfolio_Category_In { get; set; }
+        public Guid? SubPortfolioId { get; set; }
         public DateTime? Start_Date { get; set; }
         public DateTime? End_Date { get; set; }
         public ProductType? ProductType { get; set; }
