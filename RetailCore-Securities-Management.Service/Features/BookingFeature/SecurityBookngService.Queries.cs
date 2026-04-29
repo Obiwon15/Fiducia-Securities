@@ -2,6 +2,7 @@ using Microsoft.EntityFrameworkCore;
 using RetailCore_Securities_Management.Domain.Common;
 using RetailCore_Securities_Management.Domain.Entities;
 using RetailCore_Securities_Management.Domain.Entities.Booking;
+using RetailCore_Securities_Management.Domain.Entities.MarkToMarket;
 using RetailCore_Securities_Management.Domain.Models;
 using RetailCore_Securities_Management.Service.Features.BookingFeature.Models;
 using RetailCore_Securities_Management.Service.Util;
@@ -173,10 +174,6 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
 
             // Step 3: Apply Ownership Filter
             bookingsQuery = GenericFilters<SecurityBooking>.ApplyOwnerFilter(filter.Filter_by, user, bookingsQuery);
-
-            // Optional: filter by specific sub-portfolio
-            if (filter.SubPortfolioId.HasValue)
-                bookingsQuery = bookingsQuery.Where(b => b.SubPortfolioId == filter.SubPortfolioId.Value);
 
             // Step 4: Apply Date Range Filters
             if (filter.Start_Date is not null)
@@ -422,13 +419,13 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                 })
                 .ToList();
 
-            grouped = grouped
-                .GroupBy(x => x.InstrumentCode)
-                .Select(g => g
-                    .OrderByDescending(x => x.LastDate)
-                    .ThenByDescending(x => x.SubPortfolioId)
-                    .First())
-                .ToList();
+            //grouped = grouped
+            //    .GroupBy(x => x.InstrumentCode)
+            //    .Select(g => g
+            //        .OrderByDescending(x => x.LastDate)
+            //        .ThenByDescending(x => x.SubPortfolioId)
+            //        .First())
+            //    .ToList();
 
             // Step 16: Apply Pagination
             var totalCount = grouped.Count;
@@ -466,6 +463,108 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                 csv,
                 downloadUrl
             );
+        }
+
+        public async Task<PagedResponse<IReadOnlyList<MarkToMarketInstrument>>> GetInterestBearingMtmInstruments(GetSecurityBookingFilters filter, AppUser user)
+        {
+            var records = await _repoMtmInstrument.GetAllQueryable(x => x.ProductType == ProductType.InterestBearing);
+            records = records.OrderByDescending(c => c.Updated_At).AsQueryable();
+
+            if (!string.IsNullOrEmpty(filter.Search))
+            {
+                var searchTerm = filter.Search.Trim().ToLower();
+                var matchingProducts = await _repoProduct.GetAsync(p =>
+                    p.ProductType == ProductType.InterestBearing &&
+                    (
+                        // Search by instrument code
+                        (!string.IsNullOrWhiteSpace(p.SecurityCode) && p.SecurityCode.ToLower().Contains(searchTerm)) ||
+                        // Search by instrument name variants
+                        (!string.IsNullOrWhiteSpace(p.InstrumentName) && p.InstrumentName.ToLower().Contains(searchTerm)) ||
+                        (!string.IsNullOrWhiteSpace(p.SecurityName) && p.SecurityName.ToLower().Contains(searchTerm))
+                    ));
+
+                var matchingSecurityNames = matchingProducts
+                    .Select(p => p.SecurityName)
+                    .Where(x => !string.IsNullOrWhiteSpace(x))
+                    .Distinct()
+                    .ToList();
+
+                if (matchingSecurityNames.Count == 0)
+                {
+                    return new PagedResponse<IReadOnlyList<MarkToMarketInstrument>>(
+                        "Success",
+                        new List<MarkToMarketInstrument>(),
+                        0,
+                        filter.Page,
+                        filter.Page_Size);
+                }
+
+                records = records.Where(c => matchingSecurityNames.Contains(c.InstrumentName));
+            }
+
+            records = GenericFilters<MarkToMarketInstrument>
+                .ApplyOwnerFilter(filter.Filter_by, user, records);
+
+            if (filter.Start_Date is not null)
+                records = records.Where(c => c.Updated_At >= filter.Start_Date.Value.StartofDay());
+
+            if (filter.End_Date is not null)
+                records = records.Where(c => c.Updated_At <= filter.End_Date.Value.EndofDay());
+
+            var filteredResult = records.ToList();
+
+            var instrumentNames = filteredResult
+                .Select(x => x.InstrumentName)
+                .Where(x => !string.IsNullOrWhiteSpace(x))
+                .Distinct()
+                .ToList();
+
+            var productsBySecurityName = (await _repoProduct.GetAsync(p => instrumentNames.Contains(p.SecurityName)))
+                .GroupBy(p => p.SecurityName)
+                .ToDictionary(g => g.Key, g => g.First());
+
+            var productIds = productsBySecurityName.Values.Select(p => p.Id).Distinct().ToList();
+            var latestBookingsByProductId = (await _repo.GetAsync(b => productIds.Contains(b.ProductId)))
+                .GroupBy(b => b.ProductId)
+                .ToDictionary(g => g.Key, g => g.OrderByDescending(x => x.Updated_At).First());
+
+            foreach (var item in filteredResult)
+            {
+                if (!productsBySecurityName.TryGetValue(item.InstrumentName, out var product))
+                    continue;
+
+                item.InstrumentCode = product.SecurityCode;
+                item.Status = product.State.ToString();
+                item.LastMtmDate = item.Updated_At;
+                item.CurrentPrice = item.NewPrice ?? item.PreviousPrice;
+
+                if (latestBookingsByProductId.TryGetValue(product.Id, out var booking))
+                {
+                    item.Category = booking.Portfolio_Type_Category.ToString();
+                }
+            }
+
+            var dedupedResult = filteredResult
+                .GroupBy(x => !string.IsNullOrWhiteSpace(x.InstrumentCode) ? x.InstrumentCode : x.InstrumentName)
+                .Select(g => g
+                    .OrderByDescending(x => x.RevaluationDate)
+                    .ThenByDescending(x => x.Updated_At)
+                    .ThenByDescending(x => x.Id)
+                    .First())
+                .ToList();
+
+            var count = dedupedResult.Count;
+            var pagedResult = dedupedResult
+                .Skip((filter.Page - 1) * filter.Page_Size)
+                .Take(filter.Page_Size)
+                .ToList();
+
+            return new PagedResponse<IReadOnlyList<MarkToMarketInstrument>>(
+                "Success",
+                pagedResult,
+                count,
+                filter.Page,
+                filter.Page_Size);
         }
 
         public static class DICsvExporter

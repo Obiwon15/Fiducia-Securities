@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Mvc;
 using RetailCore_Securities_Management.Api.Attributes;
 using RetailCore_Securities_Management.Domain.Common;
 using RetailCore_Securities_Management.Domain.Entities.Booking;
+using RetailCore_Securities_Management.Domain.Entities.MarkToMarket;
 using RetailCore_Securities_Management.Domain.Models;
 using RetailCore_Securities_Management.Service.Features.ActivityLogFeatures;
 using RetailCore_Securities_Management.Service.Features.BookingFeature;
@@ -52,6 +53,14 @@ namespace RetailCore_Securities_Management.Api.Controllers.v1
         public async Task<IActionResult> GetIBISecurities([FromBody] GetSecurityBookingFilters filter)
         {
             var result = await _service.GetAllIBISecurities(filter, CurrentUser);
+            return Ok(result);
+        }
+
+        [HttpPost("interest-bearing-instruments-mtm")]
+        [ProducesResponseType(typeof(PagedResponse<MarkToMarketInstrument>), 200)]
+        public async Task<IActionResult> GetInterestBearingMtmInstruments([FromBody] GetSecurityBookingFilters filter)
+        {
+            var result = await _service.GetInterestBearingMtmInstruments(filter, CurrentUser);
             return Ok(result);
         }
 
