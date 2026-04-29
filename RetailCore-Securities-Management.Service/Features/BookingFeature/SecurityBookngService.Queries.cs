@@ -175,10 +175,6 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
             // Step 3: Apply Ownership Filter
             bookingsQuery = GenericFilters<SecurityBooking>.ApplyOwnerFilter(filter.Filter_by, user, bookingsQuery);
 
-            // Optional: filter by specific sub-portfolio
-            if (filter.SubPortfolioId.HasValue)
-                bookingsQuery = bookingsQuery.Where(b => b.SubPortfolioId == filter.SubPortfolioId.Value);
-
             // Step 4: Apply Date Range Filters
             if (filter.Start_Date is not null)
                 bookingsQuery = bookingsQuery.Where(c => c.Updated_At >= filter.Start_Date.Value.StartofDay());
@@ -476,7 +472,34 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
 
             if (!string.IsNullOrEmpty(filter.Search))
             {
-                records = records.Where(c => c.InstrumentName.ToLower().Contains(filter.Search.ToLower()));
+                var searchTerm = filter.Search.Trim().ToLower();
+                var matchingProducts = await _repoProduct.GetAsync(p =>
+                    p.ProductType == ProductType.InterestBearing &&
+                    (
+                        // Search by instrument code
+                        (!string.IsNullOrWhiteSpace(p.SecurityCode) && p.SecurityCode.ToLower().Contains(searchTerm)) ||
+                        // Search by instrument name variants
+                        (!string.IsNullOrWhiteSpace(p.InstrumentName) && p.InstrumentName.ToLower().Contains(searchTerm)) ||
+                        (!string.IsNullOrWhiteSpace(p.SecurityName) && p.SecurityName.ToLower().Contains(searchTerm))
+                    ));
+
+                var matchingSecurityNames = matchingProducts
+                    .Select(p => p.SecurityName)
+                    .Where(x => !string.IsNullOrWhiteSpace(x))
+                    .Distinct()
+                    .ToList();
+
+                if (matchingSecurityNames.Count == 0)
+                {
+                    return new PagedResponse<IReadOnlyList<MarkToMarketInstrument>>(
+                        "Success",
+                        new List<MarkToMarketInstrument>(),
+                        0,
+                        filter.Page,
+                        filter.Page_Size);
+                }
+
+                records = records.Where(c => matchingSecurityNames.Contains(c.InstrumentName));
             }
 
             records = GenericFilters<MarkToMarketInstrument>
@@ -487,37 +510,6 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
 
             if (filter.End_Date is not null)
                 records = records.Where(c => c.Updated_At <= filter.End_Date.Value.EndofDay());
-
-            if (filter.SubPortfolioId.HasValue)
-            {
-                var bookings = await _repo.GetAsync(b =>
-                    b.SubPortfolioId == filter.SubPortfolioId.Value &&
-                    b.ProductType == ProductType.InterestBearing);
-
-                var productIdsInSubPortfolio = bookings
-                    .Select(b => b.ProductId)
-                    .Distinct()
-                    .ToList();
-
-                if (productIdsInSubPortfolio.Count == 0)
-                {
-                    return new PagedResponse<IReadOnlyList<MarkToMarketInstrument>>(
-                        "Success",
-                        new List<MarkToMarketInstrument>(),
-                        0,
-                        filter.Page,
-                        filter.Page_Size);
-                }
-
-                var products = await _repoProduct.GetAsync(p => productIdsInSubPortfolio.Contains(p.Id));
-                var matchingSecurityNames = products
-                    .Select(p => p.SecurityName)
-                    .Where(n => !string.IsNullOrWhiteSpace(n))
-                    .Distinct()
-                    .ToList();
-
-                records = records.Where(c => matchingSecurityNames.Contains(c.InstrumentName));
-            }
 
             var filteredResult = records.ToList();
 
