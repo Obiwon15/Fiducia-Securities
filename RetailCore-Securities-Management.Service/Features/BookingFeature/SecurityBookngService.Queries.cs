@@ -52,17 +52,6 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
             if (filter.ProductType is not null)
                 records = records.Where(c => c.ProductType == filter.ProductType.Value);
 
-            var latestBookingIdsPerInstrument = records
-                .GroupBy(c => c.ProductId)
-                .Select(g => g
-                    .OrderByDescending(x => x.Updated_At)
-                    .ThenByDescending(x => x.Created_At)
-                    .ThenByDescending(x => x.Id)
-                    .Select(x => x.Id)
-                    .First());
-
-            records = records.Where(c => latestBookingIdsPerInstrument.Contains(c.Id));
-
             var count = records.Count();
 
             var pagedResult = records.Paginate(filter.Page, filter.Page_Size).ToList();
@@ -185,6 +174,10 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
             // Step 3: Apply Ownership Filter
             bookingsQuery = GenericFilters<SecurityBooking>.ApplyOwnerFilter(filter.Filter_by, user, bookingsQuery);
 
+            // Optional: filter by specific sub-portfolio
+            if (filter.SubPortfolioId.HasValue)
+                bookingsQuery = bookingsQuery.Where(b => b.SubPortfolioId == filter.SubPortfolioId.Value);
+
             // Step 4: Apply Date Range Filters
             if (filter.Start_Date is not null)
                 bookingsQuery = bookingsQuery.Where(c => c.Updated_At >= filter.Start_Date.Value.StartofDay());
@@ -201,6 +194,12 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
             {
                 bookingsQuery = bookingsQuery.Where(c =>
                     filter.Portfolio_Category_In.Contains(c.Portfolio_Type_Category));
+            }
+
+            if (filter.Sub_Category_In is not null && filter.Sub_Category_In.Length > 0)
+            {
+                bookingsQuery = bookingsQuery.Where(c =>
+                    filter.Sub_Category_In.Contains(c.Portfolio_Type_Sub_Category));
             }
 
             // Step 7: Apply Search Filters
@@ -392,6 +391,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
 
                     return new IBISecurity
                     {
+                        InstrumentCode = product.SecurityCode,
                         InstrumentName = product.InstrumentName,
                         ProductName = product.ProductName,
                         MaturityDate = product.MaturityDate,
@@ -420,6 +420,14 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                         TotalBookValue = settledBookValue + unsettledBookValue
                     };
                 })
+                .ToList();
+
+            grouped = grouped
+                .GroupBy(x => x.InstrumentCode)
+                .Select(g => g
+                    .OrderByDescending(x => x.LastDate)
+                    .ThenByDescending(x => x.SubPortfolioId)
+                    .First())
                 .ToList();
 
             // Step 16: Apply Pagination

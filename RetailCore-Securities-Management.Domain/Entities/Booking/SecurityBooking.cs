@@ -173,9 +173,11 @@ namespace RetailCore_Securities_Management.Domain.Entities.Booking
 
     public class IBISecurity
     {
+        public string InstrumentCode { get; set; }
         public string InstrumentName { get; set; }
         public string ProductName { get; set; }
         public DateOnly MaturityDate { get; set; }
+        public decimal? CurrentPrice { get; set; }
         public decimal BookValue { get; set; }
         public decimal FaceValue { get; set; }
         public decimal DirtyPrice { get; set; }
