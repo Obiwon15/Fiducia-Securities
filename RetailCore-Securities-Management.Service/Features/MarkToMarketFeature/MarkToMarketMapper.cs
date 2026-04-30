@@ -1,4 +1,4 @@
-﻿using RetailCore_Securities_Management.Domain.Common;
+using RetailCore_Securities_Management.Domain.Common;
 using RetailCore_Securities_Management.Domain.Entities.Booking;
 using RetailCore_Securities_Management.Domain.Entities;
 using RetailCore_Securities_Management.Domain.Models;
@@ -52,6 +52,7 @@ namespace RetailCore_Securities_Management.Service.Features.MarkToMarketFeature
             request.RequestStatus = RequestStatus.Draft;
             request.Request = actiontype;
             request.Department = user.Department;
+            request.BatchId = model.BatchId ?? request.BatchId ?? Guid.NewGuid();
             request.InstrumentsCount = model.markToMarketModel.Count();
             request.Comment = model.Comment;
             request.ProductType = model.ProductType;

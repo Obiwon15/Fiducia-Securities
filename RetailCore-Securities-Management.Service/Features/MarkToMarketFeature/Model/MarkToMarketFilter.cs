@@ -11,6 +11,7 @@ namespace RetailCore_Securities_Management.Service.Features.MarkToMarketFeature.
     public class MarkToMarketFilter : BaseFilter
     {
         public ProductType ProductType { get; set; }
+        public Guid? BatchId { get; set; }
         public DateTime? Start_Date { get; set; }
         public DateTime? End_Date { get; set; }
         public Guid? SubPortfolioId { get; set; }

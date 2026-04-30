@@ -281,7 +281,7 @@ namespace RetailCore_Securities_Management.Service.Features.MarkToMarketFeature
                         InstrumentId = markToMarketInstrument.Id,
                         InstrumentName = markToMarketInstrument.InstrumentName,
                         EffectiveDate = markToMarketInstrument.RevaluationDate,
-                        BatchId = request.Id,
+                        BatchId = request.BatchId,
                         LatestPrice = markToMarketInstrument.NewPrice,
                         Yield = markToMarketInstrument.NewYield,
                         ReadyForEodProcessing = true,
