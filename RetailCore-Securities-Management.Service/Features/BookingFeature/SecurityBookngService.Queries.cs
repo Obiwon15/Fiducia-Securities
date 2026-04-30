@@ -528,6 +528,17 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                 .GroupBy(b => b.ProductId)
                 .ToDictionary(g => g.Key, g => g.OrderByDescending(x => x.Updated_At).First());
 
+            if (filter.Portfolio_Category_In is not null && filter.Portfolio_Category_In.Length > 0)
+            {
+                var allowedCategories = filter.Portfolio_Category_In.ToHashSet();
+                filteredResult = filteredResult
+                    .Where(item =>
+                        productsBySecurityName.TryGetValue(item.InstrumentName, out var product) &&
+                        latestBookingsByProductId.TryGetValue(product.Id, out var booking) &&
+                        allowedCategories.Contains(booking.Portfolio_Type_Category))
+                    .ToList();
+            }
+
             foreach (var item in filteredResult)
             {
                 if (!productsBySecurityName.TryGetValue(item.InstrumentName, out var product))
