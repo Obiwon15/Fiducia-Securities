@@ -78,14 +78,14 @@ namespace RetailCore_Securities_Management.Service.Features.MarkToMarketFeature.
                     (x.InstrumentName == product.SecurityName || x.InstrumentName == product.InstrumentName));
 
                 if (existingMtmRows.Any(x => x.RevaluationDate == item.RevaluationDate))
-                    response.Errors.Add("Duplicate valuation date for this instrument");
+                    response.Errors.Add("This instrument has already been updated today");
 
                 var duplicateUploadKey = $"{instrumentCode}:{item.RevaluationDate:yyyy-MM-dd}";
                 var hasDuplicateInUpload = processedItems.Any(x =>
                     NormalizeInstrumentCode(x.InstrumentCode) == instrumentCode &&
                     x.RevaluationDate == item.RevaluationDate);
                 if (hasDuplicateInUpload)
-                    response.Errors.Add("Duplicate valuation date for this instrument in upload file");
+                    response.Errors.Add("This instrument has already been updated today");
 
                 var lastApprovedMtmDate = existingMtmRows
                     .Where(x => x.ApprovedOn.HasValue)

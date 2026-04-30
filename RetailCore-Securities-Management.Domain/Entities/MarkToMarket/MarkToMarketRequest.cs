@@ -1,4 +1,4 @@
-﻿using RetailCore_Securities_Management.Domain.Common;
+using RetailCore_Securities_Management.Domain.Common;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -21,6 +21,7 @@ namespace RetailCore_Securities_Management.Domain.Entities.MarkToMarket
         public string RecentlyUpdatedMeta { get; set; }
         public string Reason { get; set; }
         public Guid RequestId { get; set; }
+        public Guid? BatchId { get; set; }
         public int InstrumentsCount { get; set; }
         public string Comment { get; set; }
         public ProductType ProductType { get; set; }
