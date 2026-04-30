@@ -409,10 +409,10 @@ namespace RetailCore_Securities_Management.Service.Features.MarkToMarketFeature
         {
             var options = new JsonSerializerOptions { PropertyNamingPolicy = JsonNamingPolicy.CamelCase };
             MarkToMarketRequest request = await GetOrCreateBookingRequest(model);
-            model.markToMarketModel = await FilterExistingMtmInstruments(model.markToMarketModel);
-
-            if (!model.markToMarketModel.Any())
-                throw new ValidationException("All provided instruments already exist in MTM records");
+            // model.markToMarketModel = await FilterExistingMtmInstruments(model.markToMarketModel);
+            //
+            // if (!model.markToMarketModel.Any())
+            //     throw new ValidationException("All provided instruments already exist in MTM records");
 
             await EnsureActiveInstrumentsForMtmAsync(model.markToMarketModel);
 
