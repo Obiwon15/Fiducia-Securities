@@ -48,11 +48,12 @@ namespace RetailCore_Securities_Management.Service.Features.MarkToMarketFeature
             request.Created_By_Branch = user.Branch;
             request.Created_By_BranchName = user.BranchName;
             request.RequestType = requestType;
+            request.BatchId = model.BatchId ?? request.BatchId ?? Guid.NewGuid();
+            model.BatchId = request.BatchId;
             request.MetaInfo = JsonSerializer.Serialize<MarkToMarketSecuritiesModel>(model, options);
             request.RequestStatus = RequestStatus.Draft;
             request.Request = actiontype;
             request.Department = user.Department;
-            request.BatchId = model.BatchId ?? request.BatchId ?? Guid.NewGuid();
             request.InstrumentsCount = model.markToMarketModel.Count();
             request.Comment = model.Comment;
             request.ProductType = model.ProductType;
