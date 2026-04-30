@@ -431,7 +431,7 @@ namespace RetailCore_Securities_Management.Service.Features.MarkToMarketFeature
                         .OrderByDescending(x => Math.Abs(x.Position))
                         .FirstOrDefault();
 
-                item.PrevPrice = booking?.Price;
+                item.PreviousPrice = booking?.Price;
                 item.PrevYield = booking?.Yield;
                 item.ClosingRate = booking?.DiscountRate;
             }
