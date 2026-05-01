@@ -24,12 +24,12 @@ namespace RetailCore_Securities_Management.Service.Features.MarkToMarketFeature.
             validationRules = new Dictionary<string, Func<BulkMtmImportResponseModel, ValidationResult>>
             {
                 {
-                    nameof(BulkMtmImportResponseModel.InstrumentCode),
+                    nameof(BulkMtmImportResponseModel.InstrumentName),
                     response => new ValidationResult
                     {
-                        IsValid = !string.IsNullOrWhiteSpace(response.InstrumentCode),
-                        PropertyName = nameof(BulkMtmImportResponseModel.InstrumentCode),
-                        ErrorMessage = "Instrument Code is required"
+                        IsValid = !string.IsNullOrWhiteSpace(response.InstrumentName),
+                        PropertyName = nameof(BulkMtmImportResponseModel.InstrumentName),
+                        ErrorMessage = "Instrument Name is required"
                     }
                 },
                 {
