@@ -77,6 +77,32 @@ namespace RetailCore_Securities_Management.Service.Features.MarkToMarketFeature.
                     !x.Deleted &&
                     (x.InstrumentName == product.SecurityName || x.InstrumentName == product.InstrumentName));
 
+                if (product.ProductType == ProductType.InterestBearing)
+                {
+                    var latestIbMtm = existingMtmRows
+                        .Where(x => x.ProductType == ProductType.InterestBearing)
+                        .OrderByDescending(x => x.RevaluationDate)
+                        .ThenByDescending(x => x.Updated_At)
+                        .ThenByDescending(x => x.Id)
+                        .FirstOrDefault();
+                    if (latestIbMtm != null)
+                        response.PreviousPrice = latestIbMtm.PreviousPrice;
+                }
+                else if (product.ProductType == ProductType.NonInterestBearing)
+                {
+                    var latestNibMtm = existingMtmRows
+                        .Where(x => x.ProductType == ProductType.NonInterestBearing)
+                        .OrderByDescending(x => x.RevaluationDate)
+                        .ThenByDescending(x => x.Updated_At)
+                        .ThenByDescending(x => x.Id)
+                        .FirstOrDefault();
+                    if (latestNibMtm != null)
+                    {
+                        response.PreviousYield = latestNibMtm.NewYield ?? latestNibMtm.PreviousYield;
+                        response.PreviousRate = latestNibMtm.NewRate ?? latestNibMtm.PreviousRate;
+                    }
+                }
+
                 //if (existingMtmRows.Any(x => x.RevaluationDate == item.RevaluationDate))
                 //    response.Errors.Add("This instrument has already been updated today");
 
@@ -106,10 +132,6 @@ namespace RetailCore_Securities_Management.Service.Features.MarkToMarketFeature.
                 }
                 else
                 {
-                    response.PreviousPrice = checkBookingExist.Price;
-                    response.PreviousYield = checkBookingExist.Yield;
-                    response.PreviousRate = checkBookingExist.DiscountRate;
-
                     response.ProductType = checkBookingExist.ProductType;
 
                     if (response.ProductType != ProductType.InterestBearing)
