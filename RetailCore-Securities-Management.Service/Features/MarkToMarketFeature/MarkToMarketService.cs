@@ -68,13 +68,14 @@ namespace RetailCore_Securities_Management.Service.Features.MarkToMarketFeature
                 return new AppResponse<Guid>(draftresult.data.Id, draftresult.message, null);
             }
 
-            var result = await SaveRequest(model, RequestType.Create, "Purchase", user);
+            var result = await SaveRequest(model, RequestType.Create, "MTM_Adjustment", user);
 
             return new AppResponse<Guid>(result.data.Id, result.message, null);
         }
 
         public async Task<AppResponse<List<MarkToMarketInstrument>>> SimulateMtmSecurities(List<MarkToMarketModel> model)
         {
+            //ThrowIfMtmPricesAbsurd(model);
             var mtmInstrumentRecords = new List<MarkToMarketInstrument>();
             foreach (var item in model)
             {
@@ -376,6 +377,7 @@ namespace RetailCore_Securities_Management.Service.Features.MarkToMarketFeature
             var options = new JsonSerializerOptions { PropertyNamingPolicy = JsonNamingPolicy.CamelCase };
 
             MarkToMarketRequest request = await GetOrCreateBookingRequest(model);
+            //ThrowIfMtmPricesAbsurd(model.markToMarketModel);
             await EnsureActiveInstrumentsForMtmAsync(model.markToMarketModel);
             MarkToMarketMapper.RequestMapping(model, requestType, actiontype, user, options, request);
 
@@ -414,6 +416,7 @@ namespace RetailCore_Securities_Management.Service.Features.MarkToMarketFeature
             // if (!model.markToMarketModel.Any())
             //     throw new ValidationException("All provided instruments already exist in MTM records");
 
+            //ThrowIfMtmPricesAbsurd(model.markToMarketModel);
             await EnsureActiveInstrumentsForMtmAsync(model.markToMarketModel);
 
             foreach (var item in model.markToMarketModel)
@@ -519,6 +522,35 @@ namespace RetailCore_Securities_Management.Service.Features.MarkToMarketFeature
 
             return filteredItems;
         }
+
+        //private static void ThrowIfMtmPricesAbsurd(IEnumerable<MarkToMarketModel> items)
+        //{
+        //    if (items is null)
+        //        return;
+
+        //    const decimal maxPrice = 100_000_000_000m;
+        //    const decimal maxYieldRate = 100_000_000_000m;
+
+        //    foreach (var item in items)
+        //    {
+        //        var label = item.InstrumentName ?? item.InstrumentCode ?? "instrument";
+
+        //        if (item.ProductType == ProductType.InterestBearing)
+        //        {
+        //            if (item.NewPrice.HasValue && Math.Abs(item.NewPrice.Value) > maxPrice)
+        //                throw new ValidationException($"Market price for '{label}' exceeds the maximum allowed ({maxPrice:N0}).");
+        //        }
+        //        else if (item.ProductType == ProductType.NonInterestBearing)
+        //        {
+        //            if (item.NewPrice.HasValue && Math.Abs(item.NewPrice.Value) > maxPrice)
+        //                throw new ValidationException($"Market price for '{label}' exceeds the maximum allowed ({maxPrice:N0}).");
+        //            if (item.NewYield.HasValue && Math.Abs(item.NewYield.Value) > maxYieldRate)
+        //                throw new ValidationException($"New yield for '{label}' exceeds the maximum allowed ({maxYieldRate:N0}).");
+        //            if (item.NewRate.HasValue && Math.Abs(item.NewRate.Value) > maxYieldRate)
+        //                throw new ValidationException($"New rate for '{label}' exceeds the maximum allowed ({maxYieldRate:N0}).");
+        //        }
+        //    }
+        //}
 
         private async Task EnsureActiveInstrumentsForMtmAsync(List<MarkToMarketModel> items)
         {

@@ -108,6 +108,16 @@ namespace RetailCore_Securities_Management.Service.Features.MarkToMarketFeature.
             var validator = new ValidatorMtmBulkUpload();
             response.Errors.AddRange(validator.Validate(response));
 
+            const decimal maxPrice = 100_000_000_000m;
+            const decimal maxYieldRate = 100_000_000_000m;
+            var rowPrice = response.NewPrice ?? response.MarketPrice;
+            if (rowPrice.HasValue && Math.Abs(rowPrice.Value) > maxPrice)
+                response.Errors.Add($"Market price must not exceed {maxPrice:N0}.");
+            if (response.NewYield.HasValue && Math.Abs(response.NewYield.Value) > maxYieldRate)
+                response.Errors.Add($"New yield must not exceed {maxYieldRate:N0}.");
+            if (response.NewRate.HasValue && Math.Abs(response.NewRate.Value) > maxYieldRate)
+                response.Errors.Add($"New rate must not exceed {maxYieldRate:N0}.");
+
             var product = await _repoProduct.GetBy(x => x.SecurityName == item.InstrumentName || x.InstrumentName == item.InstrumentName);
             if (product is null)
             {
