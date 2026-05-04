@@ -30,10 +30,10 @@ jobs:
     with:
       CALLER_EVENT_NAME: ${{ github.event_name }}
       # ── App ───────────────────────────────────────────────────────────────
-      APP_NAME: 'peerless-seabaas-accountmanagement'
-      MODULES: '["activatefreezesworker", "smartadapter", "expirefreezesworker"]'
+      APP_NAME: 'seabaas-investment-securities-mgmt-api'
+      MODULES: '[""]'
       HAS_CORE_SERVICE: true
-      HAS_MONOREPO: true
+      HAS_MONOREPO: false
       MFE: false
       USE_BUILD_ARGS: false
       BUILD_ARGS: ''
