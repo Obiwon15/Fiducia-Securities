@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text;
@@ -11,6 +11,8 @@ namespace RetailCore_Securities_Management.Service.Features.MarkToMarketFeature.
 {
     public interface IBulkUploadMtmService
     {
+        List<BulkMtmImportModel> GetBulkUploadTemplateData();
+
         Task<List<BulkMtmImportResponseModel>> Validate(List<BulkMtmImportModel> model);
         Task<AppResponse<Guid>> AddMtmBulkUpload(List<BulkMtmImportResponseModel> request, ProductType productType, AppUser user,string comment);
     }

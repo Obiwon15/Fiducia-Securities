@@ -26,15 +26,64 @@ namespace RetailCore_Securities_Management.Service.Features.MarkToMarketFeature.
             _repoProduct = repoProduct;
             _repoMtm = repoMtm;
         }
+
+        public List<BulkMtmImportModel> GetBulkUploadTemplateData()
+        {
+            return
+            [
+                new BulkMtmImportModel
+                {
+                    InstrumentName = "FGN-BONDS01172029",
+                    NewPrice = 50m,
+                    MarketPrice = 50m,
+                    RevaluationDate = new DateOnly(2026, 4, 9),
+                    ProductType = ProductType.InterestBearing
+                }
+            ];
+        }
+
         public async Task<List<BulkMtmImportResponseModel>> Validate(List<BulkMtmImportModel> model)
         {
             List<BulkMtmImportResponseModel> items = new();
+            var seenInstrumentName = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+
             foreach (var item in model)
             {
+                var nameKey = NormalizeBulkInstrumentName(item.InstrumentName);
+                if (!string.IsNullOrEmpty(nameKey) && !seenInstrumentName.Add(nameKey))
+                {
+                    items.Add(DuplicateInstrumentRowResponse(item));
+                    continue;
+                }
+
                 items.Add(await MapResponse(item, items));
             }
+
             return items;
         }
+
+        private static BulkMtmImportResponseModel DuplicateInstrumentRowResponse(BulkMtmImportModel item)
+        {
+            return new BulkMtmImportResponseModel
+            {
+                InstrumentCode = item.InstrumentCode,
+                InstrumentName = item.InstrumentName,
+                RevaluationDate = item.RevaluationDate,
+                MarketPrice = item.MarketPrice ?? item.NewPrice,
+                NewPrice = item.NewPrice ?? item.MarketPrice,
+                NewYield = item.NewYield,
+                NewRate = item.NewRate,
+                ProductType = item.ProductType,
+                status = false,
+                Errors = new List<string>
+                {
+                    "Duplicate instrument name."
+                }
+            };
+        }
+
+        private static string NormalizeBulkInstrumentName(string instrumentName) =>
+            (instrumentName ?? string.Empty).Trim();
 
         private static string NormalizeInstrumentCode(string instrumentCode)
         {

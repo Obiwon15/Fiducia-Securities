@@ -132,6 +132,22 @@ namespace RetailCore_Securities_Management.Api.Controllers
             return Ok(result);
         }
 
+        [HttpGet("bulk-upload/template")]
+        [ProducesResponseType(typeof(FileContentResult), StatusCodes.Status200OK)]
+        public IActionResult DownloadBulkUploadTemplate()
+        {
+            var template = _bulkUploadMtmService.GetBulkUploadTemplateData();
+            using var stream = new MemoryStream();
+            var excelMapper = new ExcelMapper();
+            excelMapper.Save(stream, template, "MTMBulkUpload");
+            stream.Position = 0;
+            var fileName = $"MTMBulkUploadTemplate_{DateTime.UtcNow:yyyyMMddHHmmss}.xlsx";
+            var fileBytes = stream.ToArray();
+            return File(fileBytes,
+                "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                fileName);
+        }
+
         [HttpPost("bulk-import")]
         public async Task<IActionResult> CreateUpload(IFormFile file)
         {
