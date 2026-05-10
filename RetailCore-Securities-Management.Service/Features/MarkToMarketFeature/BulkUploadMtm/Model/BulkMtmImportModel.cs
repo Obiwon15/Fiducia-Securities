@@ -1,9 +1,4 @@
-using System;
-using System.Collections.Generic;
-using System.ComponentModel.DataAnnotations.Schema;
-using System.Linq;
-using System.Text;
-using System.Threading.Tasks;
+using Ganss.Excel;
 using RetailCore_Securities_Management.Domain.Entities;
 
 namespace RetailCore_Securities_Management.Service.Features.MarkToMarketFeature.BulkUploadMtm.Model
@@ -16,7 +11,7 @@ namespace RetailCore_Securities_Management.Service.Features.MarkToMarketFeature.
         [Column("InstrumentName")]
         public string InstrumentName { get; set; }
 
-        [Column("RevaluationDate")]
+        [Column("ValuationDate (DD-MM-YYYY)")]
         public DateOnly RevaluationDate { get; set; }
 
         #region Interest Bearing Instruments
