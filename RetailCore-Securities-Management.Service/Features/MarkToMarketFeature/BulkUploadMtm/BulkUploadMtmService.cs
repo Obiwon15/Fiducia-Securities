@@ -228,13 +228,13 @@ namespace RetailCore_Securities_Management.Service.Features.MarkToMarketFeature.
                         response.Errors.Add("Instrument matured before valuation date");
                 }
 
-                var allowFutureDate = string.Equals(
-                    Environment.GetEnvironmentVariable("MTM_ALLOW_FUTURE_DATE"),
-                    "true",
-                    StringComparison.OrdinalIgnoreCase);
+                //var allowFutureDate = string.Equals(
+                //    Environment.GetEnvironmentVariable("MTM_ALLOW_FUTURE_DATE"),
+                //    "true",
+                //    StringComparison.OrdinalIgnoreCase);
 
-                if (!allowFutureDate && item.RevaluationDate > DateOnly.FromDateTime(DateTime.UtcNow))
-                    response.Errors.Add("Future valuation date is not allowed");
+                //if (!allowFutureDate && item.RevaluationDate > DateOnly.FromDateTime(DateTime.UtcNow))
+                //    response.Errors.Add("Future valuation date is not allowed");
 
                 if (response.ProductType == ProductType.InterestBearing)
                 {
