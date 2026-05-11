@@ -19,7 +19,7 @@ namespace RetailCore_Securities_Management.Service.Features.MarkToMarketFeature.
         [Column("NewPrice")]
         public decimal? NewPrice { get; set; }
 
-        [Column("MarketPrice")] 
+        [Column("MarketPrice")]
         public decimal? MarketPrice { get; set; }
 
         #endregion
