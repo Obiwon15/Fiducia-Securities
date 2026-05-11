@@ -27,7 +27,7 @@ namespace RetailCore_Securities_Management.Service.Features.MarkToMarketFeature.
             _repoMtm = repoMtm;
         }
 
-        public List<BulkMtmImportModel> GetBulkUploadTemplateData()
+        public List<BulkMtmImportModel> GetBulkUploadTemplateData() 
         {
             return
             [
