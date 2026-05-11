@@ -915,7 +915,7 @@ namespace RetailCore_Securities_Management.Service.Features.MarkToMarketFeature
                         creditNarration = $"Fair Value Adjustment - Loss for {product.InstrumentName}"
                     });
                 }
-
+                
                 // Set journal defaults
                 journal.approvedBy = user.FullName;
                 journal.postedBy = user.FullName;
@@ -925,7 +925,6 @@ namespace RetailCore_Securities_Management.Service.Features.MarkToMarketFeature
                 journal.ApprovedByBranchCode = journal.InitiatedByBranchCode;
 
                 var result = await _journalPostService.PostJournal(journal, user, token);
-
                 if (!result.IsSuccess)
                 {
                     throw new ValidationException($"MTM journal posting failed - Instrument: {product.InstrumentName}: {result.ErrorMessage}");
