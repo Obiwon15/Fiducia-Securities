@@ -222,12 +222,23 @@ namespace RetailCore_Securities_Management.Service.Features.MarkToMarketFeature
                     .FirstOrDefault();
                // decimal newConsideration = BondsCalculator.CalcBondsTotalConsideration(bookingRecord.Position, item.NewPrice.Value, productRepo.CouponRate.Value, item.RevaluationDate, productRepo.MaturityDate, (int)productRepo.CouponFrequency, (int)productRepo.CountBasis);
 
-                // Upsert: if an MTM record already exists for this instrument on the same
-                // revaluation date, update it instead of inserting a duplicate row.
+                var nameCandidates = new[]
+                    {
+                        item.InstrumentName,
+                        productRepo?.SecurityName,
+                        productRepo?.InstrumentName
+                    }
+                    .Where(n => !string.IsNullOrWhiteSpace(n))
+                    .Select(n => n.Trim())
+                    .Distinct(StringComparer.OrdinalIgnoreCase)
+                    .ToList();
+
                 var existingMtm = (await _repo.GetAsync(x =>
                         !x.Deleted &&
-                        x.InstrumentName == item.InstrumentName &&
+                        nameCandidates.Contains(x.InstrumentName) &&
                         x.RevaluationDate == item.RevaluationDate))
+                    .OrderByDescending(x => x.Updated_At)
+                    .ThenByDescending(x => x.Id)
                     .FirstOrDefault();
 
                 var isUpdate = existingMtm is not null;
