@@ -222,14 +222,31 @@ namespace RetailCore_Securities_Management.Service.Features.MarkToMarketFeature
                     .FirstOrDefault();
                // decimal newConsideration = BondsCalculator.CalcBondsTotalConsideration(bookingRecord.Position, item.NewPrice.Value, productRepo.CouponRate.Value, item.RevaluationDate, productRepo.MaturityDate, (int)productRepo.CouponFrequency, (int)productRepo.CountBasis);
 
-                var instrument = new MarkToMarketInstrument();
-                var markToMarketInstrument = MarkToMarketMapper.MapToBooking(instrument, item, bookingRecord);
-                var description = $"Mtm instrument added and approved for {markToMarketInstrument.InstrumentName} by {user.FullName}";
+                // Upsert: if an MTM record already exists for this instrument on the same
+                // revaluation date, update it instead of inserting a duplicate row.
+                var existingMtm = (await _repo.GetAsync(x =>
+                        !x.Deleted &&
+                        x.InstrumentName == item.InstrumentName &&
+                        x.RevaluationDate == item.RevaluationDate))
+                    .FirstOrDefault();
 
-                markToMarketInstrument.Created_By = request.Created_By;
-                markToMarketInstrument.Created_By_Id = request.Created_By_Id;
-                markToMarketInstrument.Created_By_Branch = request.Created_By_Branch;
-                markToMarketInstrument.Created_By_BranchName = request.Created_By_BranchName;
+                var isUpdate = existingMtm is not null;
+                MarkToMarketInstrument markToMarketInstrument;
+
+                if (isUpdate)
+                {
+                    markToMarketInstrument = existingMtm;
+                }
+                else
+                {
+                    markToMarketInstrument = MarkToMarketMapper.MapToBooking(new MarkToMarketInstrument(), item, bookingRecord);
+                    markToMarketInstrument.Created_By = request.Created_By;
+                    markToMarketInstrument.Created_By_Id = request.Created_By_Id;
+                    markToMarketInstrument.Created_By_Branch = request.Created_By_Branch;
+                    markToMarketInstrument.Created_By_BranchName = request.Created_By_BranchName;
+                }
+
+                var description = $"Mtm instrument {(isUpdate ? "updated" : "added")} and approved for {item.InstrumentName} by {user.FullName}";
 
                 markToMarketInstrument.MarkToMarketRequestId = request.Id;
                 markToMarketInstrument.ApprovedOn = DateTime.UtcNow;
@@ -271,7 +288,15 @@ namespace RetailCore_Securities_Management.Service.Features.MarkToMarketFeature
                 markToMarketInstrument.ProductType = item.ProductType;
                 markToMarketInstrument.MarkToMarketRequestId = request.Id;
 
-                await _repo.AddAsync(markToMarketInstrument);
+                if (isUpdate)
+                {
+                    markToMarketInstrument.Updated_At = DateTime.UtcNow;
+                    await _repo.UpdateAsync(markToMarketInstrument);
+                }
+                else
+                {
+                    await _repo.AddAsync(markToMarketInstrument);
+                }
 
                 // Persist approved market data into instrument price table and flag as queued for valuation.
                 var existingSnapshot = await _repoMarketDataSnapshot.GetBy(s => s.InstrumentId == markToMarketInstrument.Id);
@@ -879,7 +904,7 @@ namespace RetailCore_Securities_Management.Service.Features.MarkToMarketFeature
                         creditNarration = $"Fair Value Adjustment - Loss for {product.InstrumentName}"
                     });
                 }
-
+                
                 // Set journal defaults
                 journal.approvedBy = user.FullName;
                 journal.postedBy = user.FullName;
@@ -889,7 +914,6 @@ namespace RetailCore_Securities_Management.Service.Features.MarkToMarketFeature
                 journal.ApprovedByBranchCode = journal.InitiatedByBranchCode;
 
                 var result = await _journalPostService.PostJournal(journal, user, token);
-
                 if (!result.IsSuccess)
                 {
                     throw new ValidationException($"MTM journal posting failed - Instrument: {product.InstrumentName}: {result.ErrorMessage}");
