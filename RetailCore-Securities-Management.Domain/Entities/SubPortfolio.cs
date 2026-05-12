@@ -10,6 +10,15 @@ namespace RetailCore_Securities_Management.Domain.Entities
         public string SubPortfolioCurrency { get; set; }
         public SubPortfolioStatus Status { get; set; }
         public string Description { get; set; }
+
+        // ── Aggregation fields (rolled up from SecurityBookings) ──
+        public decimal TotalFaceValue { get; set; }
+        public decimal TotalBookValue { get; set; }
+        public decimal TotalPremium { get; set; }
+        public decimal TotalDiscount { get; set; }
+        public decimal SubPortfolioEIR { get; set; }
+        public bool NeedsEirRecompute { get; set; }
+        public DateTime? LastAggregatedAt { get; set; }
     }
 
     public enum SubPortfolioStatus
