@@ -1715,6 +1715,17 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
         // Helper method to process buy transaction scenarios
         private async Task ProcessBuyTransaction(SecurityBookingRequest request, SecurityBooking securityBooking, SecurityTransaction securityTransaction, NewBookingModel model, AppUser user, string token, CalcInvestmentBondResponse calc, bool existed, SecurityBooking existingSecurity)
         {
+            // Future-dated trades: do NOT post GL journals at booking time.
+            // The settlement processor picks up these trades on their value date
+            // (via the !IsJournalPosted filter) and posts the journal then —
+            // exactly as it does for same-day settled trades.
+            if (securityTransaction.IsFutureTransaction)
+            {
+                securityTransaction.IsCompleted = true;
+                // IsJournalPosted intentionally left false — owned by settlement processor
+                return;
+            }
+
             // New counter-party buy
             if (existingSecurity is null && model.BookingType == BookingType.CouterParty)
             {

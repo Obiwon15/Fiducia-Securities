@@ -2329,6 +2329,9 @@ namespace RetailCore_Securities_Management.Infrastructure.Migrations
                     b.Property<string>("Approved_By_Id")
                         .HasColumnType("text");
 
+                    b.Property<Guid?>("BatchId")
+                        .HasColumnType("uuid");
+
                     b.Property<string>("Comment")
                         .HasColumnType("text");
 
@@ -2415,6 +2418,9 @@ namespace RetailCore_Securities_Management.Infrastructure.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("uuid");
 
+                    b.Property<Guid?>("BatchId")
+                        .HasColumnType("uuid");
+
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("timestamp with time zone");
 
@@ -2432,6 +2438,12 @@ namespace RetailCore_Securities_Management.Infrastructure.Migrations
 
                     b.Property<decimal?>("LatestPrice")
                         .HasColumnType("numeric");
+
+                    b.Property<bool>("ReadyForEodProcessing")
+                        .HasColumnType("boolean");
+
+                    b.Property<string>("Status")
+                        .HasColumnType("text");
 
                     b.Property<decimal?>("Yield")
                         .HasColumnType("numeric");
@@ -3294,6 +3306,12 @@ namespace RetailCore_Securities_Management.Infrastructure.Migrations
                     b.Property<string>("Description")
                         .HasColumnType("text");
 
+                    b.Property<DateTime?>("LastAggregatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<bool>("NeedsEirRecompute")
+                        .HasColumnType("boolean");
+
                     b.Property<int>("PortfolioCategory")
                         .HasColumnType("integer");
 
@@ -3306,8 +3324,23 @@ namespace RetailCore_Securities_Management.Infrastructure.Migrations
                     b.Property<string>("SubPortfolioCurrency")
                         .HasColumnType("text");
 
+                    b.Property<decimal>("SubPortfolioEIR")
+                        .HasColumnType("numeric");
+
                     b.Property<string>("SubPortfolioName")
                         .HasColumnType("text");
+
+                    b.Property<decimal>("TotalBookValue")
+                        .HasColumnType("numeric");
+
+                    b.Property<decimal>("TotalDiscount")
+                        .HasColumnType("numeric");
+
+                    b.Property<decimal>("TotalFaceValue")
+                        .HasColumnType("numeric");
+
+                    b.Property<decimal>("TotalPremium")
+                        .HasColumnType("numeric");
 
                     b.Property<DateTime>("Updated_At")
                         .HasColumnType("timestamp with time zone");
