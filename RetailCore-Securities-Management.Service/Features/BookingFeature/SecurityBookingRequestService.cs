@@ -1226,7 +1226,17 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
 
             await SetJournalReference(request, securityBooking, product, securityTransaction);
 
-            switch (model.BookingTransactionType)
+            // Future-dated trades: skip GL journal posting at booking time.
+            // The settlement processor picks these up on value date via the
+            // !IsJournalPosted filter and posts the journal then — identical
+            // to how it handles same-day settled trades.
+            if (securityTransaction.IsFutureTransaction)
+            {
+                securityTransaction.IsCompleted = true;
+                // IsJournalPosted intentionally left false — owned by settlement processor
+            }
+
+            else switch (model.BookingTransactionType)
             {
                 case BookingTransactionType.Buy:
 
