@@ -58,8 +58,7 @@ namespace Settlement_Processor.Service
                 StartedAt = DateTime.UtcNow
             };
 
-            _logger.LogInformation("═══ Settlement Batch {BatchId} STARTED for {BusinessDate} ═══",
-                batch.BatchId, batch.BusinessDate);
+            _logger.LogInformation("═══ Settlement Batch {BatchId} STARTED for {BusinessDate} ═══", batch.BatchId, batch.BusinessDate);
 
             try
             {
