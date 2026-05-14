@@ -29,11 +29,7 @@ namespace Settlement_Processor.Service
         private readonly IAccountEntry _accountEntry;
         private readonly ILoginService _loginService;
 
-        public SettlementProcessor(ILogger<SettlementProcessor> logger,
-            SecurityDbContext dbContext,
-            IGenericRepository<SecurityBooking> securityBookingRepo,
-            IGenericRepository<SecurityTransaction> securityTrxRepo,
-            IGenericRepository<Product> productRepo,
+        public SettlementProcessor(ILogger<SettlementProcessor> logger, SecurityDbContext dbContext, IGenericRepository<SecurityBooking> securityBookingRepo, IGenericRepository<SecurityTransaction> securityTrxRepo, IGenericRepository<Product> productRepo,
             IGenericRepository<SubPortfolio> subPortfolioRepo,
             IGenericRepository<PortfolioCategory> glMappingRepo,
             IEocLogService eocLogService,
