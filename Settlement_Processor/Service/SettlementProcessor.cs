@@ -29,8 +29,7 @@ namespace Settlement_Processor.Service
         private readonly IAccountEntry _accountEntry;
         private readonly ILoginService _loginService;
 
-        public SettlementProcessor(
-            ILogger<SettlementProcessor> logger,
+        public SettlementProcessor(ILogger<SettlementProcessor> logger,
             SecurityDbContext dbContext,
             IGenericRepository<SecurityBooking> securityBookingRepo,
             IGenericRepository<SecurityTransaction> securityTrxRepo,
