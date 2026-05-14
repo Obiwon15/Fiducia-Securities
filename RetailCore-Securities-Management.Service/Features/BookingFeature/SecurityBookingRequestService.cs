@@ -1226,7 +1226,17 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
 
             await SetJournalReference(request, securityBooking, product, securityTransaction);
 
-            switch (model.BookingTransactionType)
+            // Future-dated trades: skip GL journal posting at booking time.
+            // The settlement processor picks these up on value date via the
+            // !IsJournalPosted filter and posts the journal then — identical
+            // to how it handles same-day settled trades.
+            if (securityTransaction.IsFutureTransaction)
+            {
+                securityTransaction.IsCompleted = true;
+                // IsJournalPosted intentionally left false — owned by settlement processor
+            }
+
+            else switch (model.BookingTransactionType)
             {
                 case BookingTransactionType.Buy:
 
@@ -1715,6 +1725,17 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
         // Helper method to process buy transaction scenarios
         private async Task ProcessBuyTransaction(SecurityBookingRequest request, SecurityBooking securityBooking, SecurityTransaction securityTransaction, NewBookingModel model, AppUser user, string token, CalcInvestmentBondResponse calc, bool existed, SecurityBooking existingSecurity)
         {
+            // Future-dated trades: do NOT post GL journals at booking time.
+            // The settlement processor picks up these trades on their value date
+            // (via the !IsJournalPosted filter) and posts the journal then —
+            // exactly as it does for same-day settled trades.
+            if (securityTransaction.IsFutureTransaction)
+            {
+                securityTransaction.IsCompleted = true;
+                // IsJournalPosted intentionally left false — owned by settlement processor
+                return;
+            }
+
             // New counter-party buy
             if (existingSecurity is null && model.BookingType == BookingType.CouterParty)
             {
@@ -1897,6 +1918,16 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
         /// </summary>
         private async Task ProcessSellTransaction(SecurityBookingRequest request, SecurityBooking securityBooking, SecurityTransaction securityTransaction, NewBookingModel model, AppUser user, string token, CalcInvestmentBondResponse calc, bool existed, SecurityBooking existingSecurity)
         {
+            // Future-dated trades: do NOT post GL journals at booking time.
+            // The settlement processor picks up these trades on their value date
+            // (via the !IsJournalPosted filter) and posts the journal then.
+            if (securityTransaction.IsFutureTransaction)
+            {
+                securityTransaction.IsCompleted = true;
+                // IsJournalPosted intentionally left false — owned by settlement processor
+                return;
+            }
+
             // ═══════════════════════════════════════════════════════════════════════════
             // SCENARIO 1: New Short Sale (No existing position)
             // Per Dome Doc: Pure short sale - no long position to close
