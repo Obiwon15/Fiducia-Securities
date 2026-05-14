@@ -94,8 +94,7 @@ namespace Settlement_Processor.Service
 
                 // ── STEP 4: Group Into Buckets ──
                 var buckets = GroupIntoBuckets(validTrades);
-                _logger.LogInformation("Grouped {TradeCount} trades into {BucketCount} buckets",
-                    validTrades.Count, buckets.Count);
+                _logger.LogInformation("Grouped {TradeCount} trades into {BucketCount} buckets", validTrades.Count, buckets.Count);
 
                 // ── STEPS 5-10: Process Each Bucket Atomically ──
                 foreach (var bucket in buckets)
