@@ -169,7 +169,7 @@ namespace RetailCore_Securities_Management.Service.Features.SubPortfolioFeature
                 throw new ValidationException("Classification must be FVPL, FVOCI, or HTM (Amortized_Cost)");
             }
 
-            // Check if deactivating and has active positions
+            // Check if deactivating and has active positions 
             if (subPortfolio.Status == SubPortfolioStatus.Active && 
                 model.Status == SubPortfolioStatus.Inactive)
             {
