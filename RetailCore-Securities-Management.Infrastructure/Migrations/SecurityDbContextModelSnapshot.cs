@@ -1718,6 +1718,299 @@ namespace RetailCore_Securities_Management.Infrastructure.Migrations
                     b.ToTable("CustomerPortfolioRequests");
                 });
 
+            modelBuilder.Entity("RetailCore_Securities_Management.Domain.Entities.GLMapping.CustomerTradeGLMapping", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime?>("ApprovedOn")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Approved_By")
+                        .HasColumnType("text");
+
+                    b.Property<string>("Approved_By_BranchName")
+                        .HasColumnType("text");
+
+                    b.Property<string>("Approved_By_Branch_Id")
+                        .HasColumnType("text");
+
+                    b.Property<string>("Approved_By_Id")
+                        .HasColumnType("text");
+
+                    b.Property<DateTime>("Created_At")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Created_By")
+                        .HasColumnType("text");
+
+                    b.Property<string>("Created_By_Branch")
+                        .HasColumnType("text");
+
+                    b.Property<string>("Created_By_BranchName")
+                        .HasColumnType("text");
+
+                    b.Property<string>("Created_By_Id")
+                        .HasColumnType("text");
+
+                    b.Property<string>("CustomerAccruedInterestAccount")
+                        .HasColumnType("text");
+
+                    b.Property<string>("CustomerAccruedInterestAccountName")
+                        .HasColumnType("text");
+
+                    b.Property<string>("CustomerSecuritiesAssetAccount")
+                        .HasColumnType("text");
+
+                    b.Property<string>("CustomerSecuritiesAssetAccountName")
+                        .HasColumnType("text");
+
+                    b.Property<string>("CustomerSettlementControlAccount")
+                        .HasColumnType("text");
+
+                    b.Property<string>("CustomerSettlementControlAccountName")
+                        .HasColumnType("text");
+
+                    b.Property<Guid>("CustomerTradeGLMappingRequestId")
+                        .HasColumnType("uuid");
+
+                    b.Property<bool>("Deleted")
+                        .HasColumnType("boolean");
+
+                    b.Property<DateTime?>("Deleted_At")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Deleted_By_Id")
+                        .HasColumnType("text");
+
+                    b.Property<string>("Department")
+                        .HasColumnType("text");
+
+                    b.Property<string>("ExternalSettlementAccount")
+                        .HasColumnType("text");
+
+                    b.Property<string>("ExternalSettlementAccountName")
+                        .HasColumnType("text");
+
+                    b.Property<string>("FailedSettlementAccount")
+                        .HasColumnType("text");
+
+                    b.Property<string>("FailedSettlementAccountName")
+                        .HasColumnType("text");
+
+                    b.Property<string>("PendingSettlementAccount")
+                        .HasColumnType("text");
+
+                    b.Property<string>("PendingSettlementAccountName")
+                        .HasColumnType("text");
+
+                    b.Property<bool>("RecentlyUpdated")
+                        .HasColumnType("boolean");
+
+                    b.Property<string>("RecentlyUpdatedMeta")
+                        .HasColumnType("text");
+
+                    b.Property<string>("ReversalAccount")
+                        .HasColumnType("text");
+
+                    b.Property<string>("ReversalAccountName")
+                        .HasColumnType("text");
+
+                    b.Property<int>("SecurityCategory")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("State")
+                        .HasColumnType("integer");
+
+                    b.Property<Guid>("SubPortfolioId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("SuspenseAccount")
+                        .HasColumnType("text");
+
+                    b.Property<string>("SuspenseAccountName")
+                        .HasColumnType("text");
+
+                    b.Property<string>("TradePayableAccount")
+                        .HasColumnType("text");
+
+                    b.Property<string>("TradePayableAccountName")
+                        .HasColumnType("text");
+
+                    b.Property<string>("TradeReceivableAccount")
+                        .HasColumnType("text");
+
+                    b.Property<string>("TradeReceivableAccountName")
+                        .HasColumnType("text");
+
+                    b.Property<DateTime>("Updated_At")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("SubPortfolioId");
+
+                    b.ToTable("CustomerTradeGLMappings");
+                });
+
+            modelBuilder.Entity("RetailCore_Securities_Management.Domain.Entities.GLMapping.CustomerTradeGLMappingRequest", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime?>("ApprovedOn")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Approved_By")
+                        .HasColumnType("text");
+
+                    b.Property<string>("Approved_By_BranchName")
+                        .HasColumnType("text");
+
+                    b.Property<string>("Approved_By_Branch_Id")
+                        .HasColumnType("text");
+
+                    b.Property<string>("Approved_By_Id")
+                        .HasColumnType("text");
+
+                    b.Property<DateTime>("Created_At")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Created_By")
+                        .HasColumnType("text");
+
+                    b.Property<string>("Created_By_Branch")
+                        .HasColumnType("text");
+
+                    b.Property<string>("Created_By_BranchName")
+                        .HasColumnType("text");
+
+                    b.Property<string>("Created_By_Id")
+                        .HasColumnType("text");
+
+                    b.Property<string>("CustomerAccruedInterestAccount")
+                        .HasColumnType("text");
+
+                    b.Property<string>("CustomerAccruedInterestAccountName")
+                        .HasColumnType("text");
+
+                    b.Property<string>("CustomerSecuritiesAssetAccount")
+                        .HasColumnType("text");
+
+                    b.Property<string>("CustomerSecuritiesAssetAccountName")
+                        .HasColumnType("text");
+
+                    b.Property<string>("CustomerSettlementControlAccount")
+                        .HasColumnType("text");
+
+                    b.Property<string>("CustomerSettlementControlAccountName")
+                        .HasColumnType("text");
+
+                    b.Property<Guid?>("CustomerTradeGLMappingId")
+                        .HasColumnType("uuid");
+
+                    b.Property<bool>("Deleted")
+                        .HasColumnType("boolean");
+
+                    b.Property<DateTime?>("Deleted_At")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Deleted_By_Id")
+                        .HasColumnType("text");
+
+                    b.Property<string>("Department")
+                        .HasColumnType("text");
+
+                    b.Property<string>("ExternalSettlementAccount")
+                        .HasColumnType("text");
+
+                    b.Property<string>("ExternalSettlementAccountName")
+                        .HasColumnType("text");
+
+                    b.Property<string>("FailedSettlementAccount")
+                        .HasColumnType("text");
+
+                    b.Property<string>("FailedSettlementAccountName")
+                        .HasColumnType("text");
+
+                    b.Property<Guid>("InitiatorId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("InitiatorName")
+                        .HasColumnType("text");
+
+                    b.Property<string>("LastComment")
+                        .HasColumnType("text");
+
+                    b.Property<string>("MetaInfo")
+                        .HasColumnType("text");
+
+                    b.Property<string>("PendingSettlementAccount")
+                        .HasColumnType("text");
+
+                    b.Property<string>("PendingSettlementAccountName")
+                        .HasColumnType("text");
+
+                    b.Property<string>("Reason")
+                        .HasColumnType("text");
+
+                    b.Property<bool>("RecentlyUpdated")
+                        .HasColumnType("boolean");
+
+                    b.Property<string>("RecentlyUpdatedMeta")
+                        .HasColumnType("text");
+
+                    b.Property<string>("Request")
+                        .HasColumnType("text");
+
+                    b.Property<int>("RequestStatus")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("RequestType")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("ReversalAccount")
+                        .HasColumnType("text");
+
+                    b.Property<string>("ReversalAccountName")
+                        .HasColumnType("text");
+
+                    b.Property<int>("SecurityCategory")
+                        .HasColumnType("integer");
+
+                    b.Property<Guid>("SubPortfolioId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("SuspenseAccount")
+                        .HasColumnType("text");
+
+                    b.Property<string>("SuspenseAccountName")
+                        .HasColumnType("text");
+
+                    b.Property<string>("TradePayableAccount")
+                        .HasColumnType("text");
+
+                    b.Property<string>("TradePayableAccountName")
+                        .HasColumnType("text");
+
+                    b.Property<string>("TradeReceivableAccount")
+                        .HasColumnType("text");
+
+                    b.Property<string>("TradeReceivableAccountName")
+                        .HasColumnType("text");
+
+                    b.Property<DateTime>("Updated_At")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("SubPortfolioId");
+
+                    b.ToTable("CustomerTradeGLMappingRequests");
+                });
+
             modelBuilder.Entity("RetailCore_Securities_Management.Domain.Entities.GLMapping.PortfolioActivitylog", b =>
                 {
                     b.Property<Guid>("Id")
@@ -3501,6 +3794,28 @@ namespace RetailCore_Securities_Management.Infrastructure.Migrations
                         .IsRequired();
 
                     b.Navigation("SecurityBooking");
+                });
+
+            modelBuilder.Entity("RetailCore_Securities_Management.Domain.Entities.GLMapping.CustomerTradeGLMapping", b =>
+                {
+                    b.HasOne("RetailCore_Securities_Management.Domain.Entities.SubPortfolio", "SubPortfolio")
+                        .WithMany()
+                        .HasForeignKey("SubPortfolioId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("SubPortfolio");
+                });
+
+            modelBuilder.Entity("RetailCore_Securities_Management.Domain.Entities.GLMapping.CustomerTradeGLMappingRequest", b =>
+                {
+                    b.HasOne("RetailCore_Securities_Management.Domain.Entities.SubPortfolio", "SubPortfolio")
+                        .WithMany()
+                        .HasForeignKey("SubPortfolioId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("SubPortfolio");
                 });
 
             modelBuilder.Entity("RetailCore_Securities_Management.Domain.Entities.GLMapping.PortfolioActivitylog", b =>
