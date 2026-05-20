@@ -31,6 +31,7 @@ namespace RetailCore_Securities_Management.Service.Features.SubPortfolioFeature.
             // Validate Classification is one of the allowed values
             if (PortfolioCategory != Portfolio_Type_Category.FVPL &&
                 PortfolioCategory != Portfolio_Type_Category.FVOCI &&
+                PortfolioCategory != Portfolio_Type_Category.CustomerTrade &&
                 PortfolioCategory != Portfolio_Type_Category.Amortized_Cost)
             {
                 results.Add(new ValidationResult(
