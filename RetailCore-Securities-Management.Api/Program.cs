@@ -11,6 +11,7 @@ using RetailCore_Securities_Management.Domain.Models;
 using RetailCore_Securities_Management.Infrastructure;
 using RetailCore_Securities_Management.Infrastructure.Data;
 using RetailCore_Securities_Management.Service;
+using RetailCore_Securities_Management.Service.Features.EirRecomputeFeature;
 using RetailCore_Securities_Management.Service.Util;
 using Securities_Amortization.Services;
 using Securities_Coupon_Pay_Processing_Job;
@@ -163,6 +164,7 @@ builder.Services.AddScoped<IInterestAccrualRepository, InterestAccrualRepository
 builder.Services.AddScoped<ICouponPaymentService, CouponPaymentService>();
 builder.Services.AddScoped<IMaturityProcessorService, MaturityProcessingService>();
 builder.Services.AddScoped<ISettlementProcessor, SettlementProcessor>();
+builder.Services.AddScoped<IEirRecomputeService, EirRecomputeService>();
 
 // NOTE: SSL and Build are called by the build-in services already.
 
