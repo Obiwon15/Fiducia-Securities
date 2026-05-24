@@ -892,19 +892,31 @@ namespace Settlement_Processor.Service
             subPortfolio.TotalPremium = bookingList.Sum(b => b.Premium);
             subPortfolio.TotalDiscount = bookingList.Sum(b => b.Discount);
 
-            // Compute Sub-Portfolio EIR (weighted average by BookValue)
-            if (subPortfolio.NeedsEirRecompute && subPortfolio.TotalBookValue > 0)
-            {
-                ComputeSubPortfolioEir(subPortfolio, bookingList);
-            }
 
-            subPortfolio.NeedsEirRecompute = false;
+            // NOTE: SubPortfolioEIR is NOT set here. Phase 4 (RollUpSubPortfolioEir) owns
+            // the weighted-average EIR rollup and runs after Phase 3 has produced fresh
+            // holding-level EIRs from the EirRecomputeService.
+
             subPortfolio.LastAggregatedAt = DateTime.UtcNow;
             await _subPortfolioRepo.UpdateAsync(subPortfolio);
 
             _logger.LogInformation(
                 "SubPortfolio {Id} aggregated: FV={FaceValue}, BV={BookValue}, EIR={EIR}",
                 subPortfolioId, subPortfolio.TotalFaceValue, subPortfolio.TotalBookValue, subPortfolio.SubPortfolioEIR);
+
+            //// Compute Sub-Portfolio EIR (weighted average by BookValue)
+            //if (subPortfolio.NeedsEirRecompute && subPortfolio.TotalBookValue > 0)
+            //{
+            //    ComputeSubPortfolioEir(subPortfolio, bookingList);
+            //}
+
+            //subPortfolio.NeedsEirRecompute = false;
+            //subPortfolio.LastAggregatedAt = DateTime.UtcNow;
+            //await _subPortfolioRepo.UpdateAsync(subPortfolio);
+
+            //_logger.LogInformation(
+            //    "SubPortfolio {Id} aggregated: FV={FaceValue}, BV={BookValue}, EIR={EIR}",
+            //    subPortfolioId, subPortfolio.TotalFaceValue, subPortfolio.TotalBookValue, subPortfolio.SubPortfolioEIR);
         }
 
         private void ComputeSubPortfolioEir(SubPortfolio subPortfolio, List<SecurityBooking> bookings)
