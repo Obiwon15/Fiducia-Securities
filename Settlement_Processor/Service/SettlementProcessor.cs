@@ -8,6 +8,7 @@ using RetailCore_Securities_Management.Domain.Models;
 using RetailCore_Securities_Management.Infrastructure;
 using RetailCore_Securities_Management.Service.Features.AccountEntryFeature;
 using RetailCore_Securities_Management.Service.Features.BondCalculationFeature.Model;
+using RetailCore_Securities_Management.Service.Features.EirRecomputeFeature;
 using RetailCore_Securities_Management.Service.Features.EocLogFeature;
 using RetailCore_Securities_Management.Service.Features.LoginFeature;
 using Securities.Functions.Features.Bonds;
@@ -30,7 +31,7 @@ namespace Settlement_Processor.Service
         private readonly ILoginService _loginService;
         private readonly IEirRecomputeService _eirRecomputeService;
 
-        public SettlementProcessor(ILogger<SettlementProcessor> logger, SecurityDbContext dbContext, IGenericRepository<SecurityBooking> securityBookingRepo, IGenericRepository<SecurityTransaction> securityTrxRepo, IGenericRepository<Product> productRepo, IGenericRepository<SubPortfolio> subPortfolioRepo, IGenericRepository<PortfolioCategory> glMappingRepo, IEocLogService eocLogService, IAccountEntry accountEntry, ILoginService loginService)
+        public SettlementProcessor(ILogger<SettlementProcessor> logger, SecurityDbContext dbContext, IGenericRepository<SecurityBooking> securityBookingRepo, IGenericRepository<SecurityTransaction> securityTrxRepo, IGenericRepository<Product> productRepo, IGenericRepository<SubPortfolio> subPortfolioRepo, IGenericRepository<PortfolioCategory> glMappingRepo, IEocLogService eocLogService, IAccountEntry accountEntry, ILoginService loginService, IEirRecomputeService eirRecomputeService)
         {
             _logger = logger;
             _dbContext = dbContext;
@@ -42,6 +43,7 @@ namespace Settlement_Processor.Service
             _eocLogService = eocLogService;
             _accountEntry = accountEntry;
             _loginService = loginService;
+            _eirRecomputeService = eirRecomputeService;
         }
 
         // ════════════════════════════════════════════════════════════════
@@ -443,15 +445,22 @@ namespace Settlement_Processor.Service
                     }
                 }
 
-                // STEP 7: Compute Portfolio EIR if any buy settled in this bucket
+                // STEP 7: Flag holding for EIR recompute if any BUY settled in this bucket.
+                // Phase 3 (IEirRecomputeService) processes all flagged holdings AFTER all
+                // buckets complete, using the final post-settlement BookValue as the anchor.
+                // PRD §3: only BUY triggers recompute; §5.2: shorts/flat clear the flag.
                 if (eirRecomputeRequired && booking.FaceValue > 0)
                 {
-                    ComputePortfolioEir(booking, product, businessDate);
+                    booking.EIR_Recompute_Flag = true;
                     result.EirRecomputeRequired = true;
+                    _logger.LogInformation(
+                        "EIR_Recompute_Flag set for booking {BookingId} — BUY settled, FaceValue={FV}",
+                        booking.Id, booking.FaceValue);
                 }
                 else if (booking.FaceValue <= 0)
                 {
-                    // Short or flat position — clear EIR
+                    // Short or flat position — clear flag and EIR per PRD §5.2
+                    booking.EIR_Recompute_Flag = false;
                     booking.PortfolioEIR = 0;
                 }
 
@@ -462,16 +471,40 @@ namespace Settlement_Processor.Service
                 booking.IsSettlementFinalized = true;
                 await _securityBookingRepo.UpdateAsync(booking);
 
-                // STEP 8-9: Flag SubPortfolio for aggregation (done after all buckets complete)
-                if (result.EirRecomputeRequired && booking.SubPortfolioId.HasValue)
-                {
-                    var subPortfolio = await _subPortfolioRepo.GetByIdAsync(booking.SubPortfolioId.Value);
-                    if (subPortfolio != null)
-                    {
-                        subPortfolio.NeedsEirRecompute = true;
-                        await _subPortfolioRepo.UpdateAsync(subPortfolio);
-                    }
-                }
+                // STEP 8-9: SubPortfolio aggregation happens after all buckets complete (AggregateSubPortfolios).
+                // EIR_Recompute_Flag is set on the holding (SecurityBooking) for BUY settlements —
+                // see STEP 7 above. NeedsEirRecompute on SubPortfolio removed (holding-level flag is
+                // the single source of truth per PRD §3).
+
+                //// STEP 7: Compute Portfolio EIR if any buy settled in this bucket
+                //if (eirRecomputeRequired && booking.FaceValue > 0)
+                //{
+                //    ComputePortfolioEir(booking, product, businessDate);
+                //    result.EirRecomputeRequired = true;
+                //}
+                //else if (booking.FaceValue <= 0)
+                //{
+                //    // Short or flat position — clear EIR
+                //    booking.PortfolioEIR = 0;
+                //}
+
+                //// STEP 6: Finalize holding state
+                //booking.SettlementStatus = SettlementStatus.Settled;
+                //booking.SettleDate = businessDate;
+                //booking.SettlementRemark = $"Batch settled {result.TradesProcessed} trades";
+                //booking.IsSettlementFinalized = true;
+                //await _securityBookingRepo.UpdateAsync(booking);
+
+                //// STEP 8-9: Flag SubPortfolio for aggregation (done after all buckets complete)
+                //if (result.EirRecomputeRequired && booking.SubPortfolioId.HasValue)
+                //{
+                //    var subPortfolio = await _subPortfolioRepo.GetByIdAsync(booking.SubPortfolioId.Value);
+                //    if (subPortfolio != null)
+                //    {
+                //        subPortfolio.NeedsEirRecompute = true;
+                //        await _subPortfolioRepo.UpdateAsync(subPortfolio);
+                //    }
+                //}
 
                 // COMMIT the atomic bucket transaction
                 await transaction.CommitAsync();
@@ -947,6 +980,67 @@ namespace Settlement_Processor.Service
             _logger.LogInformation(
                 "SubPortfolio {Id} EIR recomputed: {EIR} (from {Count} bookings, total weight {Weight})",
                 subPortfolio.Id, subPortfolio.SubPortfolioEIR, eirBookings.Count, totalWeight);
+        }
+
+        // ════════════════════════════════════════════════════════════════
+        // PHASE 4 — SUB-PORTFOLIO EIR ROLLUP
+        // ════════════════════════════════════════════════════════════════
+
+        /// <summary>
+        /// Phase 4: After Phase 3 has written fresh holding-level EIRs, re-read every
+        /// affected SubPortfolio's bookings and persist the weighted-average SubPortfolioEIR.
+        /// Runs AFTER EirRecomputeService so SubPortfolioEIR always reflects the latest
+        /// recomputed holding-level rates.
+        /// </summary>
+        private async Task RollUpSubPortfolioEir(SettlementBatchResult batch)
+        {
+            // Collect the same SubPortfolio IDs that were touched in this batch
+            var affectedSubPortfolioIds = new HashSet<Guid>();
+
+            foreach (var bucketResult in batch.BucketResults.Where(b => b.Success))
+            {
+                var bookingId = bucketResult.Key.PortfolioId;
+                var booking = await _securityBookingRepo.GetByIdAsync(bookingId);
+                if (booking?.SubPortfolioId != null)
+                    affectedSubPortfolioIds.Add(booking.SubPortfolioId.Value);
+            }
+
+            if (affectedSubPortfolioIds.Count == 0)
+                return;
+
+            _logger.LogInformation(
+                "Phase 4 EIR Rollup — processing {Count} sub-portfolio(s)", affectedSubPortfolioIds.Count);
+
+            foreach (var subPortfolioId in affectedSubPortfolioIds)
+            {
+                try
+                {
+                    var subPortfolio = await _subPortfolioRepo.GetByIdAsync(subPortfolioId);
+                    if (subPortfolio == null)
+                    {
+                        _logger.LogWarning("SubPortfolio {Id} not found for EIR rollup", subPortfolioId);
+                        continue;
+                    }
+
+                    // Reload bookings — these now carry EIRs freshly written by Phase 3.
+                    var bookings = (await _securityBookingRepo.GetAsync(b =>
+                        b.SubPortfolioId == subPortfolioId
+                        && b.FaceValue > 0
+                        && b.SettlementStatus == SettlementStatus.Settled)).ToList();
+
+                    ComputeSubPortfolioEir(subPortfolio, bookings);
+                    await _subPortfolioRepo.UpdateAsync(subPortfolio);
+
+                    _logger.LogInformation(
+                        "Phase 4 EIR Rollup — SubPortfolio {Id}: SubPortfolioEIR={EIR}",
+                        subPortfolioId, subPortfolio.SubPortfolioEIR);
+                }
+                catch (Exception ex)
+                {
+                    _logger.LogError(ex,
+                        "Phase 4 EIR Rollup failed for SubPortfolio {SubPortfolioId}", subPortfolioId);
+                }
+            }
         }
 
         // ════════════════════════════════════════════════════════════════
