@@ -63,7 +63,7 @@ namespace RetailCore_Securities_Management.Infrastructure
         public DbSet<SecurityMaturityEodJob> SecurityMaturityEodJobs { get; set; }
         public DbSet<SecurityAmortization> SecurityAmortization { get; set; }
         public DbSet<SecurityAmortizationProcessing> SecurityAmortizationProcessing { get; set; }
-
+        public DbSet<EirRecomputeAuditLog> EirRecomputeAuditLogs { get; set; }
         public IDbConnection Connection => Database.GetDbConnection();
 
 
