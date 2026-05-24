@@ -28,6 +28,7 @@ namespace Settlement_Processor.Service
         private readonly IEocLogService _eocLogService;
         private readonly IAccountEntry _accountEntry;
         private readonly ILoginService _loginService;
+        private readonly IEirRecomputeService _eirRecomputeService;
 
         public SettlementProcessor(ILogger<SettlementProcessor> logger, SecurityDbContext dbContext, IGenericRepository<SecurityBooking> securityBookingRepo, IGenericRepository<SecurityTransaction> securityTrxRepo, IGenericRepository<Product> productRepo, IGenericRepository<SubPortfolio> subPortfolioRepo, IGenericRepository<PortfolioCategory> glMappingRepo, IEocLogService eocLogService, IAccountEntry accountEntry, ILoginService loginService)
         {
