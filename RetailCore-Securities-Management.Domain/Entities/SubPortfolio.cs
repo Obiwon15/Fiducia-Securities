@@ -17,7 +17,6 @@ namespace RetailCore_Securities_Management.Domain.Entities
         public decimal TotalPremium { get; set; }
         public decimal TotalDiscount { get; set; }
         public decimal SubPortfolioEIR { get; set; }
-        public bool NeedsEirRecompute { get; set; }
         public DateTime? LastAggregatedAt { get; set; }
     }
 
