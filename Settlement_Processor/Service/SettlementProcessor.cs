@@ -114,12 +114,41 @@ namespace Settlement_Processor.Service
                     }
                 }
 
-                // ── STEPS 8-9: Sub-Portfolio Aggregation ──
+                // ── PHASE 2: Sub-Portfolio Aggregation (FV / BV / Premium / Discount totals) ──
                 await AggregateSubPortfolios(batch);
 
-                // ── STEPS 11-12: Audit Log + Batch Completion ──
+                // ── PHASE 3: EIR Recompute ──────────────────────────────────────────────────
+                var eirResult = await _eirRecomputeService.RecomputeAsync(
+                    batch.BusinessDate,
+                    batch.BatchId.ToString());
+
+                _logger.LogInformation(
+                    "Phase 3 EIR Recompute — Success={S}, Failed={F}, Skipped={Sk}",
+                    eirResult.SuccessCount, eirResult.FailedCount, eirResult.SkippedCount);
+
+                if (eirResult.FailedCount > 0)
+                {
+                    foreach (var detail in eirResult.FailureDetails)
+                        _logger.LogWarning("EIR recompute failure: {Detail}", detail);
+                }
+
+                // ── PHASE 4: Sub-Portfolio EIR Rollup ──────────────────────────────────────
+                // Only run if at least one holding-level EIR was freshly computed in Phase 3.
+                if (eirResult.SuccessCount > 0)
+                {
+                    await RollUpSubPortfolioEir(batch);
+                }
+
+                // ── AUDIT LOG + BATCH COMPLETION ────────────────────────────────────────────
                 batch.CompletedAt = DateTime.UtcNow;
                 await LogBatchCompletion(batch, model);
+
+                //// ── STEPS 8-9: Sub-Portfolio Aggregation ──
+                //await AggregateSubPortfolios(batch);
+
+                //// ── STEPS 11-12: Audit Log + Batch Completion ──
+                //batch.CompletedAt = DateTime.UtcNow;
+                //await LogBatchCompletion(batch, model);
             }
             catch (Exception ex)
             {
