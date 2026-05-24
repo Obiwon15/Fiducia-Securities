@@ -709,6 +709,12 @@ namespace RetailCore_Securities_Management.Infrastructure.Migrations
                     b.Property<decimal>("PortfolioEIR")
                         .HasColumnType("numeric");
 
+                    b.Property<bool>("EIR_Recompute_Flag")
+                        .HasColumnType("boolean");
+
+                    b.Property<DateOnly?>("EIR_Last_Recompute_Date")
+                        .HasColumnType("date");
+
                     b.Property<int>("Portfolio_Type_Category")
                         .HasColumnType("integer");
 
