@@ -1,5 +1,6 @@
 using Dapper;
 using Hangfire;
+using Hangfire.PostgreSql;
 using Microsoft.AspNetCore.Diagnostics.HealthChecks;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
@@ -147,11 +148,22 @@ builder.Services.AddPersistenceInfrastructure(builder.Configuration);
 builder.Services.AddLogicServices(builder.Configuration);
 
 
-//hangfire
+////hangfire
+//builder.Services.AddHangfire(configuration => configuration
+//.SetDataCompatibilityLevel(CompatibilityLevel.Version_180)
+//.UseSimpleAssemblyNameTypeSerializer()
+//.UseRecommendedSerializerSettings().UseInMemoryStorage());
+
+//hangfire — uses PostgreSQL for persistent job storage so the schedule and job
+// history survive application restarts and crashes (unlike in-memory storage).
+var hangfireConnectionString = builder.Configuration.GetConnectionString("DefaultConnection")
+    ?? throw new InvalidOperationException("DefaultConnection is required for Hangfire PostgreSQL storage.");
+
 builder.Services.AddHangfire(configuration => configuration
-.SetDataCompatibilityLevel(CompatibilityLevel.Version_180)
-.UseSimpleAssemblyNameTypeSerializer()
-.UseRecommendedSerializerSettings().UseInMemoryStorage());
+    .SetDataCompatibilityLevel(CompatibilityLevel.Version_180)
+    .UseSimpleAssemblyNameTypeSerializer()
+    .UseRecommendedSerializerSettings()
+    .UsePostgreSqlStorage(options => options.UseNpgsqlConnection(hangfireConnectionString)));
 
 builder.Services.AddHangfireServer();
 
