@@ -834,43 +834,43 @@ namespace Settlement_Processor.Service
                 booking.WeightedAverage = 0;
         }
 
-        // ════════════════════════════════════════════════════════════════
-        // STEP 7 — EIR RECOMPUTATION
-        // ════════════════════════════════════════════════════════════════
+        //// ════════════════════════════════════════════════════════════════
+        //// STEP 7 — EIR RECOMPUTATION
+        //// ════════════════════════════════════════════════════════════════
 
-        private void ComputePortfolioEir(SecurityBooking booking, Product? product, DateOnly businessDate)
-        {
-            if (product == null || !product.CouponRate.HasValue || !product.CouponFrequency.HasValue)
-            {
-                _logger.LogWarning("Cannot compute EIR for booking {BookingId}: product data missing", booking.Id);
-                return;
-            }
+        //private void ComputePortfolioEir(SecurityBooking booking, Product? product, DateOnly businessDate)
+        //{
+        //    if (product == null || !product.CouponRate.HasValue || !product.CouponFrequency.HasValue)
+        //    {
+        //        _logger.LogWarning("Cannot compute EIR for booking {BookingId}: product data missing", booking.Id);
+        //        return;
+        //    }
 
-            if (product.MaturityDate <= businessDate)
-            {
-                _logger.LogWarning("Cannot compute EIR for booking {BookingId}: instrument matured", booking.Id);
-                return;
-            }
+        //    if (product.MaturityDate <= businessDate)
+        //    {
+        //        _logger.LogWarning("Cannot compute EIR for booking {BookingId}: instrument matured", booking.Id);
+        //        return;
+        //    }
 
-            try
-            {
-                booking.PortfolioEIR = BondsCalculator.ComputePortfolioEir(
-                    booking.BookValue,
-                    booking.FaceValue,
-                    product.CouponRate.Value,
-                    businessDate,
-                    product.MaturityDate,
-                    (int)product.CouponFrequency.Value,
-                    (int)product.CountBasis);
+        //    try
+        //    {
+        //        booking.PortfolioEIR = BondsCalculator.ComputePortfolioEir(
+        //            booking.BookValue,
+        //            booking.FaceValue,
+        //            product.CouponRate.Value,
+        //            businessDate,
+        //            product.MaturityDate,
+        //            (int)product.CouponFrequency.Value,
+        //            (int)product.CountBasis);
 
-                _logger.LogInformation("Portfolio EIR recomputed for booking {BookingId}: {EIR}",
-                    booking.Id, booking.PortfolioEIR);
-            }
-            catch (InvalidOperationException ex)
-            {
-                _logger.LogError(ex, "Portfolio EIR validation failed for booking {BookingId}. EIR not updated.", booking.Id);
-            }
-        }
+        //        _logger.LogInformation("Portfolio EIR recomputed for booking {BookingId}: {EIR}",
+        //            booking.Id, booking.PortfolioEIR);
+        //    }
+        //    catch (InvalidOperationException ex)
+        //    {
+        //        _logger.LogError(ex, "Portfolio EIR validation failed for booking {BookingId}. EIR not updated.", booking.Id);
+        //    }
+        //}
 
         // ════════════════════════════════════════════════════════════════
         // STEPS 8-9 — SUB-PORTFOLIO AGGREGATION
