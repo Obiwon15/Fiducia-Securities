@@ -147,7 +147,6 @@ builder.Services.AddSingleton<IHttpContextAccessor, HttpContextAccessor>();
 builder.Services.AddPersistenceInfrastructure(builder.Configuration);
 builder.Services.AddLogicServices(builder.Configuration);
 
-
 ////hangfire
 //builder.Services.AddHangfire(configuration => configuration
 //.SetDataCompatibilityLevel(CompatibilityLevel.Version_180)
