@@ -179,7 +179,6 @@ builder.Services.AddScoped<IEirRecomputeService, EirRecomputeService>();
 
 // NOTE: SSL and Build are called by the build-in services already.
 
-
 var app = builder.Build();
 
 // Configure the HTTP request pipeline.
