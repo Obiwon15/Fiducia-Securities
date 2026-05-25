@@ -1,5 +1,6 @@
 using Dapper;
 using Hangfire;
+using Hangfire.PostgreSql;
 using Microsoft.AspNetCore.Diagnostics.HealthChecks;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
@@ -11,6 +12,7 @@ using RetailCore_Securities_Management.Domain.Models;
 using RetailCore_Securities_Management.Infrastructure;
 using RetailCore_Securities_Management.Infrastructure.Data;
 using RetailCore_Securities_Management.Service;
+using RetailCore_Securities_Management.Service.Features.EirRecomputeFeature;
 using RetailCore_Securities_Management.Service.Util;
 using Securities_Amortization.Services;
 using Securities_Coupon_Pay_Processing_Job;
@@ -145,12 +147,22 @@ builder.Services.AddSingleton<IHttpContextAccessor, HttpContextAccessor>();
 builder.Services.AddPersistenceInfrastructure(builder.Configuration);
 builder.Services.AddLogicServices(builder.Configuration);
 
+////hangfire
+//builder.Services.AddHangfire(configuration => configuration
+//.SetDataCompatibilityLevel(CompatibilityLevel.Version_180)
+//.UseSimpleAssemblyNameTypeSerializer()
+//.UseRecommendedSerializerSettings().UseInMemoryStorage());
 
-//hangfire
+//hangfire — uses PostgreSQL for persistent job storage so the schedule and job
+// history survive application restarts and crashes (unlike in-memory storage).
+var hangfireConnectionString = builder.Configuration.GetConnectionString("DefaultConnection")
+    ?? throw new InvalidOperationException("DefaultConnection is required for Hangfire PostgreSQL storage.");
+
 builder.Services.AddHangfire(configuration => configuration
-.SetDataCompatibilityLevel(CompatibilityLevel.Version_180)
-.UseSimpleAssemblyNameTypeSerializer()
-.UseRecommendedSerializerSettings().UseInMemoryStorage());
+    .SetDataCompatibilityLevel(CompatibilityLevel.Version_180)
+    .UseSimpleAssemblyNameTypeSerializer()
+    .UseRecommendedSerializerSettings()
+    .UsePostgreSqlStorage(options => options.UseNpgsqlConnection(hangfireConnectionString)));
 
 builder.Services.AddHangfireServer();
 
@@ -163,9 +175,9 @@ builder.Services.AddScoped<IInterestAccrualRepository, InterestAccrualRepository
 builder.Services.AddScoped<ICouponPaymentService, CouponPaymentService>();
 builder.Services.AddScoped<IMaturityProcessorService, MaturityProcessingService>();
 builder.Services.AddScoped<ISettlementProcessor, SettlementProcessor>();
+builder.Services.AddScoped<IEirRecomputeService, EirRecomputeService>();
 
 // NOTE: SSL and Build are called by the build-in services already.
-
 
 var app = builder.Build();
 
@@ -263,10 +275,21 @@ using (var scope = app.Services.CreateScope())
 {
     var recurringJobs = scope.ServiceProvider.GetRequiredService<IRecurringJobManager>();
 
+    // Read cron from config — default: 17:00 (5 PM) every weekday.
+    // Override in appsettings.json → CronExpressions:EodSettlementCron.
+    // Examples: "0 17 * * 1-5" = 5 PM Mon-Fri | "0 * * * *" = every hour.
+    var settlementCron = builder.Configuration.GetValue<string>("CronExpressions:EodSettlementCron")
+        ?? "0 17 * * 1-5";
+
     recurringJobs.AddOrUpdate<ISettlementProcessor>(
         "EOD-Settlement-Job",
         x => x.ProcessAsync(null),
-        Cron.Hourly // runs every 2 hours, every day
+        settlementCron
+
+    //recurringJobs.AddOrUpdate<ISettlementProcessor>(
+    //    "EOD-Settlement-Job",
+    //    x => x.ProcessAsync(null),
+    //    Cron.Hourly // runs every 2 hours, every day
     );
 }
 

@@ -119,6 +119,8 @@ namespace RetailCore_Securities_Management.Domain.Entities.Booking
         public decimal UnsettledDiscount { get; set; }
         public int CouponFrequency { get; set; }
         public decimal PortfolioEIR { get; set; }
+        public bool EIR_Recompute_Flag { get; set; }
+        public DateOnly? EIR_Last_Recompute_Date { get; set; }
 
         [NotMapped]
         public decimal CleanValue
