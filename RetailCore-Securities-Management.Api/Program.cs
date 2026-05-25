@@ -277,10 +277,21 @@ using (var scope = app.Services.CreateScope())
 {
     var recurringJobs = scope.ServiceProvider.GetRequiredService<IRecurringJobManager>();
 
+    // Read cron from config — default: 17:00 (5 PM) every weekday.
+    // Override in appsettings.json → CronExpressions:EodSettlementCron.
+    // Examples: "0 17 * * 1-5" = 5 PM Mon-Fri | "0 * * * *" = every hour.
+    var settlementCron = builder.Configuration.GetValue<string>("CronExpressions:EodSettlementCron")
+        ?? "0 17 * * 1-5";
+
     recurringJobs.AddOrUpdate<ISettlementProcessor>(
         "EOD-Settlement-Job",
         x => x.ProcessAsync(null),
-        Cron.Hourly // runs every 2 hours, every day
+        settlementCron
+
+    //recurringJobs.AddOrUpdate<ISettlementProcessor>(
+    //    "EOD-Settlement-Job",
+    //    x => x.ProcessAsync(null),
+    //    Cron.Hourly // runs every 2 hours, every day
     );
 }
 
