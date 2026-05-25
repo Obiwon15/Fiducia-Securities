@@ -22,66 +22,6 @@ namespace RetailCore_Securities_Management.Infrastructure.Migrations
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
 
-            modelBuilder.Entity("RetailCore_Securities_Management.Domain.Entities.EirRecomputeAuditLog", b =>
-            {
-                b.Property<Guid>("Id")
-                    .ValueGeneratedOnAdd()
-                    .HasColumnType("uuid");
-
-                b.Property<Guid>("BookingId")
-                    .HasColumnType("uuid");
-
-                b.Property<int>("Portfolio")
-                    .HasColumnType("integer");
-
-                b.Property<Guid?>("SubPortfolioId")
-                    .HasColumnType("uuid");
-
-                b.Property<string>("InstrumentCode")
-                    .HasColumnType("text");
-
-                b.Property<decimal>("PreviousEIR")
-                    .HasColumnType("numeric");
-
-                b.Property<decimal>("NewEIR")
-                    .HasColumnType("numeric");
-
-                b.Property<decimal>("BookValueUsed")
-                    .HasColumnType("numeric");
-
-                b.Property<decimal>("FaceValueUsed")
-                    .HasColumnType("numeric");
-
-                b.Property<int>("RemainingTenorDays")
-                    .HasColumnType("integer");
-
-                b.Property<decimal>("ToleranceUsed")
-                    .HasColumnType("numeric");
-
-                b.Property<int>("IterationsCount")
-                    .HasColumnType("integer");
-
-                b.Property<int>("Status")
-                    .HasColumnType("integer");
-
-                b.Property<string>("FailureReason")
-                    .HasColumnType("text");
-
-                b.Property<string>("BatchId")
-                    .HasColumnType("text");
-
-                b.Property<DateTime>("Timestamp")
-                    .HasColumnType("timestamp with time zone");
-
-                b.HasKey("Id");
-
-                b.HasIndex("BookingId");
-
-                b.HasIndex("BatchId");
-
-                b.ToTable("EirRecomputeAuditLogs");
-            });
-
             modelBuilder.Entity("RetailCore_Securities_Management.Domain.Entities.Booking.CouponPayment", b =>
                 {
                     b.Property<Guid>("Id")
@@ -736,6 +676,12 @@ namespace RetailCore_Securities_Management.Infrastructure.Migrations
                     b.Property<decimal>("Discount_Premium")
                         .HasColumnType("numeric");
 
+                    b.Property<DateOnly?>("EIR_Last_Recompute_Date")
+                        .HasColumnType("date");
+
+                    b.Property<bool>("EIR_Recompute_Flag")
+                        .HasColumnType("boolean");
+
                     b.Property<decimal?>("FMDQCharge")
                         .HasColumnType("numeric");
 
@@ -768,12 +714,6 @@ namespace RetailCore_Securities_Management.Infrastructure.Migrations
 
                     b.Property<decimal>("PortfolioEIR")
                         .HasColumnType("numeric");
-
-                    b.Property<bool>("EIR_Recompute_Flag")
-                        .HasColumnType("boolean");
-
-                    b.Property<DateOnly?>("EIR_Last_Recompute_Date")
-                        .HasColumnType("date");
 
                     b.Property<int>("Portfolio_Type_Category")
                         .HasColumnType("integer");
@@ -1782,6 +1722,62 @@ namespace RetailCore_Securities_Management.Infrastructure.Migrations
                     b.HasKey("Id");
 
                     b.ToTable("CustomerPortfolioRequests");
+                });
+
+            modelBuilder.Entity("RetailCore_Securities_Management.Domain.Entities.EirRecomputeAuditLog", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("BatchId")
+                        .HasColumnType("text");
+
+                    b.Property<decimal>("BookValueUsed")
+                        .HasColumnType("numeric");
+
+                    b.Property<Guid>("BookingId")
+                        .HasColumnType("uuid");
+
+                    b.Property<decimal>("FaceValueUsed")
+                        .HasColumnType("numeric");
+
+                    b.Property<string>("FailureReason")
+                        .HasColumnType("text");
+
+                    b.Property<string>("InstrumentCode")
+                        .HasColumnType("text");
+
+                    b.Property<int>("IterationsCount")
+                        .HasColumnType("integer");
+
+                    b.Property<decimal>("NewEIR")
+                        .HasColumnType("numeric");
+
+                    b.Property<int>("Portfolio")
+                        .HasColumnType("integer");
+
+                    b.Property<decimal>("PreviousEIR")
+                        .HasColumnType("numeric");
+
+                    b.Property<int>("RemainingTenorDays")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("Status")
+                        .HasColumnType("integer");
+
+                    b.Property<Guid?>("SubPortfolioId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("Timestamp")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<decimal>("ToleranceUsed")
+                        .HasColumnType("numeric");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("EirRecomputeAuditLogs");
                 });
 
             modelBuilder.Entity("RetailCore_Securities_Management.Domain.Entities.GLMapping.CustomerTradeGLMapping", b =>
@@ -3667,9 +3663,6 @@ namespace RetailCore_Securities_Management.Infrastructure.Migrations
 
                     b.Property<DateTime?>("LastAggregatedAt")
                         .HasColumnType("timestamp with time zone");
-
-                    //b.Property<bool>("NeedsEirRecompute")
-                    //    .HasColumnType("boolean");
 
                     b.Property<int>("PortfolioCategory")
                         .HasColumnType("integer");

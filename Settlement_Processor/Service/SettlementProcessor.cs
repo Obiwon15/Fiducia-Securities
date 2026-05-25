@@ -412,9 +412,17 @@ namespace Settlement_Processor.Service
                     {
                         ApplyTradeToHolding(booking, trade);
 
-                        // STEP 7: Track EIR recompute flag
-                        if (trade.BookingTransactionType == BookingTransactionType.Buy
-                            && trade.BookingType == BookingType.CouterParty)
+                        //// STEP 7: Track EIR recompute flag
+                        //if (trade.BookingTransactionType == BookingTransactionType.Buy
+                        //    && trade.BookingType == BookingType.CouterParty)
+                        //{
+                        //    eirRecomputeRequired = true;
+                        //}
+
+                        // STEP 7: Track EIR recompute flag.
+                        // PRD §3: trigger on any BUY settlement (FVPL/FVOCI/HTM, both CouterParty
+                        // and Customer). SELL settlements must NOT set this flag.
+                        if (trade.BookingTransactionType == BookingTransactionType.Buy)
                         {
                             eirRecomputeRequired = true;
                         }
