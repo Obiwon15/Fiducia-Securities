@@ -39,10 +39,7 @@ namespace RetailCore_Securities_Management.Domain.Common
         // Third Party GL Mapping
         ThirdPartySettlement = 3,
         ThirdPartySoloTrade = 4,
-        NA = 5,
-
-        // Customer Trade GL Mapping
-        CustomerTrade = 6
+        NA = 5
     }
 
     public enum Portfolio_Sub

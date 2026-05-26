@@ -7,7 +7,6 @@ namespace RetailCore_Securities_Management.Service.Features.CustomerTradeGLMappi
 {
     public class NewCustomerTradeGLMappingModel : IValidatableObject
     {
-        public Guid SubPortfolioId { get; set; }
         public Security_Category SecurityCategory { get; set; }
 
         // Mandatory GL Accounts
@@ -51,9 +50,6 @@ namespace RetailCore_Securities_Management.Service.Features.CustomerTradeGLMappi
 
             if (!IsDraft)
             {
-                if (SubPortfolioId == Guid.Empty)
-                    result.Add(new ValidationResult("SubPortfolioId is required", new[] { nameof(SubPortfolioId) }));
-
                 if (string.IsNullOrEmpty(CustomerSecuritiesAssetAccount))
                     result.Add(new ValidationResult("CustomerSecuritiesAssetAccount is required", new[] { nameof(CustomerSecuritiesAssetAccount) }));
 

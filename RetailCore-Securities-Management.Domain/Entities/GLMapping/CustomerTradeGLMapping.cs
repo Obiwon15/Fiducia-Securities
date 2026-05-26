@@ -4,8 +4,6 @@ namespace RetailCore_Securities_Management.Domain.Entities.GLMapping
 {
     public class CustomerTradeGLMapping : BaseEntity
     {
-        public Guid SubPortfolioId { get; set; }
-        public SubPortfolio SubPortfolio { get; set; }
         public Security_Category SecurityCategory { get; set; }
 
         // Mandatory GL Accounts

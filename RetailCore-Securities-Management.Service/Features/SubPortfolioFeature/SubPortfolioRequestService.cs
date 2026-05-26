@@ -75,7 +75,6 @@ namespace RetailCore_Securities_Management.Service.Features.SubPortfolioFeature
 
             if (model.PortfolioCategory != Portfolio_Type_Category.FVPL &&
                 model.PortfolioCategory != Portfolio_Type_Category.FVOCI &&
-                model.PortfolioCategory != Portfolio_Type_Category.CustomerTrade &&
                 model.PortfolioCategory != Portfolio_Type_Category.Amortized_Cost)
             {
                 throw new ValidationException("Classification must be FVPL, FVOCI, or HTM (Amortized_Cost)");
@@ -163,7 +162,6 @@ namespace RetailCore_Securities_Management.Service.Features.SubPortfolioFeature
 
             if (model.PortfolioCategory != Portfolio_Type_Category.FVPL &&
                 model.PortfolioCategory != Portfolio_Type_Category.FVOCI &&
-                model.PortfolioCategory != Portfolio_Type_Category.CustomerTrade &&
                 model.PortfolioCategory != Portfolio_Type_Category.Amortized_Cost)
             {
                 throw new ValidationException("Classification must be FVPL, FVOCI, or HTM (Amortized_Cost)");

@@ -14,7 +14,6 @@ namespace RetailCore_Securities_Management.Service.Features.CustomerTradeGLMappi
             if (entity is null)
                 throw new ArgumentNullException(nameof(entity));
 
-            entity.SubPortfolioId = model.SubPortfolioId;
             entity.SecurityCategory = model.SecurityCategory;
 
             entity.CustomerSecuritiesAssetAccount = model.CustomerSecuritiesAssetAccount;
@@ -69,7 +68,6 @@ namespace RetailCore_Securities_Management.Service.Features.CustomerTradeGLMappi
             request.RequestStatus = RequestStatus.Draft;
             request.Request = $"{actionType} of Customer Trade GL Mapping";
             request.Department = user.Department;
-            request.SubPortfolioId = model.SubPortfolioId;
             request.SecurityCategory = model.SecurityCategory;
 
             request.CustomerSecuritiesAssetAccount = model.CustomerSecuritiesAssetAccount;
