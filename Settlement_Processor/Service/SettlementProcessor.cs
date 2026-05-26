@@ -153,6 +153,7 @@ namespace Settlement_Processor.Service
                 //batch.CompletedAt = DateTime.UtcNow;
                 //await LogBatchCompletion(batch, model);
             }
+
             catch (Exception ex)
             {
                 _logger.LogError(ex, "Critical error in Settlement Batch {BatchId}", batch.BatchId);
