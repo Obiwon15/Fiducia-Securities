@@ -153,16 +153,68 @@ builder.Services.AddLogicServices(builder.Configuration);
 //.UseSimpleAssemblyNameTypeSerializer()
 //.UseRecommendedSerializerSettings().UseInMemoryStorage());
 
-//hangfire — uses PostgreSQL for persistent job storage so the schedule and job
-// history survive application restarts and crashes (unlike in-memory storage).
-var hangfireConnectionString = builder.Configuration.GetConnectionString("DefaultConnection")
-    ?? throw new InvalidOperationException("DefaultConnection is required for Hangfire PostgreSQL storage.");
+////hangfire — uses PostgreSQL for persistent job storage so the schedule and job
+//// history survive application restarts and crashes (unlike in-memory storage).
+//var hangfireConnectionString = builder.Configuration.GetConnectionString("DefaultConnection")
+//    ?? throw new InvalidOperationException("DefaultConnection is required for Hangfire PostgreSQL storage.");
 
-builder.Services.AddHangfire(configuration => configuration
-    .SetDataCompatibilityLevel(CompatibilityLevel.Version_180)
-    .UseSimpleAssemblyNameTypeSerializer()
-    .UseRecommendedSerializerSettings()
-    .UsePostgreSqlStorage(options => options.UseNpgsqlConnection(hangfireConnectionString)));
+//builder.Services.AddHangfire(configuration => configuration
+//    .SetDataCompatibilityLevel(CompatibilityLevel.Version_180)
+//    .UseSimpleAssemblyNameTypeSerializer()
+//    .UseRecommendedSerializerSettings()
+//    .UsePostgreSqlStorage(options => options.UseNpgsqlConnection(hangfireConnectionString)));
+
+// ── Hangfire storage selection ────────────────────────────────────────────────
+// "HangfireStorage": "postgresql" → persistent (recommended for production)
+// "HangfireStorage": "memory"     → in-memory (default; safe for local dev)
+// Set HangfireStorage = "postgresql" in your production environment config.
+var hangfireStorage = builder.Configuration.GetValue<string>("HangfireStorage") ?? "memory";
+var hangfireConnectionString = builder.Configuration.GetConnectionString("DefaultConnection") ?? string.Empty;
+
+var usePostgres = hangfireStorage.Equals("postgresql", StringComparison.OrdinalIgnoreCase)
+    && !string.IsNullOrEmpty(hangfireConnectionString);
+
+if (usePostgres)
+{
+    try
+    {
+        builder.Services.AddHangfire(configuration => configuration
+            .SetDataCompatibilityLevel(CompatibilityLevel.Version_180)
+            .UseSimpleAssemblyNameTypeSerializer()
+            .UseRecommendedSerializerSettings()
+            .UsePostgreSqlStorage(options =>
+                options.UseNpgsqlConnection(hangfireConnectionString)));
+
+        Log.Information("Hangfire: using PostgreSQL persistent storage.");
+    }
+    catch (Exception ex)
+    {
+        // Database unreachable at startup (e.g. firewall, VPN).
+        // Fall back to in-memory so the application can still start.
+        Log.Warning(ex,
+            "Hangfire: PostgreSQL storage unavailable — falling back to in-memory. " +
+            "Jobs will NOT persist across restarts. Fix the DB connection for production.");
+
+        builder.Services.AddHangfire(configuration => configuration
+            .SetDataCompatibilityLevel(CompatibilityLevel.Version_180)
+            .UseSimpleAssemblyNameTypeSerializer()
+            .UseRecommendedSerializerSettings()
+            .UseInMemoryStorage());
+    }
+}
+else
+{
+    builder.Services.AddHangfire(configuration => configuration
+        .SetDataCompatibilityLevel(CompatibilityLevel.Version_180)
+        .UseSimpleAssemblyNameTypeSerializer()
+        .UseRecommendedSerializerSettings()
+        .UseInMemoryStorage());
+
+    if (!usePostgres && hangfireStorage.Equals("postgresql", StringComparison.OrdinalIgnoreCase))
+        Log.Warning("Hangfire: HangfireStorage=postgresql but DefaultConnection is empty — using in-memory.");
+    else
+        Log.Information("Hangfire: using in-memory storage (HangfireStorage={Storage}).", hangfireStorage);
+}
 
 builder.Services.AddHangfireServer();
 
