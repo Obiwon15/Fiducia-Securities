@@ -146,7 +146,7 @@ namespace Settlement_Processor.Service
                 batch.CompletedAt = DateTime.UtcNow;
                 await LogBatchCompletion(batch, model);
 
-                //// ── STEPS 8-9: Sub-Portfolio Aggregation ──
+                // ── STEPS 8-9: Sub-Portfolio Aggregation ──
                 //await AggregateSubPortfolios(batch);
 
                 //// ── STEPS 11-12: Audit Log + Batch Completion ──
