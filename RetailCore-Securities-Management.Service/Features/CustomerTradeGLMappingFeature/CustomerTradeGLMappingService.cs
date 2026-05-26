@@ -14,25 +14,20 @@ namespace RetailCore_Securities_Management.Service.Features.CustomerTradeGLMappi
     {
         private readonly IGenericRepository<CustomerTradeGLMapping> _repo;
         private readonly IGenericRepository<CustomerTradeGLMappingRequest> _repoRequest;
-        private readonly IGenericRepository<SubPortfolio> _subPortfolioRepo;
         private readonly ISecurityActivityLogService _activitylogService;
 
         public CustomerTradeGLMappingService(
             IGenericRepository<CustomerTradeGLMapping> repo,
             IGenericRepository<CustomerTradeGLMappingRequest> repoRequest,
-            IGenericRepository<SubPortfolio> subPortfolioRepo,
             ISecurityActivityLogService activitylogService)
         {
             _repo = repo;
             _repoRequest = repoRequest;
-            _subPortfolioRepo = subPortfolioRepo;
             _activitylogService = activitylogService;
         }
 
         public async Task<AppResponse<Guid>> Add(NewCustomerTradeGLMappingModel model, AppUser user)
         {
-            await ValidateCustomerSubPortfolio(model.SubPortfolioId);
-
             if (model.IsDraft)
             {
                 var draftResult = await SaveDraftRequest(null, model, RequestType.Create, "Creation", user);
@@ -45,8 +40,6 @@ namespace RetailCore_Securities_Management.Service.Features.CustomerTradeGLMappi
 
         public async Task<AppResponse<Guid>> Edit(Guid mappingId, NewCustomerTradeGLMappingModel model, AppUser user)
         {
-            await ValidateCustomerSubPortfolio(model.SubPortfolioId);
-
             var mapping = await _repo.GetByIdAsync(mappingId);
             if (mapping is null)
                 throw new ValidationException("Customer Trade GL Mapping not found");
@@ -64,14 +57,13 @@ namespace RetailCore_Securities_Management.Service.Features.CustomerTradeGLMappi
         public async Task<AppResponse<bool>> VerifyDuplicate(VerifyCustomerTradeGLMappingModel model)
         {
             var records = await _repo.GetAllQueryable(
-                c => c.SubPortfolioId == model.SubPortfolioId
-                  && c.SecurityCategory == model.SecurityCategory);
+                c => c.SecurityCategory == model.SecurityCategory);
 
             if (model.Id is not null)
                 records = records.Where(c => c.Id != model.Id);
 
             if (records.Any())
-                throw new ValidationException("A mapping already exists for this Sub Portfolio and Security Category combination");
+                throw new ValidationException("A mapping already exists for this Security Category combination");
 
             return new AppResponse<bool>(true, "Mapping is available");
         }
@@ -109,7 +101,6 @@ namespace RetailCore_Securities_Management.Service.Features.CustomerTradeGLMappi
 
             await VerifyDuplicate(new VerifyCustomerTradeGLMappingModel
             {
-                SubPortfolioId = model.SubPortfolioId,
                 SecurityCategory = model.SecurityCategory
             });
 
@@ -121,13 +112,13 @@ namespace RetailCore_Securities_Management.Service.Features.CustomerTradeGLMappi
             else
                 await _repoRequest.UpdateAsync(request);
 
-            var description = $"Customer Trade GL Mapping {actionType} submitted for SubPortfolio {model.SubPortfolioId} by {user.FullName}";
+            var description = $"Customer Trade GL Mapping {actionType} submitted by {user.FullName}";
 
             if (user.Is_Super.ToLower() == "true")
             {
                 CustomerTradeGLMappingMapper.RequestApprovalMapping(user, request);
                 mapping.State = ProductState.Active;
-                description = $"Customer Trade GL Mapping created and approved for SubPortfolio {model.SubPortfolioId} by {user.FullName}";
+                description = $"Customer Trade GL Mapping created and approved by {user.FullName}";
 
                 mapping.CustomerTradeGLMappingRequestId = request.Id;
                 mapping.Created_By = request.Created_By;
@@ -179,7 +170,6 @@ namespace RetailCore_Securities_Management.Service.Features.CustomerTradeGLMappi
 
             await VerifyDuplicate(new VerifyCustomerTradeGLMappingModel
             {
-                SubPortfolioId = model.SubPortfolioId,
                 SecurityCategory = model.SecurityCategory,
                 Id = mapping.Id
             });
@@ -191,13 +181,13 @@ namespace RetailCore_Securities_Management.Service.Features.CustomerTradeGLMappi
             else
                 await _repoRequest.UpdateAsync(request);
 
-            var description = $"Customer Trade GL Mapping {actionType} submitted for SubPortfolio {model.SubPortfolioId} by {user.FullName}";
+            var description = $"Customer Trade GL Mapping {actionType} submitted by {user.FullName}";
 
             if (user.Is_Super.ToLower() == "true")
             {
                 CustomerTradeGLMappingMapper.RequestApprovalMapping(user, request);
                 mapping.State = ProductState.Active;
-                description = $"Customer Trade GL Mapping update approved for SubPortfolio {model.SubPortfolioId} by {user.FullName}";
+                description = $"Customer Trade GL Mapping update approved by {user.FullName}";
 
                 await _repoRequest.UpdateAsync(request);
                 mapping.CustomerTradeGLMappingRequestId = request.Id;
@@ -234,19 +224,6 @@ namespace RetailCore_Securities_Management.Service.Features.CustomerTradeGLMappi
                 throw new ValidationException("Request not found");
 
             return request;
-        }
-
-        private async Task ValidateCustomerSubPortfolio(Guid subPortfolioId)
-        {
-            var subPortfolio = await _subPortfolioRepo.GetByIdAsync(subPortfolioId);
-
-            if (subPortfolio is null)
-                throw new ValidationException("Sub Portfolio not found");
-
-            if (subPortfolio.PortfolioCategory != Portfolio_Type_Category.CustomerTrade)
-                throw new ValidationException(
-                    "The selected Sub Portfolio is a treasury portfolio (FVPL/FVOCI/HTM or other). " +
-                    "Customer Trade GL Mapping only supports customer operational holding portfolios.");
         }
     }
 }

@@ -6,7 +6,6 @@ namespace RetailCore_Securities_Management.Service.Features.CustomerTradeGLMappi
     {
         public Guid Id { get; set; }
         public Guid CustomerTradeGLMappingRequestId { get; set; }
-        public Guid SubPortfolioId { get; set; }
         public Security_Category SecurityCategory { get; set; }
         public ProductState State { get; set; }
 

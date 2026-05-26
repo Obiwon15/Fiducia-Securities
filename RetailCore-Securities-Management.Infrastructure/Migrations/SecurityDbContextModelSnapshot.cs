@@ -1885,9 +1885,6 @@ namespace RetailCore_Securities_Management.Infrastructure.Migrations
                     b.Property<int>("State")
                         .HasColumnType("integer");
 
-                    b.Property<Guid>("SubPortfolioId")
-                        .HasColumnType("uuid");
-
                     b.Property<string>("SuspenseAccount")
                         .HasColumnType("text");
 
@@ -1910,8 +1907,6 @@ namespace RetailCore_Securities_Management.Infrastructure.Migrations
                         .HasColumnType("timestamp with time zone");
 
                     b.HasKey("Id");
-
-                    b.HasIndex("SubPortfolioId");
 
                     b.ToTable("CustomerTradeGLMappings");
                 });
@@ -2042,9 +2037,6 @@ namespace RetailCore_Securities_Management.Infrastructure.Migrations
                     b.Property<int>("SecurityCategory")
                         .HasColumnType("integer");
 
-                    b.Property<Guid>("SubPortfolioId")
-                        .HasColumnType("uuid");
-
                     b.Property<string>("SuspenseAccount")
                         .HasColumnType("text");
 
@@ -2067,8 +2059,6 @@ namespace RetailCore_Securities_Management.Infrastructure.Migrations
                         .HasColumnType("timestamp with time zone");
 
                     b.HasKey("Id");
-
-                    b.HasIndex("SubPortfolioId");
 
                     b.ToTable("CustomerTradeGLMappingRequests");
                 });
@@ -3853,28 +3843,6 @@ namespace RetailCore_Securities_Management.Infrastructure.Migrations
                         .IsRequired();
 
                     b.Navigation("SecurityBooking");
-                });
-
-            modelBuilder.Entity("RetailCore_Securities_Management.Domain.Entities.GLMapping.CustomerTradeGLMapping", b =>
-                {
-                    b.HasOne("RetailCore_Securities_Management.Domain.Entities.SubPortfolio", "SubPortfolio")
-                        .WithMany()
-                        .HasForeignKey("SubPortfolioId")
-                        .OnDelete(DeleteBehavior.Cascade)
-                        .IsRequired();
-
-                    b.Navigation("SubPortfolio");
-                });
-
-            modelBuilder.Entity("RetailCore_Securities_Management.Domain.Entities.GLMapping.CustomerTradeGLMappingRequest", b =>
-                {
-                    b.HasOne("RetailCore_Securities_Management.Domain.Entities.SubPortfolio", "SubPortfolio")
-                        .WithMany()
-                        .HasForeignKey("SubPortfolioId")
-                        .OnDelete(DeleteBehavior.Cascade)
-                        .IsRequired();
-
-                    b.Navigation("SubPortfolio");
                 });
 
             modelBuilder.Entity("RetailCore_Securities_Management.Domain.Entities.GLMapping.PortfolioActivitylog", b =>

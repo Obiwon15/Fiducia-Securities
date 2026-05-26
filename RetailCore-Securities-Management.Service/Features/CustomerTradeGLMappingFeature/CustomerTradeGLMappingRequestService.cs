@@ -148,7 +148,7 @@ namespace RetailCore_Securities_Management.Service.Features.CustomerTradeGLMappi
             request.RequestStatus = RequestStatus.Approved;
             await _repo.UpdateAsync(request);
 
-            var description = $"Customer Trade GL Mapping created and approved for SubPortfolio {mapping.SubPortfolioId} by {user.FullName}";
+            var description = $"Customer Trade GL Mapping created and approved by {user.FullName}";
             await _activitylogService.AddLog(new()
             {
                 Description = description,
@@ -174,7 +174,7 @@ namespace RetailCore_Securities_Management.Service.Features.CustomerTradeGLMappi
             mapping.MapToEntity(model);
             mapping.State = ProductState.Active;
 
-            var description = $"Customer Trade GL Mapping modification approved for SubPortfolio {mapping.SubPortfolioId} by {user.FullName}";
+            var description = $"Customer Trade GL Mapping modification approved by {user.FullName}";
             request.LastComment = description;
             request.RequestStatus = RequestStatus.Approved;
 

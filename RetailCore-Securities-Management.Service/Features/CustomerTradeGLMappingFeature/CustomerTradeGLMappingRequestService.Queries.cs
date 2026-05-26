@@ -19,9 +19,6 @@ namespace RetailCore_Securities_Management.Service.Features.CustomerTradeGLMappi
             if (filter.Status_In is not null)
                 records = records.Where(c => filter.Status_In.Contains(c.RequestStatus));
 
-            if (filter.SubPortfolioId is not null)
-                records = records.Where(c => c.SubPortfolioId == filter.SubPortfolioId.Value);
-
             if (filter.SecurityCategory is not null)
                 records = records.Where(c => c.SecurityCategory == filter.SecurityCategory.Value);
 
@@ -32,7 +29,7 @@ namespace RetailCore_Securities_Management.Service.Features.CustomerTradeGLMappi
                 records = records.Where(c => c.Updated_At <= filter.End_Date.Value.EndofDay());
 
             if (!string.IsNullOrEmpty(filter.Search))
-                records = records.Where(c => c.SubPortfolio != null && c.SubPortfolio.SubPortfolioName.ToLower().Contains(filter.Search.ToLower()));
+                records = records.Where(c => c.Request != null && c.Request.ToLower().Contains(filter.Search.ToLower()));
 
             var count = records.Count();
             var pagedResult = records.Paginate(filter.Page, filter.Page_Size);
