@@ -250,6 +250,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
             {
                 await _bookingRequestService.ApproveRequest(request.Id, user, token);
             }
+
             else
             {
                 request.MetaInfo = JsonSerializer.Serialize<NewBookingModel>(model, options);
