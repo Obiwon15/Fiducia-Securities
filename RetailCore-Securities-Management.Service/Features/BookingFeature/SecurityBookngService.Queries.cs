@@ -1083,20 +1083,32 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
 
             // ── Weighted Average Yield (WAY) per portfolio category ──────────────────────
             // WAY = Σ(Position × CouponRate) / ΣPosition
-            // Only settled records with a positive position and a non-zero coupon rate qualify.
-            // Materialized once so the three per-category filters run in memory.
-            var wayRecords = securityrecords
+            // CouponRate lives on the product master, not on SecurityBooking (booking field is
+            // never populated). Fetch from _repoProduct and join in-memory — same approach
+            // used by GetAllIBISecurities.
+            var wayBookings = securityrecords
                 .Where(c => c.BookingTransactionType != BookingTransactionType.ThirdParty
                          && c.BookingTransactionType != BookingTransactionType.SoloTrade
                          && c.BookingTransactionType != BookingTransactionType.Settlement
-                         && c.Position > 0
-                         && c.CouponRate > 0)
-                .Select(c => new { c.Portfolio_Type_Category, c.Position, c.CouponRate })
+                         && c.Position > 0)
+                .Select(c => new { c.Portfolio_Type_Category, c.Position, c.ProductId })
                 .ToList();
 
-            var fvplWayRecords = wayRecords.Where(r => r.Portfolio_Type_Category == Portfolio_Type_Category.FVPL).ToList();
-            var fvociWayRecords = wayRecords.Where(r => r.Portfolio_Type_Category == Portfolio_Type_Category.FVOCI).ToList();
-            var htmWayRecords = wayRecords.Where(r => r.Portfolio_Type_Category == Portfolio_Type_Category.Amortized_Cost).ToList();
+            // Fetch CouponRate from the product master (the authoritative source)
+            var wayProductIds = wayBookings.Select(b => b.ProductId).Distinct().ToList();
+            var wayProducts = (await _repoProduct.GetAsync(p => wayProductIds.Contains(p.Id)))
+                .Where(p => p.CouponRate.HasValue && p.CouponRate.Value > 0)
+                .ToDictionary(p => p.Id, p => p.CouponRate!.Value);
+
+            // Join coupon rate from product into each booking record
+            var wayByCategory = wayBookings
+                .Where(b => wayProducts.ContainsKey(b.ProductId))
+                .Select(b => new { b.Portfolio_Type_Category, b.Position, CouponRate = wayProducts[b.ProductId] })
+                .ToList();
+
+            var fvplWayRecords = wayByCategory.Where(r => r.Portfolio_Type_Category == Portfolio_Type_Category.FVPL).ToList();
+            var fvociWayRecords = wayByCategory.Where(r => r.Portfolio_Type_Category == Portfolio_Type_Category.FVOCI).ToList();
+            var htmWayRecords = wayByCategory.Where(r => r.Portfolio_Type_Category == Portfolio_Type_Category.Amortized_Cost).ToList();
 
             var fvplBV = fvplWayRecords.Sum(r => r.Position);
             var fvociBV = fvociWayRecords.Sum(r => r.Position);
@@ -1119,8 +1131,6 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
             analytics.Add("Unsettled Book Value", new { Value = unSettledBookValue });
             analytics.Add("Total Booked Value", new { TotalValue = totalSecurityValue });
 
-            //analytics.Add("Fair Value Through Profit or Loss Portfolio", new { TotalValue = totalFVPL });
-            //analytics.Add("Fair Value Through Other Comprehensive Income Portfolio", new { TotalValue = totalFVOCI });
             analytics.Add("Fair Value Through Profit or Loss Portfolio", new { TotalValue = totalFVPL, WeightedAverageYield = Math.Round(fvplWay, 4) });
             analytics.Add("Fair Value Through Other Comprehensive Income Portfolio", new { TotalValue = totalFVOCI, WeightedAverageYield = Math.Round(fvociWay, 4) });
             analytics.Add("Amortised Cost (HTM) Portfolio", new { TotalValue = totalAVP, WeightedAverageYield = Math.Round(htmWay, 4) });
