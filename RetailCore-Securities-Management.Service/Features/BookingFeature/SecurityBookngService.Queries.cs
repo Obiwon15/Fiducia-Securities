@@ -1119,8 +1119,12 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
             analytics.Add("Unsettled Book Value", new { Value = unSettledBookValue });
             analytics.Add("Total Booked Value", new { TotalValue = totalSecurityValue });
 
-            analytics.Add("Fair Value Through Profit or Loss Portfolio", new { TotalValue = totalFVPL });
-            analytics.Add("Fair Value Through Other Comprehensive Income Portfolio", new { TotalValue = totalFVOCI });
+            //analytics.Add("Fair Value Through Profit or Loss Portfolio", new { TotalValue = totalFVPL });
+            //analytics.Add("Fair Value Through Other Comprehensive Income Portfolio", new { TotalValue = totalFVOCI });
+            analytics.Add("Fair Value Through Profit or Loss Portfolio", new { TotalValue = totalFVPL, WeightedAverageYield = Math.Round(fvplWay, 4) });
+            analytics.Add("Fair Value Through Other Comprehensive Income Portfolio", new { TotalValue = totalFVOCI, WeightedAverageYield = Math.Round(fvociWay, 4) });
+            analytics.Add("Amortised Cost (HTM) Portfolio", new { TotalValue = totalAVP, WeightedAverageYield = Math.Round(htmWay, 4) });
+            analytics.Add("Enterprise Weighted Average Yield", new { WeightedAverageYield = Math.Round(enterpriseWay, 4), TotalBookValue = Math.Round(enterpriseBV, 2) });
             return new AppResponse<object>(analytics, "SecurityBookingStats");
         }
 
