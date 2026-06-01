@@ -300,7 +300,7 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
             {
                 debitAccountNumber = glMapping.CBN_NostroAccount,
                 debitAmount = AsPositive(calc.BondConsideration),
-                debitNarration = $"Short Sale Proceeds, {bookingInfo.SecurityName} FVOCI{Suf(bookingInfo, "S")}"
+                debitNarration = $"Short Sale Proceeds, {bookingInfo.SecurityName}{Suf(bookingInfo, "S")}"
             });
 
             // CR: Short Securities – Face Value
@@ -308,7 +308,7 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
             {
                 creditAccountNumber = glMapping.FaceValueAccount,
                 creditAmount = AsPositive(transaction.FaceValue),
-                creditNarration = $"Short Securities Face Value, {bookingInfo.SecurityName} FVOCI{Suf(bookingInfo, "S")}"
+                creditNarration = $"Short Securities Face Value, {bookingInfo.SecurityName}{Suf(bookingInfo, "S")}"
             });
 
             // CR/DR: Short Sale Holding (Gain/Loss)
@@ -324,7 +324,7 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
                 {
                     creditAccountNumber = holdingAccount,
                     creditAmount = AsPositive(shortSaleGainLoss),
-                    creditNarration = $"Short Sale Holding Gain, {bookingInfo.SecurityName} FVOCI{Suf(bookingInfo, "S")}"
+                    creditNarration = $"Short Sale Holding Gain, {bookingInfo.SecurityName}{Suf(bookingInfo, "S")}"
                 });
             }
             else if (shortSaleGainLoss < 0)
@@ -337,7 +337,7 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
                 {
                     debitAccountNumber = holdingAccount,
                     debitAmount = AsPositive(shortSaleGainLoss),
-                    debitNarration = $"Short Sale Holding Loss, {bookingInfo.SecurityName} FVOCI{Suf(bookingInfo, "S")}"
+                    debitNarration = $"Short Sale Holding Loss, {bookingInfo.SecurityName}{Suf(bookingInfo, "S")}"
                 });
             }
 
@@ -356,7 +356,7 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
                 {
                     debitAccountNumber = interestExpenseAccount,
                     debitAmount = AsPositive(calc.CouponReceivable),
-                    debitNarration = $"Interest Expense on Short Sale, {bookingInfo.SecurityName} FVOCI{Suf(bookingInfo, "S")}"
+                    debitNarration = $"Interest Expense on Short Sale, {bookingInfo.SecurityName}{Suf(bookingInfo, "S")}"
                 });
 
                 // CR: Accrued Interest Payable
@@ -368,7 +368,7 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
                 {
                     creditAccountNumber = accruedInterestPayableAccount,
                     creditAmount = AsPositive(calc.CouponReceivable),
-                    creditNarration = $"Accrued Interest Payable on Short Sale, {bookingInfo.SecurityName} FVOCI{Suf(bookingInfo, "S")}"
+                    creditNarration = $"Accrued Interest Payable on Short Sale, {bookingInfo.SecurityName}{Suf(bookingInfo, "S")}"
                 });
             }
 
@@ -379,14 +379,14 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
                 {
                     debitAccountNumber = accountingInfo.portfolio.AccountNumber,
                     debitAmount = AsPositive(calc.BondConsideration),
-                    debitNarration = $"Customer Short Sale Debit, {bookingInfo.SecurityName} FVOCI{Suf(bookingInfo, "S")}"
+                    debitNarration = $"Customer Short Sale Debit, {bookingInfo.SecurityName}{Suf(bookingInfo, "S")}"
                 });
 
                 journal.AddCreditEntry(new()
                 {
                     creditAccountNumber = glMapping.CBN_NostroAccount,
                     creditAmount = AsPositive(calc.BondConsideration),
-                    creditNarration = $"Customer Short Sale Credit, {bookingInfo.SecurityName} FVOCI{Suf(bookingInfo, "S")}"
+                    creditNarration = $"Customer Short Sale Credit, {bookingInfo.SecurityName}{Suf(bookingInfo, "S")}"
                 });
             }
 
