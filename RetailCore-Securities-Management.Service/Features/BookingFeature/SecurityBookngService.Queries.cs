@@ -453,6 +453,70 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                 downloadUrl = $"{scheme}://{baseUrl}/downloads/{fileName}";
             }
 
+            // ── Step 18a: Weighted Average Yield (WAY) — computed on full dataset ─────────
+            // Uses the complete `grouped` list (before pagination) so WAY is correct
+            // regardless of which page is being viewed.
+            //
+            // Level 1: Sub-Portfolio WAY = Σ(InstrumentBV × CouponRate) / ΣInstrumentBV
+            // Level 2: Portfolio WAY     = Σ(SubPortfolioBV × L1WAY)    / ΣSubPortfolioBV
+            // Level 3: Enterprise WAY   = Σ(PortfolioBV   × L2WAY)     / ΣPortfolioBV
+            var wayInstruments = grouped
+                .Where(i => i.BookValue > 0 && i.CouponRate.HasValue && i.CouponRate.Value > 0)
+                .ToList();
+
+            // Level 1 — one entry per sub-portfolio
+            var subPortfolioWays = wayInstruments
+                .GroupBy(i => i.SubPortfolioId ?? string.Empty)
+                .Select(g =>
+                {
+                    var totalBV = g.Sum(i => i.BookValue);
+                    var weightedYield = totalBV > 0
+                        ? g.Sum(i => i.BookValue * i.CouponRate!.Value) / totalBV
+                        : 0m;
+                    var sample = g.First();
+                    return new SubPortfolioWay
+                    {
+                        SubPortfolioId = sample.SubPortfolioId,
+                        SubPortfolioName = sample.SubPortfolioName,
+                        PortfolioCategory = sample.PortfolioCategory,
+                        TotalBookValue = Math.Round(totalBV, 2),
+                        WeightedAverageYield = Math.Round(weightedYield, 4)
+                    };
+                })
+                .ToList();
+
+            // Level 2 — one entry per portfolio category (HTM, FVOCI, FVPL)
+            var portfolioWays = subPortfolioWays
+                .GroupBy(sp => sp.PortfolioCategory)
+                .Select(g =>
+                {
+                    var totalBV = g.Sum(sp => sp.TotalBookValue);
+                    var weightedYield = totalBV > 0
+                        ? g.Sum(sp => sp.TotalBookValue * sp.WeightedAverageYield) / totalBV
+                        : 0m;
+                    return new PortfolioWay
+                    {
+                        Category = g.Key,
+                        TotalBookValue = Math.Round(totalBV, 2),
+                        WeightedAverageYield = Math.Round(weightedYield, 4)
+                    };
+                })
+                .ToList();
+
+            // Level 3 — single enterprise-wide WAY
+            var enterpriseTotalBV = portfolioWays.Sum(p => p.TotalBookValue);
+            var enterpriseWay = enterpriseTotalBV > 0
+                ? portfolioWays.Sum(p => p.TotalBookValue * p.WeightedAverageYield) / enterpriseTotalBV
+                : 0m;
+
+            var waySummary = new WaySummary
+            {
+                SubPortfolios = subPortfolioWays,
+                Portfolios = portfolioWays,
+                EnterpriseWay = Math.Round(enterpriseWay, 4),
+                EnterpriseTotalBookValue = Math.Round(enterpriseTotalBV, 2)
+            };
+
             // Step 18: Return response
             return new PagedResponse<IReadOnlyList<IBISecurity>>(
                 "Success",
@@ -461,7 +525,8 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                 filter.Page,
                 filter.Page_Size,
                 csv,
-                downloadUrl
+                downloadUrl,
+                waySummary
             );
         }
 
