@@ -26,12 +26,23 @@ namespace RetailCore_Securities_Management.Domain.Models
             DownloadUrl = downloadUrl;
 
         }
+
+
+        // ✅ Overloaded constructor to include WAY summary (interest-bearing instruments endpoint)
+        public PagedResponse(string message, T content, int totalCount, int page, int pageSize,
+            string csvContent, string downloadUrl, WaySummary waySummary)
+            : this(message, content, totalCount, page, pageSize, csvContent, downloadUrl)
+        {
+            WaySummary = waySummary;
+        }
+
         public int? Next { get; set; } = 1;
         public int? Previous { get; set; } = 1;
         public int Count { get; set; }
         public T Results { get; set; }
         public string CsvContent { get; set; }
         public string DownloadUrl { get; set; }
+        public WaySummary WaySummary { get; set; }
 
         private int PageCount(int total, int pageSize)
         {
