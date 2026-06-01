@@ -91,7 +91,7 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
             {
                 debitAccountNumber = glMapping.FaceValueAccount,
                 debitAmount = faceValue,
-                debitNarration = $"HTM Investment Face Value, {bookingInfo.SecurityName}"
+                debitNarration = $"HTM Investment Face Value, {bookingInfo.SecurityName}{Suf(bookingInfo, "B")}"
             });
 
             // DR: Accrued Interest Receivable = AI
@@ -101,7 +101,7 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
                 {
                     debitAccountNumber = glMapping.CouponRecievableAccount,
                     debitAmount = accruedInterest,
-                    debitNarration = $"Accrued Interest Receivable, {bookingInfo.SecurityName}"
+                    debitNarration = $"Accrued Interest Receivable, {bookingInfo.SecurityName}{Suf(bookingInfo, "B")}"
                 });
             }
 
@@ -110,7 +110,7 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
             {
                 creditAccountNumber = glMapping.Discount_PremiumAccount,
                 creditAmount = discount,
-                creditNarration = $"Discount on HTM Securities, {bookingInfo.SecurityName}"
+                creditNarration = $"Discount on HTM Securities, {bookingInfo.SecurityName}{Suf(bookingInfo, "B")}"
             });
 
             // CR: Cash / Settlement = CleanValue + AI
@@ -118,7 +118,7 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
             {
                 creditAccountNumber = glMapping.CBN_NostroAccount,
                 creditAmount = cleanValue + accruedInterest,
-                creditNarration = $"Settlement, {bookingInfo.SecurityName}"
+                creditNarration = $"Settlement, {bookingInfo.SecurityName}{Suf(bookingInfo, "B")}"
             });
         }
 
@@ -141,7 +141,7 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
             {
                 debitAccountNumber = glMapping.FaceValueAccount,
                 debitAmount = faceValue,
-                debitNarration = $"HTM Investment Face Value, {bookingInfo.SecurityName}"
+                debitNarration = $"HTM Investment Face Value, {bookingInfo.SecurityName}{Suf(bookingInfo, "B")}"
             });
 
             // DR: Premium on HTM Securities = CleanValue − FV
@@ -149,7 +149,7 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
             {
                 debitAccountNumber = glMapping.PremiumAccount,
                 debitAmount = premium,
-                debitNarration = $"Premium on HTM Securities, {bookingInfo.SecurityName}"
+                debitNarration = $"Premium on HTM Securities, {bookingInfo.SecurityName}{Suf(bookingInfo, "B")}"
             });
 
             // DR: Accrued Interest Receivable = AI
@@ -159,7 +159,7 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
                 {
                     debitAccountNumber = glMapping.CouponRecievableAccount,
                     debitAmount = accruedInterest,
-                    debitNarration = $"Accrued Interest Receivable, {bookingInfo.SecurityName}"
+                    debitNarration = $"Accrued Interest Receivable, {bookingInfo.SecurityName}{Suf(bookingInfo, "B")}"
                 });
             }
 
@@ -168,7 +168,7 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
             {
                 creditAccountNumber = glMapping.CBN_NostroAccount,
                 creditAmount = cleanValue + accruedInterest,
-                creditNarration = $"Settlement, {bookingInfo.SecurityName}"
+                creditNarration = $"Settlement, {bookingInfo.SecurityName}{Suf(bookingInfo, "B")}"
             });
         }
 
@@ -206,7 +206,7 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
             {
                 debitAccountNumber = glMapping.FaceValueAccount,
                 debitAmount = faceValue,
-                debitNarration = $"HTM Investment Face Value (Additional), {bookingInfo.SecurityName}"
+                debitNarration = $"HTM Investment Face Value (Additional), {bookingInfo.SecurityName}{Suf(bookingInfo, "B")}"
             });
 
             // Premium/Discount: separated per HTM spec
@@ -217,7 +217,7 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
                 {
                     debitAccountNumber = glMapping.PremiumAccount,
                     debitAmount = premium,
-                    debitNarration = $"Premium on HTM Securities (Additional), {bookingInfo.SecurityName}"
+                    debitNarration = $"Premium on HTM Securities (Additional), {bookingInfo.SecurityName}{Suf(bookingInfo, "B")}"
                 });
             }
             else if (transaction.Price < 100)
@@ -227,7 +227,7 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
                 {
                     creditAccountNumber = glMapping.Discount_PremiumAccount,
                     creditAmount = discount,
-                    creditNarration = $"Discount on HTM Securities (Additional), {bookingInfo.SecurityName}"
+                    creditNarration = $"Discount on HTM Securities (Additional), {bookingInfo.SecurityName}{Suf(bookingInfo, "B")}"
                 });
             }
 
@@ -238,7 +238,7 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
                 {
                     debitAccountNumber = glMapping.CouponRecievableAccount,
                     debitAmount = accruedInterest,
-                    debitNarration = $"Accrued Interest Receivable (Additional), {bookingInfo.SecurityName}"
+                    debitNarration = $"Accrued Interest Receivable (Additional), {bookingInfo.SecurityName}{Suf(bookingInfo, "B")}"
                 });
             }
 
@@ -250,7 +250,7 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
                 {
                     creditAccountNumber = glMapping.CBN_NostroAccount,
                     creditAmount = settlementAmount,
-                    creditNarration = $"Settlement (Additional), {bookingInfo.SecurityName}"
+                    creditNarration = $"Settlement (Additional), {bookingInfo.SecurityName}{Suf(bookingInfo, "B")}"
                 });
             }
             else
@@ -259,7 +259,7 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
                 {
                     creditAccountNumber = accountingInfo.portfolio.AccountNumber,
                     creditAmount = settlementAmount,
-                    creditNarration = $"Settlement (Additional), {bookingInfo.SecurityName}"
+                    creditNarration = $"Settlement (Additional), {bookingInfo.SecurityName}{Suf(bookingInfo, "B")}"
                 });
             }
 
@@ -293,7 +293,7 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
             {
                 debitAccountNumber = glMapping.FaceValueAccount,
                 debitAmount = faceValue,
-                debitNarration = $"HTM Investment Face Value, {bookingInfo.SecurityName}"
+                debitNarration = $"HTM Investment Face Value, {bookingInfo.SecurityName}{Suf(bookingInfo, "B")}"
             });
 
             // DR: Accrued Interest Receivable = AI
@@ -303,7 +303,7 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
                 {
                     debitAccountNumber = glMapping.CouponRecievableAccount,
                     debitAmount = accruedInterest,
-                    debitNarration = $"Accrued Interest Receivable, {bookingInfo.SecurityName}"
+                    debitNarration = $"Accrued Interest Receivable, {bookingInfo.SecurityName}{Suf(bookingInfo, "B")}"
                 });
             }
 
@@ -312,7 +312,7 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
             {
                 creditAccountNumber = glMapping.CBN_NostroAccount,
                 creditAmount = faceValue + accruedInterest,
-                creditNarration = $"Settlement, {bookingInfo.SecurityName}"
+                creditNarration = $"Settlement, {bookingInfo.SecurityName}{Suf(bookingInfo, "B")}"
             });
         }
     }
