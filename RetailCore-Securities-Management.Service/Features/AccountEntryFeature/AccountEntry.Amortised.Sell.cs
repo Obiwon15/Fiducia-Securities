@@ -152,7 +152,7 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
                 {
                     debitAccountNumber = glMapping.Discount_PremiumAccount,
                     debitAmount = AsPositive(discountUnwind),
-                    debitNarration = $"Discount Unwind on Sale, {bookingInfo.SecurityName}"
+                    debitNarration = $"Discount Unwind on Sale, {bookingInfo.SecurityName}{Suf(bookingInfo, "S")}"
                 });
             }
 
