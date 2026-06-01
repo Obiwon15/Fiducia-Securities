@@ -218,7 +218,7 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
             {
                 debitAccountNumber = glMapping.NewInvestmentAccount,
                 debitAmount = transaction.FaceValue,
-                debitNarration = $"Debit of facevalue for {bookingInfo.SecurityName} {bookingInfo.Portfolio_Type_Category.ToString()}/ {bookingInfo.Portfolio_Type_Sub_Category.ToString()}"
+                debitNarration = $"Debit of facevalue for {bookingInfo.SecurityName}{Suf(bookingInfo, "B")}"
             });
 
             if (calc.CouponReceivable != 0)
@@ -227,7 +227,7 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
                 {
                     debitAccountNumber = glMapping.CouponRecievableAccount,
                     debitAmount = AsPositive(calc.CouponReceivable),
-                    debitNarration = $"Coupon recieveable {bookingInfo.Portfolio_Type_Category.ToString()}/ {bookingInfo.Portfolio_Type_Sub_Category.ToString()}{Suf(bookingInfo, "B")}"
+                    debitNarration = $"Coupon recieveable {Suf(bookingInfo, "B")}"
                 });
             }
 
@@ -237,7 +237,7 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
                 {
                     debitAccountNumber = glMapping.Discount_PremiumAccount,
                     debitAmount = AsPositive(calc.DiscountPremiumAmount),
-                    debitNarration = $"Premium/Discount {bookingInfo.Portfolio_Type_Category.ToString()}/ {bookingInfo.Portfolio_Type_Sub_Category.ToString()}{Suf(bookingInfo, "B")}"
+                    debitNarration = $"Premium/Discount{Suf(bookingInfo, "B")}"
                 });
             }
             else if (calc.DiscountPremiumAmount > 0)
@@ -246,7 +246,7 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
                 {
                     creditAccountNumber = glMapping.Discount_PremiumAccount,
                     creditAmount = calc.DiscountPremiumAmount,
-                    creditNarration = $"Premium/Discount {bookingInfo.Portfolio_Type_Category.ToString()}/ {bookingInfo.Portfolio_Type_Sub_Category.ToString()}{Suf(bookingInfo, "B")}"
+                    creditNarration = $"Premium/Discount{Suf(bookingInfo, "B")}"
                 });
             }
 
@@ -256,7 +256,7 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
                 {
                     creditAccountNumber = glMapping.CBN_NostroAccount,
                     creditAmount = calc.BondConsideration,
-                    creditNarration = $"Booking Consideration {bookingInfo.Portfolio_Type_Category.ToString()}/ {bookingInfo.Portfolio_Type_Sub_Category.ToString()}{Suf(bookingInfo, "B")}"
+                    creditNarration = $"Booking Consideration{Suf(bookingInfo, "B")}"
                 });
             }
             else
@@ -265,7 +265,7 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
                 {
                     creditAccountNumber = accountingInfo.portfolio.AccountNumber,
                     creditAmount = calc.BondConsideration,
-                    creditNarration = $"Booking Consideration {bookingInfo.Portfolio_Type_Category.ToString()}/ {bookingInfo.Portfolio_Type_Sub_Category.ToString()}{Suf(bookingInfo, "B")}"
+                    creditNarration = $"Booking Consideration{Suf(bookingInfo, "B")}"
                 });
             }
 
@@ -314,7 +314,7 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
             {
                 debitAccountNumber = glMapping.NewInvestmentAccount,
                 debitAmount = st.FaceValue,
-                debitNarration = $"Facevalue for additional buy {bookingInfo.SecurityName} {bookingInfo.Portfolio_Type_Category.ToString()}/ {bookingInfo.Portfolio_Type_Sub_Category.ToString()}"
+                debitNarration = $"Facevalue for additional buy {bookingInfo.SecurityName}{Suf(bookingInfo, "B")}"
             });
 
             if (calc.CouponReceivable != 0)
@@ -323,7 +323,7 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
                 {
                     debitAccountNumber = glMapping.CouponRecievableAccount,
                     debitAmount =  AsPositive(calc.CouponReceivable),
-                    debitNarration = $"Coupon receivable {bookingInfo.SecurityName} {bookingInfo.Portfolio_Type_Category.ToString()}/ {bookingInfo.Portfolio_Type_Sub_Category.ToString()}",
+                    debitNarration = $"Coupon receivable {bookingInfo.SecurityName}{Suf(bookingInfo, "B")}",
 
                 });
             }
@@ -332,7 +332,7 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
             {
                 creditAccountNumber = glMapping.CBN_NostroAccount,
                 creditAmount = calc.BondConsideration,
-                creditNarration = $"Consideration for additional buy {bookingInfo.SecurityName} {bookingInfo.Portfolio_Type_Category.ToString()}/ {bookingInfo.Portfolio_Type_Sub_Category.ToString()} "
+                creditNarration = $"Consideration for additional buy {bookingInfo.SecurityName}{Suf(bookingInfo, "B")}"
             });
 
             if (calc.DiscountPremiumAmount < 0)
@@ -341,7 +341,7 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
                 {
                     debitAccountNumber = glMapping.Discount_PremiumAccount,
                     debitAmount = AsPositive(calc.DiscountPremiumAmount),
-                    debitNarration = $"Discount/Premium for {bookingInfo.SecurityName} {bookingInfo.Portfolio_Type_Category.ToString()}/ {bookingInfo.Portfolio_Type_Sub_Category.ToString()}"
+                    debitNarration = $"Discount/Premium for {bookingInfo.SecurityName}{Suf(bookingInfo, "B")}"
                 });
             }
             else if (calc.DiscountPremiumAmount > 0)
@@ -350,7 +350,7 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
                 {
                     creditAccountNumber = glMapping.Discount_PremiumAccount,
                     creditAmount = calc.DiscountPremiumAmount,
-                    creditNarration = $"Discount/Premium for {bookingInfo.SecurityName} {bookingInfo.Portfolio_Type_Category.ToString()}/ {bookingInfo.Portfolio_Type_Sub_Category.ToString()}"
+                    creditNarration = $"Discount/Premium for {bookingInfo.SecurityName}{Suf(bookingInfo, "B")}"
                 });
             }
 
@@ -401,7 +401,7 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
                 {
                     debitAccountNumber = glMapping.NewInvestmentAccount,
                     debitAmount = st.FaceValue,
-                    debitNarration = $"Face value for buy {bookingInfo.SecurityName} security"
+                    debitNarration = $"Face value for buy {bookingInfo.SecurityName}{Suf(bookingInfo, "B")}"
                 });
             }
 
@@ -411,7 +411,7 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
                 {
                     debitAccountNumber = glMapping.CouponRecievableAccount,
                     debitAmount = AsPositive(calc.CouponReceivable),
-                    debitNarration = $"Coupon receivable for long position  buy {bookingInfo.SecurityName} security",
+                    debitNarration = $"Coupon receivable for long position  buy {bookingInfo.SecurityName}{Suf(bookingInfo, "B")}",
                 });
             }
 
@@ -421,7 +421,7 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
                 {
                     debitAccountNumber = glMapping.Discount_PremiumAccount,
                     debitAmount = AsPositive(calc.DiscountPremiumAmount),
-                    debitNarration = $"Discount/Premium for long position  buy {bookingInfo.SecurityName} security",
+                    debitNarration = $"Discount/Premium for long position  buy {bookingInfo.SecurityName}{Suf(bookingInfo, "B")}",
                 });
             }
             else if (calc.DiscountPremiumAmount > 0)
@@ -430,7 +430,7 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
                 {
                     creditAccountNumber = glMapping.Discount_PremiumAccount,
                     creditAmount = calc.DiscountPremiumAmount,
-                    creditNarration = $"Discount/Premium for long position  buy {bookingInfo.SecurityName} security",
+                    creditNarration = $"Discount/Premium for long position  buy {bookingInfo.SecurityName}{Suf(bookingInfo, "B")}",
                 });
             }
 
@@ -438,7 +438,7 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
             {
                 creditAccountNumber = glMapping.CBN_NostroAccount,
                 creditAmount = calc.BondConsideration,
-                creditNarration = $"Consideration for long position  buy {bookingInfo.SecurityName} security",
+                creditNarration = $"Consideration for long position  buy {bookingInfo.SecurityName}{Suf(bookingInfo, "B")}",
             });
 
             journal.ValidateJournal(user);
@@ -514,7 +514,7 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
                 debitAccountNumber = glMapping.NewInvestmentAccount,
                 //debitAmount = bookingInfo.FaceValue,
                 debitAmount = AsPositive(st.FaceValue),
-                debitNarration = $"Face value for short buy {bookingInfo.SecurityName} security"
+                debitNarration = $"Face value for short buy {bookingInfo.SecurityName}{Suf(bookingInfo, "B")}"
             });
 
             if (calc.DiscountPremiumAmount < 0)
@@ -523,7 +523,7 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
                 {
                     debitAccountNumber = glMapping.Discount_PremiumAccount,
                     debitAmount = AsPositive(calc.DiscountPremiumAmount),
-                    debitNarration = $"Discount/premium for shot buy {bookingInfo.SecurityName} security",
+                    debitNarration = $"Discount/premium for shot buy {bookingInfo.SecurityName}{Suf(bookingInfo, "B")}",
 
                 });
             }
@@ -534,7 +534,7 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
                 {
                     creditAccountNumber = glMapping.Discount_PremiumAccount,
                     creditAmount = calc.DiscountPremiumAmount,
-                    creditNarration = $"Discount/premium for shot buy {bookingInfo.SecurityName} security",
+                    creditNarration = $"Discount/premium for shot buy {bookingInfo.SecurityName}{Suf(bookingInfo, "B")}",
 
                 });
             }
@@ -545,7 +545,7 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
                 {
                     debitAccountNumber = glMapping.CouponRecievableAccount,
                     debitAmount = AsPositive(calc.CouponReceivable),
-                    debitNarration = $"CouponReceivable for shot buy {bookingInfo.SecurityName} security",
+                    debitNarration = $"CouponReceivable for shot buy {bookingInfo.SecurityName}{Suf(bookingInfo, "B")}",
                 });
             }
 
@@ -555,7 +555,7 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
                 {
                     creditAccountNumber = glMapping.Mtm_Adjustment_Account,
                     creditAmount = calc.MtmAdjtAmtLongSaleShortBuy,
-                    creditNarration = $"MTM Adjustment for short buy {bookingInfo.SecurityName} security"
+                    creditNarration = $"MTM Adjustment for short buy {bookingInfo.SecurityName}{Suf(bookingInfo, "B")}"
                 });
             }
         
@@ -566,7 +566,7 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
                 {
                     creditAccountNumber = glMapping.CBN_NostroAccount,
                     creditAmount = calc.BondConsideration,
-                    creditNarration = $"Consideration for short buy {bookingInfo.SecurityName} security"
+                    creditNarration = $"Consideration for short buy {bookingInfo.SecurityName}{Suf(bookingInfo, "B")}"
                 });
             }
             else
@@ -575,7 +575,7 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
                 {
                     creditAccountNumber = accountingInfo.portfolio.AccountNumber,
                     creditAmount = calc.BondConsideration,
-                    creditNarration = $"Consideration for short buy {bookingInfo.SecurityName} security"
+                    creditNarration = $"Consideration for short buy {bookingInfo.SecurityName}{Suf(bookingInfo, "B")}"
                 });
             }
 
