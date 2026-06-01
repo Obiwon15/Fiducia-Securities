@@ -111,7 +111,7 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
                 debitAccountNumber = glMapping.NewInvestmentAccount,
                 //debitAmount = bookingInfo.FaceValue,
                 debitAmount = transaction.FaceValue,
-                debitNarration = $"Debit of facevalue for {bookingInfo.SecurityName} {bookingInfo.Portfolio_Type_Category.ToString()}/ {bookingInfo.Portfolio_Type_Sub_Category.ToString()} security"
+                debitNarration = $"Debit of facevalue for {bookingInfo.SecurityName} {bookingInfo.Portfolio_Type_Category.ToString()}/ {bookingInfo.Portfolio_Type_Sub_Category.ToString()} security{Suf(bookingInfo, "B")}"
             });
 
             if (calc.CouponReceivable != 0)
@@ -120,7 +120,7 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
                 {
                     debitAccountNumber = glMapping.CouponRecievableAccount,
                     debitAmount = AsPositive(calc.CouponReceivable),
-                    debitNarration = $"Coupon recieveable {bookingInfo.SecurityName} {bookingInfo.Portfolio_Type_Category.ToString()}/ {bookingInfo.Portfolio_Type_Sub_Category.ToString()}",
+                    debitNarration = $"Coupon recieveable {bookingInfo.SecurityName} {bookingInfo.Portfolio_Type_Category.ToString()}/ {bookingInfo.Portfolio_Type_Sub_Category.ToString()}{Suf(bookingInfo, "B")}",
                 });
             }
 

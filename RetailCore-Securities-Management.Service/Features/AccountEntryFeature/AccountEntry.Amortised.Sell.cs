@@ -112,7 +112,7 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
             {
                 debitAccountNumber = glMapping.CBN_NostroAccount,
                 debitAmount = cleanSaleValue + accruedInterest,
-                debitNarration = $"Sale Proceeds + Accrued Interest, {bookingInfo.SecurityName}"
+                debitNarration = $"Sale Proceeds + Accrued Interest, {bookingInfo.SecurityName}{Suf(bookingInfo, "S")}"
             });
 
             // CR: Accrued Interest Receivable = Accrued Interest
@@ -122,7 +122,7 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
                 {
                     creditAccountNumber = glMapping.CouponRecievableAccount,
                     creditAmount = accruedInterest,
-                    creditNarration = $"Accrued Interest Receivable, {bookingInfo.SecurityName}"
+                    creditNarration = $"Accrued Interest Receivable, {bookingInfo.SecurityName}{Suf(bookingInfo, "S")}"
                 });
             }
 
@@ -131,7 +131,7 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
             {
                 creditAccountNumber = glMapping.FaceValueAccount,
                 creditAmount = AsPositive(transaction.FaceValue),
-                creditNarration = $"HTM Investment Face Value derecognition, {bookingInfo.SecurityName}"
+                creditNarration = $"HTM Investment Face Value derecognition, {bookingInfo.SecurityName}{Suf(bookingInfo, "S")}"
             });
 
             // CR: Premium on HTM Securities = Premium_unwind (if premium exists)
@@ -141,7 +141,7 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
                 {
                     creditAccountNumber = glMapping.PremiumAccount,
                     creditAmount = AsPositive(premiumUnwind),
-                    creditNarration = $"Premium Unwind on Sale, {bookingInfo.SecurityName}"
+                    creditNarration = $"Premium Unwind on Sale, {bookingInfo.SecurityName}{Suf(bookingInfo, "S")}"
                 });
             }
 
@@ -164,7 +164,7 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
                 {
                     creditAccountNumber = glMapping.PorLAccount,
                     creditAmount = AsPositive(gainLoss),
-                    creditNarration = $"Realised Gain on Disposal, {bookingInfo.SecurityName}"
+                    creditNarration = $"Realised Gain on Disposal, {bookingInfo.SecurityName}{Suf(bookingInfo, "S")}"
                 });
             }
             else if (gainLoss < 0)
@@ -174,7 +174,7 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
                 {
                     debitAccountNumber = glMapping.PorLAccount,
                     debitAmount = AsPositive(gainLoss),
-                    debitNarration = $"Realised Loss on Disposal, {bookingInfo.SecurityName}"
+                    debitNarration = $"Realised Loss on Disposal, {bookingInfo.SecurityName}{Suf(bookingInfo, "S")}"
                 });
             }
 
@@ -185,14 +185,14 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
                 {
                     debitAccountNumber = accountingInfo.portfolio.AccountNumber,
                     debitAmount = AsPositive(cleanSaleValue + accruedInterest),
-                    debitNarration = $"Customer Sale Debit, {bookingInfo.SecurityName}"
+                    debitNarration = $"Customer Sale Debit, {bookingInfo.SecurityName}{Suf(bookingInfo, "S")}"
                 });
 
                 journal.AddCreditEntry(new()
                 {
                     creditAccountNumber = glMapping.CBN_NostroAccount,
                     creditAmount = AsPositive(cleanSaleValue + accruedInterest),
-                    creditNarration = $"Customer Sale Credit, {bookingInfo.SecurityName}"
+                    creditNarration = $"Customer Sale Credit, {bookingInfo.SecurityName}{Suf(bookingInfo, "S")}"
                 });
             }
 
