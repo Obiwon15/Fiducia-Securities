@@ -83,7 +83,7 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
             {
                 debitAccountNumber = glMapping.CBN_NostroAccount,
                 debitAmount = AsPositive(transaction.Consideration),
-                debitNarration = $"Consideration, Sale of {bookingInfo.SecurityName}"
+                debitNarration = $"Consideration, Sale of {bookingInfo.SecurityName}{Suf(bookingInfo, "S")}"
             });
 
             // Premium unwind: CR Premium on Securities (separate account per FVOCI spec)
@@ -93,7 +93,7 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
                 {
                     creditAccountNumber = glMapping.PremiumAccount,
                     creditAmount = AsPositive(premiumSold),
-                    creditNarration = $"Premium Allocated to Sale, {bookingInfo.SecurityName}"
+                    creditNarration = $"Premium Allocated to Sale, {bookingInfo.SecurityName}{Suf(bookingInfo, "S")}"
                 });
             }
 
@@ -104,7 +104,7 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
                 {
                     debitAccountNumber = glMapping.Discount_PremiumAccount,
                     debitAmount = AsPositive(discountSold),
-                    debitNarration = $"Discount Allocated to Sale, {bookingInfo.SecurityName}"
+                    debitNarration = $"Discount Allocated to Sale, {bookingInfo.SecurityName}{Suf(bookingInfo, "S")}"
                 });
             }
 
@@ -116,7 +116,7 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
                 {
                     creditAccountNumber = glMapping.Mtm_Adjustment_Account,
                     creditAmount = AsPositive(ociUnwind),
-                    creditNarration = $"FVOCI Fair Value Adjustment reversal, {bookingInfo.SecurityName}"
+                    creditNarration = $"FVOCI Fair Value Adjustment reversal, {bookingInfo.SecurityName}{Suf(bookingInfo, "S")}"
                 });
             }
 
@@ -125,7 +125,7 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
             {
                 creditAccountNumber = glMapping.FaceValueAccount,
                 creditAmount = AsPositive(transaction.FaceValue),
-                creditNarration = $"Face value of {bookingInfo.SecurityName}"
+                creditNarration = $"Face value of {bookingInfo.SecurityName}{Suf(bookingInfo, "S")}"
             });
 
             // Accrued Interest Leg (Received from buyer)
@@ -137,7 +137,7 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
                 {
                     debitAccountNumber = glMapping.CBN_NostroAccount,
                     debitAmount = AsPositive(calc.CouponReceivable),
-                    debitNarration = $"Accrued Interest Received, {bookingInfo.SecurityName}"
+                    debitNarration = $"Accrued Interest Received, {bookingInfo.SecurityName}{Suf(bookingInfo, "S")}"
                 });
 
                 // CR: Accrued Interest Receivable (reduce the receivable)
@@ -145,7 +145,7 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
                 {
                     creditAccountNumber = glMapping.CouponRecievableAccount,
                     creditAmount = AsPositive(calc.CouponReceivable),
-                    creditNarration = $"Accrued interest receivable, {bookingInfo.SecurityName}"
+                    creditNarration = $"Accrued interest receivable, {bookingInfo.SecurityName}{Suf(bookingInfo, "S")}"
                 });
             }
 
@@ -161,7 +161,7 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
                 {
                     debitAccountNumber = glMapping.PorLAccount,
                     debitAmount = AsPositive(PorL),
-                    debitNarration = $"Realized Loss, {bookingInfo.SecurityName}"
+                    debitNarration = $"Realized Loss, {bookingInfo.SecurityName}{Suf(bookingInfo, "S")}"
                 });
             }
             else if (PorL > 0)
@@ -170,7 +170,7 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
                 {
                     creditAccountNumber = glMapping.PorLAccount,
                     creditAmount = AsPositive(PorL),
-                    creditNarration = $"Realized Gain, {bookingInfo.SecurityName}"
+                    creditNarration = $"Realized Gain, {bookingInfo.SecurityName}{Suf(bookingInfo, "S")}"
                 });
             }
 
@@ -189,14 +189,14 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
                     {
                         debitAccountNumber = glMapping.ReserveAccount,
                         debitAmount = AsPositive(ociUnwind),
-                        debitNarration = $"OCI Recycling on Disposal, {bookingInfo.SecurityName}"
+                        debitNarration = $"OCI Recycling on Disposal, {bookingInfo.SecurityName}{Suf(bookingInfo, "S")}"
                     });
 
                     journal.AddCreditEntry(new()
                     {
                         creditAccountNumber = glMapping.PorLAccount,
                         creditAmount = AsPositive(ociUnwind),
-                        creditNarration = $"OCI Recycled to P&L, {bookingInfo.SecurityName}"
+                        creditNarration = $"OCI Recycled to P&L, {bookingInfo.SecurityName}{Suf(bookingInfo, "S")}"
                     });
                 }
                 else
@@ -206,14 +206,14 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
                     {
                         creditAccountNumber = glMapping.ReserveAccount,
                         creditAmount = AsPositive(ociUnwind),
-                        creditNarration = $"OCI Recycling on Disposal, {bookingInfo.SecurityName}"
+                        creditNarration = $"OCI Recycling on Disposal, {bookingInfo.SecurityName}{Suf(bookingInfo, "S")}"
                     });
 
                     journal.AddDebitEntry(new()
                     {
                         debitAccountNumber = glMapping.PorLAccount,
                         debitAmount = AsPositive(ociUnwind),
-                        debitNarration = $"OCI Recycled to P&L, {bookingInfo.SecurityName}"
+                        debitNarration = $"OCI Recycled to P&L, {bookingInfo.SecurityName}{Suf(bookingInfo, "S")}"
                     });
                 }
             }
@@ -225,14 +225,14 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
                 {
                     debitAccountNumber = accountingInfo.portfolio.AccountNumber,
                     debitAmount = AsPositive(transaction.Consideration),
-                    debitNarration = $"Customer Sale Debit, {bookingInfo.SecurityName}"
+                    debitNarration = $"Customer Sale Debit, {bookingInfo.SecurityName}{Suf(bookingInfo, "S")}"
                 });
 
                 journal.AddCreditEntry(new()
                 {
                     creditAccountNumber = glMapping.CBN_NostroAccount,
                     creditAmount = AsPositive(transaction.Consideration),
-                    creditNarration = $"Customer Sale Credit, {bookingInfo.SecurityName}"
+                    creditNarration = $"Customer Sale Credit, {bookingInfo.SecurityName}{Suf(bookingInfo, "S")}"
                 });
             }
 
@@ -300,7 +300,7 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
             {
                 debitAccountNumber = glMapping.CBN_NostroAccount,
                 debitAmount = AsPositive(calc.BondConsideration),
-                debitNarration = $"Short Sale Proceeds, {bookingInfo.SecurityName} FVOCI"
+                debitNarration = $"Short Sale Proceeds, {bookingInfo.SecurityName} FVOCI{Suf(bookingInfo, "S")}"
             });
 
             // CR: Short Securities – Face Value
@@ -308,7 +308,7 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
             {
                 creditAccountNumber = glMapping.FaceValueAccount,
                 creditAmount = AsPositive(transaction.FaceValue),
-                creditNarration = $"Short Securities Face Value, {bookingInfo.SecurityName} FVOCI"
+                creditNarration = $"Short Securities Face Value, {bookingInfo.SecurityName} FVOCI{Suf(bookingInfo, "S")}"
             });
 
             // CR/DR: Short Sale Holding (Gain/Loss)
@@ -324,7 +324,7 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
                 {
                     creditAccountNumber = holdingAccount,
                     creditAmount = AsPositive(shortSaleGainLoss),
-                    creditNarration = $"Short Sale Holding Gain, {bookingInfo.SecurityName} FVOCI"
+                    creditNarration = $"Short Sale Holding Gain, {bookingInfo.SecurityName} FVOCI{Suf(bookingInfo, "S")}"
                 });
             }
             else if (shortSaleGainLoss < 0)
@@ -337,7 +337,7 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
                 {
                     debitAccountNumber = holdingAccount,
                     debitAmount = AsPositive(shortSaleGainLoss),
-                    debitNarration = $"Short Sale Holding Loss, {bookingInfo.SecurityName} FVOCI"
+                    debitNarration = $"Short Sale Holding Loss, {bookingInfo.SecurityName} FVOCI{Suf(bookingInfo, "S")}"
                 });
             }
 
@@ -356,7 +356,7 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
                 {
                     debitAccountNumber = interestExpenseAccount,
                     debitAmount = AsPositive(calc.CouponReceivable),
-                    debitNarration = $"Interest Expense on Short Sale, {bookingInfo.SecurityName} FVOCI"
+                    debitNarration = $"Interest Expense on Short Sale, {bookingInfo.SecurityName} FVOCI{Suf(bookingInfo, "S")}"
                 });
 
                 // CR: Accrued Interest Payable
@@ -368,7 +368,7 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
                 {
                     creditAccountNumber = accruedInterestPayableAccount,
                     creditAmount = AsPositive(calc.CouponReceivable),
-                    creditNarration = $"Accrued Interest Payable on Short Sale, {bookingInfo.SecurityName} FVOCI"
+                    creditNarration = $"Accrued Interest Payable on Short Sale, {bookingInfo.SecurityName} FVOCI{Suf(bookingInfo, "S")}"
                 });
             }
 
@@ -379,14 +379,14 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
                 {
                     debitAccountNumber = accountingInfo.portfolio.AccountNumber,
                     debitAmount = AsPositive(calc.BondConsideration),
-                    debitNarration = $"Customer Short Sale Debit, {bookingInfo.SecurityName} FVOCI"
+                    debitNarration = $"Customer Short Sale Debit, {bookingInfo.SecurityName} FVOCI{Suf(bookingInfo, "S")}"
                 });
 
                 journal.AddCreditEntry(new()
                 {
                     creditAccountNumber = glMapping.CBN_NostroAccount,
                     creditAmount = AsPositive(calc.BondConsideration),
-                    creditNarration = $"Customer Short Sale Credit, {bookingInfo.SecurityName} FVOCI"
+                    creditNarration = $"Customer Short Sale Credit, {bookingInfo.SecurityName} FVOCI{Suf(bookingInfo, "S")}"
                 });
             }
 
@@ -443,7 +443,7 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
             {
                 debitAccountNumber = glMapping.FaceValueAccount,
                 debitAmount = AsPositive(transaction.FaceValue),
-                debitNarration = $"Face Value, Sale of {bookingInfo.SecurityName}"
+                debitNarration = $"Face Value, Sale of {bookingInfo.SecurityName}{Suf(bookingInfo, "S")}"
             });
 
             // DR: Accrued Interest Receivable
@@ -453,7 +453,7 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
                 {
                     debitAccountNumber = glMapping.CouponRecievableAccount,
                     debitAmount = AsPositive(calc.CouponReceivable),
-                    debitNarration = $"Accrued interest receivable, Sale of {bookingInfo.SecurityName}"
+                    debitNarration = $"Accrued interest receivable, Sale of {bookingInfo.SecurityName}{Suf(bookingInfo, "S")}"
                 });
             }
 
@@ -465,7 +465,7 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
                 {
                     creditAccountNumber = glMapping.PremiumAccount,
                     creditAmount = AsPositive(calc.Premium),
-                    creditNarration = $"Premium unwind, Sale of {bookingInfo.SecurityName}",
+                    creditNarration = $"Premium unwind, Sale of {bookingInfo.SecurityName}{Suf(bookingInfo, "S")}",
                 });
             }
             else if (calc.Discount > 0)
@@ -475,7 +475,7 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
                 {
                     debitAccountNumber = glMapping.Discount_PremiumAccount,
                     debitAmount = AsPositive(calc.Discount),
-                    debitNarration = $"Discount unwind, Sale of {bookingInfo.SecurityName}",
+                    debitNarration = $"Discount unwind, Sale of {bookingInfo.SecurityName}{Suf(bookingInfo, "S")}",
                 });
             }
 
@@ -484,7 +484,7 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
             {
                 creditAccountNumber = glMapping.CBN_NostroAccount,
                 creditAmount = AsPositive(calc.BondConsideration),
-                creditNarration = $"Settlement, Sale of {bookingInfo.SecurityName}",
+                creditNarration = $"Settlement, Sale of {bookingInfo.SecurityName}{Suf(bookingInfo, "S")}",
             });
 
             // OCI RECYCLING ON DISPOSAL (FVOCI signature rule)
@@ -499,14 +499,14 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
                     {
                         debitAccountNumber = glMapping.ReserveAccount,
                         debitAmount = AsPositive(ociBalance),
-                        debitNarration = $"OCI Recycling on Disposal, {bookingInfo.SecurityName}"
+                        debitNarration = $"OCI Recycling on Disposal, {bookingInfo.SecurityName}{Suf(bookingInfo, "S")}"
                     });
 
                     journal.AddCreditEntry(new()
                     {
                         creditAccountNumber = glMapping.PorLAccount,
                         creditAmount = AsPositive(ociBalance),
-                        creditNarration = $"OCI Recycled to P&L, {bookingInfo.SecurityName}"
+                        creditNarration = $"OCI Recycled to P&L, {bookingInfo.SecurityName}{Suf(bookingInfo, "S")}"
                     });
                 }
                 else
@@ -516,14 +516,14 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
                     {
                         creditAccountNumber = glMapping.ReserveAccount,
                         creditAmount = AsPositive(ociBalance),
-                        creditNarration = $"OCI Recycling on Disposal, {bookingInfo.SecurityName}"
+                        creditNarration = $"OCI Recycling on Disposal, {bookingInfo.SecurityName}{Suf(bookingInfo, "S")}"
                     });
 
                     journal.AddDebitEntry(new()
                     {
                         debitAccountNumber = glMapping.PorLAccount,
                         debitAmount = AsPositive(ociBalance),
-                        debitNarration = $"OCI Recycled to P&L, {bookingInfo.SecurityName}"
+                        debitNarration = $"OCI Recycled to P&L, {bookingInfo.SecurityName}{Suf(bookingInfo, "S")}"
                     });
                 }
             }
