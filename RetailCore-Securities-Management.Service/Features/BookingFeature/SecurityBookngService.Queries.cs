@@ -1081,6 +1081,37 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
 
             var totalAVP = securityrecords.Where(c => c.Portfolio_Type_Category == Portfolio_Type_Category.Amortized_Cost).Sum(c => c.Position);
 
+            // ── Weighted Average Yield (WAY) per portfolio category ──────────────────────
+            // WAY = Σ(Position × CouponRate) / ΣPosition
+            // Only settled records with a positive position and a non-zero coupon rate qualify.
+            // Materialized once so the three per-category filters run in memory.
+            var wayRecords = securityrecords
+                .Where(c => c.BookingTransactionType != BookingTransactionType.ThirdParty
+                         && c.BookingTransactionType != BookingTransactionType.SoloTrade
+                         && c.BookingTransactionType != BookingTransactionType.Settlement
+                         && c.Position > 0
+                         && c.CouponRate > 0)
+                .Select(c => new { c.Portfolio_Type_Category, c.Position, c.CouponRate })
+                .ToList();
+
+            var fvplWayRecords = wayRecords.Where(r => r.Portfolio_Type_Category == Portfolio_Type_Category.FVPL).ToList();
+            var fvociWayRecords = wayRecords.Where(r => r.Portfolio_Type_Category == Portfolio_Type_Category.FVOCI).ToList();
+            var htmWayRecords = wayRecords.Where(r => r.Portfolio_Type_Category == Portfolio_Type_Category.Amortized_Cost).ToList();
+
+            var fvplBV = fvplWayRecords.Sum(r => r.Position);
+            var fvociBV = fvociWayRecords.Sum(r => r.Position);
+            var htmBV = htmWayRecords.Sum(r => r.Position);
+
+            var fvplWay = fvplBV > 0 ? fvplWayRecords.Sum(r => r.Position * r.CouponRate) / fvplBV : 0m;
+            var fvociWay = fvociBV > 0 ? fvociWayRecords.Sum(r => r.Position * r.CouponRate) / fvociBV : 0m;
+            var htmWay = htmBV > 0 ? htmWayRecords.Sum(r => r.Position * r.CouponRate) / htmBV : 0m;
+
+            // Enterprise WAY = Σ(CategoryBV × CategoryWAY) / ΣCategoryBV
+            var enterpriseBV = fvplBV + fvociBV + htmBV;
+            var enterpriseWay = enterpriseBV > 0
+                ? (fvplBV * fvplWay + fvociBV * fvociWay + htmBV * htmWay) / enterpriseBV
+                : 0m;
+
             var analytics = new Dictionary<string, object>();
             analytics.Add("All Securities", new { TotalValue = totalSecurityValue });
 
@@ -1088,8 +1119,12 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
             analytics.Add("Unsettled Book Value", new { Value = unSettledBookValue });
             analytics.Add("Total Booked Value", new { TotalValue = totalSecurityValue });
 
-            analytics.Add("Fair Value Through Profit or Loss Portfolio", new { TotalValue = totalFVPL });
-            analytics.Add("Fair Value Through Other Comprehensive Income Portfolio", new { TotalValue = totalFVOCI });
+            //analytics.Add("Fair Value Through Profit or Loss Portfolio", new { TotalValue = totalFVPL });
+            //analytics.Add("Fair Value Through Other Comprehensive Income Portfolio", new { TotalValue = totalFVOCI });
+            analytics.Add("Fair Value Through Profit or Loss Portfolio", new { TotalValue = totalFVPL, WeightedAverageYield = Math.Round(fvplWay, 4) });
+            analytics.Add("Fair Value Through Other Comprehensive Income Portfolio", new { TotalValue = totalFVOCI, WeightedAverageYield = Math.Round(fvociWay, 4) });
+            analytics.Add("Amortised Cost (HTM) Portfolio", new { TotalValue = totalAVP, WeightedAverageYield = Math.Round(htmWay, 4) });
+            analytics.Add("Enterprise Weighted Average Yield", new { WeightedAverageYield = Math.Round(enterpriseWay, 4), TotalBookValue = Math.Round(enterpriseBV, 2) });
             return new AppResponse<object>(analytics, "SecurityBookingStats");
         }
 
