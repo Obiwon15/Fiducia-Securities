@@ -115,9 +115,6 @@ namespace RetailCore_Securities_Management.Domain.Models
             result.Add(CREATE_CUSTOMER_PORTFOLIO);
             result.Add(APPROVE_CUSTOMER_PORTFOLIO);
 
-            result.Add(CREATE_CUSTOMER_TRADE_GL_MAPPING);
-            result.Add(APPROVE_CUSTOMER_TRADE_GL_MAPPING);
-
 
 
             return result;
