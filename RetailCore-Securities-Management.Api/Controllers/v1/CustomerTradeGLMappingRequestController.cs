@@ -44,7 +44,7 @@ namespace RetailCore_Securities_Management.Api.Controllers.v1
             return Ok(result);
         }
 
-        [Permission(InvestmentPermissions.APPROVE_CUSTOMER_TRADE_GL_MAPPING)]
+        [Permission(InvestmentPermissions.APPROVE_PORTFOLIO_MAPPING)]
         [HttpPut("approve/{id}")]
         public async Task<IActionResult> Approve([FromRoute] Guid id)
         {
@@ -52,7 +52,7 @@ namespace RetailCore_Securities_Management.Api.Controllers.v1
             return Ok(result);
         }
 
-        [Permission(InvestmentPermissions.APPROVE_CUSTOMER_TRADE_GL_MAPPING)]
+        [Permission(InvestmentPermissions.APPROVE_PORTFOLIO_MAPPING)]
         [HttpPut("reject/{id}")]
         public async Task<IActionResult> Reject([FromRoute] Guid id, [FromBody] RejectRequestModel model)
         {
@@ -60,7 +60,7 @@ namespace RetailCore_Securities_Management.Api.Controllers.v1
             return Ok(result);
         }
 
-        [Permission(InvestmentPermissions.CREATE_CUSTOMER_TRADE_GL_MAPPING)]
+        [Permission(InvestmentPermissions.CREATE_PORTFOLIO_MAPPING)]
         [HttpDelete("delete/{id}")]
         public async Task<IActionResult> Delete([FromRoute] Guid id)
         {

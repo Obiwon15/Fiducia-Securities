@@ -24,7 +24,7 @@ namespace RetailCore_Securities_Management.Api.Controllers.v1
             _activitylogService = activitylogService;
         }
 
-        [Permission(InvestmentPermissions.CREATE_CUSTOMER_TRADE_GL_MAPPING)]
+        [Permission(InvestmentPermissions.CREATE_PORTFOLIO_MAPPING)]
         [HttpPost("add")]
         public async Task<IActionResult> Add([FromBody] NewCustomerTradeGLMappingModel model)
         {
@@ -32,7 +32,7 @@ namespace RetailCore_Securities_Management.Api.Controllers.v1
             return Ok(result);
         }
 
-        [Permission(InvestmentPermissions.CREATE_CUSTOMER_TRADE_GL_MAPPING)]
+        [Permission(InvestmentPermissions.CREATE_PORTFOLIO_MAPPING)]
         [HttpPut("edit/{id}")]
         public async Task<IActionResult> Edit([FromBody] NewCustomerTradeGLMappingModel model, Guid id)
         {
@@ -47,7 +47,7 @@ namespace RetailCore_Securities_Management.Api.Controllers.v1
             return Ok(result);
         }
 
-        [Permission($"{InvestmentPermissions.CREATE_CUSTOMER_TRADE_GL_MAPPING},{InvestmentPermissions.APPROVE_CUSTOMER_TRADE_GL_MAPPING}")]
+        [Permission($"{InvestmentPermissions.CREATE_PORTFOLIO_MAPPING},{InvestmentPermissions.APPROVE_PORTFOLIO_MAPPING}")]
         [HttpPost]
         [ProducesResponseType(typeof(PagedResponse<CustomerTradeGLMapping>), 200)]
         public async Task<IActionResult> GetAll([FromBody] GetCustomerTradeGLMappingFilters filter)
