@@ -615,7 +615,6 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
 }
 
 
-
 /*Top Up
 
  journal.AddDebitEntry(new()
