@@ -64,9 +64,6 @@ namespace RetailCore_Securities_Management.Domain.Models
         public const string CREATE_CUSTOMER_PORTFOLIO = "CREATE_CUSTOMER_PORTFOLIO";
         public const string APPROVE_CUSTOMER_PORTFOLIO = "APPROVE_CUSTOMER_PORTFOLIO";
 
-        public const string CREATE_CUSTOMER_TRADE_GL_MAPPING = "CREATE_CUSTOMER_TRADE_GL_MAPPING";
-        public const string APPROVE_CUSTOMER_TRADE_GL_MAPPING = "APPROVE_CUSTOMER_TRADE_GL_MAPPING";
-
 
         #endregion
 
