@@ -150,5 +150,20 @@ namespace RetailCore_Securities_Management.Api.Controllers.v1
             var result = await _service.GetTransactionDetails(id);
             return Ok(result);
         }
+
+        /// <summary>
+        /// Returns all data required to render the portfolio overview/dashboard screen.
+        /// Includes: Bank Position cards (FVPL / FVOCI / HTM), Bank Wide aggregates,
+        /// Holdings Allocation pie, Trading Activity pie, and Portfolio Summary table.
+        /// Optional date filter (Start_Date / End_Date) scopes Holdings Allocation
+        /// and Trading Activity to a specific period.
+        /// </summary>
+        [HttpGet("overview")]
+        [ProducesResponseType(typeof(AppResponse<PortfolioOverviewResponse>), 200)]
+        public async Task<IActionResult> GetPortfolioOverview([FromQuery] SecurityStatsFilter filter)
+        {
+            var result = await _service.GetPortfolioOverview(filter, CurrentUser);
+            return Ok(result);
+        }
     }
 }
