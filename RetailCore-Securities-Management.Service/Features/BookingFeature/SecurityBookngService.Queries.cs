@@ -1513,6 +1513,5 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
 
             return new AppResponse<PortfolioOverviewResponse>(response, "PortfolioOverview");
         }
-
     }
 }
