@@ -35,5 +35,6 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
         Task<AppResponse<BulkUploadResponseModel>> AddSoloTradeBulk(List<SoloTradeImportModel> models, AppUser user, string token);
         Task<PagedResponse<IReadOnlyList<SecurityTransaction>>> GetTransactionReport(GetSecurityTransactionFilters filter, AppUser user);
         Task<AppResponse<SecuritiesPurchaseDto>> GetTransactionDetails(Guid id);
+        Task<AppResponse<PortfolioOverviewResponse>> GetPortfolioOverview(SecurityStatsFilter filter, AppUser user);
     }
 }
