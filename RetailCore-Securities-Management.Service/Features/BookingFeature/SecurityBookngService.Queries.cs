@@ -1275,5 +1275,244 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
             return new AppResponse<SecuritiesPurchaseDto>(record, message: "Security booking details retrieved successfully.");
         }
 
+        // ══════════════════════════════════════════════════════════════════════════
+        // GET v1/booking/overview
+        // Drives the full dashboard overview screen (Bank Position, Bank Wide Data,
+        // Holdings Allocation, Trading Activity, Portfolio Summary).
+        // ══════════════════════════════════════════════════════════════════════════
+        public async Task<AppResponse<PortfolioOverviewResponse>> GetPortfolioOverview(SecurityStatsFilter filter, AppUser user)
+        {
+            // ── 1. Load & materialize all booking records once ────────────────────
+            var allBookings = (await _repo.GetAllQueryable(null, null, null)).ToList();
+
+            // Core bookings — exclude internal/operational types that shouldn't affect
+            // portfolio position (ThirdParty, SoloTrade, Settlement pass-throughs).
+            // NOTE: Date filter is intentionally NOT applied here — Bank Position,
+            // Bank Wide Data and Portfolio Summary always reflect the current state.
+            var coreBookings = allBookings
+                .Where(c => c.BookingTransactionType != BookingTransactionType.ThirdParty
+                         && c.BookingTransactionType != BookingTransactionType.SoloTrade
+                         && c.BookingTransactionType != BookingTransactionType.Settlement)
+                .ToList();
+
+            // Date-scoped bookings — used only for the two chart widgets (Holdings
+            // Allocation and Trading Activity) which carry a "Filter by Date" control.
+            var scopedBookings = coreBookings.AsEnumerable();
+            if (filter?.Start_Date is not null)
+                scopedBookings = scopedBookings.Where(c => c.Updated_At >= filter.Start_Date.Value.StartofDay());
+            if (filter?.End_Date is not null)
+                scopedBookings = scopedBookings.Where(c => c.Updated_At <= filter.End_Date.Value.EndofDay());
+            var dateFilteredBookings = scopedBookings.ToList();
+
+            // Holding bookings only (exclude sells from position/BV aggregates)
+            var holdingBookings = coreBookings
+                .Where(c => c.BookingTransactionType != BookingTransactionType.Sell)
+                .ToList();
+
+            // Sell bookings — used for realized P&L
+            var sellBookings = coreBookings
+                .Where(c => c.BookingTransactionType == BookingTransactionType.Sell)
+                .ToList();
+
+            // ── 2. Portfolio category helpers ─────────────────────────────────────
+            // Map enum → display label
+            static string Label(Portfolio_Type_Category cat) => cat switch
+            {
+                Portfolio_Type_Category.FVPL => "FVPL",
+                Portfolio_Type_Category.FVOCI => "FVOCI",
+                Portfolio_Type_Category.Amortized_Cost => "HTM",
+                _ => cat.ToString()
+            };
+
+            var categories = new[]
+            {
+                Portfolio_Type_Category.FVPL,
+                Portfolio_Type_Category.FVOCI,
+                Portfolio_Type_Category.Amortized_Cost
+            };
+
+            // ── 3. Bank Position cards ────────────────────────────────────────────
+            var bankPosition = categories.Select(cat =>
+            {
+                var catBookings = holdingBookings
+                    .Where(b => b.Portfolio_Type_Category == cat)
+                    .ToList();
+
+                var bookValue = catBookings.Sum(b => b.BookValue != 0 ? b.BookValue : b.SettledBookValue + b.UnsettledBookValue);
+                var mtmTotal = catBookings.Sum(b => b.Mtm_Adjustment_Amount);
+                var accruedInterest = catBookings.Sum(b => b.AccruedInterest);
+
+                return new PortfolioCardData
+                {
+                    Category = Label(cat),
+                    BookValue = Math.Round(bookValue, 2),
+                    MarketValue = Math.Round(bookValue + mtmTotal, 2),
+                    UnrealizedPLOrOCI = Math.Round(mtmTotal, 2),
+                    AccruedInterest = Math.Round(accruedInterest, 2),
+                    SubPortfolioCount = catBookings.Where(b => b.SubPortfolioId.HasValue).Select(b => b.SubPortfolioId).Distinct().Count(),
+                    InstrumentCount = catBookings.Select(b => b.ProductId).Distinct().Count()
+                };
+            }).ToList();
+
+            // ── 4. Bank Wide Data ─────────────────────────────────────────────────
+            var totalBookValue = holdingBookings.Sum(b => b.BookValue != 0 ? b.BookValue : b.SettledBookValue + b.UnsettledBookValue);
+            var totalMtm = holdingBookings.Sum(b => b.Mtm_Adjustment_Amount);
+            var totalFaceValue = holdingBookings.Sum(b => b.FaceValue);
+            var settledBookValue = holdingBookings.Sum(b => b.SettledBookValue);
+            var unsettledBookValue = holdingBookings.Sum(b => b.UnsettledBookValue);
+            var totalAccruedInt = holdingBookings.Sum(b => b.AccruedInterest);
+
+            // Settled / Unsettled Market Value: pro-rate total MTM by settlement split
+            var settledMtm = totalBookValue > 0 && settledBookValue > 0
+                ? totalMtm * (settledBookValue / totalBookValue)
+                : 0m;
+            var unsettledMtm = totalMtm - settledMtm;
+
+            // Unrealized P&L = FVPL + HTM MTM; Unrealized OCI = FVOCI MTM
+            var fvociMtm = holdingBookings
+                .Where(b => b.Portfolio_Type_Category == Portfolio_Type_Category.FVOCI)
+                .Sum(b => b.Mtm_Adjustment_Amount);
+            var plMtm = totalMtm - fvociMtm;
+
+            // Realized P&L from sell bookings:
+            // Gain/Loss = Consideration received − carrying amount of what was sold
+            // Carrying amount sold ≈ |FaceValue| + Discount_Premium (same formula as AccountEntry)
+            var totalRealizedPL = sellBookings
+                .Sum(b => b.Consideration - (Math.Abs(b.FaceValue) + b.Discount_Premium));
+
+            var unsettledTradesCount = allBookings
+                .Count(c => c.SettlementStatus == SettlementStatus.UnSettled
+                         && c.BookingTransactionType != BookingTransactionType.ThirdParty
+                         && c.BookingTransactionType != BookingTransactionType.SoloTrade
+                         && c.BookingTransactionType != BookingTransactionType.Settlement);
+
+            var bankWideData = new BankWideData
+            {
+                TotalMarketValue = Math.Round(totalBookValue + totalMtm, 2),
+                TotalBookValue = Math.Round(totalBookValue, 2),
+                TotalFaceValue = Math.Round(totalFaceValue, 2),
+                SettledBookValue = Math.Round(settledBookValue, 2),
+                UnsettledBookValue = Math.Round(unsettledBookValue, 2),
+                SettledMarketValue = Math.Round(settledBookValue + settledMtm, 2),
+                UnsettledMarketValue = Math.Round(unsettledBookValue + unsettledMtm, 2),
+                UnsettledTradesCount = unsettledTradesCount,
+                TotalUnrealizedPL = Math.Round(plMtm, 2),
+                TotalUnrealizedOCI = Math.Round(fvociMtm, 2),
+                TotalRealizedPL = Math.Round(totalRealizedPL, 2),
+                TotalAccruedInterest = Math.Round(totalAccruedInt, 2)
+            };
+
+            // ── 5. Holdings Allocation (Interest Bearing vs Discount) ─────────────
+            // Scoped to the date filter so the pie chart reflects the selected period.
+            var scopedHoldings = dateFilteredBookings
+                .Where(b => b.BookingTransactionType != BookingTransactionType.Sell)
+                .ToList();
+            var ibValue = scopedHoldings
+                .Where(b => b.ProductType == ProductType.InterestBearing)
+                .Sum(b => b.Position);
+            var diValue = scopedHoldings
+                .Where(b => b.ProductType == ProductType.NonInterestBearing)
+                .Sum(b => b.Position);
+            var holdingsTotal = ibValue + diValue;
+
+            var holdingsAllocation = new HoldingsAllocationData
+            {
+                TotalValue = Math.Round(holdingsTotal, 2),
+                InterestBearingValue = Math.Round(ibValue, 2),
+                DiscountInstrumentValue = Math.Round(diValue, 2),
+                InterestBearingPercentage = holdingsTotal > 0 ? Math.Round(ibValue / holdingsTotal * 100, 2) : 0,
+                DiscountInstrumentPercentage = holdingsTotal > 0 ? Math.Round(diValue / holdingsTotal * 100, 2) : 0
+            };
+
+            // ── 6. Trading Activity (Purchase vs Sale consideration) ──────────────
+            // Scoped to the date filter so the pie chart reflects the selected period.
+            var purchaseValue = dateFilteredBookings
+                .Where(b => b.BookingTransactionType == BookingTransactionType.Buy)
+                .Sum(b => b.Consideration);
+            var saleValue = dateFilteredBookings
+                .Where(b => b.BookingTransactionType == BookingTransactionType.Sell)
+                .Sum(b => b.Consideration);
+            var tradingTotal = purchaseValue + saleValue;
+
+            var tradingActivity = new TradingActivityData
+            {
+                TotalValue = Math.Round(tradingTotal, 2),
+                PurchaseValue = Math.Round(purchaseValue, 2),
+                SaleValue = Math.Round(saleValue, 2),
+                PurchasePercentage = tradingTotal > 0 ? Math.Round(purchaseValue / tradingTotal * 100, 2) : 0,
+                SalePercentage = tradingTotal > 0 ? Math.Round(saleValue / tradingTotal * 100, 2) : 0
+            };
+
+            // ── 7. Portfolio Summary table ────────────────────────────────────────
+            var portfolioSummary = categories.Select(cat =>
+            {
+                var catHoldings = holdingBookings
+                    .Where(b => b.Portfolio_Type_Category == cat)
+                    .ToList();
+                var catSells = sellBookings
+                    .Where(b => b.Portfolio_Type_Category == cat)
+                    .ToList();
+
+                var bv = catHoldings.Sum(b => b.BookValue != 0 ? b.BookValue : b.SettledBookValue + b.UnsettledBookValue);
+                var catMtm = catHoldings.Sum(b => b.Mtm_Adjustment_Amount);
+
+                var settledBV = catHoldings.Sum(b => b.SettledBookValue);
+                var unsettledBV = catHoldings.Sum(b => b.UnsettledBookValue);
+
+                var settledFV = catHoldings.Sum(b => b.SettledFaceValue);
+                var unsettledFV = catHoldings.Sum(b => b.UnsettledFaceValue);
+                var totalFV = catHoldings.Sum(b => b.FaceValue);
+
+                // Market value S/U/T: pro-rate total MTM by book-value split
+                var settledMV = bv > 0 && settledBV > 0
+                    ? settledBV + catMtm * (settledBV / bv)
+                    : settledBV;
+                var unsettledMV = bv > 0 && unsettledBV > 0
+                    ? unsettledBV + catMtm * (unsettledBV / bv)
+                    : unsettledBV;
+
+                // Weighted average EIR: Σ(BookValue × PortfolioEIR) / ΣBookValue
+                var eirNumerator = catHoldings.Sum(b => b.PortfolioEIR * (b.BookValue != 0 ? b.BookValue : b.SettledBookValue + b.UnsettledBookValue));
+                var avgEIR = bv > 0 ? eirNumerator / bv : 0m;
+
+                // Realized P&L from sell bookings for this category
+                var catRealizedPL = catSells.Sum(b => b.Consideration - (Math.Abs(b.FaceValue) + b.Discount_Premium));
+
+                // HTM realized P&L: not conventionally tracked as "trading" gain/loss → null
+                // FVOCI: realized P&L is via OCI recycling — show computed value
+                // FVPL: direct P&L on sale
+                decimal? realizedPL = cat == Portfolio_Type_Category.Amortized_Cost
+                    ? null
+                    : Math.Round(catRealizedPL, 2);
+
+                return new PortfolioSummaryRow
+                {
+                    Portfolio = Label(cat),
+                    FaceValue = new SutValue { Settled = Math.Round(settledFV, 2), Unsettled = Math.Round(unsettledFV, 2), Total = Math.Round(totalFV, 2) },
+                    BookValue = new SutValue { Settled = Math.Round(settledBV, 2), Unsettled = Math.Round(unsettledBV, 2), Total = Math.Round(bv, 2) },
+                    MarketValue = new SutValue { Settled = Math.Round(settledMV, 2), Unsettled = Math.Round(unsettledMV, 2), Total = Math.Round(bv + catMtm, 2) },
+                    UnrealizedPLOrOCI = Math.Round(catMtm, 2),
+                    RealizedPL = realizedPL,
+                    AccruedInterest = Math.Round(catHoldings.Sum(b => b.AccruedInterest), 2),
+                    AvgEIRWeighted = Math.Round(avgEIR, 4),
+                    SubPortfolioCount = catHoldings.Where(b => b.SubPortfolioId.HasValue).Select(b => b.SubPortfolioId).Distinct().Count(),
+                    InstrumentCount = catHoldings.Select(b => b.ProductId).Distinct().Count()
+                };
+            }).ToList();
+
+            // ── 8. Assemble response ──────────────────────────────────────────────
+            var response = new PortfolioOverviewResponse
+            {
+                AsOfDate = DateTime.UtcNow,
+                BankPosition = bankPosition,
+                BankWideData = bankWideData,
+                HoldingsAllocation = holdingsAllocation,
+                TradingActivity = tradingActivity,
+                PortfolioSummary = portfolioSummary
+            };
+
+            return new AppResponse<PortfolioOverviewResponse>(response, "PortfolioOverview");
+        }
+
     }
 }
