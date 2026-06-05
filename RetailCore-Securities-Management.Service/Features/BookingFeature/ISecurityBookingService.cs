@@ -36,5 +36,16 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
         Task<PagedResponse<IReadOnlyList<SecurityTransaction>>> GetTransactionReport(GetSecurityTransactionFilters filter, AppUser user);
         Task<AppResponse<SecuritiesPurchaseDto>> GetTransactionDetails(Guid id);
         Task<AppResponse<PortfolioOverviewResponse>> GetPortfolioOverview(SecurityStatsFilter filter, AppUser user);
+        // ── Portfolio drill-down endpoints ──────────────────────────────────
+        Task<AppResponse<PortfolioDetailResponse>> GetPortfolioDetail(string category, int page, int pageSize, string? search, DateOnly? chartStart, DateOnly? chartEnd, AppUser user);
+        Task<AppResponse<SubPortfolioDetailResponse>> GetSubPortfolioDetail(Guid subPortfolioId, int page, int pageSize, string? search, AppUser user);
+        Task<AppResponse<InstrumentDetailResponse>> GetInstrumentDetail(Guid bookingId, AppUser user);
+        Task<AppResponse<PositionTabResponse>> GetInstrumentPosition(Guid bookingId, int page, int pageSize, AppUser user);
+        Task<AppResponse<TradesTabResponse>> GetInstrumentTrades(Guid bookingId, int page, int pageSize, string? search, AppUser user);
+        Task<AppResponse<ValuationHistoryTabResponse>> GetInstrumentValuationHistory(Guid bookingId, int page, int pageSize, DateOnly? start, DateOnly? end, AppUser user);
+        Task<AppResponse<CashflowsTabResponse>> GetInstrumentCashflows(Guid bookingId, int page, int pageSize, AppUser user);
+        Task<AppResponse<GLEntriesTabResponse>> GetInstrumentGLEntries(Guid bookingId, int page, int pageSize, AppUser user);
+        Task<AppResponse<AuditTabResponse>> GetInstrumentAudit(Guid bookingId, int page, int pageSize, AppUser user);
+        Task<AppResponse<TradeDetailsResponse>> GetTradeDetails(Guid transactionId, AppUser user);
     }
 }
