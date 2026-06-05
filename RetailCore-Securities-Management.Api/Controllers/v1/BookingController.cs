@@ -165,5 +165,132 @@ namespace RetailCore_Securities_Management.Api.Controllers.v1
             var result = await _service.GetPortfolioOverview(filter, CurrentUser);
             return Ok(result);
         }
+
+        // ══════════════════════════════════════════════════════════════════════
+        // Portfolio drill-down endpoints
+        // ══════════════════════════════════════════════════════════════════════
+
+        /// <summary>
+        /// Portfolio detail page for a specific category (FVPL | FVOCI | HTM).
+        /// Returns Balances, Profitability, Charts, and a paginated Sub-Portfolios table.
+        /// chartStart / chartEnd scope the P&amp;L chart, Issuer Concentration and Holdings Allocation widgets.
+        /// </summary>
+        [HttpGet("portfolio/{category}")]
+        public async Task<IActionResult> GetPortfolioDetail(
+            [FromRoute] string category,
+            [FromQuery] int page = 1,
+            [FromQuery] int pageSize = 10,
+            [FromQuery] string? search = null,
+            [FromQuery] DateOnly? chartStart = null,
+            [FromQuery] DateOnly? chartEnd = null)
+        {
+            var result = await _service.GetPortfolioDetail(category, page, pageSize, search, chartStart, chartEnd, CurrentUser);
+            return Ok(result);
+        }
+
+        /// <summary>
+        /// Sub-Portfolio detail page.
+        /// Returns KPI header (FV/BV/MV splits, Profitability) and a paginated, searchable Instruments table.
+        /// </summary>
+        [HttpGet("sub-portfolio/{subPortfolioId:guid}")]
+        public async Task<IActionResult> GetSubPortfolioDetail(
+            [FromRoute] Guid subPortfolioId,
+            [FromQuery] int page = 1,
+            [FromQuery] int pageSize = 10,
+            [FromQuery] string? search = null)
+        {
+            var result = await _service.GetSubPortfolioDetail(subPortfolioId, page, pageSize, search, CurrentUser);
+            return Ok(result);
+        }
+
+        /// <summary>
+        /// Instrument detail header — expandable metadata panel, Position section, Valuation section, Trade Activity section.
+        /// bookingId is the SecurityBooking.Id of the primary (latest) holding for this instrument.
+        /// </summary>
+        [HttpGet("instrument/{bookingId:guid}")]
+        public async Task<IActionResult> GetInstrumentDetail([FromRoute] Guid bookingId)
+        {
+            var result = await _service.GetInstrumentDetail(bookingId, CurrentUser);
+            return Ok(result);
+        }
+
+        /// <summary>Position tab — paginated purchase history with cumulative EIR per transaction.</summary>
+        [HttpGet("instrument/{bookingId:guid}/position")]
+        public async Task<IActionResult> GetInstrumentPosition(
+            [FromRoute] Guid bookingId,
+            [FromQuery] int page = 1,
+            [FromQuery] int pageSize = 10)
+        {
+            var result = await _service.GetInstrumentPosition(bookingId, page, pageSize, CurrentUser);
+            return Ok(result);
+        }
+
+        /// <summary>Trades tab — all transactions (buy, sell, accrual) on this instrument position.</summary>
+        [HttpGet("instrument/{bookingId:guid}/trades")]
+        public async Task<IActionResult> GetInstrumentTrades(
+            [FromRoute] Guid bookingId,
+            [FromQuery] int page = 1,
+            [FromQuery] int pageSize = 10,
+            [FromQuery] string? search = null)
+        {
+            var result = await _service.GetInstrumentTrades(bookingId, page, pageSize, search, CurrentUser);
+            return Ok(result);
+        }
+
+        /// <summary>Valuation History tab — daily MTM records with price status (Okay / Missing).</summary>
+        [HttpGet("instrument/{bookingId:guid}/valuation-history")]
+        public async Task<IActionResult> GetInstrumentValuationHistory(
+            [FromRoute] Guid bookingId,
+            [FromQuery] int page = 1,
+            [FromQuery] int pageSize = 10,
+            [FromQuery] DateOnly? start = null,
+            [FromQuery] DateOnly? end = null)
+        {
+            var result = await _service.GetInstrumentValuationHistory(bookingId, page, pageSize, start, end, CurrentUser);
+            return Ok(result);
+        }
+
+        /// <summary>Cashflows tab — future coupon schedule + principal repayment at maturity.</summary>
+        [HttpGet("instrument/{bookingId:guid}/cashflows")]
+        public async Task<IActionResult> GetInstrumentCashflows(
+            [FromRoute] Guid bookingId,
+            [FromQuery] int page = 1,
+            [FromQuery] int pageSize = 10)
+        {
+            var result = await _service.GetInstrumentCashflows(bookingId, page, pageSize, CurrentUser);
+            return Ok(result);
+        }
+
+        /// <summary>GL Entries tab — journal entries parsed from JournalPayload per transaction.</summary>
+        [HttpGet("instrument/{bookingId:guid}/gl-entries")]
+        public async Task<IActionResult> GetInstrumentGLEntries(
+            [FromRoute] Guid bookingId,
+            [FromQuery] int page = 1,
+            [FromQuery] int pageSize = 10)
+        {
+            var result = await _service.GetInstrumentGLEntries(bookingId, page, pageSize, CurrentUser);
+            return Ok(result);
+        }
+
+        /// <summary>Audit tab — posting audit trail (Transaction ID, Narration, Retrieval Ref, Debit/Credit amounts).</summary>
+        [HttpGet("instrument/{bookingId:guid}/audit")]
+        public async Task<IActionResult> GetInstrumentAudit(
+            [FromRoute] Guid bookingId,
+            [FromQuery] int page = 1,
+            [FromQuery] int pageSize = 10)
+        {
+            var result = await _service.GetInstrumentAudit(bookingId, page, pageSize, CurrentUser);
+            return Ok(result);
+        }
+
+        /// <summary>
+        /// Trade Details page — full trade summary, GL Posting table, Settlement Posting table, Activity Log timeline.
+        /// </summary>
+        [HttpGet("trade/{transactionId:guid}")]
+        public async Task<IActionResult> GetTradeDetails([FromRoute] Guid transactionId)
+        {
+            var result = await _service.GetTradeDetails(transactionId, CurrentUser);
+            return Ok(result);
+        }
     }
 }
