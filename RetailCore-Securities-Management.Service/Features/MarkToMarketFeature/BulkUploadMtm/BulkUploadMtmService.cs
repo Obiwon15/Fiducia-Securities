@@ -126,7 +126,7 @@ namespace RetailCore_Securities_Management.Service.Features.MarkToMarketFeature.
             else
             {
                 response.InstrumentCode = product.SecurityCode;
-                response.InstrumentName = product.SecurityName ?? response.InstrumentName;
+           //     response.InstrumentName = product.SecurityName ?? response.InstrumentName;
                 if (product.State != ProductState.Active)
                     response.Errors.Add("Instrument is not active");
 
