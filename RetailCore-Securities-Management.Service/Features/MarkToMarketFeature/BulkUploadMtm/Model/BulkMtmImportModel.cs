@@ -10,7 +10,7 @@ namespace RetailCore_Securities_Management.Service.Features.MarkToMarketFeature.
         [Name("ProductName")]
         public string ProductName { get; set; }
 
-        [Column("ValuationDate")]
+        [Column("ValuationDate (MM-DD-YYYY)")]
         [Name("ValuationDate")]
         [Format("MM-dd-yyyy")]
         public DateOnly RevaluationDate { get; set; }
