@@ -1,3 +1,4 @@
+using CsvHelper.Configuration.Attributes;
 using Ganss.Excel;
 using RetailCore_Securities_Management.Domain.Entities;
 
@@ -5,40 +6,24 @@ namespace RetailCore_Securities_Management.Service.Features.MarkToMarketFeature.
 {
     public class BulkMtmImportModel
     {
-        [Column("InstrumentCode")]
-        public string InstrumentCode { get; set; }
+        [Column("ProductName")]
+        [Name("ProductName")]
+        public string ProductName { get; set; }
 
-        [Column("InstrumentName")]
-        public string InstrumentName { get; set; }
-
-        [Column("ValuationDate (MM-DD-YYYY)")]
+        [Column("ValuationDate")]
+        [Name("ValuationDate")]
+        [Format("MM-dd-yyyy")]
         public DateOnly RevaluationDate { get; set; }
 
-        #region Interest Bearing Instruments
-
         [Column("NewPrice")]
+        [Name("NewPrice")]
         public decimal? NewPrice { get; set; }
-
-        [Column("MarketPrice")]
-        public decimal? MarketPrice { get; set; }
-
-        #endregion
-
-        #region Non Interest Bearing Instruments
-
-        [Column("NewYield")]
-        public decimal? NewYield { get; set; }
-
-        [Column("NewRate")]
-        public decimal? NewRate { get; set; }
-
-        #endregion
-
-        public ProductType ProductType { get; set; }
     }
 
     public class BulkMtmImportResponseModel : BulkMtmImportModel
     {
+        public string InstrumentCode { get; set; }
+        public ProductType ProductType { get; set; }
         public bool status { get; set; } = true;
         public List<string> Errors { get; set; } = new();
         public Guid Id { get; set; } = Guid.NewGuid();

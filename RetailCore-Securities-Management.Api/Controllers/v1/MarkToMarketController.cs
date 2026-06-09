@@ -1,4 +1,3 @@
-using Ganss.Excel;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using RetailCore_Securities_Management.Api.Attributes;
@@ -60,14 +59,9 @@ namespace RetailCore_Securities_Management.Api.Controllers
             // return Ok(result);
             var validationInput = model.Select(x => new BulkMtmImportModel
             {
-                InstrumentCode = x.InstrumentCode,
-                InstrumentName = x.InstrumentName,
+                ProductName = x.InstrumentName,
                 RevaluationDate = x.RevaluationDate,
-                MarketPrice = x.NewPrice,
-                NewPrice = x.NewPrice,
-                NewYield = x.NewYield,
-                NewRate = x.NewRate,
-                ProductType = x.ProductType
+                NewPrice = x.NewPrice
             }).ToList();
 
             var validationResult = await _bulkUploadMtmService.Validate(validationInput);
@@ -134,29 +128,35 @@ namespace RetailCore_Securities_Management.Api.Controllers
 
         [HttpGet("bulk-upload/template")]
         [ProducesResponseType(typeof(FileContentResult), StatusCodes.Status200OK)]
-        public IActionResult DownloadBulkUploadTemplate()
+        [ProducesResponseType(StatusCodes.Status400BadRequest)]
+        public IActionResult DownloadBulkUploadTemplate([FromQuery] string format = "excel")
         {
-            var template = _bulkUploadMtmService.GetBulkUploadTemplateData();
-            using var stream = new MemoryStream();
-            var excelMapper = new ExcelMapper();
-            excelMapper.Save(stream, template, "MTMBulkUpload");
-            stream.Position = 0;
-            var fileName = $"MTMBulkUploadTemplate_{DateTime.UtcNow:yyyyMMddHHmmss}.xlsx";
-            var fileBytes = stream.ToArray();
-            return File(fileBytes,
-                "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-                fileName);
+            var normalizedFormat = format?.Trim().ToLowerInvariant();
+            var timestamp = DateTime.UtcNow.ToString("yyyyMMddHHmmss");
+
+            if (normalizedFormat is "csv")
+            {
+                var fileBytes = _bulkUploadMtmService.GenerateBulkUploadTemplateCsv();
+                return File(fileBytes, "text/csv", $"MTMBulkUploadTemplate_{timestamp}.csv");
+            }
+
+            if (normalizedFormat is "excel" or "xlsx")
+            {
+                var fileBytes = _bulkUploadMtmService.GenerateBulkUploadTemplateExcel();
+                return File(
+                    fileBytes,
+                    "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                    $"MTMBulkUploadTemplate_{timestamp}.xlsx");
+            }
+
+            return BadRequest("Invalid format. Supported values are 'csv' or 'excel'.");
         }
 
         [HttpPost("bulk-import")]
         public async Task<IActionResult> CreateUpload(IFormFile file)
         {
-            IEnumerable<BulkMtmImportModel> prices = new List<BulkMtmImportModel>();
-            var filstream = file.OpenReadStream();
-            var mapper = new ExcelMapper(filstream);
-
-            var items = mapper.Fetch<BulkMtmImportModel>();
-            var response = await _bulkUploadMtmService.Validate(items.ToList());
+            var items = _bulkUploadMtmService.ReadBulkImportModels(file);
+            var response = await _bulkUploadMtmService.Validate(items);
             var totalRecords = response.Count;
             var passedRecords = response.Count(x => x.status && (x.Errors?.Count ?? 0) == 0);
             var failedRecords = totalRecords - passedRecords;

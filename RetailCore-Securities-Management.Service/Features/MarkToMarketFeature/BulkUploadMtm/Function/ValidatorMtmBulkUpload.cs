@@ -24,11 +24,11 @@ namespace RetailCore_Securities_Management.Service.Features.MarkToMarketFeature.
             validationRules = new Dictionary<string, Func<BulkMtmImportResponseModel, ValidationResult>>
             {
                 {
-                    nameof(BulkMtmImportResponseModel.InstrumentName),
+                    nameof(BulkMtmImportResponseModel.ProductName),
                     response => new ValidationResult
                     {
-                        IsValid = !string.IsNullOrWhiteSpace(response.InstrumentName),
-                        PropertyName = nameof(BulkMtmImportResponseModel.InstrumentName),
+                        IsValid = !string.IsNullOrWhiteSpace(response.ProductName),
+                        PropertyName = nameof(BulkMtmImportResponseModel.ProductName),
                         ErrorMessage = "Instrument Name is required"
                     }
                 },
@@ -42,12 +42,12 @@ namespace RetailCore_Securities_Management.Service.Features.MarkToMarketFeature.
                     }
                 },
                 {
-                    nameof(BulkMtmImportResponseModel.MarketPrice),
+                    nameof(BulkMtmImportResponseModel.NewPrice),
                     response => new ValidationResult
                     {
-                        IsValid = response.MarketPrice.HasValue && response.MarketPrice.Value > 0,
-                        PropertyName = nameof(BulkMtmImportResponseModel.MarketPrice),
-                        ErrorMessage = "Market Price is required"
+                        IsValid = response.NewPrice.HasValue && response.NewPrice.Value > 0,
+                        PropertyName = nameof(BulkMtmImportResponseModel.NewPrice),
+                        ErrorMessage = "New Price is required"
                     }
                 },
             };
