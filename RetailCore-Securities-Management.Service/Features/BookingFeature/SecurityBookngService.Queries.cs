@@ -1338,7 +1338,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                     .Where(b => b.Portfolio_Type_Category == cat)
                     .ToList();
 
-                var bookValue = catBookings.Sum(b => b.BookValue != 0 ? b.BookValue : b.SettledBookValue + b.UnsettledBookValue);
+                var bookValue = catBookings.Sum(BvOf);
                 var mtmTotal = catBookings.Sum(b => b.Mtm_Adjustment_Amount);
                 var accruedInterest = catBookings.Sum(b => b.AccruedInterest);
 
@@ -1355,11 +1355,12 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
             }).ToList();
 
             // ── 4. Bank Wide Data ─────────────────────────────────────────────────
-            var totalBookValue = holdingBookings.Sum(b => b.BookValue != 0 ? b.BookValue : b.SettledBookValue + b.UnsettledBookValue);
+            static decimal BvOf(SecurityBooking b) => b.BookValue != 0 ? b.BookValue : b.Consideration;
+            var totalBookValue = holdingBookings.Sum(BvOf);
             var totalMtm = holdingBookings.Sum(b => b.Mtm_Adjustment_Amount);
             var totalFaceValue = holdingBookings.Sum(b => b.FaceValue);
-            var settledBookValue = holdingBookings.Sum(b => b.SettledBookValue);
-            var unsettledBookValue = holdingBookings.Sum(b => b.UnsettledBookValue);
+            var settledBookValue = holdingBookings.Where(b => b.SettlementStatus == SettlementStatus.Settled).Sum(BvOf);
+            var unsettledBookValue = holdingBookings.Where(b => b.SettlementStatus == SettlementStatus.UnSettled).Sum(BvOf);
             var totalAccruedInt = holdingBookings.Sum(b => b.AccruedInterest);
 
             // Settled / Unsettled Market Value: pro-rate total MTM by settlement split
@@ -1447,20 +1448,21 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
             var portfolioSummary = categories.Select(cat =>
             {
                 var catHoldings = holdingBookings
-                    .Where(b => b.Portfolio_Type_Category == cat)
-                    .ToList();
+                     .Where(b => b.Portfolio_Type_Category == cat)
+                     .ToList();
                 var catSells = sellBookings
                     .Where(b => b.Portfolio_Type_Category == cat)
                     .ToList();
 
-                var bv = catHoldings.Sum(b => b.BookValue != 0 ? b.BookValue : b.SettledBookValue + b.UnsettledBookValue);
+                var bv = catHoldings.Sum(BvOf);
                 var catMtm = catHoldings.Sum(b => b.Mtm_Adjustment_Amount);
 
-                var settledBV = catHoldings.Sum(b => b.SettledBookValue);
-                var unsettledBV = catHoldings.Sum(b => b.UnsettledBookValue);
+                // Derive settled / unsettled splits from SettlementStatus (DB columns always 0)
+                var settledBV = catHoldings.Where(b => b.SettlementStatus == SettlementStatus.Settled).Sum(BvOf);
+                var unsettledBV = catHoldings.Where(b => b.SettlementStatus == SettlementStatus.UnSettled).Sum(BvOf);
 
-                var settledFV = catHoldings.Sum(b => b.SettledFaceValue);
-                var unsettledFV = catHoldings.Sum(b => b.UnsettledFaceValue);
+                var settledFV = catHoldings.Where(b => b.SettlementStatus == SettlementStatus.Settled).Sum(b => b.FaceValue);
+                var unsettledFV = catHoldings.Where(b => b.SettlementStatus == SettlementStatus.UnSettled).Sum(b => b.FaceValue);
                 var totalFV = catHoldings.Sum(b => b.FaceValue);
 
                 // Market value S/U/T: pro-rate total MTM by book-value split
@@ -1472,7 +1474,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                     : unsettledBV;
 
                 // Weighted average EIR: Σ(BookValue × PortfolioEIR) / ΣBookValue
-                var eirNumerator = catHoldings.Sum(b => b.PortfolioEIR * (b.BookValue != 0 ? b.BookValue : b.SettledBookValue + b.UnsettledBookValue));
+                var eirNumerator = catHoldings.Sum(b => b.PortfolioEIR * BvOf(b));
                 var avgEIR = bv > 0 ? eirNumerator / bv : 0m;
 
                 // Realized P&L from sell bookings for this category
