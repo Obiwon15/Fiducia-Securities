@@ -202,32 +202,33 @@ namespace RetailCore_Securities_Management.Service.Features.MarkToMarketFeature.
                             response.Errors.Add($"Product type {response.ProductType} is invalid");
                         }
                     }
+
+                    var activePositionBooking = Math.Abs(bookings.Position);
+
+                    var anyEligibleCategory =
+                        bookings.Portfolio_Type_Category == Portfolio_Type_Category.FVPL ||
+                        bookings.Portfolio_Type_Category == Portfolio_Type_Category.FVOCI;
+
+                    if (!anyEligibleCategory)
+                        response.Errors.Add("Instrument category does not support MTM (FVPL/FVOCI only)");
+
+                    if (activePositionBooking <= 0)
+                    {
+                        response.Errors.Add("No active position — Price will be stored but excluded from valuation");
+                    }
+
+                    //var basisBooking = activePositionBooking ?? bookings.FirstOrDefault();
+
+                    //if (basisBooking != null)
+                    //{
+                        if (item.RevaluationDate < bookings.TradeDate)
+                            response.Errors.Add("Valuation date cannot be earlier than trade date");
+
+                        if (item.RevaluationDate > bookings.MaturityDate)
+                            response.Errors.Add("Instrument matured before valuation date");
                 }
 
                 // Booking checks
-                var activePositionBooking = Math.Abs(bookings.Position);
-
-                var anyEligibleCategory =
-                    bookings.Portfolio_Type_Category == Portfolio_Type_Category.FVPL ||
-                    bookings.Portfolio_Type_Category == Portfolio_Type_Category.FVOCI;
-
-                if (!anyEligibleCategory)
-                    response.Errors.Add("Instrument category does not support MTM (FVPL/FVOCI only)");
-
-                if (activePositionBooking <= 0)
-                {
-                    response.Errors.Add("No active position — Price will be stored but excluded from valuation");
-                }
-
-                //var basisBooking = activePositionBooking ?? bookings.FirstOrDefault();
-
-                //if (basisBooking != null)
-                //{
-                    if (item.RevaluationDate < bookings.TradeDate)
-                        response.Errors.Add("Valuation date cannot be earlier than trade date");
-
-                    if (item.RevaluationDate > bookings.MaturityDate)
-                        response.Errors.Add("Instrument matured before valuation date");
                 //}
 
                 //var allowFutureDate = string.Equals(
