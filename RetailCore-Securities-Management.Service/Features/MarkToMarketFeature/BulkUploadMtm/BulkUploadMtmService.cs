@@ -118,7 +118,7 @@ namespace RetailCore_Securities_Management.Service.Features.MarkToMarketFeature.
             if (response.NewRate.HasValue && Math.Abs(response.NewRate.Value) > maxYieldRate)
                 response.Errors.Add($"New rate must not exceed {maxYieldRate:N0}.");
 
-            var product = await _repoProduct.GetBy(x => x.SecurityName == item.InstrumentName || x.InstrumentName == item.InstrumentName);
+            var product = await _repoProduct.GetBy(x => x.ProductName == item.InstrumentName || x.InstrumentName == item.InstrumentName);
             if (product is null)
             {
                 response.Errors.Add("Instrument does not exist");
@@ -182,16 +182,18 @@ namespace RetailCore_Securities_Management.Service.Features.MarkToMarketFeature.
                     response.Errors.Add("Valuation date cannot be earlier than last approved MTM date");
 
                 var bookings = (await _repoBooking
-                    .GetAllQueryable(x => x.ProductId == product.Id)).ToList();
+                    .GetAllQueryable(x => x.ProductId == product.Id)).FirstOrDefault(x => x.SecurityName == product.SecurityName);
 
-                var checkBookingExist = bookings.FirstOrDefault(x => x.SecurityName == item.InstrumentName || x.InstrumentName == item.InstrumentName);
-                if (checkBookingExist is null)
+                //var checkBookingExist = bookings.FirstOrDefault(x => x.SecurityName == item.InstrumentName || x.InstrumentName == item.InstrumentName);
+                //var checkBookingExist = bookings.FirstOrDefault(x => x.SecurityName == product.SecurityName);
+
+                if (bookings is null)
                 {
                     response.Errors.Add($"Instrument name {response.InstrumentName} does not exist in bookings");
                 }
                 else
                 {
-                    response.ProductType = checkBookingExist.ProductType;
+                    response.ProductType = bookings.ProductType;
 
                     if (response.ProductType != ProductType.InterestBearing)
                     {
@@ -203,30 +205,30 @@ namespace RetailCore_Securities_Management.Service.Features.MarkToMarketFeature.
                 }
 
                 // Booking checks
-                var activePositionBooking = bookings.FirstOrDefault(x => Math.Abs(x.Position) > 0m);
+                var activePositionBooking = Math.Abs(bookings.Position);
 
-                var anyEligibleCategory = bookings.Any(x =>
-                    x.Portfolio_Type_Category == Portfolio_Type_Category.FVPL ||
-                    x.Portfolio_Type_Category == Portfolio_Type_Category.FVOCI);
+                var anyEligibleCategory =
+                    bookings.Portfolio_Type_Category == Portfolio_Type_Category.FVPL ||
+                    bookings.Portfolio_Type_Category == Portfolio_Type_Category.FVOCI;
 
                 if (!anyEligibleCategory)
                     response.Errors.Add("Instrument category does not support MTM (FVPL/FVOCI only)");
 
-                if (activePositionBooking is null)
+                if (activePositionBooking <= 0)
                 {
                     response.Errors.Add("No active position — Price will be stored but excluded from valuation");
                 }
 
-                var basisBooking = activePositionBooking ?? bookings.FirstOrDefault();
+                //var basisBooking = activePositionBooking ?? bookings.FirstOrDefault();
 
-                if (basisBooking != null)
-                {
-                    if (item.RevaluationDate < basisBooking.TradeDate)
+                //if (basisBooking != null)
+                //{
+                    if (item.RevaluationDate < bookings.TradeDate)
                         response.Errors.Add("Valuation date cannot be earlier than trade date");
 
-                    if (item.RevaluationDate > basisBooking.MaturityDate)
+                    if (item.RevaluationDate > bookings.MaturityDate)
                         response.Errors.Add("Instrument matured before valuation date");
-                }
+                //}
 
                 //var allowFutureDate = string.Equals(
                 //    Environment.GetEnvironmentVariable("MTM_ALLOW_FUTURE_DATE"),
