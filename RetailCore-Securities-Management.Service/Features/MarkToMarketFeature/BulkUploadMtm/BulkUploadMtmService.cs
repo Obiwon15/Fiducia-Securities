@@ -1,4 +1,10 @@
-using System.ComponentModel.DataAnnotations;
+using ValidationException = System.ComponentModel.DataAnnotations.ValidationException;
+using System.Globalization;
+using System.Text;
+using CsvHelper;
+using CsvHelper.Configuration;
+using Ganss.Excel;
+using Microsoft.AspNetCore.Http;
 using RetailCore_Securities_Management.Domain.Common;
 using RetailCore_Securities_Management.Domain.Entities;
 using RetailCore_Securities_Management.Domain.Entities.Booking;
@@ -33,13 +39,80 @@ namespace RetailCore_Securities_Management.Service.Features.MarkToMarketFeature.
             [
                 new BulkMtmImportModel
                 {
-                    InstrumentName = "FGN-BONDS01172029",
+                    ProductName = "FGN-BONDS01172029",
                     NewPrice = 50m,
-                    MarketPrice = 50m,
-                    RevaluationDate = new DateOnly(2026, 4, 9),
-                    ProductType = ProductType.InterestBearing
+                    RevaluationDate = new DateOnly(2026, 4, 9)
                 }
             ];
+        }
+
+        public byte[] GenerateBulkUploadTemplateExcel()
+        {
+            var template = GetBulkUploadTemplateData();
+            using var stream = new MemoryStream();
+            var excelMapper = new ExcelMapper();
+            excelMapper.Save(stream, template, "MTMBulkUpload");
+            return stream.ToArray();
+        }
+
+        public byte[] GenerateBulkUploadTemplateCsv()
+        {
+            var template = GetBulkUploadTemplateData();
+            using var memoryStream = new MemoryStream();
+            using var writer = new StreamWriter(memoryStream, Encoding.UTF8, leaveOpen: true);
+            using var csv = new CsvWriter(writer, GetBulkUploadCsvConfiguration());
+            csv.WriteRecords(template);
+            writer.Flush();
+            return memoryStream.ToArray();
+        }
+
+        public List<BulkMtmImportModel> ReadBulkImportModels(IFormFile file)
+        {
+            if (file == null || file.Length == 0)
+                throw new ValidationException("No file uploaded.");
+
+            using var stream = file.OpenReadStream();
+            return IsCsvFile(file)
+                ? ReadBulkImportModelsFromCsv(stream)
+                : ReadBulkImportModelsFromExcel(stream);
+        }
+
+        private static List<BulkMtmImportModel> ReadBulkImportModelsFromExcel(Stream stream)
+        {
+            var mapper = new ExcelMapper(stream);
+            return mapper.Fetch<BulkMtmImportModel>().ToList();
+        }
+
+        private static List<BulkMtmImportModel> ReadBulkImportModelsFromCsv(Stream stream)
+        {
+            using var reader = new StreamReader(stream, Encoding.UTF8, detectEncodingFromByteOrderMarks: true);
+            using var csv = new CsvReader(reader, GetBulkUploadCsvConfiguration());
+            return csv.GetRecords<BulkMtmImportModel>().ToList();
+        }
+
+        private static CsvConfiguration GetBulkUploadCsvConfiguration() =>
+            new(CultureInfo.InvariantCulture)
+            {
+                HasHeaderRecord = true,
+                MissingFieldFound = null,
+                HeaderValidated = null
+            };
+
+        private static bool IsCsvFile(IFormFile file)
+        {
+            var extension = Path.GetExtension(file.FileName)?.ToLowerInvariant();
+            if (extension == ".csv")
+                return true;
+            if (extension is ".xlsx" or ".xls")
+                return false;
+
+            var contentType = file.ContentType?.ToLowerInvariant();
+            if (contentType == "text/csv")
+                return true;
+            if (contentType is "application/vnd.ms-excel" or "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
+                return false;
+
+            return false;
         }
 
         public async Task<List<BulkMtmImportResponseModel>> Validate(List<BulkMtmImportModel> model)
@@ -49,7 +122,7 @@ namespace RetailCore_Securities_Management.Service.Features.MarkToMarketFeature.
 
             foreach (var item in model)
             {
-                var nameKey = NormalizeBulkInstrumentName(item.InstrumentName);
+                var nameKey = NormalizeBulkInstrumentName(item.ProductName);
                 if (!string.IsNullOrEmpty(nameKey) && !seenInstrumentName.Add(nameKey))
                 {
                     items.Add(DuplicateInstrumentRowResponse(item));
@@ -66,14 +139,9 @@ namespace RetailCore_Securities_Management.Service.Features.MarkToMarketFeature.
         {
             return new BulkMtmImportResponseModel
             {
-                InstrumentCode = item.InstrumentCode,
-                InstrumentName = item.InstrumentName,
+                ProductName = item.ProductName,
                 RevaluationDate = item.RevaluationDate,
-                MarketPrice = item.MarketPrice ?? item.NewPrice,
-                NewPrice = item.NewPrice ?? item.MarketPrice,
-                NewYield = item.NewYield,
-                NewRate = item.NewRate,
-                ProductType = item.ProductType,
+                NewPrice = item.NewPrice,
                 status = false,
                 Errors = new List<string>
                 {
@@ -95,13 +163,9 @@ namespace RetailCore_Securities_Management.Service.Features.MarkToMarketFeature.
         {
             var response = new BulkMtmImportResponseModel
             {
-                InstrumentCode = item.InstrumentCode,
-                InstrumentName = item.InstrumentName,
+                ProductName = item.ProductName,
                 RevaluationDate = item.RevaluationDate,
-                MarketPrice = item.MarketPrice ?? item.NewPrice,
-                NewPrice = item.NewPrice ?? item.MarketPrice,
-                NewYield = item.NewYield,
-                NewRate = item.NewRate,
+                NewPrice = item.NewPrice,
                 Errors = new List<string>()
             };
 
@@ -109,16 +173,10 @@ namespace RetailCore_Securities_Management.Service.Features.MarkToMarketFeature.
             response.Errors.AddRange(validator.Validate(response));
 
             const decimal maxPrice = 100_000_000_000m;
-            const decimal maxYieldRate = 100_000_000_000m;
-            var rowPrice = response.NewPrice ?? response.MarketPrice;
-            if (rowPrice.HasValue && Math.Abs(rowPrice.Value) > maxPrice)
-                response.Errors.Add($"Market price must not exceed {maxPrice:N0}.");
-            if (response.NewYield.HasValue && Math.Abs(response.NewYield.Value) > maxYieldRate)
-                response.Errors.Add($"New yield must not exceed {maxYieldRate:N0}.");
-            if (response.NewRate.HasValue && Math.Abs(response.NewRate.Value) > maxYieldRate)
-                response.Errors.Add($"New rate must not exceed {maxYieldRate:N0}.");
+            if (response.NewPrice.HasValue && Math.Abs(response.NewPrice.Value) > maxPrice)
+                response.Errors.Add($"New price must not exceed {maxPrice:N0}.");
 
-            var product = await _repoProduct.GetBy(x => x.ProductName == item.InstrumentName || x.InstrumentName == item.InstrumentName);
+            var product = await _repoProduct.GetBy(x => x.ProductName == item.ProductName || x.InstrumentName == item.ProductName);
             if (product is null)
             {
                 response.Errors.Add("Instrument does not exist");
@@ -189,7 +247,7 @@ namespace RetailCore_Securities_Management.Service.Features.MarkToMarketFeature.
 
                 if (bookings is null)
                 {
-                    response.Errors.Add($"Instrument name {response.InstrumentName} does not exist in bookings");
+                    response.Errors.Add($"Instrument name {response.ProductName} does not exist in bookings");
                 }
                 else
                 {
@@ -239,28 +297,6 @@ namespace RetailCore_Securities_Management.Service.Features.MarkToMarketFeature.
                 //if (!allowFutureDate && item.RevaluationDate > DateOnly.FromDateTime(DateTime.UtcNow))
                 //    response.Errors.Add("Future valuation date is not allowed");
 
-                if (response.ProductType == ProductType.InterestBearing)
-                {
-                    if (!response.NewPrice.HasValue)
-                    {
-                        response.Errors.Add("Market Price is empty for interest bearing");
-                    }
-                    else if (response.NewPrice <= 0)
-                    {
-                        response.Errors.Add("Market Price must be greater than zero");
-                    }
-                }
-                else
-                {
-                    if (!response.NewRate.HasValue || !response.NewYield.HasValue)
-                    {
-                        response.Errors.Add("These fields new rate or new yield is empty for non interest bearing");
-                    }
-                    else if (response.NewRate <= 0 || response.NewYield <= 0)
-                    {
-                        response.Errors.Add("New rate and yield must be greater than zero");
-                    }
-                }
             }
 
             response.status = response.Errors.Count > 0 ? false : true;
@@ -278,15 +314,13 @@ namespace RetailCore_Securities_Management.Service.Features.MarkToMarketFeature.
             var mtmList = new List<MarkToMarketModel>();
             foreach (var item in request)
             {
-                var product = await _repoProduct.GetBy(x => x.SecurityName == item.InstrumentName || x.InstrumentName == item.InstrumentName);
+                var product = await _repoProduct.GetBy(x => x.SecurityName == item.ProductName || x.InstrumentName == item.ProductName);
                 var mtmRecord = new MarkToMarketModel
                 {
-                    InstrumentName = product?.SecurityName ?? item.InstrumentName,
+                    InstrumentName = product?.SecurityName ?? item.ProductName,
                     InstrumentCode = product?.SecurityCode,
                     RevaluationDate = item.RevaluationDate,
                     NewPrice = item.NewPrice,
-                    NewRate = item.NewRate,
-                    NewYield = item.NewYield,
                     MtmAdjustmentAmount = 0,
                     ProductType = item.ProductType,
                 };
