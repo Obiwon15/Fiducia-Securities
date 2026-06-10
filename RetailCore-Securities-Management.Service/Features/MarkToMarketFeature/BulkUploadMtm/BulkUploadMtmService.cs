@@ -260,7 +260,6 @@ namespace RetailCore_Securities_Management.Service.Features.MarkToMarketFeature.
                             response.Errors.Add($"Product type {response.ProductType} is invalid");
                         }
                     }
-
                     var activePositionBooking = Math.Abs(bookings.Position);
 
                     var anyEligibleCategory =
