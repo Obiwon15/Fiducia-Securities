@@ -20,12 +20,15 @@ namespace RetailCore_Securities_Management.Service.Features.MarkToMarketFeature.
         public decimal? NewPrice { get; set; }
     }
 
-    public class BulkMtmImportResponseModel : BulkMtmImportModel
+    public class BulkMtmImportResponseModel
     {
+        public string InstrumentName { get; set; }
         public string InstrumentCode { get; set; }
         public ProductType ProductType { get; set; }
         public bool status { get; set; } = true;
+        public decimal? NewPrice { get; set; }
         public List<string> Errors { get; set; } = new();
+        public DateOnly RevaluationDate { get; set; }
         public Guid Id { get; set; } = Guid.NewGuid();
 
         public decimal? PreviousPrice { get; set; }
