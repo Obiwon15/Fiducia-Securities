@@ -139,7 +139,7 @@ namespace RetailCore_Securities_Management.Service.Features.MarkToMarketFeature.
         {
             return new BulkMtmImportResponseModel
             {
-                ProductName = item.ProductName,
+                InstrumentName = item.ProductName,
                 RevaluationDate = item.RevaluationDate,
                 NewPrice = item.NewPrice,
                 status = false,
@@ -163,7 +163,7 @@ namespace RetailCore_Securities_Management.Service.Features.MarkToMarketFeature.
         {
             var response = new BulkMtmImportResponseModel
             {
-                ProductName = item.ProductName,
+                InstrumentName = item.ProductName,
                 RevaluationDate = item.RevaluationDate,
                 NewPrice = item.NewPrice,
                 Errors = new List<string>()
@@ -247,7 +247,7 @@ namespace RetailCore_Securities_Management.Service.Features.MarkToMarketFeature.
 
                 if (bookings is null)
                 {
-                    response.Errors.Add($"Instrument name {response.ProductName} does not exist in bookings");
+                    response.Errors.Add($"Instrument name {response.InstrumentName} does not exist in bookings");
                 }
                 else
                 {
@@ -260,7 +260,6 @@ namespace RetailCore_Securities_Management.Service.Features.MarkToMarketFeature.
                             response.Errors.Add($"Product type {response.ProductType} is invalid");
                         }
                     }
-
                     var activePositionBooking = Math.Abs(bookings.Position);
 
                     var anyEligibleCategory =
@@ -314,10 +313,10 @@ namespace RetailCore_Securities_Management.Service.Features.MarkToMarketFeature.
             var mtmList = new List<MarkToMarketModel>();
             foreach (var item in request)
             {
-                var product = await _repoProduct.GetBy(x => x.SecurityName == item.ProductName || x.InstrumentName == item.ProductName);
+                var product = await _repoProduct.GetBy(x => x.SecurityName == item.InstrumentName || x.InstrumentName == item.InstrumentName);
                 var mtmRecord = new MarkToMarketModel
                 {
-                    InstrumentName = product?.SecurityName ?? item.ProductName,
+                    InstrumentName = product?.SecurityName ?? item.InstrumentName,
                     InstrumentCode = product?.SecurityCode,
                     RevaluationDate = item.RevaluationDate,
                     NewPrice = item.NewPrice,
