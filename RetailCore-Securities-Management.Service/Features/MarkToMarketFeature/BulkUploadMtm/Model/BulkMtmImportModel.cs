@@ -1,4 +1,5 @@
 using CsvHelper.Configuration.Attributes;
+using CsvHelper.TypeConversion;
 using Ganss.Excel;
 using RetailCore_Securities_Management.Domain.Entities;
 
@@ -11,8 +12,9 @@ namespace RetailCore_Securities_Management.Service.Features.MarkToMarketFeature.
         public string ProductName { get; set; }
 
         [Column("ValuationDate (MM-DD-YYYY)")]
-        [Name("ValuationDate")]
+        [Name("ValuationDate (MM-DD-YYYY)")]
         [Format("MM-dd-yyyy")]
+        [TypeConverter(typeof(BulkMtmValuationDateConverter))]
         public DateOnly RevaluationDate { get; set; }
 
         [Column("NewPrice")]
