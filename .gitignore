@@ -283,7 +283,6 @@ dist
 .tern-port
 
 # Stores VSCode versions used for testing VSCode extensions
-.vscode-test
 
 # yarn v2
 .yarn/cache
@@ -301,7 +300,6 @@ project.lock.json
 nupkg/
 
 # Visual Studio Code
-.vscode
 
 # Rider
 .idea
@@ -389,3 +387,6 @@ dkms.conf
 /RetailCore-Securities-Management.Api/Properties/launchSettings.Local.json
 /RetailCore-Securities-Management.Api/Properties/launchSettings.json
 Securities-Daily-Interest-Accruals-Job/AtestFileName.txt
+branch_structure.json
+temp_auto_push.bat
+temp_interactive_push.bat
