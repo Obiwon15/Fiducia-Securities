@@ -118,18 +118,18 @@ namespace RetailCore_Securities_Management.Service.Features.MarkToMarketFeature.
         public async Task<List<BulkMtmImportResponseModel>> Validate(List<BulkMtmImportModel> model)
         {
             List<BulkMtmImportResponseModel> items = new();
-            var seenInstrumentName = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            var seenInstrumentValuationDates = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
 
             foreach (var item in model)
             {
-                var nameKey = NormalizeBulkInstrumentName(item.ProductName);
-                if (!string.IsNullOrEmpty(nameKey) && !seenInstrumentName.Add(nameKey))
+                var uploadKey = BuildUploadInstrumentDateKey(item.ProductName, item.RevaluationDate);
+                if (!string.IsNullOrEmpty(uploadKey) && !seenInstrumentValuationDates.Add(uploadKey))
                 {
-                    items.Add(DuplicateInstrumentRowResponse(item));
+                    items.Add(DuplicateValuationDateRowResponse(item));
                     continue;
                 }
 
-                items.Add(await MapResponse(item, items));
+                items.Add(await MapResponse(item));
             }
 
             return items;
@@ -173,7 +173,7 @@ namespace RetailCore_Securities_Management.Service.Features.MarkToMarketFeature.
             return mtmList;
         }
 
-        private static BulkMtmImportResponseModel DuplicateInstrumentRowResponse(BulkMtmImportModel item)
+        private static BulkMtmImportResponseModel DuplicateValuationDateRowResponse(BulkMtmImportModel item)
         {
             return new BulkMtmImportResponseModel
             {
@@ -183,7 +183,7 @@ namespace RetailCore_Securities_Management.Service.Features.MarkToMarketFeature.
                 status = false,
                 Errors = new List<string>
                 {
-                    "Duplicate instrument name."
+                    BulkMtmImportResponseModel.DuplicateValuationDateError
                 }
             };
         }
@@ -191,13 +191,16 @@ namespace RetailCore_Securities_Management.Service.Features.MarkToMarketFeature.
         private static string NormalizeBulkInstrumentName(string instrumentName) =>
             (instrumentName ?? string.Empty).Trim();
 
-        private static string NormalizeInstrumentCode(string instrumentCode)
+        private static string BuildUploadInstrumentDateKey(string instrumentName, DateOnly revaluationDate)
         {
-            return (instrumentCode ?? string.Empty).Trim().ToUpperInvariant();
+            var nameKey = NormalizeBulkInstrumentName(instrumentName);
+            if (string.IsNullOrEmpty(nameKey) || revaluationDate == default)
+                return string.Empty;
+
+            return $"{nameKey}|{revaluationDate:yyyy-MM-dd}";
         }
 
-        private async Task<BulkMtmImportResponseModel> MapResponse(BulkMtmImportModel item,
-            List<BulkMtmImportResponseModel> processedItems)
+        private async Task<BulkMtmImportResponseModel> MapResponse(BulkMtmImportModel item)
         {
             var response = new BulkMtmImportResponseModel
             {
@@ -214,6 +217,12 @@ namespace RetailCore_Securities_Management.Service.Features.MarkToMarketFeature.
             if (response.NewPrice.HasValue && Math.Abs(response.NewPrice.Value) > maxPrice)
                 response.Errors.Add($"New price must not exceed {maxPrice:N0}.");
 
+            if (item.RevaluationDate != default &&
+                item.RevaluationDate > DateOnly.FromDateTime(DateTime.UtcNow))
+            {
+                response.Errors.Add(BulkMtmImportResponseModel.FutureValuationDateError);
+            }
+
             var product = await _repoProduct.GetBy(x => x.ProductName == item.ProductName || x.InstrumentName == item.ProductName);
             if (product is null)
             {
@@ -225,8 +234,6 @@ namespace RetailCore_Securities_Management.Service.Features.MarkToMarketFeature.
            //     response.InstrumentName = product.SecurityName ?? response.InstrumentName;
                 if (product.State != ProductState.Active)
                     response.Errors.Add("Instrument is not active");
-
-                var instrumentCode = NormalizeInstrumentCode(product.SecurityCode);
 
                 var existingMtmRows = await _repoMtm.GetAsync(x =>
                     !x.Deleted &&
@@ -258,15 +265,8 @@ namespace RetailCore_Securities_Management.Service.Features.MarkToMarketFeature.
                     }
                 }
 
-                //if (existingMtmRows.Any(x => x.RevaluationDate == item.RevaluationDate))
-                //    response.Errors.Add("This instrument has already been updated today");
-
-                //var duplicateUploadKey = $"{instrumentCode}:{item.RevaluationDate:yyyy-MM-dd}";
-                //var hasDuplicateInUpload = processedItems.Any(x =>
-                //    NormalizeInstrumentCode(x.InstrumentCode) == instrumentCode &&
-                //    x.RevaluationDate == item.RevaluationDate);
-                //if (hasDuplicateInUpload)
-                //    response.Errors.Add("This instrument has already been updated today");
+                if (existingMtmRows.Any(x => x.RevaluationDate == item.RevaluationDate))
+                    response.Errors.Add(BulkMtmImportResponseModel.DuplicateValuationDateError);
 
                 var lastApprovedMtmDate = existingMtmRows
                     .Where(x => x.ApprovedOn.HasValue)
@@ -315,17 +315,6 @@ namespace RetailCore_Securities_Management.Service.Features.MarkToMarketFeature.
                     if (item.RevaluationDate > bookings.MaturityDate)
                         response.Errors.Add("Instrument matured before valuation date");
                 }
-
-                // Booking checks
-                //}
-
-                //var allowFutureDate = string.Equals(
-                //    Environment.GetEnvironmentVariable("MTM_ALLOW_FUTURE_DATE"),
-                //    "true",
-                //    StringComparison.OrdinalIgnoreCase);
-
-                //if (!allowFutureDate && item.RevaluationDate > DateOnly.FromDateTime(DateTime.UtcNow))
-                //    response.Errors.Add("Future valuation date is not allowed");
 
             }
 

@@ -27,6 +27,12 @@ namespace RetailCore_Securities_Management.Service.Features.MarkToMarketFeature.
         public const string NoActivePositionError =
             "No active position - Price will be stored but excluded from valuation";
 
+        public const string DuplicateValuationDateError =
+            "Duplicate valuation date is not allowed for the same instrument";
+
+        public const string FutureValuationDateError =
+            "Future valuation date is not allowed";
+
         public string InstrumentName { get; set; }
         public string InstrumentCode { get; set; }
         public ProductType ProductType { get; set; }
