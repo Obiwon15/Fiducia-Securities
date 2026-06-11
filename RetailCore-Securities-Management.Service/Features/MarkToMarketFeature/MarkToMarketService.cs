@@ -297,6 +297,7 @@ namespace RetailCore_Securities_Management.Service.Features.MarkToMarketFeature
                 }
                 markToMarketInstrument.GainOrLossAmount = item.MtmAdjustmentAmount;
                 markToMarketInstrument.ProductType = item.ProductType;
+                markToMarketInstrument.IsActive = item.IsActive;
                 markToMarketInstrument.MarkToMarketRequestId = request.Id;
 
                 if (isUpdate)
@@ -310,35 +311,38 @@ namespace RetailCore_Securities_Management.Service.Features.MarkToMarketFeature
                 }
 
                 // Persist approved market data into instrument price table and flag as queued for valuation.
-                var existingSnapshot = await _repoMarketDataSnapshot.GetBy(s => s.InstrumentId == markToMarketInstrument.Id);
-                if (existingSnapshot is null)
+                if (item.IsActive)
                 {
-                    await _repoMarketDataSnapshot.AddAsync(new MarketDataSnapshot
+                    var existingSnapshot = await _repoMarketDataSnapshot.GetBy(s => s.InstrumentId == markToMarketInstrument.Id);
+                    if (existingSnapshot is null)
                     {
-                        InstrumentId = markToMarketInstrument.Id,
-                        InstrumentName = markToMarketInstrument.InstrumentName,
-                        EffectiveDate = markToMarketInstrument.RevaluationDate,
-                        BatchId = request.BatchId,
-                        LatestPrice = markToMarketInstrument.NewPrice,
-                        Yield = markToMarketInstrument.NewYield,
-                        ReadyForEodProcessing = true,
-                        Status = MarketDataSnapshot.PendingEodStatus,
-                        IsValidated = false,
-                        CreatedAt = DateTime.UtcNow
-                    });
-                }
-                else
-                {
-                    existingSnapshot.InstrumentName = markToMarketInstrument.InstrumentName;
-                    existingSnapshot.EffectiveDate = markToMarketInstrument.RevaluationDate;
-                    existingSnapshot.BatchId = request.Id;
-                    existingSnapshot.LatestPrice = markToMarketInstrument.NewPrice;
-                    existingSnapshot.Yield = markToMarketInstrument.NewYield;
-                    existingSnapshot.ReadyForEodProcessing = true;
-                    existingSnapshot.Status = MarketDataSnapshot.PendingEodStatus;
-                    existingSnapshot.IsValidated = false;
-                    existingSnapshot.CreatedAt = DateTime.UtcNow;
-                    await _repoMarketDataSnapshot.UpdateAsync(existingSnapshot);
+                        await _repoMarketDataSnapshot.AddAsync(new MarketDataSnapshot
+                        {
+                            InstrumentId = markToMarketInstrument.Id,
+                            InstrumentName = markToMarketInstrument.InstrumentName,
+                            EffectiveDate = markToMarketInstrument.RevaluationDate,
+                            BatchId = request.BatchId,
+                            LatestPrice = markToMarketInstrument.NewPrice,
+                            Yield = markToMarketInstrument.NewYield,
+                            ReadyForEodProcessing = true,
+                            Status = MarketDataSnapshot.PendingEodStatus,
+                            IsValidated = false,
+                            CreatedAt = DateTime.UtcNow
+                        });
+                    }
+                    else
+                    {
+                        existingSnapshot.InstrumentName = markToMarketInstrument.InstrumentName;
+                        existingSnapshot.EffectiveDate = markToMarketInstrument.RevaluationDate;
+                        existingSnapshot.BatchId = request.Id;
+                        existingSnapshot.LatestPrice = markToMarketInstrument.NewPrice;
+                        existingSnapshot.Yield = markToMarketInstrument.NewYield;
+                        existingSnapshot.ReadyForEodProcessing = true;
+                        existingSnapshot.Status = MarketDataSnapshot.PendingEodStatus;
+                        existingSnapshot.IsValidated = false;
+                        existingSnapshot.CreatedAt = DateTime.UtcNow;
+                        await _repoMarketDataSnapshot.UpdateAsync(existingSnapshot);
+                    }
                 }
 
                 // Calculate the change in MTM adjustment

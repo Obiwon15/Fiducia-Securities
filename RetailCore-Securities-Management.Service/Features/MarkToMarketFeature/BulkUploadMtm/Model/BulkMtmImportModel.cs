@@ -24,9 +24,13 @@ namespace RetailCore_Securities_Management.Service.Features.MarkToMarketFeature.
 
     public class BulkMtmImportResponseModel
     {
+        public const string NoActivePositionError =
+            "No active position - Price will be stored but excluded from valuation";
+
         public string InstrumentName { get; set; }
         public string InstrumentCode { get; set; }
         public ProductType ProductType { get; set; }
+        public bool IsActive { get; set; } = true;
         public bool status { get; set; } = true;
         public decimal? NewPrice { get; set; }
         public List<string> Errors { get; set; } = new();
@@ -36,5 +40,8 @@ namespace RetailCore_Securities_Management.Service.Features.MarkToMarketFeature.
         public decimal? PreviousPrice { get; set; }
         public decimal? PreviousYield { get; set; }
         public decimal? PreviousRate { get; set; }
+
+        public static bool HasBlockingErrors(IEnumerable<string> errors) =>
+            errors?.Any(e => !string.Equals(e, NoActivePositionError, StringComparison.Ordinal)) == true;
     }
 }

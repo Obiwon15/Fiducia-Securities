@@ -25,14 +25,15 @@ namespace RetailCore_Securities_Management.Service.Features.MarkToMarketFeature
 
             booking.InstrumentName = model.InstrumentName;
             booking.RevaluationDate = model.RevaluationDate;
-            booking.PreviousPrice = realBooking.Price;
+            booking.PreviousPrice = realBooking?.Price;
             booking.NewPrice = model.NewPrice;
             booking.ClosingRate = model.ClosingRate;
-            booking.PreviousYield = realBooking.Yield;
+            booking.PreviousYield = realBooking?.Yield;
             booking.NewYield = model.NewYield;
             booking.NewRate = model.NewRate;
             booking.MtmAdjustmentAmount = model.MtmAdjustmentAmount;
             booking.ProductType = model.ProductType;
+            booking.IsActive = model.IsActive;
             //booking.MarkToMarketRequestId = model.MarkToMarketRequestId.Value;
 
             return booking;

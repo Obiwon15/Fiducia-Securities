@@ -135,6 +135,44 @@ namespace RetailCore_Securities_Management.Service.Features.MarkToMarketFeature.
             return items;
         }
 
+        public async Task<List<BulkMtmImportResponseModel>> ValidateForSubmit(List<BulkMtmImportModel> model)
+        {
+            var validationResult = await Validate(model);
+            var invalid = validationResult
+                .Where(x => !x.status || BulkMtmImportResponseModel.HasBlockingErrors(x.Errors))
+                .ToList();
+            if (invalid.Count > 0)
+                throw new ValidationException(
+                    "Submission contains rows that failed validation; fix or remove them before submitting.");
+
+            return validationResult;
+        }
+
+        public async Task<List<MarkToMarketModel>> ToValidatedMtmModels(List<BulkMtmImportModel> model)
+        {
+            var validationResult = await ValidateForSubmit(model);
+            var mtmList = new List<MarkToMarketModel>();
+
+            foreach (var item in validationResult)
+            {
+                var product = await _repoProduct.GetBy(x =>
+                    x.SecurityName == item.InstrumentName || x.InstrumentName == item.InstrumentName);
+
+                mtmList.Add(new MarkToMarketModel
+                {
+                    InstrumentName = product?.SecurityName ?? item.InstrumentName,
+                    InstrumentCode = product?.SecurityCode ?? item.InstrumentCode,
+                    RevaluationDate = item.RevaluationDate,
+                    NewPrice = item.NewPrice,
+                    MtmAdjustmentAmount = 0,
+                    ProductType = item.ProductType,
+                    IsActive = item.IsActive,
+                });
+            }
+
+            return mtmList;
+        }
+
         private static BulkMtmImportResponseModel DuplicateInstrumentRowResponse(BulkMtmImportModel item)
         {
             return new BulkMtmImportResponseModel
@@ -247,10 +285,13 @@ namespace RetailCore_Securities_Management.Service.Features.MarkToMarketFeature.
 
                 if (bookings is null)
                 {
-                    response.Errors.Add($"Instrument name {response.InstrumentName} does not exist in bookings");
+                    response.IsActive = false;
+                    response.ProductType = product.ProductType;
+                    response.Errors.Add(BulkMtmImportResponseModel.NoActivePositionError);
                 }
                 else
                 {
+                    response.IsActive = true;
                     response.ProductType = bookings.ProductType;
 
                     if (response.ProductType != ProductType.InterestBearing)
@@ -260,7 +301,6 @@ namespace RetailCore_Securities_Management.Service.Features.MarkToMarketFeature.
                             response.Errors.Add($"Product type {response.ProductType} is invalid");
                         }
                     }
-                    var activePositionBooking = Math.Abs(bookings.Position);
 
                     var anyEligibleCategory =
                         bookings.Portfolio_Type_Category == Portfolio_Type_Category.FVPL ||
@@ -269,20 +309,11 @@ namespace RetailCore_Securities_Management.Service.Features.MarkToMarketFeature.
                     if (!anyEligibleCategory)
                         response.Errors.Add("Instrument category does not support MTM (FVPL/FVOCI only)");
 
-                    if (activePositionBooking <= 0)
-                    {
-                        response.Errors.Add("No active position — Price will be stored but excluded from valuation");
-                    }
+                    if (item.RevaluationDate < bookings.TradeDate)
+                        response.Errors.Add("Valuation date cannot be earlier than trade date");
 
-                    //var basisBooking = activePositionBooking ?? bookings.FirstOrDefault();
-
-                    //if (basisBooking != null)
-                    //{
-                        if (item.RevaluationDate < bookings.TradeDate)
-                            response.Errors.Add("Valuation date cannot be earlier than trade date");
-
-                        if (item.RevaluationDate > bookings.MaturityDate)
-                            response.Errors.Add("Instrument matured before valuation date");
+                    if (item.RevaluationDate > bookings.MaturityDate)
+                        response.Errors.Add("Instrument matured before valuation date");
                 }
 
                 // Booking checks
@@ -298,33 +329,21 @@ namespace RetailCore_Securities_Management.Service.Features.MarkToMarketFeature.
 
             }
 
-            response.status = response.Errors.Count > 0 ? false : true;
+            response.status = !BulkMtmImportResponseModel.HasBlockingErrors(response.Errors);
 
             return response;
         }
 
         public async Task<AppResponse<Guid>> AddMtmBulkUpload(List<BulkMtmImportResponseModel> request, ProductType productType, AppUser user, string comment)
         {
-            var invalid = request.Where(x => x.status == false || (x.Errors?.Count ?? 0) > 0).ToList();
-            if (invalid.Count > 0)
-                throw new ValidationException(
-                    "Bulk upload contains rows that failed validation; fix or remove them before submitting.");
-
-            var mtmList = new List<MarkToMarketModel>();
-            foreach (var item in request)
+            var validationInput = request.Select(x => new BulkMtmImportModel
             {
-                var product = await _repoProduct.GetBy(x => x.SecurityName == item.InstrumentName || x.InstrumentName == item.InstrumentName);
-                var mtmRecord = new MarkToMarketModel
-                {
-                    InstrumentName = product?.SecurityName ?? item.InstrumentName,
-                    InstrumentCode = product?.SecurityCode,
-                    RevaluationDate = item.RevaluationDate,
-                    NewPrice = item.NewPrice,
-                    MtmAdjustmentAmount = 0,
-                    ProductType = item.ProductType,
-                };
-                mtmList.Add(mtmRecord);
-            }
+                ProductName = x.InstrumentName,
+                RevaluationDate = x.RevaluationDate,
+                NewPrice = x.NewPrice
+            }).ToList();
+
+            var mtmList = await ToValidatedMtmModels(validationInput);
 
             var model = new MarkToMarketSecuritiesModel
             {
