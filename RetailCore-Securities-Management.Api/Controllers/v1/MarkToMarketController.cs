@@ -28,6 +28,21 @@ namespace RetailCore_Securities_Management.Api.Controllers
         [HttpPost("add")]
         public async Task<IActionResult> Add([FromBody] MarkToMarketSecuritiesModel model)
         {
+            var validationInput = model.markToMarketModel.Select(x => new BulkMtmImportModel
+            {
+                ProductName = x.InstrumentName,
+                RevaluationDate = x.RevaluationDate,
+                NewPrice = x.NewPrice
+            }).ToList();
+
+            var validatedModels = await _bulkUploadMtmService.ToValidatedMtmModels(validationInput);
+
+            for (var i = 0; i < model.markToMarketModel.Count; i++)
+            {
+                model.markToMarketModel[i].ProductType = validatedModels[i].ProductType;
+                model.markToMarketModel[i].IsActive = validatedModels[i].IsActive;
+            }
+
             var result = await _markToMarketService.UpdatePriceMTM(model, CurrentUser);
             return Ok(result);
         }
@@ -66,10 +81,10 @@ namespace RetailCore_Securities_Management.Api.Controllers
 
             var validationResult = await _bulkUploadMtmService.Validate(validationInput);
             var passedList = validationResult
-                .Where(x => x.status && (x.Errors?.Count ?? 0) == 0)
+                .Where(x => x.status && !BulkMtmImportResponseModel.HasBlockingErrors(x.Errors))
                 .ToList();
             var failedList = validationResult
-                .Where(x => !x.status || (x.Errors?.Count ?? 0) > 0)
+                .Where(x => !x.status || BulkMtmImportResponseModel.HasBlockingErrors(x.Errors))
                 .ToList();
 
             var payload = new
@@ -158,7 +173,7 @@ namespace RetailCore_Securities_Management.Api.Controllers
             var items = _bulkUploadMtmService.ReadBulkImportModels(file);
             var response = await _bulkUploadMtmService.Validate(items);
             var totalRecords = response.Count;
-            var passedRecords = response.Count(x => x.status && (x.Errors?.Count ?? 0) == 0);
+            var passedRecords = response.Count(x => x.status && !BulkMtmImportResponseModel.HasBlockingErrors(x.Errors));
             var failedRecords = totalRecords - passedRecords;
 
             var payload = new

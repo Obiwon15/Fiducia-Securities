@@ -2615,6 +2615,9 @@ namespace RetailCore_Securities_Management.Infrastructure.Migrations
                     b.Property<string>("InstrumentName")
                         .HasColumnType("text");
 
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("boolean");
+
                     b.Property<Guid>("MarkToMarketRequestId")
                         .HasColumnType("uuid");
 

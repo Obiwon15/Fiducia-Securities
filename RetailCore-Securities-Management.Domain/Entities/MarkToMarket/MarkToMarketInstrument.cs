@@ -27,6 +27,7 @@ namespace RetailCore_Securities_Management.Domain.Entities.MarkToMarket
         public decimal MtmAdjustmentAmount { get; set; }
         public decimal? GainOrLossAmount { get; set; }
         public ProductType ProductType { get; set; }
+        public bool IsActive { get; set; } = true;
 
         [NotMapped]
         public string InstrumentCode { get; set; }

@@ -75,8 +75,9 @@ namespace Securities_Revaluation_Job.Services
             try
             {
                 var instruments = await _instrumentRepo.GetAsync(x =>
-                    (x.NewPrice != null && x.NewPrice != x.PreviousPrice) ||
-                    (x.NewYield != null && x.NewYield != x.PreviousYield)
+                    x.IsActive &&
+                    ((x.NewPrice != null && x.NewPrice != x.PreviousPrice) ||
+                    (x.NewYield != null && x.NewYield != x.PreviousYield))
                 );
 
                 if (!instruments.Any())

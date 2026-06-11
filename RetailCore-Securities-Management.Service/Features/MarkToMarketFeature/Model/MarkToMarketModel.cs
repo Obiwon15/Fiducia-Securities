@@ -26,6 +26,7 @@ namespace RetailCore_Securities_Management.Service.Features.MarkToMarketFeature.
         #endregion
         public decimal MtmAdjustmentAmount { get; set; }
         public ProductType ProductType { get; set; }
+        public bool IsActive { get; set; } = true;
     }
 
     public class MarkToMarketSecuritiesModel
