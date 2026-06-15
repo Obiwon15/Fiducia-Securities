@@ -1,6 +1,7 @@
 using RetailCore_Securities_Management.Domain.Common;
 using RetailCore_Securities_Management.Domain.Entities;
 using RetailCore_Securities_Management.Domain.Entities.Booking;
+using RetailCore_Securities_Management.Domain.Entities.GLMapping;
 using RetailCore_Securities_Management.Domain.Entities.MarkToMarket;
 using RetailCore_Securities_Management.Domain.Models;
 using RetailCore_Securities_Management.Service.Features.ActivityLogFeatures;
@@ -72,6 +73,52 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
             SecurityPurchaseIntervals.Annually      => "Annually",
             _                                       => freq?.ToString() ?? "N/A"
         };
+
+        /// <summary>
+        /// Effective book value for a holding.
+        /// BookValue is updated by the EIR engine; fall back to Consideration if not yet set.
+        /// SettledBookValue / UnsettledBookValue DB columns are never written by the booking
+        /// pipeline and are always 0 — never use them for BV calculations.
+        /// </summary>
+        private static decimal BvOf(SecurityBooking b) =>
+            b.BookValue != 0 ? b.BookValue : b.Consideration;
+
+        /// <summary>
+        /// Build a { accountNumber → accountName } lookup from the PortfolioCategory entity
+        /// so GL entries show the human-readable account name instead of the raw narration.
+        /// Falls back to narration text in the caller when an account number is not mapped.
+        /// </summary>
+        private static Dictionary<string, string> BuildAccountNameLookup(PortfolioCategory? pc)
+        {
+            var d = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+            if (pc == null) return d;
+
+            void Add(string? num, string? name)
+            {
+                if (!string.IsNullOrWhiteSpace(num) && !string.IsNullOrWhiteSpace(name))
+                    d.TryAdd(num, name);
+            }
+
+            Add(pc.FaceValueAccount, pc.FaceValueAccountName);
+            Add(pc.CouponRecievableAccount, pc.CouponRecievableAccountName);
+            Add(pc.Discount_PremiumAccount, pc.Discount_PremiumAccountName);
+            Add(pc.PremiumAccount, pc.PremiumAccountName);
+            Add(pc.PorLAccount, pc.PorLAccountName);
+            Add(pc.NewInvestmentAccount, pc.NewInvestmentAccountName);
+            Add(pc.Mtm_Adjustment_Account, pc.Mtm_Adjustment_AccountName);
+            Add(pc.CBN_NostroAccount, pc.CBN_NostroAccountName);
+            Add(pc.ReserveAccount, pc.ReserveAccountName);
+            Add(pc.InterestIncomeAccount, pc.InterestIncomeAccountName);
+            Add(pc.InterestBearingNetSettlementAccount, pc.InterestBearingNetSettlementAccountName);
+            Add(pc.DiscountNetSettlementAccount, pc.DiscountNetSettlementAccountName);
+            Add(pc.InterestBearingConsiderationAccount, pc.InterestBearingConsiderationAccountName);
+            Add(pc.DiscountConsiderationAccount, pc.DiscountConsiderationAccountName);
+            Add(pc.ShortSaleHoldingAccount, pc.ShortSaleHoldingAccountName);
+            Add(pc.InterestExpenseAccount, pc.InterestExpenseAccountName);
+            Add(pc.AccruedInterestPayableAccount, pc.AccruedInterestPayableAccountName);
+
+            return d;
+        }
 
         /// <summary>
         /// Parse JournalPayload JSON safely; returns null on failure.
