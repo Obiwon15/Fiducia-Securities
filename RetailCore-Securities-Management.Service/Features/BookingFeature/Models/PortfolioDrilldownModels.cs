@@ -326,7 +326,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature.Model
 
     public class GLAccount
     {
-        public string Name { get; set; }          // Narration as GL name
+        public string Name { get; set; }
         public string AccountNumber { get; set; }
     }
 
@@ -385,6 +385,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature.Model
     public class GLPostingRow
     {
         public DateTime PostingDate { get; set; }
+        public string PostingReference { get; set; }
         public string DebitEntry { get; set; }
         public string DebitAccountNumber { get; set; }
         public decimal DebitAmount { get; set; }
