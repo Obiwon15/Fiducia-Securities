@@ -810,11 +810,23 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
         public async Task<AppResponse<GLEntriesTabResponse>> GetInstrumentGLEntries(
             Guid bookingId, int page, int pageSize, AppUser user)
         {
+            var booking = await _repo.GetBy(b => b.Id == bookingId);
+
+            // Load GL account-name lookup for this booking's portfolio category
+            PortfolioCategory? pc = null;
+            if (booking != null)
+            {
+                var pcs = await _repoGLMapping.GetAsync(p => p.Category == booking.Portfolio_Type_Category);
+                pc = pcs.FirstOrDefault();
+            }
+            var accountNames = BuildAccountNameLookup(pc);
+
             var transactions = (await _repoSecurityTransaction.GetAsync(t => t.SecurityBookingId == bookingId))
                 .OrderByDescending(t => t.Created_At)
                 .ToList();
 
-            // Expand each transaction into debit/credit rows
+            // Emit every debit entry as its own row and every credit entry as its own row.
+            // This avoids null on either side when debit/credit counts differ.
             var allRows = new List<GLEntryRow>();
             foreach (var t in transactions)
             {
@@ -823,6 +835,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
 
                 var eventLabel = TransactionEventLabel(t.BookingTransactionType);
                 var maxLen     = Math.Max(journal.debitEntries.Count, journal.creditEntries.Count);
+                var txRef = t.JournalPostingReference ?? t.Id.ToString();
 
                 for (int i = 0; i < maxLen; i++)
                 {
