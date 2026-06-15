@@ -594,10 +594,10 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                 Metadata               = metadata,
                 TotalFaceValue         = Math.Round(booking.FaceValue, 2),
                 TotalBookValue         = Math.Round(bv, 2),
-                SettledFaceValue = booking.ValueDate <= DateOnly.FromDateTime(DateTime.Today) ? Math.Round(booking.FaceValue, 2) : 0m,
-                UnsettledFaceValue = booking.ValueDate > DateOnly.FromDateTime(DateTime.Today) ? Math.Round(booking.FaceValue, 2) : 0m,
-                SettledBookValue = booking.ValueDate <= DateOnly.FromDateTime(DateTime.Today) ? Math.Round(bv, 2) : 0m,
-                UnsettledBookValue = booking.ValueDate > DateOnly.FromDateTime(DateTime.Today) ? Math.Round(bv, 2) : 0m,
+                SettledFaceValue       = booking.ValueDate <= DateOnly.FromDateTime(DateTime.Today) ? Math.Round(booking.FaceValue, 2) : 0m,
+                UnsettledFaceValue     = booking.ValueDate > DateOnly.FromDateTime(DateTime.Today) ? Math.Round(booking.FaceValue, 2) : 0m,
+                SettledBookValue       = booking.ValueDate <= DateOnly.FromDateTime(DateTime.Today) ? Math.Round(bv, 2) : 0m,
+                UnsettledBookValue     = booking.ValueDate > DateOnly.FromDateTime(DateTime.Today) ? Math.Round(bv, 2) : 0m,
                 MarketValue            = Math.Round(mv, 2),
                 CleanPrice             = Math.Round(booking.Price, 4),
                 DirtyPrice             = Math.Round(booking.DirtyPrice, 4),
@@ -696,6 +696,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                     RealizedPL       = realPL.HasValue ? Math.Round(realPL.Value, 2) : null,
                     ApprovalStatus   = t.IsCompleted ? "Approved" : "Pending",
                     PostingStatus    = t.IsJournalPosted ? "Posted" : "Not Posted",
+                    SettlementStatus = t.SettlementStatus == Domain.Common.SettlementStatus.UnSettled ? "Unsettled" : t.SettlementStatus.ToString(),
                     TradeDate        = t.Created_At
                 };
             }).ToList();
