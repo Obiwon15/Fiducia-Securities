@@ -949,7 +949,6 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                 spName = sp?.SubPortfolioName ?? booking.SubPortfolioName ?? string.Empty;
             }
 
-
             // GL account-name lookup
             PortfolioCategory? pc = null;
             if (booking != null)
@@ -966,7 +965,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
             if (tx.IsSettlementSuccessful || tx.SettlementStatus == SettlementStatus.Settled) pipeline.Add("Settled");
 
             // GL Posting (from JournalPayload)
-            var glPosting = BuildGLPostingRows(tx.JournalPayload, tx.Created_At);
+            var glPosting = BuildGLPostingRows(tx.JournalPayload, tx.Created_At, accountNames, tx.JournalPostingReference);
 
             // Settlement Posting — from settlement-type sibling transactions
             var settlementTxs = booking != null
@@ -974,10 +973,10 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                     t.SecurityBookingId == tx.SecurityBookingId
                  && t.BookingTransactionType == BookingTransactionType.Settlement)).ToList()
                 : new List<SecurityTransaction>();
-
+            
             var settlementPosting = settlementTxs
-                .SelectMany(st => BuildGLPostingRows(st.JournalPayload, st.Created_At))
-                .ToList();
+                           .SelectMany(st => BuildGLPostingRows(st.JournalPayload, st.Created_At, accountNames, st.JournalPostingReference))
+                           .ToList();
 
             // Activity Log
             var activityLogs = new List<ActivityLogEntry>();
@@ -1000,6 +999,11 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                        || tx.TradeDirection == TradeDirection.Sell;
             var fees    = (tx.FMDQCharge ?? 0) + (tx.CustodyFee ?? 0) + (tx.WithHoldingTax ?? 0) + (tx.SecAndFMDQCharge ?? 0);
 
+            // Counterparty: prefer transaction-level field; fall back to booking.CounterPartyName
+            var counterparty = isSell
+                ? (tx.SellCounterParty ?? booking?.CounterPartyName ?? string.Empty)
+                : (tx.BuyCounterParty ?? booking?.CounterPartyName ?? string.Empty);
+
             var response = new TradeDetailsResponse
             {
                 TradeReference   = tx.JournalPostingReference ?? tx.Id.ToString(),
@@ -1010,7 +1014,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                 TradeDate        = tx.Created_At,
                 ValueDate        = tx.ValueDate.ToDateTime(TimeOnly.MinValue),
                 SettlementDate   = tx.SettleDate,
-                Counterparty     = isSell ? (tx.SellCounterParty ?? string.Empty) : (tx.BuyCounterParty ?? string.Empty),
+                Counterparty     = counterparty,
                 FaceValue        = Math.Round(Math.Abs(tx.FaceValue), 2),
                 Price            = Math.Round(tx.DirtyPrice, 4),
                 Consideration    = Math.Round(tx.Consideration, 2),
