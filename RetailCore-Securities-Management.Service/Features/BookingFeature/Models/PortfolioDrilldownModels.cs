@@ -251,6 +251,8 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature.Model
         public string ApprovalStatus { get; set; }
         /// <summary>"Posted" | "Not Posted"</summary>
         public string PostingStatus { get; set; }
+        /// <summary>"Settled" | "Unsettled" | "Processing" | "Failed"</summary>
+        public string SettlementStatus { get; set; }
         public DateTime TradeDate { get; set; }
     }
 
