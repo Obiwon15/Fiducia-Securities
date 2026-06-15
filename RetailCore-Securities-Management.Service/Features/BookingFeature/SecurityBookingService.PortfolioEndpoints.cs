@@ -949,6 +949,16 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                 spName = sp?.SubPortfolioName ?? booking.SubPortfolioName ?? string.Empty;
             }
 
+
+            // GL account-name lookup
+            PortfolioCategory? pc = null;
+            if (booking != null)
+            {
+                var pcs = await _repoGLMapping.GetAsync(p => p.Category == booking.Portfolio_Type_Category);
+                pc = pcs.FirstOrDefault();
+            }
+            var accountNames = BuildAccountNameLookup(pc);
+
             // Status pipeline
             var pipeline = new List<string> { "Created" };
             if (tx.IsCompleted)     pipeline.Add("Approved");
