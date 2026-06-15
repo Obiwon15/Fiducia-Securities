@@ -238,6 +238,8 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature.Model
         public Guid TransactionId { get; set; }
         public string TradeReference { get; set; }
         public string TradeType { get; set; }          // "Buy" | "Sell" | etc.
+        public decimal FaceValue { get; set; }
+        public DateOnly ValueDate { get; set; }
         public decimal CleanPrice { get; set; }
         public decimal DirtyPrice { get; set; }
         public decimal Yield { get; set; }
@@ -324,7 +326,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature.Model
 
     public class GLAccount
     {
-        public string Name { get; set; }          // Narration as GL name
+        public string Name { get; set; }
         public string AccountNumber { get; set; }
     }
 
@@ -383,6 +385,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature.Model
     public class GLPostingRow
     {
         public DateTime PostingDate { get; set; }
+        public string PostingReference { get; set; }
         public string DebitEntry { get; set; }
         public string DebitAccountNumber { get; set; }
         public decimal DebitAmount { get; set; }

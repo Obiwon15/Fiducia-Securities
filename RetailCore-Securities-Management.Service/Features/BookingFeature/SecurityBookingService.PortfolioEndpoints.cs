@@ -1,6 +1,7 @@
 using RetailCore_Securities_Management.Domain.Common;
 using RetailCore_Securities_Management.Domain.Entities;
 using RetailCore_Securities_Management.Domain.Entities.Booking;
+using RetailCore_Securities_Management.Domain.Entities.GLMapping;
 using RetailCore_Securities_Management.Domain.Entities.MarkToMarket;
 using RetailCore_Securities_Management.Domain.Models;
 using RetailCore_Securities_Management.Service.Features.ActivityLogFeatures;
@@ -74,6 +75,52 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
         };
 
         /// <summary>
+        /// Effective book value for a holding.
+        /// BookValue is updated by the EIR engine; fall back to Consideration if not yet set.
+        /// SettledBookValue / UnsettledBookValue DB columns are never written by the booking
+        /// pipeline and are always 0 — never use them for BV calculations.
+        /// </summary>
+        private static decimal BvOf(SecurityBooking b) =>
+            b.BookValue != 0 ? b.BookValue : b.Consideration;
+
+        /// <summary>
+        /// Build a { accountNumber → accountName } lookup from the PortfolioCategory entity
+        /// so GL entries show the human-readable account name instead of the raw narration.
+        /// Falls back to narration text in the caller when an account number is not mapped.
+        /// </summary>
+        private static Dictionary<string, string> BuildAccountNameLookup(PortfolioCategory? pc)
+        {
+            var d = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+            if (pc == null) return d;
+
+            void Add(string? num, string? name)
+            {
+                if (!string.IsNullOrWhiteSpace(num) && !string.IsNullOrWhiteSpace(name))
+                    d.TryAdd(num, name);
+            }
+
+            Add(pc.FaceValueAccount, pc.FaceValueAccountName);
+            Add(pc.CouponRecievableAccount, pc.CouponRecievableAccountName);
+            Add(pc.Discount_PremiumAccount, pc.Discount_PremiumAccountName);
+            Add(pc.PremiumAccount, pc.PremiumAccountName);
+            Add(pc.PorLAccount, pc.PorLAccountName);
+            Add(pc.NewInvestmentAccount, pc.NewInvestmentAccountName);
+            Add(pc.Mtm_Adjustment_Account, pc.Mtm_Adjustment_AccountName);
+            Add(pc.CBN_NostroAccount, pc.CBN_NostroAccountName);
+            Add(pc.ReserveAccount, pc.ReserveAccountName);
+            Add(pc.InterestIncomeAccount, pc.InterestIncomeAccountName);
+            Add(pc.InterestBearingNetSettlementAccount, pc.InterestBearingNetSettlementAccountName);
+            Add(pc.DiscountNetSettlementAccount, pc.DiscountNetSettlementAccountName);
+            Add(pc.InterestBearingConsiderationAccount, pc.InterestBearingConsiderationAccountName);
+            Add(pc.DiscountConsiderationAccount, pc.DiscountConsiderationAccountName);
+            Add(pc.ShortSaleHoldingAccount, pc.ShortSaleHoldingAccountName);
+            Add(pc.InterestExpenseAccount, pc.InterestExpenseAccountName);
+            Add(pc.AccruedInterestPayableAccount, pc.AccruedInterestPayableAccountName);
+
+            return d;
+        }
+
+        /// <summary>
         /// Parse JournalPayload JSON safely; returns null on failure.
         /// </summary>
         private static JournalPostModel? TryParseJournal(string payload)
@@ -123,10 +170,10 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                 .ToList();
 
             // ── 2. Balances ───────────────────────────────────────────────────
-            var totalBV   = holdings.Sum(b => b.BookValue != 0 ? b.BookValue : b.SettledBookValue + b.UnsettledBookValue);
-            var totalMtm  = holdings.Sum(b => b.Mtm_Adjustment_Amount);
-            var settledBV = holdings.Sum(b => b.SettledBookValue);
-            var unsettBV  = holdings.Sum(b => b.UnsettledBookValue);
+            var totalBV = holdings.Sum(BvOf);
+            var totalMtm = holdings.Sum(b => b.Mtm_Adjustment_Amount);
+            var settledBV = holdings.Where(b => b.SettlementStatus == SettlementStatus.Settled).Sum(BvOf);
+            var unsettBV = holdings.Where(b => b.SettlementStatus == SettlementStatus.UnSettled).Sum(BvOf);
             var settledMtm = totalBV > 0 && settledBV > 0 ? totalMtm * (settledBV / totalBV) : 0m;
 
             var balances = new PortfolioBalances
@@ -144,7 +191,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
             var realizedPL = sells.Sum(b => b.Consideration - (Math.Abs(b.FaceValue) + b.Discount_Premium));
 
             // Weighted Average EIR: Σ(BV × PortfolioEIR) / ΣBV
-            var eirNum  = holdings.Sum(b => b.PortfolioEIR * (b.BookValue != 0 ? b.BookValue : b.SettledBookValue + b.UnsettledBookValue));
+            var eirNum = holdings.Sum(b => b.PortfolioEIR * BvOf(b));
             var avgEIR  = totalBV > 0 ? eirNum / totalBV : 0m;
 
             // Weighted Average Yield: from Product.CouponRate
@@ -269,12 +316,12 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                 var spEnt  = spId != Guid.Empty && subPortfolioEntities.TryGetValue(spId, out var s) ? s : null;
                 var items  = g.ToList();
 
-                var bv     = items.Sum(b => b.BookValue != 0 ? b.BookValue : b.SettledBookValue + b.UnsettledBookValue);
+                var bv = items.Sum(BvOf);
                 var mtm    = items.Sum(b => b.Mtm_Adjustment_Amount);
-                var sBV    = items.Sum(b => b.SettledBookValue);
-                var uBV    = items.Sum(b => b.UnsettledBookValue);
-                var sFV    = items.Sum(b => b.SettledFaceValue);
-                var uFV    = items.Sum(b => b.UnsettledFaceValue);
+                var sBV = items.Where(b => b.SettlementStatus == SettlementStatus.Settled).Sum(BvOf);
+                var uBV = items.Where(b => b.SettlementStatus == SettlementStatus.UnSettled).Sum(BvOf);
+                var sFV = items.Where(b => b.SettlementStatus == SettlementStatus.Settled).Sum(b => b.FaceValue);
+                var uFV = items.Where(b => b.SettlementStatus == SettlementStatus.UnSettled).Sum(b => b.FaceValue);
                 var fv     = items.Sum(b => b.FaceValue);
 
                 // Settled MV split
@@ -282,7 +329,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                 var uMV = bv > 0 && uBV > 0 ? uBV + mtm * (uBV / bv) : uBV;
 
                 // Weighted EIR
-                var eirN  = items.Sum(b => b.PortfolioEIR * (b.BookValue != 0 ? b.BookValue : b.SettledBookValue + b.UnsettledBookValue));
+                var eirN  = items.Sum(b => b.PortfolioEIR * BvOf(b));
                 var spEIR = bv > 0 ? eirN / bv : 0m;
 
                 // Realized P&L for this sub-portfolio
@@ -370,9 +417,9 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
             var spEnt = (await _repoSubPortfolio.GetAsync(sp => sp.Id == subPortfolioId)).FirstOrDefault();
 
             // ── 3. KPIs ───────────────────────────────────────────────────────
-            var totalBV = holdings.Sum(b => b.BookValue != 0 ? b.BookValue : b.SettledBookValue + b.UnsettledBookValue);
+            var totalBV = holdings.Sum(BvOf);
             var totalMtm = holdings.Sum(b => b.Mtm_Adjustment_Amount);
-            var eirNum   = holdings.Sum(b => b.PortfolioEIR * (b.BookValue != 0 ? b.BookValue : b.SettledBookValue + b.UnsettledBookValue));
+            var eirNum   = holdings.Sum(b => b.PortfolioEIR * BvOf(b));
             var avgEIR   = totalBV > 0 ? eirNum / totalBV : 0m;
             var realizedPL = sells.Sum(b => b.Consideration - (Math.Abs(b.FaceValue) + b.Discount_Premium));
 
@@ -396,17 +443,17 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                 var sample  = g.OrderByDescending(b => b.Updated_At).First();
                 products.TryGetValue(g.Key, out var prod);
 
-                var bv    = g.Sum(b => b.BookValue != 0 ? b.BookValue : b.SettledBookValue + b.UnsettledBookValue);
+                var bv    = g.Sum(BvOf);
                 var mtm   = g.Sum(b => b.Mtm_Adjustment_Amount);
-                var sBV   = g.Sum(b => b.SettledBookValue);
-                var uBV   = g.Sum(b => b.UnsettledBookValue);
-                var sFV   = g.Sum(b => b.SettledFaceValue);
-                var uFV   = g.Sum(b => b.UnsettledFaceValue);
+                var sBV = g.Where(b => b.SettlementStatus == SettlementStatus.Settled).Sum(BvOf);
+                var uBV = g.Where(b => b.SettlementStatus == SettlementStatus.UnSettled).Sum(BvOf);
+                var sFV = g.Where(b => b.SettlementStatus == SettlementStatus.Settled).Sum(b => b.FaceValue);
+                var uFV = g.Where(b => b.SettlementStatus == SettlementStatus.UnSettled).Sum(b => b.FaceValue);
                 var fv    = g.Sum(b => b.FaceValue);
                 var sMV   = bv > 0 && sBV > 0 ? sBV + mtm * (sBV / bv) : sBV;
                 var uMV   = bv > 0 && uBV > 0 ? uBV + mtm * (uBV / bv) : uBV;
 
-                var iEirNum = g.Sum(b => b.PortfolioEIR * (b.BookValue != 0 ? b.BookValue : b.SettledBookValue + b.UnsettledBookValue));
+                var iEirNum = g.Sum(b => b.PortfolioEIR * BvOf(b));
                 var iEIR    = bv > 0 ? iEirNum / bv : 0m;
 
                 var iSells   = sells.Where(b => b.ProductId == g.Key).ToList();
@@ -461,10 +508,10 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                 TotalFaceValue         = Math.Round(holdings.Sum(b => b.FaceValue), 2),
                 TotalBookValue         = Math.Round(totalBV, 2),
                 TotalMarketValue       = Math.Round(totalBV + totalMtm, 2),
-                SettledFaceValue       = Math.Round(holdings.Sum(b => b.SettledFaceValue), 2),
-                UnsettledFaceValue     = Math.Round(holdings.Sum(b => b.UnsettledFaceValue), 2),
-                SettledBookValue       = Math.Round(holdings.Sum(b => b.SettledBookValue), 2),
-                UnsettledBookValue     = Math.Round(holdings.Sum(b => b.UnsettledBookValue), 2),
+                SettledFaceValue       = Math.Round(holdings.Where(b => b.SettlementStatus == SettlementStatus.Settled).Sum(b => b.FaceValue), 2),
+                UnsettledFaceValue     = Math.Round(holdings.Where(b => b.SettlementStatus == SettlementStatus.UnSettled).Sum(b => b.FaceValue), 2),
+                SettledBookValue       = Math.Round(holdings.Where(b => b.SettlementStatus == SettlementStatus.Settled).Sum(BvOf), 2),
+                UnsettledBookValue     = Math.Round(holdings.Where(b => b.SettlementStatus == SettlementStatus.UnSettled).Sum(BvOf), 2),
                 UnrealizedPLOrOCI      = Math.Round(totalMtm, 2),
                 RealizedPL             = Math.Round(realizedPL, 2),
                 AccruedInterest        = Math.Round(holdings.Sum(b => b.AccruedInterest), 2),
@@ -534,7 +581,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                 DayCountBasis   = product != null ? CountBasisDescription(product.CountBasis) : "N/A"
             };
 
-            var bv  = booking.BookValue != 0 ? booking.BookValue : booking.SettledBookValue + booking.UnsettledBookValue;
+            var bv = BvOf(booking);
             var mv  = bv + booking.Mtm_Adjustment_Amount;
 
             var response = new InstrumentDetailResponse
@@ -639,6 +686,8 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                     TransactionId    = t.Id,
                     TradeReference   = t.JournalPostingReference ?? t.Id.ToString(),
                     TradeType        = isSell ? "Sell" : t.BookingTransactionType.ToString(),
+                    FaceValue        = Math.Round(Math.Abs(t.FaceValue), 2),
+                    ValueDate        = t.ValueDate,
                     CleanPrice       = Math.Round(t.DirtyPrice - t.AccruedInterest, 4),
                     DirtyPrice       = Math.Round(t.DirtyPrice, 4),
                     Yield            = Math.Round(t.Yield, 4),
@@ -671,7 +720,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
             var booking = await _repo.GetBy(b => b.Id == bookingId);
             if (booking == null) throw new ValidationException("Booking not found.");
 
-            var bv = booking.BookValue != 0 ? booking.BookValue : booking.SettledBookValue + booking.UnsettledBookValue;
+            var bv = BvOf(booking);
 
             var mtmRecords = (await _repoMtmInstrument.GetAsync(m => m.InstrumentName == booking.SecurityName))
                 .OrderByDescending(m => m.RevaluationDate)
@@ -761,11 +810,23 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
         public async Task<AppResponse<GLEntriesTabResponse>> GetInstrumentGLEntries(
             Guid bookingId, int page, int pageSize, AppUser user)
         {
+            var booking = await _repo.GetBy(b => b.Id == bookingId);
+
+            // Load GL account-name lookup for this booking's portfolio category
+            PortfolioCategory? pc = null;
+            if (booking != null)
+            {
+                var pcs = await _repoGLMapping.GetAsync(p => p.Category == booking.Portfolio_Type_Category);
+                pc = pcs.FirstOrDefault();
+            }
+            var accountNames = BuildAccountNameLookup(pc);
+
             var transactions = (await _repoSecurityTransaction.GetAsync(t => t.SecurityBookingId == bookingId))
                 .OrderByDescending(t => t.Created_At)
                 .ToList();
 
-            // Expand each transaction into debit/credit rows
+            // Emit every debit entry as its own row and every credit entry as its own row.
+            // This avoids null on either side when debit/credit counts differ.
             var allRows = new List<GLEntryRow>();
             foreach (var t in transactions)
             {
@@ -774,22 +835,39 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
 
                 var eventLabel = TransactionEventLabel(t.BookingTransactionType);
                 var maxLen     = Math.Max(journal.debitEntries.Count, journal.creditEntries.Count);
+                var txRef = t.JournalPostingReference ?? t.Id.ToString();
 
-                for (int i = 0; i < maxLen; i++)
+                // One row per debit entry
+                foreach (var dr in journal.debitEntries)
                 {
-                    var dr = i < journal.debitEntries.Count  ? journal.debitEntries[i]  : null;
-                    var cr = i < journal.creditEntries.Count ? journal.creditEntries[i] : null;
-
+                    var name = accountNames.TryGetValue(dr.debitAccountNumber ?? string.Empty, out var n) ? n : dr.debitNarration;
                     allRows.Add(new GLEntryRow
                     {
-                        Event           = eventLabel,
+                        Event = eventLabel,
                         TransactionDate = t.Created_At,
-                        ValueDate       = t.ValueDate,
-                        TransactionId   = t.JournalPostingReference ?? t.Id.ToString(),
-                        DebitEntry      = dr != null ? new GLAccount { Name = dr.debitNarration, AccountNumber = dr.debitAccountNumber } : null,
-                        DebitAmount     = dr?.debitAmount ?? 0,
-                        CreditEntry     = cr != null ? new GLAccount { Name = cr.creditNarration, AccountNumber = cr.creditAccountNumber } : null,
-                        CreditAmount    = cr?.creditAmount ?? 0
+                        ValueDate = t.ValueDate,
+                        TransactionId = txRef,
+                        DebitEntry = new GLAccount { Name = name, AccountNumber = dr.debitAccountNumber ?? string.Empty },
+                        DebitAmount = dr.debitAmount,
+                        CreditEntry = null,
+                        CreditAmount = 0
+                    });
+                }
+
+                // One row per credit entry
+                foreach (var cr in journal.creditEntries)
+                {
+                    var name = accountNames.TryGetValue(cr.creditAccountNumber ?? string.Empty, out var n) ? n : cr.creditNarration;
+                    allRows.Add(new GLEntryRow
+                    {
+                        Event = eventLabel,
+                        TransactionDate = t.Created_At,
+                        ValueDate = t.ValueDate,
+                        TransactionId = txRef,
+                        DebitEntry = null,
+                        DebitAmount = 0,
+                        CreditEntry = new GLAccount { Name = name, AccountNumber = cr.creditAccountNumber ?? string.Empty },
+                        CreditAmount = cr.creditAmount
                     });
                 }
             }
@@ -871,6 +949,15 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                 spName = sp?.SubPortfolioName ?? booking.SubPortfolioName ?? string.Empty;
             }
 
+            // GL account-name lookup
+            PortfolioCategory? pc = null;
+            if (booking != null)
+            {
+                var pcs = await _repoGLMapping.GetAsync(p => p.Category == booking.Portfolio_Type_Category);
+                pc = pcs.FirstOrDefault();
+            }
+            var accountNames = BuildAccountNameLookup(pc);
+
             // Status pipeline
             var pipeline = new List<string> { "Created" };
             if (tx.IsCompleted)     pipeline.Add("Approved");
@@ -878,7 +965,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
             if (tx.IsSettlementSuccessful || tx.SettlementStatus == SettlementStatus.Settled) pipeline.Add("Settled");
 
             // GL Posting (from JournalPayload)
-            var glPosting = BuildGLPostingRows(tx.JournalPayload, tx.Created_At);
+            var glPosting = BuildGLPostingRows(tx.JournalPayload, tx.Created_At, accountNames, tx.JournalPostingReference);
 
             // Settlement Posting — from settlement-type sibling transactions
             var settlementTxs = booking != null
@@ -886,10 +973,10 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                     t.SecurityBookingId == tx.SecurityBookingId
                  && t.BookingTransactionType == BookingTransactionType.Settlement)).ToList()
                 : new List<SecurityTransaction>();
-
+            
             var settlementPosting = settlementTxs
-                .SelectMany(st => BuildGLPostingRows(st.JournalPayload, st.Created_At))
-                .ToList();
+                           .SelectMany(st => BuildGLPostingRows(st.JournalPayload, st.Created_At, accountNames, st.JournalPostingReference))
+                           .ToList();
 
             // Activity Log
             var activityLogs = new List<ActivityLogEntry>();
@@ -912,6 +999,11 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                        || tx.TradeDirection == TradeDirection.Sell;
             var fees    = (tx.FMDQCharge ?? 0) + (tx.CustodyFee ?? 0) + (tx.WithHoldingTax ?? 0) + (tx.SecAndFMDQCharge ?? 0);
 
+            // Counterparty: prefer transaction-level field; fall back to booking.CounterPartyName
+            var counterparty = isSell
+                ? (tx.SellCounterParty ?? booking?.CounterPartyName ?? string.Empty)
+                : (tx.BuyCounterParty ?? booking?.CounterPartyName ?? string.Empty);
+
             var response = new TradeDetailsResponse
             {
                 TradeReference   = tx.JournalPostingReference ?? tx.Id.ToString(),
@@ -922,7 +1014,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                 TradeDate        = tx.Created_At,
                 ValueDate        = tx.ValueDate.ToDateTime(TimeOnly.MinValue),
                 SettlementDate   = tx.SettleDate,
-                Counterparty     = isSell ? (tx.SellCounterParty ?? string.Empty) : (tx.BuyCounterParty ?? string.Empty),
+                Counterparty     = counterparty,
                 FaceValue        = Math.Round(Math.Abs(tx.FaceValue), 2),
                 Price            = Math.Round(tx.DirtyPrice, 4),
                 Consideration    = Math.Round(tx.Consideration, 2),
@@ -937,29 +1029,47 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
             return new AppResponse<TradeDetailsResponse>(response, "Trade Details");
         }
 
-        private static List<GLPostingRow> BuildGLPostingRows(string? payload, DateTime postingDate)
+        /// <summary>
+        /// Expand a JournalPayload into GL posting rows.
+        /// Pairs debit[i] with credit[i] — if counts differ, orphan entries get empty strings on the other side.
+        /// Account names resolved from <paramref name="accountNames"/> lookup (falls back to narration).
+        /// </summary>
+        private static List<GLPostingRow> BuildGLPostingRows(
+            string? payload,
+            DateTime postingDate,
+            Dictionary<string, string>? accountNames = null,
+            string? postingReference = null)
         {
             var journal = TryParseJournal(payload);
             if (journal == null) return new List<GLPostingRow>();
+
+            accountNames ??= new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+
+            string ResolveName(string? accountNumber, string? narration)
+            {
+                if (!string.IsNullOrEmpty(accountNumber) && accountNames.TryGetValue(accountNumber, out var n)) return n;
+                return narration ?? string.Empty;
+            }
 
             var rows = new List<GLPostingRow>();
             var maxLen = Math.Max(journal.debitEntries.Count, journal.creditEntries.Count);
 
             for (int i = 0; i < maxLen; i++)
             {
-                var dr = i < journal.debitEntries.Count  ? journal.debitEntries[i]  : null;
+                var dr = i < journal.debitEntries.Count ? journal.debitEntries[i] : null;
                 var cr = i < journal.creditEntries.Count ? journal.creditEntries[i] : null;
 
                 rows.Add(new GLPostingRow
                 {
-                    PostingDate         = postingDate,
-                    DebitEntry          = dr?.debitNarration ?? string.Empty,
-                    DebitAccountNumber  = dr?.debitAccountNumber ?? string.Empty,
-                    DebitAmount         = dr?.debitAmount ?? 0,
-                    CreditEntry         = cr?.creditNarration ?? string.Empty,
+                    PostingDate = postingDate,
+                    PostingReference = postingReference ?? string.Empty,
+                    DebitEntry = ResolveName(dr?.debitAccountNumber, dr?.debitNarration),
+                    DebitAccountNumber = dr?.debitAccountNumber ?? string.Empty,
+                    DebitAmount = dr?.debitAmount ?? 0,
+                    CreditEntry = ResolveName(cr?.creditAccountNumber, cr?.creditNarration),
                     CreditAccountNumber = cr?.creditAccountNumber ?? string.Empty,
-                    CreditAmount        = cr?.creditAmount ?? 0,
-                    PostingDescription  = journal.reconciliationRemarks ?? string.Empty
+                    CreditAmount = cr?.creditAmount ?? 0,
+                    PostingDescription = journal.reconciliationRemarks ?? string.Empty
                 });
             }
 
