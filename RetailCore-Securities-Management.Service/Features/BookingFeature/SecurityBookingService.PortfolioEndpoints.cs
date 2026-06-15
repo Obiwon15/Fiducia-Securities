@@ -837,21 +837,37 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                 var maxLen     = Math.Max(journal.debitEntries.Count, journal.creditEntries.Count);
                 var txRef = t.JournalPostingReference ?? t.Id.ToString();
 
-                for (int i = 0; i < maxLen; i++)
+                // One row per debit entry
+                foreach (var dr in journal.debitEntries)
                 {
-                    var dr = i < journal.debitEntries.Count  ? journal.debitEntries[i]  : null;
-                    var cr = i < journal.creditEntries.Count ? journal.creditEntries[i] : null;
-
+                    var name = accountNames.TryGetValue(dr.debitAccountNumber ?? string.Empty, out var n) ? n : dr.debitNarration;
                     allRows.Add(new GLEntryRow
                     {
-                        Event           = eventLabel,
+                        Event = eventLabel,
                         TransactionDate = t.Created_At,
-                        ValueDate       = t.ValueDate,
-                        TransactionId   = t.JournalPostingReference ?? t.Id.ToString(),
-                        DebitEntry      = dr != null ? new GLAccount { Name = dr.debitNarration, AccountNumber = dr.debitAccountNumber } : null,
-                        DebitAmount     = dr?.debitAmount ?? 0,
-                        CreditEntry     = cr != null ? new GLAccount { Name = cr.creditNarration, AccountNumber = cr.creditAccountNumber } : null,
-                        CreditAmount    = cr?.creditAmount ?? 0
+                        ValueDate = t.ValueDate,
+                        TransactionId = txRef,
+                        DebitEntry = new GLAccount { Name = name, AccountNumber = dr.debitAccountNumber ?? string.Empty },
+                        DebitAmount = dr.debitAmount,
+                        CreditEntry = null,
+                        CreditAmount = 0
+                    });
+                }
+
+                // One row per credit entry
+                foreach (var cr in journal.creditEntries)
+                {
+                    var name = accountNames.TryGetValue(cr.creditAccountNumber ?? string.Empty, out var n) ? n : cr.creditNarration;
+                    allRows.Add(new GLEntryRow
+                    {
+                        Event = eventLabel,
+                        TransactionDate = t.Created_At,
+                        ValueDate = t.ValueDate,
+                        TransactionId = txRef,
+                        DebitEntry = null,
+                        DebitAmount = 0,
+                        CreditEntry = new GLAccount { Name = name, AccountNumber = cr.creditAccountNumber ?? string.Empty },
+                        CreditAmount = cr.creditAmount
                     });
                 }
             }
