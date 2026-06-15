@@ -594,10 +594,10 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                 Metadata               = metadata,
                 TotalFaceValue         = Math.Round(booking.FaceValue, 2),
                 TotalBookValue         = Math.Round(bv, 2),
-                SettledFaceValue       = Math.Round(booking.SettledFaceValue, 2),
-                UnsettledFaceValue     = Math.Round(booking.UnsettledFaceValue, 2),
-                SettledBookValue       = Math.Round(booking.SettledBookValue, 2),
-                UnsettledBookValue     = Math.Round(booking.UnsettledBookValue, 2),
+                SettledFaceValue       = booking.ValueDate <= DateOnly.FromDateTime(DateTime.Today) ? Math.Round(booking.FaceValue, 2) : 0m,
+                UnsettledFaceValue     = booking.ValueDate > DateOnly.FromDateTime(DateTime.Today) ? Math.Round(booking.FaceValue, 2) : 0m,
+                SettledBookValue       = booking.ValueDate <= DateOnly.FromDateTime(DateTime.Today) ? Math.Round(bv, 2) : 0m,
+                UnsettledBookValue     = booking.ValueDate > DateOnly.FromDateTime(DateTime.Today) ? Math.Round(bv, 2) : 0m,
                 MarketValue            = Math.Round(mv, 2),
                 CleanPrice             = Math.Round(booking.Price, 4),
                 DirtyPrice             = Math.Round(booking.DirtyPrice, 4),
@@ -696,6 +696,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                     RealizedPL       = realPL.HasValue ? Math.Round(realPL.Value, 2) : null,
                     ApprovalStatus   = t.IsCompleted ? "Approved" : "Pending",
                     PostingStatus    = t.IsJournalPosted ? "Posted" : "Not Posted",
+                    SettlementStatus = t.SettlementStatus == Domain.Common.SettlementStatus.UnSettled ? "Unsettled" : t.SettlementStatus.ToString(),
                     TradeDate        = t.Created_At
                 };
             }).ToList();
@@ -1031,7 +1032,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
 
         /// <summary>
         /// Expand a JournalPayload into GL posting rows.
-        /// Pairs debit[i] with credit[i] — if counts differ, orphan entries get empty strings on the other side.
+        /// One row per debit entry, then one row per credit entry (no zip-pairing).
         /// Account names resolved from <paramref name="accountNames"/> lookup (falls back to narration).
         /// </summary>
         private static List<GLPostingRow> BuildGLPostingRows(
@@ -1051,25 +1052,38 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                 return narration ?? string.Empty;
             }
 
+            var description = journal.reconciliationRemarks ?? string.Empty;
             var rows = new List<GLPostingRow>();
-            var maxLen = Math.Max(journal.debitEntries.Count, journal.creditEntries.Count);
 
-            for (int i = 0; i < maxLen; i++)
+            foreach (var dr in journal.debitEntries)
             {
-                var dr = i < journal.debitEntries.Count ? journal.debitEntries[i] : null;
-                var cr = i < journal.creditEntries.Count ? journal.creditEntries[i] : null;
-
                 rows.Add(new GLPostingRow
                 {
                     PostingDate = postingDate,
                     PostingReference = postingReference ?? string.Empty,
-                    DebitEntry = ResolveName(dr?.debitAccountNumber, dr?.debitNarration),
-                    DebitAccountNumber = dr?.debitAccountNumber ?? string.Empty,
-                    DebitAmount = dr?.debitAmount ?? 0,
-                    CreditEntry = ResolveName(cr?.creditAccountNumber, cr?.creditNarration),
-                    CreditAccountNumber = cr?.creditAccountNumber ?? string.Empty,
-                    CreditAmount = cr?.creditAmount ?? 0,
-                    PostingDescription = journal.reconciliationRemarks ?? string.Empty
+                    DebitEntry = ResolveName(dr.debitAccountNumber, dr.debitNarration),
+                    DebitAccountNumber = dr.debitAccountNumber ?? string.Empty,
+                    DebitAmount = dr.debitAmount,
+                    CreditEntry = string.Empty,
+                    CreditAccountNumber = string.Empty,
+                    CreditAmount = 0,
+                    PostingDescription = description
+                });
+            }
+
+            foreach (var cr in journal.creditEntries)
+            {
+                rows.Add(new GLPostingRow
+                {
+                    PostingDate = postingDate,
+                    PostingReference = postingReference ?? string.Empty,
+                    DebitEntry = string.Empty,
+                    DebitAccountNumber = string.Empty,
+                    DebitAmount = 0,
+                    CreditEntry = ResolveName(cr.creditAccountNumber, cr.creditNarration),
+                    CreditAccountNumber = cr.creditAccountNumber ?? string.Empty,
+                    CreditAmount = cr.creditAmount,
+                    PostingDescription = description
                 });
             }
 
