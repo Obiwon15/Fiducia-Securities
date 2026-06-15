@@ -1034,29 +1034,42 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
         /// Pairs debit[i] with credit[i] — if counts differ, orphan entries get empty strings on the other side.
         /// Account names resolved from <paramref name="accountNames"/> lookup (falls back to narration).
         /// </summary>
-        private static List<GLPostingRow> BuildGLPostingRows(string? payload, DateTime postingDate)
+        private static List<GLPostingRow> BuildGLPostingRows(
+            string? payload,
+            DateTime postingDate,
+            Dictionary<string, string>? accountNames = null,
+            string? postingReference = null)
         {
             var journal = TryParseJournal(payload);
             if (journal == null) return new List<GLPostingRow>();
+
+            accountNames ??= new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+
+            string ResolveName(string? accountNumber, string? narration)
+            {
+                if (!string.IsNullOrEmpty(accountNumber) && accountNames.TryGetValue(accountNumber, out var n)) return n;
+                return narration ?? string.Empty;
+            }
 
             var rows = new List<GLPostingRow>();
             var maxLen = Math.Max(journal.debitEntries.Count, journal.creditEntries.Count);
 
             for (int i = 0; i < maxLen; i++)
             {
-                var dr = i < journal.debitEntries.Count  ? journal.debitEntries[i]  : null;
+                var dr = i < journal.debitEntries.Count ? journal.debitEntries[i] : null;
                 var cr = i < journal.creditEntries.Count ? journal.creditEntries[i] : null;
 
                 rows.Add(new GLPostingRow
                 {
-                    PostingDate         = postingDate,
-                    DebitEntry          = dr?.debitNarration ?? string.Empty,
-                    DebitAccountNumber  = dr?.debitAccountNumber ?? string.Empty,
-                    DebitAmount         = dr?.debitAmount ?? 0,
-                    CreditEntry         = cr?.creditNarration ?? string.Empty,
+                    PostingDate = postingDate,
+                    PostingReference = postingReference ?? string.Empty,
+                    DebitEntry = ResolveName(dr?.debitAccountNumber, dr?.debitNarration),
+                    DebitAccountNumber = dr?.debitAccountNumber ?? string.Empty,
+                    DebitAmount = dr?.debitAmount ?? 0,
+                    CreditEntry = ResolveName(cr?.creditAccountNumber, cr?.creditNarration),
                     CreditAccountNumber = cr?.creditAccountNumber ?? string.Empty,
-                    CreditAmount        = cr?.creditAmount ?? 0,
-                    PostingDescription  = journal.reconciliationRemarks ?? string.Empty
+                    CreditAmount = cr?.creditAmount ?? 0,
+                    PostingDescription = journal.reconciliationRemarks ?? string.Empty
                 });
             }
 
