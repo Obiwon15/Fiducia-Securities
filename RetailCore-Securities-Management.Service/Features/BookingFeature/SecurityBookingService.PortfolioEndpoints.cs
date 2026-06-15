@@ -581,7 +581,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                 DayCountBasis   = product != null ? CountBasisDescription(product.CountBasis) : "N/A"
             };
 
-            var bv  = booking.BookValue != 0 ? booking.BookValue : booking.SettledBookValue + booking.UnsettledBookValue;
+            var bv = BvOf(booking);
             var mv  = bv + booking.Mtm_Adjustment_Amount;
 
             var response = new InstrumentDetailResponse
