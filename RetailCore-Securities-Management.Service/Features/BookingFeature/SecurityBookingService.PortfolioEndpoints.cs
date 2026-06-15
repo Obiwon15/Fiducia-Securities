@@ -329,7 +329,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                 var uMV = bv > 0 && uBV > 0 ? uBV + mtm * (uBV / bv) : uBV;
 
                 // Weighted EIR
-                var eirN  = items.Sum(b => b.PortfolioEIR * (b.BookValue != 0 ? b.BookValue : b.SettledBookValue + b.UnsettledBookValue));
+                var eirN  = items.Sum(b => b.PortfolioEIR * BvOf(b));
                 var spEIR = bv > 0 ? eirN / bv : 0m;
 
                 // Realized P&L for this sub-portfolio
