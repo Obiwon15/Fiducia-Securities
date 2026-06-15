@@ -686,6 +686,8 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                     TransactionId    = t.Id,
                     TradeReference   = t.JournalPostingReference ?? t.Id.ToString(),
                     TradeType        = isSell ? "Sell" : t.BookingTransactionType.ToString(),
+                    FaceValue        = Math.Round(Math.Abs(t.FaceValue), 2),
+                    ValueDate        = t.ValueDate,
                     CleanPrice       = Math.Round(t.DirtyPrice - t.AccruedInterest, 4),
                     DirtyPrice       = Math.Round(t.DirtyPrice, 4),
                     Yield            = Math.Round(t.Yield, 4),
