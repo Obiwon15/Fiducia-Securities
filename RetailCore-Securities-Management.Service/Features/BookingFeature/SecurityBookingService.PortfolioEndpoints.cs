@@ -1032,7 +1032,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
 
         /// <summary>
         /// Expand a JournalPayload into GL posting rows.
-        /// Pairs debit[i] with credit[i] — if counts differ, orphan entries get empty strings on the other side.
+        /// One row per debit entry, then one row per credit entry (no zip-pairing).
         /// Account names resolved from <paramref name="accountNames"/> lookup (falls back to narration).
         /// </summary>
         private static List<GLPostingRow> BuildGLPostingRows(
@@ -1052,25 +1052,38 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                 return narration ?? string.Empty;
             }
 
+            var description = journal.reconciliationRemarks ?? string.Empty;
             var rows = new List<GLPostingRow>();
-            var maxLen = Math.Max(journal.debitEntries.Count, journal.creditEntries.Count);
 
-            for (int i = 0; i < maxLen; i++)
+            foreach (var dr in journal.debitEntries)
             {
-                var dr = i < journal.debitEntries.Count ? journal.debitEntries[i] : null;
-                var cr = i < journal.creditEntries.Count ? journal.creditEntries[i] : null;
-
                 rows.Add(new GLPostingRow
                 {
                     PostingDate = postingDate,
                     PostingReference = postingReference ?? string.Empty,
-                    DebitEntry = ResolveName(dr?.debitAccountNumber, dr?.debitNarration),
-                    DebitAccountNumber = dr?.debitAccountNumber ?? string.Empty,
-                    DebitAmount = dr?.debitAmount ?? 0,
-                    CreditEntry = ResolveName(cr?.creditAccountNumber, cr?.creditNarration),
-                    CreditAccountNumber = cr?.creditAccountNumber ?? string.Empty,
-                    CreditAmount = cr?.creditAmount ?? 0,
-                    PostingDescription = journal.reconciliationRemarks ?? string.Empty
+                    DebitEntry = ResolveName(dr.debitAccountNumber, dr.debitNarration),
+                    DebitAccountNumber = dr.debitAccountNumber ?? string.Empty,
+                    DebitAmount = dr.debitAmount,
+                    CreditEntry = string.Empty,
+                    CreditAccountNumber = string.Empty,
+                    CreditAmount = 0,
+                    PostingDescription = description
+                });
+            }
+
+            foreach (var cr in journal.creditEntries)
+            {
+                rows.Add(new GLPostingRow
+                {
+                    PostingDate = postingDate,
+                    PostingReference = postingReference ?? string.Empty,
+                    DebitEntry = string.Empty,
+                    DebitAccountNumber = string.Empty,
+                    DebitAmount = 0,
+                    CreditEntry = ResolveName(cr.creditAccountNumber, cr.creditNarration),
+                    CreditAccountNumber = cr.creditAccountNumber ?? string.Empty,
+                    CreditAmount = cr.creditAmount,
+                    PostingDescription = description
                 });
             }
 
