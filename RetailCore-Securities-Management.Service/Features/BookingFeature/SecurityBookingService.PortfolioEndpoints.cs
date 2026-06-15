@@ -316,12 +316,12 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                 var spEnt  = spId != Guid.Empty && subPortfolioEntities.TryGetValue(spId, out var s) ? s : null;
                 var items  = g.ToList();
 
-                var bv     = items.Sum(b => b.BookValue != 0 ? b.BookValue : b.SettledBookValue + b.UnsettledBookValue);
+                var bv = items.Sum(BvOf);
                 var mtm    = items.Sum(b => b.Mtm_Adjustment_Amount);
-                var sBV    = items.Sum(b => b.SettledBookValue);
-                var uBV    = items.Sum(b => b.UnsettledBookValue);
-                var sFV    = items.Sum(b => b.SettledFaceValue);
-                var uFV    = items.Sum(b => b.UnsettledFaceValue);
+                var sBV = items.Where(b => b.SettlementStatus == SettlementStatus.Settled).Sum(BvOf);
+                var uBV = items.Where(b => b.SettlementStatus == SettlementStatus.UnSettled).Sum(BvOf);
+                var sFV = items.Where(b => b.SettlementStatus == SettlementStatus.Settled).Sum(b => b.FaceValue);
+                var uFV = items.Where(b => b.SettlementStatus == SettlementStatus.UnSettled).Sum(b => b.FaceValue);
                 var fv     = items.Sum(b => b.FaceValue);
 
                 // Settled MV split
