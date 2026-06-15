@@ -8,6 +8,7 @@ using NPOI.SS.Formula.Functions;
 using RetailCore_Securities_Management.Domain.Common;
 using RetailCore_Securities_Management.Domain.Entities;
 using RetailCore_Securities_Management.Domain.Entities.Booking;
+using RetailCore_Securities_Management.Domain.Entities.GLMapping;
 using RetailCore_Securities_Management.Domain.Entities.MarkToMarket;
 using RetailCore_Securities_Management.Domain.Models;
 using RetailCore_Securities_Management.Infrastructure;
@@ -47,10 +48,10 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
         private readonly ILogger<SecurityBookingService> _logger;
         private readonly IGenericRepository<SubPortfolio> _repoSubPortfolio;
         private readonly IGenericRepository<MarkToMarketInstrument> _repoMtmInstrument;
-
+        private readonly IGenericRepository<PortfolioCategory> _repoGLMapping;
         public SecurityBookingService(IGenericRepository<SecurityBooking> repo, IGenericRepository<SecurityBookingRequest> repoRequest, ISecurityActivityLogService activitylogService, IAccountEntry accountingEntry, IBondCalculationService calculator, IGenericRepository<Product> repoProduct, ISecurityBookingRequestService bookingRequestService, IGenericRepository<SecurityTransaction> repoSecurityTransaction, IGenericRepository<CouponSchedule> repoCouponSchedule, IGenericRepository<CustomerPortfolio> repoCustomerPortfolio,
             IBondCalculationService bondCalculationService, IDiscountCalculatorService discountCalculatorService, IWebHostEnvironment env, IHttpContextAccessor httpContextAccessor, IHttpHelper htppHelper, ILoginService loginService, ILogger<SecurityBookingService> logger, IGenericRepository<SubPortfolio> repoSubPortfolio,
-            IGenericRepository<MarkToMarketInstrument> repoMtmInstrument)
+            IGenericRepository<MarkToMarketInstrument> repoMtmInstrument, IGenericRepository<PortfolioCategory> repoGLMapping)
         {
             _repo = repo;
             _repoRequest = repoRequest;
@@ -71,6 +72,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
             _logger = logger;
             _repoSubPortfolio = repoSubPortfolio;
             _repoMtmInstrument = repoMtmInstrument;
+            _repoGLMapping = repoGLMapping;
         }
 
         public async Task<AppResponse<Guid>> Add(NewBookingModel model, AppUser user, string token)
