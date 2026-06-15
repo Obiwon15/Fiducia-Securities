@@ -417,9 +417,9 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
             var spEnt = (await _repoSubPortfolio.GetAsync(sp => sp.Id == subPortfolioId)).FirstOrDefault();
 
             // ── 3. KPIs ───────────────────────────────────────────────────────
-            var totalBV = holdings.Sum(b => b.BookValue != 0 ? b.BookValue : b.SettledBookValue + b.UnsettledBookValue);
+            var totalBV = holdings.Sum(BvOf);
             var totalMtm = holdings.Sum(b => b.Mtm_Adjustment_Amount);
-            var eirNum   = holdings.Sum(b => b.PortfolioEIR * (b.BookValue != 0 ? b.BookValue : b.SettledBookValue + b.UnsettledBookValue));
+            var eirNum   = holdings.Sum(b => b.PortfolioEIR * BvOf(b));
             var avgEIR   = totalBV > 0 ? eirNum / totalBV : 0m;
             var realizedPL = sells.Sum(b => b.Consideration - (Math.Abs(b.FaceValue) + b.Discount_Premium));
 
@@ -443,17 +443,17 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                 var sample  = g.OrderByDescending(b => b.Updated_At).First();
                 products.TryGetValue(g.Key, out var prod);
 
-                var bv    = g.Sum(b => b.BookValue != 0 ? b.BookValue : b.SettledBookValue + b.UnsettledBookValue);
+                var bv    = g.Sum(BvOf);
                 var mtm   = g.Sum(b => b.Mtm_Adjustment_Amount);
-                var sBV   = g.Sum(b => b.SettledBookValue);
-                var uBV   = g.Sum(b => b.UnsettledBookValue);
-                var sFV   = g.Sum(b => b.SettledFaceValue);
-                var uFV   = g.Sum(b => b.UnsettledFaceValue);
+                var sBV = g.Where(b => b.SettlementStatus == SettlementStatus.Settled).Sum(BvOf);
+                var uBV = g.Where(b => b.SettlementStatus == SettlementStatus.UnSettled).Sum(BvOf);
+                var sFV = g.Where(b => b.SettlementStatus == SettlementStatus.Settled).Sum(b => b.FaceValue);
+                var uFV = g.Where(b => b.SettlementStatus == SettlementStatus.UnSettled).Sum(b => b.FaceValue);
                 var fv    = g.Sum(b => b.FaceValue);
                 var sMV   = bv > 0 && sBV > 0 ? sBV + mtm * (sBV / bv) : sBV;
                 var uMV   = bv > 0 && uBV > 0 ? uBV + mtm * (uBV / bv) : uBV;
 
-                var iEirNum = g.Sum(b => b.PortfolioEIR * (b.BookValue != 0 ? b.BookValue : b.SettledBookValue + b.UnsettledBookValue));
+                var iEirNum = g.Sum(b => b.PortfolioEIR * BvOf(b));
                 var iEIR    = bv > 0 ? iEirNum / bv : 0m;
 
                 var iSells   = sells.Where(b => b.ProductId == g.Key).ToList();
@@ -508,10 +508,10 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                 TotalFaceValue         = Math.Round(holdings.Sum(b => b.FaceValue), 2),
                 TotalBookValue         = Math.Round(totalBV, 2),
                 TotalMarketValue       = Math.Round(totalBV + totalMtm, 2),
-                SettledFaceValue       = Math.Round(holdings.Sum(b => b.SettledFaceValue), 2),
-                UnsettledFaceValue     = Math.Round(holdings.Sum(b => b.UnsettledFaceValue), 2),
-                SettledBookValue       = Math.Round(holdings.Sum(b => b.SettledBookValue), 2),
-                UnsettledBookValue     = Math.Round(holdings.Sum(b => b.UnsettledBookValue), 2),
+                SettledFaceValue       = Math.Round(holdings.Where(b => b.SettlementStatus == SettlementStatus.Settled).Sum(b => b.FaceValue), 2),
+                UnsettledFaceValue     = Math.Round(holdings.Where(b => b.SettlementStatus == SettlementStatus.UnSettled).Sum(b => b.FaceValue), 2),
+                SettledBookValue       = Math.Round(holdings.Where(b => b.SettlementStatus == SettlementStatus.Settled).Sum(BvOf), 2),
+                UnsettledBookValue     = Math.Round(holdings.Where(b => b.SettlementStatus == SettlementStatus.UnSettled).Sum(BvOf), 2),
                 UnrealizedPLOrOCI      = Math.Round(totalMtm, 2),
                 RealizedPL             = Math.Round(realizedPL, 2),
                 AccruedInterest        = Math.Round(holdings.Sum(b => b.AccruedInterest), 2),
