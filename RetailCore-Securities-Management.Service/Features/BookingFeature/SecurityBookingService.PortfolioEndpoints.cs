@@ -1029,6 +1029,11 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
             return new AppResponse<TradeDetailsResponse>(response, "Trade Details");
         }
 
+        /// <summary>
+        /// Expand a JournalPayload into GL posting rows.
+        /// Pairs debit[i] with credit[i] — if counts differ, orphan entries get empty strings on the other side.
+        /// Account names resolved from <paramref name="accountNames"/> lookup (falls back to narration).
+        /// </summary>
         private static List<GLPostingRow> BuildGLPostingRows(string? payload, DateTime postingDate)
         {
             var journal = TryParseJournal(payload);
