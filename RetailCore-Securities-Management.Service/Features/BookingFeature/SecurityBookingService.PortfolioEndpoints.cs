@@ -170,10 +170,10 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                 .ToList();
 
             // ── 2. Balances ───────────────────────────────────────────────────
-            var totalBV   = holdings.Sum(b => b.BookValue != 0 ? b.BookValue : b.SettledBookValue + b.UnsettledBookValue);
-            var totalMtm  = holdings.Sum(b => b.Mtm_Adjustment_Amount);
-            var settledBV = holdings.Sum(b => b.SettledBookValue);
-            var unsettBV  = holdings.Sum(b => b.UnsettledBookValue);
+            var totalBV = holdings.Sum(BvOf);
+            var totalMtm = holdings.Sum(b => b.Mtm_Adjustment_Amount);
+            var settledBV = holdings.Where(b => b.SettlementStatus == SettlementStatus.Settled).Sum(BvOf);
+            var unsettBV = holdings.Where(b => b.SettlementStatus == SettlementStatus.UnSettled).Sum(BvOf);
             var settledMtm = totalBV > 0 && settledBV > 0 ? totalMtm * (settledBV / totalBV) : 0m;
 
             var balances = new PortfolioBalances
@@ -191,7 +191,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
             var realizedPL = sells.Sum(b => b.Consideration - (Math.Abs(b.FaceValue) + b.Discount_Premium));
 
             // Weighted Average EIR: Σ(BV × PortfolioEIR) / ΣBV
-            var eirNum  = holdings.Sum(b => b.PortfolioEIR * (b.BookValue != 0 ? b.BookValue : b.SettledBookValue + b.UnsettledBookValue));
+            var eirNum = holdings.Sum(b => b.PortfolioEIR * BvOf(b));
             var avgEIR  = totalBV > 0 ? eirNum / totalBV : 0m;
 
             // Weighted Average Yield: from Product.CouponRate
