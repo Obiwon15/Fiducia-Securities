@@ -718,7 +718,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
             var booking = await _repo.GetBy(b => b.Id == bookingId);
             if (booking == null) throw new ValidationException("Booking not found.");
 
-            var bv = booking.BookValue != 0 ? booking.BookValue : booking.SettledBookValue + booking.UnsettledBookValue;
+            var bv = BvOf(booking);
 
             var mtmRecords = (await _repoMtmInstrument.GetAsync(m => m.InstrumentName == booking.SecurityName))
                 .OrderByDescending(m => m.RevaluationDate)
