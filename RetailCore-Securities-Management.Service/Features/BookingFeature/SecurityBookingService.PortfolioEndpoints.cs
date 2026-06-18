@@ -813,11 +813,21 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
         {
             var booking = await _repo.GetBy(b => b.Id == bookingId);
 
-            // Load GL account-name lookup for this booking's portfolio category
+
+            // Load GL account-name lookup — must match both Category AND Sub_Category (same
+            // logic AccountEntry.Initialize uses) so the right account numbers are resolved.
             PortfolioCategory? pc = null;
             if (booking != null)
             {
-                var pcs = await _repoGLMapping.GetAsync(p => p.Category == booking.Portfolio_Type_Category);
+                var glProduct = (await _repoProduct.GetAsync(p => p.Id == booking.ProductId)).FirstOrDefault();
+                var sanitized = glProduct?.InstrumentName?.Replace(" ", "_");
+                Security_Category? subCat = null;
+                if (!string.IsNullOrEmpty(sanitized) && Enum.TryParse<Security_Category>(sanitized, out var parsedCat))
+                    subCat = parsedCat;
+
+                var pcs = subCat.HasValue
+                    ? await _repoGLMapping.GetAsync(p => p.Category == booking.Portfolio_Type_Category && p.Sub_Category == subCat.Value)
+                    : await _repoGLMapping.GetAsync(p => p.Category == booking.Portfolio_Type_Category);
                 pc = pcs.FirstOrDefault();
             }
             var accountNames = BuildAccountNameLookup(pc);
@@ -949,12 +959,18 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                 var sp = (await _repoSubPortfolio.GetAsync(s => s.Id == booking.SubPortfolioId!.Value)).FirstOrDefault();
                 spName = sp?.SubPortfolioName ?? booking.SubPortfolioName ?? string.Empty;
             }
-
-            // GL account-name lookup
+            // GL account-name lookup — match both Category AND Sub_Category (mirrors AccountEntry.Initialize)
             PortfolioCategory? pc = null;
             if (booking != null)
             {
-                var pcs = await _repoGLMapping.GetAsync(p => p.Category == booking.Portfolio_Type_Category);
+                var sanitized = product?.InstrumentName?.Replace(" ", "_");
+                Security_Category? subCat = null;
+                if (!string.IsNullOrEmpty(sanitized) && Enum.TryParse<Security_Category>(sanitized, out var parsedCat))
+                    subCat = parsedCat;
+
+                var pcs = subCat.HasValue
+                    ? await _repoGLMapping.GetAsync(p => p.Category == booking.Portfolio_Type_Category && p.Sub_Category == subCat.Value)
+                    : await _repoGLMapping.GetAsync(p => p.Category == booking.Portfolio_Type_Category);
                 pc = pcs.FirstOrDefault();
             }
             var accountNames = BuildAccountNameLookup(pc);
