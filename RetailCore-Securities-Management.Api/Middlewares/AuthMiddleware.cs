@@ -96,22 +96,20 @@ namespace RetailCore_Securities_Management.Api.Middlewares
 
             var claims = new List<Claim>()
                      {
-
                          new Claim(ClaimTypes.Name, tokenResponse.firstname + " " + tokenResponse.lastname),
-                         new Claim(ClaimTypes.Email,tokenResponse.email),
-                         new Claim(ClaimTypes.NameIdentifier,tokenResponse.id),
-                         new Claim(ClaimTypes.MobilePhone,tokenResponse.phone),
+                         new Claim(ClaimTypes.Email,tokenResponse.email ?? ""),
+                         new Claim(ClaimTypes.NameIdentifier,tokenResponse.id ?? ""),
+                         new Claim(ClaimTypes.MobilePhone,tokenResponse.phone ?? ""),
                          new Claim("is_super", tokenResponse.is_superuser.ToString()),
                          new Claim(ClaimTypes.UserData, beartokentoken),
                          new Claim("branch", tokenResponse.branch?? ""),
                          new Claim("login_time", loginTime.ToString()),
-                         new Claim("tenant_id", tokenResponse.tenant_id),
+                         new Claim("tenant_id", tokenResponse.tenant_id ?? ""),
                          new Claim("roles", userRoles),
                          new Claim("session_id", tokenResponse.session_id??""),
                          new Claim("branch_code", branchCode),
                          new Claim("branch_name", branchName),
                          new Claim("department",tokenResponse.department??"")
-
                      };
 
             var claimsIdentity = new ClaimsIdentity
