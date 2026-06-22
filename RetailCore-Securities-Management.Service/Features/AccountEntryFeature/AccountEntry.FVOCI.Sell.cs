@@ -151,8 +151,20 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
 
             // Calculate Realized Gain/Loss
             // Book Value Sold = FV_sold + Premium_unwind − Discount_unwind
-            var costOfSale = transaction.FaceValue + premiumSold - discountSold;
-            var PorL = transaction.Consideration - costOfSale;
+            //var costOfSale = transaction.FaceValue + premiumSold - discountSold;
+            //var PorL = transaction.Consideration - costOfSale;
+
+            var accruedInterest = calc.CouponReceivable;
+
+            var cleanConsideration = transaction.Consideration - accruedInterest;
+
+            var costOfSale = transaction.FaceValue +
+                premiumSold -
+                discountSold;
+
+            var PorL =
+                cleanConsideration -
+                costOfSale;
 
             // DR/CR: Realized Gain/Loss to P&L
             if (PorL < 0)

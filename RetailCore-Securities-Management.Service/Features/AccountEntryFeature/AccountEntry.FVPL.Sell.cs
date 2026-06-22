@@ -127,9 +127,7 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
 
             var costOfSale = transaction.FaceValue + premiumSold - discountSold;
 
-            var realizedGainLoss =
-                cleanConsideration -
-                costOfSale;
+            var realizedGainLoss = cleanConsideration - costOfSale;
 
             // CR/DR: Realized Gain/Loss (P&L)
             // Per Dome Doc: "Cr/Dr Realized Gain/Loss (P&L) = ₦1,333,333 gain"
@@ -162,12 +160,12 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
             if (calc.CouponReceivable != 0)
             {
                 // DR: Cash/Settlement (Accrued Interest portion) ← ADD THIS!
-                journal.AddDebitEntry(new()
-                {
-                    debitAccountNumber = glMapping.CBN_NostroAccount,
-                    debitAmount = AsPositive(calc.CouponReceivable),
-                    debitNarration = $"Accrued Interest Received, {bookingInfo.SecurityName}{Suf(bookingInfo, "S")}"
-                });
+                //journal.AddDebitEntry(new()
+                //{
+                //    debitAccountNumber = glMapping.CBN_NostroAccount,
+                //    debitAmount = AsPositive(calc.CouponReceivable),
+                //    debitNarration = $"Accrued Interest Received, {bookingInfo.SecurityName}{Suf(bookingInfo, "S")}"
+                //});
 
                 journal.AddCreditEntry(new()
                 {
