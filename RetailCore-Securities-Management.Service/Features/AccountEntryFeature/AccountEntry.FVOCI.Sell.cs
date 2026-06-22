@@ -91,7 +91,8 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
             {
                 journal.AddCreditEntry(new()
                 {
-                    creditAccountNumber = glMapping.PremiumAccount,
+                    //creditAccountNumber = glMapping.PremiumAccount,
+                    creditAccountNumber = glMapping.Discount_PremiumAccount,
                     creditAmount = AsPositive(premiumSold),
                     creditNarration = $"Premium Allocated to Sale, {bookingInfo.SecurityName}{Suf(bookingInfo, "S")}"
                 });
@@ -110,15 +111,15 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
 
             // CR: FVOCI Fair Value Adjustment (reverse pro-rata valuation layer)
             // Per FVOCI spec: OCI_unwind = FVOCI Valuation Reserve × Ratio (pro-rata)
-            if (ociUnwind != 0)
-            {
-                journal.AddCreditEntry(new()
-                {
-                    creditAccountNumber = glMapping.Mtm_Adjustment_Account,
-                    creditAmount = AsPositive(ociUnwind),
-                    creditNarration = $"FVOCI Fair Value Adjustment reversal, {bookingInfo.SecurityName}{Suf(bookingInfo, "S")}"
-                });
-            }
+            //if (ociUnwind != 0)
+            //{
+            //    journal.AddCreditEntry(new()
+            //    {
+            //        creditAccountNumber = glMapping.Mtm_Adjustment_Account,
+            //        creditAmount = AsPositive(ociUnwind),
+            //        creditNarration = $"FVOCI Fair Value Adjustment reversal, {bookingInfo.SecurityName}{Suf(bookingInfo, "S")}"
+            //    });
+            //}
 
             // CR: FVOCI Investment Securities – Face Value
             journal.AddCreditEntry(new()
