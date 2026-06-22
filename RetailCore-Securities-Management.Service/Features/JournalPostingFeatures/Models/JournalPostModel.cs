@@ -63,42 +63,20 @@ namespace RetailCore_Securities_Management.Service.Features.JournalPostingFeatur
             return model;
         }
 
-        //public static void ValidateJournal(this JournalPostModel journalPost, AppUser user)
-        //{
-        //    var totalCredits = journalPost.creditEntries.Sum(c => c.creditAmount);
-        //    var totalDebits = journalPost.debitEntries.Sum(c => c.debitAmount);
-        //    decimal tolerance = 0.000001m;
-
-        //    if (Math.Abs(totalCredits - totalDebits) > tolerance)
-        //    // if (totalCredits != totalDebits)
-        //    {
-        //        throw new ValidationException($"Total Debits {totalDebits} not equal to total credits {totalCredits}");
-        //    }
-        //    JournalDefaults(journalPost, user);
-
-        //}
         public static void ValidateJournal(this JournalPostModel journalPost, AppUser user)
         {
             var totalCredits = journalPost.creditEntries.Sum(c => c.creditAmount);
             var totalDebits = journalPost.debitEntries.Sum(c => c.debitAmount);
-
             decimal tolerance = 0.000001m;
 
             if (Math.Abs(totalCredits - totalDebits) > tolerance)
+            // if (totalCredits != totalDebits)
             {
-                var journalJson = JsonSerializer.Serialize(
-                    journalPost,
-                    new JsonSerializerOptions { WriteIndented = true });
-
-                throw new ValidationException(
-                    $"Total Debits {totalDebits} not equal to total credits {totalCredits}" +
-                    Environment.NewLine +
-                    Environment.NewLine +
-                    journalJson);
+                throw new ValidationException($"Total Debits {totalDebits} not equal to total credits {totalCredits}");
             }
-
             JournalDefaults(journalPost, user);
         }
+
         public static void ValidateJournalEod(this JournalPostModel journalPost, string branchCode)
         {
             var totalCredits = journalPost.creditEntries.Sum(c => c.creditAmount);
