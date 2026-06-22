@@ -125,10 +125,7 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
 
             var cleanConsideration = transaction.Consideration - calc.CouponReceivable;
 
-            var costOfSale =
-                transaction.FaceValue +
-                premiumSold -
-                discountSold;
+            var costOfSale = transaction.FaceValue + premiumSold - discountSold;
 
             var realizedGainLoss =
                 cleanConsideration -
