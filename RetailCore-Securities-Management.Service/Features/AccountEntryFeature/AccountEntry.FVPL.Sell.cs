@@ -120,8 +120,21 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
             // Calculate Realized Gain/Loss using Moving Weighted Average
             // Per Dome Doc: "Cost of sale using WA (book value method)"
             // "CostOfSale_BV = FV_sell × WA = FV_sell + Premium_sold - Discount_sold"
-            var costOfSale = transaction.FaceValue + premiumSold - discountSold;
-            var realizedGainLoss = transaction.Consideration - costOfSale;
+            //var costOfSale = transaction.FaceValue + premiumSold - discountSold;
+            //var realizedGainLoss = transaction.Consideration - costOfSale;
+
+            var cleanConsideration =
+    transaction.Consideration -
+    calc.CouponReceivable;
+
+            var costOfSale =
+                transaction.FaceValue +
+                premiumSold -
+                discountSold;
+
+            var realizedGainLoss =
+                cleanConsideration -
+                costOfSale;
 
             // CR/DR: Realized Gain/Loss (P&L)
             // Per Dome Doc: "Cr/Dr Realized Gain/Loss (P&L) = ₦1,333,333 gain"
