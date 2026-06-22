@@ -72,7 +72,7 @@ namespace RetailCore_Securities_Management.Service.Features.JournalPostingFeatur
             if (Math.Abs(totalCredits - totalDebits) > tolerance)
             // if (totalCredits != totalDebits)
             {
-                throw new ValidationException($"Total Debits {totalDebits} not equal to total credits {totalCredits} | Request Payload : {JsonConvert.SerializeObject(journalPost)}");
+                throw new ValidationException($"Total Debits {totalDebits} not equal to total credits {totalCredits}");
             }
             JournalDefaults(journalPost, user);
 
