@@ -158,9 +158,7 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
 
             var cleanConsideration = transaction.Consideration - accruedInterest;
 
-            var costOfSale = transaction.FaceValue +
-                premiumSold -
-                discountSold;
+            var costOfSale = transaction.FaceValue + premiumSold - discountSold;
 
             var PorL =
                 cleanConsideration -
