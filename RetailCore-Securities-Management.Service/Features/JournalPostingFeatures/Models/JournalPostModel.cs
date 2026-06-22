@@ -1,4 +1,5 @@
-﻿using RetailCore_Securities_Management.Domain.Common;
+﻿using Newtonsoft.Json;
+using RetailCore_Securities_Management.Domain.Common;
 using RetailCore_Securities_Management.Domain.Models;
 using System.ComponentModel.DataAnnotations;
 
@@ -71,7 +72,7 @@ namespace RetailCore_Securities_Management.Service.Features.JournalPostingFeatur
             if (Math.Abs(totalCredits - totalDebits) > tolerance)
             // if (totalCredits != totalDebits)
             {
-                throw new ValidationException($"Total Debits {totalDebits} not equal to total credits {totalCredits} | Request Payload : {journalPost}");
+                throw new ValidationException($"Total Debits {totalDebits} not equal to total credits {totalCredits} | Request Payload : {JsonConvert.SerializeObject(journalPost)}");
             }
             JournalDefaults(journalPost, user);
 
