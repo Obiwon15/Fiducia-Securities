@@ -8,6 +8,8 @@ using RetailCore_Securities_Management.Domain.Models;
 using RetailCore_Securities_Management.Service.Features.ActivityLogFeatures;
 using RetailCore_Securities_Management.Service.Features.BookingFeature;
 using RetailCore_Securities_Management.Service.Features.BookingFeature.Models;
+using RetailCore_Securities_Management.Service.Features.CustomerTradeFeature;
+using RetailCore_Securities_Management.Domain.Entities.CustomerTrade;
 
 namespace RetailCore_Securities_Management.Api.Controllers.v1
 {
@@ -17,11 +19,13 @@ namespace RetailCore_Securities_Management.Api.Controllers.v1
     {
         private readonly ISecurityBookingService _service;
         private readonly ISecurityActivityLogService _activitylogService;
+        private readonly ICustomerTradeService _customerTradeService;
 
-        public BookingController(ISecurityBookingService service, ISecurityActivityLogService activitylogService)
+        public BookingController(ISecurityBookingService service, ISecurityActivityLogService activitylogService, ICustomerTradeService customerTradeService)
         {
             _service = service;
             _activitylogService = activitylogService;
+            _customerTradeService = customerTradeService;
         }
 
         [Permission(InvestmentPermissions.CREATE_PURCHASE_AND_SALE_SECURITIES)]
@@ -91,6 +95,18 @@ namespace RetailCore_Securities_Management.Api.Controllers.v1
         public async Task<IActionResult> GetDetails([FromRoute] Guid id)
         {
             var result = await _service.GetDetails(id);
+            return Ok(result);
+        }
+
+        /// <summary>
+        /// Returns active CASA customer securities holdings (Doc 2 §4.7 / §5.6).
+        /// </summary>
+        [Permission($"{InvestmentPermissions.CREATE_PURCHASE_AND_SALE_SECURITIES},{InvestmentPermissions.APPROVE_PURCHASE_AND_SALE_SECURITIES}")]
+        [HttpGet("customer-holdings/{customerId}")]
+        [ProducesResponseType(typeof(AppResponse<IReadOnlyList<CustomerSecuritiesHolding>>), 200)]
+        public async Task<IActionResult> GetCustomerHoldings([FromRoute] string customerId)
+        {
+            var result = await _customerTradeService.GetHoldingsAsync(customerId);
             return Ok(result);
         }
 

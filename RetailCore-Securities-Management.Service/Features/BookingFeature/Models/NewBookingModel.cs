@@ -98,6 +98,17 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature.Model
         public Guid? BulkUploadId { get; set; }
         public int? BulkUploadSequence { get; set; }
         public int? BulkUploadTotalCount { get; set; }
+
+        /// <summary>
+        /// CASA customer interest-bearing BUY/SELL per Doc 2.
+        /// Routed through CustomerTradeService instead of legacy treasury short-sale logic.
+        /// </summary>
+        public bool IsCasaInterestBearingCustomerTrade()
+            => BookingType == Domain.Entities.Booking.BookingType.Customer
+            && ProductType == Domain.Entities.ProductType.InterestBearing
+            && (BookingTransactionType == BookingTransactionType.Buy
+                || BookingTransactionType == BookingTransactionType.Sell);
+
         public IEnumerable<ValidationResult> Validate(ValidationContext validationContext)
         {
             var result = new List<ValidationResult>();
@@ -109,7 +120,9 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature.Model
                     result.Add(new ValidationResult("Product Type is required", new[] { nameof(ProductType) }));
                 }
 
-                if (BookingTransactionType == BookingTransactionType.Sell && BookingType == Domain.Entities.Booking.BookingType.Customer)
+                if (BookingTransactionType == BookingTransactionType.Sell
+                    && BookingType == Domain.Entities.Booking.BookingType.Customer
+                    && !IsCasaInterestBearingCustomerTrade())
                 {
                     if (FMDQCharge == null)
                     {
@@ -125,7 +138,8 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature.Model
                     }
                 }
 
-                if (BookingTransactionType == BookingTransactionType.Buy || BookingTransactionType == BookingTransactionType.Sell)
+                if ((BookingTransactionType == BookingTransactionType.Buy || BookingTransactionType == BookingTransactionType.Sell)
+                    && !IsCasaInterestBearingCustomerTrade())
                 {
                     if (TradeDate is null)
                     {
@@ -153,8 +167,35 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature.Model
                     }
                 }
 
+                if (IsCasaInterestBearingCustomerTrade())
+                {
+                    if (ProductId is null)
+                        result.Add(new ValidationResult("Product is required", new[] { nameof(ProductId) }));
 
-                if (BookingType == Domain.Entities.Booking.BookingType.Customer)
+                    if (TradeDate is null)
+                        result.Add(new ValidationResult("Trade Date is required", new[] { nameof(TradeDate) }));
+
+                    if (ValueDate is null)
+                        result.Add(new ValidationResult("Value Date is required", new[] { nameof(ValueDate) }));
+
+                    if (FaceValue is null || FaceValue <= 0)
+                        result.Add(new ValidationResult("Face Value is required", new[] { nameof(FaceValue) }));
+
+                    if (Price is null || Price <= 0)
+                        result.Add(new ValidationResult("Clean price is required", new[] { nameof(Price) }));
+
+                    if (string.IsNullOrWhiteSpace(CustomerAccountNo))
+                        result.Add(new ValidationResult("Customer account is required", new[] { nameof(CustomerAccountNo) }));
+
+                    if (BookingTransactionType == BookingTransactionType.Buy && SubPortfolioId is null)
+                        result.Add(new ValidationResult("Treasury sub-portfolio is required for customer BUY", new[] { nameof(SubPortfolioId) }));
+
+                    if (BookingTransactionType == BookingTransactionType.Sell && SubPortfolioId is null)
+                        result.Add(new ValidationResult("Treasury sub-portfolio is required for customer SELL", new[] { nameof(SubPortfolioId) }));
+                }
+
+
+                if (BookingType == Domain.Entities.Booking.BookingType.Customer && !IsCasaInterestBearingCustomerTrade())
                 {
                     if (CustomerPortfolioId is null)
                         result.Add(new ValidationResult("Customer PortfolioId is requred for customer booking", new[] { nameof(CustomerPortfolioId) }));
@@ -162,6 +203,12 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature.Model
 
                     if (SubAccountId is null)
                         result.Add(new ValidationResult("Sub account is required for customer booking", new[] { nameof(SubAccountId) }));
+                }
+
+                if (BookingType == Domain.Entities.Booking.BookingType.Customer && IsCasaInterestBearingCustomerTrade())
+                {
+                    if (CustomerPortfolioId is null)
+                        result.Add(new ValidationResult("Customer PortfolioId is required for customer trade", new[] { nameof(CustomerPortfolioId) }));
                 }
 
                 if (BookingType == Domain.Entities.Booking.BookingType.CouterParty)
