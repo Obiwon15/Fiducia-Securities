@@ -12,6 +12,7 @@ using RetailCore_Securities_Management.Service.Features.CustomerPortfolioRequest
 using RetailCore_Securities_Management.Service.Features.DiscountCalculationFeature.cs;
 using RetailCore_Securities_Management.Service.Features.EocLogFeature;
 using RetailCore_Securities_Management.Service.Features.FiscalPeriodFeature;
+using RetailCore_Securities_Management.Service.Features.CustomerTradeFeature;
 using RetailCore_Securities_Management.Service.Features.CustomerTradeGLMappingFeature;
 using RetailCore_Securities_Management.Service.Features.GLMappingFeature.PortfolioCategoryRequestServices;
 using RetailCore_Securities_Management.Service.Features.GLMappingFeature.PortfolioCategoryServices;
@@ -56,6 +57,7 @@ namespace RetailCore_Securities_Management.Service
 
             services.AddTransient<ICustomerTradeGLMappingService, CustomerTradeGLMappingService>();
             services.AddTransient<ICustomerTradeGLMappingRequestService, CustomerTradeGLMappingRequestService>();
+            services.AddTransient<ICustomerTradeService, CustomerTradeService>();
             services.AddTransient<ICustomerPortfolioRequestService, CustomerPortfolioRequestService>();
             services.AddTransient<ICustomerPortfolioService, CustomerPortfolioService>();
             services.AddTransient<ISubPortfolioService, SubPortfolioService>();
