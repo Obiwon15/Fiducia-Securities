@@ -5,14 +5,14 @@ using RetailCore_Securities_Management.Domain.Entities.CustomerTrade;
 using RetailCore_Securities_Management.Domain.Entities.GLMapping;
 using RetailCore_Securities_Management.Domain.Models;
 using RetailCore_Securities_Management.Infrastructure;
+using RetailCore_Securities_Management.Service.Features.AccountEntryFeature;
 using RetailCore_Securities_Management.Service.Features.ActivityLogFeatures;
 using RetailCore_Securities_Management.Service.Features.BondCalculationFeature;
 using RetailCore_Securities_Management.Service.Features.BondCalculationFeature.Model;
 using RetailCore_Securities_Management.Service.Features.BookingFeature.Models;
-using RetailCore_Securities_Management.Service.Features.JournalPostingFeatures;
-using RetailCore_Securities_Management.Service.Features.JournalPostingFeatures.Models;
 using System.ComponentModel.DataAnnotations;
 using System.Text.Json;
+
 
 namespace RetailCore_Securities_Management.Service.Features.CustomerTradeFeature
 {
@@ -26,7 +26,7 @@ namespace RetailCore_Securities_Management.Service.Features.CustomerTradeFeature
         private readonly IGenericRepository<CustomerTradeGLMapping> _glMappingRepo;
         private readonly IGenericRepository<CustomerPortfolio> _customerPortfolioRepo;
         private readonly IBondCalculationService _bondCalc;
-        private readonly IJournalPostService _journalPost;
+        private readonly IAccountEntry _accountEntry;
         private readonly ISecurityActivityLogService _activityLog;
 
         public CustomerTradeService(
@@ -38,7 +38,7 @@ namespace RetailCore_Securities_Management.Service.Features.CustomerTradeFeature
             IGenericRepository<CustomerTradeGLMapping> glMappingRepo,
             IGenericRepository<CustomerPortfolio> customerPortfolioRepo,
             IBondCalculationService bondCalc,
-            IJournalPostService journalPost,
+            IAccountEntry accountEntry,
             ISecurityActivityLogService activityLog)
         {
             _holdingRepo           = holdingRepo;
@@ -49,7 +49,7 @@ namespace RetailCore_Securities_Management.Service.Features.CustomerTradeFeature
             _glMappingRepo         = glMappingRepo;
             _customerPortfolioRepo = customerPortfolioRepo;
             _bondCalc              = bondCalc;
-            _journalPost           = journalPost;
+            _accountEntry          = accountEntry;
             _activityLog           = activityLog;
         }
 
@@ -90,50 +90,58 @@ namespace RetailCore_Securities_Management.Service.Features.CustomerTradeFeature
 
             var dirtyValue = calc.CleanValue + calc.AccruedInterest;
             var tradeRef   = $"CT-{(isBuy ? "BUY" : "SELL")}-{request.Id}";
+            var isFuture   = valueDate > DateOnly.FromDateTime(DateTime.Now.Date);
+
+            var st = new SecurityTransaction
+            {
+                SecurityBookingId        = Guid.Empty,
+                SecurityBookingRequestId = request.Id,
+                BookingType              = BookingType.Customer,
+                BookingTransactionType   = model.BookingTransactionType,
+                CustomerTransactionType  = model.BookingTransactionType,
+                TradeDirection           = isBuy ? TradeDirection.Buy : TradeDirection.Sell,
+                FaceValue                = model.FaceValue!.Value,
+                Price                    = model.Price!.Value,
+                Consideration            = dirtyValue,
+                AccruedInterest          = calc.AccruedInterest,
+                DirtyPrice               = calc.DirtyPrice,
+                Yield                    = calc.YieldRate,
+                CouponRate               = product.CouponRate ?? 0,
+                TradeDate                = model.TradeDate!.Value,
+                ValueDate                = valueDate,
+                SecurityCode             = product.SecurityCode,
+                SecurityName             = product.SecurityName,
+                Currency                 = product.Currency,
+                CustomerPortfolioId      = model.CustomerPortfolioId!.Value.ToString(),
+                OwnerId                  = customerId,
+                CustomerAccountNumber    = model.CustomerAccountNo,
+                IsCompleted              = true,
+                IsJournalPosted          = true,
+                IsFutureTransaction      = isFuture,
+                SettlementStatus         = isFuture ? SettlementStatus.UnSettled : SettlementStatus.Settled,
+                SettleDate               = isFuture ? null : valueDate,
+                BookValue                = calc.CleanValue,
+                Discount_Premium         = calc.DiscountPremiumAmount,
+                Premium                  = calc.Premium,
+                Discount                 = calc.Discount,
+                Created_By               = request.Created_By,
+                Created_By_Id            = request.Created_By_Id,
+                Created_By_Branch        = request.Created_By_Branch,
+                Created_By_BranchName    = request.Created_By_BranchName,
+                Approved_By              = user.FullName,
+                Approved_By_Id           = user.UserId,
+                Approved_By_Branch_Id    = user.BranchCode,
+                ApprovedOn               = DateTime.UtcNow
+            };
 
             try
             {
                 if (isBuy)
-                    await PostBuyAsync(model, product, customerId, category, calc, dirtyValue, gl, tradeRef, user, token);
+                    await PostBuyAsync(model, product, customerId, category, calc, dirtyValue, gl, tradeRef, st, user, token);
                 else
-                    await PostSellAsync(model, product, customerId, category, calc, dirtyValue, gl, tradeRef, user, token);
+                    await PostSellAsync(model, product, customerId, category, calc, dirtyValue, gl, tradeRef, st, user, token);
 
-                await _transactionRepo.AddAsync(new SecurityTransaction
-                {
-                    SecurityBookingId        = Guid.Empty,
-                    SecurityBookingRequestId = request.Id,
-                    BookingType              = BookingType.Customer,
-                    BookingTransactionType   = model.BookingTransactionType,
-                    CustomerTransactionType  = model.BookingTransactionType,
-                    TradeDirection           = isBuy ? TradeDirection.Buy : TradeDirection.Sell,
-                    FaceValue                = model.FaceValue!.Value,
-                    Price                    = model.Price!.Value,
-                    Consideration            = dirtyValue,
-                    AccruedInterest          = calc.AccruedInterest,
-                    DirtyPrice               = calc.DirtyPrice,
-                    Yield                    = calc.YieldRate,
-                    CouponRate               = product.CouponRate ?? 0,
-                    TradeDate                = model.TradeDate!.Value,
-                    ValueDate                = valueDate,
-                    SecurityCode             = product.SecurityCode,
-                    SecurityName             = product.SecurityName,
-                    Currency                 = product.Currency,
-                    CustomerPortfolioId      = model.CustomerPortfolioId!.Value.ToString(),
-                    OwnerId                  = customerId,
-                    CustomerAccountNumber    = model.CustomerAccountNo,
-                    IsCompleted              = true,
-                    IsJournalPosted          = true,
-                    IsFutureTransaction      = valueDate > DateOnly.FromDateTime(DateTime.Now.Date),
-                    SettlementStatus         = valueDate > DateOnly.FromDateTime(DateTime.Now.Date)
-                        ? SettlementStatus.UnSettled : SettlementStatus.Settled,
-                    Created_By               = request.Created_By,
-                    Created_By_Id            = request.Created_By_Id,
-                    Created_By_Branch        = request.Created_By_Branch,
-                    Approved_By              = user.FullName,
-                    Approved_By_Id           = user.UserId,
-                    Approved_By_Branch_Id    = user.BranchCode,
-                    ApprovedOn               = DateTime.UtcNow
-                });
+                await _transactionRepo.AddAsync(st);
 
                 request.LastComment = $"Customer trade approved and settled by {user.FullName}";
                 await Log(request.Id, request.LastComment, user);
@@ -155,7 +163,7 @@ namespace RetailCore_Securities_Management.Service.Features.CustomerTradeFeature
         private async Task PostBuyAsync(
             NewBookingModel model, Product product, string customerId, Security_Category category,
             CalcInvestmentBondResponse calc, decimal dirtyValue, CustomerTradeGLMapping gl,
-            string tradeRef, AppUser user, string token)
+            string tradeRef, SecurityTransaction st, AppUser user, string token)
         {
             var sub = await _subPortfolioRepo.GetByIdAsync(model.SubPortfolioId!.Value)
                 ?? throw new ValidationException($"Treasury sub-portfolio '{model.SubPortfolioId}' not found.");
@@ -163,34 +171,12 @@ namespace RetailCore_Securities_Management.Service.Features.CustomerTradeFeature
             var portfolioCategory = await ResolvePortfolioCategoryOrThrow(sub, category);
             var premiumDiscount   = ProRataPremiumDiscount(sub, model.FaceValue!.Value);
 
-            var journal = NewJournal(product, TransactionSubSource.PURCHASEOFSECURITIES,
-                $"Customer BUY — {product.SecurityName} — {tradeRef}");
-
-            journal
-                .AddDebitEntry(new Debitentry
-                {
-                    debitAccountNumber = gl.CustomerSecuritiesAssetAccount,
-                    debitAmount        = calc.CleanValue,
-                    debitNarration     = $"Securities asset — BUY {product.SecurityName}"
-                })
-                .AddDebitEntry(new Debitentry
-                {
-                    debitAccountNumber = gl.CustomerAccruedInterestAccount,
-                    debitAmount        = calc.AccruedInterest,
-                    debitNarration     = $"Trade accrued interest — BUY {product.SecurityName}"
-                })
-                .AddCreditEntry(new Creditentry
-                {
-                    creditAccountNumber = model.CustomerAccountNo,
-                    creditAmount        = dirtyValue,
-                    creditNarration     = $"Customer funding debit — BUY {product.SecurityName}"
-                });
-
-            AddTreasuryDisposalEntries(journal, gl, portfolioCategory, sub.PortfolioCategory,
-                model.FaceValue!.Value, calc, dirtyValue, premiumDiscount);
-
-            journal.ValidateJournal(user);
-            await _journalPost.PostJournal(journal, user, token);
+            await _accountEntry.CustomerTrade_Buy(
+                gl, portfolioCategory, sub.PortfolioCategory,
+                model.CustomerAccountNo, product.Currency,
+                calc.CleanValue, calc.AccruedInterest, dirtyValue,
+                model.FaceValue!.Value, premiumDiscount,
+                product.SecurityName, tradeRef, st, user, token);
 
             sub.TotalFaceValue -= model.FaceValue!.Value;
             sub.TotalBookValue -= calc.CleanValue;
@@ -204,49 +190,11 @@ namespace RetailCore_Securities_Management.Service.Features.CustomerTradeFeature
         private async Task PostSellAsync(
             NewBookingModel model, Product product, string customerId, Security_Category category,
             CalcInvestmentBondResponse calc, decimal dirtyValue, CustomerTradeGLMapping gl,
-            string tradeRef, AppUser user, string token)
+            string tradeRef, SecurityTransaction st, AppUser user, string token)
         {
-            var holding = await GetActiveHoldingOrThrow(customerId, product.Id);
-            var proRata = ProRata(holding, model.FaceValue!.Value);
-            var valueDate = model.ValueDate!.Value.ToDateTime(TimeOnly.MinValue);
-
-            var journal = NewJournal(product, TransactionSubSource.SALEOFSECURITIES,
-                $"Customer SELL — {product.SecurityName} — {tradeRef}");
-
-            journal.AddDebitEntry(new Debitentry
-            {
-                debitAccountNumber = model.CustomerAccountNo,
-                debitAmount        = dirtyValue,
-                debitNarration     = $"Customer proceeds — SELL {product.SecurityName}"
-            });
-            journal.AddCreditEntry(new Creditentry
-            {
-                creditAccountNumber = gl.CustomerSecuritiesAssetAccount,
-                creditAmount        = proRata,
-                creditNarration     = $"Securities asset reduction — SELL {product.SecurityName}"
-            });
-            journal.AddCreditEntry(new Creditentry
-            {
-                creditAccountNumber = gl.CustomerAccruedInterestAccount,
-                creditAmount        = calc.AccruedInterest,
-                creditNarration     = $"Trade accrued interest clearance — SELL {product.SecurityName}"
-            });
-
-            var realisedDiff = calc.CleanValue - proRata;
-            if (realisedDiff > 0)
-                journal.AddCreditEntry(new Creditentry
-                {
-                    creditAccountNumber = gl.SuspenseAccount,
-                    creditAmount        = realisedDiff,
-                    creditNarration     = $"Customer realised gain on sale — {product.SecurityName}"
-                });
-            else if (realisedDiff < 0)
-                journal.AddDebitEntry(new Debitentry
-                {
-                    debitAccountNumber = gl.SuspenseAccount,
-                    debitAmount        = Math.Abs(realisedDiff),
-                    debitNarration     = $"Customer realised loss on sale — {product.SecurityName}"
-                });
+            var holding   = await GetActiveHoldingOrThrow(customerId, product.Id);
+            var proRata   = ProRata(holding, model.FaceValue!.Value);
+            var valueDate = DateTime.SpecifyKind(model.ValueDate!.Value.ToDateTime(TimeOnly.MinValue), DateTimeKind.Utc);
 
             var sub = await _subPortfolioRepo.GetByIdAsync(model.SubPortfolioId!.Value)
                 ?? throw new ValidationException($"Treasury sub-portfolio '{model.SubPortfolioId}' not found.");
@@ -254,11 +202,12 @@ namespace RetailCore_Securities_Management.Service.Features.CustomerTradeFeature
             var portfolioCategory = await ResolvePortfolioCategoryOrThrow(sub, category);
             var premiumDiscount   = ProRataPremiumDiscount(sub, model.FaceValue!.Value);
 
-            AddTreasuryPurchaseEntries(journal, gl, portfolioCategory, sub.PortfolioCategory,
-                model.FaceValue!.Value, calc, dirtyValue, premiumDiscount);
-
-            journal.ValidateJournal(user);
-            await _journalPost.PostJournal(journal, user, token);
+            await _accountEntry.CustomerTrade_Sell(
+                gl, portfolioCategory, sub.PortfolioCategory,
+                model.CustomerAccountNo, product.Currency,
+                calc.CleanValue, calc.AccruedInterest, dirtyValue,
+                proRata, model.FaceValue!.Value, premiumDiscount,
+                product.SecurityName, tradeRef, st, user, token);
 
             sub.TotalFaceValue += model.FaceValue!.Value;
             sub.TotalBookValue += calc.CleanValue;
@@ -278,140 +227,6 @@ namespace RetailCore_Securities_Management.Service.Features.CustomerTradeFeature
             await _holdingRepo.UpdateAsync(holding);
         }
 
-        private static void AddTreasuryDisposalEntries(
-            JournalPostModel journal, CustomerTradeGLMapping gl, PortfolioCategory portfolioCategory,
-            Portfolio_Type_Category portfolioType, decimal faceValue, CalcInvestmentBondResponse calc,
-            decimal dirtyValue, (decimal Premium, decimal Discount) premiumDiscount)
-        {
-            journal.AddDebitEntry(new Debitentry
-            {
-                debitAccountNumber = gl.CustomerSettlementControlAccount,
-                debitAmount        = dirtyValue,
-                debitNarration     = "Settlement control — customer BUY"
-            });
-            journal.AddCreditEntry(new Creditentry
-            {
-                creditAccountNumber = portfolioCategory.FaceValueAccount,
-                creditAmount        = faceValue,
-                creditNarration     = "Treasury securities disposed"
-            });
-            journal.AddCreditEntry(new Creditentry
-            {
-                creditAccountNumber = portfolioCategory.CouponRecievableAccount,
-                creditAmount        = calc.AccruedInterest,
-                creditNarration     = "Accrued interest receivable — disposal"
-            });
-
-            if (portfolioType == Portfolio_Type_Category.FVOCI)
-            {
-                if (premiumDiscount.Premium > 0)
-                    journal.AddCreditEntry(new Creditentry
-                    {
-                        creditAccountNumber = portfolioCategory.PremiumAccount,
-                        creditAmount        = premiumDiscount.Premium,
-                        creditNarration     = "Premium unwind — treasury disposal"
-                    });
-                if (premiumDiscount.Discount > 0)
-                    journal.AddDebitEntry(new Debitentry
-                    {
-                        debitAccountNumber = portfolioCategory.Discount_PremiumAccount,
-                        debitAmount        = premiumDiscount.Discount,
-                        debitNarration     = "Discount unwind — treasury disposal"
-                    });
-
-                var pl = calc.CleanValue - faceValue - premiumDiscount.Premium + premiumDiscount.Discount;
-                AddPorLEntry(journal, portfolioCategory, pl, "Treasury disposal");
-            }
-            else
-            {
-                AddPorLEntry(journal, portfolioCategory, calc.CleanValue - faceValue, "Treasury disposal");
-            }
-        }
-
-        private static void AddTreasuryPurchaseEntries(
-            JournalPostModel journal, CustomerTradeGLMapping gl, PortfolioCategory portfolioCategory,
-            Portfolio_Type_Category portfolioType, decimal faceValue, CalcInvestmentBondResponse calc,
-            decimal dirtyValue, (decimal Premium, decimal Discount) premiumDiscount)
-        {
-            journal.AddDebitEntry(new Debitentry
-            {
-                debitAccountNumber = portfolioCategory.FaceValueAccount,
-                debitAmount        = faceValue,
-                debitNarration     = "Treasury securities received"
-            });
-            journal.AddDebitEntry(new Debitentry
-            {
-                debitAccountNumber = portfolioCategory.CouponRecievableAccount,
-                debitAmount        = calc.AccruedInterest,
-                debitNarration     = "Accrued interest receivable — inventory return"
-            });
-
-            if (portfolioType == Portfolio_Type_Category.FVOCI)
-            {
-                if (premiumDiscount.Premium > 0)
-                    journal.AddDebitEntry(new Debitentry
-                    {
-                        debitAccountNumber = portfolioCategory.PremiumAccount,
-                        debitAmount        = premiumDiscount.Premium,
-                        debitNarration     = "Premium on treasury purchase"
-                    });
-                if (premiumDiscount.Discount > 0)
-                    journal.AddCreditEntry(new Creditentry
-                    {
-                        creditAccountNumber = portfolioCategory.Discount_PremiumAccount,
-                        creditAmount        = premiumDiscount.Discount,
-                        creditNarration     = "Discount on treasury purchase"
-                    });
-
-                var pl = calc.CleanValue - faceValue - premiumDiscount.Premium + premiumDiscount.Discount;
-                AddPorLEntry(journal, portfolioCategory, pl, "Treasury purchase", invert: true);
-            }
-            else
-            {
-                AddPorLEntry(journal, portfolioCategory, calc.CleanValue - faceValue, "Treasury purchase", invert: true);
-            }
-
-            journal.AddCreditEntry(new Creditentry
-            {
-                creditAccountNumber = gl.CustomerSettlementControlAccount,
-                creditAmount        = dirtyValue,
-                creditNarration     = "Settlement control — customer SELL"
-            });
-        }
-
-        private static void AddPorLEntry(
-            JournalPostModel journal, PortfolioCategory portfolioCategory, decimal amount,
-            string context, bool invert = false)
-        {
-            if (amount == 0) return;
-
-            var isGain = invert ? amount < 0 : amount > 0;
-            var entryAmount = Math.Abs(amount);
-
-            if (isGain)
-                journal.AddCreditEntry(new Creditentry
-                {
-                    creditAccountNumber = portfolioCategory.PorLAccount,
-                    creditAmount        = entryAmount,
-                    creditNarration     = $"Gain on {context}"
-                });
-            else
-                journal.AddDebitEntry(new Debitentry
-                {
-                    debitAccountNumber = portfolioCategory.PorLAccount,
-                    debitAmount        = entryAmount,
-                    debitNarration     = $"Loss on {context}"
-                });
-        }
-
-        private static JournalPostModel NewJournal(
-            Product product, TransactionSubSource subSource, string remarks)
-            => new()
-            {
-                currencyCode         = string.IsNullOrWhiteSpace(product.Currency) ? "NGN" : product.Currency.Trim(),
-                transactionSubSource = subSource,
-                reconciliationRemarks = remarks
-            };
 
         private static (decimal Premium, decimal Discount) ProRataPremiumDiscount(
             SubPortfolio sub, decimal faceValue)
@@ -430,7 +245,7 @@ namespace RetailCore_Securities_Management.Service.Features.CustomerTradeFeature
             var existing = await _holdingRepo.GetBy(
                 h => h.CustomerId == customerId && h.InstrumentId == instrumentId && h.Status == ProductState.Active);
 
-            var valueDate = model.ValueDate!.Value.ToDateTime(TimeOnly.MinValue);
+            var valueDate = DateTime.SpecifyKind(model.ValueDate!.Value.ToDateTime(TimeOnly.MinValue), DateTimeKind.Utc);
 
             if (existing is null)
             {

@@ -184,9 +184,6 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature.Model
                     if (Price is null || Price <= 0)
                         result.Add(new ValidationResult("Clean price is required", new[] { nameof(Price) }));
 
-                    if (string.IsNullOrWhiteSpace(CustomerAccountNo))
-                        result.Add(new ValidationResult("Customer account is required", new[] { nameof(CustomerAccountNo) }));
-
                     if (BookingTransactionType == BookingTransactionType.Buy && SubPortfolioId is null)
                         result.Add(new ValidationResult("Treasury sub-portfolio is required for customer BUY", new[] { nameof(SubPortfolioId) }));
 

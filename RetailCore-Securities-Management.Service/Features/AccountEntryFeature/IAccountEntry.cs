@@ -1,5 +1,7 @@
-﻿using RetailCore_Securities_Management.Domain.Entities;
+﻿using RetailCore_Securities_Management.Domain.Common;
+using RetailCore_Securities_Management.Domain.Entities;
 using RetailCore_Securities_Management.Domain.Entities.Booking;
+using RetailCore_Securities_Management.Domain.Entities.GLMapping;
 using RetailCore_Securities_Management.Domain.Models;
 using RetailCore_Securities_Management.Service.Features.BondCalculationFeature.Model;
 using RetailCore_Securities_Management.Service.Features.BookingFeature.Models;
@@ -48,6 +50,20 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
         Task DebitAccount2(string accountNumber, decimal amount, string narration, string currency = "NGN");
         Task CreditAccount2(string accountNumber, decimal amount, string narration, string currency = "NGN");
         Task<TPSTradeJournalDetails> HandleTPSettlementTradeAccounting(CustomerPortfolio customer, string customerAccountNumber, string bankInternalAccount, string bankCommissionAccount, string bankFmdqAccount, decimal consideration, decimal commission, decimal fmdqCharge, decimal secAndFmdqCharge, string secAndFmdqAccount, decimal buyConsideration, decimal sellConsideration, string securityName, bool isInterestBearing, string transactionReference, AppUser user, string groupIdentifier, string currency = "NGN");
+        #endregion
+
+        #region Customer Trade
+        Task CustomerTrade_Buy(CustomerTradeGLMapping gl, PortfolioCategory portfolioCategory,
+            Portfolio_Type_Category portfolioType, string customerAccountNo, string currency,
+            decimal cleanValue, decimal accruedInterest, decimal dirtyValue,
+            decimal faceValue, (decimal Premium, decimal Discount) premiumDiscount,
+            string securityName, string tradeRef, SecurityTransaction st, AppUser user, string token);
+
+        Task CustomerTrade_Sell(CustomerTradeGLMapping gl, PortfolioCategory portfolioCategory,
+            Portfolio_Type_Category portfolioType, string customerAccountNo, string currency,
+            decimal cleanValue, decimal accruedInterest, decimal dirtyValue,
+            decimal proRata, decimal faceValue, (decimal Premium, decimal Discount) premiumDiscount,
+            string securityName, string tradeRef, SecurityTransaction st, AppUser user, string token);
         #endregion
 
 
