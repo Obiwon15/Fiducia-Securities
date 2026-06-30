@@ -26,6 +26,8 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
             AppUser user,
             string token)
         {
+            var suf = $" | CT - {st.TradeDate:ddMMyy} {st.ValueDate:ddMMyy} B {st.SecurityCode}";
+
             var journal = new JournalPostModel
             {
                 currencyCode          = string.IsNullOrWhiteSpace(currency) ? "NGN" : currency.Trim(),
@@ -39,25 +41,25 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
                 {
                     debitAccountNumber = gl.CustomerSecuritiesAssetAccount,
                     debitAmount        = cleanValue,
-                    debitNarration     = $"Securities asset — BUY {securityName}"
+                    debitNarration     = $"Securities asset for {securityName}{suf}"
                 })
                 .AddDebitEntry(new Debitentry
                 {
                     debitAccountNumber = gl.CustomerAccruedInterestAccount,
                     debitAmount        = accruedInterest,
-                    debitNarration     = $"Trade accrued interest — BUY {securityName}"
+                    debitNarration     = $"Accrued interest for {securityName}{suf}"
                 })
                 .AddCreditEntry(new Creditentry
                 {
                     creditAccountNumber = customerAccountNo,
                     creditAmount        = dirtyValue,
-                    creditNarration     = $"Customer funding debit — BUY {securityName}"
+                    creditNarration     = $"Customer funding debit for {securityName}{suf}"
                 });
 
             // Treasury disposal entries (bank disposes securities to the customer)
             AddCustomerTradeTreasuryDisposalEntries(
                 journal, gl, portfolioCategory, portfolioType,
-                faceValue, accruedInterest, dirtyValue, premiumDiscount, cleanValue);
+                faceValue, accruedInterest, dirtyValue, premiumDiscount, cleanValue, securityName, suf);
 
             journal.ValidateJournal(user);
             var response = await _journalPostService.PostJournal(journal, user, token);
@@ -86,6 +88,8 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
             AppUser user,
             string token)
         {
+            var suf = $" | CT - {st.TradeDate:ddMMyy} {st.ValueDate:ddMMyy} S {st.SecurityCode}";
+
             var journal = new JournalPostModel
             {
                 currencyCode          = string.IsNullOrWhiteSpace(currency) ? "NGN" : currency.Trim(),
@@ -98,19 +102,19 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
                 {
                     debitAccountNumber = customerAccountNo,
                     debitAmount        = dirtyValue,
-                    debitNarration     = $"Customer proceeds — SELL {securityName}"
+                    debitNarration     = $"Customer proceeds for {securityName}{suf}"
                 })
                 .AddCreditEntry(new Creditentry
                 {
                     creditAccountNumber = gl.CustomerSecuritiesAssetAccount,
                     creditAmount        = proRata,
-                    creditNarration     = $"Securities asset reduction — SELL {securityName}"
+                    creditNarration     = $"Securities asset reduction for {securityName}{suf}"
                 })
                 .AddCreditEntry(new Creditentry
                 {
                     creditAccountNumber = gl.CustomerAccruedInterestAccount,
                     creditAmount        = accruedInterest,
-                    creditNarration     = $"Trade accrued interest clearance — SELL {securityName}"
+                    creditNarration     = $"Accrued interest clearance for {securityName}{suf}"
                 });
 
             var realisedDiff = cleanValue - proRata;
@@ -119,19 +123,19 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
                 {
                     creditAccountNumber = gl.SuspenseAccount,
                     creditAmount        = realisedDiff,
-                    creditNarration     = $"Customer realised gain on sale — {securityName}"
+                    creditNarration     = $"Realised gain on {securityName}{suf}"
                 });
             else if (realisedDiff < 0)
                 journal.AddDebitEntry(new Debitentry
                 {
                     debitAccountNumber = gl.SuspenseAccount,
                     debitAmount        = Math.Abs(realisedDiff),
-                    debitNarration     = $"Customer realised loss on sale — {securityName}"
+                    debitNarration     = $"Realised loss on {securityName}{suf}"
                 });
 
             AddCustomerTradeTreasuryPurchaseEntries(
                 journal, gl, portfolioCategory, portfolioType,
-                faceValue, accruedInterest, dirtyValue, premiumDiscount, cleanValue);
+                faceValue, accruedInterest, dirtyValue, premiumDiscount, cleanValue, securityName, suf);
 
             journal.ValidateJournal(user);
             var response = await _journalPostService.PostJournal(journal, user, token);
@@ -151,25 +155,27 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
             decimal accruedInterest,
             decimal dirtyValue,
             (decimal Premium, decimal Discount) premiumDiscount,
-            decimal cleanValue)
+            decimal cleanValue,
+            string securityName,
+            string suf)
         {
             journal.AddDebitEntry(new Debitentry
             {
                 debitAccountNumber = gl.CustomerSettlementControlAccount,
                 debitAmount        = dirtyValue,
-                debitNarration     = "Settlement control — customer BUY"
+                debitNarration     = $"Settlement control for {securityName}{suf}"
             });
             journal.AddCreditEntry(new Creditentry
             {
                 creditAccountNumber = portfolioCategory.FaceValueAccount,
                 creditAmount        = faceValue,
-                creditNarration     = "Treasury securities disposed"
+                creditNarration     = $"Treasury securities disposed for {securityName}{suf}"
             });
             journal.AddCreditEntry(new Creditentry
             {
                 creditAccountNumber = portfolioCategory.CouponRecievableAccount,
                 creditAmount        = accruedInterest,
-                creditNarration     = "Accrued interest receivable — disposal"
+                creditNarration     = $"Accrued interest receivable disposal for {securityName}{suf}"
             });
 
             if (portfolioType == Portfolio_Type_Category.FVOCI)
@@ -179,22 +185,22 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
                     {
                         creditAccountNumber = portfolioCategory.PremiumAccount,
                         creditAmount        = premiumDiscount.Premium,
-                        creditNarration     = "Premium unwind — treasury disposal"
+                        creditNarration     = $"Premium unwind for {securityName}{suf}"
                     });
                 if (premiumDiscount.Discount > 0)
                     journal.AddDebitEntry(new Debitentry
                     {
                         debitAccountNumber = portfolioCategory.Discount_PremiumAccount,
                         debitAmount        = premiumDiscount.Discount,
-                        debitNarration     = "Discount unwind — treasury disposal"
+                        debitNarration     = $"Discount unwind for {securityName}{suf}"
                     });
 
                 var pl = cleanValue - faceValue - premiumDiscount.Premium + premiumDiscount.Discount;
-                AddCustomerTradePorLEntry(journal, portfolioCategory, pl, "Treasury disposal");
+                AddCustomerTradePorLEntry(journal, portfolioCategory, pl, securityName, suf);
             }
             else
             {
-                AddCustomerTradePorLEntry(journal, portfolioCategory, cleanValue - faceValue, "Treasury disposal");
+                AddCustomerTradePorLEntry(journal, portfolioCategory, cleanValue - faceValue, securityName, suf);
             }
         }
 
@@ -207,19 +213,21 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
             decimal accruedInterest,
             decimal dirtyValue,
             (decimal Premium, decimal Discount) premiumDiscount,
-            decimal cleanValue)
+            decimal cleanValue,
+            string securityName,
+            string suf)
         {
             journal.AddDebitEntry(new Debitentry
             {
                 debitAccountNumber = portfolioCategory.FaceValueAccount,
                 debitAmount        = faceValue,
-                debitNarration     = "Treasury securities received"
+                debitNarration     = $"Treasury securities received for {securityName}{suf}"
             });
             journal.AddDebitEntry(new Debitentry
             {
                 debitAccountNumber = portfolioCategory.CouponRecievableAccount,
                 debitAmount        = accruedInterest,
-                debitNarration     = "Accrued interest receivable — inventory return"
+                debitNarration     = $"Accrued interest receivable return for {securityName}{suf}"
             });
 
             if (portfolioType == Portfolio_Type_Category.FVOCI)
@@ -229,30 +237,30 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
                     {
                         debitAccountNumber = portfolioCategory.PremiumAccount,
                         debitAmount        = premiumDiscount.Premium,
-                        debitNarration     = "Premium on treasury purchase"
+                        debitNarration     = $"Premium on treasury purchase for {securityName}{suf}"
                     });
                 if (premiumDiscount.Discount > 0)
                     journal.AddCreditEntry(new Creditentry
                     {
                         creditAccountNumber = portfolioCategory.Discount_PremiumAccount,
                         creditAmount        = premiumDiscount.Discount,
-                        creditNarration     = "Discount on treasury purchase"
+                        creditNarration     = $"Discount on treasury purchase for {securityName}{suf}"
                     });
 
                 var pl = cleanValue - faceValue - premiumDiscount.Premium + premiumDiscount.Discount;
-                AddCustomerTradePorLEntry(journal, portfolioCategory, pl, "Treasury purchase", invert: true);
+                AddCustomerTradePorLEntry(journal, portfolioCategory, pl, securityName, suf, invert: true);
             }
             else
             {
                 AddCustomerTradePorLEntry(
-                    journal, portfolioCategory, cleanValue - faceValue, "Treasury purchase", invert: true);
+                    journal, portfolioCategory, cleanValue - faceValue, securityName, suf, invert: true);
             }
 
             journal.AddCreditEntry(new Creditentry
             {
                 creditAccountNumber = gl.CustomerSettlementControlAccount,
                 creditAmount        = dirtyValue,
-                creditNarration     = "Settlement control — customer SELL"
+                creditNarration     = $"Settlement control for {securityName}{suf}"
             });
         }
 
@@ -260,27 +268,28 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
             JournalPostModel journal,
             PortfolioCategory portfolioCategory,
             decimal amount,
-            string context,
+            string securityName,
+            string suf,
             bool invert = false)
         {
             if (amount == 0) return;
 
-            var isGain    = invert ? amount < 0 : amount > 0;
-            var entryAmt  = Math.Abs(amount);
+            var isGain   = invert ? amount < 0 : amount > 0;
+            var entryAmt = Math.Abs(amount);
 
             if (isGain)
                 journal.AddCreditEntry(new Creditentry
                 {
                     creditAccountNumber = portfolioCategory.PorLAccount,
                     creditAmount        = entryAmt,
-                    creditNarration     = $"Gain on {context}"
+                    creditNarration     = $"Gain on {securityName}{suf}"
                 });
             else
                 journal.AddDebitEntry(new Debitentry
                 {
                     debitAccountNumber = portfolioCategory.PorLAccount,
                     debitAmount        = entryAmt,
-                    debitNarration     = $"Loss on {context}"
+                    debitNarration     = $"Loss on {securityName}{suf}"
                 });
         }
     }
