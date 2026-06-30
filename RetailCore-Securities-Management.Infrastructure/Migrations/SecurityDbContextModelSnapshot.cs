@@ -1225,6 +1225,9 @@ namespace RetailCore_Securities_Management.Infrastructure.Migrations
                     b.Property<decimal?>("NetSettlement")
                         .HasColumnType("numeric");
 
+                    b.Property<bool>("OciRecycled")
+                        .HasColumnType("boolean");
+
                     b.Property<string>("OwnerId")
                         .HasColumnType("text");
 
@@ -1327,11 +1330,12 @@ namespace RetailCore_Securities_Management.Infrastructure.Migrations
                     b.Property<decimal>("Yield")
                         .HasColumnType("numeric");
 
-
                     b.Property<bool>("OciRecycled")
                         .HasColumnType("boolean");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("OciRecycled");
 
                     b.ToTable("SecurityTransactions");
                 });

@@ -1,11 +1,11 @@
-using Microsoft.EntityFrameworkCore.Migrations;
+﻿using Microsoft.EntityFrameworkCore.Migrations;
 
 #nullable disable
 
 namespace RetailCore_Securities_Management.Infrastructure.Migrations
 {
     /// <inheritdoc />
-    public partial class OciRecycledToSecurityTransaction : Migration
+    public partial class OCIRecycledToSecurityTransaction : Migration
     {
         /// <inheritdoc />
         protected override void Up(MigrationBuilder migrationBuilder)
@@ -30,8 +30,8 @@ namespace RetailCore_Securities_Management.Infrastructure.Migrations
         protected override void Down(MigrationBuilder migrationBuilder)
         {
             migrationBuilder.DropIndex(
-                name: "IX_SecurityTransactions_OciRecycled",
-                table: "SecurityTransactions");
+               name: "IX_SecurityTransactions_OciRecycled",
+               table: "SecurityTransactions");
 
             migrationBuilder.DropColumn(
                 name: "OciRecycled",
