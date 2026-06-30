@@ -19,6 +19,7 @@ using Securities_Coupon_Pay_Processing_Job;
 using Securities_Daily_Interest_Accruals_Job;
 using Securities_Daily_Interest_Accruals_Job.Repositories;
 using Securities_Maturity_Processing.Services;
+using Securities_OCI_Recycling_Job.Services;
 using Securities_Revaluation_Job.Services;
 using Serilog;
 using Settlement_Processor.Service;
@@ -220,6 +221,7 @@ builder.Services.AddHangfireServer();
 
 //background Jobs DI
 builder.Services.AddScoped<IMarkToMarketProcessor, MarkToMarketProcessor>();
+builder.Services.AddScoped<IOciRecyclingService, OciRecyclingService>();
 builder.Services.AddScoped<IAmortizationService, AmortizationService>();
 builder.Services.AddScoped<IEodRepository, EodRepository>();
 builder.Services.AddScoped<IInterestAccrualService, InterestAccrualService>();
