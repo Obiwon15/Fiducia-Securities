@@ -108,6 +108,12 @@ namespace RetailCore_Securities_Management.Domain.Entities.Booking
         public Guid? SplitShortTransactionId { get; set; }
         public decimal Premium { get; set; }
         public decimal Discount { get; set; }
+        /// <summary>
+        /// Set to true by the OCI Recycling Engine after it has processed this sell transaction.
+        /// Prevents double-recycling if the EOD job is re-run.
+        /// Only meaningful for FVOCI Sell transactions.
+        /// </summary>
+        public bool OciRecycled { get; set; }
     }
 
 
