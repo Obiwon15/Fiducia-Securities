@@ -34,6 +34,9 @@ var builder = Host.CreateDefaultBuilder(args)
 
         if (runAll || argsLower.Contains("Securities-Revaluation"))
             services.AddHostedService<MarketDataRefreshService>();
+
+        if (runAll || argsLower.Contains("Securities-OCI-Recycling"))
+            services.AddHostedService<OciRecyclingWorker>();
     })
     .ConfigureLogging(logging =>
     {

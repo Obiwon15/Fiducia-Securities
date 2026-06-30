@@ -6,6 +6,7 @@ using Securities_Amortization.Services;
 using Securities_Coupon_Pay_Processing_Job;
 using Securities_Daily_Interest_Accruals_Job;
 using Securities_Maturity_Processing.Services;
+using Securities_OCI_Recycling_Job.Services;
 using Securities_Revaluation_Job.Services;
 using Settlement_Processor.Service;
 
@@ -20,7 +21,9 @@ namespace RetailCore_Securities_Management.Api.Controllers.v1
         private readonly ICouponPaymentService _couponPaymentService;
         private readonly IMaturityProcessorService _maturityProcessorService;
         private readonly ISettlementProcessor _settlement;
-        public EodController(IMarkToMarketProcessor markToMarketProcessor, IInterestAccrualService interestAccrualService, ICouponPaymentService couponPaymentService, IAmortizationService amortizationService, IMaturityProcessorService maturityProcessorService, ISettlementProcessor settlement)
+        private readonly IOciRecyclingService _ociRecycling;
+
+        public EodController(IMarkToMarketProcessor markToMarketProcessor, IInterestAccrualService interestAccrualService, ICouponPaymentService couponPaymentService, IAmortizationService amortizationService, IMaturityProcessorService maturityProcessorService, ISettlementProcessor settlement, IOciRecyclingService ociRecycling)
         {
             _markToMarketProcessor = markToMarketProcessor;
             _interestAccrualService = interestAccrualService;
@@ -28,6 +31,7 @@ namespace RetailCore_Securities_Management.Api.Controllers.v1
             _amortizationService = amortizationService;
             _maturityProcessorService = maturityProcessorService;
             _settlement = settlement;
+            _ociRecycling = ociRecycling;
         }
 
         [HttpPost("daily-interest-accruals")]
@@ -92,6 +96,21 @@ namespace RetailCore_Securities_Management.Api.Controllers.v1
         public async Task<IActionResult> Settlement(EocRequestModel model)
         {
             BackgroundJob.Enqueue(() => _settlement.ProcessAsync(model));
+            return Ok("Processing...");
+        }
+
+        /// <summary>
+        /// OCI Recycling Engine — FVOCI Only.
+        /// Runs AFTER mark-to-market-revaluation and BEFORE impairment / snapshot-freeze.
+        /// Identifies settled FVOCI sells whose accumulated OCI reserve has not yet been
+        /// recycled into P&amp;L, computes proportional recycling amounts, posts journal
+        /// entries (DR/CR OCI Reserve ↔ Realised P&amp;L), and reduces the holding's
+        /// OCI balance accordingly.
+        /// </summary>
+        [HttpPost("oci-recycling")]
+        public IActionResult OciRecycling(EocRequestModel model)
+        {
+            BackgroundJob.Enqueue(() => _ociRecycling.ProcessAsync(model));
             return Ok("Processing...");
         }
     }
