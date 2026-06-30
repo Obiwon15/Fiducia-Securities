@@ -77,6 +77,13 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
 
         public async Task<AppResponse<Guid>> Add(NewBookingModel model, AppUser user, string token)
         {
+            if (model.IsCasaInterestBearingCustomerTrade() && model.CustomerPortfolioId.HasValue)
+            {
+                var portfolio = await _repoCustomerPortfolio.GetByIdAsync(model.CustomerPortfolioId.Value);
+                if (!string.IsNullOrWhiteSpace(portfolio?.AccountNumber))
+                    model.CustomerAccountNo = portfolio.AccountNumber;
+            }
+
             if (model.IsDraft)
             {
                 var draftresult = await SaveDraftRequest(null, model, RequestType.Create, "Purchase", user);
