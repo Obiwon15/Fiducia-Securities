@@ -458,11 +458,7 @@ namespace Settlement_Processor.Service
                 // Phase 3 (IEirRecomputeService) processes all flagged holdings AFTER all
                 // buckets complete, using the final post-settlement BookValue as the anchor.
                 // PRD §3: only BUY triggers recompute; §5.2: shorts/flat clear the flag.
-                // EIR recompute applies only to long positions on HTM and FVOCI.
-                // FVPL uses fair value as carrying value — EIR is not applicable.
-                if (eirRecomputeRequired
-                    && booking.FaceValue > 0
-                    && booking.Portfolio_Type_Category != Portfolio_Type_Category.FVPL)
+                if (eirRecomputeRequired && booking.FaceValue > 0)
                 {
                     booking.EIR_Recompute_Flag = true;
                     result.EirRecomputeRequired = true;
@@ -831,11 +827,7 @@ namespace Settlement_Processor.Service
         private static void RecalculateHoldingState(SecurityBooking booking)
         {
             booking.Discount_Premium = booking.Premium - booking.Discount;
-
-            // FVPL BookValue is owned by the Valuation Engine after EOD valuation runs.
-            // Settlement must not overwrite it with the amortised-cost formula.
-            if (booking.Portfolio_Type_Category != Portfolio_Type_Category.FVPL)
-                booking.BookValue = booking.FaceValue + booking.Premium - booking.Discount;
+            booking.BookValue = booking.FaceValue + booking.Premium - booking.Discount;
 
             if (booking.FaceValue > 0)
                 booking.WeightedAverage = (booking.BookValue / booking.FaceValue) * 100m;
@@ -2054,6 +2046,3 @@ namespace Settlement_Processor.Service
     }
 }
 */
-
-
-
