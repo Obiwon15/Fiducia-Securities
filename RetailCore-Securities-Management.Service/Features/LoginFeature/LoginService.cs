@@ -1,5 +1,11 @@
-﻿using System.ComponentModel.DataAnnotations;
-using Microsoft.Extensions.Configuration;
+﻿using System;
+using System.Collections.Generic;
+using System.ComponentModel.DataAnnotations;
+using System.Linq;
+using System.Net.Http;
+using System.Text;
+using System.Threading.Tasks;
+using Microsoft.AspNetCore.Mvc.Rendering;
 using RetailCore_Securities_Management.Domain.Common;
 using RetailCore_Securities_Management.Domain.Models;
 using RetailCore_Securities_Management.Service.Util;
@@ -9,80 +15,82 @@ namespace RetailCore_Securities_Management.Service.Features.LoginFeature
     public class LoginService : ILoginService
     {
         private readonly IHttpHelper _htppHelper;
-        private readonly IConfiguration _configuration;
-        public LoginService(IHttpHelper httpHelper, IConfiguration configuration)
+        public LoginService(IHttpHelper httpHelper)
         {
             _htppHelper = httpHelper;
-            _configuration = configuration;
         }
         public async Task<LoginResponse> SystemUserLogin()
         {
-            var baseUrl = EnvNames.Get(EnvNames.AuthUrl, _configuration);
-            var model = new LoginModel
-            {
-                email = EnvNames.Get(EnvNames.EodUser, _configuration, "admin@peerless.com"),
-                password = EnvNames.Get(EnvNames.EodPassword, _configuration)
-            };
 
-            // Previous implementation read exclusively from environment variables,
-            // which broke local dev (variables not set). Replaced with EnvNames.Get()
-            // which falls back to IConfiguration (appsettings.json) when the env var is absent.
-            // #if (DEBUG)
-            //     var baseUrl = Environment.GetEnvironmentVariable(EnvNames.AuthUrl);
-            //     LoginModel model = new() { email = Environment.GetEnvironmentVariable(EnvNames.EodUser) ?? "admin@peerless.com", password = Environment.GetEnvironmentVariable(EnvNames.EodPassword) };
-            // #elif (RELEASE)
-            //     LoginModel model = new() { email = Environment.GetEnvironmentVariable(EnvNames.EodUser) ?? "admin@appquest.com", password = Environment.GetEnvironmentVariable(EnvNames.EodPassword) };
-            //     var baseUrl = Environment.GetEnvironmentVariable(EnvNames.AuthUrl);
-            // #endif
+            //LoginModel model = new() { email = "admin@appquest.com", password = "Password@@1" };
+            //var baseUrl = Environment.GetEnvironmentVariable(EnvNames.AuthUrl);
+            //var baseUrl = "https://dev-retailcore-auth-api.sterling.ng";
+#if (DEBUG)
+            var baseUrl = Environment.GetEnvironmentVariable(EnvNames.AuthUrl);
+            LoginModel model = new() { email = Environment.GetEnvironmentVariable(EnvNames.EodUser) ?? "admin@peerless.com", password = Environment.GetEnvironmentVariable(EnvNames.EodPassword) };
+            //LoginModel model = new() { email = "admin@appquest.com", password = "Password@@1" };
+            //var baseUrl = "https://dev-retailcore-auth-api.sterling.ng";
+
+#elif (RELEASE)
+           LoginModel model = new() { email = Environment.GetEnvironmentVariable(EnvNames.EodUser) ?? "admin@appquest.com", password = Environment.GetEnvironmentVariable(EnvNames.EodPassword) };
+           var baseUrl = Environment.GetEnvironmentVariable(EnvNames.AuthUrl);                      
+
+#endif
 
             var url = $"{baseUrl}/api/v1/auth/login/";
             try
             {
                 var data = await _htppHelper.PostData<LoginResponse>(model, url, null);
                 if (!data.status)
-                    throw new ValidationException($"Login failed for {model.email}, background processing aborted");
+                {
+                    var logError = $"Login failed for {model.email}, background processing aborted";
+
+                    throw new ValidationException(logError);
+                }
                 return data.data;
             }
             catch (Exception ex)
             {
-                throw new ValidationException($"Login failed for {model.email}, background processing aborted,{ex.Message ?? ex.InnerException?.Message}");
+                var logError = $"Login failed for {model.email}, background processing aborted,{ex.Message ?? ex.InnerException?.Message}";
+                throw new ValidationException(logError);
             }
         }
-
         public async Task<LoginResponse> SystemUserLogin(EocRequestModel requestModel)
         {
-            var baseUrl = EnvNames.Get(EnvNames.AuthUrl, _configuration);
-            var model = new LoginModel
-            {
-                email = EnvNames.Get(EnvNames.EodUser, _configuration, "admin@appquest.com"),
-                password = EnvNames.Get(EnvNames.EodPassword, _configuration)
-            };
+            //LoginModel model = new() { email = Environment.GetEnvironmentVariable(EnvNames.EodUser) ?? "admin@appquest.com", password = Environment.GetEnvironmentVariable(EnvNames.EodPassword) };
+#if (DEBUG)
+            //var baseUrl = Environment.GetEnvironmentVariable(EnvNames.AuthUrl);
+            //LoginModel model = new() { email = "admin@appquest.com", password = Environment.GetEnvironmentVariable(EnvNames.EodPassword) };
+            var baseUrl = Environment.GetEnvironmentVariable(EnvNames.AuthUrl);
+            LoginModel model = new() { email = Environment.GetEnvironmentVariable(EnvNames.EodUser) ?? "admin@appquest.com", password = Environment.GetEnvironmentVariable(EnvNames.EodPassword) };
 
-            // Previous implementation read exclusively from environment variables,
-            // which broke local dev (variables not set). Replaced with EnvNames.Get()
-            // which falls back to IConfiguration (appsettings.json) when the env var is absent.
-            // #if (DEBUG)
-            //     var baseUrl = Environment.GetEnvironmentVariable(EnvNames.AuthUrl);
-            //     LoginModel model = new() { email = Environment.GetEnvironmentVariable(EnvNames.EodUser) ?? "admin@appquest.com", password = Environment.GetEnvironmentVariable(EnvNames.EodPassword) };
-            // #elif (RELEASE)
-            //     var baseUrl = Environment.GetEnvironmentVariable(EnvNames.AuthUrl);
-            //     LoginModel model = new() { email = Environment.GetEnvironmentVariable(EnvNames.EodUser) ?? "admin@appquest.com", password = Environment.GetEnvironmentVariable(EnvNames.EodPassword) };
-            // #endif
+#elif (RELEASE)
+           var baseUrl = Environment.GetEnvironmentVariable(EnvNames.AuthUrl);
+                       LoginModel model = new() { email = Environment.GetEnvironmentVariable(EnvNames.EodUser) ?? "admin@appquest.com", password = Environment.GetEnvironmentVariable(EnvNames.EodPassword) };
+
+#endif
+
 
             var url = $"{baseUrl}/api/v1/auth/login/";
             try
             {
                 var data = await _htppHelper.PostData<LoginResponse>(model, url, null);
                 if (!data.status)
-                    throw new ValidationException($"Login failed for {model.email}, background processing aborted");
-                //await PublishEocLogMaturity(requestModel, null, null, 0, false, true, logError, logError, "");
+                {
+                    var logError = $"Login failed for {model.email}, background processing aborted";
+                    //await PublishEocLogMaturity(requestModel, null, null, 0, false, true, logError, logError, "");
+
+                    throw new ValidationException(logError);
+                }
                 return data.data;
             }
             catch (Exception ex)
             {
-                throw new ValidationException($"Login failed for {model.email}, background processing aborted,{ex.Message ?? ex.InnerException?.Message}");
+                var logError = $"Login failed for {model.email}, background processing aborted,{ex.Message ?? ex.InnerException?.Message}";
                 //await PublishEocLogMaturity(requestModel, null, null, 0, false, true, logError, logError, "");
+                throw new ValidationException(logError);
             }
+
         }
     }
 }

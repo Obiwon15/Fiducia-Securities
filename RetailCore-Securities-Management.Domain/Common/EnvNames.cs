@@ -1,18 +1,7 @@
-﻿using Microsoft.Extensions.Configuration;
-
-namespace RetailCore_Securities_Management.Domain.Common
+﻿namespace RetailCore_Securities_Management.Domain.Common
 {
     public class EnvNames
     {
-        /// <summary>
-        /// Reads from environment variable first (QA/prod).
-        /// Falls back to IConfiguration (appsettings.json) for local dev.
-        /// </summary>
-        public static string Get(string key, IConfiguration configuration = null, string fallback = null)
-            => Environment.GetEnvironmentVariable(key)
-               ?? configuration?[key]
-               ?? fallback;
-
         public const string CustomerUrl = "CUSTOMER_MGMT_API_URL";
         public const string AccountBalanceUrl = "AccountBalanceUrl";
         public const string journalPostingUrl = "CAMS_POST_JOURNAL_API_URL";
@@ -47,7 +36,7 @@ namespace RetailCore_Securities_Management.Domain.Common
         public const string Fiscal_Period_Url = "Fiscal_Period_Url";
         public const string SecurityAssetGl = "SecurityAssetGl";
         public const string InterestIncomeGl = "InterestIncomeGl";
-        
+
         public const string FiscalPeriodUrl = "FiscalPeriodUrl";
 
     }

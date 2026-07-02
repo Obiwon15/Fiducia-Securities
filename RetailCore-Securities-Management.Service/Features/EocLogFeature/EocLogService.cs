@@ -4,7 +4,6 @@ using System.Linq;
 using System.Text;
 using System.Text.Json;
 using System.Threading.Tasks;
-using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Logging;
 using RetailCore_Securities_Management.Domain.Common;
 using RetailCore_Securities_Management.Domain.Entities;
@@ -19,13 +18,11 @@ namespace RetailCore_Securities_Management.Service.Features.EocLogFeature
         private readonly IEodAuditLogService _eodAuditLogService;
         private readonly ILogger<AuditLogService> _logger;
         private readonly IHttpHelper _client;
-        private readonly IConfiguration _configuration;
-        public EocLogService(IEodAuditLogService eodAuditLogService, ILogger<AuditLogService> logger, IHttpHelper httpHelper, IConfiguration configuration)
+        public EocLogService(IEodAuditLogService eodAuditLogService, ILogger<AuditLogService> logger, IHttpHelper httpHelper)
         {
             _eodAuditLogService = eodAuditLogService;
             _client = httpHelper;
             _logger = logger;
-            _configuration = configuration;
         }
 
 
@@ -366,9 +363,7 @@ namespace RetailCore_Securities_Management.Service.Features.EocLogFeature
         {
             try
             {
-                var baseUrl = EnvNames.Get(EnvNames.EocUrl, _configuration);
-                // Previously: var baseUrl = Environment.GetEnvironmentVariable(EnvNames.EocUrl);
-                // Replaced with EnvNames.Get() to fall back to appsettings.json on local dev.
+                var baseUrl = Environment.GetEnvironmentVariable(EnvNames.EocUrl);
                 var url = $"{baseUrl}/api/v1/eoc-activity-log/publish";
 
                 var payload = JsonSerializer.Serialize(model);
