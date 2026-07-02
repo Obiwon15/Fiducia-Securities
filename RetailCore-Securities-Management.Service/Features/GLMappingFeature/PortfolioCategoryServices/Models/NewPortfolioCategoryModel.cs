@@ -54,6 +54,8 @@ namespace RetailCore_Securities_Management.Service.Features.GLMappingFeature.Por
         public string AccruedInterestPayableAccountName { get; set; }
         public string PremiumAccount { get; set; }
         public string PremiumAccountName { get; set; }
+        public string TradingSecuritiesLiabilityAccount { get; set; }
+        public string TradingSecuritiesLiabilityAccountName { get; set; }
 
         public Guid? RequestId { get; set; }
         public bool IsDraft { get; set; }

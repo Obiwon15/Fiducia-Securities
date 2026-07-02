@@ -85,5 +85,14 @@ namespace RetailCore_Securities_Management.Domain.Entities.GLMapping
         // FVPL
         public string TbillsHFTAlc { get; set; }
         #endregion
+
+        /// <summary>
+        /// Trading Securities Liability account for FVPL short position EOD valuation.
+        /// Per spec §8.2: short position MTM entries debit/credit this account instead of
+        /// the investment asset account used for long positions.
+        /// Populated by operations once the GL account is set up in core banking.
+        /// </summary>
+        public string TradingSecuritiesLiabilityAccount { get; set; }
+        public string TradingSecuritiesLiabilityAccountName { get; set; }
     }
 }

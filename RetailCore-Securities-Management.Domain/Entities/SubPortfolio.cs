@@ -18,6 +18,16 @@ namespace RetailCore_Securities_Management.Domain.Entities
         public decimal TotalDiscount { get; set; }
         public decimal SubPortfolioEIR { get; set; }
         public DateTime? LastAggregatedAt { get; set; }
+
+        // ── Valuation roll-up fields (written by Valuation Engine after each EOD run) ──
+        public decimal TotalFairValue { get; set; }
+        public decimal TotalUnrealisedGainLoss { get; set; }
+
+        /// <summary>
+        /// Populated by OCI Recycling, not by the Valuation Engine.
+        /// Included here so a single migration covers all three roll-up fields.
+        /// </summary>
+        public decimal TotalRealisedGainLoss { get; set; }
     }
 
     public enum SubPortfolioStatus

@@ -688,6 +688,9 @@ namespace RetailCore_Securities_Management.Infrastructure.Migrations
                     b.Property<decimal>("FaceValue")
                         .HasColumnType("numeric");
 
+                    b.Property<decimal>("FairValue")
+                        .HasColumnType("numeric");
+
                     b.Property<string>("GroupIdentifier")
                         .HasColumnType("text");
 
@@ -710,6 +713,9 @@ namespace RetailCore_Securities_Management.Infrastructure.Migrations
                         .HasColumnType("text");
 
                     b.Property<decimal?>("NetSettlement")
+                        .HasColumnType("numeric");
+
+                    b.Property<decimal>("OciReserve")
                         .HasColumnType("numeric");
 
                     b.Property<decimal>("PortfolioEIR")
@@ -823,6 +829,9 @@ namespace RetailCore_Securities_Management.Infrastructure.Migrations
                     b.Property<string>("TransactionId")
                         .HasColumnType("text");
 
+                    b.Property<decimal>("UnrealisedGainLoss")
+                        .HasColumnType("numeric");
+
                     b.Property<decimal>("UnsettledAccruedInterest")
                         .HasColumnType("numeric");
 
@@ -843,6 +852,12 @@ namespace RetailCore_Securities_Management.Infrastructure.Migrations
 
                     b.Property<DateTime>("Updated_At")
                         .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateOnly?>("ValuationDate")
+                        .HasColumnType("date");
+
+                    b.Property<int>("ValuationStatus")
+                        .HasColumnType("integer");
 
                     b.Property<DateOnly>("ValueDate")
                         .HasColumnType("date");
@@ -2396,6 +2411,12 @@ namespace RetailCore_Securities_Management.Infrastructure.Migrations
                     b.Property<string>("TbillsHFTAlc")
                         .HasColumnType("text");
 
+                    b.Property<string>("TradingSecuritiesLiabilityAccount")
+                        .HasColumnType("text");
+
+                    b.Property<string>("TradingSecuritiesLiabilityAccountName")
+                        .HasColumnType("text");
+
                     b.Property<DateTime>("Updated_At")
                         .HasColumnType("timestamp with time zone");
 
@@ -3777,7 +3798,16 @@ namespace RetailCore_Securities_Management.Infrastructure.Migrations
                     b.Property<decimal>("TotalFaceValue")
                         .HasColumnType("numeric");
 
+                    b.Property<decimal>("TotalFairValue")
+                        .HasColumnType("numeric");
+
                     b.Property<decimal>("TotalPremium")
+                        .HasColumnType("numeric");
+
+                    b.Property<decimal>("TotalRealisedGainLoss")
+                        .HasColumnType("numeric");
+
+                    b.Property<decimal>("TotalUnrealisedGainLoss")
                         .HasColumnType("numeric");
 
                     b.Property<DateTime>("Updated_At")

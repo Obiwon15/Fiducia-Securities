@@ -1,7 +1,18 @@
-﻿namespace RetailCore_Securities_Management.Domain.Common
+﻿using Microsoft.Extensions.Configuration;
+
+namespace RetailCore_Securities_Management.Domain.Common
 {
     public class EnvNames
     {
+        /// <summary>
+        /// Reads from environment variable first (QA/prod).
+        /// Falls back to IConfiguration (appsettings.json) for local dev.
+        /// </summary>
+        public static string Get(string key, IConfiguration configuration = null, string fallback = null)
+            => Environment.GetEnvironmentVariable(key)
+               ?? configuration?[key]
+               ?? fallback;
+
         public const string CustomerUrl = "CUSTOMER_MGMT_API_URL";
         public const string AccountBalanceUrl = "AccountBalanceUrl";
         public const string journalPostingUrl = "CAMS_POST_JOURNAL_API_URL";

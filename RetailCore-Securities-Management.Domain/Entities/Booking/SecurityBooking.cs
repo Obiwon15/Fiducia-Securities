@@ -122,6 +122,30 @@ namespace RetailCore_Securities_Management.Domain.Entities.Booking
         public bool EIR_Recompute_Flag { get; set; }
         public DateOnly? EIR_Last_Recompute_Date { get; set; }
 
+        #region Valuation Engine fields
+        /// <summary>Most recently computed fair value. FaceValue × (MarketPrice / 100).</summary>
+        public decimal FairValue { get; set; }
+
+        /// <summary>
+        /// Unrealised gain/loss from the last valuation run.
+        /// Long: FairValue − BookValue. Short: CurrentFairValue − PreviousFairValue.
+        /// </summary>
+        public decimal UnrealisedGainLoss { get; set; }
+
+        /// <summary>
+        /// Cumulative OCI reserve balance for FVOCI holdings.
+        /// Accumulated as OciReserve += movementToPost each EOD.
+        /// Handoff field read by OCI Recycling. Not updated for FVPL.
+        /// </summary>
+        public decimal OciReserve { get; set; }
+
+        /// <summary>Business date on which this holding was last valued.</summary>
+        public DateOnly? ValuationDate { get; set; }
+
+        /// <summary>Outcome of the last valuation attempt for this holding.</summary>
+        public ValuationStatus ValuationStatus { get; set; }
+        #endregion
+
         [NotMapped]
         public decimal CleanValue
         {
