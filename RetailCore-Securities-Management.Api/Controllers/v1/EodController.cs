@@ -4,6 +4,7 @@ using RetailCore_Securities_Management.Domain.Common;
 using RetailCore_Securities_Management.Domain.Models;
 using Securities_Amortization.Services;
 using Securities_Coupon_Pay_Processing_Job;
+using Securities_CouponAccrual_Amortization_And_EIR;
 using Securities_Daily_Interest_Accruals_Job;
 using Securities_Maturity_Processing.Services;
 using Securities_Revaluation_Job.Services;
@@ -17,13 +18,15 @@ namespace RetailCore_Securities_Management.Api.Controllers.v1
         private readonly IMarkToMarketProcessor _markToMarketProcessor;
         private readonly IAmortizationService _amortizationService;
         private readonly IInterestAccrualService _interestAccrualService;
+        private readonly ICouponAccrualAmortizationAndEirService _eirInterestService;
         private readonly ICouponPaymentService _couponPaymentService;
         private readonly IMaturityProcessorService _maturityProcessorService;
         private readonly ISettlementProcessor _settlement;
-        public EodController(IMarkToMarketProcessor markToMarketProcessor, IInterestAccrualService interestAccrualService, ICouponPaymentService couponPaymentService, IAmortizationService amortizationService, IMaturityProcessorService maturityProcessorService, ISettlementProcessor settlement)
+        public EodController(IMarkToMarketProcessor markToMarketProcessor, IInterestAccrualService interestAccrualService, ICouponAccrualAmortizationAndEirService eirInterestService, ICouponPaymentService couponPaymentService, IAmortizationService amortizationService, IMaturityProcessorService maturityProcessorService, ISettlementProcessor settlement)
         {
             _markToMarketProcessor = markToMarketProcessor;
             _interestAccrualService = interestAccrualService;
+            _eirInterestService = eirInterestService;
             _couponPaymentService = couponPaymentService;
             _amortizationService = amortizationService;
             _maturityProcessorService = maturityProcessorService;
@@ -33,7 +36,19 @@ namespace RetailCore_Securities_Management.Api.Controllers.v1
         [HttpPost("daily-interest-accruals")]
         public async Task<IActionResult> DailyInterestAccruals(EocRequestModel model)
         {
+            if (!IsStandaloneInterestEngineStepEnabled())
+            {
+                return BadRequest("Standalone daily-interest-accruals is disabled to avoid duplicate postings. Use /api/v1/eod/daily-eir-interest for the orchestrated run (Step-1, Step-2, Step-3). Set ALLOW_STANDALONE_INTEREST_ENGINE_STEPS=true to override.");
+            }
+
             BackgroundJob.Enqueue(() => _interestAccrualService.ProcessDailyAccruals(model));
+            return Ok("Processing...");
+        }
+
+        [HttpPost("daily-eir-interest")]
+        public async Task<IActionResult> DailyEirInterest(EocRequestModel model)
+        {
+            BackgroundJob.Enqueue(() => _eirInterestService.ProcessDailyEirInterest(model));
             return Ok("Processing...");
         }
 
@@ -84,6 +99,11 @@ namespace RetailCore_Securities_Management.Api.Controllers.v1
         [HttpPost("armortization")]
         public async Task<IActionResult> Armortization(EocRequestModel model)
         {
+            if (!IsStandaloneInterestEngineStepEnabled())
+            {
+                return BadRequest("Standalone armortization is disabled to avoid duplicate postings. Use /api/v1/eod/daily-eir-interest for the orchestrated run (Step-1, Step-2, Step-3). Set ALLOW_STANDALONE_INTEREST_ENGINE_STEPS=true to override.");
+            }
+
             BackgroundJob.Enqueue(() => _amortizationService.ProcessAmortization(model));
             return Ok("Processing...");
         }
@@ -93,6 +113,14 @@ namespace RetailCore_Securities_Management.Api.Controllers.v1
         {
             BackgroundJob.Enqueue(() => _settlement.ProcessAsync(model));
             return Ok("Processing...");
+        }
+
+        private static bool IsStandaloneInterestEngineStepEnabled()
+        {
+            return string.Equals(
+                Environment.GetEnvironmentVariable("ALLOW_STANDALONE_INTEREST_ENGINE_STEPS"),
+                "true",
+                StringComparison.OrdinalIgnoreCase);
         }
     }
 }

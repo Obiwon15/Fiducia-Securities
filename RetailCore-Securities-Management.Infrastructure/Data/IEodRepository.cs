@@ -7,10 +7,20 @@ using RetailCore_Securities_Management.Domain.Entities;
 
 namespace RetailCore_Securities_Management.Infrastructure.Data
 {
+    public class DailyAmortizationInput
+    {
+        public decimal FaceValue { get; set; }
+        public decimal OpeningBookValue { get; set; }
+        public decimal CouponRate { get; set; }
+        public decimal PortfolioEIR { get; set; }
+        public CountBasis DayCountBasis { get; set; }
+    }
+
     public interface IEodRepository
     {
         IEnumerable<SecurityAmortization> GetSecurityAmortizations();
         int InsertAmortization(DateTime eocDate);
         Task<int> AddSecurityAmortizationProcessing(SecurityAmortizationProcessing amortizationProcessing);
+        Task<DailyAmortizationInput?> GetDailyAmortizationInput(string securityCode);
     }
 }

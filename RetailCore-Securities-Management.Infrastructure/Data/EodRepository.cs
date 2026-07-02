@@ -165,6 +165,8 @@ namespace RetailCore_Securities_Management.Infrastructure.Data
                         FROM public.""SecurityBookings""
                         WHERE ""Deleted"" = false
                             AND (""BookingTransactionType"" = 0 OR ""BookingTransactionType"" = 1)
+                            AND ""Position"" > 0
+                            AND ""FaceValue"" > 0
                         ORDER BY ""SecurityName"", ""Created_At"" DESC
                     ),
                     latest_price AS (
@@ -218,6 +220,39 @@ namespace RetailCore_Securities_Management.Infrastructure.Data
             {
                 _logger.LogError($"Error inserting Amortization records: {ex}", ex.Message);
                 return -1;
+            }
+        }
+
+        public async Task<DailyAmortizationInput?> GetDailyAmortizationInput(string securityCode)
+        {
+            const string sql = @"
+                SELECT
+                    sb.""FaceValue"" AS ""FaceValue"",
+                    sb.""BookValue"" AS ""OpeningBookValue"",
+                    COALESCE(p.""CouponRate"", sb.""CouponRate"", 0) AS ""CouponRate"",
+                    sb.""PortfolioEIR"" AS ""PortfolioEIR"",
+                    p.""CountBasis"" AS ""DayCountBasis""
+                FROM public.""SecurityBookings"" sb
+                INNER JOIN public.""Products"" p ON p.""Id"" = sb.""ProductId""
+                WHERE
+                    sb.""Deleted"" = false
+                    AND p.""Deleted"" = false
+                    AND sb.""ProductType"" = 0
+                    AND sb.""Position"" > 0
+                    AND sb.""FaceValue"" > 0
+                    AND sb.""SecurityCode"" = @SecurityCode
+                ORDER BY sb.""Created_At"" DESC
+                LIMIT 1;";
+
+            try
+            {
+                using var connection = new NpgsqlConnection(_connectionString);
+                return await connection.QueryFirstOrDefaultAsync<DailyAmortizationInput>(sql, new { SecurityCode = securityCode });
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "Error fetching daily amortization input for security code {SecurityCode}", securityCode);
+                return null;
             }
         }
    

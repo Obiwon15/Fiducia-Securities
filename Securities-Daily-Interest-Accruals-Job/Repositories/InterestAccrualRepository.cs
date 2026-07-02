@@ -74,8 +74,8 @@ public class InterestAccrualRepository : IInterestAccrualRepository
                     p."SecurityCode",
                     @CoreBankingDate::date AS "AccrualDate",
                     ROUND(
-                        ABS(sb."Position") * COALESCE(p."CouponRate", 0) / 100.0 *
-                        (@CoreBankingDate::date - COALESCE(ia."AccrualDate"::date, sb."ValueDate"::date)) /
+                        sb."FaceValue" * COALESCE(p."CouponRate", 0) / 100.0 *
+                        1.0 /
                         CASE
                             WHEN p."CountBasis" = 1 THEN 365.0
                             WHEN p."CountBasis" = 2 THEN 360.0
@@ -86,8 +86,8 @@ public class InterestAccrualRepository : IInterestAccrualRepository
                     (
                         COALESCE(ia."CumulativeAccruedInterest", 0) +
                         ROUND(
-                            ABS(sb."Position") * COALESCE(p."CouponRate", 0) / 100.0 *
-                            (@CoreBankingDate::date - COALESCE(ia."AccrualDate"::date, sb."ValueDate"::date)) /
+                            sb."FaceValue" * COALESCE(p."CouponRate", 0) / 100.0 *
+                            1.0 /
                             CASE
                                 WHEN p."CountBasis" = 1 THEN 365.0
                                 WHEN p."CountBasis" = 2 THEN 360.0
@@ -109,7 +109,7 @@ public class InterestAccrualRepository : IInterestAccrualRepository
                     @ProcessingJobId::uuid,
                     @ProcessingDate::date,
                     @NextBusinessDay::date,
-                    (@CoreBankingDate::date - COALESCE(ia."AccrualDate"::date, sb."ValueDate"::date)) AS "DaysAccrued",
+                    1 AS "DaysAccrued",
                     @IsHolidayPeriod,
                     NULL,
                     sb."BookingType",
@@ -141,7 +141,8 @@ public class InterestAccrualRepository : IInterestAccrualRepository
                     sb."ValueDate" <= @CoreBankingDate
                     AND sb."ProductType" = 0  
                     AND sb."Deleted" = false
-                    AND sb."Position" != 0
+                    AND sb."Position" > 0
+                    AND sb."FaceValue" > 0
                     AND sb."MaturityDate" > @CoreBankingDate
                     AND p."CouponRate" > 0
                     AND p."CouponFrequency" != 0

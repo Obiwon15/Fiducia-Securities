@@ -1,10 +1,10 @@
 using Microsoft.EntityFrameworkCore;
 using Npgsql;
 using Securities_Amortization;
+using Securities_CouponAccrual_Amortization_And_EIR;
 using Securities_Maturity_Processing;
 using Securities_Revaluation_Job;
 using System.Data;
-using Npgsql;
 using Securities_Coupon_Pay_Processing_Job;
 using Securities_Daily_Interest_Accruals_Job;
 
@@ -28,6 +28,9 @@ var builder = Host.CreateDefaultBuilder(args)
 
         if (runAll || argsLower.Contains("Securities-Daily-Interest"))
             services.AddHostedService<DailyInterestAccrualsWorker>();
+
+        if (runAll || argsLower.Contains("securities-couponaccrual-amortization-and-eir") || argsLower.Contains("securities-eir-interest"))
+            services.AddHostedService<EirInterestWorker>();
 
         if (runAll || argsLower.Contains("Securities-Maturity"))
             services.AddHostedService<MaturityProcessingWorker>();

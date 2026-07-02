@@ -1,0 +1,5 @@
+global using RetailCore_Securities_Management.Domain.Common;
+global using RetailCore_Securities_Management.Domain.Entities;
+global using RetailCore_Securities_Management.Domain.Entities.Booking;
+global using RetailCore_Securities_Management.Infrastructure;
+global using RetailCore_Securities_Management.Domain.Models;
