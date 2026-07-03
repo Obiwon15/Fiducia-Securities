@@ -12,6 +12,7 @@ using RetailCore_Securities_Management.Service.Features.BondCalculationFeature;
 using RetailCore_Securities_Management.Service.Features.BondCalculationFeature.Model;
 using RetailCore_Securities_Management.Service.Features.BookingFeature.Models;
 using RetailCore_Securities_Management.Service.Features.CustomerPortfolioFeature;
+using RetailCore_Securities_Management.Service.Features.CustomerTradeFeature;
 using RetailCore_Securities_Management.Service.Features.DiscountCalculationFeature.cs;
 using RetailCore_Securities_Management.Service.Features.JournalPostingFeatures;
 using RetailCore_Securities_Management.Service.Features.ProductRequestFeature.Models;
@@ -41,8 +42,9 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
         private readonly ICustomerPortfolioService _customerPortfolioService;
         private readonly IHttpHelper _htppHelper;
         private readonly ILogger<SecurityBookingRequestService> _logger;
+        private readonly ICustomerTradeService _customerTradeService;
 
-        public SecurityBookingRequestService(IGenericRepository<SecurityBooking> securityBookingRepository, IGenericRepository<SecurityBookingRequest> securityBookingRequestRepository, ISecurityActivityLogService activitylogService, IGenericRepository<Product> repoProduct, IAccountEntry accountingEntry, IBondCalculationService calculator, IGenericRepository<SecurityTransaction> repoTransaction, IGenericRepository<SubAccount> repoSubAccount, IGenericRepository<CouponSchedule> securityCouponDates, IGenericRepository<CustomerSecurityBooking> customerBooking, IDiscountCalculatorService discountCalc, IGenericRepository<PledgeInstrument> repoPledgeInstruments, IJournalPostService journalPostService, IGenericRepository<PortfolioCategory> repoPortfolioCategory, ICustomerPortfolioService customerPortfolioService, IDiscountAccountEntry discountAccountEntry, IHttpHelper htppHelper, ILogger<SecurityBookingRequestService> logger)
+        public SecurityBookingRequestService(IGenericRepository<SecurityBooking> securityBookingRepository, IGenericRepository<SecurityBookingRequest> securityBookingRequestRepository, ISecurityActivityLogService activitylogService, IGenericRepository<Product> repoProduct, IAccountEntry accountingEntry, IBondCalculationService calculator, IGenericRepository<SecurityTransaction> repoTransaction, IGenericRepository<SubAccount> repoSubAccount, IGenericRepository<CouponSchedule> securityCouponDates, IGenericRepository<CustomerSecurityBooking> customerBooking, IDiscountCalculatorService discountCalc, IGenericRepository<PledgeInstrument> repoPledgeInstruments, IJournalPostService journalPostService, IGenericRepository<PortfolioCategory> repoPortfolioCategory, ICustomerPortfolioService customerPortfolioService, IDiscountAccountEntry discountAccountEntry, IHttpHelper htppHelper, ILogger<SecurityBookingRequestService> logger, ICustomerTradeService customerTradeService)
         {
             _securityBookingRepository = securityBookingRepository;
             _repo = securityBookingRequestRepository;
@@ -62,6 +64,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
             _discountAccountEntry = discountAccountEntry;
             _htppHelper = htppHelper;
             _logger = logger;
+            _customerTradeService = customerTradeService;
         }
 
         public async Task<AppResponse<bool>> Delete(Guid requestId, AppUser user)
@@ -202,6 +205,15 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
         {
             var options = new JsonSerializerOptions { PropertyNamingPolicy = JsonNamingPolicy.CamelCase };
             var model = JsonSerializer.Deserialize<NewBookingModel>(request.MetaInfo, options);
+
+            if (model.IsCasaInterestBearingCustomerTrade())
+            {
+                await _customerTradeService.ApproveFromBookingRequestAsync(request, user, token);
+                request.RequestStatus = RequestStatus.Approved;
+                request.ApprovedOn = DateTime.UtcNow;
+                await _repo.UpdateAsync(request);
+                return;
+            }
 
             if (model.ProductId is null)
                 throw new ValidationException("No product selected");

@@ -5,6 +5,7 @@ using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
 using RetailCore_Securities_Management.Domain.Entities;
 using RetailCore_Securities_Management.Domain.Entities.Booking;
 using RetailCore_Securities_Management.Domain.Entities.CorporateAction;
+using RetailCore_Securities_Management.Domain.Entities.CustomerTrade;
 using RetailCore_Securities_Management.Domain.Entities.GLMapping;
 using RetailCore_Securities_Management.Domain.Entities.MarkToMarket;
 using System;
@@ -36,6 +37,8 @@ namespace RetailCore_Securities_Management.Infrastructure
 
         public DbSet<CustomerTradeGLMapping> CustomerTradeGLMappings { get; set; }
         public DbSet<CustomerTradeGLMappingRequest> CustomerTradeGLMappingRequests { get; set; }
+
+        public DbSet<CustomerSecuritiesHolding> CustomerSecuritiesHoldings { get; set; }
         public DbSet<CustomerPortfolio> CustomerPortfolios { get; set; }
         public DbSet<CustomerPortfolioRequest> CustomerPortfolioRequests { get; set; }
 
@@ -97,6 +100,11 @@ namespace RetailCore_Securities_Management.Infrastructure
             modelBuilder.Entity<PortfolioActivitylog>().HasQueryFilter(s => !s.Deleted);
             modelBuilder.Entity<CouponAccrualAndAmortizationEod>().HasQueryFilter(s => !s.Deleted);
 
+
+            modelBuilder.Entity<CustomerSecuritiesHolding>().HasQueryFilter(s => !s.Deleted);
+
+            modelBuilder.Entity<CustomerSecuritiesHolding>().HasIndex(i => i.CustomerId);
+            modelBuilder.Entity<CustomerSecuritiesHolding>().HasIndex(i => new { i.CustomerId, i.InstrumentId });
 
             modelBuilder.Entity<SecurityBooking>().HasQueryFilter(s => !s.Deleted);
             modelBuilder.Entity<SecurityBookingRequest>().HasQueryFilter(s => !s.Deleted);

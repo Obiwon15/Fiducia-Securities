@@ -1,6 +1,7 @@
 ﻿using RetailCore_Securities_Management.Domain.Common;
 using RetailCore_Securities_Management.Domain.Models;
 using System.ComponentModel.DataAnnotations;
+using System.Text.Json;
 
 namespace RetailCore_Securities_Management.Service.Features.JournalPostingFeatures.Models
 {
@@ -74,8 +75,8 @@ namespace RetailCore_Securities_Management.Service.Features.JournalPostingFeatur
                 throw new ValidationException($"Total Debits {totalDebits} not equal to total credits {totalCredits}");
             }
             JournalDefaults(journalPost, user);
-
         }
+
         public static void ValidateJournalEod(this JournalPostModel journalPost, string branchCode)
         {
             var totalCredits = journalPost.creditEntries.Sum(c => c.creditAmount);
