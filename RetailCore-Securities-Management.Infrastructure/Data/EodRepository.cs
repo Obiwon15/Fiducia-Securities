@@ -223,6 +223,86 @@ namespace RetailCore_Securities_Management.Infrastructure.Data
             }
         }
 
+        public IEnumerable<SecurityAmortization> GetSecurityAmortizationData(DateTime eocDate)
+        {
+            const string sql = @"
+                WITH initial_tx AS (
+                    SELECT DISTINCT ON (""SecurityName"")
+                        ""SecurityName"",
+                        ""FaceValue"" AS ""InitialFaceValue"",
+                        ""Price"" AS ""PurchasePriceOrInitialCarryingValue"",
+                        ""ValueDate"",
+                        ""Created_At""
+                    FROM public.""SecurityTransactions""
+                    WHERE ""Deleted"" = false
+                        AND ""BookingTransactionType"" = 0
+                    ORDER BY ""SecurityName"", ""Created_At"" ASC
+                ),
+                latest_tx AS (
+                    SELECT DISTINCT ON (""SecurityName"")
+                        ""SecurityName"",
+                        ""FaceValue"" AS ""LatestFaceValue"",
+                        ""Discount_Premium"",
+                        ""Consideration""
+                    FROM public.""SecurityBookings""
+                    WHERE ""Deleted"" = false
+                        AND (""BookingTransactionType"" = 0 OR ""BookingTransactionType"" = 1)
+                        AND ""Position"" > 0
+                        AND ""FaceValue"" > 0
+                    ORDER BY ""SecurityName"", ""Created_At"" DESC
+                ),
+                latest_price AS (
+                    SELECT DISTINCT ON (""InstrumentName"")
+                        ""InstrumentName"",
+                        ""NewPrice"" AS ""InitialPrice""
+                    FROM public.""MarkToMarketInstruments""
+                    ORDER BY ""InstrumentName"", ""Created_At"" DESC
+                ),
+                portfolio_filter AS (
+                    SELECT DISTINCT ""SecurityName"", ""Portfolio_Type_Category""
+                    FROM public.""SecurityBookings""
+                    WHERE ""Portfolio_Type_Category"" IN (1, 2)
+                )
+                SELECT
+                    gen_random_uuid()                          AS ""Id"",
+                    p.""SecurityName"",
+                    p.""SecurityCode"",
+                    it.""InitialFaceValue"",
+                    lt.""LatestFaceValue""                     AS ""FaceValue"",
+                    lp.""InitialPrice"",
+                    it.""PurchasePriceOrInitialCarryingValue"" AS ""PurchasePriceOrInitailCarryingValue"",
+                    lt.""Discount_Premium""                    AS ""InitialPremiumOrDiscountAmount"",
+                    lt.""Discount_Premium""                    AS ""PremiumOrDiscountAmount"",
+                    p.""CouponRate"",
+                    p.""CouponFrequency"",
+                    p.""Currency"",
+                    p.""MaturityDate"",
+                    it.""ValueDate"",
+                    p.""FirstSettlementDate"",
+                    @EocDate                                   AS ""LastAmortizationDate"",
+                    lt.""Consideration""                       AS ""CurrentCarryingValue"",
+                    it.""Created_At""                          AS ""CreatedAt"",
+                    pf.""Portfolio_Type_Category""
+                FROM public.""Products"" p
+                INNER JOIN initial_tx it ON p.""SecurityName"" = it.""SecurityName""
+                INNER JOIN latest_tx lt ON p.""SecurityName"" = lt.""SecurityName""
+                INNER JOIN latest_price lp ON p.""SecurityName"" = lp.""InstrumentName""
+                INNER JOIN portfolio_filter pf ON p.""SecurityName"" = pf.""SecurityName""
+                WHERE p.""MaturityDate""::DATE >= @EocDate::DATE;";
+
+            try
+            {
+                using var connection = new NpgsqlConnection(_connectionString);
+                _logger.LogInformation("Fetching direct amortization data for EocDate: {EocDate}", eocDate);
+                return connection.Query<SecurityAmortization>(sql, new { EocDate = eocDate });
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "Error fetching direct amortization data for EocDate {EocDate}", eocDate);
+                return Enumerable.Empty<SecurityAmortization>();
+            }
+        }
+
         public async Task<DailyAmortizationInput?> GetDailyAmortizationInput(string securityCode)
         {
             const string sql = @"

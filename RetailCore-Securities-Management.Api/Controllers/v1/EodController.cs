@@ -4,8 +4,8 @@ using RetailCore_Securities_Management.Domain.Common;
 using RetailCore_Securities_Management.Domain.Models;
 using Securities_Amortization.Services;
 using Securities_Coupon_Pay_Processing_Job;
-using Securities_CouponAccrual_Amortization_And_EIR;
 using Securities_Daily_Interest_Accruals_Job;
+using Securities_Interest_Engine.Services;
 using Securities_Maturity_Processing.Services;
 using Securities_Revaluation_Job.Services;
 using Settlement_Processor.Service;
@@ -18,19 +18,19 @@ namespace RetailCore_Securities_Management.Api.Controllers.v1
         private readonly IMarkToMarketProcessor _markToMarketProcessor;
         private readonly IAmortizationService _amortizationService;
         private readonly IInterestAccrualService _interestAccrualService;
-        private readonly ICouponAccrualAmortizationAndEirService _eirInterestService;
         private readonly ICouponPaymentService _couponPaymentService;
         private readonly IMaturityProcessorService _maturityProcessorService;
         private readonly ISettlementProcessor _settlement;
-        public EodController(IMarkToMarketProcessor markToMarketProcessor, IInterestAccrualService interestAccrualService, ICouponAccrualAmortizationAndEirService eirInterestService, ICouponPaymentService couponPaymentService, IAmortizationService amortizationService, IMaturityProcessorService maturityProcessorService, ISettlementProcessor settlement)
+        private readonly IInterestEngineService _interestEngineService;
+        public EodController(IMarkToMarketProcessor markToMarketProcessor, IInterestAccrualService interestAccrualService, ICouponPaymentService couponPaymentService, IAmortizationService amortizationService, IMaturityProcessorService maturityProcessorService, ISettlementProcessor settlement, IInterestEngineService interestEngineService)
         {
             _markToMarketProcessor = markToMarketProcessor;
             _interestAccrualService = interestAccrualService;
-            _eirInterestService = eirInterestService;
             _couponPaymentService = couponPaymentService;
             _amortizationService = amortizationService;
             _maturityProcessorService = maturityProcessorService;
             _settlement = settlement;
+            _interestEngineService = interestEngineService;
         }
 
         [HttpPost("daily-interest-accruals")]
@@ -42,13 +42,6 @@ namespace RetailCore_Securities_Management.Api.Controllers.v1
             }
 
             BackgroundJob.Enqueue(() => _interestAccrualService.ProcessDailyAccruals(model));
-            return Ok("Processing...");
-        }
-
-        [HttpPost("daily-eir-interest")]
-        public async Task<IActionResult> DailyEirInterest(EocRequestModel model)
-        {
-            BackgroundJob.Enqueue(() => _eirInterestService.ProcessDailyEirInterest(model));
             return Ok("Processing...");
         }
 
@@ -112,6 +105,13 @@ namespace RetailCore_Securities_Management.Api.Controllers.v1
         public async Task<IActionResult> Settlement(EocRequestModel model)
         {
             BackgroundJob.Enqueue(() => _settlement.ProcessAsync(model));
+            return Ok("Processing...");
+        }
+
+        [HttpPost("eir-interest-engine")]
+        public async Task<IActionResult> InterestEngine(EocRequestModel model)
+        {
+            BackgroundJob.Enqueue(() => _interestEngineService.ProcessAsync(model));
             return Ok("Processing...");
         }
 

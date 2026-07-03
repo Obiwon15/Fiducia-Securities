@@ -1,7 +1,7 @@
 ﻿
 Microsoft Visual Studio Solution File, Format Version 12.00
 # Visual Studio Version 17
-VisualStudioVersion = 17.14.37111.16 d17.14
+VisualStudioVersion = 17.14.37111.16
 MinimumVisualStudioVersion = 10.0.40219.1
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "RetailCore-Securities-Management.Api", "RetailCore-Securities-Management.Api\RetailCore-Securities-Management.Api.csproj", "{67C62CCD-7855-4951-A20B-55049F4BAEF2}"
 EndProject
@@ -29,7 +29,7 @@ Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "Jobs", "Jobs", "{02EA681E-C
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Settlement_Processor", "Settlement_Processor\Settlement_Processor.csproj", "{B0F13D86-5E62-4958-9169-7987E7FBC520}"
 EndProject
-Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Securities-CouponAccrual-Amortization-And-EIR", "Securities-CouponAccrual-Amortization-And-EIR\Securities-CouponAccrual-Amortization-And-EIR.csproj", "{E479545E-BF6E-47DE-8AD0-75BCCA8BF631}"
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Securities-Interest-Engine", "Securities-Interest-Engine\Securities-Interest-Engine.csproj", "{A94BA4B4-3B48-3E2F-5666-B4EE53B5C6FA}"
 EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
@@ -185,18 +185,18 @@ Global
 		{B0F13D86-5E62-4958-9169-7987E7FBC520}.Release|x64.Build.0 = Release|Any CPU
 		{B0F13D86-5E62-4958-9169-7987E7FBC520}.Release|x86.ActiveCfg = Release|Any CPU
 		{B0F13D86-5E62-4958-9169-7987E7FBC520}.Release|x86.Build.0 = Release|Any CPU
-		{E479545E-BF6E-47DE-8AD0-75BCCA8BF631}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
-		{E479545E-BF6E-47DE-8AD0-75BCCA8BF631}.Debug|Any CPU.Build.0 = Debug|Any CPU
-		{E479545E-BF6E-47DE-8AD0-75BCCA8BF631}.Debug|x64.ActiveCfg = Debug|Any CPU
-		{E479545E-BF6E-47DE-8AD0-75BCCA8BF631}.Debug|x64.Build.0 = Debug|Any CPU
-		{E479545E-BF6E-47DE-8AD0-75BCCA8BF631}.Debug|x86.ActiveCfg = Debug|Any CPU
-		{E479545E-BF6E-47DE-8AD0-75BCCA8BF631}.Debug|x86.Build.0 = Debug|Any CPU
-		{E479545E-BF6E-47DE-8AD0-75BCCA8BF631}.Release|Any CPU.ActiveCfg = Release|Any CPU
-		{E479545E-BF6E-47DE-8AD0-75BCCA8BF631}.Release|Any CPU.Build.0 = Release|Any CPU
-		{E479545E-BF6E-47DE-8AD0-75BCCA8BF631}.Release|x64.ActiveCfg = Release|Any CPU
-		{E479545E-BF6E-47DE-8AD0-75BCCA8BF631}.Release|x64.Build.0 = Release|Any CPU
-		{E479545E-BF6E-47DE-8AD0-75BCCA8BF631}.Release|x86.ActiveCfg = Release|Any CPU
-		{E479545E-BF6E-47DE-8AD0-75BCCA8BF631}.Release|x86.Build.0 = Release|Any CPU
+		{A94BA4B4-3B48-3E2F-5666-B4EE53B5C6FA}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{A94BA4B4-3B48-3E2F-5666-B4EE53B5C6FA}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{A94BA4B4-3B48-3E2F-5666-B4EE53B5C6FA}.Debug|x64.ActiveCfg = Debug|Any CPU
+		{A94BA4B4-3B48-3E2F-5666-B4EE53B5C6FA}.Debug|x64.Build.0 = Debug|Any CPU
+		{A94BA4B4-3B48-3E2F-5666-B4EE53B5C6FA}.Debug|x86.ActiveCfg = Debug|Any CPU
+		{A94BA4B4-3B48-3E2F-5666-B4EE53B5C6FA}.Debug|x86.Build.0 = Debug|Any CPU
+		{A94BA4B4-3B48-3E2F-5666-B4EE53B5C6FA}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{A94BA4B4-3B48-3E2F-5666-B4EE53B5C6FA}.Release|Any CPU.Build.0 = Release|Any CPU
+		{A94BA4B4-3B48-3E2F-5666-B4EE53B5C6FA}.Release|x64.ActiveCfg = Release|Any CPU
+		{A94BA4B4-3B48-3E2F-5666-B4EE53B5C6FA}.Release|x64.Build.0 = Release|Any CPU
+		{A94BA4B4-3B48-3E2F-5666-B4EE53B5C6FA}.Release|x86.ActiveCfg = Release|Any CPU
+		{A94BA4B4-3B48-3E2F-5666-B4EE53B5C6FA}.Release|x86.Build.0 = Release|Any CPU
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE
@@ -208,7 +208,7 @@ Global
 		{91AB9E91-9A17-49AF-B18C-8BEEA3FFDA4C} = {02EA681E-C7D8-13C7-8484-4AC65E1B71E8}
 		{E1D8DADF-A0CA-41CB-9053-F21ED5C7B614} = {02EA681E-C7D8-13C7-8484-4AC65E1B71E8}
 		{B0F13D86-5E62-4958-9169-7987E7FBC520} = {02EA681E-C7D8-13C7-8484-4AC65E1B71E8}
-		{E479545E-BF6E-47DE-8AD0-75BCCA8BF631} = {02EA681E-C7D8-13C7-8484-4AC65E1B71E8}
+		{A94BA4B4-3B48-3E2F-5666-B4EE53B5C6FA} = {02EA681E-C7D8-13C7-8484-4AC65E1B71E8}
 	EndGlobalSection
 	GlobalSection(ExtensibilityGlobals) = postSolution
 		SolutionGuid = {AE7507D2-080E-41A2-91E9-EB8FE349BFA6}

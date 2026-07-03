@@ -39,6 +39,8 @@ namespace RetailCore_Securities_Management.Infrastructure
         public DbSet<CustomerPortfolio> CustomerPortfolios { get; set; }
         public DbSet<CustomerPortfolioRequest> CustomerPortfolioRequests { get; set; }
 
+        public DbSet<CouponAccrualAndAmortizationEod> CouponAccrualAndAmortizationEods { get; set; }
+
         public DbSet<SecurityBooking> SecurityBookings { get; set; }
         public DbSet<SecurityBookingRequest> SecurityBookingRequests { get; set; }
         public DbSet<SecurityActivityLog> SecurityBookingActivityLogs { get; set; }
@@ -93,6 +95,7 @@ namespace RetailCore_Securities_Management.Infrastructure
             modelBuilder.Entity<PortfolioCategory>().HasQueryFilter(s => !s.Deleted);
             modelBuilder.Entity<PortfolioCategoryRequest>().HasQueryFilter(s => !s.Deleted);
             modelBuilder.Entity<PortfolioActivitylog>().HasQueryFilter(s => !s.Deleted);
+            modelBuilder.Entity<CouponAccrualAndAmortizationEod>().HasQueryFilter(s => !s.Deleted);
 
 
             modelBuilder.Entity<SecurityBooking>().HasQueryFilter(s => !s.Deleted);

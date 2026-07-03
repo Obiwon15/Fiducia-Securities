@@ -16,10 +16,9 @@ using RetailCore_Securities_Management.Service.Features.EirRecomputeFeature;
 using RetailCore_Securities_Management.Service.Util;
 using Securities_Amortization.Services;
 using Securities_Coupon_Pay_Processing_Job;
-using Securities_CouponAccrual_Amortization_And_EIR;
-using Securities_CouponAccrual_Amortization_And_EIR.Repositories;
 using Securities_Daily_Interest_Accruals_Job;
 using Securities_Daily_Interest_Accruals_Job.Repositories;
+using Securities_Interest_Engine.Services;
 using Securities_Maturity_Processing.Services;
 using Securities_Revaluation_Job.Services;
 using Serilog;
@@ -226,11 +225,10 @@ builder.Services.AddScoped<IAmortizationService, AmortizationService>();
 builder.Services.AddScoped<IEodRepository, EodRepository>();
 builder.Services.AddScoped<IInterestAccrualService, InterestAccrualService>();
 builder.Services.AddScoped<IInterestAccrualRepository, InterestAccrualRepository>();
-builder.Services.AddScoped<ICouponAccrualAmortizationAndEirService, CouponAccrualAmortizationAndEirService>();
-builder.Services.AddScoped<IEirInterestRepository, EirInterestRepository>();
 builder.Services.AddScoped<ICouponPaymentService, CouponPaymentService>();
 builder.Services.AddScoped<IMaturityProcessorService, MaturityProcessingService>();
 builder.Services.AddScoped<ISettlementProcessor, SettlementProcessor>();
+builder.Services.AddScoped<IInterestEngineService, InterestEngineService>();
 builder.Services.AddScoped<IEirRecomputeService, EirRecomputeService>();
 
 // NOTE: SSL and Build are called by the build-in services already.
