@@ -3978,6 +3978,107 @@ namespace RetailCore_Securities_Management.Infrastructure.Migrations
 
                     b.Navigation("ProductRequest");
                 });
+
+            modelBuilder.Entity("RetailCore_Securities_Management.Domain.Entities.Booking.CouponAccrualAndAmortizationEod", b =>
+            {
+                b.Property<Guid>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("uuid");
+
+                b.Property<DateOnly>("AccrualDate")
+                    .HasColumnType("date");
+
+                b.Property<Guid>("SecurityBookingId")
+                    .HasColumnType("uuid");
+
+                b.Property<decimal>("OpeningBookValue")
+                    .HasColumnType("numeric");
+
+                b.Property<decimal>("DailyCouponAccrual")
+                    .HasColumnType("numeric");
+
+                b.Property<decimal>("DailyEirInterest")
+                    .HasColumnType("numeric");
+
+                b.Property<decimal>("DailyAmortization")
+                    .HasColumnType("numeric");
+
+                b.Property<decimal>("ClosingBookValue")
+                    .HasColumnType("numeric");
+
+                b.Property<string>("Currency")
+                    .HasColumnType("text");
+
+                b.Property<string>("CouponAccrualJournalRequest")
+                    .HasColumnType("text");
+
+                b.Property<string>("CouponAccrualJournalResponse")
+                    .HasColumnType("text");
+
+                b.Property<bool>("AmortizationJournalPosted")
+                    .HasColumnType("boolean");
+
+                b.Property<string>("AmortizationJournalRequest")
+                    .HasColumnType("text");
+
+                b.Property<string>("AmortizationJournalResponse")
+                    .HasColumnType("text");
+
+                b.Property<DateTime?>("ApprovedOn")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<string>("Approved_By")
+                    .HasColumnType("text");
+
+                b.Property<string>("Approved_By_BranchName")
+                    .HasColumnType("text");
+
+                b.Property<string>("Approved_By_Branch_Id")
+                    .HasColumnType("text");
+
+                b.Property<string>("Approved_By_Id")
+                    .HasColumnType("text");
+
+                b.Property<DateTime>("Created_At")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<string>("Created_By")
+                    .HasColumnType("text");
+
+                b.Property<string>("Created_By_Branch")
+                    .HasColumnType("text");
+
+                b.Property<string>("Created_By_BranchName")
+                    .HasColumnType("text");
+
+                b.Property<string>("Created_By_Id")
+                    .HasColumnType("text");
+
+                b.Property<bool>("Deleted")
+                    .HasColumnType("boolean");
+
+                b.Property<DateTime?>("Deleted_At")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<string>("Deleted_By_Id")
+                    .HasColumnType("text");
+
+                b.Property<string>("Department")
+                    .HasColumnType("text");
+
+                b.Property<DateTime>("Updated_At")
+                    .HasColumnType("timestamp with time zone");
+
+                b.HasKey("Id");
+
+                b.HasIndex("AccrualDate")
+                    .HasDatabaseName("IX_CouponAccrualAndAmortizationEods_AccrualDate");
+
+                b.HasIndex("SecurityBookingId", "AccrualDate")
+                    .HasDatabaseName("IX_CouponAccrualAndAmortizationEods_BookingId_AccrualDate");
+
+                b.ToTable("CouponAccrualAndAmortizationEods");
+            });
 #pragma warning restore 612, 618
         }
     }

@@ -18,6 +18,7 @@ using Securities_Amortization.Services;
 using Securities_Coupon_Pay_Processing_Job;
 using Securities_Daily_Interest_Accruals_Job;
 using Securities_Daily_Interest_Accruals_Job.Repositories;
+using Securities_Interest_Engine.Services;
 using Securities_Maturity_Processing.Services;
 using Securities_OCI_Recycling_Job.Services;
 using Securities_Revaluation_Job.Services;
@@ -229,6 +230,7 @@ builder.Services.AddScoped<IInterestAccrualRepository, InterestAccrualRepository
 builder.Services.AddScoped<ICouponPaymentService, CouponPaymentService>();
 builder.Services.AddScoped<IMaturityProcessorService, MaturityProcessingService>();
 builder.Services.AddScoped<ISettlementProcessor, SettlementProcessor>();
+builder.Services.AddScoped<IInterestEngineService, InterestEngineService>();
 builder.Services.AddScoped<IEirRecomputeService, EirRecomputeService>();
 
 // NOTE: SSL and Build are called by the build-in services already.

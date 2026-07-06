@@ -5,6 +5,7 @@ using RetailCore_Securities_Management.Domain.Models;
 using Securities_Amortization.Services;
 using Securities_Coupon_Pay_Processing_Job;
 using Securities_Daily_Interest_Accruals_Job;
+using Securities_Interest_Engine.Services;
 using Securities_Maturity_Processing.Services;
 using Securities_OCI_Recycling_Job.Services;
 using Securities_Revaluation_Job.Services;
@@ -21,9 +22,10 @@ namespace RetailCore_Securities_Management.Api.Controllers.v1
         private readonly ICouponPaymentService _couponPaymentService;
         private readonly IMaturityProcessorService _maturityProcessorService;
         private readonly ISettlementProcessor _settlement;
-        private readonly IOciRecyclingService _ociRecycling;
+        private readonly IOciRecyclingService _ociRecycling; 
+        private readonly IInterestEngineService _interestEngineService;
 
-        public EodController(IMarkToMarketProcessor markToMarketProcessor, IInterestAccrualService interestAccrualService, ICouponPaymentService couponPaymentService, IAmortizationService amortizationService, IMaturityProcessorService maturityProcessorService, ISettlementProcessor settlement, IOciRecyclingService ociRecycling)
+        public EodController(IMarkToMarketProcessor markToMarketProcessor, IInterestAccrualService interestAccrualService, ICouponPaymentService couponPaymentService, IAmortizationService amortizationService, IMaturityProcessorService maturityProcessorService, ISettlementProcessor settlement, IOciRecyclingService ociRecycling, IInterestEngineService interestEngineService)
         {
             _markToMarketProcessor = markToMarketProcessor;
             _interestAccrualService = interestAccrualService;
@@ -32,14 +34,20 @@ namespace RetailCore_Securities_Management.Api.Controllers.v1
             _maturityProcessorService = maturityProcessorService;
             _settlement = settlement;
             _ociRecycling = ociRecycling;
+            _interestEngineService = interestEngineService;
         }
 
-        [HttpPost("daily-interest-accruals")]
-        public async Task<IActionResult> DailyInterestAccruals(EocRequestModel model)
-        {
-            BackgroundJob.Enqueue(() => _interestAccrualService.ProcessDailyAccruals(model));
-            return Ok("Processing...");
-        }
+        //[HttpPost("daily-interest-accruals")]
+        //public async Task<IActionResult> DailyInterestAccruals(EocRequestModel model)
+        //{
+        //    if (!IsStandaloneInterestEngineStepEnabled())
+        //    {
+        //        return BadRequest("Standalone daily-interest-accruals is disabled to avoid duplicate postings. Use /api/v1/eod/daily-eir-interest for the orchestrated run (Step-1, Step-2, Step-3). Set ALLOW_STANDALONE_INTEREST_ENGINE_STEPS=true to override.");
+        //    }
+
+        //    BackgroundJob.Enqueue(() => _interestAccrualService.ProcessDailyAccruals(model));
+        //    return Ok("Processing...");
+        //}
 
         [HttpGet("accruals")]
         [ProducesResponseType(typeof(PagedResponse<AccrualDetailsResponse>), StatusCodes.Status200OK)]
@@ -85,12 +93,17 @@ namespace RetailCore_Securities_Management.Api.Controllers.v1
             //return Ok("");
         }
 
-        [HttpPost("armortization")]
-        public async Task<IActionResult> Armortization(EocRequestModel model)
-        {
-            BackgroundJob.Enqueue(() => _amortizationService.ProcessAmortization(model));
-            return Ok("Processing...");
-        }
+        //[HttpPost("armortization")]
+        //public async Task<IActionResult> Armortization(EocRequestModel model)
+        //{
+        //    if (!IsStandaloneInterestEngineStepEnabled())
+        //    {
+        //        return BadRequest("Standalone armortization is disabled to avoid duplicate postings. Use /api/v1/eod/daily-eir-interest for the orchestrated run (Step-1, Step-2, Step-3). Set ALLOW_STANDALONE_INTEREST_ENGINE_STEPS=true to override.");
+        //    }
+
+        //    BackgroundJob.Enqueue(() => _amortizationService.ProcessAmortization(model));
+        //    return Ok("Processing...");
+        //}
 
         [HttpPost("settlement")]
         public async Task<IActionResult> Settlement(EocRequestModel model)
@@ -112,6 +125,13 @@ namespace RetailCore_Securities_Management.Api.Controllers.v1
         {
             BackgroundJob.Enqueue(() => _ociRecycling.ProcessAsync(model));
             return Ok("Processing...");
+        }
+
+        [HttpPost("coupon-accrual-and-amortization")]
+        public IActionResult InterestEngine(EocRequestModel model)
+        {
+            BackgroundJob.Enqueue(() => _interestEngineService.ProcessAsync(model));
+            return Ok("Processing....");
         }
     }
 }

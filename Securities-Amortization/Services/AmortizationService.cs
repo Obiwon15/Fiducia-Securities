@@ -110,7 +110,7 @@ namespace Securities_Amortization.Services
                             {
                                 if (booking == lastrecord)
                                     lastactivity = true;
-                                await ProcessSingleRecord(booking, startofday, model, coreBankingDate, expectedNoofAccruals, lastactivity);
+                                await ProcessSingleRecord(booking, model, coreBankingDate, lastactivity);
                             }
                             batchProcessed += batchSize;
                         }
@@ -131,7 +131,7 @@ namespace Securities_Amortization.Services
                 _logger.LogInformation($"Amortization Process Error: {ex}");
             }
         }
-        private async Task ProcessSingleRecord(SecurityAmortization record, DateTime startofday, EocRequestModel model, DateOnly coreBankingDate, int expectedNoofAccruals, bool lastactivity)
+        private async Task ProcessSingleRecord(SecurityAmortization record, EocRequestModel model, DateOnly coreBankingDate, bool lastactivity)
         {
             var message = string.Empty;
             var securityAmortizationProcessing = new SecurityAmortizationProcessing();
@@ -190,16 +190,33 @@ namespace Securities_Amortization.Services
                     await _repo.AddSecurityAmortizationProcessing(securityAmortizationProcessing);
                 }
                 
-                var days = (record.MaturityDate - startofday).Days;
-                var purchasePrice = calbond.CleanPrice;
-                var purchaseDate = record.CreatedAt;
+                var dailyInput = await _repo.GetDailyAmortizationInput(record.SecurityCode);
+                var faceValue = dailyInput?.FaceValue ?? record.FaceValue;
+                var openingBookValue = dailyInput?.OpeningBookValue ?? record.CurrentCarryingValue;
+                var couponRate = dailyInput?.CouponRate ?? record.CouponRate;
+
+                if (faceValue <= 0)
+                {
+                    message = $"{record.SecurityName} skipped for amortization because holding Face Value is non-positive.";
+                    securityAmortizationProcessing.Message = message;
+                    securityAmortizationProcessing.DailyAmortizationAmount = 0M;
+                    securityAmortizationProcessing.TotalDiscount = 0M;
+                    await _repo.AddSecurityAmortizationProcessing(securityAmortizationProcessing);
+                    return;
+                }
+
+                var portfolioEir = dailyInput?.PortfolioEIR > 0
+                    ? dailyInput.PortfolioEIR
+                    : (bondcal?.Data?.YieldRate > 0 ? bondcal.Data.YieldRate : couponRate);
+
+                var dayCountDivisor = ResolveDayCountDivisor(dailyInput?.DayCountBasis);
+                var dayFraction = 1M / dayCountDivisor;
+
+                var dailyCouponAccrual = Math.Round(faceValue * (couponRate / 100M) * dayFraction, 8);
+                var dailyEirInterest = Math.Round(openingBookValue * (portfolioEir / 100M) * dayFraction, 8);
+                var dailyAmortizationAmount = Math.Round(dailyEirInterest - dailyCouponAccrual, 8);
                 var totalDiscount = record.InitialFaceValue - record.CurrentCarryingValue;
-
-                var dailyAmortizationAmount = totalDiscount / days;
                 _logger.LogInformation($"{record.SecurityName} Amortization Details: {JsonConvert.SerializeObject(bondcal)} {record.SecurityCode}");
-
-                decimal Is_holiday_weekend = expectedNoofAccruals * dailyAmortizationAmount;
-                dailyAmortizationAmount += Is_holiday_weekend;
 
                
                 securityAmortizationProcessing.DailyAmortizationAmount = dailyAmortizationAmount;
@@ -213,7 +230,7 @@ namespace Securities_Amortization.Services
                 if (postJournal != null && postJournal.value != null && postJournal.IsSuccess && !postJournal.hasError)
                 {
 
-                    message = $"{record.SecurityName}, Daily Amortization accrual for booking {record.SecurityCode} is {dailyAmortizationAmount}";
+                    message = $"{record.SecurityName}, Daily Amortization for booking {record.SecurityCode} is {dailyAmortizationAmount} (EIR Interest: {dailyEirInterest}, Coupon Accrual: {dailyCouponAccrual})";
                     await _eocLogService.PublishEocLogSecurityAmortization(model, null, 0, true, lastactivity, postJournal.ErrorMessage, "", Environment.GetEnvironmentVariable(EnvNames.SecurityAssetGl), Environment.GetEnvironmentVariable(EnvNames.InterestIncomeGl));
                    
                 }
@@ -242,6 +259,17 @@ namespace Securities_Amortization.Services
             }
 
         }
+        private static decimal ResolveDayCountDivisor(CountBasis? dayCountBasis)
+        {
+            return dayCountBasis switch
+            {
+                CountBasis.Actual_360 => 360M,
+                CountBasis.Thirty_360 => 360M,
+                CountBasis.Actual_365 => 365M,
+                _ => 365M
+            };
+        }
+
         public async Task<JournalPostResponse> JournalPostAmortizationsed(SecurityAmortization amortization, decimal amount, decimal Consideration, string branchCode)
         {
             JournalPostModel journal = new()
@@ -270,12 +298,9 @@ namespace Securities_Amortization.Services
                         ? amortization.PorLAccount
                         : Environment.GetEnvironmentVariable(EnvNames.InterestIncomeGl);
 
-                // totalDiscount = InitialFaceValue - CurrentCarryingValue
-                // If positive: bond was bought at discount (carrying < face) -> accretion
-                // If negative: bond was bought at premium (carrying > face) -> amortisation
-                var totalDiscount = amortization.InitialFaceValue - amortization.CurrentCarryingValue;
-
-                if (totalDiscount >= 0)
+                // Positive daily amortization => discount accretion.
+                // Negative daily amortization => premium amortization.
+                if (amount >= 0)
                 {
                     // Discount Accretion: DR Discount Account, CR Interest Income
                     var discountAccount = !string.IsNullOrEmpty(amortization.DiscountPremiumAccount)
@@ -324,14 +349,14 @@ namespace Securities_Amortization.Services
                 journal.AddDebitEntry(new()
                 {
                     debitAccountNumber = Environment.GetEnvironmentVariable(EnvNames.InterestIncomeGl),
-                    debitAmount = amount,
+                    debitAmount = Math.Abs(amount),
                     debitNarration = $"Amortization for {amortization.SecurityName} security"
                 });
 
                 journal.AddCreditEntry(new()
                 {
                     creditAccountNumber = Environment.GetEnvironmentVariable(EnvNames.SecurityAssetGl),
-                    creditAmount = amount,
+                    creditAmount = Math.Abs(amount),
                     creditNarration = $"Amortization for {amortization.SecurityName} security"
                 });
             }

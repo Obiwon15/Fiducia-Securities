@@ -344,22 +344,22 @@ public class InterestAccrualService : IInterestAccrualService
             var journalLedgerPost = new JournalPostModel
             {
                 requestId = transactionId,
-                creditEntries =
-                [
-                    new()
-                    {
-                        creditAmount = interest,
-                        creditAccountNumber = couponRecievableAccount,
-                        creditNarration = $"Daily interest accrual for {producttype} - {transactionId}"
-                    }
-                ],
                 debitEntries =
                 [
                     new()
                     {
                         debitAmount = interest,
-                        debitAccountNumber = porLAccount,
-                        debitNarration = $"Daily interest accrual for {producttype} - {transactionId}"
+                        debitAccountNumber = couponRecievableAccount,
+                        debitNarration = $"Daily coupon accrual receivable for {producttype} - {transactionId}"
+                    }
+                ],
+                creditEntries =
+                [
+                    new()
+                    {
+                        creditAmount = interest,
+                        creditAccountNumber = porLAccount,
+                        creditNarration = $"Daily coupon interest income for {producttype} - {transactionId}"
                     }
                 ],
                 currencyCode = currencyCode,

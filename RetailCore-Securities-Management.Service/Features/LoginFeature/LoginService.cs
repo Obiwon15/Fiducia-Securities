@@ -37,6 +37,7 @@ namespace RetailCore_Securities_Management.Service.Features.LoginFeature
 
 #endif
 
+            
             var url = $"{baseUrl}/api/v1/auth/login/";
             try
             {
