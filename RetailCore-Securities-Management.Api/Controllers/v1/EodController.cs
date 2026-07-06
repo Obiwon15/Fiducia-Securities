@@ -131,7 +131,7 @@ namespace RetailCore_Securities_Management.Api.Controllers.v1
         public IActionResult InterestEngine(EocRequestModel model)
         {
             BackgroundJob.Enqueue(() => _interestEngineService.ProcessAsync(model));
-            return Ok("Processing...");
+            return Ok("Processing....");
         }
 
         private static bool IsStandaloneInterestEngineStepEnabled()
