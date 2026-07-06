@@ -23,5 +23,12 @@ namespace RetailCore_Securities_Management.Domain.Models
         public bool isRetry { get; set; }
         public string coreBankingDate { get; set; }
         public string id { get; set; }
+
+        /// <summary>
+        /// When true, bypasses the idempotency check and re-values holdings
+        /// that were already valued for this business date.
+        /// Use for EOD re-runs after GL posting failures.
+        /// </summary>
+        public bool ForceRerun { get; set; } = false;
     }
 }

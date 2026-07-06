@@ -56,6 +56,8 @@ namespace RetailCore_Securities_Management.Service.Features.GLMappingFeature.Por
             category.AccruedInterestPayableAccountName = model.AccruedInterestPayableAccountName;
             category.PremiumAccount = model.PremiumAccount;
             category.PremiumAccountName = model.PremiumAccountName;
+            category.TradingSecuritiesLiabilityAccount = model.TradingSecuritiesLiabilityAccount;
+            category.TradingSecuritiesLiabilityAccountName = model.TradingSecuritiesLiabilityAccountName;
 
             return category;
         }

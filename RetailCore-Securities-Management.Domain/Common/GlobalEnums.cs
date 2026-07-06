@@ -143,4 +143,44 @@ namespace RetailCore_Securities_Management.Domain.Common
         LongPortion = 1,
         ShortPortion = 2
     }
+
+    /// <summary>
+    /// Tracks the outcome of the EOD Valuation Engine for each eligible holding.
+    /// Written to SecurityBooking.ValuationStatus after each run.
+    /// </summary>
+    public enum ValuationStatus
+    {
+        /// <summary>Holding has not yet been attempted for this business date.</summary>
+        Pending = 0,
+
+        /// <summary>Holding was successfully valued and GL entries posted.</summary>
+        Valued = 1,
+
+        /// <summary>
+        /// No approved market price exists for this instrument on the business date,
+        /// or the price failed the > 0 / ReadyForEodProcessing validation.
+        /// </summary>
+        Failed_Missing_Price = 2,
+
+        /// <summary>
+        /// Holding failed an eligibility check — inactive instrument, matured instrument,
+        /// FVOCI short detected, product not found, or GL mapping not found.
+        /// </summary>
+        Failed_Validation = 3,
+
+        /// <summary>
+        /// Holding was intentionally bypassed — already valued today (idempotency)
+        /// or explicitly excluded by a filter rule.
+        /// </summary>
+        Skipped = 4,
+
+        /// <summary>
+        /// Holding passed all eligibility and price checks but failed during execution —
+        /// e.g. GL journal posting returned an error, an unexpected exception was thrown,
+        /// or the holding state could not be persisted.
+        /// Distinct from Failed_Missing_Price and Failed_Validation so retry logic
+        /// and audit queries can filter by the correct failure category.
+        /// </summary>
+        Failed = 5
+    }
 }

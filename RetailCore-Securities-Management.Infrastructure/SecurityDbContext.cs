@@ -62,6 +62,7 @@ namespace RetailCore_Securities_Management.Infrastructure
         public DbSet<MarkToMarketRequest> MarkToMarketRequests { get; set; }
         public DbSet<MarkToMarketInstrument> MarkToMarketInstruments { get; set; }
         public DbSet<MarketDataSnapshot> MarketDataSnapshots { get; set; }
+        public DbSet<SecurityValuationEodEntry> SecurityValuationEodEntries { get; set; }
         public DbSet<PledgeInstrument> PledgeInstruments { get; set; }
         public DbSet<InterestAccrual> InterestAccruals { get; set; }
         public DbSet<CouponPayment> CouponPayments { get; set; }
@@ -136,6 +137,11 @@ namespace RetailCore_Securities_Management.Infrastructure
             modelBuilder.Entity<SubPortfolio>().HasIndex(i => i.PortfolioCategory);
             modelBuilder.Entity<SubPortfolio>().HasIndex(i => i.SubPortfolioCurrency);
             modelBuilder.Entity<SubPortfolio>().HasIndex(i => i.Status);
+
+            modelBuilder.Entity<SecurityValuationEodEntry>().HasQueryFilter(s => !s.Deleted);
+            modelBuilder.Entity<SecurityValuationEodEntry>().HasIndex(i => i.RunId);
+            modelBuilder.Entity<SecurityValuationEodEntry>().HasIndex(i => i.SecurityBookingId);
+            modelBuilder.Entity<SecurityValuationEodEntry>().HasIndex(i => i.BusinessDate);
           //  modelBuilder.Entity<CustomerPortfolio>().HasIndex(i => i.Created_By);
 
             //modelBuilder.Entity<CustomerPortfolio>()
