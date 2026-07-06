@@ -37,17 +37,17 @@ namespace RetailCore_Securities_Management.Api.Controllers.v1
             _interestEngineService = interestEngineService;
         }
 
-        [HttpPost("daily-interest-accruals")]
-        public async Task<IActionResult> DailyInterestAccruals(EocRequestModel model)
-        {
-            if (!IsStandaloneInterestEngineStepEnabled())
-            {
-                return BadRequest("Standalone daily-interest-accruals is disabled to avoid duplicate postings. Use /api/v1/eod/daily-eir-interest for the orchestrated run (Step-1, Step-2, Step-3). Set ALLOW_STANDALONE_INTEREST_ENGINE_STEPS=true to override.");
-            }
+        //[HttpPost("daily-interest-accruals")]
+        //public async Task<IActionResult> DailyInterestAccruals(EocRequestModel model)
+        //{
+        //    if (!IsStandaloneInterestEngineStepEnabled())
+        //    {
+        //        return BadRequest("Standalone daily-interest-accruals is disabled to avoid duplicate postings. Use /api/v1/eod/daily-eir-interest for the orchestrated run (Step-1, Step-2, Step-3). Set ALLOW_STANDALONE_INTEREST_ENGINE_STEPS=true to override.");
+        //    }
 
-            BackgroundJob.Enqueue(() => _interestAccrualService.ProcessDailyAccruals(model));
-            return Ok("Processing...");
-        }
+        //    BackgroundJob.Enqueue(() => _interestAccrualService.ProcessDailyAccruals(model));
+        //    return Ok("Processing...");
+        //}
 
         [HttpGet("accruals")]
         [ProducesResponseType(typeof(PagedResponse<AccrualDetailsResponse>), StatusCodes.Status200OK)]
@@ -93,17 +93,17 @@ namespace RetailCore_Securities_Management.Api.Controllers.v1
             //return Ok("");
         }
 
-        [HttpPost("armortization")]
-        public async Task<IActionResult> Armortization(EocRequestModel model)
-        {
-            if (!IsStandaloneInterestEngineStepEnabled())
-            {
-                return BadRequest("Standalone armortization is disabled to avoid duplicate postings. Use /api/v1/eod/daily-eir-interest for the orchestrated run (Step-1, Step-2, Step-3). Set ALLOW_STANDALONE_INTEREST_ENGINE_STEPS=true to override.");
-            }
+        //[HttpPost("armortization")]
+        //public async Task<IActionResult> Armortization(EocRequestModel model)
+        //{
+        //    if (!IsStandaloneInterestEngineStepEnabled())
+        //    {
+        //        return BadRequest("Standalone armortization is disabled to avoid duplicate postings. Use /api/v1/eod/daily-eir-interest for the orchestrated run (Step-1, Step-2, Step-3). Set ALLOW_STANDALONE_INTEREST_ENGINE_STEPS=true to override.");
+        //    }
 
-            BackgroundJob.Enqueue(() => _amortizationService.ProcessAmortization(model));
-            return Ok("Processing...");
-        }
+        //    BackgroundJob.Enqueue(() => _amortizationService.ProcessAmortization(model));
+        //    return Ok("Processing...");
+        //}
 
         [HttpPost("settlement")]
         public async Task<IActionResult> Settlement(EocRequestModel model)
@@ -127,19 +127,11 @@ namespace RetailCore_Securities_Management.Api.Controllers.v1
             return Ok("Processing...");
         }
 
-        [HttpPost("eir-interest-engine")]
+        [HttpPost("coupon-accrual-and-amortization")]
         public IActionResult InterestEngine(EocRequestModel model)
         {
             BackgroundJob.Enqueue(() => _interestEngineService.ProcessAsync(model));
             return Ok("Processing....");
-        }
-
-        private static bool IsStandaloneInterestEngineStepEnabled()
-        {
-            return string.Equals(
-                Environment.GetEnvironmentVariable("ALLOW_STANDALONE_INTEREST_ENGINE_STEPS"),
-                "true",
-                StringComparison.OrdinalIgnoreCase);
         }
     }
 }
