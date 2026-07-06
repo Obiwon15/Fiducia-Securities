@@ -599,7 +599,7 @@ namespace Securities_Revaluation_Job.Services
                 throw new ValidationException(
                     $"Journal imbalance for booking {booking.Id}. DR={totalDebits}, CR={totalCredits}");
 
-            var eodUser = EnvNames.Get(EnvNames.EodUser, _configuration, "SYSTEM");
+            var eodUser = Environment.GetEnvironmentVariable(EnvNames.EodUser);
             journal.approvedBy             = eodUser;
             journal.postedBy               = eodUser;
             journal.InitiatedBy            = eodUser;
