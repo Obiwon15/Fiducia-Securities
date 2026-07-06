@@ -2915,6 +2915,140 @@ namespace RetailCore_Securities_Management.Infrastructure.Migrations
                     b.ToTable("MarketDataSnapshots");
                 });
 
+            modelBuilder.Entity("RetailCore_Securities_Management.Domain.Entities.MarkToMarket.SecurityValuationEodEntry", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime?>("ApprovedOn")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Approved_By")
+                        .HasColumnType("text");
+
+                    b.Property<string>("Approved_By_BranchName")
+                        .HasColumnType("text");
+
+                    b.Property<string>("Approved_By_Branch_Id")
+                        .HasColumnType("text");
+
+                    b.Property<string>("Approved_By_Id")
+                        .HasColumnType("text");
+
+                    b.Property<decimal>("BookValue")
+                        .HasColumnType("numeric");
+
+                    b.Property<DateOnly>("BusinessDate")
+                        .HasColumnType("date");
+
+                    b.Property<DateTime>("Created_At")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Created_By")
+                        .HasColumnType("text");
+
+                    b.Property<string>("Created_By_Branch")
+                        .HasColumnType("text");
+
+                    b.Property<string>("Created_By_BranchName")
+                        .HasColumnType("text");
+
+                    b.Property<string>("Created_By_Id")
+                        .HasColumnType("text");
+
+                    b.Property<decimal>("CurrentFairValue")
+                        .HasColumnType("numeric");
+
+                    b.Property<bool>("Deleted")
+                        .HasColumnType("boolean");
+
+                    b.Property<DateTime?>("Deleted_At")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Deleted_By_Id")
+                        .HasColumnType("text");
+
+                    b.Property<string>("Department")
+                        .HasColumnType("text");
+
+                    b.Property<string>("EocRequestModel")
+                        .HasColumnType("text");
+
+                    b.Property<decimal>("FaceValue")
+                        .HasColumnType("numeric");
+
+                    b.Property<string>("FailureReason")
+                        .HasColumnType("text");
+
+                    b.Property<string>("InstrumentName")
+                        .HasColumnType("text");
+
+                    b.Property<bool>("IsJournalPosted")
+                        .HasColumnType("boolean");
+
+                    b.Property<bool>("IsShortPosition")
+                        .HasColumnType("boolean");
+
+                    b.Property<bool>("IsSuccessful")
+                        .HasColumnType("boolean");
+
+                    b.Property<string>("JournalPayload")
+                        .HasColumnType("text");
+
+                    b.Property<string>("JournalPostingError")
+                        .HasColumnType("text");
+
+                    b.Property<string>("JournalResponse")
+                        .HasColumnType("text");
+
+                    b.Property<string>("JournalTransactionId")
+                        .HasColumnType("text");
+
+                    b.Property<decimal>("MarketPrice")
+                        .HasColumnType("numeric");
+
+                    b.Property<decimal>("MovementAmount")
+                        .HasColumnType("numeric");
+
+                    b.Property<int>("PortfolioCategory")
+                        .HasColumnType("integer");
+
+                    b.Property<decimal>("PreviousFairValue")
+                        .HasColumnType("numeric");
+
+                    b.Property<Guid>("ProductId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("RunId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("SecurityBookingId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("SecurityName")
+                        .HasColumnType("text");
+
+                    b.Property<int>("Status")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTime>("Updated_At")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int>("ValuationStatus")
+                        .HasColumnType("integer");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("BusinessDate");
+
+                    b.HasIndex("RunId");
+
+                    b.HasIndex("SecurityBookingId");
+
+                    b.ToTable("SecurityValuationEodEntries");
+                });
+
             modelBuilder.Entity("RetailCore_Securities_Management.Domain.Entities.Product", b =>
                 {
                     b.Property<Guid>("Id")

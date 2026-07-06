@@ -13,17 +13,19 @@ using RetailCore_Securities_Management.Service.Util;
 using Securities.Functions.Features.Discounts;
 using System.ComponentModel.DataAnnotations;
 using Microsoft.Extensions.Configuration;
+using System.Text.Json;
 
 namespace Securities_Revaluation_Job.Services
 {
     public class MarkToMarketProcessor : IMarkToMarketProcessor
     {
         private readonly ILogger<MarkToMarketProcessor> _logger;
-        private readonly IGenericRepository<MarketDataSnapshot> _snapshotRepo;
+        private readonly IGenericRepository<MarkToMarketInstrument> _mtmInstrumentRepo;
         private readonly IGenericRepository<SecurityBooking> _bookingRepo;
         private readonly IGenericRepository<Product> _productRepo;
         private readonly IGenericRepository<PortfolioCategory> _portfolioCategoryRepo;
         private readonly IGenericRepository<SubPortfolio> _subPortfolioRepo;
+        private readonly IGenericRepository<SecurityValuationEodEntry> _valuationEntryRepo;
         private readonly IJournalPostService _journalPostService;
         private readonly IEocLogService _eocLogService;
         private readonly ILoginService _loginService;
@@ -31,22 +33,24 @@ namespace Securities_Revaluation_Job.Services
 
         public MarkToMarketProcessor(
             ILogger<MarkToMarketProcessor> logger,
-            IGenericRepository<MarketDataSnapshot> snapshotRepo,
+            IGenericRepository<MarkToMarketInstrument> mtmInstrumentRepo,
             IGenericRepository<SecurityBooking> bookingRepo,
             IGenericRepository<Product> productRepo,
             IGenericRepository<PortfolioCategory> portfolioCategoryRepo,
             IGenericRepository<SubPortfolio> subPortfolioRepo,
+            IGenericRepository<SecurityValuationEodEntry> valuationEntryRepo,
             IJournalPostService journalPostService,
             IEocLogService eocLogService,
             ILoginService loginService,
             IConfiguration configuration)
         {
             _logger = logger;
-            _snapshotRepo = snapshotRepo;
+            _mtmInstrumentRepo = mtmInstrumentRepo;
             _bookingRepo = bookingRepo;
             _productRepo = productRepo;
             _portfolioCategoryRepo = portfolioCategoryRepo;
             _subPortfolioRepo = subPortfolioRepo;
+            _valuationEntryRepo = valuationEntryRepo;
             _journalPostService = journalPostService;
             _eocLogService = eocLogService;
             _loginService = loginService;
@@ -66,7 +70,7 @@ namespace Securities_Revaluation_Job.Services
                  LogMessage = $"Mark-to-Market EOC process has started for date {model.coreBankingDate}",
                  LogLevel = LogLevel.Information.ToString(),
                  AuditLogToken = "Null",
-                 ImpactedDatabaseTables = new List<string> { "SecurityBookings", "MarketDataSnapshot", "SubPortfolios" },
+                 ImpactedDatabaseTables = new List<string> { "SecurityBookings", "MarkToMarketInstruments", "SubPortfolios" },
                  HasActivityRunEnded = false,
                  TotalSuccessful = 0,
                  TotalFailed = 0,
@@ -89,7 +93,7 @@ namespace Securities_Revaluation_Job.Services
                     LogMessage = $"Mark-to-Market Processing completed for date {model.coreBankingDate}",
                     LogLevel = LogLevel.Information.ToString(),
                     AuditLogToken = "Null",
-                    ImpactedDatabaseTables = new List<string> { "SecurityBookings", "MarketDataSnapshot", "SubPortfolios" },
+                    ImpactedDatabaseTables = new List<string> { "SecurityBookings", "MarkToMarketInstruments", "SubPortfolios" },
                     HasActivityRunEnded = true,
                     TotalSuccessful = 1,
                     TotalFailed = 0,
@@ -110,7 +114,7 @@ namespace Securities_Revaluation_Job.Services
                     LogMessage = $"Mark-to-Market Processing failed: {ex.Message}",
                     LogLevel = LogLevel.Error.ToString(),
                     AuditLogToken = "Null",
-                    ImpactedDatabaseTables = new List<string> { "SecurityBookings", "MarketDataSnapshot" },
+                    ImpactedDatabaseTables = new List<string> { "SecurityBookings", "MarkToMarketInstruments" },
                     HasActivityRunEnded = true,
                     TotalSuccessful = 0,
                     TotalFailed = 1,
@@ -130,17 +134,17 @@ namespace Securities_Revaluation_Job.Services
                 "Starting MTM adjustments - RunId: {RunId}, BusinessDate: {Date}, PriceTolerance: {Tolerance} day(s)",
                 model.eocRunId, businessDate, toleranceDays);
 
-            // ── 1. Load approved snapshots for the business date ──────────────────
-            var allSnapshots = await _snapshotRepo.GetAsync(s =>
-                s.ReadyForEodProcessing &&
-                s.EffectiveDate >= oldestAllowedPriceDate &&
-                s.EffectiveDate <= businessDate &&
-                s.LatestPrice.HasValue &&
-                s.LatestPrice.Value > 0);
+            // ── 1. Load approved MTM instruments for the business date ─────────
+            var allInstruments = await _mtmInstrumentRepo.GetAsync(i =>
+                i.IsActive &&
+                i.RevaluationDate >= oldestAllowedPriceDate &&
+                i.RevaluationDate <= businessDate &&
+                i.NewPrice.HasValue &&
+                i.NewPrice.Value > 0);
 
-            var snapshotsByInstrumentName = allSnapshots
-                .GroupBy(s => s.InstrumentName)
-                .ToDictionary(g => g.Key, g => g.OrderByDescending(s => s.EffectiveDate).First());
+            var instrumentsByName = allInstruments
+                .GroupBy(i => i.InstrumentName)
+                .ToDictionary(g => g.Key, g => g.OrderByDescending(i => i.RevaluationDate).First());
 
             // ── 2. Load eligible bookings (FVPL + FVOCI, FaceValue != 0) ─────────
             var valuableBookings = await _bookingRepo.GetAsync(b =>
@@ -163,7 +167,8 @@ namespace Securities_Revaluation_Job.Services
             int successCount = 0;
             int failedCount = 0;
             var bookingsToUpdate = new List<SecurityBooking>();
-            var consumedSnapshots = new List<MarketDataSnapshot>();
+            var consumedInstruments = new List<MarkToMarketInstrument>();
+            var valuationEntries = new List<SecurityValuationEodEntry>();
 
             foreach (var booking in valuableBookings)
             {
@@ -229,7 +234,7 @@ namespace Securities_Revaluation_Job.Services
                     }
 
                     // ── Market price lookup ───────────────────────────────────────
-                    if (!snapshotsByInstrumentName.TryGetValue(product.SecurityName, out var snapshot))
+                    if (!instrumentsByName.TryGetValue(product.SecurityName, out var mtmInstrument))
                     {
                         _logger.LogWarning(
                             "No approved price for {Name} on {Date} — BookingId: {Id}, RunId: {RunId}",
@@ -241,7 +246,7 @@ namespace Securities_Revaluation_Job.Services
                         continue;
                     }
 
-                    var marketPrice = snapshot.LatestPrice!.Value;
+                    var marketPrice = mtmInstrument.NewPrice!.Value;
 
                     // ── GL mapping lookup (dynamic — uses booking's portfolio type) ─
                     var sanitizedInstrumentName = product.InstrumentName.Replace(" ", "_");
@@ -307,7 +312,7 @@ namespace Securities_Revaluation_Job.Services
                     // Both operations sit inside the same try block so that if journal
                     // posting succeeds but the state update below throws, ValuationStatus.Failed
                     // is written and the holding is never left as Pending with a posted GL entry.
-                    await PostValuationJournal(
+                    var journalResult = await PostValuationJournal(
                         portfolioCategory, product, booking,
                         movementToPost, isShortPosition, model);
 
@@ -320,13 +325,41 @@ namespace Securities_Revaluation_Job.Services
                     booking.WeightedAverage = marketPrice;
 
                     if (booking.Portfolio_Type_Category == Portfolio_Type_Category.FVPL)
-                        booking.BookValue = currentFairValue; // fair value becomes carrying value for FVPL
+                        booking.BookValue = currentFairValue;
 
                     if (booking.Portfolio_Type_Category == Portfolio_Type_Category.FVOCI)
-                        booking.OciReserve += movementToPost; // cumulative — BookValue intentionally preserved
+                        booking.OciReserve += movementToPost;
 
                     bookingsToUpdate.Add(booking);
-                    consumedSnapshots.Add(snapshot);
+                    consumedInstruments.Add(mtmInstrument);
+
+                    valuationEntries.Add(new SecurityValuationEodEntry
+                    {
+                        SecurityBookingId = booking.Id,
+                        ProductId = booking.ProductId,
+                        RunId = model.eocRunId,
+                        BusinessDate = businessDate,
+                        InstrumentName = product.InstrumentName,
+                        SecurityName = product.SecurityName,
+                        PortfolioCategory = booking.Portfolio_Type_Category,
+                        FaceValue = booking.FaceValue,
+                        MarketPrice = marketPrice,
+                        PreviousFairValue = previousFairValue,
+                        CurrentFairValue = currentFairValue,
+                        MovementAmount = movementToPost,
+                        BookValue = booking.BookValue,
+                        IsShortPosition = isShortPosition,
+                        JournalPayload = journalResult.Payload,
+                        JournalResponse = journalResult.Response,
+                        JournalTransactionId = journalResult.TransactionId,
+                        IsJournalPosted = journalResult.IsSuccess,
+                        JournalPostingError = journalResult.Error,
+                        ValuationStatus = ValuationStatus.Valued,
+                        IsSuccessful = true,
+                        Status = Status.Completed,
+                        EocRequestModel = JsonSerializer.Serialize(model)
+                    });
+
                     successCount++;
 
                     _logger.LogInformation(
@@ -356,6 +389,27 @@ namespace Securities_Revaluation_Job.Services
                     if (!bookingsToUpdate.Contains(booking))
                         bookingsToUpdate.Add(booking);
 
+                    valuationEntries.Add(new SecurityValuationEodEntry
+                    {
+                        SecurityBookingId = booking.Id,
+                        ProductId = booking.ProductId,
+                        RunId = model.eocRunId,
+                        BusinessDate = businessDate,
+                        InstrumentName = failedInstrument,
+                        SecurityName = failedInstrument,
+                        PortfolioCategory = booking.Portfolio_Type_Category,
+                        FaceValue = booking.FaceValue,
+                        PreviousFairValue = booking.FairValue,
+                        CurrentFairValue = booking.FairValue,
+                        IsJournalPosted = false,
+                        JournalPostingError = ex.Message,
+                        ValuationStatus = ValuationStatus.Failed,
+                        IsSuccessful = false,
+                        FailureReason = ex.Message,
+                        Status = Status.Failed,
+                        EocRequestModel = JsonSerializer.Serialize(model)
+                    });
+
                     failedCount++;
                 }
             }
@@ -368,20 +422,26 @@ namespace Securities_Revaluation_Job.Services
                     "Persisted {Count} booking updates — RunId: {RunId}", bookingsToUpdate.Count, model.eocRunId);
             }
 
-            // ── Mark consumed snapshots so they are not reused next run ───────────
-            if (consumedSnapshots.Any())
+            // ── Mark consumed instruments so they are not reused next run ────────
+            if (consumedInstruments.Any())
             {
-                var distinctConsumed = consumedSnapshots
-                    .GroupBy(s => s.Id)
+                var distinctConsumed = consumedInstruments
+                    .GroupBy(i => i.Id)
                     .Select(g => g.First())
                     .ToList();
 
-                foreach (var s in distinctConsumed)
-                {
-                    s.ReadyForEodProcessing = false;
-                    s.Status = MarketDataSnapshot.ProcessedStatus;
-                }
-                await _snapshotRepo.UpdateRangeAsync(distinctConsumed);
+                foreach (var i in distinctConsumed)
+                    i.IsActive = false;
+
+                await _mtmInstrumentRepo.UpdateRangeAsync(distinctConsumed);
+            }
+
+            // ── Persist valuation audit entries ────────────────────────────────────
+            if (valuationEntries.Any())
+            {
+                await _valuationEntryRepo.AddManyAsync(valuationEntries);
+                _logger.LogInformation(
+                    "Persisted {Count} valuation audit entries — RunId: {RunId}", valuationEntries.Count, model.eocRunId);
             }
 
             // ── Sub-portfolio roll-up ─────────────────────────────────────────────
@@ -397,7 +457,7 @@ namespace Securities_Revaluation_Job.Services
                 successCount, failedCount, model.eocRunId);
         }
 
-        private async Task PostValuationJournal(
+        private async Task<ValuationJournalResult> PostValuationJournal(
             PortfolioCategory portfolioCategory,
             Product product,
             SecurityBooking booking,
@@ -555,6 +615,15 @@ namespace Securities_Revaluation_Job.Services
                 "JournalId: {JournalId}, RunId: {RunId}",
                 product.InstrumentName, booking.Portfolio_Type_Category,
                 movementToPost, postResult.value?.transactionId, model.eocRunId);
+
+            return new ValuationJournalResult
+            {
+                TransactionId = postResult.value?.transactionId,
+                Payload = JsonSerializer.Serialize(journal),
+                Response = JsonSerializer.Serialize(postResult),
+                IsSuccess = postResult.IsSuccess,
+                Error = postResult.IsSuccess ? null : postResult.ErrorMessage
+            };
         }
 
         private async Task RollUpSubPortfolioValuation(List<SecurityBooking> valuedBookings, Guid runId)
