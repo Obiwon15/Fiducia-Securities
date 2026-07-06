@@ -82,6 +82,9 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                 var portfolio = await _repoCustomerPortfolio.GetByIdAsync(model.CustomerPortfolioId.Value);
                 if (!string.IsNullOrWhiteSpace(portfolio?.AccountNumber))
                     model.CustomerAccountNo = portfolio.AccountNumber;
+
+                if (!model.IsDraft && string.IsNullOrWhiteSpace(model.CustomerAccountNo))
+                    throw new ValidationException("Customer portfolio has no CASA account number configured.");
             }
 
             if (model.IsDraft)

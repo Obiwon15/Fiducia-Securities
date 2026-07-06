@@ -74,23 +74,22 @@ namespace RetailCore_Securities_Management.Service.Features.CustomerTradeFeature
                 ?? throw new ValidationException($"Instrument '{product.SecurityName}' has no security category configured.");
 
             Validate(model, product);
+            EnsureCustomerAccountPresent(model);
 
-            var isBuy     = model.BookingTransactionType == BookingTransactionType.Buy;
-            var valueDate = model.ValueDate!.Value;
-            var calc      = Calculate(product, model, valueDate);
-            var gl        = await ResolveGlAccountsOrThrow(category);
+            var isBuy        = model.BookingTransactionType == BookingTransactionType.Buy;
+            var valueDate    = model.ValueDate!.Value;
+            var calc         = Calculate(product, model, valueDate);
+            var gl           = await ResolveGlAccountsOrThrow(category);
+            var tradeAccrual = TradeAccruedInterest(calc);
+            var dirtyValue   = DirtyValue(calc);
 
             if (isBuy)
                 await EnsureSubPortfolioSufficiencyAsync(model.SubPortfolioId!.Value, model.FaceValue!.Value);
             else
-            {
-                await EnsureSellHoldingAsync(customerId, product.Id, model.FaceValue!.Value);
                 await EnsureSubPortfolioActiveAsync(model.SubPortfolioId!.Value);
-            }
 
-            var dirtyValue = calc.CleanValue + calc.AccruedInterest;
-            var tradeRef   = $"CT-{(isBuy ? "BUY" : "SELL")}-{request.Id}";
-            var isFuture   = valueDate > DateOnly.FromDateTime(DateTime.Now.Date);
+            var tradeRef = $"CT-{(isBuy ? "BUY" : "SELL")}-{request.Id}";
+            var isFuture = valueDate > DateOnly.FromDateTime(DateTime.Now.Date);
 
             var st = new SecurityTransaction
             {
@@ -103,7 +102,7 @@ namespace RetailCore_Securities_Management.Service.Features.CustomerTradeFeature
                 FaceValue                = model.FaceValue!.Value,
                 Price                    = model.Price!.Value,
                 Consideration            = dirtyValue,
-                AccruedInterest          = calc.AccruedInterest,
+                AccruedInterest          = tradeAccrual,
                 DirtyPrice               = calc.DirtyPrice,
                 Yield                    = calc.YieldRate,
                 CouponRate               = product.CouponRate ?? 0,
@@ -137,9 +136,9 @@ namespace RetailCore_Securities_Management.Service.Features.CustomerTradeFeature
             try
             {
                 if (isBuy)
-                    await PostBuyAsync(model, product, customerId, category, calc, dirtyValue, gl, tradeRef, st, user, token);
+                    await PostBuyAsync(model, product, customerId, category, calc, tradeAccrual, dirtyValue, gl, tradeRef, st, user, token);
                 else
-                    await PostSellAsync(model, product, customerId, category, calc, dirtyValue, gl, tradeRef, st, user, token);
+                    await PostSellAsync(model, product, customerId, category, calc, tradeAccrual, dirtyValue, gl, tradeRef, st, user, token);
 
                 await _transactionRepo.AddAsync(st);
 
@@ -162,7 +161,7 @@ namespace RetailCore_Securities_Management.Service.Features.CustomerTradeFeature
 
         private async Task PostBuyAsync(
             NewBookingModel model, Product product, string customerId, Security_Category category,
-            CalcInvestmentBondResponse calc, decimal dirtyValue, CustomerTradeGLMapping gl,
+            CalcInvestmentBondResponse calc, decimal tradeAccrual, decimal dirtyValue, CustomerTradeGLMapping gl,
             string tradeRef, SecurityTransaction st, AppUser user, string token)
         {
             var sub = await _subPortfolioRepo.GetByIdAsync(model.SubPortfolioId!.Value)
@@ -170,13 +169,6 @@ namespace RetailCore_Securities_Management.Service.Features.CustomerTradeFeature
 
             var portfolioCategory = await ResolvePortfolioCategoryOrThrow(sub, category);
             var premiumDiscount   = ProRataPremiumDiscount(sub, model.FaceValue!.Value);
-
-            await _accountEntry.CustomerTrade_Buy(
-                gl, portfolioCategory, sub.PortfolioCategory,
-                model.CustomerAccountNo, product.Currency,
-                calc.CleanValue, calc.AccruedInterest, dirtyValue,
-                model.FaceValue!.Value, premiumDiscount,
-                product.SecurityName, tradeRef, st, user, token);
 
             sub.TotalFaceValue -= model.FaceValue!.Value;
             sub.TotalBookValue -= calc.CleanValue;
@@ -184,17 +176,63 @@ namespace RetailCore_Securities_Management.Service.Features.CustomerTradeFeature
             sub.TotalDiscount  -= premiumDiscount.Discount;
             await _subPortfolioRepo.UpdateAsync(sub);
 
-            await UpsertHoldingAsync(customerId, product.Id, category, model, calc, user);
+            await UpsertHoldingAsync(customerId, product.Id, category, model, calc, tradeAccrual, user);
+
+            await _accountEntry.CustomerTrade_Buy(
+                gl, portfolioCategory, sub.PortfolioCategory,
+                model.CustomerAccountNo, product.Currency,
+                calc.CleanValue, tradeAccrual, dirtyValue,
+                model.FaceValue!.Value, premiumDiscount,
+                product.SecurityName, tradeRef, st, user, token);
         }
 
         private async Task PostSellAsync(
             NewBookingModel model, Product product, string customerId, Security_Category category,
-            CalcInvestmentBondResponse calc, decimal dirtyValue, CustomerTradeGLMapping gl,
+            CalcInvestmentBondResponse calc, decimal tradeAccrual, decimal dirtyValue, CustomerTradeGLMapping gl,
             string tradeRef, SecurityTransaction st, AppUser user, string token)
         {
-            var holding   = await GetActiveHoldingOrThrow(customerId, product.Id);
-            var proRata   = ProRata(holding, model.FaceValue!.Value);
+            var holding = await _holdingRepo.GetBy(
+                h => h.CustomerId == customerId && h.InstrumentId == product.Id && h.Status == ProductState.Active);
+
             var valueDate = DateTime.SpecifyKind(model.ValueDate!.Value.ToDateTime(TimeOnly.MinValue), DateTimeKind.Utc);
+
+            decimal proRata;
+            if (holding is not null)
+            {
+                proRata = ProRata(holding, model.FaceValue!.Value);
+                holding.FaceValue            -= model.FaceValue!.Value;
+                holding.AcquisitionCost      -= proRata;
+                holding.TradeAccruedInterest -= tradeAccrual;
+                holding.LastAccrualCutoffDate = valueDate;
+                if (holding.FaceValue <= 0)
+                {
+                    holding.FaceValue = holding.AcquisitionCost = holding.TradeAccruedInterest = 0;
+                    holding.Status    = ProductState.Inactive;
+                }
+                await _holdingRepo.UpdateAsync(holding);
+            }
+            else
+            {
+                proRata = calc.CleanValue;
+                await _holdingRepo.AddAsync(new CustomerSecuritiesHolding
+                {
+                    CustomerId                = customerId,
+                    InstrumentId              = product.Id,
+                    SecurityCategory          = category,
+                    FaceValue                 = 0,
+                    AcquisitionCost           = 0,
+                    TradeAccruedInterest      = 0,
+                    HoldingStartDate          = valueDate,
+                    LastAccrualCutoffDate     = valueDate,
+                    IsAccrualBearing          = true,
+                    IsCorporateActionEligible = true,
+                    Status                    = ProductState.Inactive,
+                    Created_By                = user.FullName,
+                    Created_By_Id             = user.UserId,
+                    Created_By_Branch         = user.Branch,
+                    Created_By_BranchName     = user.BranchName
+                });
+            }
 
             var sub = await _subPortfolioRepo.GetByIdAsync(model.SubPortfolioId!.Value)
                 ?? throw new ValidationException($"Treasury sub-portfolio '{model.SubPortfolioId}' not found.");
@@ -202,31 +240,20 @@ namespace RetailCore_Securities_Management.Service.Features.CustomerTradeFeature
             var portfolioCategory = await ResolvePortfolioCategoryOrThrow(sub, category);
             var premiumDiscount   = ProRataPremiumDiscount(sub, model.FaceValue!.Value);
 
-            await _accountEntry.CustomerTrade_Sell(
-                gl, portfolioCategory, sub.PortfolioCategory,
-                model.CustomerAccountNo, product.Currency,
-                calc.CleanValue, calc.AccruedInterest, dirtyValue,
-                proRata, model.FaceValue!.Value, premiumDiscount,
-                product.SecurityName, tradeRef, st, user, token);
-
             sub.TotalFaceValue += model.FaceValue!.Value;
             sub.TotalBookValue += calc.CleanValue;
             sub.TotalPremium   += premiumDiscount.Premium;
             sub.TotalDiscount  += premiumDiscount.Discount;
             await _subPortfolioRepo.UpdateAsync(sub);
 
-            holding.FaceValue            -= model.FaceValue!.Value;
-            holding.AcquisitionCost      -= proRata;
-            holding.TradeAccruedInterest -= calc.AccruedInterest;
-            holding.LastAccrualCutoffDate = valueDate;
-            if (holding.FaceValue <= 0)
-            {
-                holding.FaceValue = holding.AcquisitionCost = holding.TradeAccruedInterest = 0;
-                holding.Status    = ProductState.Inactive;
-            }
-            await _holdingRepo.UpdateAsync(holding);
+            await _accountEntry.CustomerTrade_Sell(
+                gl, portfolioCategory, sub.PortfolioCategory,
+                model.CustomerAccountNo, product.Currency,
+                calc.CleanValue, tradeAccrual, dirtyValue,
+                proRata, model.FaceValue!.Value, premiumDiscount,
+                postRealisedGainLoss: false,
+                product.SecurityName, tradeRef, st, user, token);
         }
-
 
         private static (decimal Premium, decimal Discount) ProRataPremiumDiscount(
             SubPortfolio sub, decimal faceValue)
@@ -240,7 +267,7 @@ namespace RetailCore_Securities_Management.Service.Features.CustomerTradeFeature
 
         private async Task UpsertHoldingAsync(
             string customerId, Guid instrumentId, Security_Category category,
-            NewBookingModel model, CalcInvestmentBondResponse calc, AppUser user)
+            NewBookingModel model, CalcInvestmentBondResponse calc, decimal tradeAccrual, AppUser user)
         {
             var existing = await _holdingRepo.GetBy(
                 h => h.CustomerId == customerId && h.InstrumentId == instrumentId && h.Status == ProductState.Active);
@@ -256,7 +283,7 @@ namespace RetailCore_Securities_Management.Service.Features.CustomerTradeFeature
                     SecurityCategory          = category,
                     FaceValue                 = model.FaceValue!.Value,
                     AcquisitionCost           = calc.CleanValue,
-                    TradeAccruedInterest      = calc.AccruedInterest,
+                    TradeAccruedInterest      = tradeAccrual,
                     HoldingStartDate          = valueDate,
                     LastAccrualCutoffDate     = valueDate,
                     IsAccrualBearing          = true,
@@ -272,7 +299,7 @@ namespace RetailCore_Securities_Management.Service.Features.CustomerTradeFeature
             {
                 existing.FaceValue             += model.FaceValue!.Value;
                 existing.AcquisitionCost       += calc.CleanValue;
-                existing.TradeAccruedInterest  += calc.AccruedInterest;
+                existing.TradeAccruedInterest  += tradeAccrual;
                 existing.LastAccrualCutoffDate  = valueDate;
                 await _holdingRepo.UpdateAsync(existing);
             }
@@ -290,6 +317,12 @@ namespace RetailCore_Securities_Management.Service.Features.CustomerTradeFeature
                 throw new ValidationException("Customer ID could not be resolved from the customer portfolio.");
 
             return customerId;
+        }
+
+        private static void EnsureCustomerAccountPresent(NewBookingModel model)
+        {
+            if (string.IsNullOrWhiteSpace(model.CustomerAccountNo))
+                throw new ValidationException("Customer funding/settlement account is required.");
         }
 
         private async Task<PortfolioCategory> ResolvePortfolioCategoryOrThrow(
@@ -322,8 +355,10 @@ namespace RetailCore_Securities_Management.Service.Features.CustomerTradeFeature
 
             if (model.TradeDate > model.ValueDate)
                 throw new ValidationException("Trade Date must not be after Value Date.");
+
             if (product.State != ProductState.Active)
                 throw new ValidationException($"Instrument '{product.SecurityName}' is not active.");
+
             if (product.MaturityDate < model.ValueDate!.Value)
                 throw new ValidationException($"Instrument '{product.SecurityName}' has matured.");
         }
@@ -349,14 +384,6 @@ namespace RetailCore_Securities_Management.Service.Features.CustomerTradeFeature
                     $"Treasury sub-portfolio '{sub.SubPortfolioName}' has insufficient face value.");
         }
 
-        private async Task EnsureSellHoldingAsync(string customerId, Guid instrumentId, decimal faceValue)
-        {
-            var holding = await GetActiveHoldingOrThrow(customerId, instrumentId);
-            if (holding.FaceValue < faceValue)
-                throw new ValidationException(
-                    $"Insufficient holding. Available: {holding.FaceValue:N2}, Requested: {faceValue:N2}.");
-        }
-
         private CalcInvestmentBondResponse Calculate(Product product, NewBookingModel model, DateOnly valueDate)
         {
             var result = _bondCalc.AllBondCalc(new CalcInvestmentBondModel
@@ -376,15 +403,13 @@ namespace RetailCore_Securities_Management.Service.Features.CustomerTradeFeature
             return result.Data;
         }
 
-        private async Task<CustomerSecuritiesHolding> GetActiveHoldingOrThrow(string customerId, Guid instrumentId)
-            => await _holdingRepo.GetBy(
-                   h => h.CustomerId == customerId && h.InstrumentId == instrumentId && h.Status == ProductState.Active)
-               ?? throw new ValidationException(
-                   $"No active holding for customer '{customerId}' on instrument '{instrumentId}'.");
-
         private static decimal ProRata(CustomerSecuritiesHolding holding, decimal faceValueSold)
             => holding.FaceValue > 0
                 ? Math.Round((faceValueSold / holding.FaceValue) * holding.AcquisitionCost, 2) : 0m;
+
+        private static decimal TradeAccruedInterest(CalcInvestmentBondResponse calc) => calc.CouponReceivable;
+
+        private static decimal DirtyValue(CalcInvestmentBondResponse calc) => calc.BondConsideration;
 
         private async Task Log(Guid requestId, string description, AppUser user)
             => await _activityLog.AddLog(new NewSecurityBookingLogModel

@@ -63,6 +63,7 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
             Portfolio_Type_Category portfolioType, string customerAccountNo, string currency,
             decimal cleanValue, decimal accruedInterest, decimal dirtyValue,
             decimal proRata, decimal faceValue, (decimal Premium, decimal Discount) premiumDiscount,
+            bool postRealisedGainLoss,
             string securityName, string tradeRef, SecurityTransaction st, AppUser user, string token);
         #endregion
 
