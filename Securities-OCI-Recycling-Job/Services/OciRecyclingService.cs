@@ -354,8 +354,7 @@ namespace Securities_OCI_Recycling_Job.Services
                 {
                     creditAccountNumber = glMapping.ReserveAccount,
                     creditAmount = absAmount,
-                    creditNarration =
-                        $"OCI Reserve recycled to P&L — Loss — {product.InstrumentName}"
+                    creditNarration = $"OCI Reserve recycled to P&L — Loss — {product.InstrumentName}"
                 });
             }
 
