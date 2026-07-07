@@ -82,7 +82,7 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
             journal.AddDebitEntry(new()
             {
                 debitAccountNumber = glMapping.CBN_NostroAccount,
-                debitAmount = AsPositive(transaction.Consideration - calc.CouponReceivable),
+                debitAmount = AsPositive(transaction.Consideration),
                 debitNarration = $"Consideration, Sale of {bookingInfo.SecurityName}{Suf(bookingInfo, "S")}"
             });
 
@@ -134,12 +134,12 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
             if (calc.CouponReceivable != 0)
             {
                 // DR: Cash / Settlement (Accrued Interest portion received from buyer)
-                journal.AddDebitEntry(new()
-                {
-                    debitAccountNumber = glMapping.CBN_NostroAccount,
-                    debitAmount = AsPositive(calc.CouponReceivable),
-                    debitNarration = $"Accrued Interest Received, {bookingInfo.SecurityName}{Suf(bookingInfo, "S")}"
-                });
+                //journal.AddDebitEntry(new()
+                //{
+                //    debitAccountNumber = glMapping.CBN_NostroAccount,
+                //    debitAmount = AsPositive(calc.CouponReceivable),
+                //    debitNarration = $"Accrued Interest Received, {bookingInfo.SecurityName}{Suf(bookingInfo, "S")}"
+                //});
 
                 // CR: Accrued Interest Receivable (reduce the receivable)
                 journal.AddCreditEntry(new()
