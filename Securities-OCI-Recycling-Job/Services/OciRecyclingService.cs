@@ -14,7 +14,7 @@ namespace Securities_OCI_Recycling_Job.Services
 {
     /// <summary>
     /// OCI Recycling Engine — FVOCI Only.
-    ///
+    /// 
     /// Runs AFTER the Valuation Engine and BEFORE Impairment Engine / Snapshot &amp; Freeze.
     ///
     /// For each settled FVOCI sell that has not yet been recycled:
@@ -354,8 +354,7 @@ namespace Securities_OCI_Recycling_Job.Services
                 {
                     creditAccountNumber = glMapping.ReserveAccount,
                     creditAmount = absAmount,
-                    creditNarration =
-                        $"OCI Reserve recycled to P&L — Loss — {product.InstrumentName}"
+                    creditNarration = $"OCI Reserve recycled to P&L — Loss — {product.InstrumentName}"
                 });
             }
 
