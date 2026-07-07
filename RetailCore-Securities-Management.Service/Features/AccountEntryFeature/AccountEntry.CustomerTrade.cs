@@ -82,6 +82,7 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
             decimal proRata,
             decimal faceValue,
             (decimal Premium, decimal Discount) premiumDiscount,
+            bool postRealisedGainLoss,
             string securityName,
             string tradeRef,
             SecurityTransaction st,
@@ -117,21 +118,24 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
                     creditNarration     = $"Accrued interest clearance for {securityName}{suf}"
                 });
 
-            var realisedDiff = cleanValue - proRata;
-            if (realisedDiff > 0)
-                journal.AddCreditEntry(new Creditentry
-                {
-                    creditAccountNumber = gl.SuspenseAccount,
-                    creditAmount        = realisedDiff,
-                    creditNarration     = $"Realised gain on {securityName}{suf}"
-                });
-            else if (realisedDiff < 0)
-                journal.AddDebitEntry(new Debitentry
-                {
-                    debitAccountNumber = gl.SuspenseAccount,
-                    debitAmount        = Math.Abs(realisedDiff),
-                    debitNarration     = $"Realised loss on {securityName}{suf}"
-                });
+            if (postRealisedGainLoss)
+            {
+                var realisedDiff = cleanValue - proRata;
+                if (realisedDiff > 0)
+                    journal.AddCreditEntry(new Creditentry
+                    {
+                        creditAccountNumber = gl.SuspenseAccount,
+                        creditAmount        = realisedDiff,
+                        creditNarration     = $"Realised gain on {securityName}{suf}"
+                    });
+                else if (realisedDiff < 0)
+                    journal.AddDebitEntry(new Debitentry
+                    {
+                        debitAccountNumber = gl.SuspenseAccount,
+                        debitAmount        = Math.Abs(realisedDiff),
+                        debitNarration     = $"Realised loss on {securityName}{suf}"
+                    });
+            }
 
             AddCustomerTradeTreasuryPurchaseEntries(
                 journal, gl, portfolioCategory, portfolioType,
