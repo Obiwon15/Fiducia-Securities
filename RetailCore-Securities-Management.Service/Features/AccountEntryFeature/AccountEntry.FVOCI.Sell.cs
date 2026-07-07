@@ -155,7 +155,7 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
             //var costOfSale = transaction.FaceValue + premiumSold - discountSold;
             //var PorL = transaction.Consideration - costOfSale;
 
-            var cleanConsideration = transaction.Consideration + calc.CouponReceivable;
+            var cleanConsideration = transaction.Consideration - calc.CouponReceivable;
             var costOfSale = transaction.FaceValue + premiumSold - discountSold;
             var PorL = cleanConsideration - costOfSale;
 
