@@ -134,12 +134,12 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
             if (calc.CouponReceivable != 0)
             {
                 // DR: Cash / Settlement (Accrued Interest portion received from buyer)
-                journal.AddDebitEntry(new()
-                {
-                    debitAccountNumber = glMapping.CBN_NostroAccount,
-                    debitAmount = AsPositive(calc.CouponReceivable),
-                    debitNarration = $"Accrued Interest Received, {bookingInfo.SecurityName}{Suf(bookingInfo, "S")}"
-                });
+                //journal.AddDebitEntry(new()
+                //{
+                //    debitAccountNumber = glMapping.CBN_NostroAccount,
+                //    debitAmount = AsPositive(calc.CouponReceivable),
+                //    debitNarration = $"Accrued Interest Received, {bookingInfo.SecurityName}{Suf(bookingInfo, "S")}"
+                //});
 
                 // CR: Accrued Interest Receivable (reduce the receivable)
                 journal.AddCreditEntry(new()
@@ -152,14 +152,14 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
 
             // Calculate Realized Gain/Loss
             // Book Value Sold = FV_sold + Premium_unwind − Discount_unwind
-            var costOfSale = transaction.FaceValue + premiumSold - discountSold;
-            var PorL = transaction.Consideration - costOfSale;
-
-            //var cleanConsideration = transaction.Consideration - calc.CouponReceivable;
-
             //var costOfSale = transaction.FaceValue + premiumSold - discountSold;
+            //var PorL = transaction.Consideration - costOfSale;
 
-            //var PorL = cleanConsideration - costOfSale;
+            var cleanConsideration = transaction.Consideration - calc.CouponReceivable;
+
+            var costOfSale = transaction.FaceValue + premiumSold - discountSold;
+
+            var PorL = cleanConsideration - costOfSale;
 
 
             // DR/CR: Realized Gain/Loss to P&L
