@@ -249,9 +249,14 @@ namespace RetailCore_Securities_Management.Api.Controllers.v1
             [FromRoute] Guid bookingId,
             [FromQuery] int page = 1,
             [FromQuery] int pageSize = 10,
-            [FromQuery] string? search = null)
+            [FromQuery] string? search = null,
+             [FromQuery] DateOnly? tradeStartDate = null,
+            [FromQuery] DateOnly? tradeEndDate = null,
+            [FromQuery] DateOnly? valueStartDate = null,
+            [FromQuery] DateOnly? valueEndDate = null,
+            [FromQuery] string? settlementStatus = null)
         {
-            var result = await _service.GetInstrumentTrades(bookingId, page, pageSize, search, CurrentUser);
+            var result = await _service.GetInstrumentTrades(bookingId, page, pageSize, search, tradeStartDate, tradeEndDate, valueStartDate, valueEndDate, settlementStatus, CurrentUser);
             return Ok(result);
         }
 
