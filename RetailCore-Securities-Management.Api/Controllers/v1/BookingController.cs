@@ -278,9 +278,12 @@ namespace RetailCore_Securities_Management.Api.Controllers.v1
         public async Task<IActionResult> GetInstrumentCashflows(
             [FromRoute] Guid bookingId,
             [FromQuery] int page = 1,
-            [FromQuery] int pageSize = 10)
+            [FromQuery] int pageSize = 10,
+             [FromQuery] DateOnly? startDate = null,
+            [FromQuery] DateOnly? endDate = null,
+            [FromQuery] string? type = null)
         {
-            var result = await _service.GetInstrumentCashflows(bookingId, page, pageSize, CurrentUser);
+            var result = await _service.GetInstrumentCashflows(bookingId, page, pageSize, startDate, endDate, type, CurrentUser);
             return Ok(result);
         }
 
