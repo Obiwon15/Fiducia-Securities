@@ -134,8 +134,8 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
         {
             BookingTransactionType.Buy            => "Purchase",
             BookingTransactionType.Sell           => "Sale",
-            BookingTransactionType.DailyAccrual   => "Accrual",
-            BookingTransactionType.CouponPayment  => "Accrual",
+            BookingTransactionType.DailyAccrual   => "Daily Accrual",
+            BookingTransactionType.CouponPayment  => "Coupon Payment",
             BookingTransactionType.Settlement     => "Settlement",
             BookingTransactionType.ManualCorrection => "Amortisation",
             _                                     => t.ToString()
