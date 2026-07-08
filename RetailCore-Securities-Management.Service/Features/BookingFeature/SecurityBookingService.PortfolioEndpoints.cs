@@ -667,7 +667,11 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
         // ══════════════════════════════════════════════════════════════════════
 
         public async Task<AppResponse<TradesTabResponse>> GetInstrumentTrades(
-            Guid bookingId, int page, int pageSize, string? search, AppUser user)
+           Guid bookingId, int page, int pageSize, string? search,
+            DateOnly? tradeStartDate, DateOnly? tradeEndDate,
+            DateOnly? valueStartDate, DateOnly? valueEndDate,
+            string? settlementStatus,
+            AppUser user)
         {
             var transactions = (await _repoSecurityTransaction.GetAsync(t => t.SecurityBookingId == bookingId))
                 .OrderByDescending(t => t.Created_At)
@@ -677,6 +681,18 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                 transactions = transactions.Where(t =>
                     (t.JournalPostingReference ?? string.Empty).Contains(search, StringComparison.OrdinalIgnoreCase) ||
                     (t.SecurityCode ?? string.Empty).Contains(search, StringComparison.OrdinalIgnoreCase)).ToList();
+
+            if (tradeStartDate.HasValue)
+                transactions = transactions.Where(t => t.TradeDate >= tradeStartDate.Value).ToList();
+            if (tradeEndDate.HasValue)
+                transactions = transactions.Where(t => t.TradeDate <= tradeEndDate.Value).ToList();
+            if (valueStartDate.HasValue)
+                transactions = transactions.Where(t => t.ValueDate >= valueStartDate.Value).ToList();
+            if (valueEndDate.HasValue)
+                transactions = transactions.Where(t => t.ValueDate <= valueEndDate.Value).ToList();
+            if (!string.IsNullOrWhiteSpace(settlementStatus))
+                transactions = transactions.Where(t =>
+                    t.SettlementStatus.ToString().Equals(settlementStatus, StringComparison.OrdinalIgnoreCase)).ToList();
 
             var total = transactions.Count;
             var paged = transactions.Skip((page - 1) * pageSize).Take(pageSize).ToList();
