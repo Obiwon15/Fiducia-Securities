@@ -779,8 +779,10 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
         // GET v1/booking/instrument/{bookingId}/cashflows
         // ══════════════════════════════════════════════════════════════════════
 
-        public async Task<AppResponse<CashflowsTabResponse>> GetInstrumentCashflows(
-            Guid bookingId, int page, int pageSize, AppUser user)
+        public async Task<AppResponse<CashflowsTabResponse>> GetInstrumentCashflows(Guid bookingId, int page, int pageSize,
+            DateOnly? startDate, DateOnly? endDate,
+            string? type,
+            AppUser user)
         {
             var booking = await _repo.GetBy(b => b.Id == bookingId);
             if (booking == null) throw new ValidationException("Booking not found.");
@@ -813,6 +815,13 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
             var all = new List<CashflowRow> { principal };
             all.AddRange(coupons);
             all = all.OrderByDescending(c => c.Date).ToList();
+
+            if (startDate.HasValue)
+                all = all.Where(c => c.Date >= startDate.Value).ToList();
+            if (endDate.HasValue)
+                all = all.Where(c => c.Date <= endDate.Value).ToList();
+            if (!string.IsNullOrWhiteSpace(type))
+                all = all.Where(c => c.Type.Equals(type, StringComparison.OrdinalIgnoreCase)).ToList();
 
             var total = all.Count;
             var paged = all.Skip((page - 1) * pageSize).Take(pageSize).ToList();
