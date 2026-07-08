@@ -927,6 +927,10 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                 }
             }
 
+            if (!string.IsNullOrWhiteSpace(eventFilter))
+                allRows = allRows.Where(r =>
+                    r.Event.Contains(eventFilter, StringComparison.OrdinalIgnoreCase)).ToList();
+
             var total = allRows.Count;
             var paged = allRows.Skip((page - 1) * pageSize).Take(pageSize).ToList();
 
