@@ -620,7 +620,9 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
         // ══════════════════════════════════════════════════════════════════════
 
         public async Task<AppResponse<PositionTabResponse>> GetInstrumentPosition(
-            Guid bookingId, int page, int pageSize, AppUser user)
+           Guid bookingId, int page, int pageSize,
+            DateOnly? purchaseStartDate, DateOnly? purchaseEndDate,
+            AppUser user)
         {
             var transactions = (await _repoSecurityTransaction.GetAsync(
                 t => t.SecurityBookingId == bookingId
@@ -628,6 +630,11 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                    || t.TransactionType == BookingTransactionType.Buy)))
                 .OrderByDescending(t => t.Created_At)
                 .ToList();
+
+            if (purchaseStartDate.HasValue)
+                transactions = transactions.Where(t => DateOnly.FromDateTime(t.Created_At) >= purchaseStartDate.Value).ToList();
+            if (purchaseEndDate.HasValue)
+                transactions = transactions.Where(t => DateOnly.FromDateTime(t.Created_At) <= purchaseEndDate.Value).ToList();
 
             var total  = transactions.Count;
             var paged  = transactions.Skip((page - 1) * pageSize).Take(pageSize).ToList();
