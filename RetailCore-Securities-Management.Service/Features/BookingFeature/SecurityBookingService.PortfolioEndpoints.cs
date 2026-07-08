@@ -840,8 +840,11 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
         // GET v1/booking/instrument/{bookingId}/gl-entries
         // ══════════════════════════════════════════════════════════════════════
 
-        public async Task<AppResponse<GLEntriesTabResponse>> GetInstrumentGLEntries(
-            Guid bookingId, int page, int pageSize, AppUser user)
+        public async Task<AppResponse<GLEntriesTabResponse>> GetInstrumentGLEntries(Guid bookingId, int page, int pageSize,
+            string? eventFilter,
+            DateOnly? valueStartDate, DateOnly? valueEndDate,
+            DateOnly? transactionStartDate, DateOnly? transactionEndDate,
+            AppUser user)
         {
             var booking = await _repo.GetBy(b => b.Id == bookingId);
 
@@ -867,6 +870,15 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
             var transactions = (await _repoSecurityTransaction.GetAsync(t => t.SecurityBookingId == bookingId))
                 .OrderByDescending(t => t.Created_At)
                 .ToList();
+
+            if (transactionStartDate.HasValue)
+                transactions = transactions.Where(t => DateOnly.FromDateTime(t.Created_At) >= transactionStartDate.Value).ToList();
+            if (transactionEndDate.HasValue)
+                transactions = transactions.Where(t => DateOnly.FromDateTime(t.Created_At) <= transactionEndDate.Value).ToList();
+            if (valueStartDate.HasValue)
+                transactions = transactions.Where(t => t.ValueDate >= valueStartDate.Value).ToList();
+            if (valueEndDate.HasValue)
+                transactions = transactions.Where(t => t.ValueDate <= valueEndDate.Value).ToList();
 
             // Emit every debit entry as its own row and every credit entry as its own row.
             // This avoids null on either side when debit/credit counts differ.
