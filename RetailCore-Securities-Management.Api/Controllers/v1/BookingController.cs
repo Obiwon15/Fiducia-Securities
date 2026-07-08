@@ -308,9 +308,13 @@ namespace RetailCore_Securities_Management.Api.Controllers.v1
         public async Task<IActionResult> GetInstrumentAudit(
             [FromRoute] Guid bookingId,
             [FromQuery] int page = 1,
-            [FromQuery] int pageSize = 10)
+            [FromQuery] int pageSize = 10,
+             [FromQuery] DateOnly? postingStartDate = null,
+            [FromQuery] DateOnly? postingEndDate = null,
+            [FromQuery] DateOnly? valueStartDate = null,
+            [FromQuery] DateOnly? valueEndDate = null)
         {
-            var result = await _service.GetInstrumentAudit(bookingId, page, pageSize, CurrentUser);
+            var result = await _service.GetInstrumentAudit(bookingId, page, pageSize, postingStartDate, postingEndDate, valueStartDate, valueEndDate, CurrentUser);
             return Ok(result);
         }
 
