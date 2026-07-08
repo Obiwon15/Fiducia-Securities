@@ -40,12 +40,12 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
         Task<AppResponse<PortfolioDetailResponse>> GetPortfolioDetail(string category, int page, int pageSize, string? search, DateOnly? chartStart, DateOnly? chartEnd, AppUser user);
         Task<AppResponse<SubPortfolioDetailResponse>> GetSubPortfolioDetail(Guid subPortfolioId, int page, int pageSize, string? search, AppUser user);
         Task<AppResponse<InstrumentDetailResponse>> GetInstrumentDetail(Guid bookingId, AppUser user);
-        Task<AppResponse<PositionTabResponse>> GetInstrumentPosition(Guid bookingId, int page, int pageSize, AppUser user);
-        Task<AppResponse<TradesTabResponse>> GetInstrumentTrades(Guid bookingId, int page, int pageSize, string? search, AppUser user);
+        Task<AppResponse<PositionTabResponse>> GetInstrumentPosition(Guid bookingId, int page, int pageSize, DateOnly? purchaseStartDate, DateOnly? purchaseEndDate, AppUser user);
+        Task<AppResponse<TradesTabResponse>> GetInstrumentTrades(Guid bookingId, int page, int pageSize, string? search, DateOnly? tradeStartDate, DateOnly? tradeEndDate, DateOnly? valueStartDate, DateOnly? valueEndDate, string? settlementStatus, AppUser user);
         Task<AppResponse<ValuationHistoryTabResponse>> GetInstrumentValuationHistory(Guid bookingId, int page, int pageSize, DateOnly? start, DateOnly? end, AppUser user);
-        Task<AppResponse<CashflowsTabResponse>> GetInstrumentCashflows(Guid bookingId, int page, int pageSize, AppUser user);
-        Task<AppResponse<GLEntriesTabResponse>> GetInstrumentGLEntries(Guid bookingId, int page, int pageSize, AppUser user);
-        Task<AppResponse<AuditTabResponse>> GetInstrumentAudit(Guid bookingId, int page, int pageSize, AppUser user);
+        Task<AppResponse<CashflowsTabResponse>> GetInstrumentCashflows(Guid bookingId, int page, int pageSize, DateOnly? startDate, DateOnly? endDate, string? type, AppUser user);
+        Task<AppResponse<GLEntriesTabResponse>> GetInstrumentGLEntries(Guid bookingId, int page, int pageSize, string? eventFilter, DateOnly? valueStartDate, DateOnly? valueEndDate, DateOnly? transactionStartDate, DateOnly? transactionEndDate, AppUser user);
+        Task<AppResponse<AuditTabResponse>> GetInstrumentAudit(Guid bookingId, int page, int pageSize, DateOnly? postingStartDate, DateOnly? postingEndDate, DateOnly? valueStartDate, DateOnly? valueEndDate, AppUser user);
         Task<AppResponse<TradeDetailsResponse>> GetTradeDetails(Guid transactionId, AppUser user);
     }
 }

@@ -235,9 +235,11 @@ namespace RetailCore_Securities_Management.Api.Controllers.v1
         public async Task<IActionResult> GetInstrumentPosition(
             [FromRoute] Guid bookingId,
             [FromQuery] int page = 1,
-            [FromQuery] int pageSize = 10)
+            [FromQuery] int pageSize = 10, 
+            [FromQuery] DateOnly? purchaseStartDate = null,
+            [FromQuery] DateOnly? purchaseEndDate = null)
         {
-            var result = await _service.GetInstrumentPosition(bookingId, page, pageSize, CurrentUser);
+            var result = await _service.GetInstrumentPosition(bookingId, page, pageSize, purchaseStartDate, purchaseEndDate, CurrentUser);
             return Ok(result);
         }
 
@@ -247,9 +249,14 @@ namespace RetailCore_Securities_Management.Api.Controllers.v1
             [FromRoute] Guid bookingId,
             [FromQuery] int page = 1,
             [FromQuery] int pageSize = 10,
-            [FromQuery] string? search = null)
+            [FromQuery] string? search = null,
+             [FromQuery] DateOnly? tradeStartDate = null,
+            [FromQuery] DateOnly? tradeEndDate = null,
+            [FromQuery] DateOnly? valueStartDate = null,
+            [FromQuery] DateOnly? valueEndDate = null,
+            [FromQuery] string? settlementStatus = null)
         {
-            var result = await _service.GetInstrumentTrades(bookingId, page, pageSize, search, CurrentUser);
+            var result = await _service.GetInstrumentTrades(bookingId, page, pageSize, search, tradeStartDate, tradeEndDate, valueStartDate, valueEndDate, settlementStatus, CurrentUser);
             return Ok(result);
         }
 
@@ -271,9 +278,12 @@ namespace RetailCore_Securities_Management.Api.Controllers.v1
         public async Task<IActionResult> GetInstrumentCashflows(
             [FromRoute] Guid bookingId,
             [FromQuery] int page = 1,
-            [FromQuery] int pageSize = 10)
+            [FromQuery] int pageSize = 10,
+             [FromQuery] DateOnly? startDate = null,
+            [FromQuery] DateOnly? endDate = null,
+            [FromQuery] string? type = null)
         {
-            var result = await _service.GetInstrumentCashflows(bookingId, page, pageSize, CurrentUser);
+            var result = await _service.GetInstrumentCashflows(bookingId, page, pageSize, startDate, endDate, type, CurrentUser);
             return Ok(result);
         }
 
@@ -282,9 +292,14 @@ namespace RetailCore_Securities_Management.Api.Controllers.v1
         public async Task<IActionResult> GetInstrumentGLEntries(
             [FromRoute] Guid bookingId,
             [FromQuery] int page = 1,
-            [FromQuery] int pageSize = 10)
+            [FromQuery] int pageSize = 10,
+                  [FromQuery] string? eventFilter = null,
+            [FromQuery] DateOnly? valueStartDate = null,
+            [FromQuery] DateOnly? valueEndDate = null,
+            [FromQuery] DateOnly? transactionStartDate = null,
+            [FromQuery] DateOnly? transactionEndDate = null)
         {
-            var result = await _service.GetInstrumentGLEntries(bookingId, page, pageSize, CurrentUser);
+            var result = await _service.GetInstrumentGLEntries(bookingId, page, pageSize, eventFilter, valueStartDate, valueEndDate, transactionStartDate, transactionEndDate, CurrentUser);
             return Ok(result);
         }
 
@@ -293,9 +308,13 @@ namespace RetailCore_Securities_Management.Api.Controllers.v1
         public async Task<IActionResult> GetInstrumentAudit(
             [FromRoute] Guid bookingId,
             [FromQuery] int page = 1,
-            [FromQuery] int pageSize = 10)
+            [FromQuery] int pageSize = 10,
+             [FromQuery] DateOnly? postingStartDate = null,
+            [FromQuery] DateOnly? postingEndDate = null,
+            [FromQuery] DateOnly? valueStartDate = null,
+            [FromQuery] DateOnly? valueEndDate = null)
         {
-            var result = await _service.GetInstrumentAudit(bookingId, page, pageSize, CurrentUser);
+            var result = await _service.GetInstrumentAudit(bookingId, page, pageSize, postingStartDate, postingEndDate, valueStartDate, valueEndDate, CurrentUser);
             return Ok(result);
         }
 

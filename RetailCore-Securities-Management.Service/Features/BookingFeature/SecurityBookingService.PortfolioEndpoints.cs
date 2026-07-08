@@ -620,7 +620,9 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
         // ══════════════════════════════════════════════════════════════════════
 
         public async Task<AppResponse<PositionTabResponse>> GetInstrumentPosition(
-            Guid bookingId, int page, int pageSize, AppUser user)
+           Guid bookingId, int page, int pageSize,
+            DateOnly? purchaseStartDate, DateOnly? purchaseEndDate,
+            AppUser user)
         {
             var transactions = (await _repoSecurityTransaction.GetAsync(
                 t => t.SecurityBookingId == bookingId
@@ -628,6 +630,11 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                    || t.TransactionType == BookingTransactionType.Buy)))
                 .OrderByDescending(t => t.Created_At)
                 .ToList();
+
+            if (purchaseStartDate.HasValue)
+                transactions = transactions.Where(t => DateOnly.FromDateTime(t.Created_At) >= purchaseStartDate.Value).ToList();
+            if (purchaseEndDate.HasValue)
+                transactions = transactions.Where(t => DateOnly.FromDateTime(t.Created_At) <= purchaseEndDate.Value).ToList();
 
             var total  = transactions.Count;
             var paged  = transactions.Skip((page - 1) * pageSize).Take(pageSize).ToList();
@@ -660,7 +667,11 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
         // ══════════════════════════════════════════════════════════════════════
 
         public async Task<AppResponse<TradesTabResponse>> GetInstrumentTrades(
-            Guid bookingId, int page, int pageSize, string? search, AppUser user)
+           Guid bookingId, int page, int pageSize, string? search,
+            DateOnly? tradeStartDate, DateOnly? tradeEndDate,
+            DateOnly? valueStartDate, DateOnly? valueEndDate,
+            string? settlementStatus,
+            AppUser user)
         {
             var transactions = (await _repoSecurityTransaction.GetAsync(t => t.SecurityBookingId == bookingId))
                 .OrderByDescending(t => t.Created_At)
@@ -670,6 +681,18 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                 transactions = transactions.Where(t =>
                     (t.JournalPostingReference ?? string.Empty).Contains(search, StringComparison.OrdinalIgnoreCase) ||
                     (t.SecurityCode ?? string.Empty).Contains(search, StringComparison.OrdinalIgnoreCase)).ToList();
+
+            if (tradeStartDate.HasValue)
+                transactions = transactions.Where(t => t.TradeDate >= tradeStartDate.Value).ToList();
+            if (tradeEndDate.HasValue)
+                transactions = transactions.Where(t => t.TradeDate <= tradeEndDate.Value).ToList();
+            if (valueStartDate.HasValue)
+                transactions = transactions.Where(t => t.ValueDate >= valueStartDate.Value).ToList();
+            if (valueEndDate.HasValue)
+                transactions = transactions.Where(t => t.ValueDate <= valueEndDate.Value).ToList();
+            if (!string.IsNullOrWhiteSpace(settlementStatus))
+                transactions = transactions.Where(t =>
+                    t.SettlementStatus.ToString().Equals(settlementStatus, StringComparison.OrdinalIgnoreCase)).ToList();
 
             var total = transactions.Count;
             var paged = transactions.Skip((page - 1) * pageSize).Take(pageSize).ToList();
@@ -756,8 +779,10 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
         // GET v1/booking/instrument/{bookingId}/cashflows
         // ══════════════════════════════════════════════════════════════════════
 
-        public async Task<AppResponse<CashflowsTabResponse>> GetInstrumentCashflows(
-            Guid bookingId, int page, int pageSize, AppUser user)
+        public async Task<AppResponse<CashflowsTabResponse>> GetInstrumentCashflows(Guid bookingId, int page, int pageSize,
+            DateOnly? startDate, DateOnly? endDate,
+            string? type,
+            AppUser user)
         {
             var booking = await _repo.GetBy(b => b.Id == bookingId);
             if (booking == null) throw new ValidationException("Booking not found.");
@@ -791,6 +816,13 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
             all.AddRange(coupons);
             all = all.OrderByDescending(c => c.Date).ToList();
 
+            if (startDate.HasValue)
+                all = all.Where(c => c.Date >= startDate.Value).ToList();
+            if (endDate.HasValue)
+                all = all.Where(c => c.Date <= endDate.Value).ToList();
+            if (!string.IsNullOrWhiteSpace(type))
+                all = all.Where(c => c.Type.Equals(type, StringComparison.OrdinalIgnoreCase)).ToList();
+
             var total = all.Count;
             var paged = all.Skip((page - 1) * pageSize).Take(pageSize).ToList();
 
@@ -808,8 +840,11 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
         // GET v1/booking/instrument/{bookingId}/gl-entries
         // ══════════════════════════════════════════════════════════════════════
 
-        public async Task<AppResponse<GLEntriesTabResponse>> GetInstrumentGLEntries(
-            Guid bookingId, int page, int pageSize, AppUser user)
+        public async Task<AppResponse<GLEntriesTabResponse>> GetInstrumentGLEntries(Guid bookingId, int page, int pageSize,
+            string? eventFilter,
+            DateOnly? valueStartDate, DateOnly? valueEndDate,
+            DateOnly? transactionStartDate, DateOnly? transactionEndDate,
+            AppUser user)
         {
             var booking = await _repo.GetBy(b => b.Id == bookingId);
 
@@ -835,6 +870,15 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
             var transactions = (await _repoSecurityTransaction.GetAsync(t => t.SecurityBookingId == bookingId))
                 .OrderByDescending(t => t.Created_At)
                 .ToList();
+
+            if (transactionStartDate.HasValue)
+                transactions = transactions.Where(t => DateOnly.FromDateTime(t.Created_At) >= transactionStartDate.Value).ToList();
+            if (transactionEndDate.HasValue)
+                transactions = transactions.Where(t => DateOnly.FromDateTime(t.Created_At) <= transactionEndDate.Value).ToList();
+            if (valueStartDate.HasValue)
+                transactions = transactions.Where(t => t.ValueDate >= valueStartDate.Value).ToList();
+            if (valueEndDate.HasValue)
+                transactions = transactions.Where(t => t.ValueDate <= valueEndDate.Value).ToList();
 
             // Emit every debit entry as its own row and every credit entry as its own row.
             // This avoids null on either side when debit/credit counts differ.
@@ -883,6 +927,10 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                 }
             }
 
+            if (!string.IsNullOrWhiteSpace(eventFilter))
+                allRows = allRows.Where(r =>
+                    r.Event.Contains(eventFilter, StringComparison.OrdinalIgnoreCase)).ToList();
+
             var total = allRows.Count;
             var paged = allRows.Skip((page - 1) * pageSize).Take(pageSize).ToList();
 
@@ -900,12 +948,23 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
         // GET v1/booking/instrument/{bookingId}/audit
         // ══════════════════════════════════════════════════════════════════════
 
-        public async Task<AppResponse<AuditTabResponse>> GetInstrumentAudit(
-            Guid bookingId, int page, int pageSize, AppUser user)
+        public async Task<AppResponse<AuditTabResponse>> GetInstrumentAudit(Guid bookingId, int page, int pageSize,
+            DateOnly? postingStartDate, DateOnly? postingEndDate,
+            DateOnly? valueStartDate, DateOnly? valueEndDate,
+            AppUser user)
         {
             var transactions = (await _repoSecurityTransaction.GetAsync(t => t.SecurityBookingId == bookingId))
                 .OrderByDescending(t => t.Created_At)
                 .ToList();
+
+            if (postingStartDate.HasValue)
+                transactions = transactions.Where(t => DateOnly.FromDateTime(t.Created_At) >= postingStartDate.Value).ToList();
+            if (postingEndDate.HasValue)
+                transactions = transactions.Where(t => DateOnly.FromDateTime(t.Created_At) <= postingEndDate.Value).ToList();
+            if (valueStartDate.HasValue)
+                transactions = transactions.Where(t => t.ValueDate >= valueStartDate.Value).ToList();
+            if (valueEndDate.HasValue)
+                transactions = transactions.Where(t => t.ValueDate <= valueEndDate.Value).ToList();
 
             var rows = transactions.Select(t =>
             {
