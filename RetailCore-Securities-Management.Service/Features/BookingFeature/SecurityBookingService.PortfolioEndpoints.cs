@@ -948,12 +948,23 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
         // GET v1/booking/instrument/{bookingId}/audit
         // ══════════════════════════════════════════════════════════════════════
 
-        public async Task<AppResponse<AuditTabResponse>> GetInstrumentAudit(
-            Guid bookingId, int page, int pageSize, AppUser user)
+        public async Task<AppResponse<AuditTabResponse>> GetInstrumentAudit(Guid bookingId, int page, int pageSize,
+            DateOnly? postingStartDate, DateOnly? postingEndDate,
+            DateOnly? valueStartDate, DateOnly? valueEndDate,
+            AppUser user)
         {
             var transactions = (await _repoSecurityTransaction.GetAsync(t => t.SecurityBookingId == bookingId))
                 .OrderByDescending(t => t.Created_At)
                 .ToList();
+
+            if (postingStartDate.HasValue)
+                transactions = transactions.Where(t => DateOnly.FromDateTime(t.Created_At) >= postingStartDate.Value).ToList();
+            if (postingEndDate.HasValue)
+                transactions = transactions.Where(t => DateOnly.FromDateTime(t.Created_At) <= postingEndDate.Value).ToList();
+            if (valueStartDate.HasValue)
+                transactions = transactions.Where(t => t.ValueDate >= valueStartDate.Value).ToList();
+            if (valueEndDate.HasValue)
+                transactions = transactions.Where(t => t.ValueDate <= valueEndDate.Value).ToList();
 
             var rows = transactions.Select(t =>
             {
