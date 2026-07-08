@@ -292,9 +292,14 @@ namespace RetailCore_Securities_Management.Api.Controllers.v1
         public async Task<IActionResult> GetInstrumentGLEntries(
             [FromRoute] Guid bookingId,
             [FromQuery] int page = 1,
-            [FromQuery] int pageSize = 10)
+            [FromQuery] int pageSize = 10,
+                  [FromQuery] string? eventFilter = null,
+            [FromQuery] DateOnly? valueStartDate = null,
+            [FromQuery] DateOnly? valueEndDate = null,
+            [FromQuery] DateOnly? transactionStartDate = null,
+            [FromQuery] DateOnly? transactionEndDate = null)
         {
-            var result = await _service.GetInstrumentGLEntries(bookingId, page, pageSize, CurrentUser);
+            var result = await _service.GetInstrumentGLEntries(bookingId, page, pageSize, eventFilter, valueStartDate, valueEndDate, transactionStartDate, transactionEndDate, CurrentUser);
             return Ok(result);
         }
 
