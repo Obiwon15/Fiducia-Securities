@@ -235,9 +235,11 @@ namespace RetailCore_Securities_Management.Api.Controllers.v1
         public async Task<IActionResult> GetInstrumentPosition(
             [FromRoute] Guid bookingId,
             [FromQuery] int page = 1,
-            [FromQuery] int pageSize = 10)
+            [FromQuery] int pageSize = 10, 
+            [FromQuery] DateOnly? purchaseStartDate = null,
+            [FromQuery] DateOnly? purchaseEndDate = null)
         {
-            var result = await _service.GetInstrumentPosition(bookingId, page, pageSize, CurrentUser);
+            var result = await _service.GetInstrumentPosition(bookingId, page, pageSize, purchaseStartDate, purchaseEndDate, CurrentUser);
             return Ok(result);
         }
 
