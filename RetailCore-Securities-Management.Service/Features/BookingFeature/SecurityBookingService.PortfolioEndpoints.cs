@@ -214,13 +214,15 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
             // Latest quoted price per security (from all-time MTM records, unfiltered by chart period).
             // Market Value = FaceValue × QuotedPrice / 100 per booking; falls back to BvOf + MTM.
             var latestPriceMap = mtmRecords
+                .Where(m => !string.IsNullOrEmpty(m.InstrumentName))
                 .GroupBy(m => m.InstrumentName)
                 .ToDictionary(
                     g => g.Key,
                     g => g.OrderByDescending(m => m.RevaluationDate).First().NewPrice ?? 0m);
 
             decimal MvOf(SecurityBooking b) =>
-                latestPriceMap.TryGetValue(b.SecurityName, out var qp) && qp > 0
+                 !string.IsNullOrEmpty(b.SecurityName)
+                    && latestPriceMap.TryGetValue(b.SecurityName, out var qp) && qp > 0
                     ? Math.Round(b.FaceValue * qp / 100m, 2)
                     : Math.Round(BvOf(b) + b.Mtm_Adjustment_Amount, 2);
 
