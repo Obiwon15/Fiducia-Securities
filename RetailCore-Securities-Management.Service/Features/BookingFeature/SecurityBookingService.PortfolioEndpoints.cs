@@ -1064,6 +1064,24 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
             // GL Posting (from JournalPayload)
             var glPosting = BuildGLPostingRows(tx.JournalPayload, tx.Created_At, accountNames, tx.JournalPostingReference);
 
+            // For split-parent transactions (sale-into-short), the accounting entries live on the
+            // child split transactions, not the parent. Combine long + short children if present.
+            if (glPosting.Count == 0 && (tx.SplitLongTransactionId.HasValue || tx.SplitShortTransactionId.HasValue))
+            {
+                if (tx.SplitLongTransactionId.HasValue)
+                {
+                    var longTx = await _repoSecurityTransaction.GetBy(t => t.Id == tx.SplitLongTransactionId.Value);
+                    if (longTx != null)
+                        glPosting.AddRange(BuildGLPostingRows(longTx.JournalPayload, longTx.Created_At, accountNames, longTx.JournalPostingReference));
+                }
+                if (tx.SplitShortTransactionId.HasValue)
+                {
+                    var shortTx = await _repoSecurityTransaction.GetBy(t => t.Id == tx.SplitShortTransactionId.Value);
+                    if (shortTx != null)
+                        glPosting.AddRange(BuildGLPostingRows(shortTx.JournalPayload, shortTx.Created_At, accountNames, shortTx.JournalPostingReference));
+                }
+            }
+
             // Settlement Posting — from settlement-type sibling transactions
             var settlementTxs = booking != null
                 ? (await _repoSecurityTransaction.GetAsync(t =>
