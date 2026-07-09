@@ -109,6 +109,9 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
             transaction.TransactionId = journalResponse?.value?.transactionId;
             transaction.CustomerAccountNumber = accountingInfo.portfolio?.AccountNumber;
             transaction.BankInternalAccount = glMapping.CBN_NostroAccount;
+            transaction.Premium = calc.Premium;
+            transaction.Discount = calc.Discount;
+            transaction.Discount_Premium = calc.DiscountPremiumAmount;
         }
 
         public async Task Fvoci_AdditionalBuy(Guid bookingId, Guid requestId, AppUser user, SecurityTransaction transaction, string token, CalcInvestmentBondResponse calc)
@@ -208,6 +211,9 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
             transaction.TransactionId = journalResponse?.value?.transactionId;
             transaction.CustomerAccountNumber = accountingInfo.portfolio?.AccountNumber;
             transaction.BankInternalAccount = glMapping.CBN_NostroAccount;
+            transaction.Premium = calc.Premium;
+            transaction.Discount = calc.Discount;
+            transaction.Discount_Premium = calc.DiscountPremiumAmount;
         }
 
         //when the face value will still be in negative after deducting
@@ -355,6 +361,9 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
             transaction.TransactionId = journalResponse?.value?.transactionId;
             transaction.CustomerAccountNumber = accountingInfo.portfolio?.AccountNumber;
             transaction.BankInternalAccount = glMapping.CBN_NostroAccount;
+            transaction.Premium = calc.Premium;
+            transaction.Discount = calc.Discount;
+            transaction.Discount_Premium = calc.DiscountPremiumAmount;
         }
 
         //line 28

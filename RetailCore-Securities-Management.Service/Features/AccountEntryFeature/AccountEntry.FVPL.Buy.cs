@@ -180,6 +180,9 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
             transaction.TransactionId = journalResponse?.value?.transactionId;
             transaction.CustomerAccountNumber = accountingInfo.portfolio?.AccountNumber;
             transaction.BankInternalAccount = glMapping.CBN_NostroAccount;
+            transaction.Premium = calc.Premium;
+            transaction.Discount = calc.Discount;
+            transaction.Discount_Premium = calc.DiscountPremiumAmount;
         }
 
         //If a customer wants to sell to a bank
@@ -281,6 +284,9 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
             transaction.TransactionId = journalResponse?.value?.transactionId;
             transaction.CustomerAccountNumber = accountingInfo.portfolio?.AccountNumber;
             transaction.BankInternalAccount = glMapping.CBN_NostroAccount;
+            transaction.Premium = calc.Premium;
+            transaction.Discount = calc.Discount;
+            transaction.Discount_Premium = calc.DiscountPremiumAmount;
         }
 
         //bank wants to buy more and top up existing instrument
@@ -366,6 +372,9 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
             st.TransactionId = journalResponse?.value?.transactionId;
             st.CustomerAccountNumber = accountingInfo.portfolio?.AccountNumber;
             st.BankInternalAccount = glMapping.CBN_NostroAccount;
+            st.Premium = calc.Premium;
+            st.Discount = calc.Discount;
+            st.Discount_Premium = calc.DiscountPremiumAmount;
         }
 
         //when facevalue is negative and you buy it into positive
@@ -453,6 +462,9 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
             st.TransactionId = journalResponse?.value?.transactionId;
             st.CustomerAccountNumber = accountingInfo.portfolio?.AccountNumber;
             st.BankInternalAccount = glMapping.CBN_NostroAccount;
+            st.Premium = calc.Premium;
+            st.Discount = calc.Discount;
+            st.Discount_Premium = calc.DiscountPremiumAmount;
         }
 
         //when the face value will still be in negative after deducting
@@ -602,6 +614,9 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
             st.TransactionId = journalResponse?.value?.transactionId;
             st.CustomerAccountNumber = accountingInfo.portfolio?.AccountNumber;
             st.BankInternalAccount = glMapping.CBN_NostroAccount;
+            st.Premium = calc.Premium;
+            st.Discount = calc.Discount;
+            st.Discount_Premium = calc.DiscountPremiumAmount;
         }
 
         public static decimal AsPositive( decimal amount)

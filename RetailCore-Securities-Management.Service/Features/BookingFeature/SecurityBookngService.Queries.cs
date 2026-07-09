@@ -1332,6 +1332,13 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
             };
 
             // ── 3. Bank Position cards ────────────────────────────────────────────
+            // Pre-load sub-portfolio counts per category from the SubPortfolio table
+            // so newly created sub-portfolios with no trades are correctly counted.
+            var allSubPortfolios = (await _repoSubPortfolio.GetAsync(sp => !sp.Deleted)).ToList();
+            var subPortCountByCategory = allSubPortfolios
+                .GroupBy(sp => sp.PortfolioCategory)
+                .ToDictionary(g => g.Key, g => g.Count());
+
             var bankPosition = categories.Select(cat =>
             {
                 var catBookings = holdingBookings
@@ -1349,8 +1356,8 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                     MarketValue = Math.Round(bookValue + mtmTotal, 2),
                     UnrealizedPLOrOCI = Math.Round(mtmTotal, 2),
                     AccruedInterest = Math.Round(accruedInterest, 2),
-                    SubPortfolioCount = catBookings.Where(b => b.SubPortfolioId.HasValue).Select(b => b.SubPortfolioId).Distinct().Count(),
-                    InstrumentCount = catBookings.Select(b => b.ProductId).Distinct().Count()
+                    SubPortfolioCount = subPortCountByCategory.TryGetValue(cat, out var spCnt) ? spCnt : 0,
+                    InstrumentCount = coreBookings.Where(b => b.Portfolio_Type_Category == cat).Select(b => b.ProductId).Distinct().Count()
                 };
             }).ToList();
 
@@ -1497,12 +1504,57 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                     RealizedPL = realizedPL,
                     AccruedInterest = Math.Round(catHoldings.Sum(b => b.AccruedInterest), 2),
                     AvgEIRWeighted = Math.Round(avgEIR, 4),
-                    SubPortfolioCount = catHoldings.Where(b => b.SubPortfolioId.HasValue).Select(b => b.SubPortfolioId).Distinct().Count(),
-                    InstrumentCount = catHoldings.Select(b => b.ProductId).Distinct().Count()
+                    SubPortfolioCount = subPortCountByCategory.TryGetValue(cat, out var spCntRow) ? spCntRow : 0,
+                    InstrumentCount = coreBookings.Where(b => b.Portfolio_Type_Category == cat).Select(b => b.ProductId).Distinct().Count()
                 };
             }).ToList();
 
-            // ── 8. Assemble response ──────────────────────────────────────────────
+            // ── 8. P&L Movement chart + OCI Movement ─────────────────────────────
+            // Load MTM records for all holding securities to build the bank-wide P&L chart
+            // and compute the FVOCI OCI movement within the filter period.
+            var holdingSecNames = holdingBookings.Select(b => b.SecurityName).Where(s => !string.IsNullOrEmpty(s)).Distinct().ToList();
+            var fvociSecNames = holdingBookings
+                .Where(b => b.Portfolio_Type_Category == Portfolio_Type_Category.FVOCI)
+                .Select(b => b.SecurityName)
+                .Where(s => !string.IsNullOrEmpty(s))
+                .Distinct()
+                .ToList();
+
+            List<PLMovementPoint> plMovement = new();
+            decimal ociMovement = 0m;
+
+            if (holdingSecNames.Count > 0)
+            {
+                var allMtmRecords = (await _repoMtmInstrument.GetAsync(m => holdingSecNames.Contains(m.InstrumentName))).ToList();
+
+                // Apply date filter to MTM records for the chart period
+                if (filter?.Start_Date is not null)
+                {
+                    var chartStart = DateOnly.FromDateTime(filter.Start_Date.Value);
+                    allMtmRecords = allMtmRecords.Where(m => m.RevaluationDate >= chartStart).ToList();
+                }
+                if (filter?.End_Date is not null)
+                {
+                    var chartEnd = DateOnly.FromDateTime(filter.End_Date.Value);
+                    allMtmRecords = allMtmRecords.Where(m => m.RevaluationDate <= chartEnd).ToList();
+                }
+
+                plMovement = allMtmRecords
+                    .GroupBy(m => m.RevaluationDate)
+                    .OrderBy(g => g.Key)
+                    .Select(g => new PLMovementPoint
+                    {
+                        Date = g.Key.ToString("dd/MM"),
+                        PL = Math.Round(g.Sum(m => m.MtmAdjustmentAmount), 2)
+                    })
+                    .ToList();
+
+                ociMovement = allMtmRecords
+                    .Where(m => fvociSecNames.Contains(m.InstrumentName))
+                    .Sum(m => m.MtmAdjustmentAmount);
+            }
+
+            // ── 9. Assemble response ──────────────────────────────────────────────
             var response = new PortfolioOverviewResponse
             {
                 AsOfDate = DateTime.UtcNow,
@@ -1510,7 +1562,9 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                 BankWideData = bankWideData,
                 HoldingsAllocation = holdingsAllocation,
                 TradingActivity = tradingActivity,
-                PortfolioSummary = portfolioSummary
+                PortfolioSummary = portfolioSummary,
+                PLMovementOverTime = plMovement,
+                OciMovement = Math.Round(ociMovement, 2)
             };
 
             return new AppResponse<PortfolioOverviewResponse>(response, "PortfolioOverview");
