@@ -20,6 +20,11 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature.Model
 
         /// <summary>Per-portfolio row in the Portfolio Summary table.</summary>
         public List<PortfolioSummaryRow> PortfolioSummary { get; set; } = new();
+        /// <summary>Daily MTM P&amp;L totals for the bank-wide line chart (date-filterable).</summary>
+        public List<PLMovementPoint> PLMovementOverTime { get; set; } = new();
+
+        /// <summary>Net OCI movement for FVOCI holdings within the filter period.</summary>
+        public decimal OciMovement { get; set; }
     }
 
     // ── Portfolio cards ──────────────────────────────────────────────────────
