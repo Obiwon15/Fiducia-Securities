@@ -197,9 +197,12 @@ namespace RetailCore_Securities_Management.Api.Controllers.v1
             [FromQuery] int page = 1,
             [FromQuery] int pageSize = 10,
             [FromQuery] string? search = null,
-            [FromQuery] DateOnly? chartStart = null,
-            [FromQuery] DateOnly? chartEnd = null)
+           [FromQuery] DateTime? Start_Date = null,
+            [FromQuery] DateTime? End_Date = null)
         {
+            var chartStart = Start_Date.HasValue ? DateOnly.FromDateTime(Start_Date.Value) : (DateOnly?)null;
+            var chartEnd = End_Date.HasValue ? DateOnly.FromDateTime(End_Date.Value) : (DateOnly?)null;
+
             var result = await _service.GetPortfolioDetail(category, page, pageSize, search, chartStart, chartEnd, CurrentUser);
             return Ok(result);
         }
@@ -213,9 +216,12 @@ namespace RetailCore_Securities_Management.Api.Controllers.v1
             [FromRoute] Guid subPortfolioId,
             [FromQuery] int page = 1,
             [FromQuery] int pageSize = 10,
-            [FromQuery] string? search = null)
+            [FromQuery] string? search = null,
+               [FromQuery] DateTime? Start_Date = null,
+            [FromQuery] DateTime? End_Date = null)
         {
-            var result = await _service.GetSubPortfolioDetail(subPortfolioId, page, pageSize, search, CurrentUser);
+            var endDate = End_Date.HasValue ? DateOnly.FromDateTime(End_Date.Value) : (DateOnly?)null;
+            var result = await _service.GetSubPortfolioDetail(subPortfolioId, page, pageSize, search, startDate, endDate, CurrentUser);
             return Ok(result);
         }
 

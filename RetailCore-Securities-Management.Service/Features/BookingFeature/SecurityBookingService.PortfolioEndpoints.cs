@@ -169,6 +169,18 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                 .Where(b => b.BookingTransactionType == BookingTransactionType.Sell)
                 .ToList();
 
+            // Apply date filter by ValueDate across all data sections.
+            if (chartStart.HasValue)
+            {
+                holdings = holdings.Where(b => b.ValueDate >= chartStart.Value).ToList();
+                sells = sells.Where(b => b.ValueDate >= chartStart.Value).ToList();
+            }
+            if (chartEnd.HasValue)
+            {
+                holdings = holdings.Where(b => b.ValueDate <= chartEnd.Value).ToList();
+                sells = sells.Where(b => b.ValueDate <= chartEnd.Value).ToList();
+            }
+
             // ── 2. Balances ───────────────────────────────────────────────────
             // Note: MvOf is defined after mtmRecords are loaded (section 4b). We compute
             // market value totals after that. For now store BV and MTM sums used in Profitability.
