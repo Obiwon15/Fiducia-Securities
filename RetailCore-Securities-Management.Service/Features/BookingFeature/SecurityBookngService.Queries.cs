@@ -1359,7 +1359,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                     UnrealizedPLOrOCI = Math.Round(mtmTotal, 2),
                     AccruedInterest = Math.Round(accruedInterest, 2),
                     SubPortfolioCount = subPortCountByCategory.TryGetValue(cat, out var spCnt) ? spCnt : 0,
-                    InstrumentCount = coreBookings.Where(b => b.Portfolio_Type_Category == cat).Select(b => b.ProductId).Distinct().Count()
+                    InstrumentCount = dateFilteredBookings.Where(b => b.Portfolio_Type_Category == cat).Select(b => b.ProductId).Distinct().Count()
                 };
             }).ToList();
 
