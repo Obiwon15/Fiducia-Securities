@@ -1297,11 +1297,12 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
 
             // Date-scoped bookings — used only for the two chart widgets (Holdings
             // Allocation and Trading Activity) which carry a "Filter by Date" control.
+            // Filtered by ValueDate (the actual trade date), not Updated_At.
             var scopedBookings = coreBookings.AsEnumerable();
             if (filter?.Start_Date is not null)
-                scopedBookings = scopedBookings.Where(c => c.Updated_At >= filter.Start_Date.Value.StartofDay());
+            scopedBookings = scopedBookings.Where(c => c.ValueDate >= DateOnly.FromDateTime(filter.Start_Date.Value));
             if (filter?.End_Date is not null)
-                scopedBookings = scopedBookings.Where(c => c.Updated_At <= filter.End_Date.Value.EndofDay());
+            scopedBookings = scopedBookings.Where(c => c.ValueDate <= DateOnly.FromDateTime(filter.End_Date.Value));
             var dateFilteredBookings = scopedBookings.ToList();
 
             // Holding bookings only (exclude sells from position/BV aggregates)
