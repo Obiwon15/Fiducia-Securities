@@ -1301,10 +1301,13 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
 
             var filteredBookings = coreBookings.AsEnumerable();
             var scopedBookings = coreBookings.AsEnumerable();
+
             if (filter?.Start_Date is not null)
-            scopedBookings = scopedBookings.Where(c => c.ValueDate >= DateOnly.FromDateTime(filter.Start_Date.Value));
+                filteredBookings = filteredBookings.Where(c => c.ValueDate >= DateOnly.FromDateTime(filter.Start_Date.Value));
             if (filter?.End_Date is not null)
-            scopedBookings = scopedBookings.Where(c => c.ValueDate <= DateOnly.FromDateTime(filter.End_Date.Value));
+                filteredBookings = filteredBookings.Where(c => c.ValueDate <= DateOnly.FromDateTime(filter.End_Date.Value));
+            var dateFilteredBookings = filteredBookings.ToList();
+            
             var dateFilteredBookings = scopedBookings.ToList();
 
             // Holding bookings only (exclude sells from position/BV aggregates)
