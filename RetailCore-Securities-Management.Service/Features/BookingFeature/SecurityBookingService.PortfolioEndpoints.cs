@@ -433,6 +433,18 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
 
             var sells = all.Where(b => b.BookingTransactionType == BookingTransactionType.Sell).ToList();
 
+            // Apply date filter by ValueDate across all data sections.
+            if (startDate.HasValue)
+            {
+                holdings = holdings.Where(b => b.ValueDate >= startDate.Value).ToList();
+                sells = sells.Where(b => b.ValueDate >= startDate.Value).ToList();
+            }
+            if (endDate.HasValue)
+            {
+                holdings = holdings.Where(b => b.ValueDate <= endDate.Value).ToList();
+                sells = sells.Where(b => b.ValueDate <= endDate.Value).ToList();
+            }
+
             // ── 2. Sub-portfolio entity ───────────────────────────────────────
             var spEnt = (await _repoSubPortfolio.GetAsync(sp => sp.Id == subPortfolioId)).FirstOrDefault();
 
