@@ -169,6 +169,18 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                 .Where(b => b.BookingTransactionType == BookingTransactionType.Sell)
                 .ToList();
 
+            // Apply date filter by ValueDate across all data sections.
+            if (chartStart.HasValue)
+            {
+                holdings = holdings.Where(b => b.ValueDate >= chartStart.Value).ToList();
+                sells = sells.Where(b => b.ValueDate >= chartStart.Value).ToList();
+            }
+            if (chartEnd.HasValue)
+            {
+                holdings = holdings.Where(b => b.ValueDate <= chartEnd.Value).ToList();
+                sells = sells.Where(b => b.ValueDate <= chartEnd.Value).ToList();
+            }
+
             // ── 2. Balances ───────────────────────────────────────────────────
             // Note: MvOf is defined after mtmRecords are loaded (section 4b). We compute
             // market value totals after that. For now store BV and MTM sums used in Profitability.
@@ -268,14 +280,9 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                     PL = Math.Round(g.Sum(m => m.MtmAdjustmentAmount), 2)
                 }).ToList();
 
-            // 4c. Concentration by Issuer (date-filtered holdings scope)
+            // 4c. Concentration by Issuer — uses date-filtered holdings already applied above
             var issuerScope = holdings;
-            if (chartStart.HasValue || chartEnd.HasValue)
-            {
-                issuerScope = issuerScope.Where(b =>
-                    (!chartStart.HasValue || b.TradeDate >= chartStart.Value) &&
-                    (!chartEnd.HasValue || b.TradeDate <= chartEnd.Value)).ToList();
-            }
+         
             // Concentration by Issuer: (Fair Value or Carrying Amount of issuer assets) / Total × 100
             // Fair Value = FaceValue × QuotedPrice / 100 (or BvOf + MTM as fallback)
             var issuerTotal = issuerScope.Sum(b => MvOf(b));
@@ -294,16 +301,9 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                 })
                 .OrderByDescending(i => i.Value)
                 .ToList();
-
-            // 4d. Holdings Allocation (IB vs Discount) — date-filtered
-            var allScope = all.Where(b => b.BookingTransactionType != BookingTransactionType.Sell).ToList();
-            if (chartStart.HasValue)
-                allScope = allScope.Where(b => b.TradeDate >= chartStart.Value).ToList();
-            if (chartEnd.HasValue)
-                allScope = allScope.Where(b => b.TradeDate <= chartEnd.Value).ToList();
-
-            var ibValue = allScope.Where(b => b.ProductType == ProductType.InterestBearing).Sum(b => b.Position);
-            var diValue = allScope.Where(b => b.ProductType == ProductType.NonInterestBearing).Sum(b => b.Position);
+            // 4d. Holdings Allocation (IB vs Discount) — uses date-filtered holdings already applied above
+            var ibValue = holdings.Where(b => b.ProductType == ProductType.InterestBearing).Sum(b => b.Position);
+            var diValue = holdings.Where(b => b.ProductType == ProductType.NonInterestBearing).Sum(b => b.Position);
             var hTotal = ibValue + diValue;
             var holdingsAlloc = new HoldingsAllocationData
             {
@@ -415,8 +415,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
         // GET v1/booking/sub-portfolio/{subPortfolioId}
         // ══════════════════════════════════════════════════════════════════════
 
-        public async Task<AppResponse<SubPortfolioDetailResponse>> GetSubPortfolioDetail(
-            Guid subPortfolioId, int page, int pageSize, string? search, AppUser user)
+        public async Task<AppResponse<SubPortfolioDetailResponse>> GetSubPortfolioDetail(Guid subPortfolioId, int page, int pageSize, string? search, DateOnly? startDate, DateOnly? endDate, AppUser user)
         {
             var today = DateOnly.FromDateTime(DateTime.Today);
 
@@ -433,6 +432,18 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                 .ToList();
 
             var sells = all.Where(b => b.BookingTransactionType == BookingTransactionType.Sell).ToList();
+
+            // Apply date filter by ValueDate across all data sections.
+            if (startDate.HasValue)
+            {
+                holdings = holdings.Where(b => b.ValueDate >= startDate.Value).ToList();
+                sells = sells.Where(b => b.ValueDate >= startDate.Value).ToList();
+            }
+            if (endDate.HasValue)
+            {
+                holdings = holdings.Where(b => b.ValueDate <= endDate.Value).ToList();
+                sells = sells.Where(b => b.ValueDate <= endDate.Value).ToList();
+            }
 
             // ── 2. Sub-portfolio entity ───────────────────────────────────────
             var spEnt = (await _repoSubPortfolio.GetAsync(sp => sp.Id == subPortfolioId)).FirstOrDefault();
@@ -487,7 +498,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                 {
                     BookingId       = sample.Id,
                     InstrumentCode  = prod?.SecurityCode ?? sample.SecurityCode,
-                    InstrumentName = prod?.InstrumentName ?? prod?.SecurityName ?? sample.SecurityName,
+                    InstrumentName  = prod?.ProductName ?? prod?.InstrumentName ?? sample.SecurityName,
                     InstrumentType  = sample.ProductType == ProductType.InterestBearing ? "Interest Bearing" : "Discount",
                     Issuer          = prod?.Issuer ?? sample.Issuer ?? string.Empty,
                     Currency        = sample.Currency ?? prod?.Currency ?? "NGN",
@@ -608,7 +619,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
             var response = new InstrumentDetailResponse
             {
                 AsOfDate               = DateTime.UtcNow,
-                InstrumentName = product?.InstrumentName ?? product?.SecurityName ?? booking.SecurityName,
+                InstrumentName         = product?.ProductName ?? product?.InstrumentName ?? booking.SecurityName,
                 InstrumentCode         = product?.SecurityCode ?? booking.SecurityCode,
                 Portfolio              = CategoryLabel(booking.Portfolio_Type_Category),
                 SubPortfolio           = spName,
@@ -653,9 +664,9 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                 .ToList();
 
             if (purchaseStartDate.HasValue)
-                transactions = transactions.Where(t => DateOnly.FromDateTime(t.Created_At) >= purchaseStartDate.Value).ToList();
+                transactions = transactions.Where(t => t.ValueDate >= purchaseStartDate.Value).ToList();
             if (purchaseEndDate.HasValue)
-                transactions = transactions.Where(t => DateOnly.FromDateTime(t.Created_At) <= purchaseEndDate.Value).ToList();
+                transactions = transactions.Where(t => t.ValueDate <= purchaseEndDate.Value).ToList();
 
             var total  = transactions.Count;
             var paged  = transactions.Skip((page - 1) * pageSize).Take(pageSize).ToList();
