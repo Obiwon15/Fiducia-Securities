@@ -1507,7 +1507,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                     AccruedInterest = Math.Round(catHoldings.Sum(b => b.AccruedInterest), 2),
                     AvgEIRWeighted = Math.Round(avgEIR, 4),
                     SubPortfolioCount = subPortCountByCategory.TryGetValue(cat, out var spCntRow) ? spCntRow : 0,
-                    InstrumentCount = coreBookings.Where(b => b.Portfolio_Type_Category == cat).Select(b => b.ProductId).Distinct().Count()
+                    InstrumentCount = dateFilteredBookings.Where(b => b.Portfolio_Type_Category == cat).Select(b => b.ProductId).Distinct().Count()
                 };
             }).ToList();
 
