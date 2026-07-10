@@ -280,14 +280,9 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                     PL = Math.Round(g.Sum(m => m.MtmAdjustmentAmount), 2)
                 }).ToList();
 
-            // 4c. Concentration by Issuer (date-filtered holdings scope)
+            // 4c. Concentration by Issuer — uses date-filtered holdings already applied above
             var issuerScope = holdings;
-            if (chartStart.HasValue || chartEnd.HasValue)
-            {
-                issuerScope = issuerScope.Where(b =>
-                    (!chartStart.HasValue || b.TradeDate >= chartStart.Value) &&
-                    (!chartEnd.HasValue || b.TradeDate <= chartEnd.Value)).ToList();
-            }
+         
             // Concentration by Issuer: (Fair Value or Carrying Amount of issuer assets) / Total × 100
             // Fair Value = FaceValue × QuotedPrice / 100 (or BvOf + MTM as fallback)
             var issuerTotal = issuerScope.Sum(b => MvOf(b));
@@ -306,16 +301,9 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                 })
                 .OrderByDescending(i => i.Value)
                 .ToList();
-
-            // 4d. Holdings Allocation (IB vs Discount) — date-filtered
-            var allScope = all.Where(b => b.BookingTransactionType != BookingTransactionType.Sell).ToList();
-            if (chartStart.HasValue)
-                allScope = allScope.Where(b => b.TradeDate >= chartStart.Value).ToList();
-            if (chartEnd.HasValue)
-                allScope = allScope.Where(b => b.TradeDate <= chartEnd.Value).ToList();
-
-            var ibValue = allScope.Where(b => b.ProductType == ProductType.InterestBearing).Sum(b => b.Position);
-            var diValue = allScope.Where(b => b.ProductType == ProductType.NonInterestBearing).Sum(b => b.Position);
+            // 4d. Holdings Allocation (IB vs Discount) — uses date-filtered holdings already applied above
+            var ibValue = holdings.Where(b => b.ProductType == ProductType.InterestBearing).Sum(b => b.Position);
+            var diValue = holdings.Where(b => b.ProductType == ProductType.NonInterestBearing).Sum(b => b.Position);
             var hTotal = ibValue + diValue;
             var holdingsAlloc = new HoldingsAllocationData
             {
@@ -427,8 +415,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
         // GET v1/booking/sub-portfolio/{subPortfolioId}
         // ══════════════════════════════════════════════════════════════════════
 
-        public async Task<AppResponse<SubPortfolioDetailResponse>> GetSubPortfolioDetail(
-            Guid subPortfolioId, int page, int pageSize, string? search, AppUser user)
+        public async Task<AppResponse<SubPortfolioDetailResponse>> GetSubPortfolioDetail(Guid subPortfolioId, int page, int pageSize, string? search, DateOnly? startDate, DateOnly? endDate, AppUser user)
         {
             var today = DateOnly.FromDateTime(DateTime.Today);
 
