@@ -1287,31 +1287,32 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
 
             // Core bookings — exclude internal/operational types that shouldn't affect
             // portfolio position (ThirdParty, SoloTrade, Settlement pass-throughs).
-            // NOTE: Date filter is intentionally NOT applied here — Bank Position,
-            // Bank Wide Data and Portfolio Summary always reflect the current state.
             var coreBookings = allBookings
                 .Where(c => c.BookingTransactionType != BookingTransactionType.ThirdParty
                          && c.BookingTransactionType != BookingTransactionType.SoloTrade
                          && c.BookingTransactionType != BookingTransactionType.Settlement)
                 .ToList();
 
-            // Date-scoped bookings — used only for the two chart widgets (Holdings
-            // Allocation and Trading Activity) which carry a "Filter by Date" control.
-            // Filtered by ValueDate (the actual trade date), not Updated_At.
-            var scopedBookings = coreBookings.AsEnumerable();
-            if (filter?.Start_Date is not null)
-            scopedBookings = scopedBookings.Where(c => c.ValueDate >= DateOnly.FromDateTime(filter.Start_Date.Value));
-            if (filter?.End_Date is not null)
-            scopedBookings = scopedBookings.Where(c => c.ValueDate <= DateOnly.FromDateTime(filter.End_Date.Value));
-            var dateFilteredBookings = scopedBookings.ToList();
+            // Apply date filter by ValueDate (actual trade date). All downstream sections
+            // — Bank Position, Bank Wide Data, Holdings Allocation, Trading Activity,
+            // Portfolio Summary — are scoped to this filtered set.
 
+            var filteredBookings = coreBookings.AsEnumerable();
+            var scopedBookings = coreBookings.AsEnumerable();
+
+            if (filter?.Start_Date is not null)
+                filteredBookings = filteredBookings.Where(c => c.ValueDate >= DateOnly.FromDateTime(filter.Start_Date.Value));
+            if (filter?.End_Date is not null)
+                filteredBookings = filteredBookings.Where(c => c.ValueDate <= DateOnly.FromDateTime(filter.End_Date.Value));
+            var dateFilteredBookings = filteredBookings.ToList();
+            
             // Holding bookings only (exclude sells from position/BV aggregates)
-            var holdingBookings = coreBookings
+            var holdingBookings = dateFilteredBookings
                 .Where(c => c.BookingTransactionType != BookingTransactionType.Sell)
                 .ToList();
 
             // Sell bookings — used for realized P&L
-            var sellBookings = coreBookings
+            var sellBookings = dateFilteredBookings
                 .Where(c => c.BookingTransactionType == BookingTransactionType.Sell)
                 .ToList();
 
@@ -1358,7 +1359,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                     UnrealizedPLOrOCI = Math.Round(mtmTotal, 2),
                     AccruedInterest = Math.Round(accruedInterest, 2),
                     SubPortfolioCount = subPortCountByCategory.TryGetValue(cat, out var spCnt) ? spCnt : 0,
-                    InstrumentCount = coreBookings.Where(b => b.Portfolio_Type_Category == cat).Select(b => b.ProductId).Distinct().Count()
+                    InstrumentCount = dateFilteredBookings.Where(b => b.Portfolio_Type_Category == cat).Select(b => b.ProductId).Distinct().Count()
                 };
             }).ToList();
 
@@ -1506,7 +1507,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                     AccruedInterest = Math.Round(catHoldings.Sum(b => b.AccruedInterest), 2),
                     AvgEIRWeighted = Math.Round(avgEIR, 4),
                     SubPortfolioCount = subPortCountByCategory.TryGetValue(cat, out var spCntRow) ? spCntRow : 0,
-                    InstrumentCount = coreBookings.Where(b => b.Portfolio_Type_Category == cat).Select(b => b.ProductId).Distinct().Count()
+                    InstrumentCount = dateFilteredBookings.Where(b => b.Portfolio_Type_Category == cat).Select(b => b.ProductId).Distinct().Count()
                 };
             }).ToList();
 
