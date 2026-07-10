@@ -220,6 +220,7 @@ namespace RetailCore_Securities_Management.Api.Controllers.v1
                [FromQuery] DateTime? Start_Date = null,
             [FromQuery] DateTime? End_Date = null)
         {
+            var startDate = Start_Date.HasValue ? DateOnly.FromDateTime(Start_Date.Value) : (DateOnly?)null;
             var endDate = End_Date.HasValue ? DateOnly.FromDateTime(End_Date.Value) : (DateOnly?)null;
             var result = await _service.GetSubPortfolioDetail(subPortfolioId, page, pageSize, search, startDate, endDate, CurrentUser);
             return Ok(result);
