@@ -487,7 +487,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                 {
                     BookingId       = sample.Id,
                     InstrumentCode  = prod?.SecurityCode ?? sample.SecurityCode,
-                    InstrumentName = prod?.InstrumentName ?? prod?.SecurityName ?? sample.SecurityName,
+                    InstrumentName  = prod?.ProductName ?? prod?.InstrumentName ?? sample.SecurityName,
                     InstrumentType  = sample.ProductType == ProductType.InterestBearing ? "Interest Bearing" : "Discount",
                     Issuer          = prod?.Issuer ?? sample.Issuer ?? string.Empty,
                     Currency        = sample.Currency ?? prod?.Currency ?? "NGN",
@@ -608,7 +608,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
             var response = new InstrumentDetailResponse
             {
                 AsOfDate               = DateTime.UtcNow,
-                InstrumentName = product?.InstrumentName ?? product?.SecurityName ?? booking.SecurityName,
+                InstrumentName         = product?.ProductName ?? product?.InstrumentName ?? booking.SecurityName,
                 InstrumentCode         = product?.SecurityCode ?? booking.SecurityCode,
                 Portfolio              = CategoryLabel(booking.Portfolio_Type_Category),
                 SubPortfolio           = spName,
