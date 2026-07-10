@@ -664,9 +664,9 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                 .ToList();
 
             if (purchaseStartDate.HasValue)
-                transactions = transactions.Where(t => DateOnly.FromDateTime(t.Created_At) >= purchaseStartDate.Value).ToList();
+                transactions = transactions.Where(t => t.ValueDate >= purchaseStartDate.Value).ToList();
             if (purchaseEndDate.HasValue)
-                transactions = transactions.Where(t => DateOnly.FromDateTime(t.Created_At) <= purchaseEndDate.Value).ToList();
+                transactions = transactions.Where(t => t.ValueDate <= purchaseEndDate.Value).ToList();
 
             var total  = transactions.Count;
             var paged  = transactions.Skip((page - 1) * pageSize).Take(pageSize).ToList();
