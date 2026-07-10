@@ -1287,8 +1287,6 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
 
             // Core bookings — exclude internal/operational types that shouldn't affect
             // portfolio position (ThirdParty, SoloTrade, Settlement pass-throughs).
-            // NOTE: Date filter is intentionally NOT applied here — Bank Position,
-            // Bank Wide Data and Portfolio Summary always reflect the current state.
             var coreBookings = allBookings
                 .Where(c => c.BookingTransactionType != BookingTransactionType.ThirdParty
                          && c.BookingTransactionType != BookingTransactionType.SoloTrade
@@ -1308,15 +1306,13 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                 filteredBookings = filteredBookings.Where(c => c.ValueDate <= DateOnly.FromDateTime(filter.End_Date.Value));
             var dateFilteredBookings = filteredBookings.ToList();
             
-            var dateFilteredBookings = scopedBookings.ToList();
-
             // Holding bookings only (exclude sells from position/BV aggregates)
-            var holdingBookings = coreBookings
+            var holdingBookings = dateFilteredBookings
                 .Where(c => c.BookingTransactionType != BookingTransactionType.Sell)
                 .ToList();
 
             // Sell bookings — used for realized P&L
-            var sellBookings = coreBookings
+            var sellBookings = dateFilteredBookings
                 .Where(c => c.BookingTransactionType == BookingTransactionType.Sell)
                 .ToList();
 
