@@ -96,6 +96,7 @@ public class CouponPaymentService : ICouponPaymentService
             var baseQuery = await _couponSchedule.GetAllQueryable(
                 x => x.CouponDate == coreBankingDate &&
                      x.ProcessingStatus != CouponProcessingStatus.Completed &&
+                     x.ProcessingStatus != CouponProcessingStatus.Cancelled && // Boundary 2: skip schedules cancelled by Maturity Engine
                      x.RetryCount < MAX_RETRY_ATTEMPTS,
                 null,
                 x => x.SecurityBooking);
@@ -672,6 +673,8 @@ public class CouponPaymentService : ICouponPaymentService
                 booking.ValueDate <= processingDate &&
                 !booking.Deleted &&
                 booking.Position > 0 &&
+                // Boundary 1: strict greater-than intentionally excludes positions maturing today.
+                // The Maturity Engine owns the final coupon for maturing instruments.
                 booking.MaturityDate > processingDate);
 
         var positions = await positionsQuery.ToListAsync(cancellationToken);

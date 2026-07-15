@@ -32,5 +32,13 @@ namespace RetailCore_Securities_Management.Domain.Entities
         public string EocRequestModel { get; set; }
         public Status Status { get; set; }
 
+        // Phase 0.2 — audit columns
+        public string ISIN { get; set; }
+        public Guid? SubPortfolioId { get; set; }
+        public decimal BookValue { get; set; }
+        public decimal PrincipalRedeemed { get; set; }
+        public DateOnly SettlementDate { get; set; }
+        public MaturityProcessingStatus MaturityProcessingStatus { get; set; }
+
     }
 }

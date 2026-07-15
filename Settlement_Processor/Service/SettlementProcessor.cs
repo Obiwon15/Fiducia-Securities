@@ -261,7 +261,7 @@ namespace Settlement_Processor.Service
                 return Fail(SettlementErrorCodes.BOOKING_NOT_FOUND, $"SecurityBooking {trade.SecurityBookingId} not found");
 
             // ── Instrument Maturity ──
-            if (booking.MaturityDate < businessDate)
+            if (booking.MaturityDate <= businessDate) // Phase 2.3: <= excludes maturing-today bookings; Maturity Engine owns them
                 return Fail(SettlementErrorCodes.INSTRUMENT_MATURED, $"Instrument matured on {booking.MaturityDate}");
 
             // ── Sub-Portfolio Validation ──
