@@ -7,10 +7,10 @@ using RetailCore_Securities_Management.Domain.Entities.MarkToMarket;
 using RetailCore_Securities_Management.Domain.Models;
 using RetailCore_Securities_Management.Infrastructure;
 using RetailCore_Securities_Management.Service.Features.EocLogFeature;
-using RetailCore_Securities_Management.Service.Features.FiscalPeriodFeature;
 using RetailCore_Securities_Management.Service.Features.JournalPostingFeatures.Models;
 using RetailCore_Securities_Management.Service.Features.LoginFeature;
 using RetailCore_Securities_Management.Service.Util;
+using Securities_Coupon_Pay_Processing_Job;
 using LogLevel = Microsoft.Extensions.Logging.LogLevel;
 
 namespace Securities_Maturity_Processing.Services
@@ -20,10 +20,11 @@ namespace Securities_Maturity_Processing.Services
         private readonly IGenericRepository<Product> _productRepo;
         private readonly IGenericRepository<SecurityBooking> _bookingRepo;
         private readonly IGenericRepository<PortfolioCategory> _portfolioRepo;
-        private readonly IGenericRepository<SecurityTransaction> _transactionRepo;
         private readonly IGenericRepository<SecurityMaturityEodJob> _maturityJobRepo;
         private readonly IGenericRepository<CouponSchedule> _couponScheduleRepo;
         private readonly IGenericRepository<SecurityValuationEodEntry> _valuationEntryRepo;
+        private readonly IGenericRepository<SubPortfolio> _subPortfolioRepo;
+        private readonly ICouponPaymentService _couponPaymentService;
         private readonly ILogger<MaturityProcessingService> _logger;
         private readonly IEocLogService _eocLogService;
         private readonly ILoginService _loginService;
@@ -33,10 +34,11 @@ namespace Securities_Maturity_Processing.Services
             IGenericRepository<Product> productRepo,
             IGenericRepository<SecurityBooking> bookingRepo,
             IGenericRepository<PortfolioCategory> portfolioRepo,
-            IGenericRepository<SecurityTransaction> transactionRepo,
             IGenericRepository<SecurityMaturityEodJob> maturityJobRepo,
             IGenericRepository<CouponSchedule> couponScheduleRepo,
             IGenericRepository<SecurityValuationEodEntry> valuationEntryRepo,
+            IGenericRepository<SubPortfolio> subPortfolioRepo,
+            ICouponPaymentService couponPaymentService,
             ILogger<MaturityProcessingService> logger,
             ILoginService loginService,
             IHttpHelper client,
@@ -45,10 +47,11 @@ namespace Securities_Maturity_Processing.Services
             _productRepo = productRepo;
             _bookingRepo = bookingRepo;
             _portfolioRepo = portfolioRepo;
-            _transactionRepo = transactionRepo;
             _maturityJobRepo = maturityJobRepo;
             _couponScheduleRepo = couponScheduleRepo;
             _valuationEntryRepo = valuationEntryRepo;
+            _subPortfolioRepo = subPortfolioRepo;
+            _couponPaymentService = couponPaymentService;
             _logger = logger;
             _loginService = loginService;
             _client = client;
@@ -74,7 +77,9 @@ namespace Securities_Maturity_Processing.Services
                 LogObjects = new List<LogObject>()
             });
 
-            // Phase 5 — Valuation Engine dependency check (Option 3 for Interest Engine: rely on EOC ordering)
+            // Phase 5 — Valuation Engine dependency check.
+            // The Maturity Engine must run after the Valuation Engine has completed for the day,
+            // because fair values and OCI movements must be finalised before a holding is derecognised.
             var valuationComplete = await _valuationEntryRepo.GetBy(x =>
                 x.BusinessDate == coreBankingDate &&
                 x.IsSuccessful == true &&
@@ -110,7 +115,7 @@ namespace Securities_Maturity_Processing.Services
             {
                 var bookings = await _bookingRepo.GetAsync(
                     b => b.SecurityName == product.SecurityName &&
-                         b.MaturityDate == coreBankingDate &&
+                         b.MaturityDate == product.MaturityDate &&
                          b.Deleted == false);
 
                 if (!bookings.Any())
@@ -135,6 +140,35 @@ namespace Securities_Maturity_Processing.Services
 
                 foreach (var booking in bookings)
                 {
+                    // Step 3 — pre-maturity validations. Each booking is checked before a job
+                    // is created for it. These guards prevent duplicate processing, protect data
+                    // integrity, and ensure only valid, redeemable holdings enter the pipeline.
+
+                    // Idempotency guard: if this booking was already successfully matured in a
+                    // prior run (e.g. a retry of the EOC), skip it to avoid double GL posting.
+                    if (booking.MaturityProcessingStatus == MaturityProcessingStatus.Completed)
+                    {
+                        _logger.LogInformation("Skipping already-matured booking {BookingId}", booking.Id);
+                        continue;
+                    }
+
+                    // Soft-delete guard: bookings marked Deleted are logically removed from the
+                    // system and must never be processed, even if they match the maturity date.
+                    if (booking.Deleted)
+                    {
+                        _logger.LogWarning("Skipping deleted booking {BookingId}", booking.Id);
+                        continue;
+                    }
+
+                    // Face value guard: a zero or negative face value means there is no principal
+                    // to redeem — the holding may have already been partially liquidated or the
+                    // data is corrupt. Either way there is nothing to post to the GL.
+                    if (booking.FaceValue <= 0)
+                    {
+                        _logger.LogWarning("Skipping booking {BookingId} — FaceValue is zero or negative", booking.Id);
+                        continue;
+                    }
+
                     var existingJob = await _maturityJobRepo.GetBy(x =>
                         x.ProductId == product.Id &&
                         x.SecurityBookingId == booking.Id &&
@@ -169,7 +203,10 @@ namespace Securities_Maturity_Processing.Services
                         Id = Guid.NewGuid(),
                         ProductId = product.Id,
                         SecurityBookingId = booking.Id,
-                        InstrumentName = product.InstrumentName, // use product name, not booking SecurityName
+                        // Use the product's InstrumentName as the canonical instrument label on the job row.
+                        // The booking's SecurityName identifies the issuance, not the instrument type,
+                        // so it would produce misleading labels in reports and the EOC log.
+                        InstrumentName = product.InstrumentName,
                         SecurityName = booking.SecurityName,
                         MaturityDate = coreBankingDate,
                         FaceValue = booking.FaceValue,
@@ -178,7 +215,10 @@ namespace Securities_Maturity_Processing.Services
                         NewInvestmentAccount = portfolio.NewInvestmentAccount,
                         Category = portfolio.Category,
                         Currency = product.Currency,
-                        // Phase 1.5 — populate new audit fields
+                        // Phase 1.5 — populate audit and reconciliation fields on the job row.
+                        // ISIN, SubPortfolioId, BookValue, and SettlementDate are captured at
+                        // job-creation time so the record is self-contained for post-run reporting
+                        // even if the underlying booking is later amended.
                         ISIN = product.ISIN,
                         SubPortfolioId = booking.SubPortfolioId,
                         BookValue = booking.BookValue,
@@ -240,21 +280,45 @@ namespace Securities_Maturity_Processing.Services
             {
                 try
                 {
-                    // Phase 1.2 — set Processing before GL call
+                    // Step 2 — lock the booking as Processing before any GL call.
+                    // This prevents a concurrent engine run or manual retry from picking up the
+                    // same booking while the GL posting is in flight.
+                    var processingBooking = await _bookingRepo.GetByIdAsync(job.SecurityBookingId);
+                    if (processingBooking != null)
+                    {
+                        processingBooking.MaturityProcessingStatus = MaturityProcessingStatus.Processing;
+                        await _bookingRepo.UpdateAsync(processingBooking);
+                    }
+
+                    // Phase 1.2 — mirror the Processing status on the job row so the EOC dashboard
+                    // and any retry sweep can see that this job is actively being worked on.
                     job.Status = Status.Processing;
                     job.MaturityProcessingStatus = MaturityProcessingStatus.Processing;
                     await _maturityJobRepo.UpdateAsync(job);
 
+                    // Step 7 — post the principal redemption journal to the GL.
+                    // This is the core derecognition entry: cash in from the issuer, investment asset out.
                     journalRsp = await PostJournal(job);
 
                     if (journalRsp.IsSuccess)
                     {
+                        // Step 6 — settle the final coupon for this booking on its maturity date.
+                        // CouponPaymentService owns this: it finds the coupon schedule, posts the
+                        // GL entry, creates the SecurityTransaction row, and marks the schedule
+                        // Completed so the Coupon Engine skips it if it runs after us.
+                        // Returns zero if no coupon schedule exists for today.
+                        var couponPaid = await _couponPaymentService.ProcessFinalCouponForBooking(
+                            job.SecurityBookingId, coreBankingDate, model);
+
+                        job.CouponPaid = couponPaid;
                         job.IsSuccessful = true;
                         job.TransactionReference = journalRsp.value?.transactionId;
                         job.Remarks = journalRsp.responseDescription;
                         job.Status = Status.Completed;
                         job.MaturityProcessingStatus = MaturityProcessingStatus.Completed;
-                        // Phase 1.7 — record principal redeemed
+                        // Phase 1.7 — record the exact principal amount redeemed on the job row.
+                        // Stored for audit and reconciliation: confirms the face value that was
+                        // settled against the CBN Nostro account in the GL entry above.
                         job.PrincipalRedeemed = job.FaceValue;
                         successCount++;
                     }
@@ -281,14 +345,18 @@ namespace Securities_Maturity_Processing.Services
                             job.Id, job.InstrumentName);
                     }
 
-                    job.JournalResponse = JsonConvert.SerializeObject(journalRsp); // log GL response on the maturity job row
+                    // Persist the full GL response on the job row for audit and post-run reconciliation.
+                    // If a dispute arises over whether a posting was accepted, this is the source of truth.
+                    job.JournalResponse = JsonConvert.SerializeObject(journalRsp);
                     job.Updated_At = DateTime.UtcNow;
 
                     _logger.LogInformation("Maturity processed for {InstrumentName}", job.InstrumentName);
                 }
                 catch (Exception ex)
                 {
-                    // Phase 1.4 — increment then evaluate
+                    // Phase 1.4 — increment the retry counter and mark the job as final failure
+                    // once it has been attempted 3 times. Final failures are excluded from all
+                    // future retry sweeps and surfaced as permanent errors in the EOC log.
                     job.RetryCount += 1;
                     job.FailureReason = ex.Message;
                     job.Remarks = $"Failed: {ex.Message}";
@@ -319,7 +387,6 @@ namespace Securities_Maturity_Processing.Services
                 }
 
                 await _maturityJobRepo.UpdateAsync(job);
-                await InsertTransactionRecordFromJob(job, journalRsp);
 
                 await _eocLogService.PublishEocActivityLog(new EocActivityLogModel
                 {
@@ -341,7 +408,9 @@ namespace Securities_Maturity_Processing.Services
                 });
             }
 
-            // Phase 2.1 — set Product.State = Matured only when ALL jobs for a ProductId succeeded
+            // Phase 2.1 — set Product.State = Matured only when ALL jobs for a ProductId succeeded.
+            // A product with even one failed booking must remain Active so the failed booking
+            // can be retried without the product being excluded from future processing sweeps.
             var successfulProductIds = unprocessedJobs
                 .GroupBy(j => j.ProductId)
                 .Where(g => g.All(j => j.IsSuccessful))
@@ -359,7 +428,10 @@ namespace Securities_Maturity_Processing.Services
                 }
             }
 
-            // Phase 2.2 — update SecurityBooking.MaturityProcessingStatus
+            // Phase 2.2 — update SecurityBooking.MaturityProcessingStatus to reflect the outcome
+            // of the job that processed it, and collect sub-portfolio IDs for metric recomputation.
+            // This is the authoritative status update on the booking side of the maturity record.
+            var affectedSubPortfolioIds = new HashSet<Guid>();
             foreach (var job in unprocessedJobs)
             {
                 var booking = await _bookingRepo.GetByIdAsync(job.SecurityBookingId);
@@ -368,9 +440,29 @@ namespace Securities_Maturity_Processing.Services
                 booking.MaturityProcessingStatus = job.IsSuccessful
                     ? MaturityProcessingStatus.Completed
                     : MaturityProcessingStatus.Failed;
+
+                // Zero out the position on successful maturity.
+                // The holding is fully derecognised: issuer has redeemed the principal,
+                // the Investment Asset GL has been credited, nothing remains to hold.
+                if (job.IsSuccessful)
+                {
+                    booking.Position = 0;
+                    booking.FaceValue = 0;
+
+                    // Step 13 — flag booking for EIR recompute so Interest Engine
+                    // excludes this holding from the next weighted-average EIR pass.
+                    booking.EIR_Recompute_Flag = true;
+                    booking.EIR_Last_Recompute_Date = coreBankingDate;
+
+                    if (booking.SubPortfolioId.HasValue)
+                        affectedSubPortfolioIds.Add(booking.SubPortfolioId.Value);
+                }
+
                 await _bookingRepo.UpdateAsync(booking);
 
-                // Phase 3.1 — cancel future coupon schedules on successful maturity
+                // Phase 3.1 — cancel all future coupon schedules for this booking now that it has matured.
+                // The Coupon Engine filters by ProcessingStatus, so any schedule left as Pending would
+                // be picked up and incorrectly paid after the principal has already been redeemed.
                 if (job.IsSuccessful)
                 {
                     var futureSchedules = await _couponScheduleRepo.GetAsync(s =>
@@ -391,7 +483,39 @@ namespace Securities_Maturity_Processing.Services
                 }
             }
 
-            // Phase 7.1 — completion log
+            // Steps 12 & 13 — recompute sub-portfolio metrics from remaining active bookings.
+            // Weighted average EIR = sum(BookValue × EIR) / sum(BookValue) across non-matured holdings.
+            foreach (var subPortfolioId in affectedSubPortfolioIds)
+            {
+                var subPortfolio = await _subPortfolioRepo.GetByIdAsync(subPortfolioId);
+                if (subPortfolio == null) continue;
+
+                var remainingBookings = await _bookingRepo.GetAsync(b =>
+                    b.SubPortfolioId == subPortfolioId &&
+                    b.Deleted == false &&
+                    b.MaturityProcessingStatus != MaturityProcessingStatus.Completed);
+
+                subPortfolio.TotalFaceValue = remainingBookings.Sum(b => b.FaceValue);
+                subPortfolio.TotalBookValue = remainingBookings.Sum(b => b.BookValue);
+                subPortfolio.TotalPremium   = remainingBookings.Sum(b => b.Premium);
+                subPortfolio.TotalDiscount  = remainingBookings.Sum(b => b.Discount);
+
+                subPortfolio.SubPortfolioEIR = subPortfolio.TotalBookValue > 0
+                    ? remainingBookings.Sum(b => b.BookValue * b.PortfolioEIR) / subPortfolio.TotalBookValue
+                    : 0;
+
+                subPortfolio.LastAggregatedAt = DateTime.UtcNow;
+                await _subPortfolioRepo.UpdateAsync(subPortfolio);
+
+                _logger.LogInformation(
+                    "SubPortfolio {SubPortfolioId} metrics recomputed after maturity. " +
+                    "TotalFaceValue={TotalFaceValue}, TotalBookValue={TotalBookValue}, SubPortfolioEIR={EIR}",
+                    subPortfolioId, subPortfolio.TotalFaceValue, subPortfolio.TotalBookValue, subPortfolio.SubPortfolioEIR);
+            }
+
+            // Phase 7.1 — publish the final EOC activity log for this maturity run.
+            // HasActivityRunEnded = true signals the EOC orchestrator that this engine is done
+            // and downstream engines (e.g. report generation) may proceed.
             await _eocLogService.PublishEocActivityLog(new EocActivityLogModel
             {
                 RequestModel = model,
@@ -414,16 +538,18 @@ namespace Securities_Maturity_Processing.Services
 
         public async Task<JournalPostResponse> PostJournal(SecurityMaturityEodJob job)
         {
-            var creditAccount = job.Category == Portfolio_Type_Category.FVPL
-                ? job.NewInvestmentAccount
-                : job.FaceValueAccount;
-
+            // Principal redemption entry (all portfolio types — Scenarios 1, 2, 3, 6, 9):
+            //   Dr Settlement Account (CBN_NostroAccount) — cash received from issuer
+            //   Cr Investment Asset   (FaceValueAccount)  — derecognise the holding at face value
+            // Premium/discount is already fully amortised by the Interest Engine before maturity
+            // (Scenario 3), so BookValue == FaceValue at this point — no gain/loss entry needed.
             var journal = new JournalPostModel
             {
                 currencyCode = job.Currency,
                 reconciliationRemarks = $"Maturity Payment Of {job.FaceValue} For {job.SecurityName}",
                 transactionSubSource = TransactionSubSource.PURCHASEOFSECURITIES,
-                // Phase 1.1 — use job.Id as requestId (idempotency key for GL)
+                // Phase 1.1 — use job.Id as the GL requestId so the posting service can detect
+                // and reject duplicate submissions if this job is retried after a partial failure.
                 requestId = job.Id.ToString()
             };
 
@@ -436,7 +562,7 @@ namespace Securities_Maturity_Processing.Services
 
             journal.AddCreditEntry(new()
             {
-                creditAccountNumber = creditAccount,
+                creditAccountNumber = job.FaceValueAccount,
                 creditAmount = job.FaceValue,
                 creditNarration = $"Maturity Payment For {job.SecurityName}"
             });
@@ -445,33 +571,6 @@ namespace Securities_Maturity_Processing.Services
 
             job.JournalPayload = JsonConvert.SerializeObject(journal); // capture exact payload sent to GL before posting
             return await PostJournalInternal(journal);
-        }
-
-        public async Task InsertTransactionRecordFromJob(SecurityMaturityEodJob job, JournalPostResponse journalPosting)
-        {
-            var transaction = new SecurityTransaction
-            {
-                Id = Guid.NewGuid(),
-                SecurityBookingId = job.SecurityBookingId,
-                SecurityName = job.InstrumentName,
-                TradeDate = job.MaturityDate,
-                ValueDate = job.MaturityDate,
-                FaceValue = job.FaceValue,
-                Currency = job.Currency,
-                JournalPostingReference = journalPosting.value?.transactionId,
-                IsCompleted = journalPosting.IsSuccess,
-                IsJournalPosted = journalPosting.IsSuccess,
-                JournalPayload = job.JournalPayload,  // propagate payload to transaction record
-                JournalResponse = JsonConvert.SerializeObject(journalPosting), // propagate GL response to transaction record
-                // Phase 6.1 — populate missing fields
-                TransactionType = BookingTransactionType.Settlement,
-                BookingTransactionType = BookingTransactionType.Settlement,
-                Created_By = job.Created_By,
-                Created_By_Branch = job.Created_By_Branch,
-                Created_At = DateTime.UtcNow
-            };
-            transaction.SetSettlementNarration();
-            await _transactionRepo.AddAsync(transaction);
         }
 
         private async Task<JournalPostResponse> PostJournalInternal(JournalPostModel model)

@@ -40,5 +40,9 @@ namespace RetailCore_Securities_Management.Domain.Entities
         public DateOnly SettlementDate { get; set; }
         public MaturityProcessingStatus MaturityProcessingStatus { get; set; }
 
+        // Final coupon amount settled by CouponPaymentService on the maturity date.
+        // Zero if no coupon schedule existed for today (e.g. discount instruments).
+        public decimal CouponPaid { get; set; }
+
     }
 }

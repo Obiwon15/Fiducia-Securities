@@ -3685,6 +3685,9 @@ namespace RetailCore_Securities_Management.Infrastructure.Migrations
                     b.Property<int>("Category")
                         .HasColumnType("integer");
 
+                    b.Property<decimal>("CouponPaid")
+                        .HasColumnType("numeric");
+
                     b.Property<DateTime>("Created_At")
                         .HasColumnType("timestamp with time zone");
 

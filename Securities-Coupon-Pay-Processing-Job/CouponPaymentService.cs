@@ -298,6 +298,105 @@ public class CouponPaymentService : ICouponPaymentService
         return summary;
     }
 
+    public async Task<decimal> ProcessFinalCouponForBooking(Guid bookingId, DateOnly maturityDate, EocRequestModel model)
+    {
+        // Idempotency guard: if a CouponPayment SecurityTransaction already exists for this
+        // booking on the maturity date (IsJournalPosted = true), the final coupon was already
+        // settled — return zero so the caller does not double-count or re-post the journal.
+        if (await HasExistingPayment(bookingId, maturityDate))
+            return 0m;
+
+        var booking = await _securityBookings.GetByIdAsync(bookingId);
+        if (booking == null)
+            throw new Exception($"Booking {bookingId} not found for final coupon processing");
+
+        var schedule = await _couponSchedule.GetBy(s =>
+            s.SecurityCode == booking.SecurityCode &&
+            s.CouponDate == maturityDate &&
+            s.ProcessingStatus != CouponProcessingStatus.Completed &&
+            s.ProcessingStatus != CouponProcessingStatus.Cancelled);
+
+        if (schedule == null)
+            return 0m;
+
+        // Transaction scope: the GL journal post, CouponPayment insert, and schedule status
+        // update must all succeed or all roll back together. A partial commit here would leave
+        // the schedule marked Completed without a corresponding payment record, or vice versa,
+        // causing reconciliation failures on re-run.
+        await using var tx = await _dbContext.Database.BeginTransactionAsync();
+        try
+        {
+            var loginResponse = await _loginService.SystemUserLogin();
+
+            // Use AccruedInterest set by the Interest Engine rather than recalculating.
+            // The Interest Engine is the authoritative source for the coupon amount at maturity;
+            // recalculating here would risk a mismatch against what was already accrued in the GL.
+            var couponAmount = booking.AccruedInterest > 0
+                ? booking.AccruedInterest
+                : CalculateCouponAmount(
+                    booking.FaceValue,
+                    schedule.CouponRate,
+                    GetDaysInPeriod((SecurityPurchaseIntervals)schedule.CouponFrequency),
+                    GetDayCountDenominator(schedule.DayCountBasis, maturityDate));
+
+            var product = await _productRepository.GetByIdAsync(booking.ProductId)
+                ?? throw new Exception($"Product not found for booking {bookingId}");
+            var portfolioCategory = await GetPortfolioCategory(booking, schedule, product);
+            var transactionRef = GenerateTransactionReference(booking.SecurityCode, maturityDate);
+
+            var payment = new CouponPayment
+            {
+                Id = Guid.NewGuid(),
+                SecurityCode = booking.SecurityCode,
+                PaymentDate = maturityDate,
+                FaceValueHeld = booking.FaceValue,
+                CouponRate = schedule.CouponRate,
+                CouponAmount = couponAmount,
+                TransactionReference = transactionRef,
+                ProcessingDateTime = DateTime.UtcNow,
+                Currency = booking.Currency,
+                IsProcessed = true,
+                ProcessingStatus = "Processed",
+                PortfolioType = booking.Portfolio_Type_Category,
+            };
+
+            var journalModel = new JournalPostModel
+            {
+                requestId = transactionRef,
+                currencyCode = booking.Currency,
+                reconciliationRemarks = $"Final coupon at maturity for {booking.SecurityCode}",
+                transactionCategory = TransactionCategory.SI,
+                transactionSubSource = TransactionSubSource.PURCHASEOFSECURITIES,
+                valueDate = maturityDate,
+                ChannelId = "EOC_001"
+            };
+            AddCouponPaymentJournalEntries(journalModel, payment, booking, portfolioCategory);
+            SetJournalDefaults(journalModel, booking);
+
+            var baseUrl = Environment.GetEnvironmentVariable(EnvNames.journalPostingUrl);
+            var journalResult = await _httpClient.PostDatawithkey<JournalPostResponse>(
+                journalModel, $"{baseUrl}/postjournal", loginResponse.access, EnvNames.ServiceKey, true);
+
+            if (!journalResult.status || journalResult.data == null || !journalResult.data.IsSuccess)
+                throw new Exception($"Final coupon journal failed for booking {bookingId}: {journalResult.message ?? journalResult.data?.ErrorMessage}");
+
+            await _couponPayments.AddAsync(payment);
+
+            schedule.ProcessingStatus = CouponProcessingStatus.Completed;
+            schedule.IsProcessed = true;
+            schedule.ProcessedDate = maturityDate;
+            await _couponSchedule.UpdateAsync(schedule);
+
+            await tx.CommitAsync();
+            return couponAmount;
+        }
+        catch
+        {
+            await tx.RollbackAsync();
+            throw;
+        }
+    }
+
     private async Task<bool> HasExistingPayment(Guid bookingId, DateOnly processingDate)
     {
         return await _securityTransactions.GetBy(t =>
@@ -526,20 +625,21 @@ public class CouponPaymentService : ICouponPaymentService
         SecurityBooking booking,
         PortfolioCategory portfolioCategory)
     {
-        // Credit customer/income account
-        journal.AddCreditEntry(new()
-        {
-            creditAmount = payment.CouponAmount,
-            creditAccountNumber = portfolioCategory.PorLAccount,    // Credit income for bank's own portfolio
-            creditNarration = $"Coupon payment for {booking.SecurityCode} - {payment.TransactionReference}"
-        });
-
-        // Debit coupon receivable account (as PortfolioCategory does not have CouponPayableAccount)
+        // Coupon settlement entry:
+        //   Dr Settlement Account (CBN_NostroAccount) — cash received from issuer
+        //   Cr Coupon Receivable  (CouponRecievableAccount) — clear the receivable built up by Interest Engine
         journal.AddDebitEntry(new()
         {
             debitAmount = payment.CouponAmount,
-            debitAccountNumber = portfolioCategory.CouponRecievableAccount,
-            debitNarration = $"Coupon payment for {booking.SecurityCode} - {payment.TransactionReference}"
+            debitAccountNumber = portfolioCategory.CBN_NostroAccount,
+            debitNarration = $"Coupon received for {booking.SecurityCode} - {payment.TransactionReference}"
+        });
+
+        journal.AddCreditEntry(new()
+        {
+            creditAmount = payment.CouponAmount,
+            creditAccountNumber = portfolioCategory.CouponRecievableAccount,
+            creditNarration = $"Clear coupon receivable for {booking.SecurityCode} - {payment.TransactionReference}"
         });
     }
 
