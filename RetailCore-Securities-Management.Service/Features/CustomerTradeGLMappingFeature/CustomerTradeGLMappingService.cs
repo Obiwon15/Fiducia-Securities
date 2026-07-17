@@ -36,7 +36,7 @@ namespace RetailCore_Securities_Management.Service.Features.CustomerTradeGLMappi
 
             var result = await SaveRequest(model, RequestType.Create, "Create", user);
             return new AppResponse<Guid>(result.data.Id, result.message, null);
-        }
+        } 
 
         public async Task<AppResponse<Guid>> Edit(Guid mappingId, NewCustomerTradeGLMappingModel model, AppUser user)
         {
