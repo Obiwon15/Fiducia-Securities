@@ -128,6 +128,10 @@ namespace RetailCore_Securities_Management.Service.Features.CustomerTradeGLMappi
             var options = new JsonSerializerOptions { PropertyNamingPolicy = JsonNamingPolicy.CamelCase };
             var model = JsonSerializer.Deserialize<NewCustomerTradeGLMappingModel>(request.MetaInfo, options);
 
+            var duplicates = await _mappingRepo.GetAllQueryable(c => c.SecurityCategory == model.SecurityCategory);
+            if (duplicates.Any())
+                throw new ValidationException("A mapping already exists for this Security Category combination");
+
             var mapping = new CustomerTradeGLMapping();
             mapping.MapToEntity(model);
 
@@ -140,7 +144,7 @@ namespace RetailCore_Securities_Management.Service.Features.CustomerTradeGLMappi
             mapping.ApprovedOn = DateTime.UtcNow;
             mapping.Approved_By = user.FullName;
             mapping.Approved_By_Id = user.UserId;
-            mapping.Approved_By_Branch_Id = user.BranchCode;
+            mapping.Approved_By_Branch_Id = user.Branch;
 
             await _mappingRepo.AddAsync(mapping);
 
@@ -170,6 +174,10 @@ namespace RetailCore_Securities_Management.Service.Features.CustomerTradeGLMappi
 
             var options = new JsonSerializerOptions { PropertyNamingPolicy = JsonNamingPolicy.CamelCase };
             var model = JsonSerializer.Deserialize<NewCustomerTradeGLMappingModel>(request.MetaInfo, options);
+
+            var duplicates = await _mappingRepo.GetAllQueryable(c => c.SecurityCategory == model.SecurityCategory && c.Id != mapping.Id);
+            if (duplicates.Any())
+                throw new ValidationException("A mapping already exists for this Security Category combination");
 
             mapping.MapToEntity(model);
             mapping.State = ProductState.Active;

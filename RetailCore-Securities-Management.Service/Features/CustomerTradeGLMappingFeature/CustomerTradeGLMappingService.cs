@@ -80,6 +80,12 @@ namespace RetailCore_Securities_Management.Service.Features.CustomerTradeGLMappi
             request.CustomerTradeGLMappingId = mappingId;
             CustomerTradeGLMappingMapper.RequestMapping(model, requestType, actionType, user, options, request);
 
+            await VerifyDuplicate(new VerifyCustomerTradeGLMappingModel
+            {
+                SecurityCategory = model.SecurityCategory,
+                Id = mappingId
+            });
+
             if (model.RequestId is null)
                 await _repoRequest.AddAsync(request);
             else
@@ -128,7 +134,7 @@ namespace RetailCore_Securities_Management.Service.Features.CustomerTradeGLMappi
                 mapping.ApprovedOn = DateTime.UtcNow;
                 mapping.Approved_By = user.FullName;
                 mapping.Approved_By_Id = user.UserId;
-                mapping.Approved_By_Branch_Id = user.BranchCode;
+                mapping.Approved_By_Branch_Id = user.Branch;
 
                 await _repo.AddAsync(mapping);
 
