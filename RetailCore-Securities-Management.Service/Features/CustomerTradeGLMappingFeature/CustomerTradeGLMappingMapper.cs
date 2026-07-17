@@ -98,7 +98,7 @@ namespace RetailCore_Securities_Management.Service.Features.CustomerTradeGLMappi
             request.Approved_By = user.FullName;
             request.Approved_By_Id = user.UserId;
             request.Approved_By_BranchName = user.BranchName;
-            request.Created_By_Branch = user.Branch;
+            request.Approved_By_Branch_Id = user.Branch;
             request.ApprovedOn = DateTime.UtcNow;
             request.LastComment = $"Customer Trade GL Mapping {request.RequestType} approved";
         }

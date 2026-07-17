@@ -36,7 +36,7 @@ namespace RetailCore_Securities_Management.Service.Features.CustomerTradeGLMappi
 
             var result = await SaveRequest(model, RequestType.Create, "Create", user);
             return new AppResponse<Guid>(result.data.Id, result.message, null);
-        }
+        } 
 
         public async Task<AppResponse<Guid>> Edit(Guid mappingId, NewCustomerTradeGLMappingModel model, AppUser user)
         {
@@ -79,6 +79,12 @@ namespace RetailCore_Securities_Management.Service.Features.CustomerTradeGLMappi
             var request = await GetOrCreateRequest(model);
             request.CustomerTradeGLMappingId = mappingId;
             CustomerTradeGLMappingMapper.RequestMapping(model, requestType, actionType, user, options, request);
+
+            await VerifyDuplicate(new VerifyCustomerTradeGLMappingModel
+            {
+                SecurityCategory = model.SecurityCategory,
+                Id = mappingId
+            });
 
             if (model.RequestId is null)
                 await _repoRequest.AddAsync(request);
@@ -128,7 +134,7 @@ namespace RetailCore_Securities_Management.Service.Features.CustomerTradeGLMappi
                 mapping.ApprovedOn = DateTime.UtcNow;
                 mapping.Approved_By = user.FullName;
                 mapping.Approved_By_Id = user.UserId;
-                mapping.Approved_By_Branch_Id = user.BranchCode;
+                mapping.Approved_By_Branch_Id = user.Branch;
 
                 await _repo.AddAsync(mapping);
 
