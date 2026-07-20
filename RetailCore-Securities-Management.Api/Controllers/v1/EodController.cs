@@ -25,11 +25,10 @@ namespace RetailCore_Securities_Management.Api.Controllers.v1
         private readonly IOciRecyclingService _ociRecycling; 
         private readonly IInterestEngineService _interestEngineService;
 
-        public EodController(IMarkToMarketProcessor markToMarketProcessor, IInterestAccrualService interestAccrualService, ICouponPaymentService couponPaymentService, IAmortizationService amortizationService, IMaturityProcessorService maturityProcessorService, ISettlementProcessor settlement, IOciRecyclingService ociRecycling, IInterestEngineService interestEngineService)
+        public EodController(IMarkToMarketProcessor markToMarketProcessor, IInterestAccrualService interestAccrualService, IAmortizationService amortizationService, IMaturityProcessorService maturityProcessorService, ISettlementProcessor settlement, IOciRecyclingService ociRecycling, IInterestEngineService interestEngineService)
         {
             _markToMarketProcessor = markToMarketProcessor;
             _interestAccrualService = interestAccrualService;
-            _couponPaymentService = couponPaymentService;
             _amortizationService = amortizationService;
             _maturityProcessorService = maturityProcessorService;
             _settlement = settlement;
