@@ -71,6 +71,7 @@ namespace RetailCore_Securities_Management.Infrastructure
         public DbSet<SecurityAmortizationProcessing> SecurityAmortizationProcessing { get; set; }
         public DbSet<EirRecomputeAuditLog> EirRecomputeAuditLogs { get; set; }
         public DbSet<OciRecyclingRecord> OciRecyclingRecords { get; set; }
+        public DbSet<CouponPaymentEodRecord> CouponPaymentEodRecords { get; set; }
         public IDbConnection Connection => Database.GetDbConnection();
 
 
