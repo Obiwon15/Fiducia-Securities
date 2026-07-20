@@ -215,6 +215,144 @@ namespace RetailCore_Securities_Management.Infrastructure.Migrations
                     b.ToTable("CouponPayments");
                 });
 
+            modelBuilder.Entity("RetailCore_Securities_Management.Domain.Entities.Booking.CouponPaymentEodRecord", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime?>("ApprovedOn")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Approved_By")
+                        .HasColumnType("text");
+
+                    b.Property<string>("Approved_By_BranchName")
+                        .HasColumnType("text");
+
+                    b.Property<string>("Approved_By_Branch_Id")
+                        .HasColumnType("text");
+
+                    b.Property<string>("Approved_By_Id")
+                        .HasColumnType("text");
+
+                    b.Property<string>("BatchId")
+                        .HasColumnType("text");
+
+                    b.Property<Guid>("BookingId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateOnly>("CouponDate")
+                        .HasColumnType("date");
+
+                    b.Property<decimal>("CouponDue")
+                        .HasColumnType("numeric");
+
+                    b.Property<string>("CouponReceivableAccount")
+                        .HasColumnType("text");
+
+                    b.Property<decimal>("CouponReceived")
+                        .HasColumnType("numeric");
+
+                    b.Property<Guid>("CouponScheduleId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("Created_At")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Created_By")
+                        .HasColumnType("text");
+
+                    b.Property<string>("Created_By_Branch")
+                        .HasColumnType("text");
+
+                    b.Property<string>("Created_By_BranchName")
+                        .HasColumnType("text");
+
+                    b.Property<string>("Created_By_Id")
+                        .HasColumnType("text");
+
+                    b.Property<string>("Currency")
+                        .HasColumnType("text");
+
+                    b.Property<bool>("Deleted")
+                        .HasColumnType("boolean");
+
+                    b.Property<DateTime?>("Deleted_At")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Deleted_By_Id")
+                        .HasColumnType("text");
+
+                    b.Property<string>("Department")
+                        .HasColumnType("text");
+
+                    b.Property<string>("ErrorMessage")
+                        .HasColumnType("text");
+
+                    b.Property<string>("ISIN")
+                        .HasColumnType("text");
+
+                    b.Property<string>("InstrumentName")
+                        .HasColumnType("text");
+
+                    b.Property<string>("JournalPayload")
+                        .HasColumnType("text");
+
+                    b.Property<string>("JournalReference")
+                        .HasColumnType("text");
+
+                    b.Property<string>("JournalResponse")
+                        .HasColumnType("text");
+
+                    b.Property<decimal>("OutstandingCoupon")
+                        .HasColumnType("numeric");
+
+                    b.Property<int>("PaymentScenario")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("PaymentStatus")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("Portfolio")
+                        .HasColumnType("integer");
+
+                    b.Property<DateOnly>("ProcessingDate")
+                        .HasColumnType("date");
+
+                    b.Property<DateTime>("ProcessingTimestamp")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("RunId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("SecurityCode")
+                        .HasColumnType("text");
+
+                    b.Property<string>("SettlementAccount")
+                        .HasColumnType("text");
+
+                    b.Property<Guid?>("SubPortfolioId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("Updated_At")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("BookingId");
+
+                    b.HasIndex("CouponScheduleId");
+
+                    b.HasIndex("ProcessingDate");
+
+                    b.HasIndex("RunId");
+
+                    b.HasIndex("SecurityCode");
+
+                    b.ToTable("CouponPaymentEodRecords");
+                });
+
             modelBuilder.Entity("RetailCore_Securities_Management.Domain.Entities.Booking.CouponSchedule", b =>
                 {
                     b.Property<Guid>("Id")
@@ -286,6 +424,9 @@ namespace RetailCore_Securities_Management.Infrastructure.Migrations
 
                     b.Property<bool>("IsProcessed")
                         .HasColumnType("boolean");
+
+                    b.Property<decimal?>("IssuerAmountReceived")
+                        .HasColumnType("numeric");
 
                     b.Property<int>("Portfolio_Type_Category")
                         .HasColumnType("integer");
@@ -545,6 +686,133 @@ namespace RetailCore_Securities_Management.Infrastructure.Migrations
                     b.HasIndex("SecurityBookingId");
 
                     b.ToTable("CustomerSecurityBookings");
+                });
+
+            modelBuilder.Entity("RetailCore_Securities_Management.Domain.Entities.Booking.OciRecyclingRecord", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime?>("ApprovedOn")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Approved_By")
+                        .HasColumnType("text");
+
+                    b.Property<string>("Approved_By_BranchName")
+                        .HasColumnType("text");
+
+                    b.Property<string>("Approved_By_Branch_Id")
+                        .HasColumnType("text");
+
+                    b.Property<string>("Approved_By_Id")
+                        .HasColumnType("text");
+
+                    b.Property<Guid>("BookingId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("Created_At")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Created_By")
+                        .HasColumnType("text");
+
+                    b.Property<string>("Created_By_Branch")
+                        .HasColumnType("text");
+
+                    b.Property<string>("Created_By_BranchName")
+                        .HasColumnType("text");
+
+                    b.Property<string>("Created_By_Id")
+                        .HasColumnType("text");
+
+                    b.Property<string>("Currency")
+                        .HasColumnType("text");
+
+                    b.Property<bool>("Deleted")
+                        .HasColumnType("boolean");
+
+                    b.Property<DateTime?>("Deleted_At")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Deleted_By_Id")
+                        .HasColumnType("text");
+
+                    b.Property<string>("Department")
+                        .HasColumnType("text");
+
+                    b.Property<string>("ErrorMessage")
+                        .HasColumnType("text");
+
+                    b.Property<decimal>("FaceValueSold")
+                        .HasColumnType("numeric");
+
+                    b.Property<string>("InstrumentName")
+                        .HasColumnType("text");
+
+                    b.Property<string>("JournalPayload")
+                        .HasColumnType("text");
+
+                    b.Property<string>("JournalReference")
+                        .HasColumnType("text");
+
+                    b.Property<string>("JournalResponse")
+                        .HasColumnType("text");
+
+                    b.Property<decimal>("OciRecycledAmount")
+                        .HasColumnType("numeric");
+
+                    b.Property<decimal>("OpeningFaceValue")
+                        .HasColumnType("numeric");
+
+                    b.Property<decimal>("OpeningOciReserve")
+                        .HasColumnType("numeric");
+
+                    b.Property<string>("PorLGlAccount")
+                        .HasColumnType("text");
+
+                    b.Property<DateOnly>("ProcessingDate")
+                        .HasColumnType("date");
+
+                    b.Property<decimal>("RecyclingRatio")
+                        .HasColumnType("numeric");
+
+                    b.Property<int>("RecyclingStatus")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("RecyclingType")
+                        .HasColumnType("integer");
+
+                    b.Property<decimal>("RemainingOciReserve")
+                        .HasColumnType("numeric");
+
+                    b.Property<string>("ReserveGlAccount")
+                        .HasColumnType("text");
+
+                    b.Property<Guid>("RunId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("SecurityCode")
+                        .HasColumnType("text");
+
+                    b.Property<Guid>("SellTransactionId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("Updated_At")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("BookingId");
+
+                    b.HasIndex("ProcessingDate");
+
+                    b.HasIndex("RunId");
+
+                    b.HasIndex("SellTransactionId");
+
+                    b.ToTable("OciRecyclingRecords");
                 });
 
             modelBuilder.Entity("RetailCore_Securities_Management.Domain.Entities.Booking.PledgeInstrument", b =>

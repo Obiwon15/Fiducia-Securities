@@ -160,6 +160,35 @@ namespace RetailCore_Securities_Management.Domain.Common
     /// Tracks the outcome of the EOD Valuation Engine for each eligible holding.
     /// Written to SecurityBooking.ValuationStatus after each run.
     /// </summary>
+    public enum CouponPaymentScenario
+    {
+        Normal = 1,
+        Partial = 2,
+        Missed = 3
+    }
+
+    public enum CouponPaymentEodStatus
+    {
+        Settled = 1,
+        PartiallySettled = 2,
+        Defaulted = 3,
+        Skipped = 4,
+        Failed = 5
+    }
+    public enum OciRecyclingType
+    {
+        Gain = 1,
+        Loss = 2,
+        ZeroReserve = 3,
+        ExhaustedPosition = 4
+    }
+
+    public enum OciRecyclingStatus
+    {
+        Processed = 1,
+        Skipped = 2,
+        Failed = 3
+    }
     public enum ValuationStatus
     {
         /// <summary>Holding has not yet been attempted for this business date.</summary>
