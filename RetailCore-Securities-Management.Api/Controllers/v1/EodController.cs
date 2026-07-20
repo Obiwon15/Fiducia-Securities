@@ -19,7 +19,7 @@ namespace RetailCore_Securities_Management.Api.Controllers.v1
         private readonly IMarkToMarketProcessor _markToMarketProcessor;
         private readonly IAmortizationService _amortizationService;
         private readonly IInterestAccrualService _interestAccrualService;
-        private readonly ICouponPaymentService _couponPaymentService;
+        private readonly ICouponPaymentEodService _couponPaymentEodService;
         private readonly IMaturityProcessorService _maturityProcessorService;
         private readonly ISettlementProcessor _settlement;
         private readonly IOciRecyclingService _ociRecycling; 

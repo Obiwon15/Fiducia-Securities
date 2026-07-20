@@ -150,6 +150,13 @@ namespace RetailCore_Securities_Management.Infrastructure
             modelBuilder.Entity<OciRecyclingRecord>().HasIndex(i => i.BookingId);
             modelBuilder.Entity<OciRecyclingRecord>().HasIndex(i => i.SellTransactionId);
             modelBuilder.Entity<OciRecyclingRecord>().HasIndex(i => i.ProcessingDate);
+
+            modelBuilder.Entity<CouponPaymentEodRecord>().HasQueryFilter(s => !s.Deleted);
+            modelBuilder.Entity<CouponPaymentEodRecord>().HasIndex(i => i.RunId);
+            modelBuilder.Entity<CouponPaymentEodRecord>().HasIndex(i => i.BookingId);
+            modelBuilder.Entity<CouponPaymentEodRecord>().HasIndex(i => i.CouponScheduleId);
+            modelBuilder.Entity<CouponPaymentEodRecord>().HasIndex(i => i.ProcessingDate);
+            modelBuilder.Entity<CouponPaymentEodRecord>().HasIndex(i => i.SecurityCode);
             //  modelBuilder.Entity<CustomerPortfolio>().HasIndex(i => i.Created_By);
 
             //modelBuilder.Entity<CustomerPortfolio>()
