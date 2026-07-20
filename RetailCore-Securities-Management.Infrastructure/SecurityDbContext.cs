@@ -70,6 +70,7 @@ namespace RetailCore_Securities_Management.Infrastructure
         public DbSet<SecurityAmortization> SecurityAmortization { get; set; }
         public DbSet<SecurityAmortizationProcessing> SecurityAmortizationProcessing { get; set; }
         public DbSet<EirRecomputeAuditLog> EirRecomputeAuditLogs { get; set; }
+        public DbSet<OciRecyclingRecord> OciRecyclingRecords { get; set; }
         public IDbConnection Connection => Database.GetDbConnection();
 
 
@@ -142,7 +143,13 @@ namespace RetailCore_Securities_Management.Infrastructure
             modelBuilder.Entity<SecurityValuationEodEntry>().HasIndex(i => i.RunId);
             modelBuilder.Entity<SecurityValuationEodEntry>().HasIndex(i => i.SecurityBookingId);
             modelBuilder.Entity<SecurityValuationEodEntry>().HasIndex(i => i.BusinessDate);
-          //  modelBuilder.Entity<CustomerPortfolio>().HasIndex(i => i.Created_By);
+
+            modelBuilder.Entity<OciRecyclingRecord>().HasQueryFilter(s => !s.Deleted);
+            modelBuilder.Entity<OciRecyclingRecord>().HasIndex(i => i.RunId);
+            modelBuilder.Entity<OciRecyclingRecord>().HasIndex(i => i.BookingId);
+            modelBuilder.Entity<OciRecyclingRecord>().HasIndex(i => i.SellTransactionId);
+            modelBuilder.Entity<OciRecyclingRecord>().HasIndex(i => i.ProcessingDate);
+            //  modelBuilder.Entity<CustomerPortfolio>().HasIndex(i => i.Created_By);
 
             //modelBuilder.Entity<CustomerPortfolio>()
             //       .Property(e => e.SubAccounts)
