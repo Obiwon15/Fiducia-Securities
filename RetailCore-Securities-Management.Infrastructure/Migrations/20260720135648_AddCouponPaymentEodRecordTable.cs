@@ -11,12 +11,14 @@ namespace RetailCore_Securities_Management.Infrastructure.Migrations
         /// <inheritdoc />
         protected override void Up(MigrationBuilder migrationBuilder)
         {
+            // Add IssuerAmountReceived to CouponSchedules
             migrationBuilder.AddColumn<decimal>(
                 name: "IssuerAmountReceived",
                 table: "CouponSchedules",
                 type: "numeric",
                 nullable: true);
 
+            // Create the dedicated audit table
             migrationBuilder.CreateTable(
                 name: "CouponPaymentEodRecords",
                 columns: table => new
@@ -96,8 +98,7 @@ namespace RetailCore_Securities_Management.Infrastructure.Migrations
         /// <inheritdoc />
         protected override void Down(MigrationBuilder migrationBuilder)
         {
-            migrationBuilder.DropTable(
-                name: "CouponPaymentEodRecords");
+            migrationBuilder.DropTable(name: "CouponPaymentEodRecords");
 
             migrationBuilder.DropColumn(
                 name: "IssuerAmountReceived",
