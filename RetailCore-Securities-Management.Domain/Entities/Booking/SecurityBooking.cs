@@ -136,15 +136,22 @@ namespace RetailCore_Securities_Management.Domain.Entities.Booking
         /// Cumulative OCI reserve balance for FVOCI holdings.
         /// Accumulated as OciReserve += movementToPost each EOD.
         /// Handoff field read by OCI Recycling. Not updated for FVPL.
+        /// DO NOT zero from Maturity Engine — owned by OCI Recycling engine.
         /// </summary>
         public decimal OciReserve { get; set; }
 
         /// <summary>Business date on which this holding was last valued.</summary>
         public DateOnly? ValuationDate { get; set; }
 
-        /// <summary>Outcome of the last valuation attempt for this holding.</summary>
+        /// <summary>
+        /// Outcome of the last valuation attempt for this holding.
+        /// DO NOT overwrite from Maturity Engine — owned by Valuation Engine.
+        /// </summary>
         public ValuationStatus ValuationStatus { get; set; }
         #endregion
+
+        // Phase 0.3 — maturity processing status (separate from ValuationStatus)
+        public MaturityProcessingStatus MaturityProcessingStatus { get; set; }
 
         [NotMapped]
         public decimal CleanValue
