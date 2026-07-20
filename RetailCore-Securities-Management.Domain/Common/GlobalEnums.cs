@@ -10,7 +10,8 @@ namespace RetailCore_Securities_Management.Domain.Common
     {
         Pending = 0,
         Inactive = 1,
-        Active = 2
+        Active = 2,
+        Matured = 3
     }
     public enum HolderType
     {
@@ -106,14 +107,25 @@ namespace RetailCore_Securities_Management.Domain.Common
         Processing = 1,
         Completed = 2,
         PartiallyProcessed = 3,
-        Failed = 4
+        Failed = 4,
+        Cancelled = 5
     }
 
     public enum Status
     {
         Pending = 0,
         Completed = 1,
-        Failed = 2
+        Failed = 2,
+        Processing = 3
+    }
+
+    public enum MaturityProcessingStatus
+    {
+        Pending = 0,
+        Processing = 1,
+        Completed = 2,
+        Failed = 3,
+        PartiallyFailed = 4
     }
 
     public enum ActivityStatus

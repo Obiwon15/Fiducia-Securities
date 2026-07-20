@@ -1069,6 +1069,9 @@ namespace RetailCore_Securities_Management.Infrastructure.Migrations
                     b.Property<DateOnly>("MaturityDate")
                         .HasColumnType("date");
 
+                    b.Property<int>("MaturityProcessingStatus")
+                        .HasColumnType("integer");
+
                     b.Property<decimal>("Mtm_Adjustment_Amount")
                         .HasColumnType("numeric");
 
@@ -3941,11 +3944,17 @@ namespace RetailCore_Securities_Management.Infrastructure.Migrations
                     b.Property<string>("Approved_By_Id")
                         .HasColumnType("text");
 
+                    b.Property<decimal>("BookValue")
+                        .HasColumnType("numeric");
+
                     b.Property<string>("CBN_NostroAccount")
                         .HasColumnType("text");
 
                     b.Property<int>("Category")
                         .HasColumnType("integer");
+
+                    b.Property<decimal>("CouponPaid")
+                        .HasColumnType("numeric");
 
                     b.Property<DateTime>("Created_At")
                         .HasColumnType("timestamp with time zone");
@@ -3989,6 +3998,9 @@ namespace RetailCore_Securities_Management.Infrastructure.Migrations
                     b.Property<string>("FailureReason")
                         .HasColumnType("text");
 
+                    b.Property<string>("ISIN")
+                        .HasColumnType("text");
+
                     b.Property<string>("InstrumentName")
                         .HasColumnType("text");
 
@@ -4007,8 +4019,14 @@ namespace RetailCore_Securities_Management.Infrastructure.Migrations
                     b.Property<DateOnly>("MaturityDate")
                         .HasColumnType("date");
 
+                    b.Property<int>("MaturityProcessingStatus")
+                        .HasColumnType("integer");
+
                     b.Property<string>("NewInvestmentAccount")
                         .HasColumnType("text");
+
+                    b.Property<decimal>("PrincipalRedeemed")
+                        .HasColumnType("numeric");
 
                     b.Property<Guid>("ProductId")
                         .HasColumnType("uuid");
@@ -4025,8 +4043,14 @@ namespace RetailCore_Securities_Management.Infrastructure.Migrations
                     b.Property<string>("SecurityName")
                         .HasColumnType("text");
 
+                    b.Property<DateOnly>("SettlementDate")
+                        .HasColumnType("date");
+
                     b.Property<int>("Status")
                         .HasColumnType("integer");
+
+                    b.Property<Guid?>("SubPortfolioId")
+                        .HasColumnType("uuid");
 
                     b.Property<string>("TransactionReference")
                         .HasColumnType("text");

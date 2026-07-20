@@ -11,6 +11,7 @@ using RetailCore_Securities_Management.Service.Features.CustomerPortfolioFeature
 using RetailCore_Securities_Management.Service.Features.CustomerPortfolioRequestFeature;
 using RetailCore_Securities_Management.Service.Features.DiscountCalculationFeature.cs;
 using RetailCore_Securities_Management.Service.Features.EocLogFeature;
+using RetailCore_Securities_Management.Service.Features.EodInfrastructure;
 using RetailCore_Securities_Management.Service.Features.FiscalPeriodFeature;
 using RetailCore_Securities_Management.Service.Features.CustomerTradeFeature;
 using RetailCore_Securities_Management.Service.Features.CustomerTradeGLMappingFeature;
@@ -87,6 +88,7 @@ namespace RetailCore_Securities_Management.Service
             services.AddTransient<IEodAuditLogService, EodAuditLogService>();
             services.AddTransient<IAuditLog, AuditLogService>();
             services.AddTransient<IEocLogService, EocLogService>();
+            services.AddTransient<IEodDependencyChecker, EodDependencyChecker>();
 
             
 
