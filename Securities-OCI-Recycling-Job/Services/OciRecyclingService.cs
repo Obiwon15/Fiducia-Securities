@@ -10,6 +10,7 @@ using RetailCore_Securities_Management.Service.Features.JournalPostingFeatures.M
 using RetailCore_Securities_Management.Service.Features.LoginFeature;
 using System.ComponentModel.DataAnnotations;
 using System.Text.Json;
+using System.Globalization;
 
 namespace Securities_OCI_Recycling_Job.Services
 {
@@ -125,7 +126,7 @@ namespace Securities_OCI_Recycling_Job.Services
                 // Build a token once — reused for every journal posting in this run.
                 var token = await _loginService.SystemUserLogin(model);
                 var eodUser = Environment.GetEnvironmentVariable(EnvNames.EodUser) ?? "SYSTEM";
-                var processingDate = DateOnly.FromDateTime(model.coreBankingDate);
+                var processingDate = DateOnly.FromDateTime(DateTime.Parse(model.coreBankingDate, CultureInfo.InvariantCulture));
 
                 // ── 4. Process each eligible booking ─────────────────────────────
                 int successCount = 0;
