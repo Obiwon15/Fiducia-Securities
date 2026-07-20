@@ -38,7 +38,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
         Task<AppResponse<PortfolioOverviewResponse>> GetPortfolioOverview(SecurityStatsFilter filter, AppUser user);
         // ── Portfolio drill-down endpoints ──────────────────────────────────
         Task<AppResponse<PortfolioDetailResponse>> GetPortfolioDetail(string category, int page, int pageSize, string? search, DateOnly? chartStart, DateOnly? chartEnd, AppUser user);
-        Task<AppResponse<SubPortfolioDetailResponse>> GetSubPortfolioDetail(Guid subPortfolioId, int page, int pageSize, string? search, AppUser user);
+        Task<AppResponse<SubPortfolioDetailResponse>> GetSubPortfolioDetail(Guid subPortfolioId, int page, int pageSize, string? search, DateOnly? startDate, DateOnly? endDate, AppUser user);
         Task<AppResponse<InstrumentDetailResponse>> GetInstrumentDetail(Guid bookingId, AppUser user);
         Task<AppResponse<PositionTabResponse>> GetInstrumentPosition(Guid bookingId, int page, int pageSize, DateOnly? purchaseStartDate, DateOnly? purchaseEndDate, AppUser user);
         Task<AppResponse<TradesTabResponse>> GetInstrumentTrades(Guid bookingId, int page, int pageSize, string? search, DateOnly? tradeStartDate, DateOnly? tradeEndDate, DateOnly? valueStartDate, DateOnly? valueEndDate, string? settlementStatus, AppUser user);

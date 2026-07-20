@@ -169,73 +169,103 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                 .Where(b => b.BookingTransactionType == BookingTransactionType.Sell)
                 .ToList();
 
+            // Apply date filter by ValueDate across all data sections.
+            if (chartStart.HasValue)
+            {
+                holdings = holdings.Where(b => b.ValueDate >= chartStart.Value).ToList();
+                sells = sells.Where(b => b.ValueDate >= chartStart.Value).ToList();
+            }
+            if (chartEnd.HasValue)
+            {
+                holdings = holdings.Where(b => b.ValueDate <= chartEnd.Value).ToList();
+                sells = sells.Where(b => b.ValueDate <= chartEnd.Value).ToList();
+            }
+
             // ── 2. Balances ───────────────────────────────────────────────────
+            // Note: MvOf is defined after mtmRecords are loaded (section 4b). We compute
+            // market value totals after that. For now store BV and MTM sums used in Profitability.
             var totalBV = holdings.Sum(BvOf);
             var totalMtm = holdings.Sum(b => b.Mtm_Adjustment_Amount);
             var settledBV = holdings.Where(b => b.SettlementStatus == SettlementStatus.Settled).Sum(BvOf);
             var unsettBV = holdings.Where(b => b.SettlementStatus == SettlementStatus.UnSettled).Sum(BvOf);
-            var settledMtm = totalBV > 0 && settledBV > 0 ? totalMtm * (settledBV / totalBV) : 0m;
-
-            var balances = new PortfolioBalances
-            {
-                TotalFaceValue    = Math.Round(holdings.Sum(b => b.FaceValue), 2),
-                TotalBookValue    = Math.Round(totalBV, 2),
-                TotalMarketValue  = Math.Round(totalBV + totalMtm, 2),
-                SettledBookValue  = Math.Round(settledBV, 2),
-                UnsettledBookValue= Math.Round(unsettBV, 2),
-                SettledMarketValue  = Math.Round(settledBV + settledMtm, 2),
-                UnsettledMarketValue= Math.Round(unsettBV + (totalMtm - settledMtm), 2)
-            };
 
             // ── 3. Profitability ──────────────────────────────────────────────
             var realizedPL = sells.Sum(b => b.Consideration - (Math.Abs(b.FaceValue) + b.Discount_Premium));
 
             // Weighted Average EIR: Σ(BV × PortfolioEIR) / ΣBV
             var eirNum = holdings.Sum(b => b.PortfolioEIR * BvOf(b));
-            var avgEIR  = totalBV > 0 ? eirNum / totalBV : 0m;
+            var avgEIR = totalBV > 0 ? eirNum / totalBV : 0m;
 
             // Weighted Average Yield: from Product.CouponRate
             var holdingProductIds = holdings.Select(b => b.ProductId).Distinct().ToList();
-            var holdingProducts   = (await _repoProduct.GetAsync(p => holdingProductIds.Contains(p.Id)))
+            var holdingProducts = (await _repoProduct.GetAsync(p => holdingProductIds.Contains(p.Id)))
                 .Where(p => p.CouponRate.HasValue && p.CouponRate.Value > 0)
                 .ToDictionary(p => p.Id, p => p.CouponRate!.Value);
 
-            var wayNum  = holdings.Where(b => holdingProducts.ContainsKey(b.ProductId))
+            var wayNum = holdings.Where(b => holdingProducts.ContainsKey(b.ProductId))
                                   .Sum(b => b.Position * holdingProducts[b.ProductId]);
-            var wayDen  = holdings.Where(b => holdingProducts.ContainsKey(b.ProductId) && b.Position > 0).Sum(b => b.Position);
-            var avgWAY  = wayDen > 0 ? wayNum / wayDen : 0m;
+            var wayDen = holdings.Where(b => holdingProducts.ContainsKey(b.ProductId) && b.Position > 0).Sum(b => b.Position);
+            var avgWAY = wayDen > 0 ? wayNum / wayDen : 0m;
 
             var profitability = new PortfolioProfitability
             {
-                UnrealizedPLOrOCI       = Math.Round(totalMtm, 2),
-                RealizedPL              = Math.Round(realizedPL, 2),
-                AccruedInterest         = Math.Round(holdings.Sum(b => b.AccruedInterest), 2),
-                PremiumDiscountRemaining= Math.Round(holdings.Sum(b => b.Discount_Premium), 2),
-                WeightedAverageEIR      = Math.Round(avgEIR, 4),
-                WeightedAverageYield    = Math.Round(avgWAY, 4)
+                UnrealizedPLOrOCI = Math.Round(totalMtm, 2),
+                RealizedPL = Math.Round(realizedPL, 2),
+                AccruedInterest = Math.Round(holdings.Sum(b => b.AccruedInterest), 2),
+                PremiumDiscountRemaining = Math.Round(holdings.Sum(b => b.Discount_Premium), 2),
+                WeightedAverageEIR = Math.Round(avgEIR, 4),
+                WeightedAverageYield = Math.Round(avgWAY, 4)
             };
 
             // ── 4. Charts ─────────────────────────────────────────────────────
 
+            // Load MTM records first so we can build the market-value helper used by all chart sections.
+            var securityNames = holdings.Select(b => b.SecurityName).Distinct().ToList();
+            var mtmRecords = (await _repoMtmInstrument.GetAsync(m => securityNames.Contains(m.InstrumentName))).ToList();
+
+            // Latest quoted price per security (from all-time MTM records, unfiltered by chart period).
+            // Market Value = FaceValue × QuotedPrice / 100 per booking; falls back to BvOf + MTM.
+            var latestPriceMap = mtmRecords
+                .Where(m => !string.IsNullOrEmpty(m.InstrumentName))
+                .GroupBy(m => m.InstrumentName)
+                .ToDictionary(
+                    g => g.Key,
+                    g => g.OrderByDescending(m => m.RevaluationDate).First().NewPrice ?? 0m);
+
+            decimal MvOf(SecurityBooking b) =>
+                 !string.IsNullOrEmpty(b.SecurityName)
+                    && latestPriceMap.TryGetValue(b.SecurityName, out var qp) && qp > 0
+                    ? Math.Round(b.FaceValue * qp / 100m, 2)
+                    : Math.Round(BvOf(b) + b.Mtm_Adjustment_Amount, 2);
+
+            // Build Balances now that MvOf is available
+            var balances = new PortfolioBalances
+            {
+                TotalFaceValue = Math.Round(holdings.Sum(b => b.FaceValue), 2),
+                TotalBookValue = Math.Round(totalBV, 2),
+                TotalMarketValue = Math.Round(holdings.Sum(b => MvOf(b)), 2),
+                SettledBookValue = Math.Round(settledBV, 2),
+                UnsettledBookValue = Math.Round(unsettBV, 2),
+                SettledMarketValue = Math.Round(holdings.Where(b => b.SettlementStatus == SettlementStatus.Settled).Sum(b => MvOf(b)), 2),
+                UnsettledMarketValue = Math.Round(holdings.Where(b => b.SettlementStatus == SettlementStatus.UnSettled).Sum(b => MvOf(b)), 2)
+            };
+
             // 4a. Maturity Buckets
-            var buckets = new[] { "0-7d","8-30d","31-90d","91-180d","181-365d","1-3y","3y+" };
+            var buckets = new[] { "0-7d", "8-30d", "31-90d", "91-180d", "181-365d", "1-3y", "3y+" };
             var bucketMap = holdings.GroupBy(b =>
             {
                 var days = (b.MaturityDate.ToDateTime(TimeOnly.MinValue) - DateTime.Today).Days;
                 return MaturityBucket(Math.Max(days, 0));
             }).ToDictionary(g => g.Key,
-                            g => Math.Round(g.Sum(b => b.BookValue + b.Mtm_Adjustment_Amount), 2));
+                            g => Math.Round(g.Sum(b => MvOf(b)), 2));
 
             var maturityBuckets = buckets.Select(b => new MaturityBucketData
             {
-                Bucket      = b,
+                Bucket = b,
                 MarketValue = bucketMap.TryGetValue(b, out var v) ? v : 0m
             }).ToList();
 
-            // 4b. P&L Movement Over Time (from MTM records, optionally date-filtered)
-            var securityNames = holdings.Select(b => b.SecurityName).Distinct().ToList();
-            var mtmRecords    = (await _repoMtmInstrument.GetAsync(m => securityNames.Contains(m.InstrumentName))).ToList();
-
+            // 4b. P&L Movement Over Time (from MTM records, date-filtered)
             if (chartStart.HasValue)
                 mtmRecords = mtmRecords.Where(m => m.RevaluationDate >= chartStart.Value).ToList();
             if (chartEnd.HasValue)
@@ -247,59 +277,49 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                 .Select(g => new PLMovementPoint
                 {
                     Date = g.Key.ToString("dd/MM"),
-                    PL   = Math.Round(g.Sum(m => m.MtmAdjustmentAmount), 2)
+                    PL = Math.Round(g.Sum(m => m.MtmAdjustmentAmount), 2)
                 }).ToList();
 
-            // 4c. Concentration by Issuer (date-filtered holdings scope)
+            // 4c. Concentration by Issuer — uses date-filtered holdings already applied above
             var issuerScope = holdings;
-            if (chartStart.HasValue || chartEnd.HasValue)
-            {
-                issuerScope = issuerScope.Where(b =>
-                    (!chartStart.HasValue || b.TradeDate >= chartStart.Value) &&
-                    (!chartEnd.HasValue   || b.TradeDate <= chartEnd.Value)).ToList();
-            }
-            var issuerTotal = issuerScope.Sum(b => Math.Abs(b.Position));
+         
+            // Concentration by Issuer: (Fair Value or Carrying Amount of issuer assets) / Total × 100
+            // Fair Value = FaceValue × QuotedPrice / 100 (or BvOf + MTM as fallback)
+            var issuerTotal = issuerScope.Sum(b => MvOf(b));
             var concentration = issuerScope
                 .Where(b => !string.IsNullOrEmpty(b.Issuer))
                 .GroupBy(b => b.Issuer)
                 .Select(g =>
                 {
-                    var val = Math.Round(g.Sum(b => Math.Abs(b.Position)), 2);
+                    var val = Math.Round(g.Sum(b => MvOf(b)), 2);
                     return new IssuerConcentration
                     {
-                        Issuer     = g.Key,
-                        Value      = val,
+                        Issuer = g.Key,
+                        Value = val,
                         Percentage = issuerTotal > 0 ? Math.Round(val / issuerTotal * 100, 2) : 0m
                     };
                 })
                 .OrderByDescending(i => i.Value)
                 .ToList();
-
-            // 4d. Holdings Allocation (IB vs Discount) — date-filtered
-            var allScope = all.Where(b => b.BookingTransactionType != BookingTransactionType.Sell).ToList();
-            if (chartStart.HasValue)
-                allScope = allScope.Where(b => b.TradeDate >= chartStart.Value).ToList();
-            if (chartEnd.HasValue)
-                allScope = allScope.Where(b => b.TradeDate <= chartEnd.Value).ToList();
-
-            var ibValue  = allScope.Where(b => b.ProductType == ProductType.InterestBearing).Sum(b => b.Position);
-            var diValue  = allScope.Where(b => b.ProductType == ProductType.NonInterestBearing).Sum(b => b.Position);
-            var hTotal   = ibValue + diValue;
+            // 4d. Holdings Allocation (IB vs Discount) — uses date-filtered holdings already applied above
+            var ibValue = holdings.Where(b => b.ProductType == ProductType.InterestBearing).Sum(b => b.Position);
+            var diValue = holdings.Where(b => b.ProductType == ProductType.NonInterestBearing).Sum(b => b.Position);
+            var hTotal = ibValue + diValue;
             var holdingsAlloc = new HoldingsAllocationData
             {
-                TotalValue                   = Math.Round(hTotal, 2),
-                InterestBearingValue         = Math.Round(ibValue, 2),
-                DiscountInstrumentValue      = Math.Round(diValue, 2),
-                InterestBearingPercentage    = hTotal > 0 ? Math.Round(ibValue / hTotal * 100, 2) : 0,
+                TotalValue = Math.Round(hTotal, 2),
+                InterestBearingValue = Math.Round(ibValue, 2),
+                DiscountInstrumentValue = Math.Round(diValue, 2),
+                InterestBearingPercentage = hTotal > 0 ? Math.Round(ibValue / hTotal * 100, 2) : 0,
                 DiscountInstrumentPercentage = hTotal > 0 ? Math.Round(diValue / hTotal * 100, 2) : 0
             };
 
             var charts = new PortfolioCharts
             {
-                MaturityBuckets     = maturityBuckets,
-                PLMovementOverTime  = plOverTime,
+                MaturityBuckets = maturityBuckets,
+                PLMovementOverTime = plOverTime,
                 ConcentrationByIssuer = concentration,
-                HoldingsAllocation  = holdingsAlloc
+                HoldingsAllocation = holdingsAlloc
             };
 
             // ── 5. Sub-Portfolios table ───────────────────────────────────────
@@ -312,28 +332,29 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
 
             var subRows = subGroups.Select(g =>
             {
-                var spId   = g.Key;
-                var spEnt  = spId != Guid.Empty && subPortfolioEntities.TryGetValue(spId, out var s) ? s : null;
-                var items  = g.ToList();
+                var spId = g.Key;
+                var spEnt = spId != Guid.Empty && subPortfolioEntities.TryGetValue(spId, out var s) ? s : null;
+                var items = g.ToList();
 
                 var bv = items.Sum(BvOf);
-                var mtm    = items.Sum(b => b.Mtm_Adjustment_Amount);
+                var mtm = items.Sum(b => b.Mtm_Adjustment_Amount);
                 var sBV = items.Where(b => b.SettlementStatus == SettlementStatus.Settled).Sum(BvOf);
                 var uBV = items.Where(b => b.SettlementStatus == SettlementStatus.UnSettled).Sum(BvOf);
                 var sFV = items.Where(b => b.SettlementStatus == SettlementStatus.Settled).Sum(b => b.FaceValue);
                 var uFV = items.Where(b => b.SettlementStatus == SettlementStatus.UnSettled).Sum(b => b.FaceValue);
-                var fv     = items.Sum(b => b.FaceValue);
+                var fv = items.Sum(b => b.FaceValue);
 
-                // Settled MV split
-                var sMV = bv > 0 && sBV > 0 ? sBV + mtm * (sBV / bv) : sBV;
-                var uMV = bv > 0 && uBV > 0 ? uBV + mtm * (uBV / bv) : uBV;
+                // Market value using FaceValue × QuotedPrice / 100 per booking
+                var totalMV = items.Sum(b => MvOf(b));
+                var sMV = items.Where(b => b.SettlementStatus == SettlementStatus.Settled).Sum(b => MvOf(b));
+                var uMV = items.Where(b => b.SettlementStatus == SettlementStatus.UnSettled).Sum(b => MvOf(b));
 
                 // Weighted EIR
-                var eirN  = items.Sum(b => b.PortfolioEIR * BvOf(b));
+                var eirN = items.Sum(b => b.PortfolioEIR * BvOf(b));
                 var spEIR = bv > 0 ? eirN / bv : 0m;
 
                 // Realized P&L for this sub-portfolio
-                var spSells    = sells.Where(b => b.SubPortfolioId == spId).ToList();
+                var spSells = sells.Where(b => b.SubPortfolioId == spId).ToList();
                 var spRealized = spSells.Sum(b => b.Consideration - (Math.Abs(b.FaceValue) + b.Discount_Premium));
 
                 // Unsettled trades count
@@ -347,20 +368,20 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
 
                 return new SubPortfolioRow
                 {
-                    SubPortfolioId   = spId == Guid.Empty ? null : spId,
+                    SubPortfolioId = spId == Guid.Empty ? null : spId,
                     SubPortfolioName = spEnt?.SubPortfolioName ?? items.FirstOrDefault()?.SubPortfolioName ?? "Unassigned",
-                    Currency         = spEnt?.SubPortfolioCurrency ?? items.FirstOrDefault()?.Currency ?? "NGN",
-                    FaceValue  = new SutValue { Settled = Math.Round(sFV, 2), Unsettled = Math.Round(uFV, 2), Total = Math.Round(fv, 2) },
-                    BookValue  = new SutValue { Settled = Math.Round(sBV, 2), Unsettled = Math.Round(uBV, 2), Total = Math.Round(bv, 2) },
-                    MarketValue= new SutValue { Settled = Math.Round(sMV, 2), Unsettled = Math.Round(uMV, 2), Total = Math.Round(bv + mtm, 2) },
+                    Currency = spEnt?.SubPortfolioCurrency ?? items.FirstOrDefault()?.Currency ?? "NGN",
+                    FaceValue = new SutValue { Settled = Math.Round(sFV, 2), Unsettled = Math.Round(uFV, 2), Total = Math.Round(fv, 2) },
+                    BookValue = new SutValue { Settled = Math.Round(sBV, 2), Unsettled = Math.Round(uBV, 2), Total = Math.Round(bv, 2) },
+                    MarketValue = new SutValue { Settled = Math.Round(sMV, 2), Unsettled = Math.Round(uMV, 2), Total = Math.Round(totalMV, 2) },
                     UnrealizedPLOrOCI = Math.Round(mtm, 2),
-                    RealizedPL        = Math.Round(spRealized, 2),
-                    AccruedInterest   = Math.Round(items.Sum(b => b.AccruedInterest), 2),
-                    PremiumDiscount   = Math.Round(items.Sum(b => b.Discount_Premium), 2),
-                    AverageEIRWeighted= Math.Round(spEIR, 4),
-                    InstrumentsCount  = items.Select(b => b.ProductId).Distinct().Count(),
-                    UnsettledTrades   = unsettled,
-                    LastTradeDate     = lastTrade
+                    RealizedPL = Math.Round(spRealized, 2),
+                    AccruedInterest = Math.Round(items.Sum(b => b.AccruedInterest), 2),
+                    PremiumDiscount = Math.Round(items.Sum(b => b.Discount_Premium), 2),
+                    AverageEIRWeighted = Math.Round(spEIR, 4),
+                    InstrumentsCount = items.Select(b => b.ProductId).Distinct().Count(),
+                    UnsettledTrades = unsettled,
+                    LastTradeDate = lastTrade
                 };
             });
 
@@ -374,16 +395,16 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
 
             var response = new PortfolioDetailResponse
             {
-                AsOfDate              = DateTime.UtcNow,
-                Category              = CategoryLabel(cat),
-                UnrealizedLabel       = UnrealizedLabel(cat),
-                Balances              = balances,
-                Profitability         = profitability,
-                Charts                = charts,
-                SubPortfolios         = pagedSP,
-                TotalSubPortfolioCount= totalSP,
-                Page                  = page,
-                PageSize              = pageSize
+                AsOfDate = DateTime.UtcNow,
+                Category = CategoryLabel(cat),
+                UnrealizedLabel = UnrealizedLabel(cat),
+                Balances = balances,
+                Profitability = profitability,
+                Charts = charts,
+                SubPortfolios = pagedSP,
+                TotalSubPortfolioCount = totalSP,
+                Page = page,
+                PageSize = pageSize
             };
 
             return new AppResponse<PortfolioDetailResponse>(response, $"{CategoryLabel(cat)} Portfolio Detail");
@@ -394,8 +415,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
         // GET v1/booking/sub-portfolio/{subPortfolioId}
         // ══════════════════════════════════════════════════════════════════════
 
-        public async Task<AppResponse<SubPortfolioDetailResponse>> GetSubPortfolioDetail(
-            Guid subPortfolioId, int page, int pageSize, string? search, AppUser user)
+        public async Task<AppResponse<SubPortfolioDetailResponse>> GetSubPortfolioDetail(Guid subPortfolioId, int page, int pageSize, string? search, DateOnly? startDate, DateOnly? endDate, AppUser user)
         {
             var today = DateOnly.FromDateTime(DateTime.Today);
 
@@ -412,6 +432,18 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                 .ToList();
 
             var sells = all.Where(b => b.BookingTransactionType == BookingTransactionType.Sell).ToList();
+
+            // Apply date filter by ValueDate across all data sections.
+            if (startDate.HasValue)
+            {
+                holdings = holdings.Where(b => b.ValueDate >= startDate.Value).ToList();
+                sells = sells.Where(b => b.ValueDate >= startDate.Value).ToList();
+            }
+            if (endDate.HasValue)
+            {
+                holdings = holdings.Where(b => b.ValueDate <= endDate.Value).ToList();
+                sells = sells.Where(b => b.ValueDate <= endDate.Value).ToList();
+            }
 
             // ── 2. Sub-portfolio entity ───────────────────────────────────────
             var spEnt = (await _repoSubPortfolio.GetAsync(sp => sp.Id == subPortfolioId)).FirstOrDefault();
@@ -466,7 +498,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                 {
                     BookingId       = sample.Id,
                     InstrumentCode  = prod?.SecurityCode ?? sample.SecurityCode,
-                    InstrumentName  = prod?.SecurityName ?? sample.SecurityName,
+                    InstrumentName  = prod?.ProductName ?? prod?.InstrumentName ?? sample.SecurityName,
                     InstrumentType  = sample.ProductType == ProductType.InterestBearing ? "Interest Bearing" : "Discount",
                     Issuer          = prod?.Issuer ?? sample.Issuer ?? string.Empty,
                     Currency        = sample.Currency ?? prod?.Currency ?? "NGN",
@@ -587,7 +619,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
             var response = new InstrumentDetailResponse
             {
                 AsOfDate               = DateTime.UtcNow,
-                InstrumentName         = product?.SecurityName ?? booking.SecurityName,
+                InstrumentName         = product?.ProductName ?? product?.InstrumentName ?? booking.SecurityName,
                 InstrumentCode         = product?.SecurityCode ?? booking.SecurityCode,
                 Portfolio              = CategoryLabel(booking.Portfolio_Type_Category),
                 SubPortfolio           = spName,
@@ -632,9 +664,9 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                 .ToList();
 
             if (purchaseStartDate.HasValue)
-                transactions = transactions.Where(t => DateOnly.FromDateTime(t.Created_At) >= purchaseStartDate.Value).ToList();
+                transactions = transactions.Where(t => t.ValueDate >= purchaseStartDate.Value).ToList();
             if (purchaseEndDate.HasValue)
-                transactions = transactions.Where(t => DateOnly.FromDateTime(t.Created_At) <= purchaseEndDate.Value).ToList();
+                transactions = transactions.Where(t => t.ValueDate <= purchaseEndDate.Value).ToList();
 
             var total  = transactions.Count;
             var paged  = transactions.Skip((page - 1) * pageSize).Take(pageSize).ToList();
@@ -1042,6 +1074,24 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
 
             // GL Posting (from JournalPayload)
             var glPosting = BuildGLPostingRows(tx.JournalPayload, tx.Created_At, accountNames, tx.JournalPostingReference);
+
+            // For split-parent transactions (sale-into-short), the accounting entries live on the
+            // child split transactions, not the parent. Combine long + short children if present.
+            if (glPosting.Count == 0 && (tx.SplitLongTransactionId.HasValue || tx.SplitShortTransactionId.HasValue))
+            {
+                if (tx.SplitLongTransactionId.HasValue)
+                {
+                    var longTx = await _repoSecurityTransaction.GetBy(t => t.Id == tx.SplitLongTransactionId.Value);
+                    if (longTx != null)
+                        glPosting.AddRange(BuildGLPostingRows(longTx.JournalPayload, longTx.Created_At, accountNames, longTx.JournalPostingReference));
+                }
+                if (tx.SplitShortTransactionId.HasValue)
+                {
+                    var shortTx = await _repoSecurityTransaction.GetBy(t => t.Id == tx.SplitShortTransactionId.Value);
+                    if (shortTx != null)
+                        glPosting.AddRange(BuildGLPostingRows(shortTx.JournalPayload, shortTx.Created_At, accountNames, shortTx.JournalPostingReference));
+                }
+            }
 
             // Settlement Posting — from settlement-type sibling transactions
             var settlementTxs = booking != null

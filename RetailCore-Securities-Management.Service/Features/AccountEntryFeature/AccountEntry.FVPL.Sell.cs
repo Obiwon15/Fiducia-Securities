@@ -264,7 +264,7 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
             journal.AddDebitEntry(new()
             {
                 debitAccountNumber = glMapping.CBN_NostroAccount,
-                debitAmount = AsPositive(calc.BondConsideration),
+                debitAmount = AsPositive(calc.BondConsideration - calc.CouponReceivable),
                 debitNarration = $"Short Sale Proceeds, {bookingInfo.SecurityName}{Suf(bookingInfo, "S")}"
             });
 
@@ -280,7 +280,7 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
             // CR/DR: Short Sale Holding (Gain/Loss)
             // Per Dome Doc: "Credit Short Sale Gain (temporary holding) ₦12,000,000"
             // This represents the difference between sale proceeds and face value
-            var shortSaleGainLoss = calc.BondConsideration - transaction.FaceValue;
+            var shortSaleGainLoss = calc.BondConsideration - calc.CouponReceivable - transaction.FaceValue;
 
             if (shortSaleGainLoss > 0)
             {
