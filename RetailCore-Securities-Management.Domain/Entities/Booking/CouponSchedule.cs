@@ -22,6 +22,11 @@ namespace RetailCore_Securities_Management.Domain.Entities.Booking
         public decimal? ProcessedAmount { get; set; }
         public int RetryCount { get; set; }
         public string Currency { get; set; }
+        /// <summary>
+        /// Amount actually received from the issuer. Null = assume full receipt (normal case).
+        /// Set to 0 for missed payments, or a partial value for partial receipts.
+        /// </summary>
+        public decimal? IssuerAmountReceived { get; set; }
     }
 
 }

@@ -19,22 +19,22 @@ namespace RetailCore_Securities_Management.Api.Controllers.v1
         private readonly IMarkToMarketProcessor _markToMarketProcessor;
         private readonly IAmortizationService _amortizationService;
         private readonly IInterestAccrualService _interestAccrualService;
-        private readonly ICouponPaymentService _couponPaymentService;
+        private readonly ICouponPaymentEodService _couponPaymentEodService;
         private readonly IMaturityProcessorService _maturityProcessorService;
         private readonly ISettlementProcessor _settlement;
         private readonly IOciRecyclingService _ociRecycling; 
         private readonly IInterestEngineService _interestEngineService;
 
-        public EodController(IMarkToMarketProcessor markToMarketProcessor, IInterestAccrualService interestAccrualService, ICouponPaymentService couponPaymentService, IAmortizationService amortizationService, IMaturityProcessorService maturityProcessorService, ISettlementProcessor settlement, IOciRecyclingService ociRecycling, IInterestEngineService interestEngineService)
+        public EodController(IMarkToMarketProcessor markToMarketProcessor, IInterestAccrualService interestAccrualService, IAmortizationService amortizationService, IMaturityProcessorService maturityProcessorService, ISettlementProcessor settlement, IOciRecyclingService ociRecycling, IInterestEngineService interestEngineService, ICouponPaymentEodService couponPaymentEodService)
         {
             _markToMarketProcessor = markToMarketProcessor;
             _interestAccrualService = interestAccrualService;
-            _couponPaymentService = couponPaymentService;
             _amortizationService = amortizationService;
             _maturityProcessorService = maturityProcessorService;
             _settlement = settlement;
             _ociRecycling = ociRecycling;
             _interestEngineService = interestEngineService;
+            _couponPaymentEodService = couponPaymentEodService;
         }
 
         //[HttpPost("daily-interest-accruals")]
@@ -65,10 +65,18 @@ namespace RetailCore_Securities_Management.Api.Controllers.v1
             }
         }
 
-        [HttpPost("coupon-pay-processing")]
-        public async Task<IActionResult> CouponPay(EocRequestModel model, CancellationToken cancellationToken)
+        /// <summary>
+        /// EOD Coupon Payment Processing Engine.
+        /// Runs AFTER the Interest Engine and BEFORE the Valuation Engine.
+        /// Identifies coupon payments due today, posts settlement journals
+        /// (Dr Settlement Account / Cr Coupon Receivable), handles Normal,
+        /// Partial, and Missed scenarios, and writes a full audit trail to
+        /// the CouponPaymentEodRecords table.
+        /// </summary>
+        [HttpPost("coupon-payment-eod")]
+        public IActionResult CouponPaymentEod(EocRequestModel model, CancellationToken cancellationToken)
         {
-            BackgroundJob.Enqueue(() => _couponPaymentService.ProcessCouponPayments(model, cancellationToken));
+            BackgroundJob.Enqueue(() => _couponPaymentEodService.ProcessAsync(model, cancellationToken));
             return Ok("Processing...");
         }
 
