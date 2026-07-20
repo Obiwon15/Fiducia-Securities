@@ -9,12 +9,13 @@ using RetailCore_Securities_Management.Service.Features.JournalPostingFeatures;
 using RetailCore_Securities_Management.Service.Features.JournalPostingFeatures.Models;
 using RetailCore_Securities_Management.Service.Features.LoginFeature;
 using System.ComponentModel.DataAnnotations;
+using System.Text.Json;
 
 namespace Securities_OCI_Recycling_Job.Services
 {
     /// <summary>
     /// OCI Recycling Engine — FVOCI Only.
-    /// 
+    ///
     /// Runs AFTER the Valuation Engine and BEFORE Impairment Engine / Snapshot &amp; Freeze.
     ///
     /// For each settled FVOCI sell that has not yet been recycled:
@@ -34,6 +35,7 @@ namespace Securities_OCI_Recycling_Job.Services
         private readonly IGenericRepository<SecurityTransaction> _transactionRepo;
         private readonly IGenericRepository<Product> _productRepo;
         private readonly IGenericRepository<PortfolioCategory> _portfolioCategoryRepo;
+        private readonly IGenericRepository<OciRecyclingRecord> _ociRecordRepo;
         private readonly IJournalPostService _journalPostService;
         private readonly IEocLogService _eocLogService;
         private readonly ILoginService _loginService;
@@ -47,6 +49,7 @@ namespace Securities_OCI_Recycling_Job.Services
             IGenericRepository<SecurityTransaction> transactionRepo,
             IGenericRepository<Product> productRepo,
             IGenericRepository<PortfolioCategory> portfolioCategoryRepo,
+            IGenericRepository<OciRecyclingRecord> ociRecordRepo,
             IJournalPostService journalPostService,
             IEocLogService eocLogService,
             ILoginService loginService)
@@ -56,6 +59,7 @@ namespace Securities_OCI_Recycling_Job.Services
             _transactionRepo = transactionRepo;
             _productRepo = productRepo;
             _portfolioCategoryRepo = portfolioCategoryRepo;
+            _ociRecordRepo = ociRecordRepo;
             _journalPostService = journalPostService;
             _eocLogService = eocLogService;
             _loginService = loginService;
@@ -121,6 +125,7 @@ namespace Securities_OCI_Recycling_Job.Services
                 // Build a token once — reused for every journal posting in this run.
                 var token = await _loginService.SystemUserLogin(model);
                 var eodUser = Environment.GetEnvironmentVariable(EnvNames.EodUser) ?? "SYSTEM";
+                var processingDate = DateOnly.FromDateTime(model.coreBankingDate);
 
                 // ── 4. Process each eligible booking ─────────────────────────────
                 int successCount = 0;
@@ -128,6 +133,7 @@ namespace Securities_OCI_Recycling_Job.Services
 
                 var bookingsToUpdate = new List<SecurityBooking>();
                 var transactionsToUpdate = new List<SecurityTransaction>();
+                var ociRecords = new List<OciRecyclingRecord>();
 
                 foreach (var booking in fvociBookings)
                 {
@@ -146,6 +152,16 @@ namespace Securities_OCI_Recycling_Job.Services
                         {
                             _logger.LogWarning(
                                 "OCI Recycling: product not found for BookingId: {BookingId} — skipped", booking.Id);
+                            foreach (var sell in bookingSells)
+                            {
+                                ociRecords.Add(BuildRecord(model.eocRunId, processingDate, booking, sell,
+                                    product: null, glMapping: null,
+                                    openingFaceValue: 0, recyclingRatio: 0,
+                                    openingOci: 0, ociRecycledAmount: 0, remainingOci: 0,
+                                    recyclingType: OciRecyclingType.ZeroReserve,
+                                    status: OciRecyclingStatus.Failed,
+                                    error: "Product not found"));
+                            }
                             failedCount += bookingSells.Count;
                             continue;
                         }
@@ -157,6 +173,16 @@ namespace Securities_OCI_Recycling_Job.Services
                                 "OCI Recycling: no PortfolioCategory mapping found for BookingId: {BookingId}, " +
                                 "Category: {Category}, Instrument: {Instrument} — skipped",
                                 booking.Id, booking.Portfolio_Type_Category, product.InstrumentName);
+                            foreach (var sell in bookingSells)
+                            {
+                                ociRecords.Add(BuildRecord(model.eocRunId, processingDate, booking, sell,
+                                    product, glMapping: null,
+                                    openingFaceValue: 0, recyclingRatio: 0,
+                                    openingOci: 0, ociRecycledAmount: 0, remainingOci: 0,
+                                    recyclingType: OciRecyclingType.ZeroReserve,
+                                    status: OciRecyclingStatus.Failed,
+                                    error: "GL mapping (PortfolioCategory) not found"));
+                            }
                             failedCount += bookingSells.Count;
                             continue;
                         }
@@ -167,6 +193,16 @@ namespace Securities_OCI_Recycling_Job.Services
                             _logger.LogWarning(
                                 "OCI Recycling: ReserveAccount not configured on PortfolioCategory " +
                                 "for BookingId: {BookingId} — skipped", booking.Id);
+                            foreach (var sell in bookingSells)
+                            {
+                                ociRecords.Add(BuildRecord(model.eocRunId, processingDate, booking, sell,
+                                    product, glMapping,
+                                    openingFaceValue: 0, recyclingRatio: 0,
+                                    openingOci: 0, ociRecycledAmount: 0, remainingOci: 0,
+                                    recyclingType: OciRecyclingType.ZeroReserve,
+                                    status: OciRecyclingStatus.Failed,
+                                    error: "ReserveAccount not configured on PortfolioCategory"));
+                            }
                             failedCount += bookingSells.Count;
                             continue;
                         }
@@ -181,6 +217,16 @@ namespace Securities_OCI_Recycling_Job.Services
                             {
                                 sell.OciRecycled = true;
                                 transactionsToUpdate.Add(sell);
+                                ociRecords.Add(BuildRecord(model.eocRunId, processingDate, booking, sell,
+                                    product, glMapping,
+                                    openingFaceValue: booking.FaceValue + bookingSells.Sum(s => s.FaceValue),
+                                    recyclingRatio: 0,
+                                    openingOci: booking.Mtm_Adjustment_Amount,
+                                    ociRecycledAmount: 0,
+                                    remainingOci: booking.Mtm_Adjustment_Amount,
+                                    recyclingType: OciRecyclingType.ZeroReserve,
+                                    status: OciRecyclingStatus.Skipped,
+                                    error: null));
                             }
                             successCount += bookingSells.Count;
                             continue;
@@ -201,6 +247,16 @@ namespace Securities_OCI_Recycling_Job.Services
                                 // Safety guard: opening face value exhausted
                                 sell.OciRecycled = true;
                                 transactionsToUpdate.Add(sell);
+                                ociRecords.Add(BuildRecord(model.eocRunId, processingDate, booking, sell,
+                                    product, glMapping,
+                                    openingFaceValue: runningFaceValue,
+                                    recyclingRatio: 0,
+                                    openingOci: runningOci,
+                                    ociRecycledAmount: 0,
+                                    remainingOci: runningOci,
+                                    recyclingType: OciRecyclingType.ExhaustedPosition,
+                                    status: OciRecyclingStatus.Skipped,
+                                    error: null));
                                 continue;
                             }
 
@@ -216,11 +272,18 @@ namespace Securities_OCI_Recycling_Job.Services
                             if (Math.Abs(ociRecycled) > Math.Abs(runningOci))
                                 ociRecycled = runningOci;
 
+                            var openingOciForThisSell = runningOci;
+
+                            string journalRef = null;
+                            string journalPayload = null;
+                            string journalResponse = null;
+
                             if (Math.Abs(ociRecycled) >= MinRecyclingThreshold)
                             {
-                                await PostOciRecyclingJournal(
-                                    glMapping, booking, product, sell,
-                                    ociRecycled, eodUser, model, token.access);
+                                (journalRef, journalPayload, journalResponse) =
+                                    await PostOciRecyclingJournal(
+                                        glMapping, booking, product, sell,
+                                        ociRecycled, eodUser, model, token.access);
                             }
 
                             // Advance running totals
@@ -229,6 +292,22 @@ namespace Securities_OCI_Recycling_Job.Services
 
                             sell.OciRecycled = true;
                             transactionsToUpdate.Add(sell);
+
+                            var recyclingType = ociRecycled > 0 ? OciRecyclingType.Gain : OciRecyclingType.Loss;
+                            var record = BuildRecord(model.eocRunId, processingDate, booking, sell,
+                                product, glMapping,
+                                openingFaceValue: runningFaceValue + sell.FaceValue,
+                                recyclingRatio: recyclingRatio,
+                                openingOci: openingOciForThisSell,
+                                ociRecycledAmount: ociRecycled,
+                                remainingOci: runningOci,
+                                recyclingType: recyclingType,
+                                status: OciRecyclingStatus.Processed,
+                                error: null);
+                            record.JournalReference = journalRef;
+                            record.JournalPayload = journalPayload;
+                            record.JournalResponse = journalResponse;
+                            ociRecords.Add(record);
 
                             _logger.LogInformation(
                                 "OCI Recycling: processed sell TransactionId: {TxId}, " +
@@ -249,7 +328,22 @@ namespace Securities_OCI_Recycling_Job.Services
                         _logger.LogError(ex,
                             "OCI Recycling: error processing BookingId: {BookingId}, RunId: {RunId}",
                             booking.Id, model.eocRunId);
-                        failedCount++;
+
+                        // Write failed records for any unprocessed sells in this booking
+                        var unprocessedSells = pendingSells
+                            .Where(t => t.SecurityBookingId == booking.Id && !t.OciRecycled)
+                            .ToList();
+                        foreach (var sell in unprocessedSells)
+                        {
+                            ociRecords.Add(BuildRecord(model.eocRunId, processingDate, booking, sell,
+                                product: null, glMapping: null,
+                                openingFaceValue: 0, recyclingRatio: 0,
+                                openingOci: 0, ociRecycledAmount: 0, remainingOci: 0,
+                                recyclingType: OciRecyclingType.ZeroReserve,
+                                status: OciRecyclingStatus.Failed,
+                                error: ex.Message));
+                            failedCount++;
+                        }
                     }
                 }
 
@@ -259,6 +353,9 @@ namespace Securities_OCI_Recycling_Job.Services
 
                 if (bookingsToUpdate.Any())
                     await _bookingRepo.UpdateRangeAsync(bookingsToUpdate);
+
+                if (ociRecords.Any())
+                    await _ociRecordRepo.AddManyAsync(ociRecords);
 
                 _logger.LogInformation(
                     "OCI Recycling Engine completed — Successful: {Success}, Failed: {Failed}, RunId: {RunId}",
@@ -286,7 +383,7 @@ namespace Securities_OCI_Recycling_Job.Services
         // JOURNAL POSTING
         // ════════════════════════════════════════════════════════════════════════
 
-        private async Task PostOciRecyclingJournal(
+        private async Task<(string journalRef, string journalPayload, string journalResponse)> PostOciRecyclingJournal(
             PortfolioCategory glMapping,
             SecurityBooking booking,
             Product product,
@@ -365,7 +462,9 @@ namespace Securities_OCI_Recycling_Job.Services
                 throw new ValidationException(
                     $"OCI Recycling journal does not balance. DR: {totalDebits}, CR: {totalCredits}");
 
+            var serializedPayload = JsonSerializer.Serialize(journal);
             var result = await _journalPostService.PostJournal(journal, null, accessToken);
+            var serializedResponse = JsonSerializer.Serialize(result);
 
             _logger.LogInformation(
                 "OCI Recycling journal posted — BookingId: {BookingId}, SellTxId: {TxId}, " +
@@ -374,11 +473,53 @@ namespace Securities_OCI_Recycling_Job.Services
                 isGain ? "Gain" : "Loss",
                 result.value?.transactionId,
                 model.eocRunId);
+
+            return (result.value?.transactionId, serializedPayload, serializedResponse);
         }
 
         // ════════════════════════════════════════════════════════════════════════
         // HELPERS
         // ════════════════════════════════════════════════════════════════════════
+
+        private static OciRecyclingRecord BuildRecord(
+            Guid runId,
+            DateOnly processingDate,
+            SecurityBooking booking,
+            SecurityTransaction sell,
+            Product product,
+            PortfolioCategory glMapping,
+            decimal openingFaceValue,
+            decimal recyclingRatio,
+            decimal openingOci,
+            decimal ociRecycledAmount,
+            decimal remainingOci,
+            OciRecyclingType recyclingType,
+            OciRecyclingStatus status,
+            string error)
+        {
+            return new OciRecyclingRecord
+            {
+                Id = Guid.NewGuid(),
+                RunId = runId,
+                ProcessingDate = processingDate,
+                BookingId = booking.Id,
+                SellTransactionId = sell.Id,
+                InstrumentName = product?.InstrumentName,
+                SecurityCode = booking.SecurityCode,
+                Currency = booking.Currency,
+                OpeningFaceValue = openingFaceValue,
+                FaceValueSold = sell.FaceValue,
+                RecyclingRatio = recyclingRatio,
+                OpeningOciReserve = openingOci,
+                OciRecycledAmount = ociRecycledAmount,
+                RemainingOciReserve = remainingOci,
+                RecyclingType = recyclingType,
+                ReserveGlAccount = glMapping?.ReserveAccount,
+                PorLGlAccount = glMapping?.PorLAccount,
+                RecyclingStatus = status,
+                ErrorMessage = error
+            };
+        }
 
         private async Task<PortfolioCategory?> ResolveGlMapping(SecurityBooking booking, Product product)
         {
@@ -406,7 +547,7 @@ namespace Securities_OCI_Recycling_Job.Services
                 LogLevel = (isSuccess ? LogLevel.Information : LogLevel.Error).ToString(),
                 AuditLogToken = "Null",
                 ImpactedDatabaseTables = new List<string>
-                    { "SecurityTransactions", "SecurityBookings" },
+                    { "SecurityTransactions", "SecurityBookings", "OciRecyclingRecords" },
                 HasActivityRunEnded = hasEnded,
                 TotalSuccessful = success,
                 TotalFailed = failed,
