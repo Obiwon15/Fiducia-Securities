@@ -132,7 +132,6 @@ namespace RetailCore_Securities_Management.Domain.Common
 
         /// <summary>Technical/GL posting error — retryable, distinct from issuer non-payment.</summary>
         Failed = 3,
-        PartiallyFailed = 4
 
         /// <summary>Partial principal received (Examples doc Scenario 6). Position remains active.</summary>
         PartiallySettled = 4,

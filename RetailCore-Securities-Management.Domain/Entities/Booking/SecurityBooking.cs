@@ -152,7 +152,14 @@ namespace RetailCore_Securities_Management.Domain.Entities.Booking
 
         // Phase 0.3 — maturity processing status (separate from ValuationStatus)
         public MaturityProcessingStatus MaturityProcessingStatus { get; set; }
-
+        /// <summary>
+        /// Amount Treasury/Ops has confirmed the issuer actually paid toward principal redemption
+        /// at maturity. Null = assume the full outstanding FaceValue will be received (normal case).
+        /// Set to 0 for a confirmed missed payment, or a partial value for a partial redemption.
+        /// Mirrors CouponSchedule.IssuerAmountReceived. Read by the Maturity Engine at settlement
+        /// time; not auto-cleared afterwards.
+        /// </summary>
+        public decimal? ActualPrincipalReceived { get; set; }
         [NotMapped]
         public decimal CleanValue
         {
