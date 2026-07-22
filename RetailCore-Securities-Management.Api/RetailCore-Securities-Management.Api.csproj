@@ -36,7 +36,6 @@
     <ProjectReference Include="..\RetailCore-Securities-Management.Infrastructure\RetailCore-Securities-Management.Infrastructure.csproj" />
     <ProjectReference Include="..\RetailCore-Securities-Management.Service\RetailCore-Securities-Management.Service.csproj" />
     <ProjectReference Include="..\RetailCore-Securities-Management.Tests\RetailCore-Securities-Management.Tests.csproj" />
-    <ProjectReference Include="..\Securities-Amortization\Securities-Amortization.csproj" />
     <ProjectReference Include="..\Securities-Coupon-Pay-Processing-Job\Securities-Coupon-Pay-Processing.csproj" />
     <ProjectReference Include="..\Securities-Daily-Interest-Accruals-Job\Securities-Daily-Interest-Accruals.csproj" />
     <ProjectReference Include="..\Securities-Interest-Engine\Securities-Interest-Engine.csproj" />
