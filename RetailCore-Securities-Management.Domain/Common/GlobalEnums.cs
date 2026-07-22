@@ -121,11 +121,30 @@ namespace RetailCore_Securities_Management.Domain.Common
 
     public enum MaturityProcessingStatus
     {
+        /// <summary>Not yet attempted by the Maturity Engine.</summary>
         Pending = 0,
+
+        /// <summary>Maturity Engine has locked the position and is settling it.</summary>
         Processing = 1,
+
+        /// <summary>Principal and coupon (if due) both fully received. Spec's "Matured".</summary>
         Completed = 2,
+
+        /// <summary>Technical/GL posting error — retryable, distinct from issuer non-payment.</summary>
         Failed = 3,
         PartiallyFailed = 4
+
+        /// <summary>Partial principal received (Examples doc Scenario 6). Position remains active.</summary>
+        PartiallySettled = 4,
+
+        /// <summary>Coupon received, principal not (Examples doc Scenario 4).</summary>
+        MaturedAwaitingRedemption = 5,
+
+        /// <summary>Principal received, coupon not (Examples doc Scenario 5).</summary>
+        CouponSettlementPending = 6,
+
+        /// <summary>Nothing received from the issuer (Examples doc Scenario 7).</summary>
+        MaturityDefaulted = 7
     }
 
     public enum ActivityStatus
