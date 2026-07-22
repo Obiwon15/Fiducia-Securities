@@ -1,8 +1,6 @@
 ﻿using Hangfire;
 using Microsoft.AspNetCore.Mvc;
-using RetailCore_Securities_Management.Domain.Common;
 using RetailCore_Securities_Management.Domain.Models;
-using Securities_Amortization.Services;
 using Securities_Coupon_Pay_Processing_Job;
 using Securities_Daily_Interest_Accruals_Job;
 using Securities_Interest_Engine.Services;
@@ -17,7 +15,6 @@ namespace RetailCore_Securities_Management.Api.Controllers.v1
     public class EodController : BaseApiController
     {
         private readonly IMarkToMarketProcessor _markToMarketProcessor;
-        private readonly IAmortizationService _amortizationService;
         private readonly IInterestAccrualService _interestAccrualService;
         private readonly ICouponPaymentEodService _couponPaymentEodService;
         private readonly IMaturityProcessorService _maturityProcessorService;
@@ -25,11 +22,10 @@ namespace RetailCore_Securities_Management.Api.Controllers.v1
         private readonly IOciRecyclingService _ociRecycling; 
         private readonly IInterestEngineService _interestEngineService;
 
-        public EodController(IMarkToMarketProcessor markToMarketProcessor, IInterestAccrualService interestAccrualService, IAmortizationService amortizationService, IMaturityProcessorService maturityProcessorService, ISettlementProcessor settlement, IOciRecyclingService ociRecycling, IInterestEngineService interestEngineService, ICouponPaymentEodService couponPaymentEodService)
+        public EodController(IMarkToMarketProcessor markToMarketProcessor, IInterestAccrualService interestAccrualService, IMaturityProcessorService maturityProcessorService, ISettlementProcessor settlement, IOciRecyclingService ociRecycling, IInterestEngineService interestEngineService, ICouponPaymentEodService couponPaymentEodService)
         {
             _markToMarketProcessor = markToMarketProcessor;
             _interestAccrualService = interestAccrualService;
-            _amortizationService = amortizationService;
             _maturityProcessorService = maturityProcessorService;
             _settlement = settlement;
             _ociRecycling = ociRecycling;
@@ -49,21 +45,21 @@ namespace RetailCore_Securities_Management.Api.Controllers.v1
         //    return Ok("Processing...");
         //}
 
-        [HttpGet("accruals")]
-        [ProducesResponseType(typeof(PagedResponse<AccrualDetailsResponse>), StatusCodes.Status200OK)]
-        public async Task<IActionResult> GetAccruals([FromQuery] DateTime? startDate, [FromQuery] DateTime? endDate, [FromQuery] string? securityCode, [FromQuery] Portfolio_Type_Category? portfolioType, [FromQuery] string? status, [FromQuery] int pageNumber = 1, [FromQuery] int pageSize = 20)
-        {
-            try
-            {
-                var response = await _interestAccrualService.GetAccruals(startDate, endDate, securityCode, portfolioType, status, pageNumber, pageSize);
+        //[HttpGet("accruals")]
+        //[ProducesResponseType(typeof(PagedResponse<AccrualDetailsResponse>), StatusCodes.Status200OK)]
+        //public async Task<IActionResult> GetAccruals([FromQuery] DateTime? startDate, [FromQuery] DateTime? endDate, [FromQuery] string? securityCode, [FromQuery] Portfolio_Type_Category? portfolioType, [FromQuery] string? status, [FromQuery] int pageNumber = 1, [FromQuery] int pageSize = 20)
+        //{
+        //    try
+        //    {
+        //        var response = await _interestAccrualService.GetAccruals(startDate, endDate, securityCode, portfolioType, status, pageNumber, pageSize);
 
-                return Ok(response);
-            }
-            catch (Exception ex)
-            {
-                return BadRequest(new { error = ex.Message });
-            }
-        }
+        //        return Ok(response);
+        //    }
+        //    catch (Exception ex)
+        //    {
+        //        return BadRequest(new { error = ex.Message });
+        //    }
+        //}
 
         /// <summary>
         /// EOD Coupon Payment Processing Engine.
