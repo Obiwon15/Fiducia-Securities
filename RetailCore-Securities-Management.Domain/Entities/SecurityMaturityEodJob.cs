@@ -44,6 +44,10 @@ namespace RetailCore_Securities_Management.Domain.Entities
         // Final coupon amount settled by CouponPaymentService on this attempt.
         // Zero if no coupon schedule existed (e.g. discount instruments) or nothing was received.
         public decimal CouponPaid { get; set; }
+        // Phase 0.4 — expected-vs-actual audit trail for partial/failed settlement (Scenarios 4-7).
+        public decimal ExpectedCoupon { get; set; }
+        public decimal OutstandingCoupon { get; set; }
+        public decimal OutstandingPrincipal { get; set; }
 
     }
 }
