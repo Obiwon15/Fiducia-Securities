@@ -19,6 +19,10 @@ namespace RetailCore_Securities_Management.Domain.Entities
         public string CBN_NostroAccount { get; set; }
         public string FaceValueAccount { get; set; }
         public string NewInvestmentAccount { get; set; }
+        // Captured at job-creation time from the same PortfolioCategory lookup used for the
+        // other GL accounts above, so the coupon leg (settled by this engine directly) always
+        // uses accounts resolved from the exact same row as the principal leg.
+        public string CouponRecievableAccount { get; set; }
         public Portfolio_Type_Category Category { get; set; }
         public string Currency { get; set; }
         public string JournalPayload { get; set; }
@@ -41,13 +45,14 @@ namespace RetailCore_Securities_Management.Domain.Entities
         public decimal PrincipalRedeemed { get; set; }
         public DateOnly SettlementDate { get; set; }
         public MaturityProcessingStatus MaturityProcessingStatus { get; set; }
-        // Final coupon amount settled by CouponPaymentService on this attempt.
+
+        // Final coupon amount settled by this engine's own coupon settlement method on this attempt.
         // Zero if no coupon schedule existed (e.g. discount instruments) or nothing was received.
         public decimal CouponPaid { get; set; }
+
         // Phase 0.4 — expected-vs-actual audit trail for partial/failed settlement (Scenarios 4-7).
         public decimal ExpectedCoupon { get; set; }
         public decimal OutstandingCoupon { get; set; }
         public decimal OutstandingPrincipal { get; set; }
-
     }
 }
