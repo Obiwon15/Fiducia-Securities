@@ -11,8 +11,7 @@ public interface ICouponPaymentService
     // maturityDate identifies the coupon schedule to settle (the instrument's true maturity date);
     // settlementDate is the date this attempt is being processed on — the two differ when this is
     // a retry of a previously partial/awaiting-redemption maturity.
-    Task<FinalCouponSettlementResult> ProcessFinalCouponForBooking(
-        Guid bookingId, DateOnly maturityDate, DateOnly settlementDate, EocRequestModel model);
+    Task<FinalCouponSettlementResult> ProcessFinalCouponForBooking(Guid bookingId, DateOnly maturityDate, DateOnly settlementDate, EocRequestModel model);
 }
 
 /// <summary>
