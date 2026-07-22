@@ -71,6 +71,7 @@ namespace Settlement_Processor.Service.Models
         public const string TRADE_CANCELLED = "TRADE_CANCELLED";
         public const string INSTRUMENT_INACTIVE = "INSTRUMENT_INACTIVE";
         public const string INSTRUMENT_MATURED = "INSTRUMENT_MATURED";
+        public const string MATURITY_PROCESSING_LOCK = "MATURITY_PROCESSING_LOCK";
         public const string JOURNAL_NOT_POSTED = "JOURNAL_NOT_POSTED";
         public const string INVALID_HIERARCHY_MAPPING = "INVALID_HIERARCHY_MAPPING";
         public const string SUB_PORTFOLIO_INACTIVE = "SUB_PORTFOLIO_INACTIVE";

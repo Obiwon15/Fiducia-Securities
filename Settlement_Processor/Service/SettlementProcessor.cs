@@ -264,6 +264,16 @@ namespace Settlement_Processor.Service
             if (booking.MaturityDate < businessDate)
                 return Fail(SettlementErrorCodes.INSTRUMENT_MATURED, $"Instrument matured on {booking.MaturityDate}");
 
+            // ── Maturity Processing Lock (Maturity Engine Step 2) ──
+            // The Maturity Engine locks a position while it is mid-settlement so a concurrent
+            // sale/transfer can't change the balance it's about to derecognise. Distinct from the
+            // date-based check above: this also blocks same-day settlement on the maturity date
+            // itself while a run is in progress, and blocks a retry day for a still-partially-
+            // settled position.
+            if (booking.MaturityProcessingStatus == MaturityProcessingStatus.Processing)
+                return Fail(SettlementErrorCodes.MATURITY_PROCESSING_LOCK,
+                    "Instrument is currently locked for maturity settlement");
+
             // ── Sub-Portfolio Validation ──
             if (booking.SubPortfolioId.HasValue)
             {
