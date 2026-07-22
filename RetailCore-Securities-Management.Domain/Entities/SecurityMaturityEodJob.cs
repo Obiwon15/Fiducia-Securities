@@ -36,12 +36,13 @@ namespace RetailCore_Securities_Management.Domain.Entities
         public string ISIN { get; set; }
         public Guid? SubPortfolioId { get; set; }
         public decimal BookValue { get; set; }
+        // Amount of principal actually redeemed on this attempt — may be less than FaceValue
+        // when settlement is partial (Examples doc Scenario 6).
         public decimal PrincipalRedeemed { get; set; }
         public DateOnly SettlementDate { get; set; }
         public MaturityProcessingStatus MaturityProcessingStatus { get; set; }
-
-        // Final coupon amount settled by CouponPaymentService on the maturity date.
-        // Zero if no coupon schedule existed for today (e.g. discount instruments).
+        // Final coupon amount settled by CouponPaymentService on this attempt.
+        // Zero if no coupon schedule existed (e.g. discount instruments) or nothing was received.
         public decimal CouponPaid { get; set; }
 
     }
