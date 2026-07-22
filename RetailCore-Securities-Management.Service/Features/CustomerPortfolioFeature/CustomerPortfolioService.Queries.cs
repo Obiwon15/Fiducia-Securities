@@ -1,4 +1,5 @@
 ﻿using RetailCore_Securities_Management.Domain.Entities;
+using RetailCore_Securities_Management.Domain.Entities.Booking;
 using RetailCore_Securities_Management.Domain.Models;
 using RetailCore_Securities_Management.Service.Features.CustomerPortfolioFeature.Model;
 using RetailCore_Securities_Management.Service.Util;
@@ -150,5 +151,40 @@ namespace RetailCore_Securities_Management.Service.Features.CustomerPortfolioFea
             return new AppResponse<SubAccount>(null, "Sub Account name should be provided");
         }
 
+        public async Task<PagedResponse<List<CustomerPortfolioTradeHistoryRow>>> GetTradeHistory(Guid portfolioId, CustomerPortfolioTradeHistoryFilter filter)
+        {
+            var portfolio = await _customerRepo.GetByIdAsync(portfolioId);
+            if (portfolio is null)
+                throw new ValidationException("Customer portfolio not found");
+
+            var records = await _repoSecurityTransaction.GetAllQueryable(t => t.CustomerPortfolioId == portfolioId.ToString(), null, null);
+            records = records.OrderByDescending(t => t.TradeDate).AsQueryable();
+
+            if (!string.IsNullOrWhiteSpace(filter.Search))
+                records = records.Where(t =>
+                    (t.TransactionId ?? "").ToLower().Contains(filter.Search.ToLower()) ||
+                    (t.JournalPostingReference ?? "").ToLower().Contains(filter.Search.ToLower()));
+
+            if (filter.Start_Date is not null)
+                records = records.Where(t => t.TradeDate >= DateOnly.FromDateTime(filter.Start_Date.Value));
+
+            if (filter.End_Date is not null)
+                records = records.Where(t => t.TradeDate <= DateOnly.FromDateTime(filter.End_Date.Value));
+
+            var count = records.Count();
+            var pagedResult = records.Paginate(filter.Page, filter.Page_Size).ToList();
+
+            var rows = pagedResult.Select(t => new CustomerPortfolioTradeHistoryRow
+            {
+                TradeType = (t.BookingTransactionType == BookingTransactionType.Sell || t.TradeDirection == TradeDirection.Sell)
+                    ? "Sell" : t.BookingTransactionType.ToString(),
+                TransactionId = t.TransactionId,
+                SecurityName = t.SecurityName,
+                Holdings = Math.Abs(t.FaceValue),
+                TransactionDate = t.TradeDate,
+            }).ToList();
+
+            return new PagedResponse<List<CustomerPortfolioTradeHistoryRow>>("Success", rows, count, filter.Page, filter.Page_Size);
+        }
     }
 }
