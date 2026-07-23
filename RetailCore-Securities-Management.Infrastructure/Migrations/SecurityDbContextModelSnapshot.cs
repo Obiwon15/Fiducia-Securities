@@ -922,6 +922,9 @@ namespace RetailCore_Securities_Management.Infrastructure.Migrations
                     b.Property<decimal>("AccruedInterest")
                         .HasColumnType("decimal(18,4)");
 
+                    b.Property<decimal?>("ActualPrincipalReceived")
+                        .HasColumnType("numeric");
+
                     b.Property<DateTime?>("ApprovedOn")
                         .HasColumnType("timestamp with time zone");
 
@@ -3956,6 +3959,9 @@ namespace RetailCore_Securities_Management.Infrastructure.Migrations
                     b.Property<decimal>("CouponPaid")
                         .HasColumnType("numeric");
 
+                    b.Property<string>("CouponRecievableAccount")
+                        .HasColumnType("text");
+
                     b.Property<DateTime>("Created_At")
                         .HasColumnType("timestamp with time zone");
 
@@ -3988,6 +3994,9 @@ namespace RetailCore_Securities_Management.Infrastructure.Migrations
 
                     b.Property<string>("EocRequestModel")
                         .HasColumnType("text");
+
+                    b.Property<decimal>("ExpectedCoupon")
+                        .HasColumnType("numeric");
 
                     b.Property<decimal>("FaceValue")
                         .HasColumnType("numeric");
@@ -4024,6 +4033,12 @@ namespace RetailCore_Securities_Management.Infrastructure.Migrations
 
                     b.Property<string>("NewInvestmentAccount")
                         .HasColumnType("text");
+
+                    b.Property<decimal>("OutstandingCoupon")
+                        .HasColumnType("numeric");
+
+                    b.Property<decimal>("OutstandingPrincipal")
+                        .HasColumnType("numeric");
 
                     b.Property<decimal>("PrincipalRedeemed")
                         .HasColumnType("numeric");

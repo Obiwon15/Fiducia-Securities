@@ -16,7 +16,6 @@ using RetailCore_Securities_Management.Domain.Entities.Booking;
 using RetailCore_Securities_Management.Domain.Entities.MarkToMarket;
 using RetailCore_Securities_Management.Service.Features.EirRecomputeFeature;
 using RetailCore_Securities_Management.Service.Util;
-using Securities_Amortization.Services;
 using Securities_Coupon_Pay_Processing_Job;
 using Securities_Daily_Interest_Accruals_Job;
 using Securities_Daily_Interest_Accruals_Job.Repositories;
@@ -225,7 +224,6 @@ builder.Services.AddHangfireServer();
 //background Jobs DI
 builder.Services.AddScoped<IMarkToMarketProcessor, MarkToMarketProcessor>();
 builder.Services.AddScoped<IOciRecyclingService, OciRecyclingService>();
-builder.Services.AddScoped<IAmortizationService, AmortizationService>();
 builder.Services.AddScoped<IEodRepository, EodRepository>();
 builder.Services.AddScoped<IInterestAccrualService, InterestAccrualService>();
 builder.Services.AddScoped<IInterestAccrualRepository, InterestAccrualRepository>();

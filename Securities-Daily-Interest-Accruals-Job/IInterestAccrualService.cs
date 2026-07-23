@@ -1,9 +1,0 @@
-using RetailCore_Securities_Management.Domain.Models;
-
-namespace Securities_Daily_Interest_Accruals_Job;
-
-public interface IInterestAccrualService
-{
-    Task ProcessDailyAccruals(EocRequestModel model);
-    public Task<PagedResponse<IReadOnlyCollection<AccrualDetailsResponse>>> GetAccruals(DateTime? startDate, DateTime? endDate, string? securityCode, Portfolio_Type_Category? portfolioType, string? status, int pageNumber = 1, int pageSize = 20);
-}

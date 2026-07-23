@@ -1,15 +1,11 @@
 ﻿using Microsoft.AspNetCore.Authorization;
 using Microsoft.OpenApi.Models;
 using RetailCore_Securities_Management.Api.Middlewares;
-using Serilog.Sinks.Elasticsearch;
+using RetailCore_Securities_Management.Domain.Models;
 using Serilog;
+using Serilog.Sinks.Elasticsearch;
 using System.Reflection;
 using System.Security.Claims;
-using RetailCore_Securities_Management.Domain.Models;
-using Microsoft.Extensions.Configuration;
-using RetailCore_Securities_Management.Service.Features.MarkToMarketFeature.BulkUploadMtm;
-using RetailCore_Securities_Management.Service.Features.MarkToMarketFeature;
-using Securities_Amortization.Services;
 
 
 namespace RetailCore_Securities_Management.Api
