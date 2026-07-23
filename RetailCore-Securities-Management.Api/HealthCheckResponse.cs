@@ -78,6 +78,5 @@ namespace RetailCore_Securities_Management.Api
             }
 
         }
-
     }
 }

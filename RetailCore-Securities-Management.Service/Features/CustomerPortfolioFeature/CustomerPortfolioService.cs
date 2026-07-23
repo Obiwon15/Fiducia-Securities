@@ -1,5 +1,6 @@
 ﻿using RetailCore_Securities_Management.Domain.Common;
 using RetailCore_Securities_Management.Domain.Entities;
+using RetailCore_Securities_Management.Domain.Entities.Booking;
 using RetailCore_Securities_Management.Domain.Models;
 using RetailCore_Securities_Management.Infrastructure;
 using RetailCore_Securities_Management.Service.Features.CustomerPortfolioFeature.Model;
@@ -14,13 +15,18 @@ namespace RetailCore_Securities_Management.Service.Features.CustomerPortfolioFea
         private readonly IGenericRepository<CustomerPortfolio> _customerRepo;
         private readonly IGenericRepository<CustomerPortfolioRequest> _repoRequest;
         private readonly IGenericRepository<SubAccount> _repoSubAccount;
+        private readonly IGenericRepository<SubAccountRequest> _repoSubAccountRequest;
+        private readonly IGenericRepository<SecurityTransaction> _repoSecurityTransaction;
 
-        public CustomerPortfolioService(IGenericRepository<CustomerPortfolio> customerRepo, IGenericRepository<CustomerPortfolioRequest> repoRequest, 
-            IGenericRepository<SubAccount> repoSubAccount)
+        public CustomerPortfolioService(IGenericRepository<CustomerPortfolio> customerRepo, IGenericRepository<CustomerPortfolioRequest> repoRequest,
+            IGenericRepository<SubAccount> repoSubAccount, IGenericRepository<SubAccountRequest> repoSubAccountRequest,
+            IGenericRepository<SecurityTransaction> repoSecurityTransaction)
         {
             _customerRepo = customerRepo;
             _repoRequest = repoRequest;
             _repoSubAccount = repoSubAccount;
+            _repoSubAccountRequest = repoSubAccountRequest;
+            _repoSecurityTransaction = repoSecurityTransaction;
         }
 
         public async Task<AppResponse<Guid>> AddCustomerPortfolio(CustomerPortfolioModel model, AppUser user)
@@ -31,9 +37,53 @@ namespace RetailCore_Securities_Management.Service.Features.CustomerPortfolioFea
 
                 return new AppResponse<Guid>(draftresult.data.Id, draftresult.message, null);
             }
+
+            if (model.IsSubAccount)
+                throw new ValidationException("Use the sub-account endpoint to create a sub-account");
+
             var result = await SaveRequest(model, RequestType.Create, "Create", user);
 
             return new AppResponse<Guid>(result.data.Id, result.message, null);
+        }
+
+        public async Task<AppResponse<Guid>> AddSubAccount(AddSubAccountModel model, AppUser user)
+        {
+            var parentPortfolio = await _customerRepo.GetByIdAsync(model.CustomerPortfolioId);
+            if (parentPortfolio is null)
+                throw new ValidationException("Customer portfolio not found");
+
+            var subAccountExists = await _repoSubAccount.GetBy(s => s.Name.ToLower().Trim() == model.Name.ToLower().Trim() && s.CustomerPortfolioId == parentPortfolio.Id);
+            if (subAccountExists is not null)
+                throw new ValidationException($"A sub-account with the name '{model.Name}' already exists.");
+
+            var options = new JsonSerializerOptions { PropertyNamingPolicy = JsonNamingPolicy.CamelCase };
+
+            var request = new SubAccountRequest();
+            CustomerPortfolioMappers.SubAccountRequestMapping(model, parentPortfolio, RequestType.Create, "Creation", user, options, request);
+            request.RequestStatus = RequestStatus.Approved;
+            request.Approved_By = user.FullName;
+            request.Approved_By_Id = user.UserId;
+            request.Approved_By_Branch_Id = user.BranchCode;
+            request.Approved_By_BranchName = user.BranchName;
+            request.ApprovedOn = DateTime.UtcNow;
+
+            await _repoSubAccountRequest.AddAsync(request);
+
+            var subAccount = CustomerPortfolioMappers.BuildSubAccount(model, request.RequestId);
+            subAccount.CustomerPortfolioId = parentPortfolio.Id;
+            subAccount.Created_By = user.FullName;
+            subAccount.Created_By_Id = user.UserId;
+            subAccount.Created_By_Branch = user.Branch;
+            subAccount.Created_By_BranchName = user.BranchName;
+            subAccount.ApprovedOn = DateTime.UtcNow;
+            subAccount.Approved_By = user.FullName;
+            subAccount.Approved_By_Id = user.UserId;
+            subAccount.Approved_By_Branch_Id = user.BranchCode;
+            subAccount.Approved_By_BranchName = user.BranchName;
+
+            await _repoSubAccount.AddAsync(subAccount);
+
+            return new AppResponse<Guid>(subAccount.Id, "Sub account created", null);
         }
 
         public async Task<AppResponse<Guid>> EditCustomerPortfolio(Guid custprotId, CustomerPortfolioModel model, AppUser user)

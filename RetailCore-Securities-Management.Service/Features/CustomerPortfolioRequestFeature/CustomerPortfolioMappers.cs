@@ -107,6 +107,38 @@ namespace RetailCore_Securities_Management.Service.Features.CustomerPortfolioReq
 
         //}
 
+        public static void SubAccountRequestMapping(AddSubAccountModel model, CustomerPortfolio parentPortfolio, RequestType requestType, string actiontype, AppUser user, JsonSerializerOptions options, SubAccountRequest request)
+        {
+            request.InitiatorId = Guid.Parse(user.UserId);
+            request.InitiatorName = user.FullName;
+            request.Created_By = user.FullName;
+            request.Created_By_Id = user.UserId;
+            request.Created_By_Branch = user.Branch;
+            request.Created_By_BranchName = user.BranchName;
+            request.RequestType = requestType;
+            request.MetaInfo = JsonSerializer.Serialize<AddSubAccountModel>(model, options);
+            request.RequestStatus = RequestStatus.Draft;
+            request.Request = $"{actiontype} of {model.Name} sub account";
+            request.Department = user.Department;
+            request.CustomerName = parentPortfolio.AccountName;
+            request.CustomerId = parentPortfolio.CustomerId;
+            request.AccountId = parentPortfolio.AccountId;
+            request.RequestId = model.RequestId ?? Guid.NewGuid();
+            request.CustomerPortfolioId = parentPortfolio.Id;
+        }
+
+        public static SubAccount BuildSubAccount(AddSubAccountModel model, Guid requestId)
+        {
+            return new SubAccount
+            {
+                Name = model.Name,
+                Description = model.Description,
+                Currency = model.Currency,
+                Amount = model.Amount,
+                RequestId = requestId,
+            };
+        }
+
         public static void RequestApprovalMapping(AppUser user, CustomerPortfolioRequest request)
         {
             request.RequestStatus = RequestStatus.Approved;

@@ -35,6 +35,15 @@ namespace RetailCore_Securities_Management.Api.Controllers.v1
         }
 
         [Permission(InvestmentPermissions.CREATE_CUSTOMER_PORTFOLIO)]
+        [HttpPost("subaccount/add")]
+        public async Task<IActionResult> AddSubAccount([FromBody] AddSubAccountModel model)
+        {
+            var result = await _service.AddSubAccount(model, CurrentUser);
+
+            return Ok(result);
+        }
+
+        [Permission(InvestmentPermissions.CREATE_CUSTOMER_PORTFOLIO)]
         [HttpPut("edit/{id}")]
         public async Task<IActionResult> Edit([FromBody] CustomerPortfolioModel model, Guid id)
         {
@@ -107,6 +116,14 @@ namespace RetailCore_Securities_Management.Api.Controllers.v1
         public async Task<IActionResult> GetSubAccountByName([FromQuery] string name, AppUser user)
         {
             var result = await _service.GetSubAccountByName(name, user);
+            return Ok(result);
+        }
+
+        [HttpPost("tradinghistory/{id}")]
+        [ProducesResponseType(typeof(PagedResponse<List<CustomerPortfolioTradeHistoryRow>>), 200)]
+        public async Task<IActionResult> TradingHistory([FromRoute] Guid id, [FromBody] CustomerPortfolioTradeHistoryFilter filter)
+        {
+            var result = await _service.GetTradeHistory(id, filter);
             return Ok(result);
         }
     }
