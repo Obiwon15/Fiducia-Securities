@@ -223,7 +223,7 @@ namespace RetailCore_Securities_Management.Service.Features.MarkToMarketFeature.
                 response.Errors.Add(BulkMtmImportResponseModel.FutureValuationDateError);
             }
 
-            var product = await _repoProduct.GetBy(x => x.ProductName == item.ProductName || x.InstrumentName == item.ProductName);
+            var product = await _repoProduct.GetBy(x => x.SecurityName == item.ProductName || x.InstrumentName == item.ProductName);
             if (product is null)
             {
                 response.Errors.Add("Instrument does not exist");
