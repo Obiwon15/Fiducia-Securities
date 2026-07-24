@@ -38,13 +38,13 @@ namespace RetailCore_Securities_Management.Service.Features.CustomerPortfolioFea
         public Guid SubAccountId { get; set; }
     }
 
-    public class SubAccountModel 
+    public class AddSubAccountModel
     {
-
+        public Guid CustomerPortfolioId { get; set; }
         public string Name { get; set; }
         public string Description { get; set; }
-        public Guid? RequestId { get; set; }
-        public string Currency {  get; set; }
+        public string Currency { get; set; }
         public decimal Amount { get; set; }
+        public Guid? RequestId { get; set; }
     }
 }

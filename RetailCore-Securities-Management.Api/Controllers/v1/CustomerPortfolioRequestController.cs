@@ -58,15 +58,6 @@ namespace RetailCore_Securities_Management.Api.Controllers.v1
             return Ok(result);
         }
 
-        //[Permission($"{InvestmentPermissions.CREATE_INVESTMENT_PRODUCT},{InvestmentPermissions.AUTHORIZE_INVESTMENT_PRODUCT_REQUESTS}")]
-        //[HttpPost("approve-subaccount")]
-        //public async Task<IActionResult> ApproveSubAccount([FromBody] ApproveSubAccountModel model, AppUser user)
-        //{
-
-        //    var response = await _service.ApproveSubAccount(model, user);
-        //    return Ok(response);
-        //}
-
         [Permission($"{InvestmentPermissions.APPROVE_CUSTOMER_PORTFOLIO},{InvestmentPermissions.CREATE_CUSTOMER_PORTFOLIO}")]
         [HttpPut("delete/{id}")]
         public async Task<IActionResult> Reject([FromRoute] Guid id)

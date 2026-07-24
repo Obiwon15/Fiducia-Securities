@@ -228,6 +228,7 @@ builder.Services.AddScoped<IEodRepository, EodRepository>();
 builder.Services.AddScoped<IInterestAccrualService, InterestAccrualService>();
 builder.Services.AddScoped<IInterestAccrualRepository, InterestAccrualRepository>();
 builder.Services.AddScoped<ICouponPaymentEodService, CouponPaymentEodService>();
+builder.Services.AddScoped<ICouponPaymentService, CouponPaymentService>();
 builder.Services.AddScoped<IMaturityProcessorService, MaturityProcessingService>();
 builder.Services.AddScoped<IGenericRepository<CouponSchedule>, GenericRepository<CouponSchedule>>();
 builder.Services.AddScoped<IGenericRepository<SecurityValuationEodEntry>, GenericRepository<SecurityValuationEodEntry>>();

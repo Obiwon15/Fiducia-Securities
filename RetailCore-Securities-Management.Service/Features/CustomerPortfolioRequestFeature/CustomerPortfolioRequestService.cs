@@ -113,30 +113,6 @@ namespace RetailCore_Securities_Management.Service.Features.CustomerPortfolioReq
             return new AppResponse<bool>(true, $"Customer Portfolio {record.RequestType.ToString()} approved", null);
         }
 
-        //public async Task<AppResponse<bool>> ApproveSubAccount(ApproveSubAccountModel model, AppUser user)
-        //{
-        //    var subAccount = await _subAccountRepository.GetBy(c => c.CustomerPortfolioId == model.CustomerPortfolioId && c.Id == model.SubAccountId);
-
-        //    if (subAccount == null)
-        //        return new AppResponse<bool>(false, "SubAccount not found");
-
-        //    if (subAccount.Status == RequestStatus.Approved || subAccount.Status == RequestStatus.InIssue)
-        //        return new AppResponse<bool>(true, "SubAccount is already in issue or approved");
-
-        //    subAccount.Status = RequestStatus.Approved;
-        //    subAccount.ApprovedOn = DateTime.UtcNow;
-        //    subAccount.Approved_By = user.FullName;
-        //    subAccount.Approved_By_Id = user.UserId;
-        //    subAccount.Approved_By_BranchName = user.BranchName;
-        //    subAccount.Created_By_Branch = user.Branch;
-
-
-        //    await _subAccountRepository.UpdateAsync(subAccount);
-
-        //    return new AppResponse<bool>(true, "SubAccount approved successfully");
-        //}
-
-
         public async Task<AppResponse<bool>> RejectRequest(Guid requestId, AppUser user, RejectRequestModel model)
         {
 
