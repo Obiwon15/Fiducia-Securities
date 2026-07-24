@@ -198,7 +198,7 @@ namespace Settlement_Processor.Service
             // being permanently excluded once marked Failed.
             var trades = await _securityTrxRepo.GetAsync(x =>
                 x.ValueDate == businessDate &&
-                x.SettlementStatus == SettlementStatus.UnSettled &&
+                 x.SettlementStatus != SettlementStatus.Settled &&
                 x.IsCompleted == true &&
                 !x.IsJournalPosted);
 
