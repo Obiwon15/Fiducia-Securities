@@ -8,9 +8,10 @@ using RetailCore_Securities_Management.Service.Features.EocLogFeature;
 using RetailCore_Securities_Management.Service.Features.JournalPostingFeatures;
 using RetailCore_Securities_Management.Service.Features.JournalPostingFeatures.Models;
 using RetailCore_Securities_Management.Service.Features.LoginFeature;
+using RetailCore_Securities_Management.Service.Util;
 using System.ComponentModel.DataAnnotations;
-using System.Text.Json;
 using System.Globalization;
+using System.Text.Json;
 
 namespace Securities_OCI_Recycling_Job.Services
 {
@@ -522,20 +523,23 @@ namespace Securities_OCI_Recycling_Job.Services
             };
         }
 
-        private async Task<PortfolioCategory?> ResolveGlMapping(SecurityBooking booking, Product product)
-        {
-            var sanitized = product.InstrumentName?.Replace(" ", "_");
-            if (string.IsNullOrEmpty(sanitized) ||
-                !Enum.TryParse<Security_Category>(sanitized, out var subCategory))
-                return null;
+        //private async Task<PortfolioCategory?> ResolveGlMapping(SecurityBooking booking, Product product)
+        //{
+        //    var sanitized = product.InstrumentName?.Replace(" ", "_");
+        //    if (string.IsNullOrEmpty(sanitized) ||
+        //        !Enum.TryParse<Security_Category>(sanitized, out var subCategory))
+        //        return null;
 
-            var matches = await _portfolioCategoryRepo.GetAsync(c =>
-                c.Category == Portfolio_Type_Category.FVOCI &&
-                c.Sub_Category == subCategory &&
-                !c.Deleted);
+        //    var matches = await _portfolioCategoryRepo.GetAsync(c =>
+        //        c.Category == Portfolio_Type_Category.FVOCI &&
+        //        c.Sub_Category == subCategory &&
+        //        !c.Deleted);
 
-            return matches.FirstOrDefault();
-        }
+        //    return matches.FirstOrDefault();
+        //}
+
+        private Task<PortfolioCategory?> ResolveGlMapping(SecurityBooking booking, Product product) =>
+            PortfolioCategoryResolver.ResolveAsync(_portfolioCategoryRepo, Portfolio_Type_Category.FVOCI, product.InstrumentName);
 
         private async Task PublishLog(EocRequestModel model, string status, string message,
             bool hasEnded, int success, int failed, bool isSuccess)

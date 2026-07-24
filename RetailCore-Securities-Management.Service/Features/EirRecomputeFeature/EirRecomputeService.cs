@@ -1,7 +1,9 @@
 using Microsoft.Extensions.Logging;
 using RetailCore_Securities_Management.Domain.Entities;
 using RetailCore_Securities_Management.Domain.Entities.Booking;
+using RetailCore_Securities_Management.Domain.Entities.GLMapping;
 using RetailCore_Securities_Management.Infrastructure;
+using RetailCore_Securities_Management.Service.Util;
 using Securities.Functions.Features.Bonds;
 
 namespace RetailCore_Securities_Management.Service.Features.EirRecomputeFeature
@@ -9,25 +11,31 @@ namespace RetailCore_Securities_Management.Service.Features.EirRecomputeFeature
     /// <inheritdoc />
     public class EirRecomputeService : IEirRecomputeService
     {
-        private readonly IGenericRepository<SecurityBooking>    _bookingRepo;
-        private readonly IGenericRepository<Product>            _productRepo;
+        private readonly IGenericRepository<SecurityBooking> _bookingRepo;
+        private readonly IGenericRepository<Product> _productRepo;
+        private readonly IGenericRepository<PortfolioCategory> _portfolioCategoryRepo;
+        private readonly IGenericRepository<SubPortfolio> _subPortfolioRepo;
         private readonly IGenericRepository<EirRecomputeAuditLog> _auditRepo;
-        private readonly ILogger<EirRecomputeService>           _logger;
+        private readonly ILogger<EirRecomputeService> _logger;
 
         // Tolerance used in the PV check inside BondsCalculator.ComputePortfolioEir.
         // Stored in the audit log for traceability (PRD §9).
         private const decimal EirTolerance = 0.01m;
 
         public EirRecomputeService(
-            IGenericRepository<SecurityBooking>      bookingRepo,
-            IGenericRepository<Product>              productRepo,
+            IGenericRepository<SecurityBooking> bookingRepo,
+            IGenericRepository<Product> productRepo,
+            IGenericRepository<PortfolioCategory> portfolioCategoryRepo,
+            IGenericRepository<SubPortfolio> subPortfolioRepo,
             IGenericRepository<EirRecomputeAuditLog> auditRepo,
-            ILogger<EirRecomputeService>             logger)
+            ILogger<EirRecomputeService> logger)
         {
             _bookingRepo = bookingRepo;
             _productRepo = productRepo;
-            _auditRepo   = auditRepo;
-            _logger      = logger;
+            _portfolioCategoryRepo = portfolioCategoryRepo;
+            _subPortfolioRepo = subPortfolioRepo;
+            _auditRepo = auditRepo;
+            _logger = logger;
         }
 
         /// <inheritdoc />
@@ -74,26 +82,26 @@ namespace RetailCore_Securities_Management.Service.Features.EirRecomputeFeature
         // ────────────────────────────────────────────────────────────────────
         private async Task ProcessOneHoldingAsync(
             SecurityBooking booking,
-            DateOnly        businessDate,
-            string          batchId,
+            DateOnly businessDate,
+            string batchId,
             EirRecomputeResult result)
         {
             var previousEir = booking.PortfolioEIR;
             var audit = new EirRecomputeAuditLog
             {
-                Id              = Guid.NewGuid(),
-                BookingId       = booking.Id,
-                Portfolio       = booking.Portfolio_Type_Category,
-                SubPortfolioId  = booking.SubPortfolioId,
-                InstrumentCode  = booking.SecurityCode,
-                PreviousEIR     = previousEir,
-                BookValueUsed   = booking.BookValue,
-                FaceValueUsed   = booking.FaceValue,
+                Id = Guid.NewGuid(),
+                BookingId = booking.Id,
+                Portfolio = booking.Portfolio_Type_Category,
+                SubPortfolioId = booking.SubPortfolioId,
+                InstrumentCode = booking.SecurityCode,
+                PreviousEIR = previousEir,
+                BookValueUsed = booking.BookValue,
+                FaceValueUsed = booking.FaceValue,
                 RemainingTenorDays = 0,   // set below after product is loaded
-                ToleranceUsed   = EirTolerance,
+                ToleranceUsed = EirTolerance,
                 IterationsCount = 0,      // BondsCalculator uses Financial.Yield internally — count not exposed
-                BatchId         = batchId,
-                Timestamp       = DateTime.UtcNow
+                BatchId = batchId,
+                Timestamp = DateTime.UtcNow
             };
 
             try
@@ -105,6 +113,28 @@ namespace RetailCore_Securities_Management.Service.Features.EirRecomputeFeature
                     await FailHolding(booking, audit, result,
                         $"Product {booking.ProductId} not found for booking {booking.Id}");
                     return;
+                }
+
+                // ── §5.1 Portfolio (GL mapping) exists and is active ──────
+                var portfolioCategory = await PortfolioCategoryResolver.ResolveAsync(
+                    _portfolioCategoryRepo, booking.Portfolio_Type_Category, product.InstrumentName, requireActive: true);
+                if (portfolioCategory == null)
+                {
+                    await FailHolding(booking, audit, result,
+                        $"Portfolio GL mapping not found or inactive for {product.SecurityCode} ({booking.Portfolio_Type_Category})");
+                    return;
+                }
+
+                // ── §5.1 Sub-Portfolio exists and is active ───────────────
+                if (booking.SubPortfolioId.HasValue)
+                {
+                    var subPortfolio = await _subPortfolioRepo.GetByIdAsync(booking.SubPortfolioId.Value);
+                    if (subPortfolio == null || subPortfolio.Status != SubPortfolioStatus.Active)
+                    {
+                        await FailHolding(booking, audit, result,
+                            $"Sub-Portfolio {booking.SubPortfolioId} not found or inactive for booking {booking.Id}");
+                        return;
+                    }
                 }
 
                 // ── §5.3 Schedule validation ──────────────────────────────
@@ -147,23 +177,23 @@ namespace RetailCore_Securities_Management.Service.Features.EirRecomputeFeature
                 // PV(future cashflows at EIR) = current BookValue.
                 // Throws InvalidOperationException if PV check fails convergence tolerance.
                 var newEir = BondsCalculator.ComputePortfolioEir(
-                    bookValue:      booking.BookValue,
-                    totalFace:      booking.FaceValue,
-                    couponRate:     product.CouponRate.Value,
-                    valuationDate:  businessDate,
-                    maturityDate:   product.MaturityDate,
-                    interval:       (int)product.CouponFrequency.Value,
-                    countBasis:     (int)product.CountBasis);
+                    bookValue: booking.BookValue,
+                    totalFace: booking.FaceValue,
+                    couponRate: product.CouponRate.Value,
+                    valuationDate: businessDate,
+                    maturityDate: product.MaturityDate,
+                    interval: (int)product.CouponFrequency.Value,
+                    countBasis: (int)product.CountBasis);
 
                 // ── §7.1 Persist EIR ──────────────────────────────────────
-                booking.PortfolioEIR            = newEir;
+                booking.PortfolioEIR = newEir;
                 booking.EIR_Last_Recompute_Date = businessDate;
-                booking.EIR_Recompute_Flag      = false;   // §7.3 Clear flag
+                booking.EIR_Recompute_Flag = false;   // §7.3 Clear flag
                 await _bookingRepo.UpdateAsync(booking);
 
                 // ── §9 Write audit log ────────────────────────────────────
-                audit.NewEIR   = newEir;
-                audit.Status   = EirRecomputeStatus.Success;
+                audit.NewEIR = newEir;
+                audit.Status = EirRecomputeStatus.Success;
                 await _auditRepo.AddAsync(audit);
 
                 result.SuccessCount++;
@@ -182,15 +212,15 @@ namespace RetailCore_Securities_Management.Service.Features.EirRecomputeFeature
         // ── Helpers ──────────────────────────────────────────────────────────
 
         private async Task FailHolding(
-            SecurityBooking    booking,
+            SecurityBooking booking,
             EirRecomputeAuditLog audit,
             EirRecomputeResult result,
-            string             reason)
+            string reason)
         {
             // Flag stays TRUE so a retry (next settlement run or manual) can pick it up.
-            audit.NewEIR         = booking.PortfolioEIR; // unchanged
-            audit.Status         = EirRecomputeStatus.Failed;
-            audit.FailureReason  = reason;
+            audit.NewEIR = booking.PortfolioEIR; // unchanged
+            audit.Status = EirRecomputeStatus.Failed;
+            audit.FailureReason = reason;
 
             try { await _auditRepo.AddAsync(audit); }
             catch (Exception auditEx)
@@ -208,18 +238,18 @@ namespace RetailCore_Securities_Management.Service.Features.EirRecomputeFeature
         }
 
         private async Task SkipHolding(
-            SecurityBooking    booking,
+            SecurityBooking booking,
             EirRecomputeAuditLog audit,
             EirRecomputeResult result,
-            string             reason)
+            string reason)
         {
             // Clear the flag — this is a structural skip, not a transient failure.
             // A matured instrument or one missing config will not benefit from a retry.
             booking.EIR_Recompute_Flag = false;
             await _bookingRepo.UpdateAsync(booking);
 
-            audit.NewEIR        = booking.PortfolioEIR;
-            audit.Status        = EirRecomputeStatus.Failed;
+            audit.NewEIR = booking.PortfolioEIR;
+            audit.Status = EirRecomputeStatus.Failed;
             audit.FailureReason = reason;
 
             try { await _auditRepo.AddAsync(audit); }

@@ -26,6 +26,7 @@ namespace Securities_Revaluation_Job.Services
         private readonly IGenericRepository<PortfolioCategory> _portfolioCategoryRepo;
         private readonly IGenericRepository<SubPortfolio> _subPortfolioRepo;
         private readonly IGenericRepository<SecurityValuationEodEntry> _valuationEntryRepo;
+        private readonly IGenericRepository<CouponAccrualAndAmortizationEod> _interestEngineEodRepo;
         private readonly IJournalPostService _journalPostService;
         private readonly IEocLogService _eocLogService;
         private readonly ILoginService _loginService;
@@ -39,6 +40,7 @@ namespace Securities_Revaluation_Job.Services
             IGenericRepository<PortfolioCategory> portfolioCategoryRepo,
             IGenericRepository<SubPortfolio> subPortfolioRepo,
             IGenericRepository<SecurityValuationEodEntry> valuationEntryRepo,
+            IGenericRepository<CouponAccrualAndAmortizationEod> interestEngineEodRepo,
             IJournalPostService journalPostService,
             IEocLogService eocLogService,
             ILoginService loginService,
@@ -51,6 +53,7 @@ namespace Securities_Revaluation_Job.Services
             _portfolioCategoryRepo = portfolioCategoryRepo;
             _subPortfolioRepo = subPortfolioRepo;
             _valuationEntryRepo = valuationEntryRepo;
+            _interestEngineEodRepo = interestEngineEodRepo;
             _journalPostService = journalPostService;
             _eocLogService = eocLogService;
             _loginService = loginService;
@@ -63,20 +66,20 @@ namespace Securities_Revaluation_Job.Services
                 "Mark-to-Market Processing started - RunId: {RunId}, Date: {Date}, ForceRerun: {ForceRerun}",
                 model.eocRunId, model.coreBankingDate, model.ForceRerun);
 
-           await _eocLogService.PublishEocActivityLog(new EocActivityLogModel
-             {
-                 RequestModel = model,
-                 ActivityStatus = "Initiated",
-                 LogMessage = $"Mark-to-Market EOC process has started for date {model.coreBankingDate}",
-                 LogLevel = LogLevel.Information.ToString(),
-                 AuditLogToken = "Null",
-                 ImpactedDatabaseTables = new List<string> { "SecurityBookings", "MarkToMarketInstruments", "SubPortfolios" },
-                 HasActivityRunEnded = false,
-                 TotalSuccessful = 0,
-                 TotalFailed = 0,
-                 IsSuccess = true,
-                 LogObjects = new List<LogObject>()
-             });
+            await _eocLogService.PublishEocActivityLog(new EocActivityLogModel
+            {
+                RequestModel = model,
+                ActivityStatus = "Initiated",
+                LogMessage = $"Mark-to-Market EOC process has started for date {model.coreBankingDate}",
+                LogLevel = LogLevel.Information.ToString(),
+                AuditLogToken = "Null",
+                ImpactedDatabaseTables = new List<string> { "SecurityBookings", "MarkToMarketInstruments", "SubPortfolios" },
+                HasActivityRunEnded = false,
+                TotalSuccessful = 0,
+                TotalFailed = 0,
+                IsSuccess = true,
+                LogObjects = new List<LogObject>()
+            });
 
             try
             {
@@ -133,6 +136,34 @@ namespace Securities_Revaluation_Job.Services
             _logger.LogInformation(
                 "Starting MTM adjustments - RunId: {RunId}, BusinessDate: {Date}, PriceTolerance: {Tolerance} day(s)",
                 model.eocRunId, businessDate, toleranceDays);
+
+            // ── 0. Verify the Interest Engine has run for this business date ────
+            // Valuation must use BookValue after the Interest Engine's daily accrual/amortization
+            // (PRD: "Runs after: EIR Recompute, Interest Engine"). At least one accrual record for
+            // today is used as the completion signal, consistent with the same-style check the
+            // Maturity Engine already uses for its own Valuation/OCI upstream dependencies.
+            var interestEngineRanToday = await _interestEngineEodRepo.GetBy(x => x.AccrualDate == businessDate);
+            if (interestEngineRanToday == null)
+            {
+                _logger.LogWarning(
+                    "Interest Engine has not completed for {Date} — Valuation aborted. RunId: {RunId}",
+                    businessDate, model.eocRunId);
+                await _eocLogService.PublishEocActivityLog(new EocActivityLogModel
+                {
+                    RequestModel = model,
+                    ActivityStatus = "Failed",
+                    LogMessage = $"Aborted: Interest Engine has not completed for {businessDate}",
+                    LogLevel = LogLevel.Warning.ToString(),
+                    AuditLogToken = "Null",
+                    ImpactedDatabaseTables = new List<string> { "SecurityBookings" },
+                    HasActivityRunEnded = true,
+                    TotalSuccessful = 0,
+                    TotalFailed = 0,
+                    IsSuccess = false,
+                    LogObjects = new List<LogObject>()
+                });
+                return;
+            }
 
             // ── 1. Load approved MTM instruments for the business date ─────────
             var allInstruments = await _mtmInstrumentRepo.GetAsync(i =>
@@ -249,30 +280,15 @@ namespace Securities_Revaluation_Job.Services
                     var marketPrice = mtmInstrument.NewPrice!.Value;
 
                     // ── GL mapping lookup (dynamic — uses booking's portfolio type) ─
-                    var sanitizedInstrumentName = product.InstrumentName.Replace(" ", "_");
-                    if (!Enum.TryParse<Security_Category>(sanitizedInstrumentName, out var securityCategory))
-                    {
-                        _logger.LogWarning(
-                            "Cannot parse Security_Category for {Name} — BookingId: {Id}, RunId: {RunId}",
-                            product.InstrumentName, booking.Id, model.eocRunId);
-                        booking.ValuationStatus = ValuationStatus.Failed_Validation;
-                        booking.ValuationDate = businessDate;
-                        bookingsToUpdate.Add(booking);
-                        failedCount++;
-                        continue;
-                    }
+                    var portfolioCategory = await PortfolioCategoryResolver.ResolveAsync(
+                        _portfolioCategoryRepo, booking.Portfolio_Type_Category, product.InstrumentName);
 
-                    var portfolioCategoryMatches = await _portfolioCategoryRepo.GetAsync(c =>
-                        c.Category == booking.Portfolio_Type_Category &&
-                        c.Sub_Category == securityCategory &&
-                        !c.Deleted);
-
-                    var portfolioCategory = portfolioCategoryMatches.FirstOrDefault();
                     if (portfolioCategory == null)
                     {
                         _logger.LogWarning(
                             "GL mapping not found — BookingId: {Id}, Portfolio: {Portfolio}, SubCategory: {Sub}, RunId: {RunId}",
-                            booking.Id, booking.Portfolio_Type_Category, securityCategory, model.eocRunId);
+                            booking.Id, booking.Portfolio_Type_Category,
+                            PortfolioCategoryResolver.ParseSubCategory(product.InstrumentName), model.eocRunId);
                         booking.ValuationStatus = ValuationStatus.Failed_Validation;
                         booking.ValuationDate = businessDate;
                         bookingsToUpdate.Add(booking);
@@ -291,12 +307,15 @@ namespace Securities_Revaluation_Job.Services
                         movementToPost = currentFairValue - previousFairValue;
                     else
                     {
-                        // Long: unrealised G/L = FairValue − CarryingAmount (BookValue after Interest Engine)
-                        var bookValue = booking.FaceValue + booking.Premium - booking.Discount;
-
+                        // Long: unrealised G/L = FairValue − CarryingAmount (BookValue after Interest Engine).
+                        // Read booking.BookValue directly — it's what the Interest Engine maintains daily
+                        // (ClosingBookValue = OpeningBookValue + DailyAmortization). Recomputing from
+                        // FaceValue + Premium - Discount here would use stale Premium/Discount fields,
+                        // since the Interest Engine only ever updates BookValue and Discount_Premium,
+                        // never the separate Premium/Discount fields.
                         // For non-interest-bearing instruments use the discount calculator delta
                         movementToPost = booking.ProductType == ProductType.InterestBearing
-                            ? currentFairValue - bookValue
+                            ? currentFairValue - booking.BookValue
                             : DiscountsCalculator.CalculateMtmAdjustmentAmt_EOD(marketPrice, booking.Price, booking.Position);
                     }
 
@@ -322,7 +341,9 @@ namespace Securities_Revaluation_Job.Services
                     booking.ValuationStatus = ValuationStatus.Valued;
                     booking.Mtm_Adjustment_Amount = movementToPost;
                     booking.Price = marketPrice;
-                    booking.WeightedAverage = marketPrice;
+                    // WeightedAverage is the cost-basis weighted average price (BookValue/FaceValue
+                    // × 100, set by Trade Settlement) — it is not the market price. Valuation must
+                    // not overwrite it; doing so was clobbering the cost basis other flows rely on.
 
                     if (booking.Portfolio_Type_Category == Portfolio_Type_Category.FVPL)
                         booking.BookValue = currentFairValue;
@@ -474,10 +495,10 @@ namespace Securities_Revaluation_Job.Services
                 reconciliationRemarks =
                     $"EOD Valuation — {product.InstrumentName} — {booking.Portfolio_Type_Category}",
                 transactionCategory = TransactionCategory.SI,
-                    // Old values retained for reference:
-                    // transactionSubSource = TransactionSubSource.WithinBankTransfer,
-                    // valueDate = DateOnly.FromDateTime(DateTime.Now),
-                    // ChannelId = "EOC_001"
+                // Old values retained for reference:
+                // transactionSubSource = TransactionSubSource.WithinBankTransfer,
+                // valueDate = DateOnly.FromDateTime(DateTime.Now),
+                // ChannelId = "EOC_001"
                 transactionSubSource = TransactionSubSource.PURCHASEOFSECURITIES,
                 valueDate = DateOnly.Parse(model.coreBankingDate),
                 ChannelId = "MTM_001"
@@ -593,19 +614,19 @@ namespace Securities_Revaluation_Job.Services
             }
 
             // DR = CR balance check
-            var totalDebits  = journal.debitEntries.Sum(d => d.debitAmount);
+            var totalDebits = journal.debitEntries.Sum(d => d.debitAmount);
             var totalCredits = journal.creditEntries.Sum(c => c.creditAmount);
             if (Math.Abs(totalDebits - totalCredits) > 0.000001m)
                 throw new ValidationException(
                     $"Journal imbalance for booking {booking.Id}. DR={totalDebits}, CR={totalCredits}");
 
             var eodUser = Environment.GetEnvironmentVariable(EnvNames.EodUser);
-            journal.approvedBy             = eodUser;
-            journal.postedBy               = eodUser;
-            journal.InitiatedBy            = eodUser;
-            journal.InitiatedByBranchCode  = model.branchName ?? Guid.Empty.ToString();
-            journal.PostedByBranchCode     = journal.InitiatedByBranchCode;
-            journal.ApprovedByBranchCode   = model.branchName ?? Guid.Empty.ToString();
+            journal.approvedBy = eodUser;
+            journal.postedBy = eodUser;
+            journal.InitiatedBy = eodUser;
+            journal.InitiatedByBranchCode = model.branchName ?? Guid.Empty.ToString();
+            journal.PostedByBranchCode = journal.InitiatedByBranchCode;
+            journal.ApprovedByBranchCode = model.branchName ?? Guid.Empty.ToString();
 
             var token = await _loginService.SystemUserLogin(model);
             var postResult = await _journalPostService.PostJournal(journal, null, token.access);
@@ -643,11 +664,11 @@ namespace Securities_Revaluation_Job.Services
                     var allBookings = (await _bookingRepo.GetAsync(b =>
                         b.SubPortfolioId == subPortfolioId && !b.Deleted)).ToList();
 
-                    subPortfolio.TotalFaceValue          = allBookings.Sum(b => b.FaceValue);
-                    subPortfolio.TotalBookValue          = allBookings.Sum(b => b.BookValue);
-                    subPortfolio.TotalFairValue          = allBookings.Sum(b => b.FairValue);
+                    subPortfolio.TotalFaceValue = allBookings.Sum(b => b.FaceValue);
+                    subPortfolio.TotalBookValue = allBookings.Sum(b => b.BookValue);
+                    subPortfolio.TotalFairValue = allBookings.Sum(b => b.FairValue);
                     subPortfolio.TotalUnrealisedGainLoss = allBookings.Sum(b => b.UnrealisedGainLoss);
-                    subPortfolio.LastAggregatedAt        = DateTime.UtcNow;
+                    subPortfolio.LastAggregatedAt = DateTime.UtcNow;
 
                     await _subPortfolioRepo.UpdateAsync(subPortfolio);
 

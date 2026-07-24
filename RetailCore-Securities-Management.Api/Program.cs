@@ -8,22 +8,20 @@ using Microsoft.Extensions.FileProviders;
 using RetailCore_Securities_Management.Api;
 using RetailCore_Securities_Management.Api.Extentions;
 using RetailCore_Securities_Management.Api.Middlewares;
+using RetailCore_Securities_Management.Domain.Entities.Booking;
+using RetailCore_Securities_Management.Domain.Entities.MarkToMarket;
 using RetailCore_Securities_Management.Domain.Models;
 using RetailCore_Securities_Management.Infrastructure;
 using RetailCore_Securities_Management.Infrastructure.Data;
 using RetailCore_Securities_Management.Service;
-using RetailCore_Securities_Management.Domain.Entities.Booking;
-using RetailCore_Securities_Management.Domain.Entities.MarkToMarket;
 using RetailCore_Securities_Management.Service.Features.EirRecomputeFeature;
 using RetailCore_Securities_Management.Service.Util;
-using Securities_Amortization.Services;
 using Securities_Coupon_Pay_Processing_Job;
-using Securities_Daily_Interest_Accruals_Job;
-using Securities_Daily_Interest_Accruals_Job.Repositories;
 using Securities_Interest_Engine.Services;
 using Securities_Maturity_Processing.Services;
 using Securities_OCI_Recycling_Job.Services;
 using Securities_Revaluation_Job.Services;
+using Securities_Snapshot_Freeze_Job.Services;
 using Serilog;
 using Settlement_Processor.Service;
 using Swashbuckle.AspNetCore.SwaggerUI;
@@ -225,12 +223,9 @@ builder.Services.AddHangfireServer();
 //background Jobs DI
 builder.Services.AddScoped<IMarkToMarketProcessor, MarkToMarketProcessor>();
 builder.Services.AddScoped<IOciRecyclingService, OciRecyclingService>();
-builder.Services.AddScoped<IAmortizationService, AmortizationService>();
+builder.Services.AddScoped<ISnapshotFreezeService, SnapshotFreezeService>();
 builder.Services.AddScoped<IEodRepository, EodRepository>();
-builder.Services.AddScoped<IInterestAccrualService, InterestAccrualService>();
-builder.Services.AddScoped<IInterestAccrualRepository, InterestAccrualRepository>();
 builder.Services.AddScoped<ICouponPaymentEodService, CouponPaymentEodService>();
-builder.Services.AddScoped<ICouponPaymentService, CouponPaymentService>();
 builder.Services.AddScoped<IMaturityProcessorService, MaturityProcessingService>();
 builder.Services.AddScoped<IGenericRepository<CouponSchedule>, GenericRepository<CouponSchedule>>();
 builder.Services.AddScoped<IGenericRepository<SecurityValuationEodEntry>, GenericRepository<SecurityValuationEodEntry>>();
@@ -332,27 +327,28 @@ using (var scope = app.Services.CreateScope())
 
 app.UseMiddleware<ClientInfoMiddleware>();
 
-using (var scope = app.Services.CreateScope())
-{
-    var recurringJobs = scope.ServiceProvider.GetRequiredService<IRecurringJobManager>();
+//This is to trigger settlement automatically on the settlement date. This is to avoid any delay in settlement processing.
+//using (var scope = app.Services.CreateScope())
+//{
+//    var recurringJobs = scope.ServiceProvider.GetRequiredService<IRecurringJobManager>();
 
-    // Read cron from config — default: 17:00 (5 PM) every weekday.
-    // Override in appsettings.json → CronExpressions:EodSettlementCron.
-    // Examples: "0 17 * * 1-5" = 5 PM Mon-Fri | "0 * * * *" = every hour.
-    var settlementCron = builder.Configuration.GetValue<string>("CronExpressions:EodSettlementCron")
-        ?? "0 17 * * 1-5";
+//    // Read cron from config — default: 17:00 (5 PM) every weekday.
+//    // Override in appsettings.json → CronExpressions:EodSettlementCron.
+//    // Examples: "0 17 * * 1-5" = 5 PM Mon-Fri | "0 * * * *" = every hour.
+//    var settlementCron = builder.Configuration.GetValue<string>("CronExpressions:EodSettlementCron")
+//        ?? "0 17 * * 1-5";
 
-    recurringJobs.AddOrUpdate<ISettlementProcessor>(
-        "EOD-Settlement-Job",
-        x => x.ProcessAsync(null),
-        settlementCron
+//    recurringJobs.AddOrUpdate<ISettlementProcessor>(
+//        "EOD-Settlement-Job",
+//        x => x.ProcessAsync(null),
+//        settlementCron
 
-    //recurringJobs.AddOrUpdate<ISettlementProcessor>(
-    //    "EOD-Settlement-Job",
-    //    x => x.ProcessAsync(null),
-    //    Cron.Hourly // runs every 2 hours, every day
-    );
-}
+//    //recurringJobs.AddOrUpdate<ISettlementProcessor>(
+//    //    "EOD-Settlement-Job",
+//    //    x => x.ProcessAsync(null),
+//    //    Cron.Hourly // runs every 2 hours, every day
+//    );
+//}
 
 app.UseHangfireDashboard("/hangfire");
 

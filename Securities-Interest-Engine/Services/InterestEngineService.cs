@@ -9,6 +9,7 @@ using RetailCore_Securities_Management.Service.Features.EocLogFeature;
 using RetailCore_Securities_Management.Service.Features.JournalPostingFeatures;
 using RetailCore_Securities_Management.Service.Features.JournalPostingFeatures.Models;
 using RetailCore_Securities_Management.Service.Features.LoginFeature;
+using RetailCore_Securities_Management.Service.Util;
 using System.ComponentModel.DataAnnotations;
 
 namespace Securities_Interest_Engine.Services
@@ -204,6 +205,18 @@ namespace Securities_Interest_Engine.Services
                         }
 
                         var closingBV = openingBV + dailyAmortization;
+
+                        // True-up on the maturity date: "At maturity: Book Value = Face Value.
+                        // Always." (PRD). The formula-driven amortization converges toward Face
+                        // Value but can leave a few cents of rounding drift over the life of the
+                        // bond — the final day's amortization absorbs whatever remains so the
+                        // Maturity Engine redeems against an exact, not approximate, book value.
+                        if (today >= product.MaturityDate)
+                        {
+                            dailyAmortization = booking.FaceValue - openingBV;
+                            closingBV = booking.FaceValue;
+                            dailyEirInterest = dailyCouponAccrual + dailyAmortization;
+                        }
 
                         if (dailyCouponAccrual < MinAmortizationThreshold)
                         {
@@ -518,20 +531,23 @@ namespace Securities_Interest_Engine.Services
             };
         }
 
-        private async Task<PortfolioCategory?> ResolveGlMapping(SecurityBooking booking, Product product)
-        {
-            var sanitized = product.InstrumentName?.Replace(" ", "_");
-            if (string.IsNullOrEmpty(sanitized) ||
-                !Enum.TryParse<Security_Category>(sanitized, out var subCategory))
-                return null;
+        //private async Task<PortfolioCategory?> ResolveGlMapping(SecurityBooking booking, Product product)
+        //{
+        //    var sanitized = product.InstrumentName?.Replace(" ", "_");
+        //    if (string.IsNullOrEmpty(sanitized) ||
+        //        !Enum.TryParse<Security_Category>(sanitized, out var subCategory))
+        //        return null;
 
-            var matches = await _portfolioCategoryRepo.GetAsync(c =>
-                c.Category == booking.Portfolio_Type_Category &&
-                c.Sub_Category == subCategory &&
-                !c.Deleted);
+        //    var matches = await _portfolioCategoryRepo.GetAsync(c =>
+        //        c.Category == booking.Portfolio_Type_Category &&
+        //        c.Sub_Category == subCategory &&
+        //        !c.Deleted);
 
-            return matches.FirstOrDefault();
-        }
+        //    return matches.FirstOrDefault();
+        //}
+
+        private Task<PortfolioCategory?> ResolveGlMapping(SecurityBooking booking, Product product) =>
+          PortfolioCategoryResolver.ResolveAsync(_portfolioCategoryRepo, booking.Portfolio_Type_Category, product.InstrumentName);
 
         private static void ValidateBalance(JournalPostModel journal, string label, Guid bookingId)
         {

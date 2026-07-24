@@ -17,6 +17,5 @@
     <ProjectReference Include="..\RetailCore-Securities-Management.Domain\RetailCore-Securities-Management.Domain.csproj" />
     <ProjectReference Include="..\RetailCore-Securities-Management.Infrastructure\RetailCore-Securities-Management.Infrastructure.csproj" />
     <ProjectReference Include="..\RetailCore-Securities-Management.Service\RetailCore-Securities-Management.Service.csproj" />
-    <ProjectReference Include="..\Securities-Coupon-Pay-Processing-Job\Securities-Coupon-Pay-Processing.csproj" />
   </ItemGroup>
 </Project>

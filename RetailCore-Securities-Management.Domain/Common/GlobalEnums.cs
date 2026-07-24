@@ -121,11 +121,29 @@ namespace RetailCore_Securities_Management.Domain.Common
 
     public enum MaturityProcessingStatus
     {
+        /// <summary>Not yet attempted by the Maturity Engine.</summary>
         Pending = 0,
+
+        /// <summary>Maturity Engine has locked the position and is settling it.</summary>
         Processing = 1,
+
+        /// <summary>Principal and coupon (if due) both fully received. Spec's "Matured".</summary>
         Completed = 2,
+
+        /// <summary>Technical/GL posting error — retryable, distinct from issuer non-payment.</summary>
         Failed = 3,
-        PartiallyFailed = 4
+
+        /// <summary>Partial principal received (Examples doc Scenario 6). Position remains active.</summary>
+        PartiallySettled = 4,
+
+        /// <summary>Coupon received, principal not (Examples doc Scenario 4).</summary>
+        MaturedAwaitingRedemption = 5,
+
+        /// <summary>Principal received, coupon not (Examples doc Scenario 5).</summary>
+        CouponSettlementPending = 6,
+
+        /// <summary>Nothing received from the issuer (Examples doc Scenario 7).</summary>
+        MaturityDefaulted = 7
     }
 
     public enum ActivityStatus
@@ -223,5 +241,45 @@ namespace RetailCore_Securities_Management.Domain.Common
         /// and audit queries can filter by the correct failure category.
         /// </summary>
         Failed = 5
+    }
+    // ── Snapshot & Freeze Engine (PRD §25) ─────────────────────────────────────
+
+    public enum SnapshotStatus
+    {
+        Pending = 0,
+        InProgress = 1,
+        Completed = 2,
+        Failed = 3,
+        Superseded = 4
+    }
+
+    public enum FreezeStatus
+    {
+        NotFrozen = 0,
+        Frozen = 1,
+        Reopened = 2,
+        Refrozen = 3
+    }
+
+    public enum BusinessDateStatus
+    {
+        Open = 0,
+        EodInProgress = 1,
+        PendingFreeze = 2,
+        Frozen = 3,
+        Reopened = 4,
+        Closed = 5
+    }
+
+    /// <summary>Position-level final EOD status captured by the Snapshot (PRD §9.9).</summary>
+    public enum FinalPositionStatus
+    {
+        Active = 0,
+        Sold = 1,
+        PartiallySold = 2,
+        Matured = 3,
+        Defaulted = 4,
+        Suspended = 5,
+        Closed = 6
     }
 }

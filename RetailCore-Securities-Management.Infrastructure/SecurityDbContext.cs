@@ -72,6 +72,11 @@ namespace RetailCore_Securities_Management.Infrastructure
         public DbSet<EirRecomputeAuditLog> EirRecomputeAuditLogs { get; set; }
         public DbSet<OciRecyclingRecord> OciRecyclingRecords { get; set; }
         public DbSet<CouponPaymentEodRecord> CouponPaymentEodRecords { get; set; }
+        public DbSet<PositionSnapshot> PositionSnapshots { get; set; }
+        public DbSet<PortfolioSnapshot> PortfolioSnapshots { get; set; }
+        public DbSet<SubPortfolioSnapshot> SubPortfolioSnapshots { get; set; }
+        public DbSet<GlAccountSnapshot> GlAccountSnapshots { get; set; }
+        public DbSet<BusinessDateFreeze> BusinessDateFreezes { get; set; }
         public IDbConnection Connection => Database.GetDbConnection();
 
 
@@ -157,6 +162,30 @@ namespace RetailCore_Securities_Management.Infrastructure
             modelBuilder.Entity<CouponPaymentEodRecord>().HasIndex(i => i.CouponScheduleId);
             modelBuilder.Entity<CouponPaymentEodRecord>().HasIndex(i => i.ProcessingDate);
             modelBuilder.Entity<CouponPaymentEodRecord>().HasIndex(i => i.SecurityCode);
+
+            modelBuilder.Entity<PositionSnapshot>().HasQueryFilter(s => !s.Deleted);
+            modelBuilder.Entity<PositionSnapshot>().HasIndex(i => i.RunId);
+            modelBuilder.Entity<PositionSnapshot>().HasIndex(i => i.SecurityBookingId);
+            modelBuilder.Entity<PositionSnapshot>().HasIndex(i => i.BusinessDate);
+            modelBuilder.Entity<PositionSnapshot>().HasIndex(i => new { i.SecurityBookingId, i.BusinessDate });
+
+            modelBuilder.Entity<PortfolioSnapshot>().HasQueryFilter(s => !s.Deleted);
+            modelBuilder.Entity<PortfolioSnapshot>().HasIndex(i => i.RunId);
+            modelBuilder.Entity<PortfolioSnapshot>().HasIndex(i => i.BusinessDate);
+            modelBuilder.Entity<PortfolioSnapshot>().HasIndex(i => new { i.Portfolio, i.BusinessDate });
+
+            modelBuilder.Entity<SubPortfolioSnapshot>().HasQueryFilter(s => !s.Deleted);
+            modelBuilder.Entity<SubPortfolioSnapshot>().HasIndex(i => i.RunId);
+            modelBuilder.Entity<SubPortfolioSnapshot>().HasIndex(i => i.BusinessDate);
+            modelBuilder.Entity<SubPortfolioSnapshot>().HasIndex(i => new { i.SubPortfolioId, i.BusinessDate });
+
+            modelBuilder.Entity<GlAccountSnapshot>().HasQueryFilter(s => !s.Deleted);
+            modelBuilder.Entity<GlAccountSnapshot>().HasIndex(i => i.RunId);
+            modelBuilder.Entity<GlAccountSnapshot>().HasIndex(i => i.BusinessDate);
+
+            modelBuilder.Entity<BusinessDateFreeze>().HasQueryFilter(s => !s.Deleted);
+            modelBuilder.Entity<BusinessDateFreeze>().HasIndex(i => i.BusinessDate).IsUnique();
+            modelBuilder.Entity<BusinessDateFreeze>().HasIndex(i => i.FreezeStatus);
             //  modelBuilder.Entity<CustomerPortfolio>().HasIndex(i => i.Created_By);
 
             //modelBuilder.Entity<CustomerPortfolio>()
