@@ -327,27 +327,28 @@ using (var scope = app.Services.CreateScope())
 
 app.UseMiddleware<ClientInfoMiddleware>();
 
-using (var scope = app.Services.CreateScope())
-{
-    var recurringJobs = scope.ServiceProvider.GetRequiredService<IRecurringJobManager>();
+//This is to trigger settlement automatically on the settlement date. This is to avoid any delay in settlement processing.
+//using (var scope = app.Services.CreateScope())
+//{
+//    var recurringJobs = scope.ServiceProvider.GetRequiredService<IRecurringJobManager>();
 
-    // Read cron from config — default: 17:00 (5 PM) every weekday.
-    // Override in appsettings.json → CronExpressions:EodSettlementCron.
-    // Examples: "0 17 * * 1-5" = 5 PM Mon-Fri | "0 * * * *" = every hour.
-    var settlementCron = builder.Configuration.GetValue<string>("CronExpressions:EodSettlementCron")
-        ?? "0 17 * * 1-5";
+//    // Read cron from config — default: 17:00 (5 PM) every weekday.
+//    // Override in appsettings.json → CronExpressions:EodSettlementCron.
+//    // Examples: "0 17 * * 1-5" = 5 PM Mon-Fri | "0 * * * *" = every hour.
+//    var settlementCron = builder.Configuration.GetValue<string>("CronExpressions:EodSettlementCron")
+//        ?? "0 17 * * 1-5";
 
-    recurringJobs.AddOrUpdate<ISettlementProcessor>(
-        "EOD-Settlement-Job",
-        x => x.ProcessAsync(null),
-        settlementCron
+//    recurringJobs.AddOrUpdate<ISettlementProcessor>(
+//        "EOD-Settlement-Job",
+//        x => x.ProcessAsync(null),
+//        settlementCron
 
-    //recurringJobs.AddOrUpdate<ISettlementProcessor>(
-    //    "EOD-Settlement-Job",
-    //    x => x.ProcessAsync(null),
-    //    Cron.Hourly // runs every 2 hours, every day
-    );
-}
+//    //recurringJobs.AddOrUpdate<ISettlementProcessor>(
+//    //    "EOD-Settlement-Job",
+//    //    x => x.ProcessAsync(null),
+//    //    Cron.Hourly // runs every 2 hours, every day
+//    );
+//}
 
 app.UseHangfireDashboard("/hangfire");
 
