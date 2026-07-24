@@ -206,6 +206,18 @@ namespace Securities_Interest_Engine.Services
 
                         var closingBV = openingBV + dailyAmortization;
 
+                        // True-up on the maturity date: "At maturity: Book Value = Face Value.
+                        // Always." (PRD). The formula-driven amortization converges toward Face
+                        // Value but can leave a few cents of rounding drift over the life of the
+                        // bond — the final day's amortization absorbs whatever remains so the
+                        // Maturity Engine redeems against an exact, not approximate, book value.
+                        if (today >= product.MaturityDate)
+                        {
+                            dailyAmortization = booking.FaceValue - openingBV;
+                            closingBV = booking.FaceValue;
+                            dailyEirInterest = dailyCouponAccrual + dailyAmortization;
+                        }
+
                         if (dailyCouponAccrual < MinAmortizationThreshold)
                         {
                             _logger.LogInformation(
