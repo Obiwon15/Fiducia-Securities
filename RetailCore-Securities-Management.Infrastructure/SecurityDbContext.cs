@@ -184,7 +184,7 @@ namespace RetailCore_Securities_Management.Infrastructure
             modelBuilder.Entity<GlAccountSnapshot>().HasIndex(i => i.BusinessDate);
 
             modelBuilder.Entity<BusinessDateFreeze>().HasQueryFilter(s => !s.Deleted);
-            modelBuilder.Entity<BusinessDateFreeze>().HasIndex(i => i.BusinessDate);
+            modelBuilder.Entity<BusinessDateFreeze>().HasIndex(i => i.BusinessDate).IsUnique();
             modelBuilder.Entity<BusinessDateFreeze>().HasIndex(i => i.FreezeStatus);
             //  modelBuilder.Entity<CustomerPortfolio>().HasIndex(i => i.Created_By);
 
