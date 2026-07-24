@@ -2,7 +2,9 @@ using Microsoft.Extensions.Logging;
 using RetailCore_Securities_Management.Domain.Entities;
 using RetailCore_Securities_Management.Domain.Entities.Booking;
 using RetailCore_Securities_Management.Domain.Entities.GLMapping;
+using RetailCore_Securities_Management.Domain.Models;
 using RetailCore_Securities_Management.Infrastructure;
+using RetailCore_Securities_Management.Service.Features.EocLogFeature;
 using RetailCore_Securities_Management.Service.Util;
 using Securities.Functions.Features.Bonds;
 
@@ -16,6 +18,7 @@ namespace RetailCore_Securities_Management.Service.Features.EirRecomputeFeature
         private readonly IGenericRepository<PortfolioCategory> _portfolioCategoryRepo;
         private readonly IGenericRepository<SubPortfolio> _subPortfolioRepo;
         private readonly IGenericRepository<EirRecomputeAuditLog> _auditRepo;
+        private readonly IEocLogService _eocLogService;
         private readonly ILogger<EirRecomputeService> _logger;
 
         // Tolerance used in the PV check inside BondsCalculator.ComputePortfolioEir.
@@ -28,6 +31,7 @@ namespace RetailCore_Securities_Management.Service.Features.EirRecomputeFeature
             IGenericRepository<PortfolioCategory> portfolioCategoryRepo,
             IGenericRepository<SubPortfolio> subPortfolioRepo,
             IGenericRepository<EirRecomputeAuditLog> auditRepo,
+            IEocLogService eocLogService,
             ILogger<EirRecomputeService> logger)
         {
             _bookingRepo = bookingRepo;
@@ -35,17 +39,22 @@ namespace RetailCore_Securities_Management.Service.Features.EirRecomputeFeature
             _portfolioCategoryRepo = portfolioCategoryRepo;
             _subPortfolioRepo = subPortfolioRepo;
             _auditRepo = auditRepo;
+            _eocLogService = eocLogService;
             _logger = logger;
         }
 
         /// <inheritdoc />
-        public async Task<EirRecomputeResult> RecomputeAsync(DateOnly businessDate, string batchId)
+        public async Task<EirRecomputeResult> RecomputeAsync(DateOnly businessDate, string batchId, EocRequestModel? model = null)
         {
             var result = new EirRecomputeResult();
 
             _logger.LogInformation(
                 "═══ EIR Recompute Phase 3 STARTED — BusinessDate={Date}, BatchId={BatchId} ═══",
                 businessDate, batchId);
+
+            await PublishLog(model, "Initiated",
+                $"EIR Recompute started for date {businessDate}",
+                hasEnded: false, success: 0, failed: 0, isSuccess: true);
 
             // ── Query all holdings flagged for recompute (PRD §3) ────────────
             // FaceValue > 0 guard: Phase 1 already cleared the flag for shorts/flat,
@@ -58,6 +67,9 @@ namespace RetailCore_Securities_Management.Service.Features.EirRecomputeFeature
             if (flaggedBookings.Count == 0)
             {
                 _logger.LogInformation("No holdings flagged for EIR recompute — Phase 3 complete.");
+                await PublishLog(model, "NoRecord",
+                    $"No holdings flagged for EIR recompute on {businessDate}.",
+                    hasEnded: true, success: 0, failed: 0, isSuccess: true);
                 return result;
             }
 
@@ -72,6 +84,12 @@ namespace RetailCore_Securities_Management.Service.Features.EirRecomputeFeature
             _logger.LogInformation(
                 "═══ EIR Recompute Phase 3 COMPLETED — Success={S}, Failed={F}, Skipped={Sk}, BatchId={BatchId} ═══",
                 result.SuccessCount, result.FailedCount, result.SkippedCount, batchId);
+
+            await PublishLog(model,
+                result.FailedCount == 0 ? "Successful" : "PartialFailure",
+                $"EIR Recompute completed. Success: {result.SuccessCount}, Failed: {result.FailedCount}, Skipped: {result.SkippedCount}",
+                hasEnded: true, success: result.SuccessCount, failed: result.FailedCount,
+                isSuccess: result.FailedCount == 0);
 
             return result;
         }
@@ -263,6 +281,30 @@ namespace RetailCore_Securities_Management.Service.Features.EirRecomputeFeature
             _logger.LogWarning(
                 "EIR recompute SKIPPED — BookingId={Id}, Instrument={Code}, Reason={Reason}",
                 booking.Id, booking.SecurityCode, reason);
+        }
+
+        // Mirrors SettlementProcessor.LogBatchCompletion's own guard: the cron-scheduled
+        // recurring job calls ProcessAsync(null), so there is no EocRequestModel to publish
+        // against on that path. Silently skip rather than fabricate one.
+        private async Task PublishLog(EocRequestModel? model, string status, string message,
+            bool hasEnded, int success, int failed, bool isSuccess)
+        {
+            if (model == null) return;
+
+            await _eocLogService.PublishEocActivityLog(new EocActivityLogModel
+            {
+                RequestModel = model,
+                ActivityStatus = status,
+                LogMessage = message,
+                LogLevel = (isSuccess ? Microsoft.Extensions.Logging.LogLevel.Information : Microsoft.Extensions.Logging.LogLevel.Error).ToString(),
+                AuditLogToken = "Null",
+                ImpactedDatabaseTables = new List<string> { "SecurityBookings", "EirRecomputeAuditLogs" },
+                HasActivityRunEnded = hasEnded,
+                TotalSuccessful = success,
+                TotalFailed = failed,
+                IsSuccess = isSuccess,
+                LogObjects = new List<LogObject>()
+            });
         }
     }
 }
