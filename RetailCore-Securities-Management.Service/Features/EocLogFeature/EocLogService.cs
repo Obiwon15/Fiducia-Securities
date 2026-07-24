@@ -401,7 +401,6 @@ namespace RetailCore_Securities_Management.Service.Features.EocLogFeature
                     stageName = model.RequestModel.stageName,
                     activityId = model.RequestModel.activityId,
                     activityName = model.RequestModel.activityName,
-                    //activityStatus = model.ActivityStatus,
                     activityStatus = model.IsSuccess ? "Successful" : "Failed",
                     module = model.RequestModel.module,
                     branchCode = model.RequestModel.branchCode,
@@ -414,9 +413,6 @@ namespace RetailCore_Securities_Management.Service.Features.EocLogFeature
                     totalNumberOfStages = model.RequestModel.totalNumberOfStages,
                     totalNumberOfActivities = model.RequestModel.totalNumberOfActivities,
                     sortCode = model.RequestModel.sortCode,
-                    // Use the caller's actual counts instead of collapsing to a binary 0/1 off
-                    // IsSuccess — every EOD engine already computes real per-run totals
-                    // (e.g. "47 succeeded, 3 failed"), and those were being discarded here.
                     totalSuccessful = model.TotalSuccessful,
                     totalFailed = model.TotalFailed,
                     totalCount = model.TotalSuccessful + model.TotalFailed,
