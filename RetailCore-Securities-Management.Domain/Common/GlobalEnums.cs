@@ -242,4 +242,44 @@ namespace RetailCore_Securities_Management.Domain.Common
         /// </summary>
         Failed = 5
     }
+    // ── Snapshot & Freeze Engine (PRD §25) ─────────────────────────────────────
+
+    public enum SnapshotStatus
+    {
+        Pending = 0,
+        InProgress = 1,
+        Completed = 2,
+        Failed = 3,
+        Superseded = 4
+    }
+
+    public enum FreezeStatus
+    {
+        NotFrozen = 0,
+        Frozen = 1,
+        Reopened = 2,
+        Refrozen = 3
+    }
+
+    public enum BusinessDateStatus
+    {
+        Open = 0,
+        EodInProgress = 1,
+        PendingFreeze = 2,
+        Frozen = 3,
+        Reopened = 4,
+        Closed = 5
+    }
+
+    /// <summary>Position-level final EOD status captured by the Snapshot (PRD §9.9).</summary>
+    public enum FinalPositionStatus
+    {
+        Active = 0,
+        Sold = 1,
+        PartiallySold = 2,
+        Matured = 3,
+        Defaulted = 4,
+        Suspended = 5,
+        Closed = 6
+    }
 }
