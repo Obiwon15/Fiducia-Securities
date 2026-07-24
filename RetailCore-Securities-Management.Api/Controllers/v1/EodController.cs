@@ -22,7 +22,6 @@ namespace RetailCore_Securities_Management.Api.Controllers.v1
         private readonly IInterestEngineService _interestEngineService;
         private readonly ISnapshotFreezeService _snapshotFreezeService;
 
-
         public EodController(IMarkToMarketProcessor markToMarketProcessor, IMaturityProcessorService maturityProcessorService, ISettlementProcessor settlement, IOciRecyclingService ociRecycling, IInterestEngineService interestEngineService, ICouponPaymentEodService couponPaymentEodService, ISnapshotFreezeService snapshotFreezeService)
         {
             _markToMarketProcessor = markToMarketProcessor;
@@ -34,6 +33,20 @@ namespace RetailCore_Securities_Management.Api.Controllers.v1
             _snapshotFreezeService = snapshotFreezeService;
         }
 
+        [HttpPost("settlement-and-eir-recompute")]
+        public async Task<IActionResult> Settlement(EocRequestModel model)
+        {
+            BackgroundJob.Enqueue(() => _settlement.ProcessAsync(model));
+            return Ok("Processing...");
+        }
+
+        [HttpPost("coupon-accrual-and-amortization")]
+        public IActionResult InterestEngine(EocRequestModel model)
+        {
+            BackgroundJob.Enqueue(() => _interestEngineService.ProcessAsync(model));
+            return Ok("Processing....");
+        }
+
         /// <summary>
         /// EOD Coupon Payment Processing Engine.
         /// Runs AFTER the Interest Engine and BEFORE the Valuation Engine.
@@ -42,7 +55,7 @@ namespace RetailCore_Securities_Management.Api.Controllers.v1
         /// Partial, and Missed scenarios, and writes a full audit trail to
         /// the CouponPaymentEodRecords table.
         /// </summary>
-        [HttpPost("coupon-payment-eod")]
+        [HttpPost("coupon-payment")]
         public IActionResult CouponPaymentEod(EocRequestModel model, CancellationToken cancellationToken)
         {
             BackgroundJob.Enqueue(() => _couponPaymentEodService.ProcessAsync(model, cancellationToken));
@@ -56,24 +69,6 @@ namespace RetailCore_Securities_Management.Api.Controllers.v1
             //return Ok("processing");
 
             BackgroundJob.Enqueue(() => _markToMarketProcessor.ProcessAsync(model));
-            return Ok("Processing...");
-        }
-
-        [HttpPost("maturity-processing")]
-        public async Task<IActionResult> Maturity(EocRequestModel model)
-        {
-            BackgroundJob.Enqueue(() => _maturityProcessorService.ProcessMaturingSecuritiesAsync(model));
-            return Ok("Processing...");
-
-            //var a = await _maturityProcessorService.ProcessMaturingSecuritiesAsync(model);
-
-            //return Ok("");
-        }
-
-        [HttpPost("settlement")]
-        public async Task<IActionResult> Settlement(EocRequestModel model)
-        {
-            BackgroundJob.Enqueue(() => _settlement.ProcessAsync(model));
             return Ok("Processing...");
         }
 
@@ -92,11 +87,15 @@ namespace RetailCore_Securities_Management.Api.Controllers.v1
             return Ok("Processing...");
         }
 
-        [HttpPost("coupon-accrual-and-amortization")]
-        public IActionResult InterestEngine(EocRequestModel model)
+        [HttpPost("maturity-processing")]
+        public async Task<IActionResult> Maturity(EocRequestModel model)
         {
-            BackgroundJob.Enqueue(() => _interestEngineService.ProcessAsync(model));
-            return Ok("Processing....");
+            BackgroundJob.Enqueue(() => _maturityProcessorService.ProcessMaturingSecuritiesAsync(model));
+            return Ok("Processing...");
+
+            //var a = await _maturityProcessorService.ProcessMaturingSecuritiesAsync(model);
+
+            //return Ok("");
         }
 
         /// <summary>
