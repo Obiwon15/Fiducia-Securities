@@ -257,19 +257,21 @@ namespace Securities_Maturity_Processing.Services
                     continue;
                 }
 
-                var subCategory = TryParseCategory(product.InstrumentName);
+                //var subCategory = TryParseCategory(product.InstrumentName);
+                var portfolio = await PortfolioCategoryResolver.ResolveAsync(
+                   _portfolioRepo, booking.Portfolio_Type_Category, product.InstrumentName, requireActive: true);
 
-                var portfolio = await _portfolioRepo.GetBy(x =>
-                    x.Category == booking.Portfolio_Type_Category &&
-                    x.Deleted == false &&
-                    x.Sub_Category == subCategory &&
-                    x.State == ProductState.Active);
+                //var portfolio = await _portfolioRepo.GetBy(x =>
+                //    x.Category == booking.Portfolio_Type_Category &&
+                //    x.Deleted == false &&
+                //    x.Sub_Category == subCategory &&
+                //    x.State == ProductState.Active);
 
                 if (portfolio == null)
                 {
                     _logger.LogError(
                         "Missing portfolio GL mapping for Category={Category}, SubCategory={SubCategory}",
-                        booking.Portfolio_Type_Category, subCategory);
+                        booking.Portfolio_Type_Category, PortfolioCategoryResolver.ParseSubCategory(product.InstrumentName));
                     continue;
                 }
 
