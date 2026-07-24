@@ -34,34 +34,6 @@ namespace RetailCore_Securities_Management.Api.Controllers.v1
             _snapshotFreezeService = snapshotFreezeService;
         }
 
-        //[HttpPost("daily-interest-accruals")]
-        //public async Task<IActionResult> DailyInterestAccruals(EocRequestModel model)
-        //{
-        //    if (!IsStandaloneInterestEngineStepEnabled())
-        //    {
-        //        return BadRequest("Standalone daily-interest-accruals is disabled to avoid duplicate postings. Use /api/v1/eod/daily-eir-interest for the orchestrated run (Step-1, Step-2, Step-3). Set ALLOW_STANDALONE_INTEREST_ENGINE_STEPS=true to override.");
-        //    }
-
-        //    BackgroundJob.Enqueue(() => _interestAccrualService.ProcessDailyAccruals(model));
-        //    return Ok("Processing...");
-        //}
-
-        //[HttpGet("accruals")]
-        //[ProducesResponseType(typeof(PagedResponse<AccrualDetailsResponse>), StatusCodes.Status200OK)]
-        //public async Task<IActionResult> GetAccruals([FromQuery] DateTime? startDate, [FromQuery] DateTime? endDate, [FromQuery] string? securityCode, [FromQuery] Portfolio_Type_Category? portfolioType, [FromQuery] string? status, [FromQuery] int pageNumber = 1, [FromQuery] int pageSize = 20)
-        //{
-        //    try
-        //    {
-        //        var response = await _interestAccrualService.GetAccruals(startDate, endDate, securityCode, portfolioType, status, pageNumber, pageSize);
-
-        //        return Ok(response);
-        //    }
-        //    catch (Exception ex)
-        //    {
-        //        return BadRequest(new { error = ex.Message });
-        //    }
-        //}
-
         /// <summary>
         /// EOD Coupon Payment Processing Engine.
         /// Runs AFTER the Interest Engine and BEFORE the Valuation Engine.
@@ -97,18 +69,6 @@ namespace RetailCore_Securities_Management.Api.Controllers.v1
 
             //return Ok("");
         }
-
-        //[HttpPost("armortization")]
-        //public async Task<IActionResult> Armortization(EocRequestModel model)
-        //{
-        //    if (!IsStandaloneInterestEngineStepEnabled())
-        //    {
-        //        return BadRequest("Standalone armortization is disabled to avoid duplicate postings. Use /api/v1/eod/daily-eir-interest for the orchestrated run (Step-1, Step-2, Step-3). Set ALLOW_STANDALONE_INTEREST_ENGINE_STEPS=true to override.");
-        //    }
-
-        //    BackgroundJob.Enqueue(() => _amortizationService.ProcessAmortization(model));
-        //    return Ok("Processing...");
-        //}
 
         [HttpPost("settlement")]
         public async Task<IActionResult> Settlement(EocRequestModel model)
