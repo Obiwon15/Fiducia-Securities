@@ -6,6 +6,7 @@ using Securities_Interest_Engine.Services;
 using Securities_Maturity_Processing.Services;
 using Securities_OCI_Recycling_Job.Services;
 using Securities_Revaluation_Job.Services;
+using Securities_Snapshot_Freeze_Job.Services;
 using Settlement_Processor.Service;
 
 namespace RetailCore_Securities_Management.Api.Controllers.v1
@@ -19,8 +20,10 @@ namespace RetailCore_Securities_Management.Api.Controllers.v1
         private readonly ISettlementProcessor _settlement;
         private readonly IOciRecyclingService _ociRecycling; 
         private readonly IInterestEngineService _interestEngineService;
+        private readonly ISnapshotFreezeService _snapshotFreezeService;
 
-        public EodController(IMarkToMarketProcessor markToMarketProcessor, IMaturityProcessorService maturityProcessorService, ISettlementProcessor settlement, IOciRecyclingService ociRecycling, IInterestEngineService interestEngineService, ICouponPaymentEodService couponPaymentEodService)
+
+        public EodController(IMarkToMarketProcessor markToMarketProcessor, IMaturityProcessorService maturityProcessorService, ISettlementProcessor settlement, IOciRecyclingService ociRecycling, IInterestEngineService interestEngineService, ICouponPaymentEodService couponPaymentEodService, ISnapshotFreezeService snapshotFreezeService)
         {
             _markToMarketProcessor = markToMarketProcessor;
             _maturityProcessorService = maturityProcessorService;
@@ -28,6 +31,7 @@ namespace RetailCore_Securities_Management.Api.Controllers.v1
             _ociRecycling = ociRecycling;
             _interestEngineService = interestEngineService;
             _couponPaymentEodService = couponPaymentEodService;
+            _snapshotFreezeService = snapshotFreezeService;
         }
 
         //[HttpPost("daily-interest-accruals")]
@@ -133,6 +137,22 @@ namespace RetailCore_Securities_Management.Api.Controllers.v1
         {
             BackgroundJob.Enqueue(() => _interestEngineService.ProcessAsync(model));
             return Ok("Processing....");
+        }
+
+        /// <summary>
+        /// Snapshot &amp; Freeze Engine — the final EOD control gate.
+        /// Runs last, after EIR Recompute, Interest Engine, Coupon Payment Processing,
+        /// Valuation Engine, OCI Recycling, and Maturity Processing all complete.
+        /// Performs no financial calculations: validates upstream completeness/balance,
+        /// records the official end-of-day Position / Sub-Portfolio / Portfolio / GL-role
+        /// snapshot for the business date, then locks (freezes) it. Idempotent — re-running
+        /// against an already-Frozen date is a no-op.
+        /// </summary>
+        [HttpPost("snapshot-and-freeze")]
+        public IActionResult SnapshotAndFreeze(EocRequestModel model)
+        {
+            BackgroundJob.Enqueue(() => _snapshotFreezeService.ProcessAsync(model));
+            return Ok("Processing...");
         }
     }
 }
