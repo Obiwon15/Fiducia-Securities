@@ -249,30 +249,34 @@ namespace Securities_Revaluation_Job.Services
                     var marketPrice = mtmInstrument.NewPrice!.Value;
 
                     // ── GL mapping lookup (dynamic — uses booking's portfolio type) ─
-                    var sanitizedInstrumentName = product.InstrumentName.Replace(" ", "_");
-                    if (!Enum.TryParse<Security_Category>(sanitizedInstrumentName, out var securityCategory))
-                    {
-                        _logger.LogWarning(
-                            "Cannot parse Security_Category for {Name} — BookingId: {Id}, RunId: {RunId}",
-                            product.InstrumentName, booking.Id, model.eocRunId);
-                        booking.ValuationStatus = ValuationStatus.Failed_Validation;
-                        booking.ValuationDate = businessDate;
-                        bookingsToUpdate.Add(booking);
-                        failedCount++;
-                        continue;
-                    }
+                    //var sanitizedInstrumentName = product.InstrumentName.Replace(" ", "_");
+                    //if (!Enum.TryParse<Security_Category>(sanitizedInstrumentName, out var securityCategory))
+                    //{
+                    //    _logger.LogWarning(
+                    //        "Cannot parse Security_Category for {Name} — BookingId: {Id}, RunId: {RunId}",
+                    //        product.InstrumentName, booking.Id, model.eocRunId);
+                    //    booking.ValuationStatus = ValuationStatus.Failed_Validation;
+                    //    booking.ValuationDate = businessDate;
+                    //    bookingsToUpdate.Add(booking);
+                    //    failedCount++;
+                    //    continue;
+                    //}
 
-                    var portfolioCategoryMatches = await _portfolioCategoryRepo.GetAsync(c =>
-                        c.Category == booking.Portfolio_Type_Category &&
-                        c.Sub_Category == securityCategory &&
-                        !c.Deleted);
+                    //var portfolioCategoryMatches = await _portfolioCategoryRepo.GetAsync(c =>
+                    //    c.Category == booking.Portfolio_Type_Category &&
+                    //    c.Sub_Category == securityCategory &&
+                    //    !c.Deleted);
 
-                    var portfolioCategory = portfolioCategoryMatches.FirstOrDefault();
+                    //var portfolioCategory = portfolioCategoryMatches.FirstOrDefault();
+                    var portfolioCategory = await PortfolioCategoryResolver.ResolveAsync(
+                       _portfolioCategoryRepo, booking.Portfolio_Type_Category, product.InstrumentName);
+
                     if (portfolioCategory == null)
                     {
                         _logger.LogWarning(
                             "GL mapping not found — BookingId: {Id}, Portfolio: {Portfolio}, SubCategory: {Sub}, RunId: {RunId}",
-                            booking.Id, booking.Portfolio_Type_Category, securityCategory, model.eocRunId);
+                            booking.Id, booking.Portfolio_Type_Category,
+                            PortfolioCategoryResolver.ParseSubCategory(product.InstrumentName), model.eocRunId);
                         booking.ValuationStatus = ValuationStatus.Failed_Validation;
                         booking.ValuationDate = businessDate;
                         bookingsToUpdate.Add(booking);
