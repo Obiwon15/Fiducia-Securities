@@ -326,7 +326,10 @@ namespace Securities_Revaluation_Job.Services
                     booking.ValuationStatus = ValuationStatus.Valued;
                     booking.Mtm_Adjustment_Amount = movementToPost;
                     booking.Price = marketPrice;
-                    booking.WeightedAverage = marketPrice;
+                    //booking.WeightedAverage = marketPrice;
+                    // WeightedAverage is the cost-basis weighted average price (BookValue/FaceValue
+                    // × 100, set by Trade Settlement) — it is not the market price. Valuation must
+                    // not overwrite it; doing so was clobbering the cost basis other flows rely on.
 
                     if (booking.Portfolio_Type_Category == Portfolio_Type_Category.FVPL)
                         booking.BookValue = currentFairValue;
