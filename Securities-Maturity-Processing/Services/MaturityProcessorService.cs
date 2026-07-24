@@ -833,31 +833,31 @@ namespace Securities_Maturity_Processing.Services
             return result.data;
         }
 
-        private static readonly Dictionary<string, Security_Category> _map =
-            new(StringComparer.OrdinalIgnoreCase)
-            {
-                { "NIGTB", Security_Category.NIGTB },
-                { "FGN Bonds", Security_Category.FGN_Bonds },
-                { "Euro Bonds", Security_Category.Euro_Bonds },
-                { "FGN Euro Bonds", Security_Category.FGN_Euro_Bonds },
-                { "Corporate Euro Bond", Security_Category.Corporate_Euro_Bond },
-                { "Corporate Bond", Security_Category.Corporate_Bond },
-                { "State Bond", Security_Category.State_Bond },
-                { "Other Bond", Security_Category.Other_Bond },
-                { "Prommisory Bond", Security_Category.Prommisory_Bond },
-                { "NGOMOB", Security_Category.NGOMOB },
-                { "NIGPN", Security_Category.NIGPN },
-                { "CP", Security_Category.CP },
-                { "NGSPEB", Security_Category.NGSPEB },
-            };
+        //private static readonly Dictionary<string, Security_Category> _map =
+        //    new(StringComparer.OrdinalIgnoreCase)
+        //    {
+        //        { "NIGTB", Security_Category.NIGTB },
+        //        { "FGN Bonds", Security_Category.FGN_Bonds },
+        //        { "Euro Bonds", Security_Category.Euro_Bonds },
+        //        { "FGN Euro Bonds", Security_Category.FGN_Euro_Bonds },
+        //        { "Corporate Euro Bond", Security_Category.Corporate_Euro_Bond },
+        //        { "Corporate Bond", Security_Category.Corporate_Bond },
+        //        { "State Bond", Security_Category.State_Bond },
+        //        { "Other Bond", Security_Category.Other_Bond },
+        //        { "Prommisory Bond", Security_Category.Prommisory_Bond },
+        //        { "NGOMOB", Security_Category.NGOMOB },
+        //        { "NIGPN", Security_Category.NIGPN },
+        //        { "CP", Security_Category.CP },
+        //        { "NGSPEB", Security_Category.NGSPEB },
+        //    };
 
-        public static Security_Category? TryParseCategory(string input)
-        {
-            if (string.IsNullOrWhiteSpace(input)) return null;
+        //public static Security_Category? TryParseCategory(string input)
+        //{
+        //    if (string.IsNullOrWhiteSpace(input)) return null;
 
-            return _map.TryGetValue(input.Trim(), out var category)
-                ? category
-                : null;
-        }
+        //    return _map.TryGetValue(input.Trim(), out var category)
+        //        ? category
+        //        : null;
+        //}
     }
 }
