@@ -2,7 +2,6 @@
 using Microsoft.AspNetCore.Mvc;
 using RetailCore_Securities_Management.Domain.Models;
 using Securities_Coupon_Pay_Processing_Job;
-using Securities_Daily_Interest_Accruals_Job;
 using Securities_Interest_Engine.Services;
 using Securities_Maturity_Processing.Services;
 using Securities_OCI_Recycling_Job.Services;
@@ -15,17 +14,15 @@ namespace RetailCore_Securities_Management.Api.Controllers.v1
     public class EodController : BaseApiController
     {
         private readonly IMarkToMarketProcessor _markToMarketProcessor;
-        private readonly IInterestAccrualService _interestAccrualService;
         private readonly ICouponPaymentEodService _couponPaymentEodService;
         private readonly IMaturityProcessorService _maturityProcessorService;
         private readonly ISettlementProcessor _settlement;
         private readonly IOciRecyclingService _ociRecycling; 
         private readonly IInterestEngineService _interestEngineService;
 
-        public EodController(IMarkToMarketProcessor markToMarketProcessor, IInterestAccrualService interestAccrualService, IMaturityProcessorService maturityProcessorService, ISettlementProcessor settlement, IOciRecyclingService ociRecycling, IInterestEngineService interestEngineService, ICouponPaymentEodService couponPaymentEodService)
+        public EodController(IMarkToMarketProcessor markToMarketProcessor, IMaturityProcessorService maturityProcessorService, ISettlementProcessor settlement, IOciRecyclingService ociRecycling, IInterestEngineService interestEngineService, ICouponPaymentEodService couponPaymentEodService)
         {
             _markToMarketProcessor = markToMarketProcessor;
-            _interestAccrualService = interestAccrualService;
             _maturityProcessorService = maturityProcessorService;
             _settlement = settlement;
             _ociRecycling = ociRecycling;
