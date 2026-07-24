@@ -191,9 +191,11 @@ namespace Settlement_Processor.Service
 
         private async Task<List<SecurityTransaction>> FetchEligibleTrades(DateOnly businessDate)
         {
-            // Fetch approved, unsettled, un-journaled trades whose value date = today.
-            // The settlement engine itself posts journals — we do NOT wait for a
-            // pre-existing IsJournalPosted = true flag.
+            // Fetch approved, un-journaled trades whose value date = today and are not yet
+            // settled. PRD Step 2: Settlement_Status != 'Settled' — this deliberately includes
+            // Failed so a trade that failed for a since-corrected reason (e.g. a GL mapping that
+            // was missing and has now been fixed) is picked up again on the next run, rather than
+            // being permanently excluded once marked Failed.
             var trades = await _securityTrxRepo.GetAsync(x =>
                 x.ValueDate == businessDate &&
                 x.SettlementStatus == SettlementStatus.UnSettled &&
