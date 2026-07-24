@@ -40,7 +40,7 @@ namespace RetailCore_Securities_Management.Api.Controllers.v1
             return Ok("Processing...");
         }
 
-        [HttpPost("coupon-accrual-and-amortization")]
+        [HttpPost("coupon-accrual-and-amortization-with-eir")]
         public IActionResult InterestEngine(EocRequestModel model)
         {
             BackgroundJob.Enqueue(() => _interestEngineService.ProcessAsync(model));
