@@ -127,7 +127,8 @@ namespace Settlement_Processor.Service
                 // ── PHASE 3: EIR Recompute ──────────────────────────────────────────────────
                 var eirResult = await _eirRecomputeService.RecomputeAsync(
                     batch.BusinessDate,
-                    batch.BatchId.ToString());
+                    batch.BatchId.ToString(), 
+                    model);
 
                 _logger.LogInformation(
                     "Phase 3 EIR Recompute — Success={S}, Failed={F}, Skipped={Sk}",

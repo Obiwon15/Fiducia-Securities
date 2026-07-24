@@ -1,3 +1,5 @@
+using RetailCore_Securities_Management.Domain.Models;
+
 namespace RetailCore_Securities_Management.Service.Features.EirRecomputeFeature
 {
     /// <summary>
@@ -17,7 +19,13 @@ namespace RetailCore_Securities_Management.Service.Features.EirRecomputeFeature
         /// </summary>
         /// <param name="businessDate">The EOD business date (today's settlement date).</param>
         /// <param name="batchId">The parent settlement batch ID for audit linkage.</param>
-        Task<EirRecomputeResult> RecomputeAsync(DateOnly businessDate, string batchId);
+        /// <param name="model">
+        /// The caller's EOC request context, used only to publish this run to the external EOC
+        /// activity log. Nullable and optional to match SettlementProcessor.ProcessAsync's own
+        /// model — when the caller (e.g. the cron-scheduled recurring job) has none, EOC
+        /// publishing is silently skipped, same as Settlement's own LogBatchCompletion already does.
+        /// </param>
+        Task<EirRecomputeResult> RecomputeAsync(DateOnly businessDate, string batchId, EocRequestModel? model = null);
     }
 
     public class EirRecomputeResult
