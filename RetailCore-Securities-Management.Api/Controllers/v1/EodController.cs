@@ -33,14 +33,14 @@ namespace RetailCore_Securities_Management.Api.Controllers.v1
             _snapshotFreezeService = snapshotFreezeService;
         }
 
-        [HttpPost("settlement-and-eir-recompute")]
+        [HttpPost("securities-settlement-and-eir-recompute")]
         public async Task<IActionResult> Settlement(EocRequestModel model)
         {
             BackgroundJob.Enqueue(() => _settlement.ProcessAsync(model));
             return Ok("Processing...");
         }
 
-        [HttpPost("coupon-accrual-and-amortization-with-eir")]
+        [HttpPost("securities-coupon-accrual-and-amortization-with-eir")]
         public IActionResult InterestEngine(EocRequestModel model)
         {
             BackgroundJob.Enqueue(() => _interestEngineService.ProcessAsync(model));
@@ -55,14 +55,14 @@ namespace RetailCore_Securities_Management.Api.Controllers.v1
         /// Partial, and Missed scenarios, and writes a full audit trail to
         /// the CouponPaymentEodRecords table.
         /// </summary>
-        [HttpPost("coupon-payment")]
+        [HttpPost("securities-coupon-payment")]
         public IActionResult CouponPaymentEod(EocRequestModel model, CancellationToken cancellationToken)
         {
             BackgroundJob.Enqueue(() => _couponPaymentEodService.ProcessAsync(model, cancellationToken));
             return Ok("Processing...");
         }
 
-        [HttpPost("mark-to-market-revaluation")]
+        [HttpPost("securities-mark-to-market-revaluation")]
         public async Task<IActionResult> Revaluation(EocRequestModel model)
         {
             //var a = _markToMarketProcessor.ProcessAsync();
@@ -80,14 +80,14 @@ namespace RetailCore_Securities_Management.Api.Controllers.v1
         /// entries (DR/CR OCI Reserve ↔ Realised P&amp;L), and reduces the holding's
         /// OCI balance accordingly.
         /// </summary>
-        [HttpPost("oci-recycling")]
+        [HttpPost("securities-oci-recycling")]
         public IActionResult OciRecycling(EocRequestModel model)
         {
             BackgroundJob.Enqueue(() => _ociRecycling.ProcessAsync(model));
             return Ok("Processing...");
         }
 
-        [HttpPost("maturity-processing")]
+        [HttpPost("securities-maturity-processing")]
         public async Task<IActionResult> Maturity(EocRequestModel model)
         {
             BackgroundJob.Enqueue(() => _maturityProcessorService.ProcessMaturingSecuritiesAsync(model));
@@ -107,7 +107,7 @@ namespace RetailCore_Securities_Management.Api.Controllers.v1
         /// snapshot for the business date, then locks (freezes) it. Idempotent — re-running
         /// against an already-Frozen date is a no-op.
         /// </summary>
-        [HttpPost("snapshot-and-freeze")]
+        [HttpPost("securities-snapshot-and-freeze")]
         public IActionResult SnapshotAndFreeze(EocRequestModel model)
         {
             BackgroundJob.Enqueue(() => _snapshotFreezeService.ProcessAsync(model));
