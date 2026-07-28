@@ -154,7 +154,7 @@ namespace RetailCore_Securities_Management.Service.Features.ProductRequestFeatur
 
         public async Task<AppResponse<ProductRequest>> GetDetails(Guid id)
         {
-            var record = await _productRequestRepository.GetByIdAsync(id);
+            var record = await _productRequestRepository.GetBy(c => c.Id == id || c.ProductId == id);
             if (record is null)
                 throw new ValidationException("record not found");
 

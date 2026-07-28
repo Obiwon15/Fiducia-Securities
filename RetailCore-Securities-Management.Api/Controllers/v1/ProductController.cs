@@ -79,7 +79,7 @@ namespace RetailCore_Securities_Management.Api.Controllers.v1
         [HttpGet("activitylog/{productId}")]
         public async Task<IActionResult> GetLogs(Guid productId)
         {
-            var result = await _activitylogService.GetLogbyProductId(productId);
+            var result = await _activitylogService.GetLogs(productId);
             return Ok(result);
         }
 
