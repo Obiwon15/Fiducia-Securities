@@ -70,9 +70,9 @@ namespace RetailCore_Securities_Management.Api.Controllers.v1
 
         [HttpGet("stats")]
         [ProducesResponseType(typeof(AppResponse<object>), 200)]
-        public async Task<IActionResult> Stats([FromQuery] string filterBy)
+        public async Task<IActionResult> Stats([FromQuery] GetProductFilters filter)
         {
-            var result = await _service.GetProductStats(filterBy, CurrentUser);
+            var result = await _service.GetProductStats(filter, CurrentUser);
             return Ok(result);
         }
 

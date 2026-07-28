@@ -1,10 +1,12 @@
-﻿using RetailCore_Securities_Management.Domain.Common;
+﻿using Microsoft.AspNetCore.Mvc;
+using RetailCore_Securities_Management.Domain.Common;
 using RetailCore_Securities_Management.Service.Features.GLMappingFeature.PortfolioCategoryServices.Models;
 using System;
 using System.Collections.Generic;
 using System.ComponentModel.DataAnnotations;
 using System.Linq;
 using System.Text;
+using System.Text.Json.Serialization;
 using System.Threading.Tasks;
 
 namespace RetailCore_Securities_Management.Service.Features.CustomerPortfolioFeature.Model
@@ -12,6 +14,10 @@ namespace RetailCore_Securities_Management.Service.Features.CustomerPortfolioFea
     public class GetCustomerPortfolioFilter
     {
         public string Search { get; set; }
+        // Bound as "filterBy" for both JSON body (list endpoint, [FromBody]) and query string
+        // (stats endpoint, [FromQuery]) — the frontend has always sent this field as "filterBy".
+        [FromQuery(Name = "filterBy")]
+        [JsonPropertyName("filterBy")]
         public string Filter_by { get; set; }
         public RequestStatus? RequestStatus { get; set; }
         public RequestStatus[] Status_In { get; set; }

@@ -17,30 +17,10 @@ namespace RetailCore_Securities_Management.Service.Features.ProductRequestFeatur
     public partial class ProductRequestService
     {
 
-        public async Task<AppResponse<object>> GetProductRequestStats(string filterBy, AppUser user)
+        // Status_In is excluded here — the stats breakdown counts per status, so applying it before
+        // computing that breakdown would collapse every other status's count to zero.
+        private IQueryable<ProductRequest> ApplyNonStatusFilters(GetProductRequestFilter filter, AppUser user, IQueryable<ProductRequest> records)
         {
-            var records = await _productRequestRepository.GetAllQueryable(null, null, null);
-            records = records.OrderByDescending(c => c.Updated_At).AsQueryable();
-
-            records = GenericFilters<ProductRequest>
-                 .ApplyOwnerFilter(filterBy, user, records);
-
-            var anaytics = new Dictionary<string, int>();
-            anaytics.Add("All", records.Count());
-            anaytics.Add("P", records.Count(c => c.RequestStatus == RequestStatus.InReview));
-            anaytics.Add("D", records.Count(c => c.RequestStatus == RequestStatus.Draft));
-            anaytics.Add("A", records.Count(c => c.RequestStatus == RequestStatus.Approved));
-            anaytics.Add("R", records.Count(c => c.RequestStatus == RequestStatus.InIssue));
-
-            return new AppResponse<object>(anaytics, "Stats");
-        }
-
-        public async Task<PagedResponse<IReadOnlyList<ProductRequest>>> GetProductRequests(GetProductRequestFilter filter, AppUser user)
-        {
-            var records = await _productRequestRepository.GetAllQueryable(null, null, null);
-            records = records.OrderByDescending(c => c.Updated_At).AsQueryable();
-
-
             if (!string.IsNullOrEmpty(filter.Search))
             {
                 if (filter.FilterParam is null)
@@ -79,24 +59,56 @@ namespace RetailCore_Securities_Management.Service.Features.ProductRequestFeatur
             records = GenericFilters<ProductRequest>
                  .ApplyOwnerFilter(filter.Filter_by, user, records);
 
-            if (filter.Status_In is not null)
-                records = records.Where(c => filter.Status_In.Contains(c.RequestStatus));
-
-
             if (filter.RequestType_In is not null)
                 records = records.Where(c => filter.RequestType_In.Contains(c.RequestType));
-            
+
 
             if (filter.Initiator_In is not null)
                 records = records.Where(c => filter.Initiator_In.Contains(c.InitiatorId));
 
-            
+
             if (filter.Start_Date is not null)
                 records = records.Where(c => c.Updated_At >= filter.Start_Date.Value.StartofDay());
 
             if (filter.End_Date is not null)
                 records = records.Where(c => c.Updated_At <= filter.End_Date.Value.EndofDay());
 
+            return records;
+        }
+
+        private IQueryable<ProductRequest> ApplyListFilters(GetProductRequestFilter filter, AppUser user, IQueryable<ProductRequest> records)
+        {
+            records = ApplyNonStatusFilters(filter, user, records);
+
+            if (filter.Status_In is not null)
+                records = records.Where(c => filter.Status_In.Contains(c.RequestStatus));
+
+            return records;
+        }
+
+        public async Task<AppResponse<object>> GetProductRequestStats(GetProductRequestFilter filter, AppUser user)
+        {
+            var records = await _productRequestRepository.GetAllQueryable(null, null, null);
+            records = records.OrderByDescending(c => c.Updated_At).AsQueryable();
+
+            records = ApplyNonStatusFilters(filter, user, records);
+
+            var anaytics = new Dictionary<string, int>();
+            anaytics.Add("All", records.Count());
+            anaytics.Add("P", records.Count(c => c.RequestStatus == RequestStatus.InReview));
+            anaytics.Add("D", records.Count(c => c.RequestStatus == RequestStatus.Draft));
+            anaytics.Add("A", records.Count(c => c.RequestStatus == RequestStatus.Approved));
+            anaytics.Add("R", records.Count(c => c.RequestStatus == RequestStatus.InIssue));
+
+            return new AppResponse<object>(anaytics, "Stats");
+        }
+
+        public async Task<PagedResponse<IReadOnlyList<ProductRequest>>> GetProductRequests(GetProductRequestFilter filter, AppUser user)
+        {
+            var records = await _productRequestRepository.GetAllQueryable(null, null, null);
+            records = records.OrderByDescending(c => c.Updated_At).AsQueryable();
+
+            records = ApplyListFilters(filter, user, records);
 
             var count = records.Count();
 
@@ -111,43 +123,7 @@ namespace RetailCore_Securities_Management.Service.Features.ProductRequestFeatur
             var records = await _productRequestRepository.GetAllQueryable(null, null, null);
             records = records.OrderByDescending(c => c.Updated_At).AsQueryable();
 
-            // Apply filters (same as GetProductRequests)
-            if (!string.IsNullOrEmpty(filter.Search))
-            {
-                if (filter.FilterParam is null)
-                {
-                    records = records.Where(c => c.Request.ToLower().Contains(filter.Search.ToLower()));
-                }
-                else
-                {
-                    switch (filter.FilterParam)
-                    {
-                        case RequestFilterParam.RequestName:
-                            records = records.Where(c => c.Request.ToLower().Contains(filter.Search.ToLower()));
-                            break;
-                        case RequestFilterParam.RequestId:
-                            if (Guid.TryParse(filter.Search, out Guid result))
-                            {
-                                records = records.Where(c => c.Id == result);
-                            }
-                            break;
-                        case RequestFilterParam.InitiatorName:
-                            records = records.Where(c => c.Request.ToLower().Contains(filter.Search.ToLower()));
-                            break;
-                    }
-                }
-            }
-
-            records = GenericFilters<ProductRequest>.ApplyOwnerFilter(filter.Filter_by, user, records);
-
-            if (filter.Status_In is not null)
-                records = records.Where(c => filter.Status_In.Contains(c.RequestStatus));
-
-            if (filter.RequestType_In is not null)
-                records = records.Where(c => filter.RequestType_In.Contains(c.RequestType));
-
-            if (filter.Initiator_In is not null)
-                records = records.Where(c => filter.Initiator_In.Contains(c.InitiatorId));
+            records = ApplyListFilters(filter, user, records);
 
             // Convert data to CSV format
             var csvData = GenerateCsv(records.ToList());

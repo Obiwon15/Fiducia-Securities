@@ -16,14 +16,10 @@ namespace RetailCore_Securities_Management.Service.Features.CustomerPortfolioReq
 {
     public partial class CustomerPortfolioRequestService
     {
-        public async Task<PagedResponse<IReadOnlyList<CustomerPortfolioRequest>>> GetAll(GetCustomerPortfolioFilter filter, AppUser user)
+        // Status_In/RequestStatus are excluded here — the stats breakdown counts per status, so
+        // applying them before computing that breakdown would collapse the other statuses' counts to zero.
+        private IQueryable<CustomerPortfolioRequest> ApplyNonStatusFilters(GetCustomerPortfolioFilter filter, AppUser user, IQueryable<CustomerPortfolioRequest> records)
         {
-            var records = await _requestRepo.GetAllQueryable(null, null, null);
-            records = records.OrderByDescending(c => c.Updated_At).AsQueryable();
-
-            //  records = records.Where(c => c.State == ProductState.Active || c.State == ProductState.Inactive);
-
-
             if (!string.IsNullOrEmpty(filter.Search))
             {
                 if (filter.FilterParam is not null)
@@ -60,24 +56,34 @@ namespace RetailCore_Securities_Management.Service.Features.CustomerPortfolioReq
             records = GenericFilters<CustomerPortfolioRequest>
                      .ApplyOwnerFilter(filter.Filter_by, user, records);
 
-
-            if (filter.Status_In is not null)
-                records = records.Where(c => filter.Status_In.Contains(c.RequestStatus));
-            //else
-            //    records = records.Where(c => c.State != ProductState.Pending);
-
-            //if (filter.Category is not null)
-            //    records = records.Where(c => filter.Category == filter.Category.Value);
-
-            if (filter.RequestStatus is not null)
-                records = records.Where(c => c.RequestStatus == filter.RequestStatus);
-
             if (filter.Start_Date is not null)
                 records = records.Where(c => c.Updated_At >= filter.Start_Date.Value.StartofDay());
 
             if (filter.End_Date is not null)
                 records = records.Where(c => c.Updated_At <= filter.End_Date.Value.EndofDay());
 
+            return records;
+        }
+
+        private IQueryable<CustomerPortfolioRequest> ApplyListFilters(GetCustomerPortfolioFilter filter, AppUser user, IQueryable<CustomerPortfolioRequest> records)
+        {
+            records = ApplyNonStatusFilters(filter, user, records);
+
+            if (filter.Status_In is not null)
+                records = records.Where(c => filter.Status_In.Contains(c.RequestStatus));
+
+            if (filter.RequestStatus is not null)
+                records = records.Where(c => c.RequestStatus == filter.RequestStatus);
+
+            return records;
+        }
+
+        public async Task<PagedResponse<IReadOnlyList<CustomerPortfolioRequest>>> GetAll(GetCustomerPortfolioFilter filter, AppUser user)
+        {
+            var records = await _requestRepo.GetAllQueryable(null, null, null);
+            records = records.OrderByDescending(c => c.Updated_At).AsQueryable();
+
+            records = ApplyListFilters(filter, user, records);
 
             var count = records.Count();
 
@@ -90,13 +96,12 @@ namespace RetailCore_Securities_Management.Service.Features.CustomerPortfolioReq
         }
 
 
-        public async Task<AppResponse<object>> GetStats(string filterBy, AppUser user)
+        public async Task<AppResponse<object>> GetStats(GetCustomerPortfolioFilter filter, AppUser user)
         {
             var records = await _requestRepo.GetAllQueryable(null, null, null);
             records = records.OrderByDescending(c => c.Updated_At).AsQueryable();
 
-            records = GenericFilters<CustomerPortfolioRequest>
-                 .ApplyOwnerFilter(filterBy, user, records);
+            records = ApplyNonStatusFilters(filter, user, records);
 
             var anaytics = new Dictionary<string, int>();
             anaytics.Add("All", records.Count());

@@ -15,7 +15,7 @@ namespace RetailCore_Securities_Management.Service.Features.CorporateRedemptionF
     {
         Task<PagedResponse<IReadOnlyList<CorpRedemptionModel>>> GetAll(GetCorpRedemptionFilter filter, AppUser user);
         //Task<AppResponse<CorporateRedemption>> GetDetails(Guid id);
-        Task<AppResponse<object>> GetCorporateRedemptionStats(DateOnly maturedate, AppUser user);
+        Task<AppResponse<object>> GetCorporateRedemptionStats(GetCorpRedemptionFilter filter, AppUser user);
 
         Task<AppResponse<bool>> Approve(Guid corpId, AppUser user);
         Task<AppResponse<bool>> Reject(Guid corpId, AppUser user, RejectRequestModel model);

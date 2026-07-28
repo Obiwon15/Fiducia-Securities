@@ -18,7 +18,7 @@ namespace RetailCore_Securities_Management.Service.Features.CustomerPortfolioReq
         Task<AppResponse<bool>> Delete(Guid requestId, AppUser user);
         Task<PagedResponse<IReadOnlyList<CustomerPortfolioRequest>>> GetAll(GetCustomerPortfolioFilter filter, AppUser user);
         Task<AppResponse<CustomerPortfolioRequest>> GetDetails(Guid id);
-        Task<AppResponse<object>> GetStats(string filterBy, AppUser user);
+        Task<AppResponse<object>> GetStats(GetCustomerPortfolioFilter filter, AppUser user);
         Task<AppResponse<bool>> RejectRequest(Guid requestId, AppUser user, RejectRequestModel model);
     }
 }

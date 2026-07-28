@@ -58,16 +58,16 @@ namespace RetailCore_Securities_Management.Api.Controllers.v1
         }
 
         [HttpGet("stats")]
-        public async Task<IActionResult> Stats([FromQuery] string filterBy)
+        public async Task<IActionResult> Stats([FromQuery] CustomerCouponRequestFilter filter)
         {
-            var result = await _service.Stats(filterBy, CurrentUser);
+            var result = await _service.Stats(filter, CurrentUser);
             return Ok(result);
         }
 
         [HttpGet("requests/stats")]
-        public async Task<IActionResult> RequestStats([FromQuery] string filterBy)
+        public async Task<IActionResult> RequestStats([FromQuery] CustomerCouponRequestFilter filter)
         {
-            var result = await _service.RequestStats(filterBy,CurrentUser);
+            var result = await _service.RequestStats(filter, CurrentUser);
             return Ok(result);
         }
 

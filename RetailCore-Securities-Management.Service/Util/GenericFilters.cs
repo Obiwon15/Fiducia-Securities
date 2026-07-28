@@ -15,7 +15,7 @@ namespace RetailCore_Securities_Management.Service.Util
         {
             if (!string.IsNullOrEmpty(filterBy))
             {
-                switch (filterBy)
+                switch (filterBy.Trim().ToLowerInvariant())
                 {
                     case $"created_by_me":
                         records = records.Where(c => c.Created_By_Id == user.UserId);
@@ -29,7 +29,7 @@ namespace RetailCore_Securities_Management.Service.Util
                         break;
 
                     case $"sent_to_me":
-                        records = records.Where(c => c.Approved_By_Id == user.UserId);
+                        records = records.Where(c => c.Created_By_Branch == user.Branch && c.ApprovedOn == null);
                         break;
 
                     case $"approved_by_me":

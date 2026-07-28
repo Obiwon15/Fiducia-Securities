@@ -71,9 +71,9 @@ namespace RetailCore_Securities_Management.Api.Controllers.v1
         [Permission($"{InvestmentPermissions.CREATE_CUSTOMER_PORTFOLIO},{InvestmentPermissions.APPROVE_CUSTOMER_PORTFOLIO}")]
         [HttpGet("stats")]
         [ProducesResponseType(typeof(AppResponse<object>), 200)]
-        public async Task<IActionResult> Stats([FromQuery] string filterBy)
+        public async Task<IActionResult> Stats([FromQuery] GetCustomerPortfolioFilter filter)
         {
-            var result = await _service.GetStats(filterBy, CurrentUser);
+            var result = await _service.GetStats(filter, CurrentUser);
             return Ok(result);
         }
 

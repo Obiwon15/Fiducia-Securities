@@ -11,7 +11,7 @@ namespace RetailCore_Securities_Management.Service.Features.GLMappingFeature.Por
         Task<AppResponse<Guid>> Edit(Guid productId, NewPortfolioCategoryModel model, AppUser user);
         Task<PagedResponse<IReadOnlyList<PortfolioCategory>>> GetAll(GetPortfolioFilters filter, AppUser user);
         Task<AppResponse<PortfolioCategoryDetailsModel>> GetDetails(Guid id);
-        Task<AppResponse<object>> GetStats(string filterBy, Portfolio_Type_Category? category, AppUser user);
+        Task<AppResponse<object>> GetStats(GetPortfolioFilters filter, AppUser user);
         Task<AppResponse<bool>> VerifyName(VerifyPortfolioCategoryModel model);
     }
 }

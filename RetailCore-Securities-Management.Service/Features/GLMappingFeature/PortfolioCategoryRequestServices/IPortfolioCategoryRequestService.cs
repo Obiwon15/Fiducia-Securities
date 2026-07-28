@@ -12,7 +12,7 @@ namespace RetailCore_Securities_Management.Service.Features.GLMappingFeature.Por
         Task<AppResponse<bool>> Delete(Guid requestId, AppUser user);
         Task<PagedResponse<IReadOnlyList<PortfolioCategoryRequest>>> GetAll(GetPortfolioFilters filter, AppUser user);
         Task<AppResponse<PortfolioCategoryRequest>> GetDetails(Guid id);
-        Task<AppResponse<object>> GetStats(string filterBy, Portfolio_Type_Category? category, AppUser user);
+        Task<AppResponse<object>> GetStats(GetPortfolioFilters filter, AppUser user);
         Task<AppResponse<bool>> RejectRequest(Guid requestId, AppUser user, RejectRequestModel model);
     }
 }

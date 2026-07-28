@@ -12,6 +12,6 @@ namespace RetailCore_Securities_Management.Service.Features.CustomerTradeGLMappi
         Task<AppResponse<bool>> Delete(Guid requestId, AppUser user);
         Task<PagedResponse<IReadOnlyList<CustomerTradeGLMappingRequest>>> GetAll(GetCustomerTradeGLMappingFilters filter, AppUser user);
         Task<AppResponse<CustomerTradeGLMappingRequest>> GetDetails(Guid id);
-        Task<AppResponse<object>> GetStats(string filterBy, AppUser user);
+        Task<AppResponse<object>> GetStats(GetCustomerTradeGLMappingFilters filter, AppUser user);
     }
 }

@@ -10,42 +10,11 @@ namespace RetailCore_Securities_Management.Service.Features.GLMappingFeature.Por
     public partial class PortfolioCategoryService
     {
 
-        public async Task<PagedResponse<IReadOnlyList<PortfolioCategory>>> GetAll(GetPortfolioFilters filter, AppUser user)
+        private IQueryable<PortfolioCategory> ApplyListFilters(GetPortfolioFilters filter, AppUser user, IQueryable<PortfolioCategory> records)
         {
-            var records = await _repo.GetAllQueryable(null, null, null);
-            records = records.OrderByDescending(c => c.Updated_At).AsQueryable();
-
-           // records = records.Where(c => c.State == ProductState.Active || c.State == ProductState.Inactive);
-
-
-            if (!string.IsNullOrEmpty(filter.Search))
-            {
-                if (filter.FilterParam is not null)
-
-                {
-                    //switch (filter.FilterParam)
-                    //{
-                    //    case  PortfolioFilterParam.Portfolio_Type_Category:
-                    //        records = records.Where(
-                    //           c => c.ProductName.ToLower().Contains(filter.Search.ToLower())
-                    //           ).AsQueryable();
-                    //        break;
-                    //}
-                }
-
-            }
-
             records = GenericFilters<PortfolioCategory>
                      .ApplyOwnerFilter(filter.Filter_by, user, records);
 
-
-            //if (filter.Status_In is not null)
-            //    records = records.Where(c => filter.Status_In.Contains(c.State));
-            //else
-            //    records = records.Where(c => c.State != ProductState.Pending);
-
-            //if (filter.Category is not null)
-            //    records = records.Where(c => c.Category == filter.Category.Value);
             if (filter.Category is not null)
             {
                 if (filter.Category.Value == Portfolio_Type_Category.ThirdPartySoloTrade || filter.Category.Value == Portfolio_Type_Category.ThirdPartySettlement)
@@ -60,6 +29,15 @@ namespace RetailCore_Securities_Management.Service.Features.GLMappingFeature.Por
             if (filter.End_Date is not null)
                 records = records.Where(c => c.Updated_At <= filter.End_Date.Value.EndofDay());
 
+            return records;
+        }
+
+        public async Task<PagedResponse<IReadOnlyList<PortfolioCategory>>> GetAll(GetPortfolioFilters filter, AppUser user)
+        {
+            var records = await _repo.GetAllQueryable(null, null, null);
+            records = records.OrderByDescending(c => c.Updated_At).AsQueryable();
+
+            records = ApplyListFilters(filter, user, records);
 
             var count = records.Count();
 
@@ -72,29 +50,16 @@ namespace RetailCore_Securities_Management.Service.Features.GLMappingFeature.Por
         }
 
 
-        public async Task<AppResponse<object>> GetStats(string filterBy, Portfolio_Type_Category? category, AppUser user)
+        public async Task<AppResponse<object>> GetStats(GetPortfolioFilters filter, AppUser user)
         {
             var records = await _repo.GetAllQueryable(null, null, null);
             records = records.OrderByDescending(c => c.Updated_At).AsQueryable();
 
-            //if(category is not null)
-            //    records = records.Where(c => c.Category == category);
-            if (category is not null)
-            {
-                if (category.Value == Portfolio_Type_Category.ThirdPartySoloTrade || category.Value == Portfolio_Type_Category.ThirdPartySettlement)
-                    records = records.Where(c => c.Category == Portfolio_Type_Category.ThirdPartySoloTrade || c.Category == Portfolio_Type_Category.ThirdPartySettlement);
-                else
-                    records = records.Where(c => c.Category == category.Value);
-            }
-            //  records = records.Where(c => c.State == ProductState.Active | c.State == ProductState.Inactive);
+            records = ApplyListFilters(filter, user, records);
 
-            records = GenericFilters<PortfolioCategory>
-                   .ApplyOwnerFilter(filterBy, user, records);
-
-       
             var anaytics = new Dictionary<string, int>();
             anaytics.Add("All", records.Count());
-      
+
             return new AppResponse<object>(anaytics, "Stats");
         }
 

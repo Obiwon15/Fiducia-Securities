@@ -22,9 +22,9 @@ namespace RetailCore_Securities_Management.Api.Controllers.v1
 
         [HttpGet("stats")]
         [ProducesResponseType(typeof(AppResponse<object>), 200)]
-        public async Task<IActionResult> Stats(string filterBy, Portfolio_Type_Category? category)
+        public async Task<IActionResult> Stats([FromQuery] GetPortfolioFilters filter)
         {
-            var result = await _service.GetStats(filterBy,category, CurrentUser);
+            var result = await _service.GetStats(filter, CurrentUser);
             return Ok(result);
         }
 

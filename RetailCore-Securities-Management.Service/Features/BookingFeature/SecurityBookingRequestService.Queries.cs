@@ -13,18 +13,38 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
     public partial class SecurityBookingRequestService
     {
 
-        public async Task<PagedResponse<IReadOnlyList<SecurityBookingRequest>>> GetAll(GetSecurityBookingRequestFilters filter, AppUser user)
+        // Filters shared by the list and the stats breakdown. Status_In is deliberately excluded here —
+        // the stats breakdown counts per status, so applying Status_In before computing it would
+        // collapse every other status's count to zero whenever the list is scoped to one status.
+        private IQueryable<SecurityBookingRequest> ApplyNonStatusFilters(GetSecurityBookingRequestFilters filter, AppUser user, IQueryable<SecurityBookingRequest> records)
         {
-            var records = await _repo.GetAllQueryable(null, null, null);
+            records = GenericFilters<SecurityBookingRequest>
+                     .ApplyOwnerFilter(filter.Filter_by, user, records);
 
-            // Apply status filter if provided
+            // Preserves the old GetStats(category) cast-based filter for backward compatibility.
+            if (filter.Category is not null)
+                records = records.Where(c => c.BookingTransactionType == (BookingTransactionType)filter.Category.Value);
+
+            return records;
+        }
+
+        private IQueryable<SecurityBookingRequest> ApplyListFilters(GetSecurityBookingRequestFilters filter, AppUser user, IQueryable<SecurityBookingRequest> records)
+        {
+            records = ApplyNonStatusFilters(filter, user, records);
+
             if (filter.Status_In != null && filter.Status_In.Any())
             {
                 records = records.Where(r => filter.Status_In.Contains(r.RequestStatus));
             }
 
-            records = GenericFilters<SecurityBookingRequest>
-                     .ApplyOwnerFilter(filter.Filter_by, user, records);
+            return records;
+        }
+
+        public async Task<PagedResponse<IReadOnlyList<SecurityBookingRequest>>> GetAll(GetSecurityBookingRequestFilters filter, AppUser user)
+        {
+            var records = await _repo.GetAllQueryable(null, null, null);
+
+            records = ApplyListFilters(filter, user, records);
 
             records = records.OrderByDescending(c => c.Updated_At).AsQueryable();
 
@@ -130,18 +150,12 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
             //return new PagedResponse<IReadOnlyList<SecurityBookingRequest>>("Success", pagedResult.ToList(), count, filter.Page, filter.Page_Size);
         }
 
-        public async Task<AppResponse<object>> GetStats(string filterBy, AppUser user, Portfolio_Type_Category? category)
+        public async Task<AppResponse<object>> GetStats(GetSecurityBookingRequestFilters filter, AppUser user)
         {
             var records = await _repo.GetAllQueryable(null, null, null);
             records = records.OrderByDescending(c => c.Updated_At).AsQueryable();
 
-            if (category is not null)
-                records = records.Where(c => c.BookingTransactionType == (BookingTransactionType)category);
-
-            records = records.Where(c => c.RequestStatus == RequestStatus.InReview || c.RequestStatus == RequestStatus.Approved || c.RequestStatus == RequestStatus.Draft || c.RequestStatus == RequestStatus.InIssue);
-
-            records = GenericFilters<SecurityBookingRequest>
-                   .ApplyOwnerFilter(filterBy, user, records);
+            records = ApplyNonStatusFilters(filter, user, records);
 
             var analytics = new Dictionary<string, int>
             {

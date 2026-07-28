@@ -688,9 +688,6 @@ namespace RetailCore_Securities_Management.Service.Features.SubPortfolioFeature
             records = GenericFilters<SubPortfolioRequest>
                 .ApplyOwnerFilter(filter.Filter_by, user, records);
 
-            if (filter.Status_In != null && filter.Status_In.Any())
-                records = records.Where(c => filter.Status_In.Contains(c.RequestStatus));
-
             if (filter.RequestType_In != null && filter.RequestType_In.Any())
                 records = records.Where(c => filter.RequestType_In.Contains(c.RequestType));
 
@@ -703,6 +700,8 @@ namespace RetailCore_Securities_Management.Service.Features.SubPortfolioFeature
             if (filter.End_Date != null)
                 records = records.Where(c => c.Updated_At <= filter.End_Date.Value.EndofDay());
 
+            // Summary must be computed before Status_In narrows the query below — otherwise
+            // filtering the list to one status would collapse every other status's count to zero.
             var summary = new Dictionary<string, int>
             {
                 { "InReview", records.Count(c => c.RequestStatus == RequestStatus.InReview) },
@@ -710,6 +709,9 @@ namespace RetailCore_Securities_Management.Service.Features.SubPortfolioFeature
                 { "Approved", records.Count(c => c.RequestStatus == RequestStatus.Approved) },
                 { "InIssue", records.Count(c => c.RequestStatus == RequestStatus.InIssue) }
             };
+
+            if (filter.Status_In != null && filter.Status_In.Any())
+                records = records.Where(c => filter.Status_In.Contains(c.RequestStatus));
 
             var count = records.Count();
             var pagedData = records.GetPaginatedReponseAsync(filter.Page, filter.Page_Size);
