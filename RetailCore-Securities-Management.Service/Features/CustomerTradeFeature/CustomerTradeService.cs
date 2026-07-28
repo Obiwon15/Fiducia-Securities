@@ -251,7 +251,7 @@ namespace RetailCore_Securities_Management.Service.Features.CustomerTradeFeature
                 model.CustomerAccountNo, product.Currency,
                 calc.CleanValue, tradeAccrual, dirtyValue,
                 proRata, model.FaceValue!.Value, premiumDiscount,
-                postRealisedGainLoss: false,
+                postRealisedGainLoss: true,
                 product.SecurityName, tradeRef, st, user, token);
         }
 
