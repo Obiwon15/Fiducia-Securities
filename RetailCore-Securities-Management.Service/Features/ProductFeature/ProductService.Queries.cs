@@ -135,6 +135,7 @@ namespace RetailCore_Securities_Management.Service.Features.ProductFeature
 
             ProductDetailsModel model = new()
             {
+                ProductId = record.Id,
                 RequestId = record.ProductRequestId,
                 Issuer = record.Issuer,
                 ProductName = record.ProductName,
