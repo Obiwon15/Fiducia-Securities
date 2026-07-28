@@ -206,6 +206,9 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature.Model
                 {
                     if (CustomerPortfolioId is null)
                         result.Add(new ValidationResult("Customer PortfolioId is required for customer trade", new[] { nameof(CustomerPortfolioId) }));
+
+                    if (SubAccountId is null)
+                        result.Add(new ValidationResult("Sub account is required for customer trade", new[] { nameof(SubAccountId) }));
                 }
 
                 if (BookingType == Domain.Entities.Booking.BookingType.CouterParty)

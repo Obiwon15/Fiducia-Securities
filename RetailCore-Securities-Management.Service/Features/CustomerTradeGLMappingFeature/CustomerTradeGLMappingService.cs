@@ -41,17 +41,35 @@ namespace RetailCore_Securities_Management.Service.Features.CustomerTradeGLMappi
         public async Task<AppResponse<Guid>> Edit(Guid mappingId, NewCustomerTradeGLMappingModel model, AppUser user)
         {
             var mapping = await _repo.GetByIdAsync(mappingId);
-            if (mapping is null)
+            if (mapping is not null)
+            {
+                if (model.IsDraft)
+                {
+                    var draftResult = await SaveDraftRequest(mappingId, model, RequestType.Modify, "Modification", user);
+                    return new AppResponse<Guid>(draftResult.data.Id, draftResult.message, null);
+                }
+
+                var result = await SaveEditRequest(mapping, model, RequestType.Modify, "Modification", user);
+                return new AppResponse<Guid>(result.data.Id, result.message, null);
+            }
+
+            // No master mapping exists for this id — this happens when resubmitting a rejected
+            // (InIssue) Create request, since a mapping row is only ever created on approval.
+            // Fall back to treating the id as the rejected request's own id and resubmit it as a Create.
+            var rejectedRequest = await _repoRequest.GetByIdAsync(mappingId);
+            if (rejectedRequest is null || rejectedRequest.CustomerTradeGLMappingId is not null)
                 throw new ValidationException("Customer Trade GL Mapping not found");
+
+            model.RequestId = rejectedRequest.Id;
 
             if (model.IsDraft)
             {
-                var draftResult = await SaveDraftRequest(mappingId, model, RequestType.Modify, "Modification", user);
+                var draftResult = await SaveDraftRequest(null, model, RequestType.Create, "Creation", user);
                 return new AppResponse<Guid>(draftResult.data.Id, draftResult.message, null);
             }
 
-            var result = await SaveEditRequest(mapping, model, RequestType.Modify, "Modification", user);
-            return new AppResponse<Guid>(result.data.Id, result.message, null);
+            var createResult = await SaveRequest(model, RequestType.Create, "Create", user);
+            return new AppResponse<Guid>(createResult.data.Id, createResult.message, null);
         }
 
         public async Task<AppResponse<bool>> VerifyDuplicate(VerifyCustomerTradeGLMappingModel model)
