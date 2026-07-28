@@ -58,9 +58,9 @@ namespace RetailCore_Securities_Management.Api.Controllers.v1
 
         [HttpGet("stats")]
         [ProducesResponseType(typeof(AppResponse<object>), 200)]
-        public async Task<IActionResult> Stats([FromQuery] string filterBy)
+        public async Task<IActionResult> Stats([FromQuery] GetCustomerTradeGLMappingFilters filter)
         {
-            var result = await _service.GetStats(filterBy, CurrentUser);
+            var result = await _service.GetStats(filter, CurrentUser);
             return Ok(result);
         }
 

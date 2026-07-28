@@ -9,14 +9,8 @@ namespace RetailCore_Securities_Management.Service.Features.CustomerPortfolioFea
 {
     public partial class CustomerPortfolioService
     {
-        public async Task<PagedResponse<IReadOnlyList<CustomerPortfolio>>> GetAll(GetCustomerPortfolioFilter filter, AppUser user)
+        private IQueryable<CustomerPortfolio> ApplyListFilters(GetCustomerPortfolioFilter filter, AppUser user, IQueryable<CustomerPortfolio> records)
         {
-            var records = await _customerRepo.GetAllQueryable(null, null, null);
-            records = records.OrderByDescending(c => c.Updated_At).AsQueryable();
-
-            //  records = records.Where(c => c.State == ProductState.Active || c.State == ProductState.Inactive);
-
-
             if (!string.IsNullOrEmpty(filter.Search))
             {
                 if (filter.FilterParam is not null)
@@ -52,21 +46,21 @@ namespace RetailCore_Securities_Management.Service.Features.CustomerPortfolioFea
             records = GenericFilters<CustomerPortfolio>
                      .ApplyOwnerFilter(filter.Filter_by, user, records);
 
-
-            //if (filter.Status_In is not null)
-            //    records = records.Where(c => filter.Status_In.Contains(c.State));
-            //else
-            //    records = records.Where(c => c.State != ProductState.Pending);
-
-            //if (filter.Category is not null)
-            //    records = records.Where(c => filter.Category == filter.Category.Value);
-
             if (filter.Start_Date is not null)
                 records = records.Where(c => c.Updated_At >= filter.Start_Date.Value.StartofDay());
 
             if (filter.End_Date is not null)
                 records = records.Where(c => c.Updated_At <= filter.End_Date.Value.EndofDay());
 
+            return records;
+        }
+
+        public async Task<PagedResponse<IReadOnlyList<CustomerPortfolio>>> GetAll(GetCustomerPortfolioFilter filter, AppUser user)
+        {
+            var records = await _customerRepo.GetAllQueryable(null, null, null);
+            records = records.OrderByDescending(c => c.Updated_At).AsQueryable();
+
+            records = ApplyListFilters(filter, user, records);
 
             var count = records.Count();
 
@@ -79,25 +73,15 @@ namespace RetailCore_Securities_Management.Service.Features.CustomerPortfolioFea
         }
 
 
-        public async Task<AppResponse<object>> GetStats(string filterBy, AppUser user)
+        public async Task<AppResponse<object>> GetStats(GetCustomerPortfolioFilter filter, AppUser user)
         {
             var records = await _customerRepo.GetAllQueryable(null, null, null);
             records = records.OrderByDescending(c => c.Updated_At).AsQueryable();
 
-
-
-            //     records = records.Where(c => c.State == ProductState.Active | c.State == ProductState.Inactive);
-
-            records = GenericFilters<CustomerPortfolio>
-                   .ApplyOwnerFilter(filterBy, user, records);
-
-            //var active = records.Where(c => c.Status == Status.Active);
-            //var inactive = records.Where(c => c.Status == Status.Inactive);
+            records = ApplyListFilters(filter, user, records);
 
             var anaytics = new Dictionary<string, int>();
             anaytics.Add("All", records.Count());
-            //anaytics.Add("A", active.Count());
-            //anaytics.Add("I", inactive.Count());
 
             return new AppResponse<object>(anaytics, "Stats");
         }

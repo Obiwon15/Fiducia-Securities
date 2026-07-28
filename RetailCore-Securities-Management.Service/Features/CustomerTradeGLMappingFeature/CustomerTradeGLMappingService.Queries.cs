@@ -8,11 +8,8 @@ namespace RetailCore_Securities_Management.Service.Features.CustomerTradeGLMappi
 {
     public partial class CustomerTradeGLMappingService
     {
-        public async Task<PagedResponse<IReadOnlyList<CustomerTradeGLMapping>>> GetAll(GetCustomerTradeGLMappingFilters filter, AppUser user)
+        private IQueryable<CustomerTradeGLMapping> ApplyListFilters(GetCustomerTradeGLMappingFilters filter, AppUser user, IQueryable<CustomerTradeGLMapping> records)
         {
-            var records = await _repo.GetAllQueryable(null, null, null);
-            records = records.OrderByDescending(c => c.Updated_At).AsQueryable();
-
             records = GenericFilters<CustomerTradeGLMapping>.ApplyOwnerFilter(filter.Filter_by, user, records);
 
             if (filter.SecurityCategory is not null)
@@ -27,17 +24,27 @@ namespace RetailCore_Securities_Management.Service.Features.CustomerTradeGLMappi
             if (!string.IsNullOrEmpty(filter.Search))
                 records = records.Where(c => c.SecurityCategory.ToString().ToLower().Contains(filter.Search.ToLower()));
 
+            return records;
+        }
+
+        public async Task<PagedResponse<IReadOnlyList<CustomerTradeGLMapping>>> GetAll(GetCustomerTradeGLMappingFilters filter, AppUser user)
+        {
+            var records = await _repo.GetAllQueryable(null, null, null);
+            records = records.OrderByDescending(c => c.Updated_At).AsQueryable();
+
+            records = ApplyListFilters(filter, user, records);
+
             var count = records.Count();
             var pagedResult = records.Paginate(filter.Page, filter.Page_Size);
 
             return new PagedResponse<IReadOnlyList<CustomerTradeGLMapping>>("Success", pagedResult.ToList(), count, filter.Page, filter.Page_Size);
         }
 
-        public async Task<AppResponse<object>> GetStats(string filterBy, AppUser user)
+        public async Task<AppResponse<object>> GetStats(GetCustomerTradeGLMappingFilters filter, AppUser user)
         {
             var records = await _repo.GetAllQueryable(null, null, null);
             records = records.OrderByDescending(c => c.Updated_At).AsQueryable();
-            records = GenericFilters<CustomerTradeGLMapping>.ApplyOwnerFilter(filterBy, user, records);
+            records = ApplyListFilters(filter, user, records);
 
             var analytics = new Dictionary<string, int>
             {

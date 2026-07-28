@@ -6,6 +6,7 @@ using RetailCore_Securities_Management.Infrastructure;
 using RetailCore_Securities_Management.Service.Features.AccountEntryFeature;
 using RetailCore_Securities_Management.Service.Features.CorporateRedemptionFeature.Model;
 using RetailCore_Securities_Management.Service.Features.CouporateActionFeatures.Model;
+using RetailCore_Securities_Management.Service.Util;
 using System.ComponentModel.DataAnnotations;
 
 namespace RetailCore_Securities_Management.Service.Features.CouporateActionFeatures
@@ -29,6 +30,29 @@ namespace RetailCore_Securities_Management.Service.Features.CouporateActionFeatu
             _accountEntry = accountEntry;
         }
 
+        private IQueryable<CorporateCoupon> ApplyListFilters(GetCorpRedemptionFilter filter, AppUser user, IQueryable<CorporateCoupon> coupon)
+        {
+            coupon = coupon.Where(c => c.Position > 0);
+
+            coupon = GenericFilters<CorporateCoupon>.ApplyOwnerFilter(filter.Filter_by, user, coupon);
+
+            if (!string.IsNullOrEmpty(filter.Search))
+            {
+                coupon = coupon.Where(c => c.SecurityBooking.Issuer.ToLower().Trim() == filter.Search.ToLower().Trim());
+            }
+
+            if (filter.MaturityDate is not null)
+                coupon = coupon.Where(c => c.SecurityBooking.MaturityDate == filter.MaturityDate.Value);
+
+            if (filter.Start_Date is not null)
+                coupon = coupon.Where(c => c.SecurityBooking.MaturityDate >= filter.Start_Date);
+
+            if (filter.End_Date is not null)
+                coupon = coupon.Where(c => c.SecurityBooking.MaturityDate <= filter.End_Date);
+
+            return coupon;
+        }
+
         public async Task<PagedResponse<IReadOnlyList<CorporateCouponModel>>> GetAll(GetCorpRedemptionFilter filter, AppUser user)
         {
             //var Security = await _securityBookingRepo.GetAllQueryable(null, null, null);
@@ -37,19 +61,7 @@ namespace RetailCore_Securities_Management.Service.Features.CouporateActionFeatu
 
             coupon = coupon.OrderBy(c => c.CouponDate).AsQueryable();
 
-            coupon = coupon.Where(c => c.Position > 0);
-
-            if (!string.IsNullOrEmpty(filter.Search))
-            {
-                coupon = coupon.Where(c => c.SecurityBooking.Issuer.ToLower().Trim() == filter.Search.ToLower().Trim());
-            }
-
-
-            if (filter.Start_Date is not null)
-                coupon = coupon.Where(c => c.SecurityBooking.MaturityDate >= filter.Start_Date);
-
-            if (filter.End_Date is not null)
-                coupon = coupon.Where(c => c.SecurityBooking.MaturityDate <= filter.End_Date);
+            coupon = ApplyListFilters(filter, user, coupon);
 
             var query = from sb in coupon
                             // join p in Product on sb.SecurityBooking.ProductId equals p.Id
@@ -122,15 +134,18 @@ namespace RetailCore_Securities_Management.Service.Features.CouporateActionFeatu
 
         }
 
-        public async Task<AppResponse<object>> GetCorporateCouponStats(AppUser user)
+        public async Task<AppResponse<object>> GetCorporateCouponStats(GetCorpRedemptionFilter filter, AppUser user)
         {
-            var records = await _corporateCouponRepo.GetAllQueryable(c => c.CouponApprovalStatus == CouponApprovalStatus.Pending, null, null);
+            var records = await _corporateCouponRepo.GetAllQueryable(null, null, c => c.SecurityBooking);
             records = records.OrderByDescending(c => c.Updated_At).AsQueryable();
 
-            records = records.Where(c => c.Position > 0);
+            records = ApplyListFilters(filter, user, records);
 
-            var anaytics = new Dictionary<string, int>();
-            anaytics.Add("All", records.Count());
+            var anaytics = new Dictionary<string, int>
+            {
+                { "All", records.Count() },
+                { "Pending", records.Count(c => c.CouponApprovalStatus == CouponApprovalStatus.Pending) }
+            };
 
             return new AppResponse<object>(anaytics, "Stats");
         }

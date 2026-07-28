@@ -11,6 +11,6 @@ namespace RetailCore_Securities_Management.Service.Features.CustomerTradeGLMappi
         Task<AppResponse<bool>> VerifyDuplicate(VerifyCustomerTradeGLMappingModel model);
         Task<PagedResponse<IReadOnlyList<CustomerTradeGLMapping>>> GetAll(GetCustomerTradeGLMappingFilters filter, AppUser user);
         Task<AppResponse<CustomerTradeGLMappingDetailsModel>> GetDetails(Guid id);
-        Task<AppResponse<object>> GetStats(string filterBy, AppUser user);
+        Task<AppResponse<object>> GetStats(GetCustomerTradeGLMappingFilters filter, AppUser user);
     }
 }

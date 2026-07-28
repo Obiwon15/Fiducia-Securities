@@ -17,7 +17,7 @@ namespace RetailCore_Securities_Management.Service.Features.CustomerPortfolioFea
         Task<PagedResponse<IReadOnlyList<CustomerPortfolio>>> GetAll(GetCustomerPortfolioFilter filter, AppUser user);
         Task<AppResponse<CustomerPortfolio>> GetDetails(Guid id);
         Task<AppResponse<bool>> VerifyCustomerName(VerifyCustomerPortfolioModel model);
-        Task<AppResponse<object>> GetStats(string filterBy, AppUser user);
+        Task<AppResponse<object>> GetStats(GetCustomerPortfolioFilter filter, AppUser user);
         Task<AppResponse<List<SubAccount>>> GetSubAccounts(Guid id);
         Task<AppResponse<SubAccount>> GetSubAccountDetail(Guid id);
         Task<AppResponse<SubAccount>> GetSubAccountByName(string name, AppUser user);

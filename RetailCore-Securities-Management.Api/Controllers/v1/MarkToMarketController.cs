@@ -102,21 +102,21 @@ namespace RetailCore_Securities_Management.Api.Controllers
         [HttpPost("")]
         public async Task<IActionResult> GetAll([FromBody] MarkToMarketFilter filter)
         {
-            var result = await _markToMarketService.GetMtmSecurities(filter);
+            var result = await _markToMarketService.GetMtmSecurities(filter, CurrentUser);
             return Ok(result);
         }
 
         [HttpPost("stats")]
-        public async Task<IActionResult> GetStats([FromQuery] string filterBy, ProductType productType)
+        public async Task<IActionResult> GetStats([FromQuery] MarkToMarketFilter filter)
         {
-            var result = await _markToMarketService.GetStats(filterBy, productType, CurrentUser);
+            var result = await _markToMarketService.GetStats(filter, CurrentUser);
             return Ok(result);
         }
 
         [HttpPost("requests")]
         public async Task<IActionResult> GetAllRequests([FromBody] MarkToMarketFilter filter)
         {
-            var result = await _markToMarketService.GetMtmRequests(filter);
+            var result = await _markToMarketService.GetMtmRequests(filter, CurrentUser);
             return Ok(result);
         }
 
@@ -128,9 +128,9 @@ namespace RetailCore_Securities_Management.Api.Controllers
         }
 
         [HttpGet("requests/stats")]
-        public async Task<IActionResult> GetRequestStats([FromQuery] string filterBy, ProductType productType)
+        public async Task<IActionResult> GetRequestStats([FromQuery] MarkToMarketFilter filter)
         {
-            var result = await _markToMarketService.RequestStats(filterBy, productType, CurrentUser);
+            var result = await _markToMarketService.RequestStats(filter, CurrentUser);
             return Ok(result);
         }
 

@@ -8,7 +8,7 @@ namespace RetailCore_Securities_Management.Service.Features.CouporateActionFeatu
     {
         Task<AppResponse<bool>> Approve(Guid corpId, AppUser user, string token);
         Task<PagedResponse<IReadOnlyList<CorporateCouponModel>>> GetAll(GetCorpRedemptionFilter filter, AppUser user);
-        Task<AppResponse<object>> GetCorporateCouponStats(AppUser user);
+        Task<AppResponse<object>> GetCorporateCouponStats(GetCorpRedemptionFilter filter, AppUser user);
         Task<AppResponse<CorporateCouponDetailModel>> GetDetails(Guid id);
     }
 }

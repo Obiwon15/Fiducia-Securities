@@ -13,7 +13,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
         Task<AppResponse<bool>> Delete(Guid requestId, AppUser user);
         Task<PagedResponse<IReadOnlyList<SecurityBookingRequest>>> GetAll(GetSecurityBookingRequestFilters filter, AppUser user);
         Task<AppResponse<SecurityBookingRequestDetailsModel>> GetDetails(Guid id);
-        Task<AppResponse<object>> GetStats(string filterBy, AppUser user, Portfolio_Type_Category? category);
+        Task<AppResponse<object>> GetStats(GetSecurityBookingRequestFilters filter, AppUser user);
         Task<AppResponse<bool>> RejectRequest(Guid requestId, AppUser user, RejectRequestModel model);
         Task<AppResponse<Guid>> Edit(Guid bookingId,AppUser user);
         Task<AppResponse<BulkUploadSummaryModel>> GetBulkUploadSummary(Guid bulkUploadId, AppUser user);

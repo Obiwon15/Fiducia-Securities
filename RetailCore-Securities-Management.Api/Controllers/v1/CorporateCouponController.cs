@@ -30,9 +30,9 @@ namespace RetailCore_Securities_Management.Api.Controllers.v1
 
         [HttpGet("stats")]
         [ProducesResponseType(typeof(AppResponse<object>), 200)]
-        public async Task<IActionResult> Stats()
+        public async Task<IActionResult> Stats([FromQuery] GetCorpRedemptionFilter filter)
         {
-            var result = await _service.GetCorporateCouponStats(CurrentUser);
+            var result = await _service.GetCorporateCouponStats(filter, CurrentUser);
             return Ok(result);
         }
 

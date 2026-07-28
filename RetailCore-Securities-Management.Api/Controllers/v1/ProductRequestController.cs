@@ -21,9 +21,9 @@ namespace RetailCore_Securities_Management.Api.Controllers.v1
 
         [HttpGet("stats")]
         [ProducesResponseType(typeof(AppResponse<object>), 200)]
-        public async Task<IActionResult> Stats(string filterBy)
+        public async Task<IActionResult> Stats([FromQuery] GetProductRequestFilter filter)
         {
-            var result = await _prodRequestService.GetProductRequestStats(filterBy, CurrentUser);
+            var result = await _prodRequestService.GetProductRequestStats(filter, CurrentUser);
             return Ok(result);
         }
 

@@ -14,12 +14,9 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
 {
     public partial class SecurityBookingService
     {
-        public async Task<PagedResponse<IReadOnlyList<SecurityBooking>>> GetAll(GetSecurityBookingFilters filter, AppUser user)
+        private IQueryable<SecurityBooking> ApplyListFilters(GetSecurityBookingFilters filter, AppUser user, IQueryable<SecurityBooking> records)
         {
-            var records = await _repo.GetAllQueryable(null, null, null);
-            records = records.OrderByDescending(c => c.Updated_At).AsQueryable();
-
-         if (!string.IsNullOrEmpty(filter.Search))
+            if (!string.IsNullOrEmpty(filter.Search))
             {
                 if (filter.FilterParam is not null && filter.FilterParam == 0)
                 {
@@ -44,6 +41,9 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
             if (filter.Portfolio_Category_In is not null && filter.Portfolio_Category_In.Length > 0)
                 records = records.Where(c => filter.Portfolio_Category_In.Contains(c.Portfolio_Type_Category));
 
+            if (filter.Category is not null)
+                records = records.Where(c => c.Portfolio_Type_Category == filter.Category.Value);
+
             if (filter.Start_Date is not null)
                 records = records.Where(c => c.Updated_At >= filter.Start_Date.Value.StartofDay());
 
@@ -52,6 +52,16 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
 
             if (filter.ProductType is not null)
                 records = records.Where(c => c.ProductType == filter.ProductType.Value);
+
+            return records;
+        }
+
+        public async Task<PagedResponse<IReadOnlyList<SecurityBooking>>> GetAll(GetSecurityBookingFilters filter, AppUser user)
+        {
+            var records = await _repo.GetAllQueryable(null, null, null);
+            records = records.OrderByDescending(c => c.Updated_At).AsQueryable();
+
+            records = ApplyListFilters(filter, user, records);
 
             var count = records.Count();
 
@@ -886,18 +896,12 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
 
 
 
-        public async Task<AppResponse<object>> GetStats(string filterBy, Portfolio_Type_Category? category, AppUser user)
+        public async Task<AppResponse<object>> GetStats(GetSecurityBookingFilters filter, AppUser user)
         {
             var records = await _repo.GetAllQueryable(null, null, null);
             records = records.OrderByDescending(c => c.Updated_At).AsQueryable();
 
-            if (category is not null)
-                records = records.Where(c => c.Portfolio_Type_Category == category);
-
-         //   records = records.Where(c => c.State == ProductState.Active || c.State == ProductState.Inactive);
-
-            records = GenericFilters<SecurityBooking>
-                   .ApplyOwnerFilter(filterBy, user, records);
+            records = ApplyListFilters(filter, user, records);
 
             var analytics = new Dictionary<string, int>
             {

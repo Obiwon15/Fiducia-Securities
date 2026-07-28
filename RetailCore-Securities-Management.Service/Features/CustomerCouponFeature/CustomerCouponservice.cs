@@ -238,48 +238,10 @@ namespace RetailCore_Securities_Management.Service.Features.CustomerCouponFeatur
 
 
 
-        public async Task<AppResponse<object>> Stats(string filterBy, AppUser user)
+        // Status_In is excluded here — the stats breakdown counts per status, so applying it before
+        // computing that breakdown would collapse every other status's count to zero.
+        private IQueryable<CustomerCouponRequest> ApplyNonStatusFilters(CustomerCouponRequestFilter filter, AppUser user, IQueryable<CustomerCouponRequest> records)
         {
-            var records = await _repoCustomerCouponRequest.GetAllQueryable(null, null, null);
-            records = records.OrderByDescending(c => c.Updated_At).AsQueryable();
-
-            records = GenericFilters<CustomerCouponRequest>
-                 .ApplyOwnerFilter(filterBy, user, records);
-
-            var anaytics = new Dictionary<string, int>();
-            anaytics.Add("All", records.Count());
-            anaytics.Add("P", records.Count(c => c.RequestStatus == RequestStatus.InReview));
-            anaytics.Add("D", records.Count(c => c.RequestStatus == RequestStatus.Draft));
-            anaytics.Add("A", records.Count(c => c.RequestStatus == RequestStatus.Approved));
-            anaytics.Add("R", records.Count(c => c.RequestStatus == RequestStatus.InIssue));
-
-            return new AppResponse<object>(anaytics, "Stats");
-        }
-
-        public async Task<AppResponse<object>> RequestStats(string filterBy, AppUser user)
-        {
-            var records = await _repoCustomerCouponRequest.GetAllQueryable(null, null, null);
-            records = records.OrderByDescending(c => c.Updated_At).AsQueryable();
-
-            records = GenericFilters<CustomerCouponRequest>
-                 .ApplyOwnerFilter(filterBy, user, records);
-
-            var anaytics = new Dictionary<string, int>();
-            anaytics.Add("All", records.Count());
-            anaytics.Add("P", records.Count(c => c.RequestStatus == RequestStatus.InReview));
-            anaytics.Add("D", records.Count(c => c.RequestStatus == RequestStatus.Draft));
-            anaytics.Add("A", records.Count(c => c.RequestStatus == RequestStatus.Approved));
-            anaytics.Add("R", records.Count(c => c.RequestStatus == RequestStatus.InIssue));
-
-            return new AppResponse<object>(anaytics, "Stats");
-        }
-
-        public async Task<PagedResponse<IReadOnlyList<CustomerCouponRequest>>> GetRequests(CustomerCouponRequestFilter filter, AppUser user)
-        {
-            var records = await _repoCustomerCouponRequest.GetAllQueryable(null, null, null);
-            records = records.OrderByDescending(c => c.Updated_At).AsQueryable();
-
-
             if (!string.IsNullOrEmpty(filter.Search))
             {
                 if (filter.FilterParam is null)
@@ -315,17 +277,12 @@ namespace RetailCore_Securities_Management.Service.Features.CustomerCouponFeatur
 
                 }
             }
-           
-            records = GenericFilters<CustomerCouponRequest>
-                 .ApplyOwnerFilter(filter.FilterBy, user, records);
 
-            if (filter.Status_In is not null)
-                records = records.Where(c => filter.Status_In.Contains(c.RequestStatus));
-             
+            records = GenericFilters<CustomerCouponRequest>
+                 .ApplyOwnerFilter(filter.Filter_by, user, records);
 
             if (filter.Initiator_In is not null)
                 records = records.Where(c => filter.Initiator_In.Contains(c.InitiatorId));
-
 
             if (filter.Start_Date is not null)
                 records = records.Where(c => c.Updated_At >= filter.Start_Date.Value.StartofDay());
@@ -333,6 +290,59 @@ namespace RetailCore_Securities_Management.Service.Features.CustomerCouponFeatur
             if (filter.End_Date is not null)
                 records = records.Where(c => c.Updated_At <= filter.End_Date.Value.EndofDay());
 
+            return records;
+        }
+
+        private IQueryable<CustomerCouponRequest> ApplyListFilters(CustomerCouponRequestFilter filter, AppUser user, IQueryable<CustomerCouponRequest> records)
+        {
+            records = ApplyNonStatusFilters(filter, user, records);
+
+            if (filter.Status_In is not null)
+                records = records.Where(c => filter.Status_In.Contains(c.RequestStatus));
+
+            return records;
+        }
+
+        public async Task<AppResponse<object>> Stats(CustomerCouponRequestFilter filter, AppUser user)
+        {
+            var records = await _repoCustomerCouponRequest.GetAllQueryable(null, null, null);
+            records = records.OrderByDescending(c => c.Updated_At).AsQueryable();
+
+            records = ApplyNonStatusFilters(filter, user, records);
+
+            var anaytics = new Dictionary<string, int>();
+            anaytics.Add("All", records.Count());
+            anaytics.Add("P", records.Count(c => c.RequestStatus == RequestStatus.InReview));
+            anaytics.Add("D", records.Count(c => c.RequestStatus == RequestStatus.Draft));
+            anaytics.Add("A", records.Count(c => c.RequestStatus == RequestStatus.Approved));
+            anaytics.Add("R", records.Count(c => c.RequestStatus == RequestStatus.InIssue));
+
+            return new AppResponse<object>(anaytics, "Stats");
+        }
+
+        public async Task<AppResponse<object>> RequestStats(CustomerCouponRequestFilter filter, AppUser user)
+        {
+            var records = await _repoCustomerCouponRequest.GetAllQueryable(null, null, null);
+            records = records.OrderByDescending(c => c.Updated_At).AsQueryable();
+
+            records = ApplyNonStatusFilters(filter, user, records);
+
+            var anaytics = new Dictionary<string, int>();
+            anaytics.Add("All", records.Count());
+            anaytics.Add("P", records.Count(c => c.RequestStatus == RequestStatus.InReview));
+            anaytics.Add("D", records.Count(c => c.RequestStatus == RequestStatus.Draft));
+            anaytics.Add("A", records.Count(c => c.RequestStatus == RequestStatus.Approved));
+            anaytics.Add("R", records.Count(c => c.RequestStatus == RequestStatus.InIssue));
+
+            return new AppResponse<object>(anaytics, "Stats");
+        }
+
+        public async Task<PagedResponse<IReadOnlyList<CustomerCouponRequest>>> GetRequests(CustomerCouponRequestFilter filter, AppUser user)
+        {
+            var records = await _repoCustomerCouponRequest.GetAllQueryable(null, null, null);
+            records = records.OrderByDescending(c => c.Updated_At).AsQueryable();
+
+            records = ApplyListFilters(filter, user, records);
 
             var count = records.Count();
 

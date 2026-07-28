@@ -38,9 +38,9 @@ namespace RetailCore_Securities_Management.Api.Controllers.v1
 
         [HttpGet("stats")]
         [ProducesResponseType(typeof(AppResponse<object>), 200)]
-        public async Task<IActionResult> Stats(DateOnly maturedate, AppUser user)
+        public async Task<IActionResult> Stats([FromQuery] GetCorpRedemptionFilter filter)
         {
-            var result = await _service.GetCorporateRedemptionStats(maturedate, CurrentUser);
+            var result = await _service.GetCorporateRedemptionStats(filter, CurrentUser);
             return Ok(result);
         }
 

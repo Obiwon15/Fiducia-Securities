@@ -9,15 +9,11 @@ namespace RetailCore_Securities_Management.Service.Features.CustomerTradeGLMappi
 {
     public partial class CustomerTradeGLMappingRequestService
     {
-        public async Task<PagedResponse<IReadOnlyList<CustomerTradeGLMappingRequest>>> GetAll(GetCustomerTradeGLMappingFilters filter, AppUser user)
+        // Status_In is excluded here — the stats breakdown counts per status, so applying it before
+        // computing that breakdown would collapse every other status's count to zero.
+        private IQueryable<CustomerTradeGLMappingRequest> ApplyNonStatusFilters(GetCustomerTradeGLMappingFilters filter, AppUser user, IQueryable<CustomerTradeGLMappingRequest> records)
         {
-            var records = await _repo.GetAllQueryable(null, null, null);
-            records = records.OrderByDescending(c => c.Updated_At).AsQueryable();
-
             records = GenericFilters<CustomerTradeGLMappingRequest>.ApplyOwnerFilter(filter.Filter_by, user, records);
-
-            if (filter.Status_In is not null)
-                records = records.Where(c => filter.Status_In.Contains(c.RequestStatus));
 
             if (filter.SecurityCategory is not null)
                 records = records.Where(c => c.SecurityCategory == filter.SecurityCategory.Value);
@@ -31,17 +27,37 @@ namespace RetailCore_Securities_Management.Service.Features.CustomerTradeGLMappi
             if (!string.IsNullOrEmpty(filter.Search))
                 records = records.Where(c => c.Request != null && c.Request.ToLower().Contains(filter.Search.ToLower()));
 
+            return records;
+        }
+
+        private IQueryable<CustomerTradeGLMappingRequest> ApplyListFilters(GetCustomerTradeGLMappingFilters filter, AppUser user, IQueryable<CustomerTradeGLMappingRequest> records)
+        {
+            records = ApplyNonStatusFilters(filter, user, records);
+
+            if (filter.Status_In is not null)
+                records = records.Where(c => filter.Status_In.Contains(c.RequestStatus));
+
+            return records;
+        }
+
+        public async Task<PagedResponse<IReadOnlyList<CustomerTradeGLMappingRequest>>> GetAll(GetCustomerTradeGLMappingFilters filter, AppUser user)
+        {
+            var records = await _repo.GetAllQueryable(null, null, null);
+            records = records.OrderByDescending(c => c.Updated_At).AsQueryable();
+
+            records = ApplyListFilters(filter, user, records);
+
             var count = records.Count();
             var pagedResult = records.Paginate(filter.Page, filter.Page_Size);
 
             return new PagedResponse<IReadOnlyList<CustomerTradeGLMappingRequest>>("Success", pagedResult.ToList(), count, filter.Page, filter.Page_Size);
         }
 
-        public async Task<AppResponse<object>> GetStats(string filterBy, AppUser user)
+        public async Task<AppResponse<object>> GetStats(GetCustomerTradeGLMappingFilters filter, AppUser user)
         {
             var records = await _repo.GetAllQueryable(null, null, null);
             records = records.OrderByDescending(c => c.Updated_At).AsQueryable();
-            records = GenericFilters<CustomerTradeGLMappingRequest>.ApplyOwnerFilter(filterBy, user, records);
+            records = ApplyNonStatusFilters(filter, user, records);
 
             var analytics = new Dictionary<string, int>
             {

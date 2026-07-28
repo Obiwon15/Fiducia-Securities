@@ -10,13 +10,11 @@ namespace RetailCore_Securities_Management.Service.Features.ProductFeature
     public partial class ProductService
     {
 
-        public async Task<PagedResponse<IReadOnlyList<Product>>> GetProducts(GetProductFilters filter, AppUser user)
+        // Status_In is excluded here — GetProductStats reports an Active/Inactive breakdown, so
+        // applying Status_In before computing it would collapse the other bucket's count to zero.
+        private IQueryable<Product> ApplyNonStatusFilters(GetProductFilters filter, AppUser user, IQueryable<Product> records)
         {
-            var records = await _repo.GetAllQueryable(null, null, null);
-            records = records.OrderByDescending(c => c.Updated_At).AsQueryable();
-
             records = records.Where(c => c.State == ProductState.Active || c.State == ProductState.Inactive);
-
 
             if (!string.IsNullOrEmpty(filter.Search))
             {
@@ -68,12 +66,6 @@ namespace RetailCore_Securities_Management.Service.Features.ProductFeature
             records = GenericFilters<Product>
                      .ApplyOwnerFilter(filter.Filter_by, user, records);
 
-
-            if (filter.Status_In is not null)
-                records = records.Where(c => filter.Status_In.Contains(c.State));
-            else
-                records = records.Where(c => c.State != ProductState.Pending);
-
             if (filter.ProductType_In is not null)
                 records = records.Where(c => filter.ProductType_In.Contains(c.ProductType));
 
@@ -83,6 +75,27 @@ namespace RetailCore_Securities_Management.Service.Features.ProductFeature
             if (filter.End_Date is not null)
                 records = records.Where(c => c.Updated_At <= filter.End_Date.Value.EndofDay());
 
+            return records;
+        }
+
+        private IQueryable<Product> ApplyListFilters(GetProductFilters filter, AppUser user, IQueryable<Product> records)
+        {
+            records = ApplyNonStatusFilters(filter, user, records);
+
+            if (filter.Status_In is not null)
+                records = records.Where(c => filter.Status_In.Contains(c.State));
+            else
+                records = records.Where(c => c.State != ProductState.Pending);
+
+            return records;
+        }
+
+        public async Task<PagedResponse<IReadOnlyList<Product>>> GetProducts(GetProductFilters filter, AppUser user)
+        {
+            var records = await _repo.GetAllQueryable(null, null, null);
+            records = records.OrderByDescending(c => c.Updated_At).AsQueryable();
+
+            records = ApplyListFilters(filter, user, records);
 
             var count = records.Count();
 
@@ -95,17 +108,12 @@ namespace RetailCore_Securities_Management.Service.Features.ProductFeature
         }
 
 
-        public async Task<AppResponse<object>> GetProductStats(string filterBy, AppUser user)
+        public async Task<AppResponse<object>> GetProductStats(GetProductFilters filter, AppUser user)
         {
             var records = await _repo.GetAllQueryable(null, null, null);
             records = records.OrderByDescending(c => c.Updated_At).AsQueryable();
 
-
-
-            records = records.Where(c => c.State == ProductState.Active | c.State == ProductState.Inactive);
-
-            records = GenericFilters<Product>
-                   .ApplyOwnerFilter(filterBy, user, records);
+            records = ApplyNonStatusFilters(filter, user, records);
 
             var active = records.Where(c => c.State == ProductState.Active);
             var inactive = records.Where(c => c.State == ProductState.Inactive);

@@ -194,17 +194,6 @@ namespace RetailCore_Securities_Management.Service.Features.SubPortfolioFeature
                 query = query.Where(x => x.SubPortfolioCurrency.ToUpper() == currencyFilter);
             }
 
-            if (filter.Status.HasValue)
-            {
-                var statusFilter = filter.Status.Value;
-                query = query.Where(x => x.Status == statusFilter);
-            }
-
-            if (filter.Status_In != null && filter.Status_In.Any())
-            {
-                query = query.Where(x => filter.Status_In.Contains(x.Status));
-            }
-
             // Apply SubPortfolioCode filter
             if (!string.IsNullOrWhiteSpace(filter.SubPortfolioCode))
             {
@@ -226,12 +215,24 @@ namespace RetailCore_Securities_Management.Service.Features.SubPortfolioFeature
             if (filter.End_Date != null)
                 query = query.Where(c => c.Updated_At <= filter.End_Date.Value.EndofDay());
 
-            // Calculate summary counts before pagination
+            // Summary must be computed before Status/Status_In narrow the query below — otherwise
+            // filtering the list to one status would collapse the other bucket's count to zero.
             var summary = new Dictionary<string, int>
             {
                 { "Active", query.Count(x => x.Status == SubPortfolioStatus.Active) },
                 { "Inactive", query.Count(x => x.Status == SubPortfolioStatus.Inactive) }
             };
+
+            if (filter.Status.HasValue)
+            {
+                var statusFilter = filter.Status.Value;
+                query = query.Where(x => x.Status == statusFilter);
+            }
+
+            if (filter.Status_In != null && filter.Status_In.Any())
+            {
+                query = query.Where(x => filter.Status_In.Contains(x.Status));
+            }
 
             var totalCount = query.Count();
 

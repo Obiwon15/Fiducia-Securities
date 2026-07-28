@@ -14,7 +14,7 @@ namespace RetailCore_Securities_Management.Service.Features.ProductFeature
         Task<AppResponse<Guid>> EditProduct(Guid productId, NewProductModel model, AppUser user);
         Task<AppResponse<ProductDetailsModel>> GetProductDetails(Guid id);
         Task<PagedResponse<IReadOnlyList<Product>>> GetProducts(GetProductFilters filter, AppUser user);
-        Task<AppResponse<object>> GetProductStats(string filterBy, AppUser user);
+        Task<AppResponse<object>> GetProductStats(GetProductFilters filter, AppUser user);
         Task<AppResponse<bool>> VerifyName(VerifyNameModel model);
         Task<AppResponse<bool>> VerifyMaturityDate(VerifyMaturityDateModel model);
     }

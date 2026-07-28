@@ -4,6 +4,7 @@ using RetailCore_Securities_Management.Domain.Models;
 using RetailCore_Securities_Management.Infrastructure;
 using RetailCore_Securities_Management.Service.Features.CorporateRedemptionFeature.Model;
 using RetailCore_Securities_Management.Service.Features.ProductRequestFeature.Models;
+using RetailCore_Securities_Management.Service.Util;
 using System.ComponentModel.DataAnnotations;
 
 namespace RetailCore_Securities_Management.Service.Features.CorporateRedemptionFeature
@@ -19,20 +20,19 @@ namespace RetailCore_Securities_Management.Service.Features.CorporateRedemptionF
             _productRepo = productRepo;
         }
 
-        public async Task<PagedResponse<IReadOnlyList<CorpRedemptionModel>>> GetAll(GetCorpRedemptionFilter filter, AppUser user)
+        private IQueryable<SecurityBooking> ApplyListFilters(GetCorpRedemptionFilter filter, AppUser user, IQueryable<SecurityBooking> security)
         {
-            var security = await _securityRepo.GetAllQueryable(null, null, null);
-            var product = await _productRepo.GetAllQueryable(null, null, null);
-
-            security = security.OrderByDescending(c => c.Updated_At).AsQueryable();
-
             security = security.Where(c => c.Position > 0);
+
+            security = GenericFilters<SecurityBooking>.ApplyOwnerFilter(filter.Filter_by, user, security);
 
             if (!string.IsNullOrEmpty(filter.Search))
             {
                 security = security.Where(c => c.Issuer.ToLower().Trim() == filter.Search.ToLower().Trim());
             }
 
+            if (filter.MaturityDate is not null)
+                security = security.Where(c => c.MaturityDate == filter.MaturityDate.Value);
 
             if (filter.Start_Date is not null)
                 security = security.Where(c => c.MaturityDate >= filter.Start_Date);
@@ -40,6 +40,17 @@ namespace RetailCore_Securities_Management.Service.Features.CorporateRedemptionF
             if (filter.End_Date is not null)
                 security = security.Where(c => c.MaturityDate <= filter.End_Date);
 
+            return security;
+        }
+
+        public async Task<PagedResponse<IReadOnlyList<CorpRedemptionModel>>> GetAll(GetCorpRedemptionFilter filter, AppUser user)
+        {
+            var security = await _securityRepo.GetAllQueryable(null, null, null);
+            var product = await _productRepo.GetAllQueryable(null, null, null);
+
+            security = security.OrderByDescending(c => c.Updated_At).AsQueryable();
+
+            security = ApplyListFilters(filter, user, security);
 
             var query = (from sb in security
                          join p in product on sb.ProductId equals p.Id
@@ -64,19 +75,18 @@ namespace RetailCore_Securities_Management.Service.Features.CorporateRedemptionF
 
 
             var count = query.Count();
-            var ok = query.ToList();
-            var pagedResult = security.Paginate(filter.Page, filter.Page_Size);
-            //  var result = pagedResult.ToList();
+            var pagedResult = query.Paginate(filter.Page, filter.Page_Size).ToList();
 
-            return new PagedResponse<IReadOnlyList<CorpRedemptionModel>>("Success", ok, count, filter.Page, filter.Page_Size);
+            return new PagedResponse<IReadOnlyList<CorpRedemptionModel>>("Success", pagedResult, count, filter.Page, filter.Page_Size);
         }
 
 
-        public async Task<AppResponse<object>> GetCorporateRedemptionStats(DateOnly maturedate, AppUser user)
+        public async Task<AppResponse<object>> GetCorporateRedemptionStats(GetCorpRedemptionFilter filter, AppUser user)
         {
-            var records = await _securityRepo.GetAllQueryable(c => c.MaturityDate == maturedate, null, null);
+            var records = await _securityRepo.GetAllQueryable(null, null, null);
             records = records.OrderByDescending(c => c.Updated_At).AsQueryable();
 
+            records = ApplyListFilters(filter, user, records);
 
             var anaytics = new Dictionary<string, int>();
             anaytics.Add("All", records.Count());

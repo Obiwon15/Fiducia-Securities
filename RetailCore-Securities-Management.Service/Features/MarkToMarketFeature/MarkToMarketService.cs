@@ -610,10 +610,13 @@ namespace RetailCore_Securities_Management.Service.Features.MarkToMarketFeature
             return (instrumentCode ?? string.Empty).Trim().ToUpperInvariant();
         }
 
-        public async Task<PagedResponse<IReadOnlyList<MarkToMarketInstrument>>> GetMtmSecurities(MarkToMarketFilter filter)
+        // Shared by GetMtmSecurities and GetStats so the stats count always reflects exactly what
+        // the list would return for the same filter (including the async Instrument/SubPortfolioId
+        // lookups, which is why this can't be a simple synchronous Where-chain).
+        private async Task<IQueryable<MarkToMarketInstrument>> ApplyListFiltersAsync(
+            MarkToMarketFilter filter, AppUser user, IQueryable<MarkToMarketInstrument> records)
         {
-            var records = await _repo.GetAllQueryable(x => x.ProductType == filter.ProductType, null, null);
-            records = records.OrderByDescending(c => c.Updated_At).AsQueryable();
+            records = GenericFilters<MarkToMarketInstrument>.ApplyOwnerFilter(filter.Filter_by, user, records);
 
             if (!string.IsNullOrEmpty(filter.Search))
             {
@@ -636,17 +639,9 @@ namespace RetailCore_Securities_Management.Service.Features.MarkToMarketFeature
                     .Where(n => !string.IsNullOrWhiteSpace(n))
                     .ToList();
 
-                if (matchingInstrumentNames.Count == 0)
-                {
-                    return new PagedResponse<IReadOnlyList<MarkToMarketInstrument>>(
-                        "Success",
-                        new List<MarkToMarketInstrument>(),
-                        0,
-                        filter.Page,
-                        filter.Page_Size);
-                }
-
-                records = records.Where(c => matchingInstrumentNames.Contains(c.InstrumentName));
+                records = matchingInstrumentNames.Count == 0
+                    ? records.Where(c => false)
+                    : records.Where(c => matchingInstrumentNames.Contains(c.InstrumentName));
             }
 
             if (filter.SubPortfolioId.HasValue)
@@ -662,22 +657,19 @@ namespace RetailCore_Securities_Management.Service.Features.MarkToMarketFeature
 
                 if (productIdsInSubPortfolio.Count == 0)
                 {
-                    return new PagedResponse<IReadOnlyList<MarkToMarketInstrument>>(
-                        "Success",
-                        new List<MarkToMarketInstrument>(),
-                        0,
-                        filter.Page,
-                        filter.Page_Size);
+                    records = records.Where(c => false);
                 }
+                else
+                {
+                    var products = await _repoProduct.GetAsync(p => productIdsInSubPortfolio.Contains(p.Id));
+                    var matchingInstrumentNames = products
+                        .Select(p => p.SecurityName)
+                        .Where(n => !string.IsNullOrWhiteSpace(n))
+                        .Distinct()
+                        .ToList();
 
-                var products = await _repoProduct.GetAsync(p => productIdsInSubPortfolio.Contains(p.Id));
-                var matchingInstrumentNames = products
-                    .Select(p => p.SecurityName)
-                    .Where(n => !string.IsNullOrWhiteSpace(n))
-                    .Distinct()
-                    .ToList();
-
-                records = records.Where(c => matchingInstrumentNames.Contains(c.InstrumentName));
+                    records = records.Where(c => matchingInstrumentNames.Contains(c.InstrumentName));
+                }
             }
 
             if (filter.Start_Date is not null)
@@ -685,6 +677,16 @@ namespace RetailCore_Securities_Management.Service.Features.MarkToMarketFeature
 
             if (filter.End_Date is not null)
                 records = records.Where(c => c.Updated_At <= filter.End_Date.Value.EndofDay());
+
+            return records;
+        }
+
+        public async Task<PagedResponse<IReadOnlyList<MarkToMarketInstrument>>> GetMtmSecurities(MarkToMarketFilter filter, AppUser user)
+        {
+            var records = await _repo.GetAllQueryable(x => x.ProductType == filter.ProductType, null, null);
+            records = records.OrderByDescending(c => c.Updated_At).AsQueryable();
+
+            records = await ApplyListFiltersAsync(filter, user, records);
 
             var count = records.Count();
 
@@ -726,17 +728,12 @@ namespace RetailCore_Securities_Management.Service.Features.MarkToMarketFeature
             return new PagedResponse<IReadOnlyList<MarkToMarketInstrument>>("Success", pagedResult, count, filter.Page, filter.Page_Size);
         }
 
-        public async Task<AppResponse<object>> GetStats(string filterBy, ProductType? productType, AppUser user)
+        public async Task<AppResponse<object>> GetStats(MarkToMarketFilter filter, AppUser user)
         {
-            var records = await _repo.GetAllQueryable(null, null, null);
+            var records = await _repo.GetAllQueryable(x => x.ProductType == filter.ProductType, null, null);
             records = records.OrderByDescending(c => c.Updated_At).AsQueryable();
 
-            if (productType != null)
-                records = records.Where(c => c.ProductType == productType);
-
-            records = GenericFilters<MarkToMarketInstrument>
-                   .ApplyOwnerFilter(filterBy, user, records);
-
+            records = await ApplyListFiltersAsync(filter, user, records);
 
             var anaytics = new Dictionary<string, int>();
             anaytics.Add("All", records.Count());
@@ -744,21 +741,25 @@ namespace RetailCore_Securities_Management.Service.Features.MarkToMarketFeature
             return new AppResponse<object>(anaytics, "Stats");
         }
 
-        public async Task<PagedResponse<IReadOnlyList<MarkToMarketRequest>>> GetMtmRequests(MarkToMarketFilter filter)
+        private IQueryable<MarkToMarketRequest> ApplyMtmRequestFilters(MarkToMarketFilter filter, AppUser user, IQueryable<MarkToMarketRequest> records)
         {
-            var records = await _repoRequest.GetAllQueryable(x => x.ProductType == filter.ProductType, null, null);
-            records = records.OrderByDescending(c => c.Updated_At).AsQueryable();
-
-            //if (!string.IsNullOrEmpty(filter.Search))
-            //{
-            //    records = records.Where(c => c..ToLower().Contains(filter.Search.ToLower()));
-            //}
+            records = GenericFilters<MarkToMarketRequest>.ApplyOwnerFilter(filter.Filter_by, user, records);
 
             if (filter.Start_Date is not null)
                 records = records.Where(c => c.Updated_At >= filter.Start_Date.Value.StartofDay());
 
             if (filter.End_Date is not null)
                 records = records.Where(c => c.Updated_At <= filter.End_Date.Value.EndofDay());
+
+            return records;
+        }
+
+        public async Task<PagedResponse<IReadOnlyList<MarkToMarketRequest>>> GetMtmRequests(MarkToMarketFilter filter, AppUser user)
+        {
+            var records = await _repoRequest.GetAllQueryable(x => x.ProductType == filter.ProductType, null, null);
+            records = records.OrderByDescending(c => c.Updated_At).AsQueryable();
+
+            records = ApplyMtmRequestFilters(filter, user, records);
 
             var count = records.Count();
 
@@ -773,16 +774,15 @@ namespace RetailCore_Securities_Management.Service.Features.MarkToMarketFeature
             return new AppResponse<MarkToMarketRequest>(record, $"Booking {record.RequestType.ToString()} approved", null);
         }
 
-        public async Task<AppResponse<object>> RequestStats(string filterBy, ProductType? productType, AppUser user)
+        // Status is deliberately not part of ApplyMtmRequestFilters — RequestStats reports a
+        // per-status breakdown, so narrowing by status before computing it would collapse the
+        // other statuses' counts to zero.
+        public async Task<AppResponse<object>> RequestStats(MarkToMarketFilter filter, AppUser user)
         {
-            var records = await _repoRequest.GetAllQueryable(null, null, null);
+            var records = await _repoRequest.GetAllQueryable(x => x.ProductType == filter.ProductType, null, null);
             records = records.OrderByDescending(c => c.Updated_At).AsQueryable();
 
-            if (productType != null)
-                records = records.Where(c => c.ProductType == productType);
-
-            records = GenericFilters<MarkToMarketRequest>
-                 .ApplyOwnerFilter(filterBy, user, records);
+            records = ApplyMtmRequestFilters(filter, user, records);
 
             var anaytics = new Dictionary<string, int>();
             anaytics.Add("All", records.Count());
