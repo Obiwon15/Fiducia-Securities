@@ -36,25 +36,25 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
             };
 
             // Customer-side entries
-            journal
-                .AddDebitEntry(new Debitentry
-                {
-                    debitAccountNumber = gl.CustomerSecuritiesAssetAccount,
-                    debitAmount        = cleanValue,
-                    debitNarration     = $"Securities asset for {securityName}{suf}"
-                })
-                .AddDebitEntry(new Debitentry
-                {
-                    debitAccountNumber = gl.CustomerAccruedInterestAccount,
-                    debitAmount        = accruedInterest,
-                    debitNarration     = $"Accrued interest for {securityName}{suf}"
-                })
-                .AddCreditEntry(new Creditentry
-                {
-                    creditAccountNumber = customerAccountNo,
-                    creditAmount        = dirtyValue,
-                    creditNarration     = $"Customer funding debit for {securityName}{suf}"
-                });
+            //journal
+            //    .AddDebitEntry(new Debitentry
+            //    {
+            //        debitAccountNumber = gl.CustomerSecuritiesAssetAccount,
+            //        debitAmount        = cleanValue,
+            //        debitNarration     = $"Securities asset for {securityName}{suf}"
+            //    })
+            //    .AddDebitEntry(new Debitentry
+            //    {
+            //        debitAccountNumber = gl.CustomerAccruedInterestAccount,
+            //        debitAmount        = accruedInterest,
+            //        debitNarration     = $"Accrued interest for {securityName}{suf}"
+            //    })
+            //    .AddCreditEntry(new Creditentry
+            //    {
+            //        creditAccountNumber = customerAccountNo,
+            //        creditAmount        = dirtyValue,
+            //        creditNarration     = $"Customer funding debit for {securityName}{suf}"
+            //    });
 
             // Treasury disposal entries (bank disposes securities to the customer)
             AddCustomerTradeTreasuryDisposalEntries(
