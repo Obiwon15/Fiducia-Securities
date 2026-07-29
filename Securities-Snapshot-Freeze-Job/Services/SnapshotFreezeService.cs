@@ -329,7 +329,7 @@ public class SnapshotFreezeService : ISnapshotFreezeService
 
     private async Task<List<PositionSnapshot>> BuildPositionSnapshots(DateOnly businessDate, EocRequestModel model, string eodUser)
     {
-        var dayStart = businessDate.ToDateTime(TimeOnly.MinValue);
+        var dayStart = businessDate.ToDateTime(TimeOnly.MinValue, DateTimeKind.Utc);
         var dayEnd = dayStart.AddDays(1);
 
         // PRD §8: "should not only capture active positions... also positions affected during
