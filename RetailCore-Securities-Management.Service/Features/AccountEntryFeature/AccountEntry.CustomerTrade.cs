@@ -59,7 +59,7 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
             // Treasury disposal entries (bank disposes securities to the customer)
             AddCustomerTradeTreasuryDisposalEntries(
                 journal, gl, portfolioCategory, portfolioType,
-                faceValue, accruedInterest, dirtyValue, premiumDiscount, cleanValue, securityName, suf);
+                faceValue, accruedInterest, dirtyValue, premiumDiscount, cleanValue, securityName, suf, customerAccountNo);
 
             journal.ValidateJournal(user);
             var response = await _journalPostService.PostJournal(journal, user, token);
@@ -139,7 +139,7 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
 
             AddCustomerTradeTreasuryPurchaseEntries(
                 journal, gl, portfolioCategory, portfolioType,
-                faceValue, accruedInterest, dirtyValue, premiumDiscount, cleanValue, securityName, suf);
+                faceValue, accruedInterest, dirtyValue, premiumDiscount, cleanValue, securityName, suf, customerAccountNo);
 
             journal.ValidateJournal(user);
             var response = await _journalPostService.PostJournal(journal, user, token);
@@ -161,12 +161,13 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
             (decimal Premium, decimal Discount) premiumDiscount,
             decimal cleanValue,
             string securityName,
-            string suf)
+            string suf, string customerAccountNo)
         {
             journal.AddDebitEntry(new Debitentry
             {
-                debitAccountNumber = gl.CustomerSettlementControlAccount,
-                debitAmount        = dirtyValue,
+                //debitAccountNumber = gl.CustomerSettlementControlAccount,
+                debitAccountNumber = customerAccountNo,
+                debitAmount = dirtyValue,
                 debitNarration     = $"Settlement control for {securityName}{suf}"
             });
             journal.AddCreditEntry(new Creditentry
@@ -219,7 +220,7 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
             (decimal Premium, decimal Discount) premiumDiscount,
             decimal cleanValue,
             string securityName,
-            string suf)
+            string suf, string customerAccountNo)
         {
             journal.AddDebitEntry(new Debitentry
             {
@@ -262,8 +263,9 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
 
             journal.AddCreditEntry(new Creditentry
             {
-                creditAccountNumber = gl.CustomerSettlementControlAccount,
-                creditAmount        = dirtyValue,
+                //creditAccountNumber = gl.CustomerSettlementControlAccount,
+                creditAccountNumber = customerAccountNo,
+                creditAmount = dirtyValue,
                 creditNarration     = $"Settlement control for {securityName}{suf}"
             });
         }
