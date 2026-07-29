@@ -219,7 +219,7 @@ public class SnapshotFreezeService : ISnapshotFreezeService
     private async Task<List<string>> ValidateEodJobCompletion(DateOnly businessDate, BusinessDateFreeze freeze)
     {
         var blocking = new List<string>();
-        var dayStart = businessDate.ToDateTime(TimeOnly.MinValue);
+        var dayStart = businessDate.ToDateTime(TimeOnly.MinValue, DateTimeKind.Utc);
         var dayEnd = dayStart.AddDays(1);
 
         // EIR Recompute — PRD table lists this as unconditionally "Completed", but it only
