@@ -50,5 +50,15 @@ namespace RetailCore_Securities_Management.Domain.Models
         public string interestAccrualLedgerCode { get; set; }
         public string reasonForFailure { get; set; }
         public string interestExpenseLedgerCode { get; set; }
+        public string securityCode { get; set; }
+        public string instrumentName { get; set; }
+        public string bookingId { get; set; }
+        public string transactionId { get; set; }
+        public string processingStep { get; set; }
+        public string recordStatus { get; set; }
+        public decimal? amount { get; set; }
+        public string journalReference { get; set; }
+        public string journalRequest { get; set; }
+        public string journalResponse { get; set; }
     }
 }
