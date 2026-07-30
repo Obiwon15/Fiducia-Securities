@@ -7,8 +7,8 @@ namespace RetailCore_Securities_Management.Service.Features.MarkToMarketFeature.
 {
     public class BulkMtmImportModel
     {
-        [Column("ProductName")]
-        [Name("ProductName")]
+        [Column("ProductCode")]
+        [Name("ProductCode")]
         public string ProductName { get; set; }
 
         [Column("ValuationDate (MM-DD-YYYY)")]
