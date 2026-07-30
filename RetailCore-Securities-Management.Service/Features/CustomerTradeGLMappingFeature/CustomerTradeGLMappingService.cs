@@ -28,6 +28,16 @@ namespace RetailCore_Securities_Management.Service.Features.CustomerTradeGLMappi
 
         public async Task<AppResponse<Guid>> Add(NewCustomerTradeGLMappingModel model, AppUser user)
         {
+            // A requestId already tied to a mapping means this "add" call is actually a
+            // modification submitted through the create endpoint (e.g. shared frontend form).
+            // Route it through the modify flow instead of creating/duplicating a mapping.
+            if (model.RequestId is not null)
+            {
+                var existingRequest = await _repoRequest.GetByIdAsync(model.RequestId.Value);
+                if (existingRequest?.CustomerTradeGLMappingId is not null)
+                    return await Edit(existingRequest.CustomerTradeGLMappingId.Value, model, user);
+            }
+
             if (model.IsDraft)
             {
                 var draftResult = await SaveDraftRequest(null, model, RequestType.Create, "Creation", user);
@@ -36,7 +46,7 @@ namespace RetailCore_Securities_Management.Service.Features.CustomerTradeGLMappi
 
             var result = await SaveRequest(model, RequestType.Create, "Create", user);
             return new AppResponse<Guid>(result.data.Id, result.message, null);
-        } 
+        }
 
         public async Task<AppResponse<Guid>> Edit(Guid mappingId, NewCustomerTradeGLMappingModel model, AppUser user)
         {
