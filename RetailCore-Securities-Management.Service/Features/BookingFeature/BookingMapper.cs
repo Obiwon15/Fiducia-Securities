@@ -59,16 +59,19 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
 
             if (model.BookingTransactionType == BookingTransactionType.Sell && model.BookingType == BookingType.Customer)
             {
-                booking.FMDQCharge = model.FMDQCharge.Value;
-                booking.CustodyFee = model.CustodyFee.Value;
-                booking.WithHoldingTax = model.WithHoldingTax.Value;
+                booking.FMDQCharge = model.FMDQCharge ?? 0;
+                booking.CustodyFee = model.CustodyFee ?? 0;
+                booking.WithHoldingTax = model.WithHoldingTax ?? 0;
             }
 
             if(model.BookingTransactionType==BookingTransactionType.SoloTrade)
             {
-                booking.Commission = model.Commission.Value;
-                booking.FMDQCharge = model.FMDQCharge.Value;
-                booking.Consideration = model.Consideration.Value;
+                //booking.Commission = model.Commission.Value;
+                //booking.FMDQCharge = model.FMDQCharge.Value;
+                //booking.Consideration = model.Consideration.Value;
+                booking.Commission = model.Commission ?? 0;
+                booking.FMDQCharge = model.FMDQCharge ?? 0;
+                booking.Consideration = model.Consideration ?? 0;
             }
             if (model.BookingTransactionType == BookingTransactionType.Settlement)
             {
