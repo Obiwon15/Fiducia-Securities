@@ -98,25 +98,25 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
                 reconciliationRemarks = $"Customer SELL — {securityName} — {tradeRef}"
             };
 
-            //journal
-            //    .AddDebitEntry(new Debitentry
-            //    {
-            //        debitAccountNumber = customerAccountNo,
-            //        debitAmount        = dirtyValue,
-            //        debitNarration     = $"Customer proceeds for {securityName}{suf}"
-            //    })
-            //    .AddCreditEntry(new Creditentry
-            //    {
-            //        creditAccountNumber = gl.CustomerSecuritiesAssetAccount,
-            //        creditAmount        = proRata,
-            //        creditNarration     = $"Securities asset reduction for {securityName}{suf}"
-            //    })
-            //    .AddCreditEntry(new Creditentry
-            //    {
-            //        creditAccountNumber = gl.CustomerAccruedInterestAccount,
-            //        creditAmount        = accruedInterest,
-            //        creditNarration     = $"Accrued interest clearance for {securityName}{suf}"
-            //    });
+            journal
+                .AddDebitEntry(new Debitentry
+                {
+                    debitAccountNumber = customerAccountNo,
+                    debitAmount = dirtyValue,
+                    debitNarration = $"Customer proceeds for {securityName}{suf}"
+                })
+                .AddCreditEntry(new Creditentry
+                {
+                    creditAccountNumber = gl.CustomerSecuritiesAssetAccount,
+                    creditAmount = proRata,
+                    creditNarration = $"Securities asset reduction for {securityName}{suf}"
+                })
+                .AddCreditEntry(new Creditentry
+                {
+                    creditAccountNumber = gl.CustomerAccruedInterestAccount,
+                    creditAmount = accruedInterest,
+                    creditNarration = $"Accrued interest clearance for {securityName}{suf}"
+                });
 
             if (postRealisedGainLoss)
             {
