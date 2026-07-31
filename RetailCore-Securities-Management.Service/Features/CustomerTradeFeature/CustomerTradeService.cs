@@ -116,6 +116,7 @@ namespace RetailCore_Securities_Management.Service.Features.CustomerTradeFeature
                 Currency                 = product.Currency,
                 CustomerPortfolioId      = model.CustomerPortfolioId!.Value.ToString(),
                 OwnerId                  = customerId,
+                SubAccountId             = model.SubAccountId?.ToString(),
                 CustomerAccountNumber    = model.CustomerAccountNo,
                 IsCompleted              = true,
                 IsJournalPosted          = true,

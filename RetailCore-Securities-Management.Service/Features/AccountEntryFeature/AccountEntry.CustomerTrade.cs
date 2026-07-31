@@ -176,12 +176,13 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
                 creditAmount        = faceValue,
                 creditNarration     = $"Treasury securities disposed for {securityName}{suf}"
             });
-            journal.AddCreditEntry(new Creditentry
-            {
-                creditAccountNumber = portfolioCategory.CouponRecievableAccount,
-                creditAmount        = accruedInterest,
-                creditNarration     = $"Accrued interest receivable disposal for {securityName}{suf}"
-            });
+            if (accruedInterest > 0)
+                journal.AddCreditEntry(new Creditentry
+                {
+                    creditAccountNumber = portfolioCategory.CouponRecievableAccount,
+                    creditAmount        = accruedInterest,
+                    creditNarration     = $"Accrued interest receivable disposal for {securityName}{suf}"
+                });
 
             if (portfolioType == Portfolio_Type_Category.FVOCI)
             {
@@ -228,12 +229,13 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
                 debitAmount        = faceValue,
                 debitNarration     = $"Treasury securities received for {securityName}{suf}"
             });
-            journal.AddDebitEntry(new Debitentry
-            {
-                debitAccountNumber = portfolioCategory.CouponRecievableAccount,
-                debitAmount        = accruedInterest,
-                debitNarration     = $"Accrued interest receivable return for {securityName}{suf}"
-            });
+            if (accruedInterest > 0)
+                journal.AddDebitEntry(new Debitentry
+                {
+                    debitAccountNumber = portfolioCategory.CouponRecievableAccount,
+                    debitAmount        = accruedInterest,
+                    debitNarration     = $"Accrued interest receivable return for {securityName}{suf}"
+                });
 
             if (portfolioType == Portfolio_Type_Category.FVOCI)
             {
