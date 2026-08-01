@@ -113,19 +113,43 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
 
         public async Task<AppResponse<Guid>> Edit(Guid bookingId, NewBookingModel model, AppUser user)
         {
-            var booking = await _repo.GetByIdAsync(bookingId);
-            if (booking is null)
+            var request = await _repoRequest.GetByIdAsync(bookingId);
+            if (request is null)
                 throw new ValidationException("Booking not found");
+
+            if (request.RequestStatus == RequestStatus.Approved)
+                throw new ValidationException("Cannot modify a request that has already been approved");
+
+            model.RequestId = request.Id;
+
+            if (request.SecurityBookingId.HasValue)
+            {
+                var booking = await _repo.GetByIdAsync(request.SecurityBookingId.Value);
+                if (booking is null)
+                    throw new ValidationException("Booking not found");
+
+                if (model.IsDraft)
+                {
+                    var draftresult = await SaveDraftRequest(booking.Id, model, RequestType.Modify, "Modification", user);
+
+                    return new AppResponse<Guid>(draftresult.data.Id, draftresult.message, null);
+                }
+
+                var result = await SaveEditRequest(booking, model, RequestType.Modify, "Modification", user);
+
+                return new AppResponse<Guid>(result.data.Id, result.message, null);
+            }
 
             if (model.IsDraft)
             {
-                var draftresult = await SaveDraftRequest(bookingId, model, RequestType.Modify, "Modification", user);
+                var draftresult = await SaveDraftRequest(null, model, RequestType.Create, "Purchase", user);
 
                 return new AppResponse<Guid>(draftresult.data.Id, draftresult.message, null);
             }
-            var result = await SaveEditRequest(booking, model, RequestType.Modify, "Modification", user);
 
-            return new AppResponse<Guid>(result.data.Id, result.message, null);
+            var result2 = await SaveRequest(model, RequestType.Create, "Purchase", user, null);
+
+            return new AppResponse<Guid>(result2.data.Id, result2.message, null);
         }
 
         private void NormalizeBookingModel(NewBookingModel model)
