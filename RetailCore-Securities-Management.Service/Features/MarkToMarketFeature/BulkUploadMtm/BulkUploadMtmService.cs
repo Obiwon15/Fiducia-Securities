@@ -51,6 +51,7 @@ namespace RetailCore_Securities_Management.Service.Features.MarkToMarketFeature.
             var template = GetBulkUploadTemplateData();
             using var stream = new MemoryStream();
             var excelMapper = new ExcelMapper();
+            excelMapper.AddMapping<BulkMtmImportModel>("ValuationDate (MM/DD/YYYY)", x => x.RevaluationDate).CustomFormat = "mm/dd/yyyy";
             excelMapper.Save(stream, template, "MTMBulkUpload");
             return stream.ToArray();
         }

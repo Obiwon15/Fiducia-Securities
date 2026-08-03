@@ -11,9 +11,9 @@ namespace RetailCore_Securities_Management.Service.Features.MarkToMarketFeature.
         [Name("ProductCode")]
         public string ProductName { get; set; }
 
-        [Column("ValuationDate (MM-DD-YYYY)")]
-        [Name("ValuationDate (MM-DD-YYYY)")]
-        [Format("MM-dd-yyyy")]
+        [Column("ValuationDate (MM/DD/YYYY)")]
+        [Name("ValuationDate (MM/DD/YYYY)")]
+        [Format("MM/dd/yyyy")]
         [TypeConverter(typeof(BulkMtmValuationDateConverter))]
         public DateOnly RevaluationDate { get; set; }
 
