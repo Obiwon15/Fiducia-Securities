@@ -50,6 +50,7 @@ var logger = new LoggerConfiguration()
 
 builder.Logging.AddSerilog(logger);
 builder.Host.UseSerilog(logger);
+
 //var config = new ConfigurationBuilder()
 
 //               .AddJsonFile("appsettings.json", optional: false, reloadOnChange: true)
@@ -73,6 +74,7 @@ builder.Host.UseSerilog(logger);
 // }
 //  )
 // );
+
 SqlMapper.AddTypeHandler(new DateOnlyTypeHandler());
 // Add services to the container.
 builder.Services.AddHttpClient<IHttpHelper, HttpHelper>()
