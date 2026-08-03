@@ -11,6 +11,7 @@ using RetailCore_Securities_Management.Service.Features.AccountEntryFeature;
 using RetailCore_Securities_Management.Service.Features.BondCalculationFeature.Model;
 using RetailCore_Securities_Management.Service.Features.EirRecomputeFeature;
 using RetailCore_Securities_Management.Service.Features.EocLogFeature;
+using RetailCore_Securities_Management.Service.Features.EodStageFeature;
 using RetailCore_Securities_Management.Service.Features.LoginFeature;
 using Securities.Functions.Features.Bonds;
 using Settlement_Processor.Service.Models;
@@ -31,8 +32,9 @@ namespace Settlement_Processor.Service
         private readonly IAccountEntry _accountEntry;
         private readonly ILoginService _loginService;
         private readonly IEirRecomputeService _eirRecomputeService;
+        private readonly IEodStageService _eodStage;
 
-        public SettlementProcessor(ILogger<SettlementProcessor> logger, SecurityDbContext dbContext, IGenericRepository<SecurityBooking> securityBookingRepo, IGenericRepository<SecurityTransaction> securityTrxRepo, IGenericRepository<Product> productRepo, IGenericRepository<SubPortfolio> subPortfolioRepo, IGenericRepository<PortfolioCategory> glMappingRepo, IEocLogService eocLogService, IAccountEntry accountEntry, ILoginService loginService, IEirRecomputeService eirRecomputeService)
+        public SettlementProcessor(ILogger<SettlementProcessor> logger, SecurityDbContext dbContext, IGenericRepository<SecurityBooking> securityBookingRepo, IGenericRepository<SecurityTransaction> securityTrxRepo, IGenericRepository<Product> productRepo, IGenericRepository<SubPortfolio> subPortfolioRepo, IGenericRepository<PortfolioCategory> glMappingRepo, IEocLogService eocLogService, IAccountEntry accountEntry, ILoginService loginService, IEirRecomputeService eirRecomputeService, IEodStageService eodStage)
         {
             _logger = logger;
             _dbContext = dbContext;
@@ -45,6 +47,7 @@ namespace Settlement_Processor.Service
             _accountEntry = accountEntry;
             _loginService = loginService;
             _eirRecomputeService = eirRecomputeService;
+            _eodStage = eodStage;
         }
 
         // ════════════════════════════════════════════════════════════════
@@ -63,6 +66,10 @@ namespace Settlement_Processor.Service
             };
 
             _logger.LogInformation("═══ Settlement Batch {BatchId} STARTED for {BusinessDate} ═══", batch.BatchId, batch.BusinessDate);
+
+            // Chain head — no upstream dependency, just record the stage start.
+            if (model != null)
+                await _eodStage.BeginStageAsync(EodStage.SettlementAndEir, model, batch.BusinessDate);
 
             var lockAcquired = false;
 
@@ -156,6 +163,9 @@ namespace Settlement_Processor.Service
                 _logger.LogError(ex, "Critical error in Settlement Batch {BatchId}", batch.BatchId);
                 batch.CompletedAt = DateTime.UtcNow;
                 await LogBatchCompletion(batch, model);
+                if (model != null)
+                    await _eodStage.CompleteStageAsync(EodStage.SettlementAndEir, model, batch.BusinessDate,
+                        EodStageOutcome.Failure(ex.Message));
             }
             finally
             {
@@ -1217,6 +1227,17 @@ namespace Settlement_Processor.Service
                 {
                     _logger.LogError(ex, "Failed to publish EOC activity log for batch {BatchId}", batch.BatchId);
                 }
+
+                // Record the SettlementAndEir stage outcome (chain head) so successors can gate on it.
+                await _eodStage.CompleteStageAsync(EodStage.SettlementAndEir, model, batch.BusinessDate, new EodStageOutcome
+                {
+                    Eligible = batch.TotalTradesFetched,
+                    Processed = batch.TotalTradesSettled,
+                    Skipped = batch.TotalTradesSkipped,
+                    Failed = batch.TotalTradesFailed,
+                    Details = $"Settlement+EIR: fetched {batch.TotalTradesFetched}, settled {batch.TotalTradesSettled}, " +
+                              $"failed {batch.TotalTradesFailed}, skipped {batch.TotalTradesSkipped}."
+                });
             }
         }
 
