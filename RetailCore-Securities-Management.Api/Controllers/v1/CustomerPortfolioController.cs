@@ -1,13 +1,11 @@
-﻿using Microsoft.AspNetCore.Mvc;
-using RetailCore_Securities_Management.Api.Attributes;
-using RetailCore_Securities_Management.Domain.Models;
-using RetailCore_Securities_Management.Service.Features.ActivityLogFeatures;
-using RetailCore_Securities_Management.Service.Features.GLMappingFeature.PortfolioCategoryServices.Models;
-using RetailCore_Securities_Management.Service.Features.GLMappingFeature.PortfolioCategoryServices;
+﻿using Asp.Versioning;
 using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
+using RetailCore_Securities_Management.Api.Attributes;
+using RetailCore_Securities_Management.Domain.Entities;
+using RetailCore_Securities_Management.Domain.Models;
 using RetailCore_Securities_Management.Service.Features.CustomerPortfolioFeature;
 using RetailCore_Securities_Management.Service.Features.CustomerPortfolioFeature.Model;
-using RetailCore_Securities_Management.Domain.Entities;
 
 namespace RetailCore_Securities_Management.Api.Controllers.v1
 {
