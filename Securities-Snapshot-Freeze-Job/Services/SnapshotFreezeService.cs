@@ -5,6 +5,7 @@ using RetailCore_Securities_Management.Domain.Entities.MarkToMarket;
 using RetailCore_Securities_Management.Domain.Models;
 using RetailCore_Securities_Management.Infrastructure;
 using RetailCore_Securities_Management.Service.Features.EocLogFeature;
+using RetailCore_Securities_Management.Service.Features.EodStageFeature;
 using System.Text.Json;
 
 namespace Securities_Snapshot_Freeze_Job.Services;
@@ -39,6 +40,7 @@ public class SnapshotFreezeService : ISnapshotFreezeService
     private readonly IGenericRepository<GlAccountSnapshot> _glSnapshotRepo;
     private readonly IGenericRepository<BusinessDateFreeze> _freezeRepo;
     private readonly IEocLogService _eocLogService;
+    private readonly IEodStageService _eodStage;
 
     private const decimal ReconciliationTolerance = 0.01m;
 
@@ -59,7 +61,8 @@ public class SnapshotFreezeService : ISnapshotFreezeService
         IGenericRepository<SubPortfolioSnapshot> subPortfolioSnapshotRepo,
         IGenericRepository<GlAccountSnapshot> glSnapshotRepo,
         IGenericRepository<BusinessDateFreeze> freezeRepo,
-        IEocLogService eocLogService)
+        IEocLogService eocLogService,
+        IEodStageService eodStage)
     {
         _logger = logger;
         _bookingRepo = bookingRepo;
@@ -78,6 +81,7 @@ public class SnapshotFreezeService : ISnapshotFreezeService
         _glSnapshotRepo = glSnapshotRepo;
         _freezeRepo = freezeRepo;
         _eocLogService = eocLogService;
+        _eodStage = eodStage;
     }
 
     // ════════════════════════════════════════════════════════════════════════
@@ -94,21 +98,45 @@ public class SnapshotFreezeService : ISnapshotFreezeService
             model.eocRunId, businessDate);
 
         await PublishLog(model, "Initiated",
-            $"Snapshot & Freeze Engine started for date {businessDate}",
+            $"Snapshot & Freeze Engine started for date {businessDate} (RunId {model.eocRunId}). " +
+            "Validates upstream EOD engines, records the official EOD position at position/sub-portfolio/" +
+            "portfolio/GL level, then locks the business date.",
             hasEnded: false, success: 0, failed: 0, isSuccess: true);
+
+        var failingStep = "initialization";
 
         try
         {
             // ── Idempotency (PRD §27) ─────────────────────────────────────────
+            failingStep = "idempotency check / open freeze record";
             var existing = await _freezeRepo.GetBy(f => f.BusinessDate == businessDate);
             if (existing != null && existing.FreezeStatus == FreezeStatus.Frozen)
             {
                 _logger.LogInformation(
                     "Snapshot & Freeze: {Date} is already Frozen (Version {Version}) — returning existing, no reprocessing.",
                     businessDate, existing.SnapshotVersion);
+                await _eodStage.CompleteStageAsync(EodStage.SnapshotFreeze, model, businessDate,
+                    new EodStageOutcome { Eligible = 1, Processed = 1, Details = $"Already frozen (version {existing.SnapshotVersion})." });
                 await PublishLog(model, "Successful",
                     $"{businessDate} already frozen (version {existing.SnapshotVersion}).",
                     hasEnded: true, success: 1, failed: 0, isSuccess: true);
+                return;
+            }
+
+            // ── Gate on the full upstream chain (Settlement→…→Maturity) ───────
+            await _eodStage.BeginStageAsync(EodStage.SnapshotFreeze, model, businessDate);
+            var dependency = await _eodStage.CheckDependenciesAsync(EodStage.SnapshotFreeze, businessDate);
+            if (!dependency.CanRun)
+            {
+                _logger.LogWarning(
+                    "Snapshot & Freeze blocked — {Message}, RunId: {RunId}", dependency.Message, model.eocRunId);
+                await _eodStage.CompleteStageAsync(EodStage.SnapshotFreeze, model, businessDate,
+                    EodStageOutcome.Blocked(dependency.Message));
+                await PublishLog(model, "Blocked",
+                    $"Snapshot & Freeze cannot run for {businessDate} — {dependency.Message}",
+                    hasEnded: true, success: 0, failed: 0, isSuccess: false,
+                    logObjects: BuildIssueLogObjects(dependency.MissingStages, "Upstream stage-completion gate"),
+                    errors: dependency.Message);
                 return;
             }
 
@@ -129,6 +157,7 @@ public class SnapshotFreezeService : ISnapshotFreezeService
             else await _freezeRepo.UpdateAsync(freeze);
 
             // ── §7.1 Validate EOD job completion ──────────────────────────────
+            failingStep = "validate upstream EOD job completion (§7.1) & scan blocking exceptions (§7.2)";
             var blockingExceptions = await ValidateEodJobCompletion(businessDate, freeze);
 
             // ── §7.2 Validate no open blocking exceptions ─────────────────────
@@ -136,14 +165,17 @@ public class SnapshotFreezeService : ISnapshotFreezeService
 
             if (blockingExceptions.Any())
             {
-                await FailSnapshot(freeze, blockingExceptions, model);
+                await FailSnapshot(freeze, blockingExceptions, model,
+                    "EOD completion / blocking exception validation (§7.1–7.2)");
                 return;
             }
 
             // ── §6-9 Build position-level snapshots ───────────────────────────
+            failingStep = "build position-level snapshots (§9)";
             var positions = await BuildPositionSnapshots(businessDate, model, eodUser);
 
             // ── §7.4/7.5 Roll up + reconcile portfolio and sub-portfolio ──────
+            failingStep = "roll up & reconcile portfolio / sub-portfolio (§7.4–7.5)";
             var subPortfolios = (await _subPortfolioRepo.GetAsync(sp => !sp.Deleted)).ToList();
             var (portfolioSnapshots, subPortfolioSnapshots, reconciliationIssues) =
                 BuildRollupsAndReconcile(positions, subPortfolios, businessDate, model, eodUser);
@@ -154,20 +186,24 @@ public class SnapshotFreezeService : ISnapshotFreezeService
 
             if (reconciliationIssues.Any())
             {
-                await FailSnapshot(freeze, reconciliationIssues, model);
+                await FailSnapshot(freeze, reconciliationIssues, model,
+                    "Position/Portfolio reconciliation (§7.4–7.5)");
                 return;
             }
 
             // ── §7.3 Accounting entries balanced (no un-posted/failed journals) ─
+            failingStep = "validate accounting entries balanced (§7.3)";
             var balanceIssues = await ValidateAccountingBalanced(businessDate);
             freeze.AccountingEntriesBalanced = !balanceIssues.Any();
             if (balanceIssues.Any())
             {
-                await FailSnapshot(freeze, balanceIssues, model);
+                await FailSnapshot(freeze, balanceIssues, model,
+                    "Accounting balance validation (§7.3)");
                 return;
             }
 
             // ── §12 GL-role snapshot (see GlAccountSnapshot doc comment for scope) ─
+            failingStep = "build GL-role snapshots (§12) and persist snapshot rows";
             var glSnapshots = BuildGlSnapshots(positions, businessDate, model, eodUser);
 
             // ── Supersede any prior (failed) attempt's rows for this date ─────
@@ -179,6 +215,7 @@ public class SnapshotFreezeService : ISnapshotFreezeService
             if (glSnapshots.Any()) await _glSnapshotRepo.AddManyAsync(glSnapshots);
 
             // ── §14 Freeze ─────────────────────────────────────────────────────
+            failingStep = "freeze business date (§14)";
             freeze.SnapshotStatus = SnapshotStatus.Completed;
             freeze.FreezeStatus = FreezeStatus.Frozen;
             freeze.BusinessDateStatus = BusinessDateStatus.Frozen;
@@ -192,23 +229,47 @@ public class SnapshotFreezeService : ISnapshotFreezeService
             freeze.FailureReason = null;
             await _freezeRepo.UpdateAsync(freeze);
 
+            var closingBookValue = portfolioSnapshots.Sum(p => p.ClosingBookValue);
+            var closingFaceValue = portfolioSnapshots.Sum(p => p.ClosingFaceValue);
+
             _logger.LogInformation(
-                "Snapshot & Freeze Engine completed — Date: {Date} FROZEN, Positions: {P}, Portfolios: {Pf}, SubPortfolios: {Sp}, GL rows: {Gl}, RunId: {RunId}",
-                businessDate, positions.Count, portfolioSnapshots.Count, subPortfolioSnapshots.Count, glSnapshots.Count, model.eocRunId);
+                "Snapshot & Freeze Engine completed — Date: {Date} FROZEN (version {Version}), Positions: {P}, " +
+                "Portfolios: {Pf}, SubPortfolios: {Sp}, GL rows: {Gl}, ClosingBookValue: {Bv:N2}, RunId: {RunId}",
+                businessDate, freeze.SnapshotVersion, positions.Count, portfolioSnapshots.Count,
+                subPortfolioSnapshots.Count, glSnapshots.Count, closingBookValue, model.eocRunId);
+
+            await _eodStage.CompleteStageAsync(EodStage.SnapshotFreeze, model, businessDate, new EodStageOutcome
+            {
+                Eligible = positions.Count,
+                Processed = positions.Count,
+                Details = $"Frozen version {freeze.SnapshotVersion}: {positions.Count} position(s), " +
+                          $"{portfolioSnapshots.Count} portfolio(s), {subPortfolioSnapshots.Count} sub-portfolio(s), {glSnapshots.Count} GL row(s)."
+            });
 
             await PublishLog(model, "Successful",
-                $"Snapshot & Freeze completed. {businessDate} is now Frozen. Positions: {positions.Count}, Portfolios: {portfolioSnapshots.Count}, SubPortfolios: {subPortfolioSnapshots.Count}.",
-                hasEnded: true, success: positions.Count, failed: 0, isSuccess: true);
+                $"Snapshot & Freeze completed. {businessDate} is now FROZEN (version {freeze.SnapshotVersion}, RunId {model.eocRunId}). " +
+                $"Positions: {positions.Count}, Portfolios: {portfolioSnapshots.Count}, SubPortfolios: {subPortfolioSnapshots.Count}, " +
+                $"GL rows: {glSnapshots.Count}. Closing face value: {closingFaceValue:N2}, closing book value: {closingBookValue:N2}. " +
+                $"Reconciliation: position-to-portfolio {(freeze.PositionToPortfolioReconciled ? "OK" : "FAILED")}, " +
+                $"position-to-sub-portfolio {(freeze.PositionToSubPortfolioReconciled ? "OK" : "FAILED")}, " +
+                $"accounting balanced {(freeze.AccountingEntriesBalanced ? "OK" : "FAILED")}.",
+                hasEnded: true, success: positions.Count, failed: 0, isSuccess: true,
+                logObjects: BuildPortfolioLogObjects(portfolioSnapshots));
         }
         catch (Exception ex)
         {
             _logger.LogError(ex,
-                "Snapshot & Freeze Engine failed — RunId: {RunId}, Date: {Date}",
-                model.eocRunId, businessDate);
+                "Snapshot & Freeze Engine failed — RunId: {RunId}, Date: {Date}, Step: {Step}, Error: {Error}",
+                model.eocRunId, businessDate, failingStep, ex.Message);
+
+            await _eodStage.CompleteStageAsync(EodStage.SnapshotFreeze, model, businessDate,
+                EodStageOutcome.Failure($"{failingStep}: {ex.Message}"));
 
             await PublishLog(model, "Failed",
-                $"Snapshot & Freeze Engine failed: {ex.Message}",
-                hasEnded: true, success: 0, failed: 1, isSuccess: false);
+                $"Snapshot & Freeze Engine failed for {businessDate} (RunId {model.eocRunId}) at step '{failingStep}': {ex.Message}",
+                hasEnded: true, success: 0, failed: 1, isSuccess: false,
+                logObjects: BuildIssueLogObjects(new List<string> { $"{failingStep}: {ex.Message}" }, failingStep),
+                errors: $"{failingStep}: {ex}");
         }
     }
 
@@ -219,6 +280,10 @@ public class SnapshotFreezeService : ISnapshotFreezeService
     private async Task<List<string>> ValidateEodJobCompletion(DateOnly businessDate, BusinessDateFreeze freeze)
     {
         var blocking = new List<string>();
+        // EirRecomputeAuditLog.Timestamp is a PostgreSQL 'timestamp with time zone' column, so
+        // the query bounds MUST carry DateTimeKind.Utc. A bare DateOnly.ToDateTime yields
+        // Kind=Unspecified, which Npgsql refuses to bind to timestamptz ("Cannot write DateTime
+        // with Kind=Unspecified ... only UTC is supported"), failing the whole engine.
         var dayStart = businessDate.ToDateTime(TimeOnly.MinValue, DateTimeKind.Utc);
         var dayEnd = dayStart.AddDays(1);
 
@@ -329,6 +394,7 @@ public class SnapshotFreezeService : ISnapshotFreezeService
 
     private async Task<List<PositionSnapshot>> BuildPositionSnapshots(DateOnly businessDate, EocRequestModel model, string eodUser)
     {
+        // UTC kind is required — these bounds query EirRecomputeAuditLog.Timestamp (timestamptz).
         var dayStart = businessDate.ToDateTime(TimeOnly.MinValue, DateTimeKind.Utc);
         var dayEnd = dayStart.AddDays(1);
 
@@ -725,7 +791,7 @@ public class SnapshotFreezeService : ISnapshotFreezeService
         foreach (var p in priorGl) await _glSnapshotRepo.DeleteAsync(p);
     }
 
-    private async Task FailSnapshot(BusinessDateFreeze freeze, List<string> reasons, EocRequestModel model)
+    private async Task FailSnapshot(BusinessDateFreeze freeze, List<string> reasons, EocRequestModel model, string step)
     {
         freeze.SnapshotStatus = SnapshotStatus.Failed;
         freeze.FreezeStatus = FreezeStatus.NotFrozen;
@@ -735,16 +801,23 @@ public class SnapshotFreezeService : ISnapshotFreezeService
         await _freezeRepo.UpdateAsync(freeze);
 
         _logger.LogWarning(
-            "Snapshot & Freeze BLOCKED for {Date} — {Count} issue(s): {Issues}",
-            freeze.BusinessDate, reasons.Count, string.Join(" | ", reasons));
+            "Snapshot & Freeze BLOCKED for {Date} at step '{Step}' — {Count} issue(s): {Issues}",
+            freeze.BusinessDate, step, reasons.Count, string.Join(" | ", reasons));
+
+        await _eodStage.CompleteStageAsync(EodStage.SnapshotFreeze, model, freeze.BusinessDate,
+            EodStageOutcome.Failure($"{step}: {string.Join("; ", reasons)}"));
 
         await PublishLog(model, "Failed",
-            $"Snapshot & Freeze blocked for {freeze.BusinessDate}: {string.Join("; ", reasons)}",
-            hasEnded: true, success: 0, failed: reasons.Count, isSuccess: false);
+            $"Snapshot & Freeze blocked for {freeze.BusinessDate} (RunId {model.eocRunId}, version {freeze.SnapshotVersion}) " +
+            $"at step '{step}' — {reasons.Count} issue(s): {string.Join("; ", reasons)}",
+            hasEnded: true, success: 0, failed: reasons.Count, isSuccess: false,
+            logObjects: BuildIssueLogObjects(reasons, step),
+            errors: string.Join(Environment.NewLine, reasons));
     }
 
     private async Task PublishLog(EocRequestModel model, string status, string message,
-        bool hasEnded, int success, int failed, bool isSuccess)
+        bool hasEnded, int success, int failed, bool isSuccess,
+        List<LogObject>? logObjects = null, string? errors = null)
     {
         await _eocLogService.PublishEocActivityLog(new EocActivityLogModel
         {
@@ -759,7 +832,39 @@ public class SnapshotFreezeService : ISnapshotFreezeService
             TotalSuccessful = success,
             TotalFailed = failed,
             IsSuccess = isSuccess,
-            LogObjects = new List<LogObject>()
+            Errors = errors,
+            LogObjects = logObjects ?? new List<LogObject>()
         });
     }
+
+    /// <summary>
+    /// Projects each portfolio-level rollup into a LogObject so the activity log carries the
+    /// most important figures of what was frozen — one concise row per portfolio (closing
+    /// face/book/market value, coupon received, OCI balance, position count).
+    /// </summary>
+    private static List<LogObject> BuildPortfolioLogObjects(List<PortfolioSnapshot> portfolios) =>
+        portfolios.Select(p => new LogObject
+        {
+            accountNumber = p.Portfolio.ToString(),
+            securityCode = p.Portfolio.ToString(),
+            instrumentName = $"{p.Portfolio} portfolio ({p.Currency})",
+            recordStatus = "Snapshotted",
+            processingStep = "Portfolio rollup frozen",
+            amount = p.ClosingBookValue,
+            amountToAccrue = p.ClosingFaceValue,
+            availableBalance = p.ClosingMarketValue,
+            calculatedInterest = p.TotalCouponReceivedToday
+        }).ToList();
+
+    /// <summary>
+    /// Projects each blocking/reconciliation issue into a LogObject carrying the failing step
+    /// and the reason, so the activity log spells out exactly why the freeze was refused.
+    /// </summary>
+    private static List<LogObject> BuildIssueLogObjects(List<string> issues, string step) =>
+        issues.Select(reason => new LogObject
+        {
+            recordStatus = "Blocked",
+            processingStep = step,
+            reasonForFailure = reason
+        }).ToList();
 }
