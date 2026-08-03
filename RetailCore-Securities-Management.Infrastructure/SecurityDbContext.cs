@@ -187,6 +187,11 @@ namespace RetailCore_Securities_Management.Infrastructure
             modelBuilder.Entity<BusinessDateFreeze>().HasQueryFilter(s => !s.Deleted);
             modelBuilder.Entity<BusinessDateFreeze>().HasIndex(i => i.BusinessDate).IsUnique();
             modelBuilder.Entity<BusinessDateFreeze>().HasIndex(i => i.FreezeStatus);
+
+            modelBuilder.Entity<EodStageCompletion>().HasQueryFilter(s => !s.Deleted);
+            modelBuilder.Entity<EodStageCompletion>().HasIndex(i => new { i.Stage, i.BusinessDate });
+            modelBuilder.Entity<EodStageCompletion>().HasIndex(i => i.BusinessDate);
+            modelBuilder.Entity<EodStageCompletion>().HasIndex(i => i.RunId);
             //  modelBuilder.Entity<CustomerPortfolio>().HasIndex(i => i.Created_By);
 
             //modelBuilder.Entity<CustomerPortfolio>()
