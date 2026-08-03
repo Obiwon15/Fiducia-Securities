@@ -10,6 +10,7 @@ using RetailCore_Securities_Management.Service.Features.BookingFeature;
 using RetailCore_Securities_Management.Service.Features.BookingFeature.Models;
 using RetailCore_Securities_Management.Service.Features.CustomerTradeFeature;
 using RetailCore_Securities_Management.Domain.Entities.CustomerTrade;
+using Asp.Versioning;
 
 namespace RetailCore_Securities_Management.Api.Controllers.v1
 {
