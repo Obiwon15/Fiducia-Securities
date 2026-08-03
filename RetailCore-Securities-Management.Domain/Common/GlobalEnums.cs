@@ -178,6 +178,37 @@ namespace RetailCore_Securities_Management.Domain.Common
     /// Tracks the outcome of the EOD Valuation Engine for each eligible holding.
     /// Written to SecurityBooking.ValuationStatus after each run.
     /// </summary>
+    /// <summary>
+    /// The ordered EOD engine chain. Each stage is expected to run after the previous one.
+    /// Settlement and EIR Recompute run inside a single job, so they share one stage.
+    /// (Impairment is not modelled — no Impairment Engine exists in this codebase yet.)
+    /// </summary>
+    public enum EodStage
+    {
+        SettlementAndEir = 1,
+        InterestEngine = 2,
+        CouponPayment = 3,
+        Valuation = 4,
+        OciRecycling = 5,
+        Maturity = 6,
+        SnapshotFreeze = 7
+    }
+
+    /// <summary>
+    /// Terminal state of one EOD stage for one business date, recorded in EodStageCompletion.
+    /// The dependency gate treats Completed, CompletedWithErrors and NoRecord as "ran to
+    /// conclusion" (a successor may proceed); InProgress, Failed and BlockedByDependency mean
+    /// the stage did not finish and block any dependent successor.
+    /// </summary>
+    public enum EodStageStatus
+    {
+        InProgress = 1,
+        Completed = 2,            // ran to conclusion, zero failures
+        CompletedWithErrors = 3,  // ran, but some records failed or were left pending
+        NoRecord = 4,             // ran, nothing eligible (a legitimately quiet day)
+        Failed = 5,               // fatal error / aborted before conclusion
+        BlockedByDependency = 6   // did not run — a required predecessor had not completed
+    }
     public enum CouponPaymentScenario
     {
         Normal = 1,
