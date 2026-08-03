@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # =============================================================================
-# scan-malicious-code.sh
+# scan-malicious-code.sh...........
 
 set -euo pipefail
 
