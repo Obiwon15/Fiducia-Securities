@@ -6,12 +6,24 @@ on:
   push:
     branches: [dev, develop, qa, release, 'clients/**']
     tags: ['v*']
+  # A push NEVER deploys — it builds and scans, then stops. Releasing is a
+  # manual run from the Actions tab, and github.actor on that run is recorded
+  # as "Released By" in the summary.
   workflow_dispatch:
     inputs:
       APP_NAME:
         description: 'Optional manifest filename override (develop/release or release tag)'
         required: false
         default: ''
+      DEPLOY_TARGET:
+        description: 'Target environment (leave as simulation to deploy the branch you ran from)'
+        required: false
+        type: choice
+        # 'clients' is deliberately absent: it is a build-only path (bakes client
+        # URLs into the image, no GitOps repo to update) and pipeline.yml
+        # excludes it from the deploy job, so picking it would silently skip.
+        options: [simulation, prod]
+        default: simulation
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
@@ -29,6 +41,9 @@ jobs:
     secrets: inherit
     with:
       CALLER_EVENT_NAME: ${{ github.event_name }}
+      # Without this the deploy job has no target and falls back to the branch
+      # the manual run was started from.
+      DEPLOY_TARGET: ${{ github.event.inputs.DEPLOY_TARGET }}
       # ── App ───────────────────────────────────────────────────────────────
       APP_NAME: 'seabaas-investment-securities-mgmt-api'
       MODULES: '[""]'
@@ -41,7 +56,9 @@ jobs:
       LANGUAGE: 'auto'          # auto | java | nodejs | python | dotnet | go
       BUILD_COMMAND: ''
       SCAN_PATHS: '.'
-      ALLOW_VULN_PUSH: true
+      # ALLOW_VULN_PUSH is accepted but IGNORED — detect_pr_merge in
+      # pipeline.yml overwrites it centrally so no repo can opt itself in or
+      # out of its own scans. Setting it here has no effect.
 
       # ── Integration tests & DAST ──────────────────────────────────────────
       POSTMANCOLLECTIONID: ''   # your Postman Collection UID
