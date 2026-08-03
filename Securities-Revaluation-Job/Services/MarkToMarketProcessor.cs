@@ -6,12 +6,14 @@ using RetailCore_Securities_Management.Domain.Common;
 using RetailCore_Securities_Management.Domain.Models;
 using RetailCore_Securities_Management.Infrastructure;
 using RetailCore_Securities_Management.Service.Features.EocLogFeature;
+using RetailCore_Securities_Management.Service.Features.EodStageFeature;
 using RetailCore_Securities_Management.Service.Features.JournalPostingFeatures;
 using RetailCore_Securities_Management.Service.Features.JournalPostingFeatures.Models;
 using RetailCore_Securities_Management.Service.Features.LoginFeature;
 using RetailCore_Securities_Management.Service.Util;
 using Securities.Functions.Features.Discounts;
 using System.ComponentModel.DataAnnotations;
+using System.Globalization;
 using Microsoft.Extensions.Configuration;
 using System.Text.Json;
 
@@ -31,6 +33,7 @@ namespace Securities_Revaluation_Job.Services
         private readonly IEocLogService _eocLogService;
         private readonly ILoginService _loginService;
         private readonly IConfiguration _configuration;
+        private readonly IEodStageService _eodStage;
 
         public MarkToMarketProcessor(
             ILogger<MarkToMarketProcessor> logger,
@@ -44,7 +47,8 @@ namespace Securities_Revaluation_Job.Services
             IJournalPostService journalPostService,
             IEocLogService eocLogService,
             ILoginService loginService,
-            IConfiguration configuration)
+            IConfiguration configuration,
+            IEodStageService eodStage)
         {
             _logger = logger;
             _mtmInstrumentRepo = mtmInstrumentRepo;
@@ -58,6 +62,7 @@ namespace Securities_Revaluation_Job.Services
             _eocLogService = eocLogService;
             _loginService = loginService;
             _configuration = configuration;
+            _eodStage = eodStage;
         }
 
         public async Task ProcessAsync(EocRequestModel model)
@@ -81,9 +86,50 @@ namespace Securities_Revaluation_Job.Services
                 LogObjects = new List<LogObject>()
             });
 
+            var businessDate = DateOnly.FromDateTime(DateTime.Parse(model.coreBankingDate, CultureInfo.InvariantCulture));
+
+            // ── Record stage start and gate on the previous stage (Interest Engine) ──
+            await _eodStage.BeginStageAsync(EodStage.Valuation, model, businessDate);
+            var dependency = await _eodStage.CheckDependenciesAsync(EodStage.Valuation, businessDate);
+            if (!dependency.CanRun)
+            {
+                _logger.LogWarning(
+                    "Valuation blocked — {Message}, RunId: {RunId}", dependency.Message, model.eocRunId);
+                await _eodStage.CompleteStageAsync(EodStage.Valuation, model, businessDate,
+                    EodStageOutcome.Blocked(dependency.Message));
+                await _eocLogService.PublishEocActivityLog(new EocActivityLogModel
+                {
+                    RequestModel = model,
+                    ActivityStatus = "Blocked",
+                    LogMessage = $"Valuation cannot run for {businessDate} — {dependency.Message}",
+                    LogLevel = LogLevel.Warning.ToString(),
+                    AuditLogToken = "Null",
+                    ImpactedDatabaseTables = new List<string> { "SecurityBookings" },
+                    HasActivityRunEnded = true,
+                    TotalSuccessful = 0,
+                    TotalFailed = 0,
+                    IsSuccess = false,
+                    Errors = dependency.Message,
+                    LogObjects = new List<LogObject>()
+                });
+                return;
+            }
+
             try
             {
                 await ProcessMtmAdjustments(model);
+
+                // Derive stage tallies from the valuation entries this run produced for the date.
+                var entries = await _valuationEntryRepo.GetAsync(v => v.BusinessDate == businessDate && !v.Deleted);
+                var valued = entries.Count(e => e.IsSuccessful);
+                var failedValuations = entries.Count(e => !e.IsSuccessful);
+                await _eodStage.CompleteStageAsync(EodStage.Valuation, model, businessDate, new EodStageOutcome
+                {
+                    Eligible = entries.Count,
+                    Processed = valued,
+                    Failed = failedValuations,
+                    Details = $"Valuation produced {entries.Count} entry(ies): {valued} valued, {failedValuations} failed."
+                });
 
                 _logger.LogInformation(
                     "Mark-to-Market Processing completed - RunId: {RunId}, Date: {Date}",
@@ -109,6 +155,9 @@ namespace Securities_Revaluation_Job.Services
                 _logger.LogError(ex,
                     "Mark-to-Market Processing failed - RunId: {RunId}, Date: {Date}",
                     model.eocRunId, model.coreBankingDate);
+
+                await _eodStage.CompleteStageAsync(EodStage.Valuation, model, businessDate,
+                    EodStageOutcome.Failure(ex.Message));
 
                 await _eocLogService.PublishEocActivityLog(new EocActivityLogModel
                 {

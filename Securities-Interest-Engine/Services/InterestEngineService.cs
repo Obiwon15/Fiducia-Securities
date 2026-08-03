@@ -6,11 +6,13 @@ using RetailCore_Securities_Management.Domain.Entities.GLMapping;
 using RetailCore_Securities_Management.Domain.Models;
 using RetailCore_Securities_Management.Infrastructure;
 using RetailCore_Securities_Management.Service.Features.EocLogFeature;
+using RetailCore_Securities_Management.Service.Features.EodStageFeature;
 using RetailCore_Securities_Management.Service.Features.JournalPostingFeatures;
 using RetailCore_Securities_Management.Service.Features.JournalPostingFeatures.Models;
 using RetailCore_Securities_Management.Service.Features.LoginFeature;
 using RetailCore_Securities_Management.Service.Util;
 using System.ComponentModel.DataAnnotations;
+using System.Globalization;
 
 namespace Securities_Interest_Engine.Services
 {
@@ -50,6 +52,7 @@ namespace Securities_Interest_Engine.Services
         private readonly IJournalPostService _journalPostService;
         private readonly IEocLogService _eocLogService;
         private readonly ILoginService _loginService;
+        private readonly IEodStageService _eodStage;
 
         private const decimal BalanceTolerance = 0.000001m;
         private const decimal MinAmortizationThreshold = 0.01m;
@@ -62,7 +65,8 @@ namespace Securities_Interest_Engine.Services
             IGenericRepository<CouponAccrualAndAmortizationEod> eodRepo,
             IJournalPostService journalPostService,
             IEocLogService eocLogService,
-            ILoginService loginService)
+            ILoginService loginService,
+            IEodStageService eodStage)
         {
             _logger = logger;
             _bookingRepo = bookingRepo;
@@ -72,6 +76,7 @@ namespace Securities_Interest_Engine.Services
             _journalPostService = journalPostService;
             _eocLogService = eocLogService;
             _loginService = loginService;
+            _eodStage = eodStage;
         }
 
         // ════════════════════════════════════════════════════════════════════════
@@ -85,11 +90,30 @@ namespace Securities_Interest_Engine.Services
                 model.eocRunId, model.coreBankingDate);
 
             await PublishLog(model, "Initiated",
-                $"Interest Engine started for date {model.coreBankingDate}",
+                $"Interest Engine started for date {model.coreBankingDate} (RunId {model.eocRunId}).",
                 hasEnded: false, success: 0, failed: 0, isSuccess: true);
+
+            // Stage tracking keys on the orchestrator's business date so the whole chain lines up,
+            // even though accruals below are stamped with today's date.
+            var businessDate = DateOnly.FromDateTime(DateTime.Parse(model.coreBankingDate, CultureInfo.InvariantCulture));
 
             try
             {
+                // ── 0. Record stage start and gate on the previous stage (Settlement + EIR) ──
+                await _eodStage.BeginStageAsync(EodStage.InterestEngine, model, businessDate);
+                var dependency = await _eodStage.CheckDependenciesAsync(EodStage.InterestEngine, businessDate);
+                if (!dependency.CanRun)
+                {
+                    _logger.LogWarning(
+                        "Interest Engine blocked — {Message}, RunId: {RunId}", dependency.Message, model.eocRunId);
+                    await _eodStage.CompleteStageAsync(EodStage.InterestEngine, model, businessDate,
+                        EodStageOutcome.Blocked(dependency.Message));
+                    await PublishLog(model, "Blocked",
+                        $"Interest Engine cannot run for {businessDate} — {dependency.Message}",
+                        hasEnded: true, success: 0, failed: 0, isSuccess: false);
+                    return;
+                }
+
                 var today = DateOnly.FromDateTime(DateTime.UtcNow);
 
                 // ── 1. Load all eligible long interest-bearing settled holdings ─
@@ -102,6 +126,8 @@ namespace Securities_Interest_Engine.Services
 
                 if (!allBookings.Any())
                 {
+                    await _eodStage.CompleteStageAsync(EodStage.InterestEngine, model, businessDate,
+                        EodStageOutcome.NoRecord("No eligible interest-bearing holdings found."));
                     await PublishLog(model, "NoRecord",
                         "No eligible interest-bearing holdings found.",
                         hasEnded: true, success: 0, failed: 0, isSuccess: true);
@@ -122,6 +148,8 @@ namespace Securities_Interest_Engine.Services
                     _logger.LogInformation(
                         "Interest Engine: all eligible holdings already processed for {Date} — RunId: {RunId}",
                         today, model.eocRunId);
+                    await _eodStage.CompleteStageAsync(EodStage.InterestEngine, model, businessDate,
+                        EodStageOutcome.NoRecord($"All eligible holdings already processed for {today}."));
                     await PublishLog(model, "NoRecord",
                         $"All eligible holdings already processed for {today}.",
                         hasEnded: true, success: 0, failed: 0, isSuccess: true);
@@ -289,6 +317,14 @@ namespace Securities_Interest_Engine.Services
                     "Interest Engine completed — Successful: {Success}, Failed: {Failed}, RunId: {RunId}",
                     successCount, failedCount, model.eocRunId);
 
+                await _eodStage.CompleteStageAsync(EodStage.InterestEngine, model, businessDate, new EodStageOutcome
+                {
+                    Eligible = pending.Count,
+                    Processed = successCount,
+                    Failed = failedCount,
+                    Details = $"Interest Engine processed {successCount} holding(s), {failedCount} failed."
+                });
+
                 await PublishLog(model,
                     failedCount == 0 ? "Successful" : "PartialFailure",
                     $"Interest Engine completed. Successful: {successCount}, Failed: {failedCount}",
@@ -300,6 +336,9 @@ namespace Securities_Interest_Engine.Services
                 _logger.LogError(ex,
                     "Interest Engine failed — RunId: {RunId}, Date: {Date}",
                     model.eocRunId, model.coreBankingDate);
+
+                await _eodStage.CompleteStageAsync(EodStage.InterestEngine, model, businessDate,
+                    EodStageOutcome.Failure(ex.Message));
 
                 await PublishLog(model, "Failed",
                     $"Interest Engine failed: {ex.Message}",
