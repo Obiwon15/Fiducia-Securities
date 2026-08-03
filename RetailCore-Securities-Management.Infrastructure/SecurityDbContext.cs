@@ -77,6 +77,7 @@ namespace RetailCore_Securities_Management.Infrastructure
         public DbSet<SubPortfolioSnapshot> SubPortfolioSnapshots { get; set; }
         public DbSet<GlAccountSnapshot> GlAccountSnapshots { get; set; }
         public DbSet<BusinessDateFreeze> BusinessDateFreezes { get; set; }
+        public DbSet<EodStageCompletion> EodStageCompletions { get; set; }
         public IDbConnection Connection => Database.GetDbConnection();
 
 
