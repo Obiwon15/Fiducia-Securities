@@ -7,6 +7,7 @@ using RetailCore_Securities_Management.Domain.Entities.MarkToMarket;
 using RetailCore_Securities_Management.Domain.Models;
 using RetailCore_Securities_Management.Infrastructure;
 using RetailCore_Securities_Management.Service.Features.EocLogFeature;
+using RetailCore_Securities_Management.Service.Features.EodStageFeature;
 using RetailCore_Securities_Management.Service.Features.JournalPostingFeatures.Models;
 using RetailCore_Securities_Management.Service.Features.LoginFeature;
 using RetailCore_Securities_Management.Service.Util;
@@ -48,6 +49,7 @@ namespace Securities_Maturity_Processing.Services
         private readonly IEocLogService _eocLogService;
         private readonly ILoginService _loginService;
         private readonly IHttpHelper _client;
+        private readonly IEodStageService _eodStage;
 
         public MaturityProcessingService(
             IGenericRepository<Product> productRepo,
@@ -63,7 +65,8 @@ namespace Securities_Maturity_Processing.Services
             ILogger<MaturityProcessingService> logger,
             ILoginService loginService,
             IHttpHelper client,
-            IEocLogService eocLogService)
+            IEocLogService eocLogService,
+            IEodStageService eodStage)
         {
             _productRepo = productRepo;
             _bookingRepo = bookingRepo;
@@ -79,6 +82,7 @@ namespace Securities_Maturity_Processing.Services
             _loginService = loginService;
             _client = client;
             _eocLogService = eocLogService;
+            _eodStage = eodStage;
         }
 
         public async Task<string> ProcessMaturingSecuritiesAsync(EocRequestModel model)
@@ -99,6 +103,33 @@ namespace Securities_Maturity_Processing.Services
                 IsSuccess = true,
                 LogObjects = new List<LogObject>()
             });
+
+            // ── Record stage start and gate on the previous stages (Valuation, Interest) ──
+            await _eodStage.BeginStageAsync(EodStage.Maturity, model, coreBankingDate);
+            var dependency = await _eodStage.CheckDependenciesAsync(EodStage.Maturity, coreBankingDate);
+            if (!dependency.CanRun)
+            {
+                _logger.LogWarning(
+                    "Maturity blocked — {Message}, RunId: {RunId}", dependency.Message, model.eocRunId);
+                await _eodStage.CompleteStageAsync(EodStage.Maturity, model, coreBankingDate,
+                    EodStageOutcome.Blocked(dependency.Message));
+                await _eocLogService.PublishEocActivityLog(new EocActivityLogModel
+                {
+                    RequestModel = model,
+                    ActivityStatus = "Blocked",
+                    LogMessage = $"Maturity cannot run for {coreBankingDate} — {dependency.Message}",
+                    LogLevel = LogLevel.Warning.ToString(),
+                    AuditLogToken = "Null",
+                    ImpactedDatabaseTables = new List<string> { "SecurityMaturityEodJob" },
+                    HasActivityRunEnded = true,
+                    TotalSuccessful = 0,
+                    TotalFailed = 0,
+                    IsSuccess = false,
+                    Errors = dependency.Message,
+                    LogObjects = new List<LogObject>()
+                });
+                return "BLOCKED_DEPENDENCY_NOT_MET";
+            }
 
             // Step 4 — Valuation Engine dependency check. Fair values must be final before a
             // holding is derecognised.
@@ -183,6 +214,8 @@ namespace Securities_Maturity_Processing.Services
                     IsSuccess = true,
                     LogObjects = new List<LogObject>()
                 });
+                await _eodStage.CompleteStageAsync(EodStage.Maturity, model, coreBankingDate,
+                    EodStageOutcome.NoRecord($"No maturing or retry-eligible bookings found for {coreBankingDate}"));
                 return "DONE";
             }
 
@@ -348,6 +381,15 @@ namespace Securities_Maturity_Processing.Services
                 LogObjects = logObjects
             });
 
+            var jobsFailed = maturityJobEntries.Count(j => j.Status == Status.Failed);
+            await _eodStage.CompleteStageAsync(EodStage.Maturity, model, coreBankingDate, new EodStageOutcome
+            {
+                Eligible = maturityJobEntries.Count,
+                Processed = maturityJobEntries.Count - jobsFailed,
+                Failed = jobsFailed,
+                Details = $"Maturity created {maturityJobEntries.Count} job(s), {jobsFailed} failed."
+            });
+
             return "DONE";
         }
 
@@ -355,6 +397,9 @@ namespace Securities_Maturity_Processing.Services
         {
             _logger.LogWarning(
                 "{Dependency} has not completed for {Date}. Maturity processing aborted.", dependencyName, coreBankingDate);
+
+            await _eodStage.CompleteStageAsync(EodStage.Maturity, model, coreBankingDate,
+                EodStageOutcome.Blocked($"{dependencyName} has not completed for {coreBankingDate}"));
 
             await _eocLogService.PublishEocActivityLog(new EocActivityLogModel
             {
