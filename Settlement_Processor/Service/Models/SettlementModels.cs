@@ -30,6 +30,11 @@ namespace Settlement_Processor.Service.Models
         public bool Success { get; set; }
         public bool EirRecomputeRequired { get; set; }
         public string? ErrorMessage { get; set; }
+        /// <summary>
+        /// Per-trade failure detail, captured so the activity log and the trade row both
+        /// carry WHY a settlement failed (previously the reason lived only in the app logs).
+        /// </summary>
+        public List<SettlementFailure> FailedTradeDetails { get; set; } = new();
     }
 
     /// <summary>
