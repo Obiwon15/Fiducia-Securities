@@ -27,7 +27,7 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
             string token)
         {
             var suf = $" | CT - {st.TradeDate:ddMMyy} {st.ValueDate:ddMMyy} B {st.SecurityCode}";
-
+ 
             var journal = new JournalPostModel
             {
                 currencyCode          = string.IsNullOrWhiteSpace(currency) ? "NGN" : currency.Trim(),
