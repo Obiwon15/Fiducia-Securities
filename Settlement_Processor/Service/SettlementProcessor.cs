@@ -472,6 +472,28 @@ namespace Settlement_Processor.Service
                         : $"Journal posting failed for trade {trade.TransactionId}: {ex.Message}";
                     result.TradesFailed = trades.Count;
 
+                    // Persist the reason on the trade that actually failed — previously it was left
+                    // UnSettled with a null SettlementErrorMessage, so the cause lived only in the app log.
+                    try
+                    {
+                        trade.SettlementStatus = SettlementStatus.Failed;
+                        trade.SettlementErrorMessage = $"Journal posting failed: {ex.Message}";
+                        trade.SettlementAttemptedAt = DateTime.UtcNow;
+                        trade.IsSettlementSuccessful = false;
+                        await _securityTrxRepo.UpdateAsync(trade);
+                    }
+                    catch (Exception markEx)
+                    {
+                        _logger.LogError(markEx, "Failed to flag journal-failed trade {TxnId}", trade.TransactionId);
+                    }
+                    result.FailedTradeDetails.Add(new SettlementFailure
+                    {
+                        TransactionId = trade.TransactionId,
+                        SecurityCode = trade.SecurityCode,
+                        Step = "GL journal posting",
+                        Error = ex.Message
+                    });
+
                     foreach (var posted in journalPosted)
                     {
                         posted.SettlementStatus = SettlementStatus.Failed;
@@ -486,6 +508,13 @@ namespace Settlement_Processor.Service
                             _logger.LogError(markEx,
                                 "Failed to flag GL-posted-but-aborted trade {TxnId}", posted.TransactionId);
                         }
+                        result.FailedTradeDetails.Add(new SettlementFailure
+                        {
+                            TransactionId = posted.TransactionId,
+                            SecurityCode = posted.SecurityCode,
+                            Step = "GL posted but bucket aborted — manual reconciliation",
+                            Error = $"Aborted because trade {trade.TransactionId} failed: {ex.Message}"
+                        });
                     }
 
                     return result;
@@ -507,6 +536,29 @@ namespace Settlement_Processor.Service
                     result.ErrorMessage = $"Booking {bookingId} not found";
                     result.TradesFailed = trades.Count;
                     await transaction.RollbackAsync();
+
+                    foreach (var trade in trades)
+                    {
+                        try
+                        {
+                            trade.SettlementStatus = SettlementStatus.Failed;
+                            trade.SettlementErrorMessage = $"Booking {bookingId} not found";
+                            trade.SettlementAttemptedAt = DateTime.UtcNow;
+                            trade.IsSettlementSuccessful = false;
+                            await _securityTrxRepo.UpdateAsync(trade);
+                        }
+                        catch (Exception markEx)
+                        {
+                            _logger.LogError(markEx, "Failed to flag booking-not-found trade {TxnId}", trade.TransactionId);
+                        }
+                        result.FailedTradeDetails.Add(new SettlementFailure
+                        {
+                            TransactionId = trade.TransactionId,
+                            SecurityCode = trade.SecurityCode,
+                            Step = "Load holding (SecurityBooking)",
+                            Error = $"Booking {bookingId} not found"
+                        });
+                    }
                     return result;
                 }
 
@@ -666,6 +718,13 @@ namespace Settlement_Processor.Service
                         _logger.LogError(markEx, "Failed to mark trade {TxnId} as failed after rollback",
                             trade.TransactionId);
                     }
+                    result.FailedTradeDetails.Add(new SettlementFailure
+                    {
+                        TransactionId = trade.TransactionId,
+                        SecurityCode = trade.SecurityCode,
+                        Step = "Position update / bucket commit",
+                        Error = ex.Message
+                    });
                 }
             }
 
@@ -1203,6 +1262,26 @@ namespace Settlement_Processor.Service
                 batch.TotalBucketsFailed,
                 batch.IsSuccess ? "SUCCESS" : "COMPLETED WITH ERRORS");
 
+            // Aggregate every failed trade's reason so the activity log spells out WHY a
+            // settlement failed instead of publishing an empty Log Object.
+            var failures = batch.BucketResults.SelectMany(b => b.FailedTradeDetails).ToList();
+            var failureLogObjects = failures.Select(f => new LogObject
+            {
+                accountNumber = f.SecurityCode,
+                securityCode = f.SecurityCode,
+                transactionId = f.TransactionId,
+                recordStatus = "Failed",
+                processingStep = f.Step,
+                reasonForFailure = f.Error
+            }).ToList();
+            var failureSummary = failures.Any()
+                ? string.Join(" | ", failures.Select(f =>
+                    $"{f.SecurityCode}/{f.TransactionId}: {f.Step} — {f.Error}"))
+                : null;
+            var settlementMessage =
+                $"Trade Settlement completed. Settled:{batch.TotalTradesSettled}, Failed:{batch.TotalTradesFailed}, Skipped:{batch.TotalTradesSkipped}."
+                + (failures.Any() ? $" First failure: {failures[0].SecurityCode}/{failures[0].TransactionId} — {failures[0].Step}: {failures[0].Error}" : "");
+
             // Publish to EOC audit system if model provided
             if (model != null)
             {
@@ -1212,15 +1291,16 @@ namespace Settlement_Processor.Service
                     {
                         RequestModel = model,
                         ActivityStatus = batch.IsSuccess ? "Completed" : "CompletedWithErrors",
-                        LogMessage = $"Trade Settlement completed. Settled:{batch.TotalTradesSettled}, Failed:{batch.TotalTradesFailed}, Skipped:{batch.TotalTradesSkipped}",
-                        LogLevel = LogLevel.Information.ToString(),
+                        LogMessage = settlementMessage,
+                        LogLevel = (batch.IsSuccess ? LogLevel.Information : LogLevel.Error).ToString(),
                         AuditLogToken = "Null",
                         ImpactedDatabaseTables = new List<string> { "SecurityBookings", "SecurityTransactions" },
                         HasActivityRunEnded = true,
                         TotalSuccessful = batch.TotalTradesSettled,
                         TotalFailed = batch.TotalTradesFailed,
                         IsSuccess = batch.IsSuccess,
-                        LogObjects = new List<LogObject>()
+                        Errors = failureSummary,
+                        LogObjects = failureLogObjects
                     });
                 }
                 catch (Exception ex)
@@ -1236,7 +1316,8 @@ namespace Settlement_Processor.Service
                     Skipped = batch.TotalTradesSkipped,
                     Failed = batch.TotalTradesFailed,
                     Details = $"Settlement+EIR: fetched {batch.TotalTradesFetched}, settled {batch.TotalTradesSettled}, " +
-                              $"failed {batch.TotalTradesFailed}, skipped {batch.TotalTradesSkipped}."
+                              $"failed {batch.TotalTradesFailed}, skipped {batch.TotalTradesSkipped}.",
+                    FailureReason = failureSummary
                 });
             }
         }
