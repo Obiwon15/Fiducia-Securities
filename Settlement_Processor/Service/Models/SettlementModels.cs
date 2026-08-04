@@ -37,6 +37,15 @@ namespace Settlement_Processor.Service.Models
         public List<SettlementFailure> FailedTradeDetails { get; set; } = new();
     }
 
+    /// <summary>One failed trade with the reason and the step it failed at.</summary>
+    public class SettlementFailure
+    {
+        public string? TransactionId { get; set; }
+        public string? SecurityCode { get; set; }
+        public string? Step { get; set; }
+        public string? Error { get; set; }
+    }
+
     /// <summary>
     /// Overall batch result for the settlement run.
     /// </summary>
