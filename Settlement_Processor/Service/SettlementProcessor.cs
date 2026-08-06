@@ -894,13 +894,19 @@ namespace Settlement_Processor.Service
             return new CalcInvestmentBondResponse
             {
                 BondConsideration = trade.Consideration,
-                Premium = trade.Premium,
-                Discount = trade.Discount,
+                CleanValue = cleanValue,
+                CouponReceivable = accruedInterest,                 // FVPL/FVOCI/HTM accrued-interest debit leg
+                DiscountPremiumAmount = trade.FaceValue - cleanValue, // FVPL leg: <0 = premium, >0 = discount
+                Premium = premium,
+                Discount = discount,
+                AccruedInterest = accruedInterest,
+                //Premium = trade.Premium,
+                //Discount = trade.Discount,
                 DirtyPrice = trade.Price,
-                CleanValue = booking.FaceValue > 0
-                    ? trade.FaceValue * (trade.Price / 100m)
-                    : 0m,
-                AccruedInterest = 0,  // accrued interest was factored into Consideration at booking time
+                //CleanValue = booking.FaceValue > 0
+                //    ? trade.FaceValue * (trade.Price / 100m)
+                //    : 0m,
+                //AccruedInterest = 0,  // accrued interest was factored into Consideration at booking time
                 YieldRate = 0
             };
         }
