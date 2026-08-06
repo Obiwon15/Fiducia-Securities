@@ -881,16 +881,32 @@ namespace Settlement_Processor.Service
         private static CalcInvestmentBondResponse BuildCalcFromTransaction(
             SecurityTransaction trade, SecurityBooking booking)
         {
+            // Clean (dirty-price) value of THIS trade — what the buy journal debits as face + premium/discount.
+            var cleanValue = trade.FaceValue * (trade.Price / 100m);
+
+            // Consideration = CleanValue + Accrued Interest (accrued was folded into it at booking time).
+            // The AccountEntry buy builders post accrued and premium/discount as SEPARATE journal legs, read
+            // from CouponReceivable / DiscountPremiumAmount / Premium / Discount — so every one of those must
+            // be populated here or the leg is dropped and the journal fails "Total Debits != total credits".
+            var accruedInterest = trade.Consideration - cleanValue;
+            var premium = cleanValue > trade.FaceValue ? cleanValue - trade.FaceValue : 0m;   // FVOCI premium leg
+            var discount = cleanValue < trade.FaceValue ? trade.FaceValue - cleanValue : 0m;   // FVOCI discount leg
             return new CalcInvestmentBondResponse
             {
                 BondConsideration = trade.Consideration,
-                Premium = trade.Premium,
-                Discount = trade.Discount,
+                CleanValue = cleanValue,
+                CouponReceivable = accruedInterest,                 // FVPL/FVOCI/HTM accrued-interest debit leg
+                DiscountPremiumAmount = trade.FaceValue - cleanValue, // FVPL leg: <0 = premium, >0 = discount
+                Premium = premium,
+                Discount = discount,
+                AccruedInterest = accruedInterest,
+                //Premium = trade.Premium,
+                //Discount = trade.Discount,
                 DirtyPrice = trade.Price,
-                CleanValue = booking.FaceValue > 0
-                    ? trade.FaceValue * (trade.Price / 100m)
-                    : 0m,
-                AccruedInterest = 0,  // accrued interest was factored into Consideration at booking time
+                //CleanValue = booking.FaceValue > 0
+                //    ? trade.FaceValue * (trade.Price / 100m)
+                //    : 0m,
+                //AccruedInterest = 0,  // accrued interest was factored into Consideration at booking time
                 YieldRate = 0
             };
         }
