@@ -3460,6 +3460,12 @@ namespace RetailCore_Securities_Management.Infrastructure.Migrations
                     b.Property<string>("Created_By_Id")
                         .HasColumnType("text");
 
+                    b.Property<Guid?>("CustomerPortfolioId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid?>("CustomerPortfolioRequestId")
+                        .HasColumnType("uuid");
+
                     b.Property<bool>("Deleted")
                         .HasColumnType("boolean");
 
@@ -3479,6 +3485,12 @@ namespace RetailCore_Securities_Management.Infrastructure.Migrations
                         .HasColumnType("uuid");
 
                     b.Property<Guid?>("PortfolioCategoryRequestId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid?>("SubPortfolioId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid?>("SubPortfolioRequestId")
                         .HasColumnType("uuid");
 
                     b.Property<DateTime>("Updated_At")
