@@ -752,7 +752,8 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                     ApprovalStatus   = t.IsCompleted ? "Approved" : "Pending",
                     PostingStatus    = t.IsJournalPosted ? "Posted" : "Not Posted",
                     SettlementStatus = t.SettlementStatus == Domain.Common.SettlementStatus.UnSettled ? "Unsettled" : t.SettlementStatus.ToString(),
-                    TradeDate        = t.Created_At
+                    TradeDate = t.TradeDate.ToDateTime(TimeOnly.MinValue)
+                    //TradeDate = t.Created_At
                 };
             }).ToList();
 
