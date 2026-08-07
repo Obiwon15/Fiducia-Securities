@@ -134,7 +134,7 @@ namespace Settlement_Processor.Service
                 // ── PHASE 3: EIR Recompute ──────────────────────────────────────────────────
                 var eirResult = await _eirRecomputeService.RecomputeAsync(
                     batch.BusinessDate,
-                    batch.BatchId.ToString(), 
+                    batch.BatchId.ToString(),
                     model);
 
                 _logger.LogInformation(
@@ -596,12 +596,18 @@ namespace Settlement_Processor.Service
                             eirRecomputeRequired = true;
                         }
 
-                        // Mark trade as settled
+                        // Mark trade as settled.
+                        // The GL journal was already posted for every trade in this bucket during
+                        // STEP 9 (PostJournalForTrade) before this atomic block began — so flag the
+                        // trade posted here. Without this, a settled trade shows "Not Posted" in the
+                        // Trades tab (PostingStatus binds to IsJournalPosted) even though its journal
+                        // is live on the GL and visible in the Audit tab.
                         trade.SettlementStatus = SettlementStatus.Settled;
                         trade.IsFutureTransaction = false;
                         trade.SettleDate = businessDate;
                         trade.SettlementAttemptedAt = DateTime.UtcNow;
                         trade.IsSettlementSuccessful = true;
+                        trade.IsJournalPosted = true;
                         await _securityTrxRepo.UpdateAsync(trade);
 
                         result.TradesProcessed++;
@@ -707,10 +713,18 @@ namespace Settlement_Processor.Service
                 {
                     try
                     {
+                        // The GL journals for this bucket were already posted (STEP 9) before the
+                        // atomic position block that just rolled back. The rollback reverts only local
+                        // position state — it cannot un-post the GL entries. Flag the trade journal-
+                        // posted so (a) the Trades tab reflects the live GL entry rather than showing
+                        // "Not Posted", and (b) the re-run guard (!IsJournalPosted in FetchEligibleTrades)
+                        // does not re-post and double-count. These trades need manual GL reconciliation.
                         trade.SettlementStatus = SettlementStatus.Failed;
-                        trade.SettlementErrorMessage = $"Bucket rollback: {ex.Message}";
+                        trade.SettlementErrorMessage =
+                            $"Bucket rollback after GL post — REQUIRES MANUAL GL RECONCILIATION: {ex.Message}";
                         trade.SettlementAttemptedAt = DateTime.UtcNow;
                         trade.IsSettlementSuccessful = false;
+                        trade.IsJournalPosted = true;
                         await _securityTrxRepo.UpdateAsync(trade);
                     }
                     catch (Exception markEx)
@@ -891,6 +905,7 @@ namespace Settlement_Processor.Service
             var accruedInterest = trade.Consideration - cleanValue;
             var premium = cleanValue > trade.FaceValue ? cleanValue - trade.FaceValue : 0m;   // FVOCI premium leg
             var discount = cleanValue < trade.FaceValue ? trade.FaceValue - cleanValue : 0m;   // FVOCI discount leg
+
             return new CalcInvestmentBondResponse
             {
                 BondConsideration = trade.Consideration,
@@ -900,13 +915,7 @@ namespace Settlement_Processor.Service
                 Premium = premium,
                 Discount = discount,
                 AccruedInterest = accruedInterest,
-                //Premium = trade.Premium,
-                //Discount = trade.Discount,
                 DirtyPrice = trade.Price,
-                //CleanValue = booking.FaceValue > 0
-                //    ? trade.FaceValue * (trade.Price / 100m)
-                //    : 0m,
-                //AccruedInterest = 0,  // accrued interest was factored into Consideration at booking time
                 YieldRate = 0
             };
         }
