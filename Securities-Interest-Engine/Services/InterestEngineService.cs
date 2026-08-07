@@ -169,6 +169,7 @@ namespace Securities_Interest_Engine.Services
                 int successCount = 0, failedCount = 0;
                 var bookingsToUpdate = new List<SecurityBooking>();
                 var eodRecordsToInsert = new List<CouponAccrualAndAmortizationEod>();
+                var logObjects = new List<LogObject>();
 
                 foreach (var booking in pending)
                 {
@@ -179,6 +180,8 @@ namespace Securities_Interest_Engine.Services
                             _logger.LogWarning(
                                 "Interest Engine: product not found for BookingId: {BookingId} — skipped",
                                 booking.Id);
+                            logObjects.Add(BuildFailureLog(booking, null, "Product Lookup",
+                                $"Product {booking.ProductId} not found for the booking."));
                             failedCount++;
                             continue;
                         }
@@ -187,20 +190,32 @@ namespace Securities_Interest_Engine.Services
                         var glMapping = await ResolveGlMapping(booking, product);
                         if (glMapping == null)
                         {
+                            var reason =
+                                $"No PortfolioCategory GL mapping for Category '{booking.Portfolio_Type_Category}' " +
+                                $"/ Instrument '{product.InstrumentName}'.";
                             _logger.LogWarning(
-                                "Interest Engine: no PortfolioCategory mapping for BookingId: {BookingId}, " +
-                                "Category: {Category}, Instrument: {Instrument} — skipped",
-                                booking.Id, booking.Portfolio_Type_Category, product.InstrumentName);
+                                "Interest Engine: {Reason} BookingId: {BookingId} — skipped",
+                                reason, booking.Id);
+                            logObjects.Add(BuildFailureLog(booking, product, "GL Mapping Resolution", reason));
                             failedCount++;
                             continue;
                         }
 
+                        // Coupon Receivable is the asset account being recognised — no fallback.
+                        // Interest Income falls back to the P&L account when not explicitly configured,
+                        // mirroring AccountEntry.Amortised.Accrual.cs, so the engine is not blocked by GL
+                        // mappings that pre-date the InterestIncomeAccount column.
+                        var interestIncomeAccount = ResolveInterestIncomeAccount(glMapping);
                         if (string.IsNullOrWhiteSpace(glMapping.CouponRecievableAccount) ||
-                            string.IsNullOrWhiteSpace(glMapping.InterestIncomeAccount))
+                            string.IsNullOrWhiteSpace(interestIncomeAccount))
                         {
+                            var reason = string.IsNullOrWhiteSpace(glMapping.CouponRecievableAccount)
+                                ? "CouponReceivableAccount not configured on the GL mapping."
+                                : "Neither InterestIncomeAccount nor PorLAccount is configured on the GL mapping.";
                             _logger.LogWarning(
-                                "Interest Engine: CouponReceivableAccount or InterestIncomeAccount " +
-                                "not configured for BookingId: {BookingId} — skipped", booking.Id);
+                                "Interest Engine: {Reason} BookingId: {BookingId} — skipped",
+                                reason, booking.Id);
+                            logObjects.Add(BuildFailureLog(booking, product, "GL Account Configuration", reason));
                             failedCount++;
                             continue;
                         }
@@ -263,13 +278,15 @@ namespace Securities_Interest_Engine.Services
                                 amortizationJournalResponse: null,
                                 eodUser, model));
 
+                            logObjects.Add(BuildProcessedLog(booking, product, "Coupon Accrual (below threshold)",
+                                "Skipped", dailyCouponAccrual, null, null));
                             successCount++;
                             continue;
                         }
 
                         // ── Post journals and capture serialized payloads ────────
                         var payloads = await PostInterestEngineJournal(
-                            glMapping, booking, product, today,
+                            glMapping, interestIncomeAccount, booking, product, today,
                             dailyCouponAccrual, dailyAmortization,
                             eodUser, model, token.access);
 
@@ -288,6 +305,10 @@ namespace Securities_Interest_Engine.Services
                             payloads.AmortizationRequest, payloads.AmortizationResponse,
                             eodUser, model));
 
+                        logObjects.Add(BuildProcessedLog(booking, product, "Coupon Accrual / Amortization",
+                            "Processed", dailyCouponAccrual,
+                            payloads.CouponRequest, payloads.CouponResponse));
+
                         _logger.LogInformation(
                             "Interest Engine: processed BookingId: {BookingId}, " +
                             "CouponAccrual: {Coupon:N4}, EirInterest: {Eir:N4}, " +
@@ -302,6 +323,8 @@ namespace Securities_Interest_Engine.Services
                         _logger.LogError(ex,
                             "Interest Engine: error for BookingId: {BookingId}, RunId: {RunId}",
                             booking.Id, model.eocRunId);
+                        products.TryGetValue(booking.ProductId, out var failedProduct);
+                        logObjects.Add(BuildFailureLog(booking, failedProduct, "Journal Posting", ex.Message));
                         failedCount++;
                     }
                 }
@@ -325,11 +348,21 @@ namespace Securities_Interest_Engine.Services
                     Details = $"Interest Engine processed {successCount} holding(s), {failedCount} failed."
                 });
 
+                var errorSummary = failedCount == 0
+                    ? null
+                    : string.Join(" | ", logObjects
+                        .Where(l => l.recordStatus == "Failed")
+                        .Select(l => l.reasonForFailure)
+                        .Where(r => !string.IsNullOrWhiteSpace(r))
+                        .Distinct()
+                        .Take(10));
+
                 await PublishLog(model,
                     failedCount == 0 ? "Successful" : "PartialFailure",
                     $"Interest Engine completed. Successful: {successCount}, Failed: {failedCount}",
                     hasEnded: true, success: successCount, failed: failedCount,
-                    isSuccess: failedCount == 0);
+                    isSuccess: failedCount == 0,
+                    logObjects: logObjects, errors: errorSummary);
             }
             catch (Exception ex)
             {
@@ -359,6 +392,7 @@ namespace Securities_Interest_Engine.Services
 
         private async Task<JournalPayloads> PostInterestEngineJournal(
             PortfolioCategory glMapping,
+            string interestIncomeAccount,
             SecurityBooking booking,
             Product product,
             DateOnly valueDate,
@@ -398,7 +432,7 @@ namespace Securities_Interest_Engine.Services
             });
             couponJournal.AddCreditEntry(new Creditentry
             {
-                creditAccountNumber = glMapping.InterestIncomeAccount,
+                creditAccountNumber = interestIncomeAccount,
                 creditAmount = dailyCouponAccrual,
                 creditNarration =
                     $"Coupon Interest Income — {product.InstrumentName} — {valueDate:yyyy-MM-dd}"
@@ -458,7 +492,7 @@ namespace Securities_Interest_Engine.Services
 
                 amortJournal.AddDebitEntry(new Debitentry
                 {
-                    debitAccountNumber = glMapping.InterestIncomeAccount,
+                    debitAccountNumber = interestIncomeAccount,
                     debitAmount = absAmort,
                     debitNarration =
                         $"Premium Amortization — {product.InstrumentName} — {valueDate:yyyy-MM-dd}"
@@ -485,7 +519,7 @@ namespace Securities_Interest_Engine.Services
                 });
                 amortJournal.AddCreditEntry(new Creditentry
                 {
-                    creditAccountNumber = glMapping.InterestIncomeAccount,
+                    creditAccountNumber = interestIncomeAccount,
                     creditAmount = absAmort,
                     creditNarration =
                         $"Discount Accretion Income — {product.InstrumentName} — {valueDate:yyyy-MM-dd}"
@@ -599,7 +633,8 @@ namespace Securities_Interest_Engine.Services
         }
 
         private async Task PublishLog(EocRequestModel model, string status, string message,
-            bool hasEnded, int success, int failed, bool isSuccess)
+            bool hasEnded, int success, int failed, bool isSuccess,
+            List<LogObject>? logObjects = null, string? errors = null)
         {
             await _eocLogService.PublishEocActivityLog(new EocActivityLogModel
             {
@@ -614,8 +649,50 @@ namespace Securities_Interest_Engine.Services
                 TotalSuccessful = success,
                 TotalFailed = failed,
                 IsSuccess = isSuccess,
-                LogObjects = new List<LogObject>()
+                Errors = errors,
+                LogObjects = logObjects ?? new List<LogObject>()
             });
         }
+
+        /// <summary>
+        /// Interest Income posts to the configured InterestIncomeAccount, falling back to the
+        /// P&amp;L account (PorLAccount) when it is not set — matching AccountEntry.Amortised.Accrual.cs.
+        /// </summary>
+        private static string? ResolveInterestIncomeAccount(PortfolioCategory glMapping) =>
+            !string.IsNullOrWhiteSpace(glMapping.InterestIncomeAccount)
+                ? glMapping.InterestIncomeAccount
+                : glMapping.PorLAccount;
+
+        private static LogObject BuildFailureLog(
+            SecurityBooking booking, Product? product, string step, string reason) =>
+            new LogObject
+            {
+                bookingId = booking.Id.ToString(),
+                transactionId = booking.TransactionId,
+                securityCode = booking.SecurityCode,
+                instrumentName = product?.InstrumentName ?? booking.InstrumentName,
+                accountNumber = booking.SecurityCode,
+                processingStep = step,
+                recordStatus = "Failed",
+                reasonForFailure = reason
+            };
+
+        private static LogObject BuildProcessedLog(
+            SecurityBooking booking, Product product, string step, string status,
+            decimal amount, string? journalRequest, string? journalResponse) =>
+            new LogObject
+            {
+                bookingId = booking.Id.ToString(),
+                transactionId = booking.TransactionId,
+                securityCode = booking.SecurityCode,
+                instrumentName = product?.InstrumentName ?? booking.InstrumentName,
+                accountNumber = booking.SecurityCode,
+                processingStep = step,
+                recordStatus = status,
+                amount = amount,
+                amountToAccrue = amount,
+                journalRequest = journalRequest,
+                journalResponse = journalResponse
+            };
     }
 }
