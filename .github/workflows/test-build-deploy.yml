@@ -37,7 +37,7 @@ permissions:
 
 jobs:
   pipeline:
-    uses: sterling-retailcore-team/workflow-templates/.github/workflows/pipeline.yml@bepeerless
+    uses: sterling-retailcore-team/workflow-templates/.github/workflows/pipeline.yml@bepeerless-before-korede-push
     secrets: inherit
     with:
       CALLER_EVENT_NAME: ${{ github.event_name }}
