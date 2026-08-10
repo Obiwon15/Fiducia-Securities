@@ -329,8 +329,10 @@ namespace Securities_Revaluation_Job.Services
                     var marketPrice = mtmInstrument.NewPrice!.Value;
 
                     // ── GL mapping lookup (dynamic — uses booking's portfolio type) ─
-                    var portfolioCategory = await PortfolioCategoryResolver.ResolveAsync(
-                        _portfolioCategoryRepo, booking.Portfolio_Type_Category, product.InstrumentName);
+                    //var portfolioCategory = await PortfolioCategoryResolver.ResolveAsync(
+                    //    _portfolioCategoryRepo, booking.Portfolio_Type_Category, product.InstrumentName);
+                    var portfolioCategory = await PortfolioCategoryResolver.ResolveAsync(_portfolioCategoryRepo, booking.Portfolio_Type_Category,
+                        product.InterestBearingInstrumentType, product.InstrumentName);
 
                     if (portfolioCategory == null)
                     {
