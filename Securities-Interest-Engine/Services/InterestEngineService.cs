@@ -620,7 +620,12 @@ namespace Securities_Interest_Engine.Services
         //}
 
         private Task<PortfolioCategory?> ResolveGlMapping(SecurityBooking booking, Product product) =>
-          PortfolioCategoryResolver.ResolveAsync(_portfolioCategoryRepo, booking.Portfolio_Type_Category, product.InstrumentName);
+       PortfolioCategoryResolver.ResolveAsync(
+           _portfolioCategoryRepo, booking.Portfolio_Type_Category,
+           product.InterestBearingInstrumentType, product.InstrumentName);
+
+        //private Task<PortfolioCategory?> ResolveGlMapping(SecurityBooking booking, Product product) =>
+        //  PortfolioCategoryResolver.ResolveAsync(_portfolioCategoryRepo, booking.Portfolio_Type_Category, product.InstrumentName);
 
         private static void ValidateBalance(JournalPostModel journal, string label, Guid bookingId)
         {

@@ -135,7 +135,10 @@ namespace RetailCore_Securities_Management.Service.Features.EirRecomputeFeature
 
                 // ── §5.1 Portfolio (GL mapping) exists and is active ──────
                 var portfolioCategory = await PortfolioCategoryResolver.ResolveAsync(
-                    _portfolioCategoryRepo, booking.Portfolio_Type_Category, product.InstrumentName, requireActive: true);
+                    //_portfolioCategoryRepo, booking.Portfolio_Type_Category, product.InstrumentName, requireActive: true);
+                    _portfolioCategoryRepo, booking.Portfolio_Type_Category,
+                    product.InterestBearingInstrumentType, product.InstrumentName, requireActive: true);
+
                 if (portfolioCategory == null)
                 {
                     await FailHolding(booking, audit, result,
