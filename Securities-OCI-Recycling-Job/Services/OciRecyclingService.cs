@@ -676,9 +676,12 @@ namespace Securities_OCI_Recycling_Job.Services
         //    return matches.FirstOrDefault();
         //}
 
-        private Task<PortfolioCategory?> ResolveGlMapping(SecurityBooking booking, Product product) =>
-            PortfolioCategoryResolver.ResolveAsync(_portfolioCategoryRepo, Portfolio_Type_Category.FVOCI, product.InstrumentName);
+        //private Task<PortfolioCategory?> ResolveGlMapping(SecurityBooking booking, Product product) =>
+        //    PortfolioCategoryResolver.ResolveAsync(_portfolioCategoryRepo, Portfolio_Type_Category.FVOCI, product.InstrumentName);
 
+        private Task<PortfolioCategory?> ResolveGlMapping(SecurityBooking booking, Product product) => PortfolioCategoryResolver.ResolveAsync(
+         _portfolioCategoryRepo, Portfolio_Type_Category.FVOCI,
+         product.InterestBearingInstrumentType, product.InstrumentName);
         private async Task PublishLog(EocRequestModel model, string status, string message,
             bool hasEnded, int success, int failed, bool isSuccess,
             List<LogObject>? logObjects = null, string? errors = null)
