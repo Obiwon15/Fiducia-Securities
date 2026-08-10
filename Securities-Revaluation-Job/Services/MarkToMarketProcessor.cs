@@ -339,7 +339,8 @@ namespace Securities_Revaluation_Job.Services
                         _logger.LogWarning(
                             "GL mapping not found — BookingId: {Id}, Portfolio: {Portfolio}, SubCategory: {Sub}, RunId: {RunId}",
                             booking.Id, booking.Portfolio_Type_Category,
-                            PortfolioCategoryResolver.ParseSubCategory(product.InstrumentName), model.eocRunId);
+                            product.InterestBearingInstrumentType ?? PortfolioCategoryResolver.ParseSubCategory(product.InstrumentName), model.eocRunId);
+                        //PortfolioCategoryResolver.ParseSubCategory(product.InstrumentName), model.eocRunId);
                         booking.ValuationStatus = ValuationStatus.Failed_Validation;
                         booking.ValuationDate = businessDate;
                         bookingsToUpdate.Add(booking);
