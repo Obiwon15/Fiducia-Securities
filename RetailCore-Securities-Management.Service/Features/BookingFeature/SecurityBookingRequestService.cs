@@ -245,7 +245,14 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
 
             var existingSecurity = await _securityBookingRepository.GetBy(c => c.SecurityCode == product.SecurityCode && c.Portfolio_Type_Category == model.Portfolio_Type_Category && c.SubPortfolioId == model.SubPortfolioId);
 
-            if (existingSecurity is null || securityBooking.SettlementStatus == SettlementStatus.UnSettled)
+            //if (existingSecurity is null || securityBooking.SettlementStatus == SettlementStatus.UnSettled)
+            // Consolidate future (unsettled) INTEREST-BEARING buys into the existing position rather
+            // than fragmenting the holding into a separate booking per lot. The pending quantity is
+            // tracked in SecurityBooking.UnsettledFaceValue and moved into the live position by the
+            // settlement engine when it settles. Discount instruments keep their prior behaviour.
+            if (existingSecurity is null
+                || (securityBooking.SettlementStatus == SettlementStatus.UnSettled
+                    && product.ProductType != ProductType.InterestBearing))
             {
                 description = $"Security purchase created and approved for {securityBooking.BookingType.ToString()} by {user.FullName}";
                 securityBooking.Created_By = request.Created_By;
