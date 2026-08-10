@@ -24,6 +24,13 @@ namespace RetailCore_Securities_Management.Service.Features.GLMappingFeature.Por
 
         public async Task<AppResponse<Guid>> Add(NewPortfolioCategoryModel model, AppUser user)
         {
+            if (model.RequestId is not null)
+            {
+                var existingRequest = await _repoRequest.GetByIdAsync(model.RequestId.Value);
+                if (existingRequest?.PortfolioCategoryId is not null)
+                    return await Edit(existingRequest.PortfolioCategoryId.Value, model, user);
+            }
+
             if (model.IsDraft)
             {
                 var draftresult = await SaveDraftRequest(null, model, RequestType.Create, "Creation", user);
@@ -38,18 +45,33 @@ namespace RetailCore_Securities_Management.Service.Features.GLMappingFeature.Por
         public async Task<AppResponse<Guid>> Edit(Guid productId, NewPortfolioCategoryModel model, AppUser user)
         {
             var portfolioCategory = await _repo.GetByIdAsync(productId);
-            if (portfolioCategory is null)
+            if (portfolioCategory is not null)
+            {
+                if (model.IsDraft)
+                {
+                    var draftresult = await SaveDraftRequest(productId, model, RequestType.Modify, "Modification", user);
+
+                    return new AppResponse<Guid>(draftresult.data.Id, draftresult.message, null);
+                }
+                var result = await SaveEditRequest(portfolioCategory, model, RequestType.Modify, "Modification", user);
+
+                return new AppResponse<Guid>(result.data.Id, result.message, null);
+            }
+
+            var portfolioCategoryRequest = await _repoRequest.GetByIdAsync(productId);
+            if (portfolioCategoryRequest is null || portfolioCategoryRequest.PortfolioCategoryId is not null)
                 throw new ValidationException("Portfolio not found");
+
+            model.RequestId = portfolioCategoryRequest.Id;
 
             if (model.IsDraft)
             {
-                var draftresult = await SaveDraftRequest(productId, model, RequestType.Modify, "Modification", user);
-
-                return new AppResponse<Guid>(draftresult.data.Id, draftresult.message, null);
+                var draftResult = await SaveDraftRequest(null, model, RequestType.Create, "Creation", user);
+                return new AppResponse<Guid>(draftResult.data.Id, draftResult.message, null);
             }
-            var result = await SaveEditRequest(portfolioCategory, model, RequestType.Modify, "Modification", user);
 
-            return new AppResponse<Guid>(result.data.Id, result.message, null);
+            var createResult = await SaveRequest(model, RequestType.Create, "Create", user);
+            return new AppResponse<Guid>(createResult.data.Id, createResult.message, null);
         }
 
 
