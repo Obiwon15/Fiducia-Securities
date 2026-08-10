@@ -541,9 +541,14 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                 TotalBookValue         = Math.Round(totalBV, 2),
                 TotalMarketValue       = Math.Round(totalBV + totalMtm, 2),
                 SettledFaceValue       = Math.Round(holdings.Where(b => b.SettlementStatus == SettlementStatus.Settled).Sum(b => b.FaceValue), 2),
-                UnsettledFaceValue     = Math.Round(holdings.Where(b => b.SettlementStatus == SettlementStatus.UnSettled).Sum(b => b.FaceValue), 2),
+                //UnsettledFaceValue     = Math.Round(holdings.Where(b => b.SettlementStatus == SettlementStatus.UnSettled).Sum(b => b.FaceValue), 2),
+                // Pending = the consolidated pending column (interest-bearing) plus the whole face of
+                // any still-fragmented wholly-unsettled bookings (discount path). These never overlap:
+                // a consolidated pending-only booking has FaceValue 0, a fragmented one has UnsettledFaceValue 0.
+                UnsettledFaceValue = Math.Round(holdings.Sum(b => b.UnsettledFaceValue)
+                                            + holdings.Where(b => b.SettlementStatus == SettlementStatus.UnSettled).Sum(b => b.FaceValue), 2),
                 SettledBookValue       = Math.Round(holdings.Where(b => b.SettlementStatus == SettlementStatus.Settled).Sum(BvOf), 2),
-                UnsettledBookValue     = Math.Round(holdings.Where(b => b.SettlementStatus == SettlementStatus.UnSettled).Sum(BvOf), 2),
+                UnsettledBookValue = Math.Round(holdings.Where(b => b.SettlementStatus == SettlementStatus.UnSettled).Sum(BvOf), 2),
                 UnrealizedPLOrOCI      = Math.Round(totalMtm, 2),
                 RealizedPL             = Math.Round(realizedPL, 2),
                 AccruedInterest        = Math.Round(holdings.Sum(b => b.AccruedInterest), 2),
