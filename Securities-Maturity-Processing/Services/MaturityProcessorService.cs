@@ -291,8 +291,11 @@ namespace Securities_Maturity_Processing.Services
                 }
 
                 //var subCategory = TryParseCategory(product.InstrumentName);
-                var portfolio = await PortfolioCategoryResolver.ResolveAsync(
-                   _portfolioRepo, booking.Portfolio_Type_Category, product.InstrumentName, requireActive: true);
+                //var portfolio = await PortfolioCategoryResolver.ResolveAsync(
+                //   _portfolioRepo, booking.Portfolio_Type_Category, product.InstrumentName, requireActive: true);
+
+                var portfolio = await PortfolioCategoryResolver.ResolveAsync(_portfolioRepo, booking.Portfolio_Type_Category,
+                   product.InterestBearingInstrumentType, product.InstrumentName, requireActive: true);
 
                 //var portfolio = await _portfolioRepo.GetBy(x =>
                 //    x.Category == booking.Portfolio_Type_Category &&
@@ -304,7 +307,8 @@ namespace Securities_Maturity_Processing.Services
                 {
                     _logger.LogError(
                         "Missing portfolio GL mapping for Category={Category}, SubCategory={SubCategory}",
-                        booking.Portfolio_Type_Category, PortfolioCategoryResolver.ParseSubCategory(product.InstrumentName));
+                        //booking.Portfolio_Type_Category, PortfolioCategoryResolver.ParseSubCategory(product.InstrumentName));
+                        booking.Portfolio_Type_Category, product.InterestBearingInstrumentType ?? PortfolioCategoryResolver.ParseSubCategory(product.InstrumentName));
                     continue;
                 }
 
