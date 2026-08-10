@@ -1,4 +1,5 @@
 using DocumentFormat.OpenXml.InkML;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using Newtonsoft.Json.Linq;
 using RetailCore_Securities_Management.Domain.Common;
@@ -610,12 +611,41 @@ namespace RetailCore_Securities_Management.Service.Features.MarkToMarketFeature
             return (instrumentCode ?? string.Empty).Trim().ToUpperInvariant();
         }
 
+        private static readonly Portfolio_Type_Category[] MtmEligibleCategories =
+            { Portfolio_Type_Category.FVPL, Portfolio_Type_Category.FVOCI };
+
+        private async Task<IQueryable<MarkToMarketInstrument>> ApplyMtmEligibilityFilterAsync(
+            MarkToMarketFilter filter, IQueryable<MarkToMarketInstrument> records)
+        {
+            var eligibleProductIds = await (await _repoBooking.GetAllQueryable(
+                    b => MtmEligibleCategories.Contains(b.Portfolio_Type_Category), null, null))
+                .Select(b => b.ProductId)
+                .Distinct()
+                .ToListAsync();
+
+            if (eligibleProductIds.Count == 0)
+                return records.Where(c => false);
+
+            var eligibleInstrumentNames = await (await _repoProduct.GetAllQueryable(
+                    p => p.ProductType == filter.ProductType && eligibleProductIds.Contains(p.Id), null, null))
+                .Select(p => p.SecurityName)
+                .Where(n => !string.IsNullOrWhiteSpace(n))
+                .Distinct()
+                .ToListAsync();
+
+            return eligibleInstrumentNames.Count == 0
+                ? records.Where(c => false)
+                : records.Where(c => eligibleInstrumentNames.Contains(c.InstrumentName));
+        }
+
         // Shared by GetMtmSecurities and GetStats so the stats count always reflects exactly what
         // the list would return for the same filter (including the async Instrument/SubPortfolioId
         // lookups, which is why this can't be a simple synchronous Where-chain).
         private async Task<IQueryable<MarkToMarketInstrument>> ApplyListFiltersAsync(
             MarkToMarketFilter filter, AppUser user, IQueryable<MarkToMarketInstrument> records)
         {
+            records = await ApplyMtmEligibilityFilterAsync(filter, records);
+
             records = GenericFilters<MarkToMarketInstrument>.ApplyOwnerFilter(filter.Filter_by, user, records);
 
             if (!string.IsNullOrEmpty(filter.Search))
@@ -688,9 +718,15 @@ namespace RetailCore_Securities_Management.Service.Features.MarkToMarketFeature
 
             records = await ApplyListFiltersAsync(filter, user, records);
 
-            var count = records.Count();
+            var count = await records.CountAsync();
 
-            var pagedResult = records.Paginate(filter.Page, filter.Page_Size).ToList();
+            var page = filter.Page < 1 ? 1 : filter.Page;
+            var pageSize = filter.Page_Size < 1 ? 1 : filter.Page_Size;
+
+            var pagedResult = await records
+                .Skip((page - 1) * pageSize)
+                .Take(pageSize)
+                .ToListAsync();
 
             var instrumentNames = pagedResult
                 .Select(x => x.InstrumentName)
@@ -736,7 +772,7 @@ namespace RetailCore_Securities_Management.Service.Features.MarkToMarketFeature
             records = await ApplyListFiltersAsync(filter, user, records);
 
             var anaytics = new Dictionary<string, int>();
-            anaytics.Add("All", records.Count());
+            anaytics.Add("All", await records.CountAsync());
 
             return new AppResponse<object>(anaytics, "Stats");
         }
