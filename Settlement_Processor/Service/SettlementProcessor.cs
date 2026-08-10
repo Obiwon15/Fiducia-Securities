@@ -957,6 +957,12 @@ namespace Settlement_Processor.Service
 
         private void ApplyBuyToHolding(SecurityBooking booking, SecurityTransaction trade)
         {
+            // This buy is settling now (the settlement engine only picks up deferred future trades),
+            // so move its quantity out of the pending bucket as it enters the live settled position
+            // below. Floor at zero to stay safe against any drift. For discount instruments (which
+            // still book their whole face onto the booking) UnsettledFaceValue is 0, so this is a no-op.
+            booking.UnsettledFaceValue = Math.Max(0m, booking.UnsettledFaceValue - trade.FaceValue);
+
             if (trade.BookingType == BookingType.CouterParty)
             {
                 // Counter-party buy: increases position

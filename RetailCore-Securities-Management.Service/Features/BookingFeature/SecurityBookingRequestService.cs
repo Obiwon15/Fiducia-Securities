@@ -2282,6 +2282,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
             {
                 if (model.DirtyPrice is null || model.AccruedInterest is null || model.Price is null)
                     throw new ValidationException("Required pricing values (DirtyPrice, AccruedInterest, Price) cannot be null");
+
                 await _securityBookingRepository.AddAsync(securityBooking);
                 request.SecurityBookingId = securityBooking.Id;
             }
