@@ -186,6 +186,7 @@ namespace RetailCore_Securities_Management.Service.Features.EirRecomputeFeature
                 {
                     booking.EIR_Recompute_Flag = false;
                     await _bookingRepo.UpdateAsync(booking);
+
                     result.SkippedCount++;
                     return;
                 }
