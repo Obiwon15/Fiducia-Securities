@@ -127,7 +127,11 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature.Model
         /// WAY = Σ(BookValue × PortfolioEIR) / ΣBookValue
         /// </summary>
         public decimal AvgEIRWeighted { get; set; }
-
+        /// <summary>
+        /// Weighted-average cost (clean price per 100 face) across this portfolio's holdings.
+        /// WAC = Σ(BookValue) / Σ(FaceValue) × 100, over long holdings.
+        /// </summary>
+        public decimal WeightedAverageCost { get; set; }
         public int SubPortfolioCount { get; set; }
         public int InstrumentCount { get; set; }
     }
