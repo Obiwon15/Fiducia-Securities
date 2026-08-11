@@ -53,6 +53,8 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature.Model
         public decimal TotalMarketValue { get; set; }
         public decimal TotalBookValue { get; set; }
         public decimal TotalFaceValue { get; set; }
+        /// <summary>Bank-wide weighted-average cost (clean price per 100 face): ΣBookValue / ΣFaceValue × 100, over long holdings.</summary>
+        public decimal WeightedAverageCost { get; set; }
         public decimal SettledBookValue { get; set; }
         public decimal UnsettledBookValue { get; set; }
         public decimal SettledMarketValue { get; set; }
