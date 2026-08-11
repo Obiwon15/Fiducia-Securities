@@ -383,12 +383,18 @@ namespace Securities_Interest_Engine.Services
                         ? $" First failure: {firstFailure.securityCode}/{firstFailure.bookingId} — {firstFailure.processingStep}: {firstFailure.reasonForFailure}"
                         : "");
 
+                // Publish only the (bounded) FAILURE log objects — exactly like Trade Settlement.
+                // Sending a LogObject per processed record, each carrying the serialized journal
+                // request+response, produced a multi-MB payload for hundreds of holdings that the
+                // EOC transport could not deliver — so NO terminal log was published and the stage
+                // hung in "Processing". The full per-record detail (incl. journal payloads) is
+                // already persisted in the CouponAccrualAndAmortizationEods table.
                 await PublishLog(model,
                     failedCount == 0 ? "Successful" : "PartialFailure",
                     completionMessage,
                     hasEnded: true, success: successCount, failed: failedCount,
                     isSuccess: failedCount == 0,
-                    logObjects: logObjects, errors: errorSummary);
+                    logObjects: failedLogs.Take(500).ToList(), errors: errorSummary);
             }
             catch (Exception ex)
             {
@@ -644,6 +650,7 @@ namespace Securities_Interest_Engine.Services
 
         //    return matches.FirstOrDefault();
         //}
+
         private Task<PortfolioCategory?> ResolveGlMapping(SecurityBooking booking, Product product) =>
           PortfolioCategoryResolver.ResolveAsync(
               _portfolioCategoryRepo, booking.Portfolio_Type_Category,
@@ -663,22 +670,34 @@ namespace Securities_Interest_Engine.Services
             bool hasEnded, int success, int failed, bool isSuccess,
             List<LogObject>? logObjects = null, string? errors = null)
         {
-            await _eocLogService.PublishEocActivityLog(new EocActivityLogModel
+            // Publishing the activity log must NEVER break the engine, and a terminal (hasEnded)
+            // log must reach the EOC system even if a payload/transport issue occurs — mirrors
+            // SettlementProcessor.LogBatchCompletion (which wraps PublishEocActivityLog in try/catch).
+            try
             {
-                RequestModel = model,
-                ActivityStatus = status,
-                LogMessage = message,
-                LogLevel = (isSuccess ? LogLevel.Information : LogLevel.Error).ToString(),
-                AuditLogToken = "Null",
-                ImpactedDatabaseTables = new List<string>
-                    { "SecurityBookings", "CouponAccrualAndAmortizationEods" },
-                HasActivityRunEnded = hasEnded,
-                TotalSuccessful = success,
-                TotalFailed = failed,
-                IsSuccess = isSuccess,
-                Errors = errors,
-                LogObjects = logObjects ?? new List<LogObject>()
-            });
+                await _eocLogService.PublishEocActivityLog(new EocActivityLogModel
+                {
+                    RequestModel = model,
+                    ActivityStatus = status,
+                    LogMessage = message,
+                    LogLevel = (isSuccess ? LogLevel.Information : LogLevel.Error).ToString(),
+                    AuditLogToken = "Null",
+                    ImpactedDatabaseTables = new List<string>
+                        { "SecurityBookings", "CouponAccrualAndAmortizationEods" },
+                    HasActivityRunEnded = hasEnded,
+                    TotalSuccessful = success,
+                    TotalFailed = failed,
+                    IsSuccess = isSuccess,
+                    Errors = errors,
+                    LogObjects = logObjects ?? new List<LogObject>()
+                });
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex,
+                    "Interest Engine: failed to publish EOC activity log (status {Status}) — RunId: {RunId}",
+                    status, model.eocRunId);
+            }
         }
 
         /// <summary>
