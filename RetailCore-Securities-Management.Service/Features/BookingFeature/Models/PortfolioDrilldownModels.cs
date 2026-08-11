@@ -40,6 +40,8 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature.Model
         public decimal PremiumDiscountRemaining { get; set; }
         public decimal WeightedAverageEIR { get; set; }
         public decimal WeightedAverageYield { get; set; }
+        /// <summary>Weighted-average cost (clean price per 100 face): Σ(BookValue) / Σ(FaceValue) × 100, over long holdings.</summary>
+        public decimal WeightedAverageCost { get; set; }
     }
 
     public class PortfolioCharts
@@ -86,6 +88,8 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature.Model
         public decimal AccruedInterest { get; set; }
         public decimal? PremiumDiscount { get; set; }
         public decimal AverageEIRWeighted { get; set; }
+        /// <summary>Weighted-average cost (clean price per 100 face) across this sub-portfolio's holdings.</summary>
+        public decimal WeightedAverageCost { get; set; }
         public int InstrumentsCount { get; set; }
         public int UnsettledTrades { get; set; }
         public DateTime? LastTradeDate { get; set; }
@@ -115,6 +119,8 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature.Model
         public decimal AccruedInterest { get; set; }
         public decimal PremiumDiscountRemaining { get; set; }
         public decimal WeightedAverageEIR { get; set; }
+        /// <summary>Weighted-average cost (clean price per 100 face): Σ(BookValue) / Σ(FaceValue) × 100, over long holdings.</summary>
+        public decimal WeightedAverageCost { get; set; }
         public int InstrumentsCount { get; set; }
         public int UnsettledTrades { get; set; }
         public List<InstrumentRow> Instruments { get; set; } = new();
@@ -145,6 +151,8 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature.Model
         public decimal AccruedInterest { get; set; }
         public decimal? PremiumDiscount { get; set; }
         public decimal AverageEIRWeighted { get; set; }
+        /// <summary>Weighted-average cost (clean price per 100 face) for this instrument position.</summary>
+        public decimal WeightedAverageCost { get; set; }
         public DateTime? LastPriceDate { get; set; }
         /// <summary>"Okay" | "Missing" (Stale TBD)</summary>
         public string PriceSourceStatus { get; set; }
@@ -179,6 +187,8 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature.Model
         public decimal UnrealizedPLOrOCI { get; set; }
         public decimal PremiumDiscountRemaining { get; set; }
         public decimal WeightedAverageEIR { get; set; }
+        /// <summary>Weighted-average cost (clean price per 100 face) for this instrument position.</summary>
+        public decimal WeightedAverageCost { get; set; }
         // Trade Activity section
         public int TradesPeriodCount { get; set; }
         public DateOnly? NextSettlementDue { get; set; }
@@ -243,6 +253,8 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature.Model
         public decimal CleanPrice { get; set; }
         public decimal DirtyPrice { get; set; }
         public decimal Yield { get; set; }
+        /// <summary>Weighted-average cost (clean price per 100 face) of the position this trade belongs to.</summary>
+        public decimal WeightedAverageCost { get; set; }
         public decimal FeesChargesTaxes { get; set; }
         /// <summary>Positive for buys, negative for sells.</summary>
         public decimal BookImpact { get; set; }
@@ -374,6 +386,8 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature.Model
         public string Counterparty { get; set; }
         public decimal FaceValue { get; set; }
         public decimal Price { get; set; }
+        /// <summary>Weighted-average cost (clean price per 100 face) of the position this trade belongs to.</summary>
+        public decimal WeightedAverageCost { get; set; }
         public decimal Consideration { get; set; }
         public decimal ChargesTaxes { get; set; }
         public decimal NetAmount { get; set; }

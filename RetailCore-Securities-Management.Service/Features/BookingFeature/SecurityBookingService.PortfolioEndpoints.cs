@@ -84,6 +84,19 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
             b.BookValue != 0 ? b.BookValue : b.Consideration;
 
         /// <summary>
+        ///  /// Weighted-average cost (clean price per 100 face) over a set of holdings:
+        /// Σ(BookValue) / Σ(FaceValue) × 100, restricted to long positions (FaceValue &gt; 0) so
+        /// short positions (whose WAC is undefined) do not distort the average. Returns 0 when
+        /// there is no long face. Rounded to 4 dp to match the other weighted-average figures.
+        /// </summary>
+        private static decimal WeightedAverageCostOf(IEnumerable<SecurityBooking> holdings)
+        {
+            var longs = holdings.Where(b => b.FaceValue > 0m);
+            var face = longs.Sum(b => b.FaceValue);
+            return face > 0m ? Math.Round(longs.Sum(BvOf) / face * 100m, 4) : 0m;
+        }
+
+        /// <summary>
         /// Build a { accountNumber → accountName } lookup from the PortfolioCategory entity
         /// so GL entries show the human-readable account name instead of the raw narration.
         /// Falls back to narration text in the caller when an account number is not mapped.
@@ -214,7 +227,8 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                 AccruedInterest = Math.Round(holdings.Sum(b => b.AccruedInterest), 2),
                 PremiumDiscountRemaining = Math.Round(holdings.Sum(b => b.Discount_Premium), 2),
                 WeightedAverageEIR = Math.Round(avgEIR, 4),
-                WeightedAverageYield = Math.Round(avgWAY, 4)
+                WeightedAverageYield = Math.Round(avgWAY, 4),
+                WeightedAverageCost = WeightedAverageCostOf(holdings)
             };
 
             // ── 4. Charts ─────────────────────────────────────────────────────
@@ -379,6 +393,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                     AccruedInterest = Math.Round(items.Sum(b => b.AccruedInterest), 2),
                     PremiumDiscount = Math.Round(items.Sum(b => b.Discount_Premium), 2),
                     AverageEIRWeighted = Math.Round(spEIR, 4),
+                    WeightedAverageCost = WeightedAverageCostOf(items),
                     InstrumentsCount = items.Select(b => b.ProductId).Distinct().Count(),
                     UnsettledTrades = unsettled,
                     LastTradeDate = lastTrade
@@ -515,6 +530,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                     AccruedInterest   = Math.Round(g.Sum(b => b.AccruedInterest), 2),
                     PremiumDiscount   = Math.Round(g.Sum(b => b.Discount_Premium), 2),
                     AverageEIRWeighted= Math.Round(iEIR, 4),
+                    WeightedAverageCost = WeightedAverageCostOf(g),
                     LastPriceDate   = latestMtm?.RevaluationDate.ToDateTime(TimeOnly.MinValue),
                     PriceSourceStatus = latestMtm?.NewPrice.HasValue == true ? "Okay" : "Missing"
                 };
@@ -554,6 +570,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                 AccruedInterest        = Math.Round(holdings.Sum(b => b.AccruedInterest), 2),
                 PremiumDiscountRemaining= Math.Round(holdings.Sum(b => b.Discount_Premium), 2),
                 WeightedAverageEIR     = Math.Round(avgEIR, 4),
+                WeightedAverageCost    = WeightedAverageCostOf(holdings),
                 InstrumentsCount       = totalInstr,
                 UnsettledTrades        = all.Count(b => b.SettlementStatus == SettlementStatus.UnSettled),
                 Instruments            = pagedInstr,
@@ -648,6 +665,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                 UnrealizedPLOrOCI      = Math.Round(booking.Mtm_Adjustment_Amount, 2),
                 PremiumDiscountRemaining= Math.Round(booking.Discount_Premium, 2),
                 WeightedAverageEIR     = Math.Round(booking.PortfolioEIR, 4),
+                WeightedAverageCost = WeightedAverageCostOf(new[] { booking }),
                 TradesPeriodCount      = tradeCount,
                 NextSettlementDue      = nextSettlement,
                 NextCouponDate         = nextCoupon,
@@ -716,6 +734,11 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
             string? settlementStatus,
             AppUser user)
         {
+            // The position's weighted-average cost is a booking-level figure; surface it on each
+            // trade row so a trade is shown in the context of the position's blended cost.
+            var booking = await _repo.GetBy(b => b.Id == bookingId);
+            var positionWac = booking != null ? WeightedAverageCostOf(new[] { booking }) : 0m;
+
             var transactions = (await _repoSecurityTransaction.GetAsync(t => t.SecurityBookingId == bookingId))
                 .OrderByDescending(t => t.Created_At)
                 .ToList();
@@ -757,6 +780,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                     CleanPrice       = Math.Round(t.DirtyPrice - t.AccruedInterest, 4),
                     DirtyPrice       = Math.Round(t.DirtyPrice, 4),
                     Yield            = Math.Round(t.Yield, 4),
+                    WeightedAverageCost = positionWac,
                     FeesChargesTaxes = Math.Round(fees, 2),
                     BookImpact       = Math.Round(t.Position, 2),
                     RealizedPL       = realPL.HasValue ? Math.Round(realPL.Value, 2) : null,
@@ -1155,6 +1179,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                 Counterparty     = counterparty,
                 FaceValue        = Math.Round(Math.Abs(tx.FaceValue), 2),
                 Price            = Math.Round(tx.DirtyPrice, 4),
+                WeightedAverageCost = booking != null ? WeightedAverageCostOf(new[] { booking }) : 0m,
                 Consideration    = Math.Round(tx.Consideration, 2),
                 ChargesTaxes     = Math.Round(fees, 2),
                 NetAmount        = Math.Round(tx.Consideration - fees, 2),

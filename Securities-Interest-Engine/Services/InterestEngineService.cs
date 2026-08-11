@@ -85,6 +85,8 @@ namespace Securities_Interest_Engine.Services
 
         public async Task ProcessAsync(EocRequestModel model)
         {
+            var startedAt = DateTime.UtcNow;
+
             _logger.LogInformation(
                 "Interest Engine started — RunId: {RunId}, Date: {Date}",
                 model.eocRunId, model.coreBankingDate);
@@ -336,9 +338,26 @@ namespace Securities_Interest_Engine.Services
                 if (eodRecordsToInsert.Any())
                     await _eodRepo.AddManyAsync(eodRecordsToInsert);
 
+                // ── 7. Build the completion picture (mirrors SettlementProcessor.LogBatchCompletion) ──
+                var duration = DateTime.UtcNow - startedAt;
+                var failedLogs = logObjects.Where(l => l.recordStatus == "Failed").ToList();
+                var journalsPosted = logObjects.Count(l =>
+                    l.recordStatus == "Processed" && !string.IsNullOrEmpty(l.journalRequest));
+
+                // Structured multi-line summary so a run's outcome is legible at a glance in the app log.
                 _logger.LogInformation(
-                    "Interest Engine completed — Successful: {Success}, Failed: {Failed}, RunId: {RunId}",
-                    successCount, failedCount, model.eocRunId);
+                    "═══ Interest Engine COMPLETED ═══\n" +
+                    "  RunId:            {RunId}\n" +
+                    "  BusinessDate:     {BusinessDate}\n" +
+                    "  Duration:         {Duration:F1}s\n" +
+                    "  Eligible:         {Eligible}\n" +
+                    "  Processed:        {Processed}\n" +
+                    "  Failed:           {Failed}\n" +
+                    "  Journals Posted:  {Journals}\n" +
+                    "  Status:           {Status}",
+                    model.eocRunId, businessDate, duration.TotalSeconds,
+                    pending.Count, successCount, failedCount, journalsPosted,
+                    failedCount == 0 ? "SUCCESS" : "COMPLETED WITH ERRORS");
 
                 await _eodStage.CompleteStageAsync(EodStage.InterestEngine, model, businessDate, new EodStageOutcome
                 {
@@ -348,18 +367,25 @@ namespace Securities_Interest_Engine.Services
                     Details = $"Interest Engine processed {successCount} holding(s), {failedCount} failed."
                 });
 
-                var errorSummary = failedCount == 0
-                    ? null
-                    : string.Join(" | ", logObjects
-                        .Where(l => l.recordStatus == "Failed")
-                        .Select(l => l.reasonForFailure)
-                        .Where(r => !string.IsNullOrWhiteSpace(r))
+                // Aggregate every failed booking's reason so the activity log spells out WHY the run
+                // failed instead of publishing an empty Log Object — exactly like Trade Settlement.
+                var errorSummary = failedLogs.Any()
+                    ? string.Join(" | ", failedLogs
+                        .Select(l => $"{l.securityCode}/{l.bookingId}: {l.processingStep} — {l.reasonForFailure}")
                         .Distinct()
-                        .Take(10));
+                        .Take(20))
+                    : null;
+
+                var firstFailure = failedLogs.FirstOrDefault();
+                var completionMessage =
+                    $"Interest Engine completed. Processed:{successCount}, Failed:{failedCount} of {pending.Count} eligible holding(s). Journals posted:{journalsPosted}."
+                    + (firstFailure != null
+                        ? $" First failure: {firstFailure.securityCode}/{firstFailure.bookingId} — {firstFailure.processingStep}: {firstFailure.reasonForFailure}"
+                        : "");
 
                 await PublishLog(model,
                     failedCount == 0 ? "Successful" : "PartialFailure",
-                    $"Interest Engine completed. Successful: {successCount}, Failed: {failedCount}",
+                    completionMessage,
                     hasEnded: true, success: successCount, failed: failedCount,
                     isSuccess: failedCount == 0,
                     logObjects: logObjects, errors: errorSummary);
@@ -618,14 +644,10 @@ namespace Securities_Interest_Engine.Services
 
         //    return matches.FirstOrDefault();
         //}
-
         private Task<PortfolioCategory?> ResolveGlMapping(SecurityBooking booking, Product product) =>
-       PortfolioCategoryResolver.ResolveAsync(
-           _portfolioCategoryRepo, booking.Portfolio_Type_Category,
-           product.InterestBearingInstrumentType, product.InstrumentName);
-
-        //private Task<PortfolioCategory?> ResolveGlMapping(SecurityBooking booking, Product product) =>
-        //  PortfolioCategoryResolver.ResolveAsync(_portfolioCategoryRepo, booking.Portfolio_Type_Category, product.InstrumentName);
+          PortfolioCategoryResolver.ResolveAsync(
+              _portfolioCategoryRepo, booking.Portfolio_Type_Category,
+              product.InterestBearingInstrumentType, product.InstrumentName);
 
         private static void ValidateBalance(JournalPostModel journal, string label, Guid bookingId)
         {
