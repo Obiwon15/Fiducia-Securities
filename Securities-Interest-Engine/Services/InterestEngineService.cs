@@ -644,7 +644,6 @@ namespace Securities_Interest_Engine.Services
 
         //    return matches.FirstOrDefault();
         //}
-
         private Task<PortfolioCategory?> ResolveGlMapping(SecurityBooking booking, Product product) =>
           PortfolioCategoryResolver.ResolveAsync(
               _portfolioCategoryRepo, booking.Portfolio_Type_Category,
