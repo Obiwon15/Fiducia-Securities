@@ -244,7 +244,6 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
             bool existed = false;
 
             var existingSecurity = await _securityBookingRepository.GetBy(c => c.SecurityCode == product.SecurityCode && c.Portfolio_Type_Category == model.Portfolio_Type_Category && c.SubPortfolioId == model.SubPortfolioId);
-
             //if (existingSecurity is null || securityBooking.SettlementStatus == SettlementStatus.UnSettled)
 
             // Consolidate future (unsettled) INTEREST-BEARING buys into the existing position rather
