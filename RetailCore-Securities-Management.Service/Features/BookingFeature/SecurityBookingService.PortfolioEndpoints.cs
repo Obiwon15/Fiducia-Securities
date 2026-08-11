@@ -734,6 +734,11 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
             string? settlementStatus,
             AppUser user)
         {
+            // The position's weighted-average cost is a booking-level figure; surface it on each
+            // trade row so a trade is shown in the context of the position's blended cost.
+            var booking = await _repo.GetBy(b => b.Id == bookingId);
+            var positionWac = booking != null ? WeightedAverageCostOf(new[] { booking }) : 0m;
+
             var transactions = (await _repoSecurityTransaction.GetAsync(t => t.SecurityBookingId == bookingId))
                 .OrderByDescending(t => t.Created_At)
                 .ToList();
@@ -775,6 +780,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                     CleanPrice       = Math.Round(t.DirtyPrice - t.AccruedInterest, 4),
                     DirtyPrice       = Math.Round(t.DirtyPrice, 4),
                     Yield            = Math.Round(t.Yield, 4),
+                    WeightedAverageCost = positionWac,
                     FeesChargesTaxes = Math.Round(fees, 2),
                     BookImpact       = Math.Round(t.Position, 2),
                     RealizedPL       = realPL.HasValue ? Math.Round(realPL.Value, 2) : null,
@@ -1173,6 +1179,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                 Counterparty     = counterparty,
                 FaceValue        = Math.Round(Math.Abs(tx.FaceValue), 2),
                 Price            = Math.Round(tx.DirtyPrice, 4),
+                WeightedAverageCost = booking != null ? WeightedAverageCostOf(new[] { booking }) : 0m,
                 Consideration    = Math.Round(tx.Consideration, 2),
                 ChargesTaxes     = Math.Round(fees, 2),
                 NetAmount        = Math.Round(tx.Consideration - fees, 2),
