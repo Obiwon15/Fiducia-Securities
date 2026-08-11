@@ -40,6 +40,8 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature.Model
         public decimal PremiumDiscountRemaining { get; set; }
         public decimal WeightedAverageEIR { get; set; }
         public decimal WeightedAverageYield { get; set; }
+        /// <summary>Weighted-average cost (clean price per 100 face): Σ(BookValue) / Σ(FaceValue) × 100, over long holdings.</summary>
+        public decimal WeightedAverageCost { get; set; }
     }
 
     public class PortfolioCharts
@@ -86,6 +88,8 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature.Model
         public decimal AccruedInterest { get; set; }
         public decimal? PremiumDiscount { get; set; }
         public decimal AverageEIRWeighted { get; set; }
+        /// <summary>Weighted-average cost (clean price per 100 face) across this sub-portfolio's holdings.</summary>
+        public decimal WeightedAverageCost { get; set; }
         public int InstrumentsCount { get; set; }
         public int UnsettledTrades { get; set; }
         public DateTime? LastTradeDate { get; set; }
