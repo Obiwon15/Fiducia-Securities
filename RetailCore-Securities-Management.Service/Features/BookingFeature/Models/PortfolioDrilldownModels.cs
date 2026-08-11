@@ -119,6 +119,8 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature.Model
         public decimal AccruedInterest { get; set; }
         public decimal PremiumDiscountRemaining { get; set; }
         public decimal WeightedAverageEIR { get; set; }
+        /// <summary>Weighted-average cost (clean price per 100 face): Σ(BookValue) / Σ(FaceValue) × 100, over long holdings.</summary>
+        public decimal WeightedAverageCost { get; set; }
         public int InstrumentsCount { get; set; }
         public int UnsettledTrades { get; set; }
         public List<InstrumentRow> Instruments { get; set; } = new();
