@@ -9,10 +9,15 @@ namespace RetailCore_Securities_Management.Service.Features.ActivityLogFeatures.
 {
     public class NewPortFolioCategoryLogModel
     {
-
         [Required(ErrorMessage = "Please enter a description")]
         public string Description { get; set; } = string.Empty;
         public Guid? PortfolioCategoryRequestId { get; set; }
-        public Guid? PortfolioCategoryId{ get; set; }
+        public Guid? PortfolioCategoryId { get; set; }
+        public Guid? CustomerPortfolioId { get; set; }
+        public Guid? CustomerPortfolioRequestId { get; set; }
+        public Guid? SubPortfolioId { get; set; }
+        public Guid? SubPortfolioRequestId { get; set; }
+        public Guid? SecurityBookingId { get; set; }
+        public Guid? SecurityBookingRequestId { get; set; } // new
     }
 }

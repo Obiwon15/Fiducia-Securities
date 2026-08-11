@@ -8,10 +8,14 @@ namespace RetailCore_Securities_Management.Service.Features.ActivityLogFeatures
     public class ProductActivityLogService : IProductActivityLog
     {
         private readonly IGenericRepository<ProductActivityLog> _repo;
-        public ProductActivityLogService(IGenericRepository<ProductActivityLog> repo)
+        private readonly IGenericRepository<Product> _productRepo;
+
+        public ProductActivityLogService(IGenericRepository<ProductActivityLog> repo, IGenericRepository<Product> productRepo)
         {
             _repo = repo;
+            _productRepo = productRepo;
         }
+
         public async Task AddLog(NewProductActivityLogModel model)
         {
             ProductActivityLog log = new ProductActivityLog();
@@ -21,25 +25,22 @@ namespace RetailCore_Securities_Management.Service.Features.ActivityLogFeatures
             await _repo.AddAsync(log);
         }
 
-        public async Task<PagedResponse<IReadOnlyList<ProductActivityLog>>> GetLogbyProductId(Guid productId)
+        public async Task<PagedResponse<IReadOnlyList<ProductActivityLog>>> GetLogs(Guid id)
         {
-            var records = await _repo.GetAllQueryable(c => c.ProductId == productId, null, null);
-
+            var records = await _repo.GetAllQueryable(c => c.ProductId == id || c.ProductRequestId == id, null, null);
             var count = records.Count();
 
+            if (count == 0)
+            {
+                var product = await _productRepo.GetBy(c => c.Id == id || c.ProductRequestId == id);
+                if (product != null)
+                {
+                    records = await _repo.GetAllQueryable(c => c.ProductId == product.Id || c.ProductRequestId == product.ProductRequestId, null, null);
+                    count = records.Count();
+                }
+            }
+
             var pagedData = records.GetPaginatedReponseAsync(1, count);
-
-            return new PagedResponse<IReadOnlyList<ProductActivityLog>>("Success", pagedData, count, 1, count);
-        }
-
-        public async Task<PagedResponse<IReadOnlyList<ProductActivityLog>>> GetLogbyProductRequestId(Guid requestId)
-        {
-            var records = await _repo.GetAllQueryable(c => c.ProductRequestId == requestId, null, null);
-
-            var count = records.Count();
-
-            var pagedData = records.GetPaginatedReponseAsync(1, count);
-
             return new PagedResponse<IReadOnlyList<ProductActivityLog>>("Success", pagedData, count, 1, count);
         }
     }

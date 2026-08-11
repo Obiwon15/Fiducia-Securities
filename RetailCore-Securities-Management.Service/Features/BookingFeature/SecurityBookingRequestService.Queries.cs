@@ -75,7 +75,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                 }
 
                 // Step 5: Return only the target record
-                var resultList = targetRecord != null ? new List<SecurityBookingRequest> { targetRecord } : new List<SecurityBookingRequest>();
+                var resultList = targetRecord != null ? new List<SecurityBookingRequest> { targetRecord } : records.Where(x => (x.Request != null && x.Request.ToLower().Contains(filter.Search.ToLower())) || x.Id.ToString().ToLower() == filter.Search || (x.SecurityBookingId.HasValue && x.SecurityBookingId.Value.ToString() == filter.Search)).ToList();
                 var counts = resultList.Count;
                 var pagedResults = resultList.AsQueryable().Paginate(filter.Page, filter.Page_Size);
 

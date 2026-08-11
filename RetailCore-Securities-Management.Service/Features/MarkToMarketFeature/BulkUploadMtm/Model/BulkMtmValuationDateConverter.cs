@@ -33,13 +33,13 @@ public class BulkMtmValuationDateConverter : DefaultTypeConverter
             memberMapData,
             text,
             row.Context,
-            $"Valuation date '{text}' is invalid. Use MM-DD-YYYY format.");
+            $"Valuation date '{text}' is invalid. Use MM/DD/YYYY format.");
     }
 
     public override string ConvertToString(object value, IWriterRow row, MemberMapData memberMapData)
     {
         return value is DateOnly date
-            ? date.ToString("MM-dd-yyyy", CultureInfo.InvariantCulture)
+            ? date.ToString("MM/dd/yyyy", CultureInfo.InvariantCulture)
             : string.Empty;
     }
 }

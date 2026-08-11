@@ -25,6 +25,7 @@ namespace RetailCore_Securities_Management.Service.Features.CustomerTradeFeature
         private readonly IGenericRepository<PortfolioCategory> _portfolioCategoryRepo;
         private readonly IGenericRepository<CustomerTradeGLMapping> _glMappingRepo;
         private readonly IGenericRepository<CustomerPortfolio> _customerPortfolioRepo;
+        private readonly IGenericRepository<SubAccount> _subAccountRepo;
         private readonly IBondCalculationService _bondCalc;
         private readonly IAccountEntry _accountEntry;
         private readonly ISecurityActivityLogService _activityLog;
@@ -37,6 +38,7 @@ namespace RetailCore_Securities_Management.Service.Features.CustomerTradeFeature
             IGenericRepository<PortfolioCategory> portfolioCategoryRepo,
             IGenericRepository<CustomerTradeGLMapping> glMappingRepo,
             IGenericRepository<CustomerPortfolio> customerPortfolioRepo,
+            IGenericRepository<SubAccount> subAccountRepo,
             IBondCalculationService bondCalc,
             IAccountEntry accountEntry,
             ISecurityActivityLogService activityLog)
@@ -48,6 +50,7 @@ namespace RetailCore_Securities_Management.Service.Features.CustomerTradeFeature
             _portfolioCategoryRepo = portfolioCategoryRepo;
             _glMappingRepo         = glMappingRepo;
             _customerPortfolioRepo = customerPortfolioRepo;
+            _subAccountRepo        = subAccountRepo;
             _bondCalc              = bondCalc;
             _accountEntry          = accountEntry;
             _activityLog           = activityLog;
@@ -113,6 +116,7 @@ namespace RetailCore_Securities_Management.Service.Features.CustomerTradeFeature
                 Currency                 = product.Currency,
                 CustomerPortfolioId      = model.CustomerPortfolioId!.Value.ToString(),
                 OwnerId                  = customerId,
+                SubAccountId             = model.SubAccountId?.ToString(),
                 CustomerAccountNumber    = model.CustomerAccountNo,
                 IsCompleted              = true,
                 IsJournalPosted          = true,
@@ -184,6 +188,8 @@ namespace RetailCore_Securities_Management.Service.Features.CustomerTradeFeature
                 calc.CleanValue, tradeAccrual, dirtyValue,
                 model.FaceValue!.Value, premiumDiscount,
                 product.SecurityName, tradeRef, st, user, token);
+
+            await UpdateSubAccount(model.SubAccountId!.Value, model.FaceValue!.Value, model.BookingTransactionType);
         }
 
         private async Task PostSellAsync(
@@ -253,6 +259,35 @@ namespace RetailCore_Securities_Management.Service.Features.CustomerTradeFeature
                 proRata, model.FaceValue!.Value, premiumDiscount,
                 postRealisedGainLoss: true,
                 product.SecurityName, tradeRef, st, user, token);
+
+            await UpdateSubAccount(model.SubAccountId!.Value, model.FaceValue!.Value, model.BookingTransactionType);
+        }
+
+        private async Task<SubAccount> SubAccountChecks(Guid subAccountId, decimal amount, BookingTransactionType bookingTransactionType)
+        {
+            var record = await _subAccountRepo.GetBy(c => c.Id == subAccountId);
+            if (record is null)
+                throw new ValidationException("Sub Account not found");
+
+            if (bookingTransactionType == BookingTransactionType.Sell)
+                amount = -amount;
+
+            var balance = record.Amount + amount;
+            if (balance < 0)
+                throw new ValidationException($"Insufficient balance in subaccount {record.Name},{record.Currency} {record.Amount}");
+
+            return record;
+        }
+
+        private async Task UpdateSubAccount(Guid subAccountId, decimal faceValue, BookingTransactionType bookingTransactionType)
+        {
+            var subAccount = await SubAccountChecks(subAccountId, faceValue, bookingTransactionType);
+
+            if (bookingTransactionType == BookingTransactionType.Sell)
+                faceValue = -faceValue;
+
+            subAccount.Amount += faceValue;
+            await _subAccountRepo.UpdateAsync(subAccount);
         }
 
         private static (decimal Premium, decimal Discount) ProRataPremiumDiscount(

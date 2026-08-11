@@ -7,8 +7,7 @@ namespace RetailCore_Securities_Management.Service.Features.ActivityLogFeatures
     public interface IProductActivityLog
     {
         Task AddLog(NewProductActivityLogModel model);
-        Task<PagedResponse<IReadOnlyList<ProductActivityLog>>> GetLogbyProductId(Guid productId);
-        Task<PagedResponse<IReadOnlyList<ProductActivityLog>>> GetLogbyProductRequestId(Guid requestId);
+        Task<PagedResponse<IReadOnlyList<ProductActivityLog>>> GetLogs(Guid id);
 
     }
 }

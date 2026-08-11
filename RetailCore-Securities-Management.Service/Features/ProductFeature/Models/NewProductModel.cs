@@ -122,6 +122,7 @@ namespace RetailCore_Securities_Management.Service.Features.ProductFeature.Model
 
     public  class ProductDetailsModel:NewProductModel
     {
+        public Guid? ProductId { get; set; }
         public string SecurityName { get; set; }
         public string SecurityCode { get; set; }
     }

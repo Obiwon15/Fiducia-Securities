@@ -1996,9 +1996,15 @@ namespace RetailCore_Securities_Management.Infrastructure.Migrations
 
                     b.HasIndex("Created_By");
 
+                    b.HasIndex("Portfolio_Type_Category");
+
+                    b.HasIndex("ProductId");
+
                     b.HasIndex("SecurityCode");
 
                     b.HasIndex("SecurityName");
+
+                    b.HasIndex("SubPortfolioId");
 
                     b.ToTable("SecurityBookings");
                 });
@@ -3460,6 +3466,12 @@ namespace RetailCore_Securities_Management.Infrastructure.Migrations
                     b.Property<string>("Created_By_Id")
                         .HasColumnType("text");
 
+                    b.Property<Guid?>("CustomerPortfolioId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid?>("CustomerPortfolioRequestId")
+                        .HasColumnType("uuid");
+
                     b.Property<bool>("Deleted")
                         .HasColumnType("boolean");
 
@@ -3479,6 +3491,12 @@ namespace RetailCore_Securities_Management.Infrastructure.Migrations
                         .HasColumnType("uuid");
 
                     b.Property<Guid?>("PortfolioCategoryRequestId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid?>("SubPortfolioId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid?>("SubPortfolioRequestId")
                         .HasColumnType("uuid");
 
                     b.Property<DateTime>("Updated_At")
@@ -4019,6 +4037,10 @@ namespace RetailCore_Securities_Management.Infrastructure.Migrations
                         .HasColumnType("timestamp with time zone");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("InstrumentName");
+
+                    b.HasIndex("ProductType", "Updated_At");
 
                     b.ToTable("MarkToMarketInstruments");
                 });
