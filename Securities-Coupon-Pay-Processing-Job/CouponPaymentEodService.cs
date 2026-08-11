@@ -5,6 +5,7 @@ using RetailCore_Securities_Management.Domain.Entities.GLMapping;
 using RetailCore_Securities_Management.Domain.Models;
 using RetailCore_Securities_Management.Infrastructure;
 using RetailCore_Securities_Management.Service.Features.EocLogFeature;
+using RetailCore_Securities_Management.Service.Features.EodStageFeature;
 using RetailCore_Securities_Management.Service.Features.JournalPostingFeatures;
 using RetailCore_Securities_Management.Service.Features.JournalPostingFeatures.Models;
 using RetailCore_Securities_Management.Service.Features.LoginFeature;
@@ -38,6 +39,7 @@ public class CouponPaymentEodService : ICouponPaymentEodService
     private readonly IJournalPostService _journalPostService;
     private readonly IEocLogService _eocLogService;
     private readonly ILoginService _loginService;
+    private readonly IEodStageService _eodStage;
 
     private const decimal BalanceTolerance = 0.001m;
 
@@ -51,7 +53,8 @@ public class CouponPaymentEodService : ICouponPaymentEodService
         IGenericRepository<CouponPaymentEodRecord> eodRecordRepo,
         IJournalPostService journalPostService,
         IEocLogService eocLogService,
-        ILoginService loginService)
+        ILoginService loginService,
+        IEodStageService eodStage)
     {
         _logger = logger;
         _couponScheduleRepo = couponScheduleRepo;
@@ -63,6 +66,7 @@ public class CouponPaymentEodService : ICouponPaymentEodService
         _journalPostService = journalPostService;
         _eocLogService = eocLogService;
         _loginService = loginService;
+        _eodStage = eodStage;
     }
 
     // ════════════════════════════════════════════════════════════════════════
@@ -72,24 +76,44 @@ public class CouponPaymentEodService : ICouponPaymentEodService
     public async Task ProcessAsync(EocRequestModel model, CancellationToken cancellationToken = default)
     {
         var processingDate = DateOnly.Parse(model.coreBankingDate);
-        var batchId = $"CPNPAY_{processingDate:yyyyMMdd}_{model.eocRunId:N[..8]}";
+        var batchId = $"CPNPAY_{processingDate:yyyyMMdd}_{model.eocRunId.ToString("N")[..8]}";
 
         _logger.LogInformation(
             "Coupon Payment EOD Engine started — RunId: {RunId}, Date: {Date}, BatchId: {BatchId}",
             model.eocRunId, processingDate, batchId);
 
         await PublishLog(model, "Initiated",
-            $"Coupon Payment EOD Engine started for date {processingDate}",
+            $"Coupon Payment EOD Engine started for date {processingDate} (RunId {model.eocRunId}, BatchId {batchId}). " +
+            "Scope: coupon schedules due today with active positions. Runs after the Interest Engine, before Valuation.",
             hasEnded: false, success: 0, failed: 0, isSuccess: true);
 
         int successCount = 0, failedCount = 0, skippedCount = 0;
         var eodRecords = new List<CouponPaymentEodRecord>();
         var schedulesToUpdate = new List<CouponSchedule>();
         var bookingsToUpdate = new List<SecurityBooking>();
+        var failingStep = "initialization";
+        var recordsPersisted = false;
 
         try
         {
+            // ── Step 0: Record stage start and gate on the previous stage (Interest Engine) ──
+            failingStep = "dependency gate (Interest Engine)";
+            await _eodStage.BeginStageAsync(EodStage.CouponPayment, model, processingDate);
+            var dependency = await _eodStage.CheckDependenciesAsync(EodStage.CouponPayment, processingDate);
+            if (!dependency.CanRun)
+            {
+                _logger.LogWarning(
+                    "Coupon Payment EOD blocked — {Message}, RunId: {RunId}", dependency.Message, model.eocRunId);
+                await _eodStage.CompleteStageAsync(EodStage.CouponPayment, model, processingDate,
+                    EodStageOutcome.Blocked(dependency.Message));
+                await PublishLog(model, "Blocked",
+                    $"Coupon Payment EOD cannot run for {processingDate} — {dependency.Message}",
+                    hasEnded: true, success: 0, failed: 0, isSuccess: false, errors: dependency.Message);
+                return;
+            }
+
             // ── Step 1: Identify due coupon schedules ────────────────────────
+            failingStep = "identify due coupon schedules";
             var dueSchedules = await _couponScheduleRepo.GetAsync(s =>
                 s.CouponDate == processingDate &&
                 s.ProcessingStatus != CouponProcessingStatus.Completed &&
@@ -100,6 +124,8 @@ public class CouponPaymentEodService : ICouponPaymentEodService
                 _logger.LogInformation(
                     "Coupon Payment EOD: no due coupon schedules for {Date} — RunId: {RunId}",
                     processingDate, model.eocRunId);
+                await _eodStage.CompleteStageAsync(EodStage.CouponPayment, model, processingDate,
+                    EodStageOutcome.NoRecord($"No coupon schedules due on {processingDate}."));
                 await PublishLog(model, "NoRecord",
                     $"No coupon schedules due on {processingDate}.",
                     hasEnded: true, success: 0, failed: 0, isSuccess: true);
@@ -107,10 +133,11 @@ public class CouponPaymentEodService : ICouponPaymentEodService
             }
 
             _logger.LogInformation(
-                "Coupon Payment EOD: found {Count} due schedules — RunId: {RunId}",
-                dueSchedules.Count, model.eocRunId);
+                "Coupon Payment EOD: found {Count} due schedule(s) for {Date} — RunId: {RunId}",
+                dueSchedules.Count, processingDate, model.eocRunId);
 
             // Pre-load products (keyed by SecurityCode for fast lookup)
+            failingStep = "pre-load products and acquire system token";
             var securityCodes = dueSchedules.Select(s => s.SecurityCode).Distinct().ToList();
             var products = (await _productRepo.GetAsync(p => securityCodes.Contains(p.SecurityCode)))
                 .ToDictionary(p => p.SecurityCode!, p => p);
@@ -172,6 +199,37 @@ public class CouponPaymentEodService : ICouponPaymentEodService
 
                     try
                     {
+                        // ── Idempotency guard (prevents double payment) ───────
+                        // A schedule left Partial/Failed is re-runnable, and settlement journals
+                        // post per-booking BEFORE the batched AccruedInterest reduction persists.
+                        // If a prior run already settled this booking for this coupon date, re-posting
+                        // would double the journal and the receivable clearance — so skip it.
+                        // (This engine does not model incremental top-ups; a partially-settled
+                        // booking is treated as already handled for the date.)
+                        var priorSettlement = await _eodRecordRepo.GetBy(r =>
+                            r.BookingId == booking.Id &&
+                            r.CouponDate == schedule.CouponDate &&
+                            (r.PaymentStatus == CouponPaymentEodStatus.Settled ||
+                             r.PaymentStatus == CouponPaymentEodStatus.PartiallySettled) &&
+                            !r.Deleted);
+
+                        if (priorSettlement != null)
+                        {
+                            _logger.LogInformation(
+                                "Coupon Payment EOD: booking {Id} already settled for coupon {Date} " +
+                                "(record {Rec}, run {Run}) — skipping to avoid double payment",
+                                booking.Id, schedule.CouponDate, priorSettlement.Id, priorSettlement.RunId);
+                            record.CouponDue = priorSettlement.CouponDue;
+                            record.CouponReceived = 0;
+                            record.PaymentStatus = CouponPaymentEodStatus.Skipped;
+                            record.ErrorMessage =
+                                $"Already settled on {priorSettlement.ProcessingDate} (record {priorSettlement.Id}); " +
+                                "skipped to avoid double payment";
+                            eodRecords.Add(record);
+                            skippedCount++;
+                            continue;
+                        }
+
                         // ── Step 3: Verify Interest Engine completion ─────────
                         var accrualExists = await _accrualRepo.GetBy(a =>
                             a.SecurityBookingId == booking.Id &&
@@ -292,28 +350,46 @@ public class CouponPaymentEodService : ICouponPaymentEodService
                 }
 
                 // ── Step 7: Advance coupon schedule ──────────────────────────
-                if (failedCount == 0 || successCount > 0)
+                // Outcome is scoped to THIS schedule's own records — the run-wide
+                // successCount/failedCount tallies bleed across schedules and must not
+                // drive a single schedule's status.
+                var scheduleRecords = eodRecords.Where(r => r.CouponScheduleId == schedule.Id).ToList();
+                var scheduleSuccess = scheduleRecords.Count(r =>
+                    r.PaymentStatus is CouponPaymentEodStatus.Settled or CouponPaymentEodStatus.PartiallySettled);
+                var scheduleFailed = scheduleRecords.Count(r =>
+                    r.PaymentStatus is CouponPaymentEodStatus.Failed or CouponPaymentEodStatus.Defaulted);
+
+                if (scheduleFailed == 0)
                 {
-                    schedule.ProcessingStatus = failedCount == 0
-                        ? CouponProcessingStatus.Completed
-                        : CouponProcessingStatus.PartiallyProcessed;
-                    schedule.IsProcessed = failedCount == 0;
+                    // No hard failures — every position settled or was legitimately skipped
+                    // (zero coupon due). Skips do not count as failures.
+                    schedule.ProcessingStatus = CouponProcessingStatus.Completed;
+                    schedule.IsProcessed = true;
                     schedule.ProcessedDate = processingDate;
-                    schedule.SuccessfulPayments = successCount;
-                    schedule.FailedPayments = failedCount;
-                    schedule.ProcessedAmount = eodRecords
-                        .Where(r => r.CouponScheduleId == schedule.Id)
-                        .Sum(r => r.CouponReceived);
+                    schedule.SuccessfulPayments = scheduleSuccess;
+                    schedule.FailedPayments = 0;
+                    schedule.ProcessedAmount = scheduleRecords.Sum(r => r.CouponReceived);
+                }
+                else if (scheduleSuccess > 0)
+                {
+                    schedule.ProcessingStatus = CouponProcessingStatus.PartiallyProcessed;
+                    schedule.IsProcessed = false;
+                    schedule.ProcessedDate = processingDate;
+                    schedule.SuccessfulPayments = scheduleSuccess;
+                    schedule.FailedPayments = scheduleFailed;
+                    schedule.ProcessedAmount = scheduleRecords.Sum(r => r.CouponReceived);
                 }
                 else
                 {
                     schedule.ProcessingStatus = CouponProcessingStatus.Failed;
-                    schedule.FailedPayments = failedCount;
+                    schedule.SuccessfulPayments = 0;
+                    schedule.FailedPayments = scheduleFailed;
                     schedule.RetryCount++;
                 }
             }
 
             // ── Step 5: Persist all changes ───────────────────────────────────
+            failingStep = "persist bookings, schedules and coupon payment records";
             if (bookingsToUpdate.Any())
                 await _bookingRepo.UpdateRangeAsync(bookingsToUpdate);
 
@@ -322,32 +398,81 @@ public class CouponPaymentEodService : ICouponPaymentEodService
 
             if (eodRecords.Any())
                 await _eodRecordRepo.AddManyAsync(eodRecords);
+            recordsPersisted = true;
+
+            // ── Build a rich, per-record activity log ─────────────────────────
+            var settled     = eodRecords.Count(r => r.PaymentStatus == CouponPaymentEodStatus.Settled);
+            var partial     = eodRecords.Count(r => r.PaymentStatus == CouponPaymentEodStatus.PartiallySettled);
+            var defaulted   = eodRecords.Count(r => r.PaymentStatus == CouponPaymentEodStatus.Defaulted);
+            var failedItems = eodRecords.Where(r => r.PaymentStatus == CouponPaymentEodStatus.Failed).ToList();
+
+            var totalDue      = eodRecords.Sum(r => r.CouponDue);
+            var totalReceived = eodRecords.Sum(r => r.CouponReceived);
+            var totalOutstanding = eodRecords.Sum(r => r.OutstandingCoupon);
+
+            var errorSummary = (defaulted > 0 || failedItems.Any())
+                ? string.Join(" | ", eodRecords
+                    .Where(r => r.PaymentStatus is CouponPaymentEodStatus.Failed or CouponPaymentEodStatus.Defaulted)
+                    .Select(r => $"{r.SecurityCode}/{r.BookingId}: {DeriveStep(r)}{(r.ErrorMessage != null ? " — " + r.ErrorMessage : "")}"))
+                : null;
+
+            var summaryMessage =
+                $"Coupon Payment EOD completed for {processingDate:dd-MMM-yyyy} (RunId {model.eocRunId}, BatchId {batchId}). " +
+                $"Schedules due: {dueSchedules.Count}. Positions treated: {eodRecords.Count}. " +
+                $"Settled: {settled}, Partial: {partial}, Defaulted: {defaulted}, Failed: {failedItems.Count}, Skipped: {skippedCount}. " +
+                $"Coupon due: {totalDue:N2}, received: {totalReceived:N2}, outstanding: {totalOutstanding:N2}.";
 
             _logger.LogInformation(
-                "Coupon Payment EOD Engine completed — Successful: {Success}, Failed: {Failed}, Skipped: {Skipped}, RunId: {RunId}",
-                successCount, failedCount, skippedCount, model.eocRunId);
+                "Coupon Payment EOD Engine completed — Date: {Date}, Settled: {Settled}, Partial: {Partial}, " +
+                "Defaulted: {Defaulted}, Failed: {Failed}, Skipped: {Skipped}, Received: {Received:N2}, RunId: {RunId}",
+                processingDate, settled, partial, defaulted, failedItems.Count, skippedCount, totalReceived, model.eocRunId);
+
+            await _eodStage.CompleteStageAsync(EodStage.CouponPayment, model, processingDate, new EodStageOutcome
+            {
+                Eligible = eodRecords.Count,
+                Processed = settled + partial,
+                Skipped = skippedCount,
+                Failed = failedItems.Count + defaulted,
+                Details = summaryMessage,
+                FailureReason = errorSummary
+            });
 
             await PublishLog(model,
                 failedCount == 0 ? "Successful" : "PartialFailure",
-                $"Coupon Payment EOD completed. Processed: {successCount}, Failed: {failedCount}, Skipped: {skippedCount}",
+                summaryMessage,
                 hasEnded: true, success: successCount, failed: failedCount,
-                isSuccess: failedCount == 0);
+                isSuccess: failedCount == 0,
+                logObjects: MapToLogObjects(eodRecords),
+                errors: errorSummary);
         }
         catch (Exception ex)
         {
             _logger.LogError(ex,
-                "Coupon Payment EOD Engine failed — RunId: {RunId}, Date: {Date}",
-                model.eocRunId, processingDate);
+                "Coupon Payment EOD Engine failed — RunId: {RunId}, Date: {Date}, Step: {Step}, Error: {Error}",
+                model.eocRunId, processingDate, failingStep, ex.Message);
 
-            // Still persist any records collected before the fatal error
-            if (eodRecords.Any())
+            await _eodStage.CompleteStageAsync(EodStage.CouponPayment, model, processingDate,
+                EodStageOutcome.Failure($"{failingStep}: {ex.Message}"));
+
+            // Persist any records collected before the fatal error so the audit trail is not lost —
+            // but only if the normal persist step did not already run (avoid duplicate rows).
+            if (eodRecords.Any() && !recordsPersisted)
             {
-                try { await _eodRecordRepo.AddManyAsync(eodRecords); } catch { /* best-effort */ }
+                try { await _eodRecordRepo.AddManyAsync(eodRecords); }
+                catch (Exception persistEx)
+                {
+                    _logger.LogError(persistEx,
+                        "Coupon Payment EOD: failed to persist {Count} record(s) after fatal error — RunId: {RunId}",
+                        eodRecords.Count, model.eocRunId);
+                }
             }
 
             await PublishLog(model, "Failed",
-                $"Coupon Payment EOD Engine failed: {ex.Message}",
-                hasEnded: true, success: successCount, failed: failedCount + 1, isSuccess: false);
+                $"Coupon Payment EOD Engine failed for {processingDate} (RunId {model.eocRunId}) " +
+                $"at step '{failingStep}': {ex.Message}",
+                hasEnded: true, success: successCount, failed: failedCount + 1, isSuccess: false,
+                logObjects: MapToLogObjects(eodRecords),
+                errors: $"{failingStep}: {ex}");
         }
     }
 
@@ -445,7 +570,8 @@ public class CouponPaymentEodService : ICouponPaymentEodService
     }
 
     private async Task PublishLog(EocRequestModel model, string status, string message,
-        bool hasEnded, int success, int failed, bool isSuccess)
+        bool hasEnded, int success, int failed, bool isSuccess,
+        List<LogObject>? logObjects = null, string? errors = null)
     {
         await _eocLogService.PublishEocActivityLog(new EocActivityLogModel
         {
@@ -460,7 +586,53 @@ public class CouponPaymentEodService : ICouponPaymentEodService
             TotalSuccessful = success,
             TotalFailed = failed,
             IsSuccess = isSuccess,
-            LogObjects = new List<LogObject>()
+            Errors = errors,
+            LogObjects = logObjects ?? new List<LogObject>()
         });
     }
+
+    /// <summary>
+    /// Projects each coupon settlement record into a structured LogObject so the activity log
+    /// carries the key details of every record treated — instrument, coupon due/received/outstanding,
+    /// the GL accounts, the scenario/outcome, and (for records that posted) the serialized settlement
+    /// journal request and response.
+    /// </summary>
+    private static List<LogObject> MapToLogObjects(IEnumerable<CouponPaymentEodRecord> records) =>
+        records.Select(r => new LogObject
+        {
+            accountNumber = r.SettlementAccount,
+            interestAccrualLedgerCode = r.CouponReceivableAccount,
+            interestExpenseLedgerCode = r.SettlementAccount,
+            amount = r.CouponReceived,
+            amountToAccrue = r.CouponDue,
+            availableBalance = r.OutstandingCoupon,
+            securityCode = r.SecurityCode,
+            instrumentName = r.InstrumentName,
+            bookingId = r.BookingId.ToString(),
+            transactionId = r.CouponScheduleId.ToString(),
+            recordStatus = r.PaymentStatus.ToString(),
+            processingStep = DeriveStep(r),
+            journalReference = r.JournalReference,
+            journalRequest = r.JournalPayload,
+            journalResponse = r.JournalResponse,
+            reasonForFailure = r.ErrorMessage
+        }).ToList();
+
+    /// <summary>
+    /// Names the pipeline step each record reached, so a reader can see exactly where a coupon
+    /// settled, was skipped, defaulted, or failed — without cross-referencing the code.
+    /// </summary>
+    private static string DeriveStep(CouponPaymentEodRecord r) => r.PaymentStatus switch
+    {
+        CouponPaymentEodStatus.Settled => "Settled: full coupon received, journal posted",
+        CouponPaymentEodStatus.PartiallySettled => "Partially settled: partial receipt, journal posted",
+        CouponPaymentEodStatus.Defaulted => "Defaulted: no coupon received (Scenario 3), receivable left open",
+        CouponPaymentEodStatus.Skipped => r.ErrorMessage != null && r.ErrorMessage.Contains("Interest Engine")
+            ? "Skipped: Interest Engine accrual missing (Step 3 gate)"
+            : "Skipped: no accrued coupon due",
+        CouponPaymentEodStatus.Failed => r.ErrorMessage != null && r.ErrorMessage.Contains("GL mapping")
+            ? "Failed at: resolve GL mapping"
+            : "Failed at: post settlement journal",
+        _ => "Unknown"
+    };
 }

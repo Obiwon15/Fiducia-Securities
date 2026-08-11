@@ -1,9 +1,11 @@
+using Asp.Versioning;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using RetailCore_Securities_Management.Api.Attributes;
 using RetailCore_Securities_Management.Domain.Common;
 using RetailCore_Securities_Management.Domain.Entities;
 using RetailCore_Securities_Management.Domain.Models;
+using RetailCore_Securities_Management.Service.Features.ActivityLogFeatures;
 using RetailCore_Securities_Management.Service.Features.SubPortfolioFeature;
 using RetailCore_Securities_Management.Service.Features.SubPortfolioFeature.Models;
 
@@ -15,11 +17,13 @@ namespace RetailCore_Securities_Management.Api.Controllers.v1
     {
         private readonly ISubPortfolioService _service;
         private readonly ISubPortfolioRequestService _requestService;
+        private readonly IPortfolioActivityLogService _activitylogService;
 
-        public SubPortfolioController(ISubPortfolioService service, ISubPortfolioRequestService requestService)
+        public SubPortfolioController(ISubPortfolioService service, ISubPortfolioRequestService requestService, IPortfolioActivityLogService activitylogService)
         {
             _service = service;
             _requestService = requestService;
+            _activitylogService = activitylogService;
         }
 
         [HttpPost("add")]
@@ -111,6 +115,14 @@ namespace RetailCore_Securities_Management.Api.Controllers.v1
                 model.SubPortfolioId = id;
             }
             var result = await _requestService.CreateDeactivationRequest(id, model, CurrentUser, GetBearerToken());
+            return Ok(result);
+        }
+
+        [HttpGet("activitylog/{subPortfolioId}")]
+        [ProducesResponseType(typeof(PagedResponse<IReadOnlyList<object>>), 200)]
+        public async Task<IActionResult> GetActivityLog([FromRoute] Guid subPortfolioId)
+        {
+            var result = await _activitylogService.GetLogBySubPortfolioId(subPortfolioId);
             return Ok(result);
         }
 

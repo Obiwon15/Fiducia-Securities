@@ -541,9 +541,14 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                 TotalBookValue         = Math.Round(totalBV, 2),
                 TotalMarketValue       = Math.Round(totalBV + totalMtm, 2),
                 SettledFaceValue       = Math.Round(holdings.Where(b => b.SettlementStatus == SettlementStatus.Settled).Sum(b => b.FaceValue), 2),
-                UnsettledFaceValue     = Math.Round(holdings.Where(b => b.SettlementStatus == SettlementStatus.UnSettled).Sum(b => b.FaceValue), 2),
+                //UnsettledFaceValue     = Math.Round(holdings.Where(b => b.SettlementStatus == SettlementStatus.UnSettled).Sum(b => b.FaceValue), 2),
+                // Pending = the consolidated pending column (interest-bearing) plus the whole face of
+                // any still-fragmented wholly-unsettled bookings (discount path). These never overlap:
+                // a consolidated pending-only booking has FaceValue 0, a fragmented one has UnsettledFaceValue 0.
+                UnsettledFaceValue = Math.Round(holdings.Sum(b => b.UnsettledFaceValue)
+                                            + holdings.Where(b => b.SettlementStatus == SettlementStatus.UnSettled).Sum(b => b.FaceValue), 2),
                 SettledBookValue       = Math.Round(holdings.Where(b => b.SettlementStatus == SettlementStatus.Settled).Sum(BvOf), 2),
-                UnsettledBookValue     = Math.Round(holdings.Where(b => b.SettlementStatus == SettlementStatus.UnSettled).Sum(BvOf), 2),
+                UnsettledBookValue = Math.Round(holdings.Where(b => b.SettlementStatus == SettlementStatus.UnSettled).Sum(BvOf), 2),
                 UnrealizedPLOrOCI      = Math.Round(totalMtm, 2),
                 RealizedPL             = Math.Round(realizedPL, 2),
                 AccruedInterest        = Math.Round(holdings.Sum(b => b.AccruedInterest), 2),
@@ -626,8 +631,14 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                 Metadata               = metadata,
                 TotalFaceValue         = Math.Round(booking.FaceValue, 2),
                 TotalBookValue         = Math.Round(bv, 2),
-                SettledFaceValue       = booking.ValueDate <= DateOnly.FromDateTime(DateTime.Today) ? Math.Round(booking.FaceValue, 2) : 0m,
-                UnsettledFaceValue     = booking.ValueDate > DateOnly.FromDateTime(DateTime.Today) ? Math.Round(booking.FaceValue, 2) : 0m,
+                //SettledFaceValue       = booking.ValueDate <= DateOnly.FromDateTime(DateTime.Today) ? Math.Round(booking.FaceValue, 2) : 0m,
+                //UnsettledFaceValue     = booking.ValueDate > DateOnly.FromDateTime(DateTime.Today) ? Math.Round(booking.FaceValue, 2) : 0m,
+                SettledFaceValue = booking.SettlementStatus == SettlementStatus.Settled ? Math.Round(booking.FaceValue, 2) : 0m,
+                // Prefer the consolidated pending column; fall back to a wholly-unsettled booking's
+                // face (the still-fragmented discount path).
+                UnsettledFaceValue = booking.UnsettledFaceValue > 0m
+                                            ? Math.Round(booking.UnsettledFaceValue, 2)
+                                            : (booking.SettlementStatus == SettlementStatus.UnSettled ? Math.Round(booking.FaceValue, 2) : 0m),
                 SettledBookValue       = booking.ValueDate <= DateOnly.FromDateTime(DateTime.Today) ? Math.Round(bv, 2) : 0m,
                 UnsettledBookValue     = booking.ValueDate > DateOnly.FromDateTime(DateTime.Today) ? Math.Round(bv, 2) : 0m,
                 MarketValue            = Math.Round(mv, 2),
@@ -752,7 +763,8 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                     ApprovalStatus   = t.IsCompleted ? "Approved" : "Pending",
                     PostingStatus    = t.IsJournalPosted ? "Posted" : "Not Posted",
                     SettlementStatus = t.SettlementStatus == Domain.Common.SettlementStatus.UnSettled ? "Unsettled" : t.SettlementStatus.ToString(),
-                    TradeDate        = t.Created_At
+                    TradeDate = t.TradeDate.ToDateTime(TimeOnly.MinValue)
+                    //TradeDate = t.Created_At
                 };
             }).ToList();
 

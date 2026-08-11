@@ -13,5 +13,13 @@ namespace RetailCore_Securities_Management.Domain.Entities.GLMapping
         public PortfolioCategoryRequest PortfolioCategoryRequest { get; set; }
         public PortfolioCategory PortfolioCategory { get; set; }
         public Guid? PortfolioCategoryId { get; set; }
+
+        // Customer Portfolio activity log columns
+        public Guid? CustomerPortfolioId { get; set; }
+        public Guid? CustomerPortfolioRequestId { get; set; }
+
+        // Sub-Portfolio activity log columns
+        public Guid? SubPortfolioId { get; set; }
+        public Guid? SubPortfolioRequestId { get; set; }
     }
 }

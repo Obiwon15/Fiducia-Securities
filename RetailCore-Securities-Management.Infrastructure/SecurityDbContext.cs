@@ -77,6 +77,7 @@ namespace RetailCore_Securities_Management.Infrastructure
         public DbSet<SubPortfolioSnapshot> SubPortfolioSnapshots { get; set; }
         public DbSet<GlAccountSnapshot> GlAccountSnapshots { get; set; }
         public DbSet<BusinessDateFreeze> BusinessDateFreezes { get; set; }
+        public DbSet<EodStageCompletion> EodStageCompletions { get; set; }
         public IDbConnection Connection => Database.GetDbConnection();
 
 
@@ -132,6 +133,12 @@ namespace RetailCore_Securities_Management.Infrastructure
             modelBuilder.Entity<SecurityBooking>().HasIndex(i => i.SecurityName);
             modelBuilder.Entity<SecurityBooking>().HasIndex(i => i.Created_At);
             modelBuilder.Entity<SecurityBooking>().HasIndex(i => i.Created_By);
+            modelBuilder.Entity<SecurityBooking>().HasIndex(i => i.ProductId);
+            modelBuilder.Entity<SecurityBooking>().HasIndex(i => i.SubPortfolioId);
+            modelBuilder.Entity<SecurityBooking>().HasIndex(i => i.Portfolio_Type_Category);
+
+            modelBuilder.Entity<MarkToMarketInstrument>().HasIndex(i => i.InstrumentName);
+            modelBuilder.Entity<MarkToMarketInstrument>().HasIndex(i => new { i.ProductType, i.Updated_At });
 
             modelBuilder.Entity<SecurityBookingRequest>().HasIndex(i => i.Request);
             modelBuilder.Entity<SecurityBookingRequest>().HasIndex(i => i.Created_At);
@@ -186,6 +193,11 @@ namespace RetailCore_Securities_Management.Infrastructure
             modelBuilder.Entity<BusinessDateFreeze>().HasQueryFilter(s => !s.Deleted);
             modelBuilder.Entity<BusinessDateFreeze>().HasIndex(i => i.BusinessDate).IsUnique();
             modelBuilder.Entity<BusinessDateFreeze>().HasIndex(i => i.FreezeStatus);
+
+            modelBuilder.Entity<EodStageCompletion>().HasQueryFilter(s => !s.Deleted);
+            modelBuilder.Entity<EodStageCompletion>().HasIndex(i => new { i.Stage, i.BusinessDate });
+            modelBuilder.Entity<EodStageCompletion>().HasIndex(i => i.BusinessDate);
+            modelBuilder.Entity<EodStageCompletion>().HasIndex(i => i.RunId);
             //  modelBuilder.Entity<CustomerPortfolio>().HasIndex(i => i.Created_By);
 
             //modelBuilder.Entity<CustomerPortfolio>()

@@ -11,6 +11,7 @@ using RetailCore_Securities_Management.Service.Features.AccountEntryFeature;
 using RetailCore_Securities_Management.Service.Features.BondCalculationFeature.Model;
 using RetailCore_Securities_Management.Service.Features.EirRecomputeFeature;
 using RetailCore_Securities_Management.Service.Features.EocLogFeature;
+using RetailCore_Securities_Management.Service.Features.EodStageFeature;
 using RetailCore_Securities_Management.Service.Features.LoginFeature;
 using Securities.Functions.Features.Bonds;
 using Settlement_Processor.Service.Models;
@@ -31,8 +32,9 @@ namespace Settlement_Processor.Service
         private readonly IAccountEntry _accountEntry;
         private readonly ILoginService _loginService;
         private readonly IEirRecomputeService _eirRecomputeService;
+        private readonly IEodStageService _eodStage;
 
-        public SettlementProcessor(ILogger<SettlementProcessor> logger, SecurityDbContext dbContext, IGenericRepository<SecurityBooking> securityBookingRepo, IGenericRepository<SecurityTransaction> securityTrxRepo, IGenericRepository<Product> productRepo, IGenericRepository<SubPortfolio> subPortfolioRepo, IGenericRepository<PortfolioCategory> glMappingRepo, IEocLogService eocLogService, IAccountEntry accountEntry, ILoginService loginService, IEirRecomputeService eirRecomputeService)
+        public SettlementProcessor(ILogger<SettlementProcessor> logger, SecurityDbContext dbContext, IGenericRepository<SecurityBooking> securityBookingRepo, IGenericRepository<SecurityTransaction> securityTrxRepo, IGenericRepository<Product> productRepo, IGenericRepository<SubPortfolio> subPortfolioRepo, IGenericRepository<PortfolioCategory> glMappingRepo, IEocLogService eocLogService, IAccountEntry accountEntry, ILoginService loginService, IEirRecomputeService eirRecomputeService, IEodStageService eodStage)
         {
             _logger = logger;
             _dbContext = dbContext;
@@ -45,6 +47,7 @@ namespace Settlement_Processor.Service
             _accountEntry = accountEntry;
             _loginService = loginService;
             _eirRecomputeService = eirRecomputeService;
+            _eodStage = eodStage;
         }
 
         // ════════════════════════════════════════════════════════════════
@@ -63,6 +66,10 @@ namespace Settlement_Processor.Service
             };
 
             _logger.LogInformation("═══ Settlement Batch {BatchId} STARTED for {BusinessDate} ═══", batch.BatchId, batch.BusinessDate);
+
+            // Chain head — no upstream dependency, just record the stage start.
+            if (model != null)
+                await _eodStage.BeginStageAsync(EodStage.SettlementAndEir, model, batch.BusinessDate);
 
             var lockAcquired = false;
 
@@ -127,7 +134,7 @@ namespace Settlement_Processor.Service
                 // ── PHASE 3: EIR Recompute ──────────────────────────────────────────────────
                 var eirResult = await _eirRecomputeService.RecomputeAsync(
                     batch.BusinessDate,
-                    batch.BatchId.ToString(), 
+                    batch.BatchId.ToString(),
                     model);
 
                 _logger.LogInformation(
@@ -156,6 +163,9 @@ namespace Settlement_Processor.Service
                 _logger.LogError(ex, "Critical error in Settlement Batch {BatchId}", batch.BatchId);
                 batch.CompletedAt = DateTime.UtcNow;
                 await LogBatchCompletion(batch, model);
+                if (model != null)
+                    await _eodStage.CompleteStageAsync(EodStage.SettlementAndEir, model, batch.BusinessDate,
+                        EodStageOutcome.Failure(ex.Message));
             }
             finally
             {
@@ -462,6 +472,28 @@ namespace Settlement_Processor.Service
                         : $"Journal posting failed for trade {trade.TransactionId}: {ex.Message}";
                     result.TradesFailed = trades.Count;
 
+                    // Persist the reason on the trade that actually failed — previously it was left
+                    // UnSettled with a null SettlementErrorMessage, so the cause lived only in the app log.
+                    try
+                    {
+                        trade.SettlementStatus = SettlementStatus.Failed;
+                        trade.SettlementErrorMessage = $"Journal posting failed: {ex.Message}";
+                        trade.SettlementAttemptedAt = DateTime.UtcNow;
+                        trade.IsSettlementSuccessful = false;
+                        await _securityTrxRepo.UpdateAsync(trade);
+                    }
+                    catch (Exception markEx)
+                    {
+                        _logger.LogError(markEx, "Failed to flag journal-failed trade {TxnId}", trade.TransactionId);
+                    }
+                    result.FailedTradeDetails.Add(new SettlementFailure
+                    {
+                        TransactionId = trade.TransactionId,
+                        SecurityCode = trade.SecurityCode,
+                        Step = "GL journal posting",
+                        Error = ex.Message
+                    });
+
                     foreach (var posted in journalPosted)
                     {
                         posted.SettlementStatus = SettlementStatus.Failed;
@@ -476,6 +508,13 @@ namespace Settlement_Processor.Service
                             _logger.LogError(markEx,
                                 "Failed to flag GL-posted-but-aborted trade {TxnId}", posted.TransactionId);
                         }
+                        result.FailedTradeDetails.Add(new SettlementFailure
+                        {
+                            TransactionId = posted.TransactionId,
+                            SecurityCode = posted.SecurityCode,
+                            Step = "GL posted but bucket aborted — manual reconciliation",
+                            Error = $"Aborted because trade {trade.TransactionId} failed: {ex.Message}"
+                        });
                     }
 
                     return result;
@@ -497,6 +536,29 @@ namespace Settlement_Processor.Service
                     result.ErrorMessage = $"Booking {bookingId} not found";
                     result.TradesFailed = trades.Count;
                     await transaction.RollbackAsync();
+
+                    foreach (var trade in trades)
+                    {
+                        try
+                        {
+                            trade.SettlementStatus = SettlementStatus.Failed;
+                            trade.SettlementErrorMessage = $"Booking {bookingId} not found";
+                            trade.SettlementAttemptedAt = DateTime.UtcNow;
+                            trade.IsSettlementSuccessful = false;
+                            await _securityTrxRepo.UpdateAsync(trade);
+                        }
+                        catch (Exception markEx)
+                        {
+                            _logger.LogError(markEx, "Failed to flag booking-not-found trade {TxnId}", trade.TransactionId);
+                        }
+                        result.FailedTradeDetails.Add(new SettlementFailure
+                        {
+                            TransactionId = trade.TransactionId,
+                            SecurityCode = trade.SecurityCode,
+                            Step = "Load holding (SecurityBooking)",
+                            Error = $"Booking {bookingId} not found"
+                        });
+                    }
                     return result;
                 }
 
@@ -534,12 +596,18 @@ namespace Settlement_Processor.Service
                             eirRecomputeRequired = true;
                         }
 
-                        // Mark trade as settled
+                        // Mark trade as settled.
+                        // The GL journal was already posted for every trade in this bucket during
+                        // STEP 9 (PostJournalForTrade) before this atomic block began — so flag the
+                        // trade posted here. Without this, a settled trade shows "Not Posted" in the
+                        // Trades tab (PostingStatus binds to IsJournalPosted) even though its journal
+                        // is live on the GL and visible in the Audit tab.
                         trade.SettlementStatus = SettlementStatus.Settled;
                         trade.IsFutureTransaction = false;
                         trade.SettleDate = businessDate;
                         trade.SettlementAttemptedAt = DateTime.UtcNow;
                         trade.IsSettlementSuccessful = true;
+                        trade.IsJournalPosted = true;
                         await _securityTrxRepo.UpdateAsync(trade);
 
                         result.TradesProcessed++;
@@ -645,10 +713,18 @@ namespace Settlement_Processor.Service
                 {
                     try
                     {
+                        // The GL journals for this bucket were already posted (STEP 9) before the
+                        // atomic position block that just rolled back. The rollback reverts only local
+                        // position state — it cannot un-post the GL entries. Flag the trade journal-
+                        // posted so (a) the Trades tab reflects the live GL entry rather than showing
+                        // "Not Posted", and (b) the re-run guard (!IsJournalPosted in FetchEligibleTrades)
+                        // does not re-post and double-count. These trades need manual GL reconciliation.
                         trade.SettlementStatus = SettlementStatus.Failed;
-                        trade.SettlementErrorMessage = $"Bucket rollback: {ex.Message}";
+                        trade.SettlementErrorMessage =
+                            $"Bucket rollback after GL post — REQUIRES MANUAL GL RECONCILIATION: {ex.Message}";
                         trade.SettlementAttemptedAt = DateTime.UtcNow;
                         trade.IsSettlementSuccessful = false;
+                        trade.IsJournalPosted = true;
                         await _securityTrxRepo.UpdateAsync(trade);
                     }
                     catch (Exception markEx)
@@ -656,6 +732,13 @@ namespace Settlement_Processor.Service
                         _logger.LogError(markEx, "Failed to mark trade {TxnId} as failed after rollback",
                             trade.TransactionId);
                     }
+                    result.FailedTradeDetails.Add(new SettlementFailure
+                    {
+                        TransactionId = trade.TransactionId,
+                        SecurityCode = trade.SecurityCode,
+                        Step = "Position update / bucket commit",
+                        Error = ex.Message
+                    });
                 }
             }
 
@@ -812,16 +895,27 @@ namespace Settlement_Processor.Service
         private static CalcInvestmentBondResponse BuildCalcFromTransaction(
             SecurityTransaction trade, SecurityBooking booking)
         {
+            // Clean (dirty-price) value of THIS trade — what the buy journal debits as face + premium/discount.
+            var cleanValue = trade.FaceValue * (trade.Price / 100m);
+
+            // Consideration = CleanValue + Accrued Interest (accrued was folded into it at booking time).
+            // The AccountEntry buy builders post accrued and premium/discount as SEPARATE journal legs, read
+            // from CouponReceivable / DiscountPremiumAmount / Premium / Discount — so every one of those must
+            // be populated here or the leg is dropped and the journal fails "Total Debits != total credits".
+            var accruedInterest = trade.Consideration - cleanValue;
+            var premium = cleanValue > trade.FaceValue ? cleanValue - trade.FaceValue : 0m;   // FVOCI premium leg
+            var discount = cleanValue < trade.FaceValue ? trade.FaceValue - cleanValue : 0m;   // FVOCI discount leg
+
             return new CalcInvestmentBondResponse
             {
                 BondConsideration = trade.Consideration,
-                Premium = trade.Premium,
-                Discount = trade.Discount,
+                CleanValue = cleanValue,
+                CouponReceivable = accruedInterest,                 // FVPL/FVOCI/HTM accrued-interest debit leg
+                DiscountPremiumAmount = trade.FaceValue - cleanValue, // FVPL leg: <0 = premium, >0 = discount
+                Premium = premium,
+                Discount = discount,
+                AccruedInterest = accruedInterest,
                 DirtyPrice = trade.Price,
-                CleanValue = booking.FaceValue > 0
-                    ? trade.FaceValue * (trade.Price / 100m)
-                    : 0m,
-                AccruedInterest = 0,  // accrued interest was factored into Consideration at booking time
                 YieldRate = 0
             };
         }
@@ -863,6 +957,12 @@ namespace Settlement_Processor.Service
 
         private void ApplyBuyToHolding(SecurityBooking booking, SecurityTransaction trade)
         {
+            // This buy is settling now (the settlement engine only picks up deferred future trades),
+            // so move its quantity out of the pending bucket as it enters the live settled position
+            // below. Floor at zero to stay safe against any drift. For discount instruments (which
+            // still book their whole face onto the booking) UnsettledFaceValue is 0, so this is a no-op.
+            booking.UnsettledFaceValue = Math.Max(0m, booking.UnsettledFaceValue - trade.FaceValue);
+
             if (trade.BookingType == BookingType.CouterParty)
             {
                 // Counter-party buy: increases position
@@ -1193,6 +1293,26 @@ namespace Settlement_Processor.Service
                 batch.TotalBucketsFailed,
                 batch.IsSuccess ? "SUCCESS" : "COMPLETED WITH ERRORS");
 
+            // Aggregate every failed trade's reason so the activity log spells out WHY a
+            // settlement failed instead of publishing an empty Log Object.
+            var failures = batch.BucketResults.SelectMany(b => b.FailedTradeDetails).ToList();
+            var failureLogObjects = failures.Select(f => new LogObject
+            {
+                accountNumber = f.SecurityCode,
+                securityCode = f.SecurityCode,
+                transactionId = f.TransactionId,
+                recordStatus = "Failed",
+                processingStep = f.Step,
+                reasonForFailure = f.Error
+            }).ToList();
+            var failureSummary = failures.Any()
+                ? string.Join(" | ", failures.Select(f =>
+                    $"{f.SecurityCode}/{f.TransactionId}: {f.Step} — {f.Error}"))
+                : null;
+            var settlementMessage =
+                $"Trade Settlement completed. Settled:{batch.TotalTradesSettled}, Failed:{batch.TotalTradesFailed}, Skipped:{batch.TotalTradesSkipped}."
+                + (failures.Any() ? $" First failure: {failures[0].SecurityCode}/{failures[0].TransactionId} — {failures[0].Step}: {failures[0].Error}" : "");
+
             // Publish to EOC audit system if model provided
             if (model != null)
             {
@@ -1202,21 +1322,34 @@ namespace Settlement_Processor.Service
                     {
                         RequestModel = model,
                         ActivityStatus = batch.IsSuccess ? "Completed" : "CompletedWithErrors",
-                        LogMessage = $"Trade Settlement completed. Settled:{batch.TotalTradesSettled}, Failed:{batch.TotalTradesFailed}, Skipped:{batch.TotalTradesSkipped}",
-                        LogLevel = LogLevel.Information.ToString(),
+                        LogMessage = settlementMessage,
+                        LogLevel = (batch.IsSuccess ? LogLevel.Information : LogLevel.Error).ToString(),
                         AuditLogToken = "Null",
                         ImpactedDatabaseTables = new List<string> { "SecurityBookings", "SecurityTransactions" },
                         HasActivityRunEnded = true,
                         TotalSuccessful = batch.TotalTradesSettled,
                         TotalFailed = batch.TotalTradesFailed,
                         IsSuccess = batch.IsSuccess,
-                        LogObjects = new List<LogObject>()
+                        Errors = failureSummary,
+                        LogObjects = failureLogObjects
                     });
                 }
                 catch (Exception ex)
                 {
                     _logger.LogError(ex, "Failed to publish EOC activity log for batch {BatchId}", batch.BatchId);
                 }
+
+                // Record the SettlementAndEir stage outcome (chain head) so successors can gate on it.
+                await _eodStage.CompleteStageAsync(EodStage.SettlementAndEir, model, batch.BusinessDate, new EodStageOutcome
+                {
+                    Eligible = batch.TotalTradesFetched,
+                    Processed = batch.TotalTradesSettled,
+                    Skipped = batch.TotalTradesSkipped,
+                    Failed = batch.TotalTradesFailed,
+                    Details = $"Settlement+EIR: fetched {batch.TotalTradesFetched}, settled {batch.TotalTradesSettled}, " +
+                              $"failed {batch.TotalTradesFailed}, skipped {batch.TotalTradesSkipped}.",
+                    FailureReason = failureSummary
+                });
             }
         }
 

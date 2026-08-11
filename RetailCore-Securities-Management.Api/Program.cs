@@ -15,6 +15,7 @@ using RetailCore_Securities_Management.Infrastructure;
 using RetailCore_Securities_Management.Infrastructure.Data;
 using RetailCore_Securities_Management.Service;
 using RetailCore_Securities_Management.Service.Features.EirRecomputeFeature;
+using RetailCore_Securities_Management.Service.Features.EodStageFeature;
 using RetailCore_Securities_Management.Service.Util;
 using Securities_Coupon_Pay_Processing_Job;
 using Securities_Interest_Engine.Services;
@@ -49,6 +50,7 @@ var logger = new LoggerConfiguration()
 
 builder.Logging.AddSerilog(logger);
 builder.Host.UseSerilog(logger);
+
 //var config = new ConfigurationBuilder()
 
 //               .AddJsonFile("appsettings.json", optional: false, reloadOnChange: true)
@@ -72,6 +74,7 @@ builder.Host.UseSerilog(logger);
 // }
 //  )
 // );
+
 SqlMapper.AddTypeHandler(new DateOnlyTypeHandler());
 // Add services to the container.
 builder.Services.AddHttpClient<IHttpHelper, HttpHelper>()
@@ -232,6 +235,7 @@ builder.Services.AddScoped<IGenericRepository<SecurityValuationEodEntry>, Generi
 builder.Services.AddScoped<ISettlementProcessor, SettlementProcessor>();
 builder.Services.AddScoped<IInterestEngineService, InterestEngineService>();
 builder.Services.AddScoped<IEirRecomputeService, EirRecomputeService>();
+builder.Services.AddScoped<IEodStageService, EodStageService>();
 
 // NOTE: SSL and Build are called by the build-in services already.
 
