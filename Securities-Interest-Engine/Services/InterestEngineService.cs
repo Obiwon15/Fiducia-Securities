@@ -97,7 +97,11 @@ namespace Securities_Interest_Engine.Services
 
             // Stage tracking keys on the orchestrator's business date so the whole chain lines up,
             // even though accruals below are stamped with today's date.
-            var businessDate = DateOnly.FromDateTime(DateTime.Parse(model.coreBankingDate, CultureInfo.InvariantCulture));
+            //var businessDate = DateOnly.FromDateTime(DateTime.Parse(model.coreBankingDate, CultureInfo.InvariantCulture));
+ 
+            var businessDate = DateOnly.TryParse(model?.coreBankingDate, out var parsedDate)
+                ? parsedDate
+                : DateOnly.FromDateTime(DateTime.Now);
 
             try
             {
