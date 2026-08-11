@@ -1405,6 +1405,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                 TotalMarketValue = Math.Round(totalBookValue + totalMtm, 2),
                 TotalBookValue = Math.Round(totalBookValue, 2),
                 TotalFaceValue = Math.Round(totalFaceValue, 2),
+                WeightedAverageCost = WeightedAverageCostOf(holdingBookings),
                 SettledBookValue = Math.Round(settledBookValue, 2),
                 UnsettledBookValue = Math.Round(unsettledBookValue, 2),
                 SettledMarketValue = Math.Round(settledBookValue + settledMtm, 2),
@@ -1510,6 +1511,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                     RealizedPL = realizedPL,
                     AccruedInterest = Math.Round(catHoldings.Sum(b => b.AccruedInterest), 2),
                     AvgEIRWeighted = Math.Round(avgEIR, 4),
+                    WeightedAverageCost = WeightedAverageCostOf(catHoldings),
                     SubPortfolioCount = subPortCountByCategory.TryGetValue(cat, out var spCntRow) ? spCntRow : 0,
                     InstrumentCount = dateFilteredBookings.Where(b => b.Portfolio_Type_Category == cat).Select(b => b.ProductId).Distinct().Count()
                 };
