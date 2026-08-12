@@ -1371,7 +1371,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
             static decimal BvOf(SecurityBooking b) => b.BookValue != 0 ? b.BookValue : b.Consideration;
             var totalBookValue = holdingBookings.Sum(BvOf);
             var totalMtm = holdingBookings.Sum(b => b.Mtm_Adjustment_Amount);
-            var totalFaceValue = holdingBookings.Sum(b => b.FaceValue);
+            var totalFaceValue = holdingBookings.Sum(TotalFaceOf);
             var settledBookValue = holdingBookings.Where(b => b.SettlementStatus == SettlementStatus.Settled).Sum(BvOf);
             var unsettledBookValue = holdingBookings.Where(b => b.SettlementStatus == SettlementStatus.UnSettled).Sum(BvOf);
             var totalAccruedInt = holdingBookings.Sum(b => b.AccruedInterest);
@@ -1475,9 +1475,12 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                 var settledBV = catHoldings.Where(b => b.SettlementStatus == SettlementStatus.Settled).Sum(BvOf);
                 var unsettledBV = catHoldings.Where(b => b.SettlementStatus == SettlementStatus.UnSettled).Sum(BvOf);
 
-                var settledFV = catHoldings.Where(b => b.SettlementStatus == SettlementStatus.Settled).Sum(b => b.FaceValue);
-                var unsettledFV = catHoldings.Where(b => b.SettlementStatus == SettlementStatus.UnSettled).Sum(b => b.FaceValue);
-                var totalFV = catHoldings.Sum(b => b.FaceValue);
+                //var settledFV = catHoldings.Where(b => b.SettlementStatus == SettlementStatus.Settled).Sum(b => b.FaceValue);
+                //var unsettledFV = catHoldings.Where(b => b.SettlementStatus == SettlementStatus.UnSettled).Sum(b => b.FaceValue);
+                //var totalFV = catHoldings.Sum(b => b.FaceValue);
+                var settledFV = catHoldings.Sum(SettledFaceOf);
+                var unsettledFV = catHoldings.Sum(PendingFaceOf);
+                var totalFV = catHoldings.Sum(TotalFaceOf);
 
                 // Market value S/U/T: pro-rate total MTM by book-value split
                 var settledMV = bv > 0 && settledBV > 0
