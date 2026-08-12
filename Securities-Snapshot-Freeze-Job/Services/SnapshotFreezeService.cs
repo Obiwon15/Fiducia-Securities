@@ -90,7 +90,10 @@ public class SnapshotFreezeService : ISnapshotFreezeService
 
     public async Task ProcessAsync(EocRequestModel model)
     {
-        var businessDate = DateOnly.Parse(model.coreBankingDate);
+        var businessDate = DateOnly.TryParse(model?.coreBankingDate, out var parsedDate)
+            ? parsedDate
+            : DateOnly.FromDateTime(DateTime.Now);
+
         var eodUser = Environment.GetEnvironmentVariable(EnvNames.EodUser) ?? "SYSTEM";
 
         _logger.LogInformation(
