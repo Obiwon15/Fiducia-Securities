@@ -306,29 +306,43 @@ namespace RetailCore_Securities_Management.Tests.Tests
         [Fact]
         public async Task ValuationNotRunToday_AbortsBeforeCreatingAnyJob()
         {
-            _valuationEntryRepo
-                .Setup(r => r.GetBy(It.IsAny<Expression<Func<SecurityValuationEodEntry, bool>>>()))
-                .ReturnsAsync((SecurityValuationEodEntry)null);
+            // "Valuation not run" is now surfaced by the cross-engine stage gate as an unsatisfied
+            // dependency (a missing / Failed / InProgress Valuation stage). A legitimately quiet
+            // Valuation (Status = NoRecord — nothing to value) is treated as satisfied and does NOT
+            // block Maturity; the redundant valuation-entry presence check was removed.
+            _eodStage
+                .Setup(s => s.CheckDependenciesAsync(It.IsAny<EodStage>(), It.IsAny<DateOnly>()))
+                .ReturnsAsync(new EodDependencyCheck
+                {
+                    CanRun = false,
+                    Message = "Maturity blocked — upstream not complete: Valuation (never ran for 2026-08-12)"
+                });
 
             var result = await _service.ProcessMaturingSecuritiesAsync(BuildRequest());
 
-            Assert.Equal("ABORTED_DEPENDENCY_NOT_MET", result);
+            Assert.Equal("BLOCKED_DEPENDENCY_NOT_MET", result);
             Assert.Empty(_createdJobs);
-            Assert.Contains(_capturedLogs, l => l.LogMessage.Contains("Valuation Engine"));
+            Assert.Contains(_capturedLogs, l => l.LogMessage.Contains("Valuation"));
         }
 
         [Fact]
         public async Task InterestEngineNotRunToday_AbortsBeforeCreatingAnyJob()
         {
-            _accrualRepo
-                .Setup(r => r.GetBy(It.IsAny<Expression<Func<CouponAccrualAndAmortizationEod, bool>>>()))
-                .ReturnsAsync((CouponAccrualAndAmortizationEod)null);
+            // "Interest Engine not run" is now surfaced by the stage gate as an unsatisfied dependency,
+            // not by a per-entry presence check (which mis-read a quiet NoRecord run as "did not run").
+            _eodStage
+                .Setup(s => s.CheckDependenciesAsync(It.IsAny<EodStage>(), It.IsAny<DateOnly>()))
+                .ReturnsAsync(new EodDependencyCheck
+                {
+                    CanRun = false,
+                    Message = "Maturity blocked — upstream not complete: InterestEngine (never ran for 2026-08-12)"
+                });
 
             var result = await _service.ProcessMaturingSecuritiesAsync(BuildRequest());
 
-            Assert.Equal("ABORTED_DEPENDENCY_NOT_MET", result);
+            Assert.Equal("BLOCKED_DEPENDENCY_NOT_MET", result);
             Assert.Empty(_createdJobs);
-            Assert.Contains(_capturedLogs, l => l.LogMessage.Contains("Interest Engine"));
+            Assert.Contains(_capturedLogs, l => l.LogMessage.Contains("Interest"));
         }
 
         [Fact]
