@@ -1688,6 +1688,10 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
 
                 securityBooking.UnsettledFaceValue += faceValue;
 
+                // Pending book value — mirrors UnsettledFaceValue so book/market value can be split the
+                // same way (settlement moves this into the settled BookValue when the lot settles).
+                securityBooking.UnsettledBookValue += securityTransaction.BookValue;
+
                 // Store trade-detail refs so a brand-new pending-only position has something to show.
                 securityBooking.Price = model.Price.Value;
                 securityBooking.DirtyPrice = model.DirtyPrice.Value;
