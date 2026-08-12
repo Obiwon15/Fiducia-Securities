@@ -87,7 +87,9 @@ namespace Securities_Maturity_Processing.Services
 
         public async Task<string> ProcessMaturingSecuritiesAsync(EocRequestModel model)
         {
-            var coreBankingDate = DateOnly.Parse(model.coreBankingDate);
+            var coreBankingDate = DateOnly.TryParse(model?.coreBankingDate, out var parsedDate)
+                ? parsedDate
+                : DateOnly.FromDateTime(DateTime.Now);
 
             await _eocLogService.PublishEocActivityLog(new EocActivityLogModel
             {

@@ -178,7 +178,10 @@ namespace Securities_Revaluation_Job.Services
 
         private async Task ProcessMtmAdjustments(EocRequestModel model)
         {
-            var businessDate = DateOnly.Parse(model.coreBankingDate);
+            var businessDate = DateOnly.TryParse(model?.coreBankingDate, out var parsedDate)
+                ? parsedDate
+                : DateOnly.FromDateTime(DateTime.Now);
+
             var toleranceDays = _configuration.GetValue<int>("Valuation:PriceStalenessToleranceDays");
             var oldestAllowedPriceDate = businessDate.AddDays(-toleranceDays);
 
