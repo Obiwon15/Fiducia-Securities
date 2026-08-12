@@ -180,7 +180,7 @@ namespace RetailCore_Securities_Management.Service.Features.ProductRequestFeatur
             rejectrecord.LastComment = rejectmsg;
             await _productRequestRepository.UpdateAsync(rejectrecord);
 
-            await _activitylogService.AddLog(new() { Description = rejectmsg, ProductId = rejectrecord?.ProductId, ProductRequestId = rejectrecord.Id });
+            await _activitylogService.AddLog(new() { Description = rejectmsg, ProductId = rejectrecord?.ProductId, ProductRequestId = rejectrecord.Id, InitiatorName = rejectrecord.Created_By, InitiatorId = rejectrecord.Created_By_Id });
 
             // Add Audit value for log
             // Get product details for logging
@@ -218,7 +218,7 @@ namespace RetailCore_Securities_Management.Service.Features.ProductRequestFeatur
 
             await _productRequestRepository.UpdateAsync(request);
             await _productRepository.UpdateAsync(product);
-            await _activitylogService.AddLog(new() { Description = description, ProductId = product.Id, ProductRequestId = request.Id });
+            await _activitylogService.AddLog(new() { Description = description, ProductId = product.Id, ProductRequestId = request.Id, InitiatorName = request.Created_By, InitiatorId = request.Created_By_Id });
 
         }
 
@@ -238,7 +238,7 @@ namespace RetailCore_Securities_Management.Service.Features.ProductRequestFeatur
 
             await _productRequestRepository.UpdateAsync(request);
             await _productRepository.UpdateAsync(product);
-            await _activitylogService.AddLog(new() { Description = description, ProductId = product.Id, ProductRequestId = request.Id });
+            await _activitylogService.AddLog(new() { Description = description, ProductId = product.Id, ProductRequestId = request.Id, InitiatorName = request.Created_By, InitiatorId = request.Created_By_Id });
 
         }
 
@@ -271,7 +271,7 @@ namespace RetailCore_Securities_Management.Service.Features.ProductRequestFeatur
 
             await _productRequestRepository.UpdateAsync(request);
 
-            await _activitylogService.AddLog(new() { Description = description, ProductId = product.Id, ProductRequestId = request.Id });
+            await _activitylogService.AddLog(new() { Description = description, ProductId = product.Id, ProductRequestId = request.Id, InitiatorName = request.Created_By, InitiatorId = request.Created_By_Id });
 
         }
 
@@ -300,7 +300,7 @@ namespace RetailCore_Securities_Management.Service.Features.ProductRequestFeatur
             await _productRequestRepository.UpdateAsync(request);
           
 
-            await _activitylogService.AddLog(new() { Description = description, ProductId = product.Id, ProductRequestId = request.Id });
+            await _activitylogService.AddLog(new() { Description = description, ProductId = product.Id, ProductRequestId = request.Id, InitiatorName = request.Created_By, InitiatorId = request.Created_By_Id });
 
         }
 

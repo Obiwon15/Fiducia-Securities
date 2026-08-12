@@ -35,7 +35,9 @@ namespace RetailCore_Securities_Management.Service.Features.ActivityLogFeatures
                 CustomerPortfolioId = model.CustomerPortfolioId,
                 CustomerPortfolioRequestId = model.CustomerPortfolioRequestId,
                 SubPortfolioId = model.SubPortfolioId,
-                SubPortfolioRequestId = model.SubPortfolioRequestId
+                SubPortfolioRequestId = model.SubPortfolioRequestId,
+                Created_By = model.InitiatorName,
+                Created_By_Id = model.InitiatorId
             };
             await _repo.AddAsync(log);
         }

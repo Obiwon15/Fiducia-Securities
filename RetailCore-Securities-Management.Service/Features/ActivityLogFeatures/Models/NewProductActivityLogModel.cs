@@ -8,5 +8,7 @@ namespace RetailCore_Securities_Management.Service.Features.ActivityLogFeatures.
         public string Description { get; set; } = string.Empty;
         public Guid? ProductRequestId { get; set; }
         public Guid? ProductId { get; set; }
+        public string InitiatorName { get; set; }
+        public string InitiatorId { get; set; }
     }
 }

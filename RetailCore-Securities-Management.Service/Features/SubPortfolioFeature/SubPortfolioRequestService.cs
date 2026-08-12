@@ -101,29 +101,19 @@ namespace RetailCore_Securities_Management.Service.Features.SubPortfolioFeature
             if (!model.SaveAsDraft && user.Is_Super.ToLower() == "true")
             {
                 await ApproveRequest(request.Id, user, token);
-                description = $"Sub-portfolio created and approved for {model.SubPortfolioName} by {user.FullName}";
                 var approvedRequest = await _requestRepo.GetByIdAsync(request.Id);
                 if (approvedRequest?.SubPortfolioId != null)
-                {
-                    await _activitylogService.AddLog(new() 
-                    { 
-                        Description = description,
-                        SecurityBookingId = null,
-                        SecurityBookingRequestId = null
-                    });
-
                     return new AppResponse<Guid>(approvedRequest.SubPortfolioId.Value, "Sub-portfolio created and approved successfully", null);
-            }
             }
             else
             {
                 await _activityplogService.AddLog(new() 
                 { 
                     Description = description,
-                    SecurityBookingId = null,
-                    SecurityBookingRequestId = null,
                     SubPortfolioId = null,
-                    SubPortfolioRequestId = request.Id
+                    SubPortfolioRequestId = request.Id,
+                    InitiatorName = request.Created_By,
+                    InitiatorId = request.Created_By_Id
                 });
             }
 
@@ -199,14 +189,6 @@ namespace RetailCore_Securities_Management.Service.Features.SubPortfolioFeature
             if (!model.SaveAsDraft && user.Is_Super.ToLower() == "true")
             {
                 await ApproveRequest(request.Id, user, token);
-                description = $"Sub-portfolio modified and approved for {model.SubPortfolioName} by {user.FullName}";
-                await _activitylogService.AddLog(new() 
-                { 
-                    Description = description,
-                    SecurityBookingId = null,
-                    SecurityBookingRequestId = null
-                });
-
                 return new AppResponse<Guid>(request.Id, "Sub-portfolio modification approved successfully", null);
             }
             else
@@ -214,10 +196,10 @@ namespace RetailCore_Securities_Management.Service.Features.SubPortfolioFeature
                 await _activityplogService.AddLog(new() 
                 { 
                     Description = description,
-                    SecurityBookingId = null,
-                    SecurityBookingRequestId = null,
                     SubPortfolioId = subPortfolioId,
-                    SubPortfolioRequestId = request.Id
+                    SubPortfolioRequestId = request.Id,
+                    InitiatorName = request.Created_By,
+                    InitiatorId = request.Created_By_Id
                 });
             }
 
@@ -267,14 +249,6 @@ namespace RetailCore_Securities_Management.Service.Features.SubPortfolioFeature
             if (!model.SaveAsDraft && user.Is_Super.ToLower() == "true")
             {
                 await ApproveRequest(request.Id, user, token);
-                description = $"Sub-portfolio deactivated and approved for {subPortfolio.SubPortfolioName} by {user.FullName}";
-                await _activitylogService.AddLog(new() 
-                { 
-                    Description = description,
-                    SecurityBookingId = null,
-                    SecurityBookingRequestId = null
-                });
-
                 return new AppResponse<Guid>(request.Id, "Sub-portfolio deactivation approved successfully", null);
             }
             else
@@ -282,10 +256,10 @@ namespace RetailCore_Securities_Management.Service.Features.SubPortfolioFeature
                 await _activityplogService.AddLog(new() 
                 { 
                     Description = description,
-                    SecurityBookingId = null,
-                    SecurityBookingRequestId = null,
                     SubPortfolioId = subPortfolioId,
-                    SubPortfolioRequestId = request.Id
+                    SubPortfolioRequestId = request.Id,
+                    InitiatorName = request.Created_By,
+                    InitiatorId = request.Created_By_Id
                 });
             }
 
@@ -345,14 +319,6 @@ namespace RetailCore_Securities_Management.Service.Features.SubPortfolioFeature
                     break;
             }
 
-            var description = $"Sub-portfolio {record.RequestType.ToString().ToLower()} request approved for {record.Request} by {user.FullName}";
-            await _activitylogService.AddLog(new() 
-            { 
-                Description = description,
-                SecurityBookingId = null,
-                SecurityBookingRequestId = null
-            });
-
             return new AppResponse<bool>(true, $"Sub-Portfolio {record.RequestType.ToString()} approved", null);
         }
 
@@ -400,10 +366,10 @@ namespace RetailCore_Securities_Management.Service.Features.SubPortfolioFeature
             await _activityplogService.AddLog(new() 
             { 
                 Description = description,
-                SecurityBookingId = null,
-                SecurityBookingRequestId = null,
                 SubPortfolioId = subPortfolio.Id,
-                SubPortfolioRequestId = request.Id
+                SubPortfolioRequestId = request.Id,
+                InitiatorName = request.Created_By,
+                InitiatorId = request.Created_By_Id
             });
         }
 
@@ -464,10 +430,10 @@ namespace RetailCore_Securities_Management.Service.Features.SubPortfolioFeature
             await _activityplogService.AddLog(new() 
             { 
                 Description = description,
-                SecurityBookingId = null,
-                SecurityBookingRequestId = null,
                 SubPortfolioId = subPortfolio.Id,
-                SubPortfolioRequestId = request.Id
+                SubPortfolioRequestId = request.Id,
+                InitiatorName = request.Created_By,
+                InitiatorId = request.Created_By_Id
             });
         }
 
@@ -503,10 +469,10 @@ namespace RetailCore_Securities_Management.Service.Features.SubPortfolioFeature
             await _activityplogService.AddLog(new() 
             { 
                 Description = description,
-                SecurityBookingId = null,
-                SecurityBookingRequestId = null,
                 SubPortfolioId = subPortfolio.Id,
-                SubPortfolioRequestId = request.Id
+                SubPortfolioRequestId = request.Id,
+                InitiatorName = request.Created_By,
+                InitiatorId = request.Created_By_Id
             });
         }
 
@@ -529,10 +495,10 @@ namespace RetailCore_Securities_Management.Service.Features.SubPortfolioFeature
             await _activityplogService.AddLog(new() 
             { 
                 Description = description,
-                SecurityBookingId = null,
-                SecurityBookingRequestId = null,
                 SubPortfolioId = record.SubPortfolioId,
-                SubPortfolioRequestId = record.Id
+                SubPortfolioRequestId = record.Id,
+                InitiatorName = record.Created_By,
+                InitiatorId = record.Created_By_Id
             });
 
             return new AppResponse<bool>(true, "Request has been deleted", null);
@@ -558,10 +524,10 @@ namespace RetailCore_Securities_Management.Service.Features.SubPortfolioFeature
             await _activityplogService.AddLog(new() 
             { 
                 Description = description,
-                SecurityBookingId = null,
-                SecurityBookingRequestId = null,
                 SubPortfolioId = record.SubPortfolioId,
-                SubPortfolioRequestId = record.Id
+                SubPortfolioRequestId = record.Id,
+                InitiatorName = record.Created_By,
+                InitiatorId = record.Created_By_Id
             });
 
             return new AppResponse<Guid>(record.Id, "Request withdrawn and saved as draft", null);
@@ -605,10 +571,10 @@ namespace RetailCore_Securities_Management.Service.Features.SubPortfolioFeature
             await _activityplogService.AddLog(new() 
             { 
                 Description = rejectmsg,
-                SecurityBookingId = null,
-                SecurityBookingRequestId = null,
                 SubPortfolioId = rejectrecord.SubPortfolioId,
-                SubPortfolioRequestId = rejectrecord.Id
+                SubPortfolioRequestId = rejectrecord.Id,
+                InitiatorName = rejectrecord.Created_By,
+                InitiatorId = rejectrecord.Created_By_Id
             });
 
             return new AppResponse<bool>(true, $"Sub-portfolio {rejectrecord.RequestType.ToString()} rejected", null);
