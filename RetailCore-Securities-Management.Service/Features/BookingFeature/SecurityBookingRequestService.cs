@@ -1611,7 +1611,8 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
         }
 
         // Helper method to update booking values for new or future transactions
-        private void UpdateBookingForNewTransaction(NewBookingModel model, SecurityBooking securityBooking, SecurityTransaction securityTransaction, CalcInvestmentBondResponse calc)
+        //private void UpdateBookingForNewTransaction(NewBookingModel model, SecurityBooking securityBooking, SecurityTransaction securityTransaction, CalcInvestmentBondResponse calc)
+        private void UpdateBookingForNewTransaction(NewBookingModel model, SecurityBooking securityBooking, SecurityTransaction securityTransaction, CalcInvestmentBondResponse calc, bool existed = false)
         {
             var faceValue = model.FaceValue.Value;
             var consideration = model.Consideration.Value;
@@ -1667,6 +1668,24 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
             // existing settled position (the settled figures are left untouched here).
             if (securityTransaction.IsFutureTransaction)
             {
+                // A brand-new booking whose first lot is a future buy has NOTHING settled yet, but
+                // MapToBooking pre-set FaceValue/Position/Consideration to this lot's values. Reset the
+                // SETTLED figures to 0 so FaceValue holds only the settled quantity and UnsettledFaceValue
+                // holds only the pending quantity (no overlap, no settlement double-count). Settlement
+                // advances the settled figures when the lot settles. For an EXISTING position, leave its
+                // settled figures untouched — the new lot is added to UnsettledFaceValue only.
+                if (!existed)
+                {
+                    securityBooking.FaceValue = 0m;
+                    securityBooking.Position = 0m;
+                    securityBooking.Consideration = 0m;
+                    securityBooking.BookValue = 0m;
+                    securityBooking.Premium = 0m;
+                    securityBooking.Discount = 0m;
+                    securityBooking.Discount_Premium = 0m;
+                    securityBooking.WeightedAverage = 0m;
+                }
+
                 securityBooking.UnsettledFaceValue += faceValue;
 
                 // Store trade-detail refs so a brand-new pending-only position has something to show.
@@ -2281,7 +2300,9 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
             {
                 if (model.DirtyPrice is null || model.AccruedInterest is null || model.Price is null)
                     throw new ValidationException("Required pricing values (DirtyPrice, AccruedInterest, Price) cannot be null");
-
+                
+                UpdateBookingForNewTransaction(model, securityBooking, securityTransaction, calc, existed);
+                
                 await _securityBookingRepository.AddAsync(securityBooking);
                 request.SecurityBookingId = securityBooking.Id;
             }
@@ -2296,7 +2317,8 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
 
                 description = $"future purchase added to existing position for {securityBooking.BookingType} by {user.FullName}";
                 securityBooking.Id = existingSecurity.Id;
-                UpdateBookingForNewTransaction(model, securityBooking, securityTransaction, calc);
+                //UpdateBookingForNewTransaction(model, securityBooking, securityTransaction, calc);
+                UpdateBookingForNewTransaction(model, securityBooking, securityTransaction, calc, existed);
                 request.SecurityBookingId = securityBooking.Id;
             }
 
