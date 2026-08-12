@@ -96,6 +96,27 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
             return face > 0m ? Math.Round(longs.Sum(BvOf) / face * 100m, 4) : 0m;
         }
 
+        // ── Settled / pending / total face value ──────────────────────────────────
+        // A consolidated position keeps its SETTLED quantity in FaceValue and its PENDING (unsettled)
+        // quantity in UnsettledFaceValue — so a face display MUST combine both, else additional future
+        // lots (which only grow UnsettledFaceValue) vanish from the position's face. These helpers give
+        // one consistent split everywhere and also cover the still-fragmented discount path (a wholly
+        // unsettled booking with UnsettledFaceValue == 0 whose whole FaceValue is pending).
+
+        /// <summary>Settled face value: FaceValue holds the settled quantity (0 for a pending-only booking).</summary>
+        private static decimal SettledFaceOf(SecurityBooking b) =>
+            b.SettlementStatus == SettlementStatus.Settled ? b.FaceValue : 0m;
+
+        /// <summary>Pending (unsettled) face value: the UnsettledFaceValue column, or a wholly-unsettled
+        /// booking's FaceValue when the column is not populated (fragmented discount path).</summary>
+        private static decimal PendingFaceOf(SecurityBooking b) =>
+            b.UnsettledFaceValue > 0m
+                ? b.UnsettledFaceValue
+                : (b.SettlementStatus == SettlementStatus.UnSettled ? b.FaceValue : 0m);
+
+        /// <summary>Total position face value = settled + pending.</summary>
+        private static decimal TotalFaceOf(SecurityBooking b) => SettledFaceOf(b) + PendingFaceOf(b);
+
         /// <summary>
         /// Build a { accountNumber → accountName } lookup from the PortfolioCategory entity
         /// so GL entries show the human-readable account name instead of the raw narration.
@@ -255,7 +276,8 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
             // Build Balances now that MvOf is available
             var balances = new PortfolioBalances
             {
-                TotalFaceValue = Math.Round(holdings.Sum(b => b.FaceValue), 2),
+                //TotalFaceValue = Math.Round(holdings.Sum(b => b.FaceValue), 2),
+                TotalFaceValue = Math.Round(holdings.Sum(TotalFaceOf), 2),
                 TotalBookValue = Math.Round(totalBV, 2),
                 TotalMarketValue = Math.Round(holdings.Sum(b => MvOf(b)), 2),
                 SettledBookValue = Math.Round(settledBV, 2),
@@ -354,9 +376,12 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                 var mtm = items.Sum(b => b.Mtm_Adjustment_Amount);
                 var sBV = items.Where(b => b.SettlementStatus == SettlementStatus.Settled).Sum(BvOf);
                 var uBV = items.Where(b => b.SettlementStatus == SettlementStatus.UnSettled).Sum(BvOf);
-                var sFV = items.Where(b => b.SettlementStatus == SettlementStatus.Settled).Sum(b => b.FaceValue);
-                var uFV = items.Where(b => b.SettlementStatus == SettlementStatus.UnSettled).Sum(b => b.FaceValue);
-                var fv = items.Sum(b => b.FaceValue);
+                //var sFV = items.Where(b => b.SettlementStatus == SettlementStatus.Settled).Sum(b => b.FaceValue);
+                //var uFV = items.Where(b => b.SettlementStatus == SettlementStatus.UnSettled).Sum(b => b.FaceValue);
+                //var fv = items.Sum(b => b.FaceValue);
+                var sFV = items.Sum(SettledFaceOf);
+                var uFV = items.Sum(PendingFaceOf);
+                var fv = items.Sum(TotalFaceOf);
 
                 // Market value using FaceValue × QuotedPrice / 100 per booking
                 var totalMV = items.Sum(b => MvOf(b));
@@ -494,9 +519,12 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                 var mtm   = g.Sum(b => b.Mtm_Adjustment_Amount);
                 var sBV = g.Where(b => b.SettlementStatus == SettlementStatus.Settled).Sum(BvOf);
                 var uBV = g.Where(b => b.SettlementStatus == SettlementStatus.UnSettled).Sum(BvOf);
-                var sFV = g.Where(b => b.SettlementStatus == SettlementStatus.Settled).Sum(b => b.FaceValue);
-                var uFV = g.Where(b => b.SettlementStatus == SettlementStatus.UnSettled).Sum(b => b.FaceValue);
-                var fv    = g.Sum(b => b.FaceValue);
+                //var sFV = g.Where(b => b.SettlementStatus == SettlementStatus.Settled).Sum(b => b.FaceValue);
+                //var uFV = g.Where(b => b.SettlementStatus == SettlementStatus.UnSettled).Sum(b => b.FaceValue);
+                //var fv    = g.Sum(b => b.FaceValue);
+                var sFV = g.Sum(SettledFaceOf);
+                var uFV = g.Sum(PendingFaceOf);
+                var fv = g.Sum(TotalFaceOf);
                 var sMV   = bv > 0 && sBV > 0 ? sBV + mtm * (sBV / bv) : sBV;
                 var uMV   = bv > 0 && uBV > 0 ? uBV + mtm * (uBV / bv) : uBV;
 
@@ -553,16 +581,19 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                 AsOfDate               = DateTime.UtcNow,
                 Portfolio              = CategoryLabel(cat),
                 BaseCurrency           = spEnt?.SubPortfolioCurrency ?? holdings.FirstOrDefault()?.Currency ?? "NGN",
-                TotalFaceValue         = Math.Round(holdings.Sum(b => b.FaceValue), 2),
+                //TotalFaceValue         = Math.Round(holdings.Sum(b => b.FaceValue), 2),
+                TotalFaceValue = Math.Round(holdings.Sum(TotalFaceOf), 2),
                 TotalBookValue         = Math.Round(totalBV, 2),
                 TotalMarketValue       = Math.Round(totalBV + totalMtm, 2),
-                SettledFaceValue       = Math.Round(holdings.Where(b => b.SettlementStatus == SettlementStatus.Settled).Sum(b => b.FaceValue), 2),
-                //UnsettledFaceValue     = Math.Round(holdings.Where(b => b.SettlementStatus == SettlementStatus.UnSettled).Sum(b => b.FaceValue), 2),
-                // Pending = the consolidated pending column (interest-bearing) plus the whole face of
-                // any still-fragmented wholly-unsettled bookings (discount path). These never overlap:
-                // a consolidated pending-only booking has FaceValue 0, a fragmented one has UnsettledFaceValue 0.
-                UnsettledFaceValue = Math.Round(holdings.Sum(b => b.UnsettledFaceValue)
-                                            + holdings.Where(b => b.SettlementStatus == SettlementStatus.UnSettled).Sum(b => b.FaceValue), 2),
+                //SettledFaceValue       = Math.Round(holdings.Where(b => b.SettlementStatus == SettlementStatus.Settled).Sum(b => b.FaceValue), 2),
+                ////UnsettledFaceValue     = Math.Round(holdings.Where(b => b.SettlementStatus == SettlementStatus.UnSettled).Sum(b => b.FaceValue), 2),
+                //// Pending = the consolidated pending column (interest-bearing) plus the whole face of
+                //// any still-fragmented wholly-unsettled bookings (discount path). These never overlap:
+                //// a consolidated pending-only booking has FaceValue 0, a fragmented one has UnsettledFaceValue 0.
+                //UnsettledFaceValue = Math.Round(holdings.Sum(b => b.UnsettledFaceValue)
+                //                            + holdings.Where(b => b.SettlementStatus == SettlementStatus.UnSettled).Sum(b => b.FaceValue), 2),
+                SettledFaceValue = Math.Round(holdings.Sum(SettledFaceOf), 2),
+                UnsettledFaceValue = Math.Round(holdings.Sum(PendingFaceOf), 2),
                 SettledBookValue       = Math.Round(holdings.Where(b => b.SettlementStatus == SettlementStatus.Settled).Sum(BvOf), 2),
                 UnsettledBookValue = Math.Round(holdings.Where(b => b.SettlementStatus == SettlementStatus.UnSettled).Sum(BvOf), 2),
                 UnrealizedPLOrOCI      = Math.Round(totalMtm, 2),
@@ -646,16 +677,19 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                 Portfolio              = CategoryLabel(booking.Portfolio_Type_Category),
                 SubPortfolio           = spName,
                 Metadata               = metadata,
-                TotalFaceValue         = Math.Round(booking.FaceValue, 2),
+                //TotalFaceValue         = Math.Round(booking.FaceValue, 2),
+                TotalFaceValue = Math.Round(TotalFaceOf(booking), 2),
                 TotalBookValue         = Math.Round(bv, 2),
                 //SettledFaceValue       = booking.ValueDate <= DateOnly.FromDateTime(DateTime.Today) ? Math.Round(booking.FaceValue, 2) : 0m,
                 //UnsettledFaceValue     = booking.ValueDate > DateOnly.FromDateTime(DateTime.Today) ? Math.Round(booking.FaceValue, 2) : 0m,
-                SettledFaceValue = booking.SettlementStatus == SettlementStatus.Settled ? Math.Round(booking.FaceValue, 2) : 0m,
-                // Prefer the consolidated pending column; fall back to a wholly-unsettled booking's
-                // face (the still-fragmented discount path).
-                UnsettledFaceValue = booking.UnsettledFaceValue > 0m
-                                            ? Math.Round(booking.UnsettledFaceValue, 2)
-                                            : (booking.SettlementStatus == SettlementStatus.UnSettled ? Math.Round(booking.FaceValue, 2) : 0m),
+                //SettledFaceValue = booking.SettlementStatus == SettlementStatus.Settled ? Math.Round(booking.FaceValue, 2) : 0m,
+                //// Prefer the consolidated pending column; fall back to a wholly-unsettled booking's
+                //// face (the still-fragmented discount path).
+                //UnsettledFaceValue = booking.UnsettledFaceValue > 0m
+                //                            ? Math.Round(booking.UnsettledFaceValue, 2)
+                //                            : (booking.SettlementStatus == SettlementStatus.UnSettled ? Math.Round(booking.FaceValue, 2) : 0m),
+                SettledFaceValue = Math.Round(SettledFaceOf(booking), 2),
+                UnsettledFaceValue = Math.Round(PendingFaceOf(booking), 2),
                 SettledBookValue       = booking.ValueDate <= DateOnly.FromDateTime(DateTime.Today) ? Math.Round(bv, 2) : 0m,
                 UnsettledBookValue     = booking.ValueDate > DateOnly.FromDateTime(DateTime.Today) ? Math.Round(bv, 2) : 0m,
                 MarketValue            = Math.Round(mv, 2),
