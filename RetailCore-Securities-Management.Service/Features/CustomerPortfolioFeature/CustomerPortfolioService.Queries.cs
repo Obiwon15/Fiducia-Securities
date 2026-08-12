@@ -21,7 +21,8 @@ namespace RetailCore_Securities_Management.Service.Features.CustomerPortfolioFea
                         case CustomerPortfolioFilterParam.CustomerName:
                             records = records.Where(
                                 c => c.FirstName.ToLower().Contains(filter.Search.ToLower()) ||
-                                     c.LastName.ToLower().Contains(filter.Search.ToLower())
+                                     c.LastName.ToLower().Contains(filter.Search.ToLower()) ||
+                                     c.AccountName.ToLower().Contains(filter.Search.ToLower())
 
                             ).AsQueryable();
                             break;
@@ -37,6 +38,7 @@ namespace RetailCore_Securities_Management.Service.Features.CustomerPortfolioFea
                     records = records.Where(
                         c => c.FirstName.ToLower().Contains(filter.Search.ToLower()) ||
                              c.LastName.ToLower().Contains(filter.Search.ToLower()) ||
+                             c.AccountName.ToLower().Contains(filter.Search.ToLower()) ||
                              c.PortfolioCode.ToLower() == filter.Search.ToLower()
                     ).AsQueryable();
                 }
