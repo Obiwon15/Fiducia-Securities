@@ -81,12 +81,16 @@ namespace Securities_OCI_Recycling_Job.Services
 
         public async Task ProcessAsync(EocRequestModel model)
         {
+            var processingDate = DateOnly.TryParse(model?.coreBankingDate, out var parsedDate)
+           ? parsedDate
+           : DateOnly.FromDateTime(DateTime.Now);
+
             _logger.LogInformation(
                 "OCI Recycling Engine started — RunId: {RunId}, Date: {Date}",
-                model.eocRunId, model.coreBankingDate);
+                model.eocRunId, processingDate);
 
             await PublishLog(model, "Initiated",
-                $"OCI Recycling Engine started for date {model.coreBankingDate} (RunId {model.eocRunId}). " +
+                $"OCI Recycling Engine started for date {processingDate} (RunId {model.eocRunId}). " +
                 "Scope: settled FVOCI sells not yet recycled.",
                 hasEnded: false, success: 0, failed: 0, isSuccess: true);
 
@@ -97,7 +101,6 @@ namespace Securities_OCI_Recycling_Job.Services
             var ociRecords = new List<OciRecyclingRecord>();
             var failingStep = "initialization";
             var recordsPersisted = false;
-            var processingDate = DateOnly.FromDateTime(DateTime.Parse(model.coreBankingDate, CultureInfo.InvariantCulture));
             var valuationPartial = false;
 
             try
