@@ -31,7 +31,8 @@ namespace RetailCore_Securities_Management.Service.Features.CustomerPortfolioReq
                             records = records.Where(
                                c => c.CustomerName.ToLower().Contains(filter.Search.ToLower()) ||
                                c.InitiatorName.ToLower().Contains(filter.Search.ToLower()) ||
-                               c.ReviewerName.ToLower().Contains(filter.Search.ToLower())
+                               c.ReviewerName.ToLower().Contains(filter.Search.ToLower()) || (c.CustomerNumber != null && c.CustomerNumber.ToLower().Contains(filter.Search)) ||(c.CustomerId != null && c.CustomerId.ToLower().Contains(filter.Search)) ||
+                               (c.CustomerPortfolioId != null && c.CustomerPortfolioId.ToString().ToLower() == filter.Search.ToLower()) 
                                ).AsQueryable();
                             break;
 
@@ -43,10 +44,7 @@ namespace RetailCore_Securities_Management.Service.Features.CustomerPortfolioReq
                             break;
 
                         case CustomerPortfolioFilterParam.CustomerId:
-                            if (Guid.TryParse(filter.Search, out Guid customerid))
-                            {
-                                records = records.Where(c => c.CustomerPortfolioId == customerid).AsQueryable();
-                            }
+                            records = records.Where(c => (c.CustomerPortfolioId != null && c.CustomerPortfolioId.ToString().ToLower() == filter.Search.ToLower()) || c.CustomerNumber == filter.Search).AsQueryable();
                             break;
                     }
                 }

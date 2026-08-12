@@ -1996,9 +1996,15 @@ namespace RetailCore_Securities_Management.Infrastructure.Migrations
 
                     b.HasIndex("Created_By");
 
+                    b.HasIndex("Portfolio_Type_Category");
+
+                    b.HasIndex("ProductId");
+
                     b.HasIndex("SecurityCode");
 
                     b.HasIndex("SecurityName");
+
+                    b.HasIndex("SubPortfolioId");
 
                     b.ToTable("SecurityBookings");
                 });
@@ -4031,6 +4037,10 @@ namespace RetailCore_Securities_Management.Infrastructure.Migrations
                         .HasColumnType("timestamp with time zone");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("InstrumentName");
+
+                    b.HasIndex("ProductType", "Updated_At");
 
                     b.ToTable("MarkToMarketInstruments");
                 });

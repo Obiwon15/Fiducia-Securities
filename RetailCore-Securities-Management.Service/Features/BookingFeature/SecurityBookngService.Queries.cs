@@ -1371,7 +1371,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
             static decimal BvOf(SecurityBooking b) => b.BookValue != 0 ? b.BookValue : b.Consideration;
             var totalBookValue = holdingBookings.Sum(BvOf);
             var totalMtm = holdingBookings.Sum(b => b.Mtm_Adjustment_Amount);
-            var totalFaceValue = holdingBookings.Sum(b => b.FaceValue);
+            var totalFaceValue = holdingBookings.Sum(TotalFaceOf);
             var settledBookValue = holdingBookings.Where(b => b.SettlementStatus == SettlementStatus.Settled).Sum(BvOf);
             var unsettledBookValue = holdingBookings.Where(b => b.SettlementStatus == SettlementStatus.UnSettled).Sum(BvOf);
             var totalAccruedInt = holdingBookings.Sum(b => b.AccruedInterest);
@@ -1405,6 +1405,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                 TotalMarketValue = Math.Round(totalBookValue + totalMtm, 2),
                 TotalBookValue = Math.Round(totalBookValue, 2),
                 TotalFaceValue = Math.Round(totalFaceValue, 2),
+                WeightedAverageCost = WeightedAverageCostOf(holdingBookings),
                 SettledBookValue = Math.Round(settledBookValue, 2),
                 UnsettledBookValue = Math.Round(unsettledBookValue, 2),
                 SettledMarketValue = Math.Round(settledBookValue + settledMtm, 2),
@@ -1474,9 +1475,12 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                 var settledBV = catHoldings.Where(b => b.SettlementStatus == SettlementStatus.Settled).Sum(BvOf);
                 var unsettledBV = catHoldings.Where(b => b.SettlementStatus == SettlementStatus.UnSettled).Sum(BvOf);
 
-                var settledFV = catHoldings.Where(b => b.SettlementStatus == SettlementStatus.Settled).Sum(b => b.FaceValue);
-                var unsettledFV = catHoldings.Where(b => b.SettlementStatus == SettlementStatus.UnSettled).Sum(b => b.FaceValue);
-                var totalFV = catHoldings.Sum(b => b.FaceValue);
+                //var settledFV = catHoldings.Where(b => b.SettlementStatus == SettlementStatus.Settled).Sum(b => b.FaceValue);
+                //var unsettledFV = catHoldings.Where(b => b.SettlementStatus == SettlementStatus.UnSettled).Sum(b => b.FaceValue);
+                //var totalFV = catHoldings.Sum(b => b.FaceValue);
+                var settledFV = catHoldings.Sum(SettledFaceOf);
+                var unsettledFV = catHoldings.Sum(PendingFaceOf);
+                var totalFV = catHoldings.Sum(TotalFaceOf);
 
                 // Market value S/U/T: pro-rate total MTM by book-value split
                 var settledMV = bv > 0 && settledBV > 0
@@ -1510,6 +1514,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                     RealizedPL = realizedPL,
                     AccruedInterest = Math.Round(catHoldings.Sum(b => b.AccruedInterest), 2),
                     AvgEIRWeighted = Math.Round(avgEIR, 4),
+                    WeightedAverageCost = WeightedAverageCostOf(catHoldings),
                     SubPortfolioCount = subPortCountByCategory.TryGetValue(cat, out var spCntRow) ? spCntRow : 0,
                     InstrumentCount = dateFilteredBookings.Where(b => b.Portfolio_Type_Category == cat).Select(b => b.ProductId).Distinct().Count()
                 };

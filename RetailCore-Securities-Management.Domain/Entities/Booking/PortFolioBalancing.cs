@@ -1,4 +1,6 @@
-﻿namespace RetailCore_Securities_Management.Domain.Entities.Booking
+﻿using RetailCore_Securities_Management.Domain.Common;
+
+namespace RetailCore_Securities_Management.Domain.Entities.Booking
 {
     public static class PortFolioBalancing
     {
@@ -7,6 +9,14 @@
             UpdatePositionforBuy(booking, transaction);
 
             CalculateWeightedAveragePrice(booking, transaction);
+
+            // This runs only for a SETTLED buy (every caller guards on !IsFutureTransaction), so the
+            // holding now has settled quantity in FaceValue. Mark the booking Settled — otherwise, when
+            // a settled lot lands on a position that already holds a PENDING lot (consolidation), the
+            // booking would stay UnSettled and its settled FaceValue would be treated as not-settled by
+            // both the face-value read helpers (SettledFaceOf) and EOD eligibility (FaceValue > 0 &&
+            // SettlementStatus == Settled). The pending quantity remains tracked in UnsettledFaceValue.
+            booking.SettlementStatus = SettlementStatus.Settled;
 
             return booking;
         }

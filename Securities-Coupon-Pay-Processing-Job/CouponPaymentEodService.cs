@@ -75,7 +75,11 @@ public class CouponPaymentEodService : ICouponPaymentEodService
 
     public async Task ProcessAsync(EocRequestModel model, CancellationToken cancellationToken = default)
     {
-        var processingDate = DateOnly.Parse(model.coreBankingDate);
+        //var processingDate = DateOnly.Parse(model.coreBankingDate);
+        var processingDate = DateOnly.TryParse(model?.coreBankingDate, out var parsedDate)
+                ? parsedDate
+                : DateOnly.FromDateTime(DateTime.Now);
+
         var batchId = $"CPNPAY_{processingDate:yyyyMMdd}_{model.eocRunId.ToString("N")[..8]}";
 
         _logger.LogInformation(

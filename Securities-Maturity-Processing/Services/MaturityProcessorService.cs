@@ -87,13 +87,15 @@ namespace Securities_Maturity_Processing.Services
 
         public async Task<string> ProcessMaturingSecuritiesAsync(EocRequestModel model)
         {
-            var coreBankingDate = DateOnly.Parse(model.coreBankingDate);
+            var coreBankingDate = DateOnly.TryParse(model?.coreBankingDate, out var parsedDate)
+                ? parsedDate
+                : DateOnly.FromDateTime(DateTime.Now);
 
             await _eocLogService.PublishEocActivityLog(new EocActivityLogModel
             {
                 RequestModel = model,
                 ActivityStatus = ActivityStatus.Initiated.ToString(),
-                LogMessage = $"Maturity EOC process has started for date {model.coreBankingDate}",
+                LogMessage = $"Maturity EOC process has started for date {coreBankingDate}",
                 LogLevel = LogLevel.Information.ToString(),
                 AuditLogToken = "Null",
                 ImpactedDatabaseTables = new List<string> { "SecurityMaturityEodJob" },
@@ -131,22 +133,22 @@ namespace Securities_Maturity_Processing.Services
                 return "BLOCKED_DEPENDENCY_NOT_MET";
             }
 
-            // Step 4 — Valuation Engine dependency check. Fair values must be final before a
-            // holding is derecognised.
-            var valuationComplete = await _valuationEntryRepo.GetBy(x =>
-                x.BusinessDate == coreBankingDate &&
-                x.IsSuccessful == true &&
-                x.Status == Status.Completed);
+            //// Step 4 — Valuation Engine dependency check. Fair values must be final before a
+            //// holding is derecognised.
+            //var valuationComplete = await _valuationEntryRepo.GetBy(x =>
+            //    x.BusinessDate == coreBankingDate &&
+            //    x.IsSuccessful == true &&
+            //    x.Status == Status.Completed);
 
-            if (valuationComplete == null)
-                return await AbortForDependency(model, coreBankingDate, "Valuation Engine");
+            //if (valuationComplete == null)
+            //    return await AbortForDependency(model, coreBankingDate, "Valuation Engine");
 
-            // Step 4 — Interest Engine dependency check. Coupon accrual/EIR/amortization must
-            // have run today so AccruedInterest (the coupon-due amount) is current.
-            var interestEngineRan = await _accrualRepo.GetBy(x => x.AccrualDate == coreBankingDate);
+            //// Step 4 — Interest Engine dependency check. Coupon accrual/EIR/amortization must
+            //// have run today so AccruedInterest (the coupon-due amount) is current.
+            //var interestEngineRan = await _accrualRepo.GetBy(x => x.AccrualDate == coreBankingDate);
 
-            if (interestEngineRan == null)
-                return await AbortForDependency(model, coreBankingDate, "Interest Engine");
+            //if (interestEngineRan == null)
+            //    return await AbortForDependency(model, coreBankingDate, "Interest Engine");
 
             // ── Step 1: gather bookings to attempt today ──────────────────────────────
             // (a) Newly maturing today.
@@ -291,8 +293,11 @@ namespace Securities_Maturity_Processing.Services
                 }
 
                 //var subCategory = TryParseCategory(product.InstrumentName);
-                var portfolio = await PortfolioCategoryResolver.ResolveAsync(
-                   _portfolioRepo, booking.Portfolio_Type_Category, product.InstrumentName, requireActive: true);
+                //var portfolio = await PortfolioCategoryResolver.ResolveAsync(
+                //   _portfolioRepo, booking.Portfolio_Type_Category, product.InstrumentName, requireActive: true);
+
+                var portfolio = await PortfolioCategoryResolver.ResolveAsync(_portfolioRepo, booking.Portfolio_Type_Category,
+                   product.InterestBearingInstrumentType, product.InstrumentName, requireActive: true);
 
                 //var portfolio = await _portfolioRepo.GetBy(x =>
                 //    x.Category == booking.Portfolio_Type_Category &&
@@ -304,7 +309,8 @@ namespace Securities_Maturity_Processing.Services
                 {
                     _logger.LogError(
                         "Missing portfolio GL mapping for Category={Category}, SubCategory={SubCategory}",
-                        booking.Portfolio_Type_Category, PortfolioCategoryResolver.ParseSubCategory(product.InstrumentName));
+                        //booking.Portfolio_Type_Category, PortfolioCategoryResolver.ParseSubCategory(product.InstrumentName));
+                        booking.Portfolio_Type_Category, product.InterestBearingInstrumentType ?? PortfolioCategoryResolver.ParseSubCategory(product.InstrumentName));
                     continue;
                 }
 

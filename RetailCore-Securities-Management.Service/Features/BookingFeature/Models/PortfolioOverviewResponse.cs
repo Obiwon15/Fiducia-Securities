@@ -53,6 +53,8 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature.Model
         public decimal TotalMarketValue { get; set; }
         public decimal TotalBookValue { get; set; }
         public decimal TotalFaceValue { get; set; }
+        /// <summary>Bank-wide weighted-average cost (clean price per 100 face): ΣBookValue / ΣFaceValue × 100, over long holdings.</summary>
+        public decimal WeightedAverageCost { get; set; }
         public decimal SettledBookValue { get; set; }
         public decimal UnsettledBookValue { get; set; }
         public decimal SettledMarketValue { get; set; }
@@ -125,7 +127,11 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature.Model
         /// WAY = Σ(BookValue × PortfolioEIR) / ΣBookValue
         /// </summary>
         public decimal AvgEIRWeighted { get; set; }
-
+        /// <summary>
+        /// Weighted-average cost (clean price per 100 face) across this portfolio's holdings.
+        /// WAC = Σ(BookValue) / Σ(FaceValue) × 100, over long holdings.
+        /// </summary>
+        public decimal WeightedAverageCost { get; set; }
         public int SubPortfolioCount { get; set; }
         public int InstrumentCount { get; set; }
     }

@@ -133,6 +133,12 @@ namespace RetailCore_Securities_Management.Infrastructure
             modelBuilder.Entity<SecurityBooking>().HasIndex(i => i.SecurityName);
             modelBuilder.Entity<SecurityBooking>().HasIndex(i => i.Created_At);
             modelBuilder.Entity<SecurityBooking>().HasIndex(i => i.Created_By);
+            modelBuilder.Entity<SecurityBooking>().HasIndex(i => i.ProductId);
+            modelBuilder.Entity<SecurityBooking>().HasIndex(i => i.SubPortfolioId);
+            modelBuilder.Entity<SecurityBooking>().HasIndex(i => i.Portfolio_Type_Category);
+
+            modelBuilder.Entity<MarkToMarketInstrument>().HasIndex(i => i.InstrumentName);
+            modelBuilder.Entity<MarkToMarketInstrument>().HasIndex(i => new { i.ProductType, i.Updated_At });
 
             modelBuilder.Entity<SecurityBookingRequest>().HasIndex(i => i.Request);
             modelBuilder.Entity<SecurityBookingRequest>().HasIndex(i => i.Created_At);

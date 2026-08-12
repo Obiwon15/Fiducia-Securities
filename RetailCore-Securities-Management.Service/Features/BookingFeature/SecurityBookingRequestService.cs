@@ -245,8 +245,15 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
             bool existed = false;
 
             var existingSecurity = await _securityBookingRepository.GetBy(c => c.SecurityCode == product.SecurityCode && c.Portfolio_Type_Category == model.Portfolio_Type_Category && c.SubPortfolioId == model.SubPortfolioId);
+            //if (existingSecurity is null || securityBooking.SettlementStatus == SettlementStatus.UnSettled)
 
-            if (existingSecurity is null || securityBooking.SettlementStatus == SettlementStatus.UnSettled)
+            // Consolidate future (unsettled) INTEREST-BEARING buys into the existing position rather
+            // than fragmenting the holding into a separate booking per lot. The pending quantity is
+            // tracked in SecurityBooking.UnsettledFaceValue and moved into the live position by the
+            // settlement engine when it settles. Discount instruments keep their prior behaviour.
+            if (existingSecurity is null
+                || (securityBooking.SettlementStatus == SettlementStatus.UnSettled
+                    && product.ProductType != ProductType.InterestBearing))
             {
                 description = $"Security purchase created and approved for {securityBooking.BookingType.ToString()} by {user.FullName}";
                 securityBooking.Created_By = request.Created_By;
@@ -1605,7 +1612,8 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
         }
 
         // Helper method to update booking values for new or future transactions
-        private void UpdateBookingForNewTransaction(NewBookingModel model, SecurityBooking securityBooking, SecurityTransaction securityTransaction, CalcInvestmentBondResponse calc)
+        //private void UpdateBookingForNewTransaction(NewBookingModel model, SecurityBooking securityBooking, SecurityTransaction securityTransaction, CalcInvestmentBondResponse calc)
+        private void UpdateBookingForNewTransaction(NewBookingModel model, SecurityBooking securityBooking, SecurityTransaction securityTransaction, CalcInvestmentBondResponse calc, bool existed = false)
         {
             var faceValue = model.FaceValue.Value;
             var consideration = model.Consideration.Value;
@@ -1631,26 +1639,67 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                 securityTransaction.Premium = cleanValue - faceValue;
             }
 
-            // For future/unsettled transactions, DON'T update portfolio balances
+            //// For future/unsettled transactions, DON'T update portfolio balances
+            //if (securityTransaction.IsFutureTransaction)
+            //{
+            //    // Set booking to zero/pending state
+            //    securityBooking.FaceValue = faceValue;
+            //    securityBooking.Position = faceValue;
+            //    securityBooking.Consideration = consideration;
+            //    securityBooking.BookValue = securityTransaction.BookValue;
+            //    securityBooking.WeightedAverage = 0;
+            //    securityBooking.Premium = securityTransaction.Premium;
+            //    securityBooking.Discount = securityTransaction.Discount;
+            //    securityBooking.Discount_Premium = calc.DiscountPremiumAmount;
+
+            //    // Store trade details for reference (but not as portfolio state)
+            //    securityBooking.Price = model.Price.Value;
+            //    securityBooking.DirtyPrice = model.DirtyPrice.Value;
+            //    securityBooking.AccruedInterest = model.AccruedInterest.Value;
+            //    securityBooking.SettlementStatus = SettlementStatus.UnSettled;
+
+            //    return;  // Exit early - no portfolio update
+            //}
+
+            // Future/unsettled buy: record the PENDING quantity only. The live settled position
+            // (FaceValue / BookValue / WeightedAverage) is advanced by the settlement engine when
+            // the trade settles on its value date (SettlementProcessor.ApplyBuyToHolding), which
+            // also moves the quantity out of UnsettledFaceValue. This is correct for both a brand-new
+            // pending-only booking (settled FaceValue starts at 0) and a future lot added to an
+            // existing settled position (the settled figures are left untouched here).
             if (securityTransaction.IsFutureTransaction)
             {
-                // Set booking to zero/pending state
-                securityBooking.FaceValue = faceValue;
-                securityBooking.Position = faceValue;
-                securityBooking.Consideration = consideration;
-                securityBooking.BookValue = securityTransaction.BookValue;
-                securityBooking.WeightedAverage = 0;
-                securityBooking.Premium = securityTransaction.Premium;
-                securityBooking.Discount = securityTransaction.Discount;
-                securityBooking.Discount_Premium = calc.DiscountPremiumAmount;
+                // A brand-new booking whose first lot is a future buy has NOTHING settled yet, but
+                // MapToBooking pre-set FaceValue/Position/Consideration to this lot's values. Reset the
+                // SETTLED figures to 0 so FaceValue holds only the settled quantity and UnsettledFaceValue
+                // holds only the pending quantity (no overlap, no settlement double-count). Settlement
+                // advances the settled figures when the lot settles. For an EXISTING position, leave its
+                // settled figures untouched — the new lot is added to UnsettledFaceValue only.
+                if (!existed)
+                {
+                    securityBooking.FaceValue = 0m;
+                    securityBooking.Position = 0m;
+                    securityBooking.Consideration = 0m;
+                    securityBooking.BookValue = 0m;
+                    securityBooking.Premium = 0m;
+                    securityBooking.Discount = 0m;
+                    securityBooking.Discount_Premium = 0m;
+                    securityBooking.WeightedAverage = 0m;
+                }
 
-                // Store trade details for reference (but not as portfolio state)
+                securityBooking.UnsettledFaceValue += faceValue;
+
+                // Store trade-detail refs so a brand-new pending-only position has something to show.
                 securityBooking.Price = model.Price.Value;
                 securityBooking.DirtyPrice = model.DirtyPrice.Value;
                 securityBooking.AccruedInterest = model.AccruedInterest.Value;
-                securityBooking.SettlementStatus = SettlementStatus.UnSettled;
 
-                return;  // Exit early - no portfolio update
+                // Only mark the booking Unsettled when nothing has settled yet — never downgrade an
+                // existing settled position that is merely taking on a pending lot.
+                if (securityBooking.FaceValue == 0m)
+                    securityBooking.SettlementStatus = SettlementStatus.UnSettled;
+
+                return;  // Exit early - settled portfolio state is advanced at settlement
             }
 
             // For settled transactions, update portfolio balances
@@ -2233,6 +2282,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                 await SubAccountChecks(model.SubAccountId.Value, securityTransaction.Consideration, securityTransaction.BookingType, securityTransaction.BookingTransactionType);
             }
 
+            /*
             // Handle new booking or future transaction
             if (!existed || securityTransaction.IsFutureTransaction)
             {
@@ -2243,6 +2293,36 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                 await _securityBookingRepository.AddAsync(securityBooking);
                 request.SecurityBookingId = securityBooking.Id;
             }
+            */
+
+            // Handle: (a) a brand-new booking, (b) a future buy added to an existing position, or
+            // (c) an additional settled buy on an existing position.
+            if (!existed)
+            {
+                if (model.DirtyPrice is null || model.AccruedInterest is null || model.Price is null)
+                    throw new ValidationException("Required pricing values (DirtyPrice, AccruedInterest, Price) cannot be null");
+                
+                UpdateBookingForNewTransaction(model, securityBooking, securityTransaction, calc, existed);
+                
+                await _securityBookingRepository.AddAsync(securityBooking);
+                request.SecurityBookingId = securityBooking.Id;
+            }
+            else if (securityTransaction.IsFutureTransaction)
+            {
+                // Future buy into an existing position: accumulate the pending quantity on the
+                // existing booking (UpdateBookingForNewTransaction's future branch); the settled
+                // position is advanced at settlement. The booking is persisted by the UpdateAsync
+                // calls below — no AddAsync (it already exists).
+                if (model.DirtyPrice is null || model.AccruedInterest is null || model.Price is null)
+                    throw new ValidationException("Required pricing values (DirtyPrice, AccruedInterest, Price) cannot be null");
+
+                description = $"future purchase added to existing position for {securityBooking.BookingType} by {user.FullName}";
+                securityBooking.Id = existingSecurity.Id;
+                //UpdateBookingForNewTransaction(model, securityBooking, securityTransaction, calc);
+                UpdateBookingForNewTransaction(model, securityBooking, securityTransaction, calc, existed);
+                request.SecurityBookingId = securityBooking.Id;
+            }
+
             else
             {
                 description = $"purchase of additional security created and approved for {securityBooking.BookingType} by {user.FullName}";
