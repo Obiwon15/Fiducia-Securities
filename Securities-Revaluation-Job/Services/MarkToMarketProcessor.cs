@@ -199,12 +199,15 @@ namespace Securities_Revaluation_Job.Services
         private async Task ProcessMtmAdjustments(EocRequestModel model)
         {
             var businessDate = DateOnly.Parse(model.coreBankingDate);
-            var toleranceDays = _configuration.GetValue<int>("Valuation:PriceStalenessToleranceDays");
-            var oldestAllowedPriceDate = businessDate.AddDays(-toleranceDays);
+            // Price-staleness WINDOW disabled by request: if no new price exists for the business date,
+            // the current (most recent) price on record for the instrument is reused, with NO age limit.
+            // A holding is only "missing price" if the instrument has NEVER been priced.
+            // var toleranceDays = _configuration.GetValue<int>("Valuation:PriceStalenessToleranceDays");
+            // var oldestAllowedPriceDate = businessDate.AddDays(-toleranceDays);
 
             _logger.LogInformation(
-                "Starting MTM adjustments - RunId: {RunId}, BusinessDate: {Date}, PriceTolerance: {Tolerance} day(s)",
-                model.eocRunId, businessDate, toleranceDays);
+                "Starting MTM adjustments - RunId: {RunId}, BusinessDate: {Date}, PricePolicy: reuse most recent price (no staleness window)",
+                model.eocRunId, businessDate);
 
             // ── 0. Verify the Interest Engine has run for this business date ────
             // Valuation must use BookValue after the Interest Engine's daily accrual/amortization
@@ -237,7 +240,7 @@ namespace Securities_Revaluation_Job.Services
             // ── 1. Load approved MTM instruments for the business date ─────────
             var allInstruments = await _mtmInstrumentRepo.GetAsync(i =>
                 i.IsActive &&
-                i.RevaluationDate >= oldestAllowedPriceDate &&
+                // i.RevaluationDate >= oldestAllowedPriceDate &&   // staleness window removed — reuse the current price
                 i.RevaluationDate <= businessDate &&
                 i.NewPrice.HasValue &&
                 i.NewPrice.Value > 0);
