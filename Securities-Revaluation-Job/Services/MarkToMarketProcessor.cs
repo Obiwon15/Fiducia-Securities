@@ -123,30 +123,50 @@ namespace Securities_Revaluation_Job.Services
                 var entries = await _valuationEntryRepo.GetAsync(v => v.BusinessDate == businessDate && !v.Deleted);
                 var valued = entries.Count(e => e.IsSuccessful);
                 var failedValuations = entries.Count(e => !e.IsSuccessful);
+
+                // Missing-price / validation-failed / skipped holdings do NOT produce a valuation entry,
+                // so they are invisible in the entry counts above. Surface them from the booking
+                // ValuationStatus — otherwise a day with no market prices reads as a clean run here and
+                // only surfaces as a blocking exception at the Snapshot & Freeze gate.
+                var statusBookings = await _bookingRepo.GetAsync(b => !b.Deleted && b.ValuationDate == businessDate);
+                var missingPrice     = statusBookings.Count(b => b.ValuationStatus == ValuationStatus.Failed_Missing_Price);
+                var failedValidation = statusBookings.Count(b => b.ValuationStatus == ValuationStatus.Failed_Validation);
+                var skipped          = statusBookings.Count(b => b.ValuationStatus == ValuationStatus.Skipped);
+
+                var details =
+                    $"Valuation produced {entries.Count} entry(ies): {valued} valued, {failedValuations} failed."
+                    + (missingPrice     > 0 ? $" {missingPrice} missing market price."       : "")
+                    + (failedValidation > 0 ? $" {failedValidation} failed validation."       : "")
+                    + (skipped          > 0 ? $" {skipped} skipped."                          : "");
+
                 await _eodStage.CompleteStageAsync(EodStage.Valuation, model, businessDate, new EodStageOutcome
                 {
-                    Eligible = entries.Count,
+                    Eligible = entries.Count + missingPrice + failedValidation + skipped,
                     Processed = valued,
-                    Failed = failedValuations,
-                    Details = $"Valuation produced {entries.Count} entry(ies): {valued} valued, {failedValuations} failed."
+                    Failed = failedValuations + missingPrice + failedValidation,
+                    Skipped = skipped,
+                    Details = details
                 });
 
                 _logger.LogInformation(
-                    "Mark-to-Market Processing completed - RunId: {RunId}, Date: {Date}",
-                    model.eocRunId, model.coreBankingDate);
+                    "Mark-to-Market Processing completed - RunId: {RunId}, Date: {Date}. {Details}",
+                    model.eocRunId, model.coreBankingDate, details);
 
+                var hasIssues = failedValuations + missingPrice + failedValidation > 0;
                 await _eocLogService.PublishEocActivityLog(new EocActivityLogModel
                 {
                     RequestModel = model,
-                    ActivityStatus = "Successful",
-                    LogMessage = $"Mark-to-Market Processing completed for date {model.coreBankingDate}",
-                    LogLevel = LogLevel.Information.ToString(),
+                    ActivityStatus = hasIssues ? "CompletedWithErrors" : "Successful",
+                    LogMessage = $"Mark-to-Market Processing completed for {model.coreBankingDate}. {details}"
+                        + (missingPrice > 0 ? " Upload market prices for the affected instruments and re-run Valuation before Snapshot & Freeze." : ""),
+                    LogLevel = (hasIssues ? LogLevel.Warning : LogLevel.Information).ToString(),
                     AuditLogToken = "Null",
                     ImpactedDatabaseTables = new List<string> { "SecurityBookings", "MarkToMarketInstruments", "SubPortfolios" },
                     HasActivityRunEnded = true,
-                    TotalSuccessful = 1,
-                    TotalFailed = 0,
-                    IsSuccess = true,
+                    TotalSuccessful = valued,
+                    TotalFailed = failedValuations + missingPrice + failedValidation,
+                    IsSuccess = !hasIssues,
+                    Errors = missingPrice > 0 ? $"{missingPrice} FVPL/FVOCI position(s) missing a market price for {businessDate}." : null,
                     LogObjects = new List<LogObject>()
                 });
             }
@@ -178,10 +198,7 @@ namespace Securities_Revaluation_Job.Services
 
         private async Task ProcessMtmAdjustments(EocRequestModel model)
         {
-            var businessDate = DateOnly.TryParse(model?.coreBankingDate, out var parsedDate)
-                ? parsedDate
-                : DateOnly.FromDateTime(DateTime.Now);
-
+            var businessDate = DateOnly.Parse(model.coreBankingDate);
             var toleranceDays = _configuration.GetValue<int>("Valuation:PriceStalenessToleranceDays");
             var oldestAllowedPriceDate = businessDate.AddDays(-toleranceDays);
 
@@ -332,9 +349,8 @@ namespace Securities_Revaluation_Job.Services
                     var marketPrice = mtmInstrument.NewPrice!.Value;
 
                     // ── GL mapping lookup (dynamic — uses booking's portfolio type) ─
-                    //var portfolioCategory = await PortfolioCategoryResolver.ResolveAsync(
-                    //    _portfolioCategoryRepo, booking.Portfolio_Type_Category, product.InstrumentName);
-                    var portfolioCategory = await PortfolioCategoryResolver.ResolveAsync(_portfolioCategoryRepo, booking.Portfolio_Type_Category,
+                    var portfolioCategory = await PortfolioCategoryResolver.ResolveAsync(
+                        _portfolioCategoryRepo, booking.Portfolio_Type_Category,
                         product.InterestBearingInstrumentType, product.InstrumentName);
 
                     if (portfolioCategory == null)
@@ -343,7 +359,6 @@ namespace Securities_Revaluation_Job.Services
                             "GL mapping not found — BookingId: {Id}, Portfolio: {Portfolio}, SubCategory: {Sub}, RunId: {RunId}",
                             booking.Id, booking.Portfolio_Type_Category,
                             product.InterestBearingInstrumentType ?? PortfolioCategoryResolver.ParseSubCategory(product.InstrumentName), model.eocRunId);
-                        //PortfolioCategoryResolver.ParseSubCategory(product.InstrumentName), model.eocRunId);
                         booking.ValuationStatus = ValuationStatus.Failed_Validation;
                         booking.ValuationDate = businessDate;
                         bookingsToUpdate.Add(booking);

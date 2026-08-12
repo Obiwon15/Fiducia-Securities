@@ -1983,6 +1983,22 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
         /// </summary>
         private async Task ProcessSellTransaction(SecurityBookingRequest request, SecurityBooking securityBooking, SecurityTransaction securityTransaction, NewBookingModel model, AppUser user, string token, CalcInvestmentBondResponse calc, bool existed, SecurityBooking existingSecurity)
         {
+            // Shorts are only permitted in FVPL. Reject a counter-party sell that would create or extend
+            // a short in FVOCI / HTM — you cannot short a hold-to-collect (Amortised) or OCI position.
+            // Checked against the TOTAL held quantity (settled + pending buys) so selling against a lot
+            // that is still settling is allowed, but a genuine net short is refused at booking time
+            // instead of silently creating a negative-face position that only blocks the EOD freeze gate.
+            if (securityTransaction.BookingType == BookingType.CouterParty
+                && model.Portfolio_Type_Category != Portfolio_Type_Category.FVPL)
+            {
+                var heldQty = (existingSecurity?.FaceValue ?? 0m) + (existingSecurity?.UnsettledFaceValue ?? 0m);
+                if (securityTransaction.FaceValue > heldQty)
+                    throw new ValidationException(
+                        $"Cannot short a {model.Portfolio_Type_Category} position. This sell of " +
+                        $"{securityTransaction.FaceValue:N0} exceeds the held quantity of {heldQty:N0} " +
+                        $"for {securityBooking.SecurityName}. Short positions are only allowed in FVPL.");
+            }
+
             // Future-dated trades: do NOT post GL journals at booking time.
             // The settlement processor picks up these trades on their value date
             // (via the !IsJournalPosted filter) and posts the journal then.
