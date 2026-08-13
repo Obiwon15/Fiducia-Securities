@@ -18,20 +18,17 @@ namespace RetailCore_Securities_Management.Service.Features.SubPortfolioFeature
         private readonly IGenericRepository<SubPortfolioRequest> _requestRepo;
         private readonly IGenericRepository<SubPortfolio> _subPortfolioRepo;
         private readonly IGenericRepository<SecurityBooking> _repoBooking;
-        private readonly ISecurityActivityLogService _activitylogService;
         private readonly IPortfolioActivityLogService _activityplogService;
 
         public SubPortfolioRequestService(
             IGenericRepository<SubPortfolioRequest> requestRepo,
             IGenericRepository<SubPortfolio> subPortfolioRepo,
             IGenericRepository<SecurityBooking> repoBooking,
-            ISecurityActivityLogService activitylogService,
             IPortfolioActivityLogService activityplogService)
         {
             _requestRepo = requestRepo;
             _subPortfolioRepo = subPortfolioRepo;
             _repoBooking = repoBooking;
-            _activitylogService = activitylogService;
             _activityplogService = activityplogService;
         }
 
