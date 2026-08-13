@@ -36,7 +36,6 @@ namespace RetailCore_Securities_Management.Service.Features.CustomerPortfolioFea
         InitiatorName = 1,
         ReviewerName = 2,
         PortfolioId = 3,
-        CustomerId = 4,
-        
+        CustomerId = 4,        
     }
 }

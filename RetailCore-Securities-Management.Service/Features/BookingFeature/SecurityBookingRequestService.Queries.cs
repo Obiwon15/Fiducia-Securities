@@ -4,6 +4,7 @@ using RetailCore_Securities_Management.Domain.Common;
 using RetailCore_Securities_Management.Domain.Entities.Booking;
 using RetailCore_Securities_Management.Domain.Models;
 using RetailCore_Securities_Management.Service.Features.BookingFeature.Models;
+using RetailCore_Securities_Management.Service.Features.CustomerPortfolioFeature.Model;
 using RetailCore_Securities_Management.Service.Util;
 using System.ComponentModel.DataAnnotations;
 using System.Text.Json;
@@ -50,34 +51,53 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
 
             SecurityBookingRequest targetRecord = null;
 
-            if (!string.IsNullOrWhiteSpace(filter.Search) && Guid.TryParse(filter.Search, out var searchGuid))
+            if (!string.IsNullOrWhiteSpace(filter.Search))
             {
-                // Step 1: Find the record matching the search ID
-                targetRecord = records.FirstOrDefault(c => c.Id == searchGuid);
-
-                if (targetRecord != null && targetRecord.BulkUploadId.HasValue)
+                
+                if (filter.FilterParam is not null)
                 {
-                    // Step 2: Find all records with the same BulkUploadId
-                    var bulkGroup = records
-                        .Where(r => r.BulkUploadId == targetRecord.BulkUploadId)
-                        .ToList();
+                    switch (filter.FilterParam)
+                    {
+                        case SecurityBookingFilterParam.SecurityCode:
+                            // Step 1: Find the record matching the search ID
+                            if (Guid.TryParse(filter.Search, out var searchGuid))
+                            {
+                                records = records.Where(c => c.Id == searchGuid);
+                                targetRecord = records.FirstOrDefault();
+                            }
+                            if (targetRecord != null && targetRecord.BulkUploadId.HasValue)
+                            {
+                                // Step 2: Find all records with the same BulkUploadId
+                                var bulkGroup = records
+                                    .Where(r => r.BulkUploadId == targetRecord.BulkUploadId)
+                                    .ToList();
 
-                    // Step 3: Merge MetaInfo from all records in the group
-                    var metaObjects = bulkGroup
-                        .Where(x => !string.IsNullOrWhiteSpace(x.MetaInfo))
-                        .Select(x => JsonDocument.Parse(x.MetaInfo).RootElement)
-                        .ToList();
+                                // Step 3: Merge MetaInfo from all records in the group
+                                var metaObjects = bulkGroup
+                                    .Where(x => !string.IsNullOrWhiteSpace(x.MetaInfo))
+                                    .Select(x => JsonDocument.Parse(x.MetaInfo).RootElement)
+                                    .ToList();
 
-                    var mergedMetaArray = JsonSerializer.Serialize(metaObjects);
+                                var mergedMetaArray = JsonSerializer.Serialize(metaObjects);
 
-                    // Step 4: Assign merged MetaInfo to the target record
-                    targetRecord.MetaInfo = mergedMetaArray;
+                                // Step 4: Assign merged MetaInfo to the target record
+                                targetRecord.MetaInfo = mergedMetaArray;
+                            }
+                            break;
+
+                        case SecurityBookingFilterParam.SecurityName:
+                            records = records.Where(x => (x.Request != null && x.Request.ToLower().Contains(filter.Search.ToLower())) || x.Id.ToString().ToLower() == filter.Search).AsQueryable();
+
+                            break;
+                    }
                 }
+                else
+                {
+                    records = records.Where(x => (x.Request != null && x.Request.ToLower().Contains(filter.Search.ToLower())) || x.Id.ToString().ToLower() == filter.Search || (x.SecurityBookingId.HasValue && x.SecurityBookingId.Value.ToString() == filter.Search)).AsQueryable();
+                } 
 
-                // Step 5: Return only the target record
-                var resultList = targetRecord != null ? new List<SecurityBookingRequest> { targetRecord } : records.Where(x => (x.Request != null && x.Request.ToLower().Contains(filter.Search.ToLower())) || x.Id.ToString().ToLower() == filter.Search || (x.SecurityBookingId.HasValue && x.SecurityBookingId.Value.ToString() == filter.Search)).ToList();
-                var counts = resultList.Count;
-                var pagedResults = resultList.AsQueryable().Paginate(filter.Page, filter.Page_Size);
+                var counts = records.Count();
+                var pagedResults = records.Paginate(filter.Page, filter.Page_Size);
 
                 return new PagedResponse<IReadOnlyList<SecurityBookingRequest>>("Success", pagedResults.ToList(), counts, filter.Page, filter.Page_Size);
             }
