@@ -59,7 +59,7 @@ namespace RetailCore_Securities_Management.Service.Features.CustomerPortfolioReq
 
             await _requestRepo.UpdateAsync(record);
 
-            await _activitylogService.AddLog(new() { Description = $"Customer Portfolio request deleted by {user.FullName}", CustomerPortfolioId = record.CustomerPortfolioId, CustomerPortfolioRequestId = record.Id });
+            await _activitylogService.AddLog(new() { Description = $"Customer Portfolio request deleted by {user.FullName}", CustomerPortfolioId = record.CustomerPortfolioId, CustomerPortfolioRequestId = record.Id, InitiatorName = record.Created_By, InitiatorId = record.Created_By_Id });
 
             return new AppResponse<bool>(true, "Request has been deleted", null);
         }
