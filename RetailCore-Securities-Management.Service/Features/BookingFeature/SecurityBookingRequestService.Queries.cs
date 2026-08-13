@@ -62,7 +62,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                             // Step 1: Find the record matching the search ID
                             if (Guid.TryParse(filter.Search, out var searchGuid))
                             {
-                                records = records.Where(c => c.Id == searchGuid);
+                                records = records.Where(c => c.SecurityBookingId.HasValue && c.SecurityBookingId.Value == searchGuid);
                                 targetRecord = records.FirstOrDefault();
                             }
                             if (targetRecord != null && targetRecord.BulkUploadId.HasValue)
@@ -176,6 +176,31 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
             records = records.OrderByDescending(c => c.Updated_At).AsQueryable();
 
             records = ApplyNonStatusFilters(filter, user, records);
+            if (!string.IsNullOrWhiteSpace(filter.Search))
+            {
+                if (filter.FilterParam is not null)
+                {
+                    switch (filter.FilterParam)
+                    {
+                        case SecurityBookingFilterParam.SecurityCode:
+                            // Step 1: Find the record matching the search ID
+                            if (Guid.TryParse(filter.Search, out var searchGuid))
+                            {
+                                records = records.Where(c => c.SecurityBookingId.HasValue && c.SecurityBookingId.Value == searchGuid);
+                            }
+                            break;
+
+                        case SecurityBookingFilterParam.SecurityName:
+                            records = records.Where(x => (x.Request != null && x.Request.ToLower().Contains(filter.Search.ToLower())) || x.Id.ToString().ToLower() == filter.Search).AsQueryable();
+
+                            break;
+                    }
+                }
+                else
+                {
+                    records = records.Where(x => (x.Request != null && x.Request.ToLower().Contains(filter.Search.ToLower())) || x.Id.ToString().ToLower() == filter.Search || (x.SecurityBookingId.HasValue && x.SecurityBookingId.Value.ToString() == filter.Search)).AsQueryable();
+                }
+            }
 
             var analytics = new Dictionary<string, int>
             {
