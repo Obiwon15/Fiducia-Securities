@@ -22,6 +22,8 @@ namespace RetailCore_Securities_Management.Service.Features.ActivityLogFeatures
             log.Description = model.Description;
             log.ProductId = model.ProductId;
             log.ProductRequestId = model.ProductRequestId;
+            log.Created_By = model.InitiatorName;
+            log.Created_By_Id = model.InitiatorId;
             await _repo.AddAsync(log);
         }
 

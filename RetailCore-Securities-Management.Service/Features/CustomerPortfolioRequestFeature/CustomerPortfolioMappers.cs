@@ -145,15 +145,14 @@ namespace RetailCore_Securities_Management.Service.Features.CustomerPortfolioReq
             request.Approved_By = user.FullName;
             request.Approved_By_Id = user.UserId;
             request.Approved_By_BranchName = user.BranchName;
-            request.Created_By_Branch = user.Branch;
+            request.Approved_By_Branch_Id = user.Branch;
             request.ApprovedOn = DateTime.UtcNow;
-            request.Created_By_BranchName = user.BranchName;
-            request.Created_At = DateTime.UtcNow;
-            request.Created_By = user.FullName;
-            request.Created_By_Id = user.UserId;
-
-            //TODO: Change comment based on request type or pass it as parameter
-            request.LastComment = "Creation of customer portfolio Approved";
+            request.LastComment = request.RequestType switch
+            {
+                RequestType.Create => "Customer Portfolio creation Approved",
+                RequestType.Modify => "Customer Portfolio modification Approved",
+                _ => "Customer Portfolio request Approved"
+            };
         }
 
     }

@@ -148,6 +148,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
 
             await _repo.UpdateAsync(record);
 
+            await _activitylogService.AddLog(new() { Description = $"Security booking withdrawn to draft by {user.FullName}", SecurityBookingId = record.SecurityBookingId, SecurityBookingRequestId = record.Id, MakerName = record.Created_By, MakerId = record.Created_By_Id });
 
             return new AppResponse<Guid>(record.Id, "Request saved as draft", null);
         }
@@ -196,7 +197,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
             rejectrecord.LastComment = rejectmsg;
             await _repo.UpdateAsync(rejectrecord);
 
-            await _activitylogService.AddLog(new() { Description = rejectmsg, SecurityBookingId = rejectrecord?.SecurityBookingId, SecurityBookingRequestId = rejectrecord.Id });
+            await _activitylogService.AddLog(new() { Description = rejectmsg, SecurityBookingId = rejectrecord?.SecurityBookingId, SecurityBookingRequestId = rejectrecord.Id, MakerName = rejectrecord.Created_By, MakerId = rejectrecord.Created_By_Id });
 
             return new AppResponse<bool>(true, $"Security booking {rejectrecord.RequestType.ToString()} rejected", null);
         }
@@ -357,7 +358,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
             request.LastComment = $"Solo Trade approved by {user.FullName}";
             await _repo.UpdateAsync(request);
 
-            await _activitylogService.AddLog(new() { Description = description, SecurityBookingId = securityBooking.Id, SecurityBookingRequestId = request.Id });
+            await _activitylogService.AddLog(new() { Description = description, SecurityBookingId = securityBooking.Id, SecurityBookingRequestId = request.Id, MakerName = request.Created_By, MakerId = request.Created_By_Id });
         }
 
         private async Task<string> BookInterestBearingInstrumentForSoloTrade(SecurityBookingRequest request, AppUser user, string token, NewBookingModel model, SecurityBooking securityBooking, Product product, string description, bool existed, SecurityBooking existingSecurity, string fmdqAccount, string commissionAccount, string custodyChargeAccount, string secAndFmdqAccount)
@@ -768,7 +769,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
 
             await _repo.UpdateAsync(request);
 
-            await _activitylogService.AddLog(new() { Description = "Third Party Settlement approved successfully", SecurityBookingRequestId = request.Id });
+            await _activitylogService.AddLog(new() { Description = "Third Party Settlement approved successfully", SecurityBookingRequestId = request.Id, MakerName = request.Created_By, MakerId = request.Created_By_Id });
 
         }
 
@@ -1550,7 +1551,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
             if (model.BookingType == BookingType.Customer && !securityTransaction.IsFutureTransaction)
                 await UpdateCustomerSecurityPosition(securityTransaction);
 
-            await _activitylogService.AddLog(new() { Description = description, SecurityBookingId = securityBooking.Id, SecurityBookingRequestId = request.Id });
+            await _activitylogService.AddLog(new() { Description = description, SecurityBookingId = securityBooking.Id, SecurityBookingRequestId = request.Id, MakerName = request.Created_By, MakerId = request.Created_By_Id });
             return description;
         }
 
@@ -2415,7 +2416,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
             if (product.ProductType == ProductType.InterestBearing && !existed)
                 await CreateCouponSchedule(securityBooking, product, model.Portfolio_Type_Category.Value);
 
-            await _activitylogService.AddLog(new() { Description = description, SecurityBookingId = securityBooking.Id, SecurityBookingRequestId = request.Id });
+            await _activitylogService.AddLog(new() { Description = description, SecurityBookingId = securityBooking.Id, SecurityBookingRequestId = request.Id, MakerName = request.Created_By, MakerId = request.Created_By_Id });
 
             return description;
         }
@@ -2448,7 +2449,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
             await _securityBookingRepository.UpdateAsync(securityBooking);
             await _repo.UpdateAsync(request);
 
-            await _activitylogService.AddLog(new() { Description = description, SecurityBookingId = securityBooking.Id, SecurityBookingRequestId = request.Id });
+            await _activitylogService.AddLog(new() { Description = description, SecurityBookingId = securityBooking.Id, SecurityBookingRequestId = request.Id, MakerName = request.Created_By, MakerId = request.Created_By_Id });
         }
 
         private static string Approvemsg(RequestStatus status)
@@ -2643,13 +2644,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
             await _repo.UpdateAsync(request);
 
 
-            await _activitylogService.AddLog(new() { Description = description, SecurityBookingRequestId = request.Id });
-
-
-
-
-
-
+            await _activitylogService.AddLog(new() { Description = description, SecurityBookingRequestId = request.Id, MakerName = request.Created_By, MakerId = request.Created_By_Id });
         }
 
         private string GenerateJournalPostId(SecurityBooking booking, SecurityTransaction transaction, Product product)
@@ -2874,7 +2869,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
             }
 
             await HandleTPSBulkTransactionsUpload(request, user, model, securityBooking, product, description, existed, existingSecurity);
-            await _activitylogService.AddLog(new() { Description = "Third Party Settlement approved successfully (Pending posting)", SecurityBookingRequestId = request.Id });
+            await _activitylogService.AddLog(new() { Description = "Third Party Settlement approved successfully (Pending posting)", SecurityBookingRequestId = request.Id, MakerName = request.Created_By, MakerId = request.Created_By_Id });
 
             return securityBooking;
         }

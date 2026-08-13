@@ -19,5 +19,7 @@ namespace RetailCore_Securities_Management.Service.Features.ActivityLogFeatures.
         public Guid? SubPortfolioRequestId { get; set; }
         public Guid? SecurityBookingId { get; set; }
         public Guid? SecurityBookingRequestId { get; set; } // new
+        public string InitiatorName { get; set; }
+        public string InitiatorId { get; set; }
     }
 }
