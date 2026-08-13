@@ -26,6 +26,7 @@ namespace RetailCore_Securities_Management.Service.Features.CustomerTradeFeature
         private readonly IGenericRepository<CustomerTradeGLMapping> _glMappingRepo;
         private readonly IGenericRepository<CustomerPortfolio> _customerPortfolioRepo;
         private readonly IGenericRepository<SubAccount> _subAccountRepo;
+        private readonly IGenericRepository<SecurityBooking> _securityBookingRepo;
         private readonly IBondCalculationService _bondCalc;
         private readonly IAccountEntry _accountEntry;
         private readonly ISecurityActivityLogService _activityLog;
@@ -39,6 +40,7 @@ namespace RetailCore_Securities_Management.Service.Features.CustomerTradeFeature
             IGenericRepository<CustomerTradeGLMapping> glMappingRepo,
             IGenericRepository<CustomerPortfolio> customerPortfolioRepo,
             IGenericRepository<SubAccount> subAccountRepo,
+            IGenericRepository<SecurityBooking> securityBookingRepo,
             IBondCalculationService bondCalc,
             IAccountEntry accountEntry,
             ISecurityActivityLogService activityLog)
@@ -51,6 +53,7 @@ namespace RetailCore_Securities_Management.Service.Features.CustomerTradeFeature
             _glMappingRepo         = glMappingRepo;
             _customerPortfolioRepo = customerPortfolioRepo;
             _subAccountRepo        = subAccountRepo;
+            _securityBookingRepo   = securityBookingRepo;
             _bondCalc              = bondCalc;
             _accountEntry          = accountEntry;
             _activityLog           = activityLog;
@@ -87,7 +90,7 @@ namespace RetailCore_Securities_Management.Service.Features.CustomerTradeFeature
             var dirtyValue   = DirtyValue(calc);
 
             if (isBuy)
-                await EnsureSubPortfolioSufficiencyAsync(model.SubPortfolioId!.Value, model.FaceValue!.Value);
+                await EnsureSubPortfolioSufficiencyAsync(model.SubPortfolioId!.Value, product, model.FaceValue!.Value);
             else
                 await EnsureSubPortfolioActiveAsync(model.SubPortfolioId!.Value);
 
@@ -174,11 +177,25 @@ namespace RetailCore_Securities_Management.Service.Features.CustomerTradeFeature
             var portfolioCategory = await ResolvePortfolioCategoryOrThrow(sub, category);
             var premiumDiscount   = ProRataPremiumDiscount(sub, model.FaceValue!.Value);
 
-            sub.TotalFaceValue -= model.FaceValue!.Value;
-            sub.TotalBookValue -= calc.CleanValue;
-            sub.TotalPremium   -= premiumDiscount.Premium;
-            sub.TotalDiscount  -= premiumDiscount.Discount;
-            await _subPortfolioRepo.UpdateAsync(sub);
+            // sub.TotalFaceValue -= model.FaceValue!.Value;
+            // sub.TotalBookValue -= calc.CleanValue;
+            // sub.TotalPremium   -= premiumDiscount.Premium;
+            // sub.TotalDiscount  -= premiumDiscount.Discount;
+            // await _subPortfolioRepo.UpdateAsync(sub);
+
+            // Customer buys from treasury, so treasury's own position shrinks — mirrors
+            // PortFolioBalancing.porfolioUpdateForSell, applied directly to this security's
+            // booking instead of the sub-portfolio aggregate.
+            var treasuryBooking = await _securityBookingRepo.GetBy(b =>
+                b.ProductId == product.Id && b.SubPortfolioId == sub.Id)
+                ?? throw new ValidationException(
+                    $"Treasury booking for '{product.SecurityName}' not found in sub-portfolio '{sub.SubPortfolioName}'.");
+
+            treasuryBooking.FaceValue -= model.FaceValue!.Value;
+            treasuryBooking.BookValue -= calc.CleanValue;
+            treasuryBooking.Premium   -= premiumDiscount.Premium;
+            treasuryBooking.Discount  -= premiumDiscount.Discount;
+            await _securityBookingRepo.UpdateAsync(treasuryBooking);
 
             await UpsertHoldingAsync(customerId, product.Id, category, model, calc, tradeAccrual, user);
 
@@ -246,11 +263,25 @@ namespace RetailCore_Securities_Management.Service.Features.CustomerTradeFeature
             var portfolioCategory = await ResolvePortfolioCategoryOrThrow(sub, category);
             var premiumDiscount   = ProRataPremiumDiscount(sub, model.FaceValue!.Value);
 
-            sub.TotalFaceValue += model.FaceValue!.Value;
-            sub.TotalBookValue += calc.CleanValue;
-            sub.TotalPremium   += premiumDiscount.Premium;
-            sub.TotalDiscount  += premiumDiscount.Discount;
-            await _subPortfolioRepo.UpdateAsync(sub);
+            // sub.TotalFaceValue += model.FaceValue!.Value;
+            // sub.TotalBookValue += calc.CleanValue;
+            // sub.TotalPremium   += premiumDiscount.Premium;
+            // sub.TotalDiscount  += premiumDiscount.Discount;
+            // await _subPortfolioRepo.UpdateAsync(sub);
+
+            // Customer sells to treasury, so treasury's own position grows — mirrors the
+            // CounterParty branch of PortFolioBalancing.porfolioUpdateForBuy, applied directly
+            // to this security's booking instead of the sub-portfolio aggregate.
+            var treasuryBooking = await _securityBookingRepo.GetBy(b =>
+                b.ProductId == product.Id && b.SubPortfolioId == sub.Id)
+                ?? throw new ValidationException(
+                    $"Treasury booking for '{product.SecurityName}' not found in sub-portfolio '{sub.SubPortfolioName}'.");
+
+            treasuryBooking.FaceValue += model.FaceValue!.Value;
+            treasuryBooking.BookValue += calc.CleanValue;
+            treasuryBooking.Premium   += premiumDiscount.Premium;
+            treasuryBooking.Discount  += premiumDiscount.Discount;
+            await _securityBookingRepo.UpdateAsync(treasuryBooking);
 
             await _accountEntry.CustomerTrade_Sell(
                 gl, portfolioCategory, sub.PortfolioCategory,
@@ -407,14 +438,20 @@ namespace RetailCore_Securities_Management.Service.Features.CustomerTradeFeature
                 throw new ValidationException($"Treasury sub-portfolio '{sub.SubPortfolioName}' is not active.");
         }
 
-        private async Task EnsureSubPortfolioSufficiencyAsync(Guid subPortfolioId, decimal faceValue)
+        private async Task EnsureSubPortfolioSufficiencyAsync(Guid subPortfolioId, Product product, decimal faceValue)
         {
             var sub = await _subPortfolioRepo.GetByIdAsync(subPortfolioId)
                 ?? throw new ValidationException($"Treasury sub-portfolio '{subPortfolioId}' not found.");
 
             if (sub.Status != SubPortfolioStatus.Active)
                 throw new ValidationException($"Treasury sub-portfolio '{sub.SubPortfolioName}' is not active.");
-            if (sub.TotalFaceValue < faceValue)
+
+            var treasuryBooking = await _securityBookingRepo.GetBy(b =>
+                b.ProductId == product.Id && b.SubPortfolioId == sub.Id)
+                ?? throw new ValidationException(
+                    $"Treasury booking for '{product.SecurityName}' not found in sub-portfolio '{sub.SubPortfolioName}'.");
+
+            if (treasuryBooking.FaceValue < faceValue)
                 throw new ValidationException(
                     $"Treasury sub-portfolio '{sub.SubPortfolioName}' has insufficient face value.");
         }

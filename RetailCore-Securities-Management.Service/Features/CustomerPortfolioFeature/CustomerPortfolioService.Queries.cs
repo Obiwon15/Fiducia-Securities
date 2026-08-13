@@ -31,6 +31,11 @@ namespace RetailCore_Securities_Management.Service.Features.CustomerPortfolioFea
                             records = records.Where(c => c.PortfolioCode.ToLower() == filter.Search.ToLower()).AsQueryable();
 
                             break;
+
+                        case CustomerPortfolioFilterParam.CustomerId:
+                            records = records.Where(c => (c.CustomerId != null && c.CustomerId.ToLower() == filter.Search.ToLower()) || (c.CustomerNumber != null && c.CustomerNumber.ToLower().Contains(filter.Search.ToLower()))).AsQueryable();
+
+                            break;
                     }
                 }
                 else

@@ -1372,15 +1372,22 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
             var totalBookValue = holdingBookings.Sum(BvOf);
             var totalMtm = holdingBookings.Sum(b => b.Mtm_Adjustment_Amount);
             var totalFaceValue = holdingBookings.Sum(TotalFaceOf);
-            var settledBookValue = holdingBookings.Where(b => b.SettlementStatus == SettlementStatus.Settled).Sum(BvOf);
-            var unsettledBookValue = holdingBookings.Where(b => b.SettlementStatus == SettlementStatus.UnSettled).Sum(BvOf);
+            //var settledBookValue = holdingBookings.Where(b => b.SettlementStatus == SettlementStatus.Settled).Sum(BvOf);
+            //var unsettledBookValue = holdingBookings.Where(b => b.SettlementStatus == SettlementStatus.UnSettled).Sum(BvOf);
+            var settledBookValue = holdingBookings.Sum(SettledBookOf);
+            var unsettledBookValue = holdingBookings.Sum(PendingBookOf);
+            var totalBookOverall = settledBookValue + unsettledBookValue;
             var totalAccruedInt = holdingBookings.Sum(b => b.AccruedInterest);
 
             // Settled / Unsettled Market Value: pro-rate total MTM by settlement split
-            var settledMtm = totalBookValue > 0 && settledBookValue > 0
-                ? totalMtm * (settledBookValue / totalBookValue)
-                : 0m;
-            var unsettledMtm = totalMtm - settledMtm;
+            //var settledMtm = totalBookValue > 0 && settledBookValue > 0
+            //    ? totalMtm * (settledBookValue / totalBookValue)
+            //    : 0m;
+            //var unsettledMtm = totalMtm - settledMtm;
+
+            // Only settled positions are marked to market; unsettled lots carry no MTM.
+            var settledMtm = totalMtm;
+            var unsettledMtm = 0m;
 
             // Unrealized P&L = FVPL + HTM MTM; Unrealized OCI = FVOCI MTM
             var fvociMtm = holdingBookings
@@ -1402,8 +1409,10 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
 
             var bankWideData = new BankWideData
             {
-                TotalMarketValue = Math.Round(totalBookValue + totalMtm, 2),
-                TotalBookValue = Math.Round(totalBookValue, 2),
+                //TotalMarketValue = Math.Round(totalBookValue + totalMtm, 2),
+                //TotalBookValue = Math.Round(totalBookValue, 2),
+                TotalMarketValue = Math.Round(totalBookOverall + totalMtm, 2),
+                TotalBookValue = Math.Round(totalBookOverall, 2),
                 TotalFaceValue = Math.Round(totalFaceValue, 2),
                 WeightedAverageCost = WeightedAverageCostOf(holdingBookings),
                 SettledBookValue = Math.Round(settledBookValue, 2),
@@ -1472,8 +1481,13 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                 var catMtm = catHoldings.Sum(b => b.Mtm_Adjustment_Amount);
 
                 // Derive settled / unsettled splits from SettlementStatus (DB columns always 0)
-                var settledBV = catHoldings.Where(b => b.SettlementStatus == SettlementStatus.Settled).Sum(BvOf);
-                var unsettledBV = catHoldings.Where(b => b.SettlementStatus == SettlementStatus.UnSettled).Sum(BvOf);
+                //var settledBV = catHoldings.Where(b => b.SettlementStatus == SettlementStatus.Settled).Sum(BvOf);
+                //var unsettledBV = catHoldings.Where(b => b.SettlementStatus == SettlementStatus.UnSettled).Sum(BvOf);
+
+                // Settled = FaceValue/BookValue columns; Unsettled = UnsettledFaceValue/UnsettledBookValue.
+                var settledBV = catHoldings.Sum(SettledBookOf);
+                var unsettledBV = catHoldings.Sum(PendingBookOf);
+                var totalBV = settledBV + unsettledBV;
 
                 //var settledFV = catHoldings.Where(b => b.SettlementStatus == SettlementStatus.Settled).Sum(b => b.FaceValue);
                 //var unsettledFV = catHoldings.Where(b => b.SettlementStatus == SettlementStatus.UnSettled).Sum(b => b.FaceValue);
@@ -1483,12 +1497,16 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                 var totalFV = catHoldings.Sum(TotalFaceOf);
 
                 // Market value S/U/T: pro-rate total MTM by book-value split
-                var settledMV = bv > 0 && settledBV > 0
-                    ? settledBV + catMtm * (settledBV / bv)
-                    : settledBV;
-                var unsettledMV = bv > 0 && unsettledBV > 0
-                    ? unsettledBV + catMtm * (unsettledBV / bv)
-                    : unsettledBV;
+                //var settledMV = bv > 0 && settledBV > 0
+                //    ? settledBV + catMtm * (settledBV / bv)
+                //    : settledBV;
+                //var unsettledMV = bv > 0 && unsettledBV > 0
+                //    ? unsettledBV + catMtm * (unsettledBV / bv)
+                //    : unsettledBV;
+
+                // Only settled positions are marked to market; unsettled lots carry no MTM.
+                var settledMV = settledBV + catMtm;
+                var unsettledMV = unsettledBV;
 
                 // Weighted average EIR: Σ(BookValue × PortfolioEIR) / ΣBookValue
                 var eirNumerator = catHoldings.Sum(b => b.PortfolioEIR * BvOf(b));
@@ -1508,8 +1526,10 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                 {
                     Portfolio = Label(cat),
                     FaceValue = new SutValue { Settled = Math.Round(settledFV, 2), Unsettled = Math.Round(unsettledFV, 2), Total = Math.Round(totalFV, 2) },
-                    BookValue = new SutValue { Settled = Math.Round(settledBV, 2), Unsettled = Math.Round(unsettledBV, 2), Total = Math.Round(bv, 2) },
-                    MarketValue = new SutValue { Settled = Math.Round(settledMV, 2), Unsettled = Math.Round(unsettledMV, 2), Total = Math.Round(bv + catMtm, 2) },
+                    //BookValue = new SutValue { Settled = Math.Round(settledBV, 2), Unsettled = Math.Round(unsettledBV, 2), Total = Math.Round(bv, 2) },
+                    //MarketValue = new SutValue { Settled = Math.Round(settledMV, 2), Unsettled = Math.Round(unsettledMV, 2), Total = Math.Round(bv + catMtm, 2) },
+                    BookValue = new SutValue { Settled = Math.Round(settledBV, 2), Unsettled = Math.Round(unsettledBV, 2), Total = Math.Round(totalBV, 2) },
+                    MarketValue = new SutValue { Settled = Math.Round(settledMV, 2), Unsettled = Math.Round(unsettledMV, 2), Total = Math.Round(settledMV + unsettledMV, 2) },
                     UnrealizedPLOrOCI = Math.Round(catMtm, 2),
                     RealizedPL = realizedPL,
                     AccruedInterest = Math.Round(catHoldings.Sum(b => b.AccruedInterest), 2),

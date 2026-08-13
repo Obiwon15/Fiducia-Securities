@@ -963,6 +963,9 @@ namespace Settlement_Processor.Service
             // still book their whole face onto the booking) UnsettledFaceValue is 0, so this is a no-op.
             booking.UnsettledFaceValue = Math.Max(0m, booking.UnsettledFaceValue - trade.FaceValue);
 
+            // Move the lot's pending book value into the settled BookValue (recalculated below).
+            booking.UnsettledBookValue = Math.Max(0m, booking.UnsettledBookValue - trade.BookValue);
+
             if (trade.BookingType == BookingType.CouterParty)
             {
                 // Counter-party buy: increases position
