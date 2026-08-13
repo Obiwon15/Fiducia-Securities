@@ -41,7 +41,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
             return records;
         }
 
-        private IQueryable<SecurityBookingRequest> ApplySearchFilters(GetSecurityBookingRequestFilters filter, IQueryable<SecurityBookingRequest> records)
+        private static IQueryable<SecurityBookingRequest> ApplySearchFilters(GetSecurityBookingRequestFilters filter, IQueryable<SecurityBookingRequest> records)
         {
             if (string.IsNullOrWhiteSpace(filter.Search))
                 return records;
