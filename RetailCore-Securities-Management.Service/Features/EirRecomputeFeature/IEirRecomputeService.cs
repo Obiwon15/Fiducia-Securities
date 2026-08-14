@@ -30,9 +30,14 @@ namespace RetailCore_Securities_Management.Service.Features.EirRecomputeFeature
 
     public class EirRecomputeResult
     {
-        public int SuccessCount  { get; set; }
-        public int FailedCount   { get; set; }
-        public int SkippedCount  { get; set; }
+        public int SuccessCount { get; set; }
+        public int FailedCount { get; set; }
+        public int SkippedCount { get; set; }
+        // Human-readable "[bookingId] SecurityCode: reason" lines — surfaced in the activity-log Errors.
         public List<string> FailureDetails { get; set; } = new();
+        // Structured per-holding failure records so the EIR activity log's Log Object is never empty
+        // (the settlement roll-up points here for detail). Also lets the caller bubble EIR failure
+        // reasons up into the Trade Settlement activity log.
+        public List<LogObject> FailureLogObjects { get; set; } = new();
     }
 }

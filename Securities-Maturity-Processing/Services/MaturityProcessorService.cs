@@ -88,8 +88,12 @@ namespace Securities_Maturity_Processing.Services
         public async Task<string> ProcessMaturingSecuritiesAsync(EocRequestModel model)
         {
             var coreBankingDate = DateOnly.TryParse(model?.coreBankingDate, out var parsedDate)
-                ? parsedDate
-                : DateOnly.FromDateTime(DateTime.Now);
+           ? parsedDate
+           : DateOnly.FromDateTime(DateTime.Now);
+
+            _logger.LogInformation(
+                "Maturity Processing started — RunId: {RunId}, Date: {Date}, RequestPayload: {Payload}",
+                model.eocRunId, model.coreBankingDate, LogObjectFactory.SafeSerialize(model));
 
             await _eocLogService.PublishEocActivityLog(new EocActivityLogModel
             {
@@ -103,7 +107,7 @@ namespace Securities_Maturity_Processing.Services
                 TotalSuccessful = 0,
                 TotalFailed = 0,
                 IsSuccess = true,
-                LogObjects = new List<LogObject>()
+                LogObjects = new List<LogObject> { LogObjectFactory.RequestPayload(model) }
             });
 
             // ── Record stage start and gate on the previous stages (Valuation, Interest) ──
@@ -791,9 +795,15 @@ namespace Securities_Maturity_Processing.Services
             journal.approvedBy = Environment.GetEnvironmentVariable(EnvNames.EodUser);
             journal.postedBy = journal.approvedBy;
             journal.InitiatedBy = journal.approvedBy;
-            journal.InitiatedByBranchCode = booking.Created_By_Branch ?? Guid.Empty.ToString();
-            journal.PostedByBranchCode = journal.InitiatedByBranchCode;
-            journal.ApprovedByBranchCode = booking.Approved_By_BranchName ?? Guid.Empty.ToString();
+            // CAMS rejects a blank branch code, and Created_By_Branch may be "" (not null) so `??` won't
+            // catch it. Use the booking's originating branch CODE for all three (Approved_By_BranchName is
+            // a display NAME, not a code), falling back to a non-blank placeholder.
+            var maturityBranchCode = string.IsNullOrWhiteSpace(booking.Created_By_Branch)
+                ? Guid.Empty.ToString()
+                : booking.Created_By_Branch;
+            journal.InitiatedByBranchCode = maturityBranchCode;
+            journal.PostedByBranchCode = maturityBranchCode;
+            journal.ApprovedByBranchCode = maturityBranchCode;
 
             var journalRsp = await PostJournalInternal(journal);
 

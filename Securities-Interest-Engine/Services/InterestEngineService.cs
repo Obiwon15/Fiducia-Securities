@@ -56,6 +56,8 @@ namespace Securities_Interest_Engine.Services
 
         private const decimal BalanceTolerance = 0.000001m;
         private const decimal MinAmortizationThreshold = 0.01m;
+        // Max seconds to wait for the system-user auth token before failing the run fast.
+        private const int AuthTimeoutSeconds = 45;
 
         public InterestEngineService(
             ILogger<InterestEngineService> logger,
@@ -94,12 +96,13 @@ namespace Securities_Interest_Engine.Services
             var startedAt = DateTime.UtcNow;
 
             _logger.LogInformation(
-                "Interest Engine started — RunId: {RunId}, Date: {Date}",
-                model.eocRunId, businessDate);
+                "Interest Engine started — RunId: {RunId}, Date: {Date}, RequestPayload: {Payload}",
+                model.eocRunId, businessDate, LogObjectFactory.SafeSerialize(model));
 
             await PublishLog(model, "Initiated",
                 $"Interest Engine started for date {businessDate} (RunId {model.eocRunId}).",
-                hasEnded: false, success: 0, failed: 0, isSuccess: true);
+                hasEnded: false, success: 0, failed: 0, isSuccess: true,
+                logObjects: new List<LogObject> { LogObjectFactory.RequestPayload(model) });
 
             try
             {
@@ -166,7 +169,27 @@ namespace Securities_Interest_Engine.Services
                     .ToDictionary(p => p.Id, p => p);
 
                 // ── 4. Get auth token once ───────────────────────────────────────
-                var token = await _loginService.SystemUserLogin(model);
+                // Breadcrumbs bracket the external auth call: if the log shows "requesting system-user
+                // token" but never "token obtained", the engine is blocked on the auth service
+                // (AUTH_SERVICE_API_URL). If it shows "token obtained" but no per-holding "processed"
+                // lines follow, it is blocked on the first journal post (CAMS_POST_JOURNAL_API_URL).
+                // Either external call uses the default 100s HttpClient timeout before it throws.
+                _logger.LogInformation(
+                    "Interest Engine: {Count} holding(s) to process for {Date}; requesting system-user token " +
+                    "from the auth service — RunId: {RunId}", pending.Count, today, model.eocRunId);
+
+                // Bounded so a hung/unreachable auth service fails fast with a terminal "Failed"
+                // instead of sitting in "Processing" on the 100s HttpClient default.
+                var loginTask = _loginService.SystemUserLogin(model);
+                if (await Task.WhenAny(loginTask, Task.Delay(TimeSpan.FromSeconds(AuthTimeoutSeconds))) != loginTask)
+                    throw new TimeoutException(
+                        $"System-user login did not respond within {AuthTimeoutSeconds}s — the auth service " +
+                        "(AUTH_SERVICE_API_URL) is unreachable or slow from this environment.");
+                var token = await loginTask;
+
+                _logger.LogInformation(
+                    "Interest Engine: system-user token obtained; beginning journal posting for {Count} holding(s) " +
+                    "— RunId: {RunId}", pending.Count, model.eocRunId);
                 var eodUser = Environment.GetEnvironmentVariable(EnvNames.EodUser) ?? "SYSTEM";
 
                 // ── 5. Process each holding ──────────────────────────────────────
@@ -452,9 +475,9 @@ namespace Securities_Interest_Engine.Services
                 approvedBy = eodUser,
                 postedBy = eodUser,
                 InitiatedBy = eodUser,
-                InitiatedByBranchCode = model.branchName ?? Guid.Empty.ToString(),
-                PostedByBranchCode = model.branchName ?? Guid.Empty.ToString(),
-                ApprovedByBranchCode = model.branchName ?? Guid.Empty.ToString(),
+                InitiatedByBranchCode = model.ResolveJournalBranchCode(),
+                PostedByBranchCode = model.ResolveJournalBranchCode(),
+                ApprovedByBranchCode = model.ResolveJournalBranchCode(),
             };
 
             couponJournal.AddDebitEntry(new Debitentry
@@ -510,9 +533,9 @@ namespace Securities_Interest_Engine.Services
                 approvedBy = eodUser,
                 postedBy = eodUser,
                 InitiatedBy = eodUser,
-                InitiatedByBranchCode = model.branchName ?? Guid.Empty.ToString(),
-                PostedByBranchCode = model.branchName ?? Guid.Empty.ToString(),
-                ApprovedByBranchCode = model.branchName ?? Guid.Empty.ToString(),
+                InitiatedByBranchCode = model.ResolveJournalBranchCode(),
+                PostedByBranchCode = model.ResolveJournalBranchCode(),
+                ApprovedByBranchCode = model.ResolveJournalBranchCode(),
             };
 
             if (isPremium)
@@ -631,10 +654,10 @@ namespace Securities_Interest_Engine.Services
             return basis switch
             {
                 CountBasis.Actual_Actual => 1m / (DateTime.IsLeapYear(year) ? 366m : 365m),
-                CountBasis.Actual_365    => 1m / 365m,
-                CountBasis.Thirty_360    => 1m / 360m,
-                CountBasis.Actual_360    => 1m / 360m,
-                _                        => 1m / 365m
+                CountBasis.Actual_365 => 1m / 365m,
+                CountBasis.Thirty_360 => 1m / 360m,
+                CountBasis.Actual_360 => 1m / 360m,
+                _ => 1m / 365m
             };
         }
 
@@ -660,7 +683,7 @@ namespace Securities_Interest_Engine.Services
 
         private static void ValidateBalance(JournalPostModel journal, string label, Guid bookingId)
         {
-            var totalDebits  = journal.debitEntries.Sum(d => d.debitAmount);
+            var totalDebits = journal.debitEntries.Sum(d => d.debitAmount);
             var totalCredits = journal.creditEntries.Sum(c => c.creditAmount);
             if (Math.Abs(totalDebits - totalCredits) > BalanceTolerance)
                 throw new ValidationException(

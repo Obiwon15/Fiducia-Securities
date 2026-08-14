@@ -48,6 +48,8 @@ namespace Securities_OCI_Recycling_Job.Services
 
         private const decimal BalanceTolerance = 0.000001m;
         private const decimal MinRecyclingThreshold = 0.01m;
+        // Max seconds to wait for the system-user auth token before failing the run fast.
+        private const int AuthTimeoutSeconds = 45;
 
         public OciRecyclingService(
             ILogger<OciRecyclingService> logger,
@@ -82,17 +84,18 @@ namespace Securities_OCI_Recycling_Job.Services
         public async Task ProcessAsync(EocRequestModel model)
         {
             var processingDate = DateOnly.TryParse(model?.coreBankingDate, out var parsedDate)
-                ? parsedDate
-                : DateOnly.FromDateTime(DateTime.Now);
+         ? parsedDate
+         : DateOnly.FromDateTime(DateTime.Now);
 
             _logger.LogInformation(
-                "OCI Recycling Engine started — RunId: {RunId}, Date: {Date}",
-                model.eocRunId, processingDate);
+                "OCI Recycling Engine started — RunId: {RunId}, Date: {Date}, RequestPayload: {Payload}",
+                model.eocRunId, processingDate, LogObjectFactory.SafeSerialize(model));
 
             await PublishLog(model, "Initiated",
                 $"OCI Recycling Engine started for date {processingDate} (RunId {model.eocRunId}). " +
                 "Scope: settled FVOCI sells not yet recycled.",
-                hasEnded: false, success: 0, failed: 0, isSuccess: true);
+                hasEnded: false, success: 0, failed: 0, isSuccess: true,
+                logObjects: new List<LogObject> { LogObjectFactory.RequestPayload(model) });
 
             // Hoisted so the fatal-error handler can still report progress and persist the audit trail.
             int successCount = 0;
@@ -176,8 +179,14 @@ namespace Securities_OCI_Recycling_Job.Services
                 var products = (await _productRepo.GetAsync(p => productIds.Contains(p.Id)))
                     .ToDictionary(p => p.Id, p => p);
 
-                // Build a token once — reused for every journal posting in this run.
-                var token = await _loginService.SystemUserLogin(model);
+                // Build a token once — reused for every journal posting in this run. Bounded so a
+                // hung/unreachable auth service fails fast with a terminal "Failed".
+                var loginTask = _loginService.SystemUserLogin(model);
+                if (await Task.WhenAny(loginTask, Task.Delay(TimeSpan.FromSeconds(AuthTimeoutSeconds))) != loginTask)
+                    throw new TimeoutException(
+                        $"System-user login did not respond within {AuthTimeoutSeconds}s — the auth service " +
+                        "(AUTH_SERVICE_API_URL) is unreachable or slow from this environment.");
+                var token = await loginTask;
                 var eodUser = Environment.GetEnvironmentVariable(EnvNames.EodUser) ?? "SYSTEM";
 
                 // When the Valuation stage completed with errors, load the set of holdings that WERE
@@ -560,9 +569,9 @@ namespace Securities_OCI_Recycling_Job.Services
                 approvedBy = eodUser,
                 postedBy = eodUser,
                 InitiatedBy = eodUser,
-                InitiatedByBranchCode = model.branchName ?? Guid.Empty.ToString(),
-                PostedByBranchCode = model.branchName ?? Guid.Empty.ToString(),
-                ApprovedByBranchCode = model.branchName ?? Guid.Empty.ToString(),
+                InitiatedByBranchCode = model.ResolveJournalBranchCode(),
+                PostedByBranchCode = model.ResolveJournalBranchCode(),
+                ApprovedByBranchCode = model.ResolveJournalBranchCode(),
             };
 
             if (isGain)

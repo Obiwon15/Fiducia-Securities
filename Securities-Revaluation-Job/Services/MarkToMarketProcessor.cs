@@ -1,8 +1,9 @@
-﻿using RetailCore_Securities_Management.Domain.Entities.MarkToMarket;
+﻿using Microsoft.Extensions.Configuration;
+using RetailCore_Securities_Management.Domain.Common;
+using RetailCore_Securities_Management.Domain.Entities;
 using RetailCore_Securities_Management.Domain.Entities.Booking;
 using RetailCore_Securities_Management.Domain.Entities.GLMapping;
-using RetailCore_Securities_Management.Domain.Entities;
-using RetailCore_Securities_Management.Domain.Common;
+using RetailCore_Securities_Management.Domain.Entities.MarkToMarket;
 using RetailCore_Securities_Management.Domain.Models;
 using RetailCore_Securities_Management.Infrastructure;
 using RetailCore_Securities_Management.Service.Features.EocLogFeature;
@@ -14,7 +15,7 @@ using RetailCore_Securities_Management.Service.Util;
 using Securities.Functions.Features.Discounts;
 using System.ComponentModel.DataAnnotations;
 using System.Globalization;
-using Microsoft.Extensions.Configuration;
+using System.Runtime.InteropServices.Marshalling;
 using System.Text.Json;
 
 namespace Securities_Revaluation_Job.Services
@@ -34,6 +35,8 @@ namespace Securities_Revaluation_Job.Services
         private readonly ILoginService _loginService;
         private readonly IConfiguration _configuration;
         private readonly IEodStageService _eodStage;
+        // Max seconds to wait for the system-user auth token before failing the run fast.
+        private const int AuthTimeoutSeconds = 45;
 
         public MarkToMarketProcessor(
             ILogger<MarkToMarketProcessor> logger,
@@ -68,12 +71,12 @@ namespace Securities_Revaluation_Job.Services
         public async Task ProcessAsync(EocRequestModel model)
         {
             var businessDate = DateOnly.TryParse(model.coreBankingDate, out var parsedDate)
-                ? parsedDate
-                : DateOnly.FromDateTime(DateTime.Now);
+               ? parsedDate
+               : DateOnly.FromDateTime(DateTime.Now);
 
             _logger.LogInformation(
-                "Mark-to-Market Processing started - RunId: {RunId}, Date: {Date}, ForceRerun: {ForceRerun}",
-                model.eocRunId, businessDate, model.ForceRerun);
+                "Mark-to-Market Processing started - RunId: {RunId}, Date: {Date}, ForceRerun: {ForceRerun}, RequestPayload: {Payload}",
+                model.eocRunId, businessDate, model.ForceRerun, LogObjectFactory.SafeSerialize(model));
 
             await _eocLogService.PublishEocActivityLog(new EocActivityLogModel
             {
@@ -87,7 +90,7 @@ namespace Securities_Revaluation_Job.Services
                 TotalSuccessful = 0,
                 TotalFailed = 0,
                 IsSuccess = true,
-                LogObjects = new List<LogObject>()
+                LogObjects = new List<LogObject> { LogObjectFactory.RequestPayload(model) }
             });
 
             // ── Record stage start and gate on the previous stage (Interest Engine) ──
@@ -131,15 +134,15 @@ namespace Securities_Revaluation_Job.Services
                 // ValuationStatus — otherwise a day with no market prices reads as a clean run here and
                 // only surfaces as a blocking exception at the Snapshot & Freeze gate.
                 var statusBookings = await _bookingRepo.GetAsync(b => !b.Deleted && b.ValuationDate == businessDate);
-                var missingPrice     = statusBookings.Count(b => b.ValuationStatus == ValuationStatus.Failed_Missing_Price);
+                var missingPrice = statusBookings.Count(b => b.ValuationStatus == ValuationStatus.Failed_Missing_Price);
                 var failedValidation = statusBookings.Count(b => b.ValuationStatus == ValuationStatus.Failed_Validation);
-                var skipped          = statusBookings.Count(b => b.ValuationStatus == ValuationStatus.Skipped);
+                var skipped = statusBookings.Count(b => b.ValuationStatus == ValuationStatus.Skipped);
 
                 var details =
                     $"Valuation produced {entries.Count} entry(ies): {valued} valued, {failedValuations} failed."
-                    + (missingPrice     > 0 ? $" {missingPrice} missing market price."       : "")
-                    + (failedValidation > 0 ? $" {failedValidation} failed validation."       : "")
-                    + (skipped          > 0 ? $" {skipped} skipped."                          : "");
+                    + (missingPrice > 0 ? $" {missingPrice} missing market price." : "")
+                    + (failedValidation > 0 ? $" {failedValidation} failed validation." : "")
+                    + (skipped > 0 ? $" {skipped} skipped." : "");
 
                 await _eodStage.CompleteStageAsync(EodStage.Valuation, model, businessDate, new EodStageOutcome
                 {
@@ -699,11 +702,18 @@ namespace Securities_Revaluation_Job.Services
             journal.approvedBy = eodUser;
             journal.postedBy = eodUser;
             journal.InitiatedBy = eodUser;
-            journal.InitiatedByBranchCode = model.branchName ?? Guid.Empty.ToString();
+            journal.InitiatedByBranchCode = model.ResolveJournalBranchCode();
             journal.PostedByBranchCode = journal.InitiatedByBranchCode;
-            journal.ApprovedByBranchCode = model.branchName ?? Guid.Empty.ToString();
+            journal.ApprovedByBranchCode = model.ResolveJournalBranchCode();
 
-            var token = await _loginService.SystemUserLogin(model);
+            // Bounded so a hung/unreachable auth service fails fast (surfaces via the caller's
+            // try/catch as a terminal "Failed") instead of stalling on the 100s HttpClient default.
+            var loginTask = _loginService.SystemUserLogin(model);
+            if (await Task.WhenAny(loginTask, Task.Delay(TimeSpan.FromSeconds(AuthTimeoutSeconds))) != loginTask)
+                throw new TimeoutException(
+                    $"System-user login did not respond within {AuthTimeoutSeconds}s — the auth service " +
+                    "(AUTH_SERVICE_API_URL) is unreachable or slow from this environment.");
+            var token = await loginTask;
             var postResult = await _journalPostService.PostJournal(journal, null, token.access);
 
             _logger.LogInformation(
