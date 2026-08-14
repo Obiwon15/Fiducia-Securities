@@ -29,6 +29,9 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
 {
     public partial class SecurityBookingService : ISecurityBookingService
     {
+        private static readonly object SecurityBookingNumberLock = new();
+        private static DateTime _lastSecurityBookingNumberTimestampUtc = DateTime.MinValue;
+
         private readonly IGenericRepository<SecurityBooking> _repo;
         private readonly IGenericRepository<SecurityBookingRequest> _repoRequest;
         private readonly ISecurityActivityLogService _activitylogService;
@@ -204,7 +207,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
             }
 
             if (model.RequestId is null)
-                await _repoRequest.AddAsync(request);
+                await AddSecurityBookingRequestAsync(request);
             else
                 await _repoRequest.UpdateAsync(request);
 
@@ -229,6 +232,31 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
             }
 
             return request;
+        }
+
+        private static string GenerateSecurityBookingNumber()
+        {
+            lock (SecurityBookingNumberLock)
+            {
+                var nowUtc = DateTime.UtcNow;
+                if (nowUtc <= _lastSecurityBookingNumberTimestampUtc)
+                {
+                    nowUtc = _lastSecurityBookingNumberTimestampUtc.AddMilliseconds(1);
+                }
+
+                _lastSecurityBookingNumberTimestampUtc = nowUtc;
+                return "SBR-" + nowUtc.ToString("ddMMyyyyHHmmssfff");
+            }
+        }
+
+        private async Task AddSecurityBookingRequestAsync(SecurityBookingRequest request)
+        {
+            if (string.IsNullOrWhiteSpace(request.SecurityBookingNumber))
+            {
+                request.SecurityBookingNumber = GenerateSecurityBookingNumber();
+            }
+
+            await _repoRequest.AddAsync(request);
         }
 
         private async Task<(bool status, string message, SecurityBookingRequest data)> SaveRequest(NewBookingModel model, RequestType requestType, string actiontype, AppUser user, string token)
@@ -279,7 +307,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
             booking.MapToBooking(model);
 
             if (request.Id == Guid.Empty)
-                await _repoRequest.AddAsync(request);
+                await AddSecurityBookingRequestAsync(request);
             else
                 await _repoRequest.UpdateAsync(request);
 
@@ -334,7 +362,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
             booking.MapToBooking(model);
 
             if (request.Id == Guid.Empty)
-                await _repoRequest.AddAsync(request);
+                await AddSecurityBookingRequestAsync(request);
             else
                 await _repoRequest.UpdateAsync(request);
 
@@ -1691,7 +1719,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
             booking.MapToBooking(model);
 
             if (request.Id == Guid.Empty)
-                await _repoRequest.AddAsync(request);
+                await AddSecurityBookingRequestAsync(request);
             else
                 await _repoRequest.UpdateAsync(request);
          

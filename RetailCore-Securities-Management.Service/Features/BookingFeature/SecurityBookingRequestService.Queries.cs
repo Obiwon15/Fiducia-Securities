@@ -51,16 +51,13 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                 return records.Where(x =>
                     (x.Request != null && x.Request.ToLower().Contains(filter.Search.ToLower())) ||
                     x.Id.ToString().ToLower() == filter.Search ||
-                    (x.SecurityBookingId.HasValue && x.SecurityBookingId.Value.ToString() == filter.Search));
+                    (x.SecurityBookingNumber != null && x.SecurityBookingNumber.ToLower().Contains(filter.Search.ToLower())));
             }
 
             switch (filter.FilterParam)
             {
                 case SecurityBookingFilterParam.SecurityCode:
-                    if (Guid.TryParse(filter.Search, out var searchGuid))
-                    {
-                        records = records.Where(c => c.SecurityBookingId.HasValue && c.SecurityBookingId.Value == searchGuid);
-                    }
+                    records = records.Where(c => c.SecurityBookingNumber != null && c.SecurityBookingNumber.ToLower().Contains(filter.Search.ToLower()));
                     break;
 
                 case SecurityBookingFilterParam.SecurityName:
