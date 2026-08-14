@@ -30,5 +30,17 @@ namespace RetailCore_Securities_Management.Domain.Models
         /// Use for EOD re-runs after GL posting failures.
         /// </summary>
         public bool ForceRerun { get; set; } = false;
+
+        /// <summary>
+        /// The branch code to stamp on journal postings (Initiated/Posted/ApprovedByBranchCode).
+        /// CAMS rejects a BLANK branch code, and the frontend commonly sends branchName="" — the old
+        /// `branchName ?? Guid.Empty` pattern failed because "" is not null, so the empty string was
+        /// sent and every journal was rejected ("InitiatedByBranchCode is a required field").
+        /// Prefer the real branchCode ("HQ"), then branchName, then a non-blank placeholder.
+        /// </summary>
+        public string ResolveJournalBranchCode() =>
+            !string.IsNullOrWhiteSpace(branchCode) ? branchCode
+            : !string.IsNullOrWhiteSpace(branchName) ? branchName
+            : System.Guid.Empty.ToString();
     }
 }
