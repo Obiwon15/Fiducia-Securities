@@ -82,8 +82,8 @@ namespace Securities_OCI_Recycling_Job.Services
         public async Task ProcessAsync(EocRequestModel model)
         {
             var processingDate = DateOnly.TryParse(model?.coreBankingDate, out var parsedDate)
-           ? parsedDate
-           : DateOnly.FromDateTime(DateTime.Now);
+                ? parsedDate
+                : DateOnly.FromDateTime(DateTime.Now);
 
             _logger.LogInformation(
                 "OCI Recycling Engine started — RunId: {RunId}, Date: {Date}",
@@ -448,8 +448,8 @@ namespace Securities_OCI_Recycling_Job.Services
 
                 // ── 6. Build a rich, per-record activity log ─────────────────────
                 var processedRecords = ociRecords.Where(r => r.RecyclingStatus == OciRecyclingStatus.Processed).ToList();
-                var skippedRecords   = ociRecords.Where(r => r.RecyclingStatus == OciRecyclingStatus.Skipped).ToList();
-                var failedRecords    = ociRecords.Where(r => r.RecyclingStatus == OciRecyclingStatus.Failed).ToList();
+                var skippedRecords = ociRecords.Where(r => r.RecyclingStatus == OciRecyclingStatus.Skipped).ToList();
+                var failedRecords = ociRecords.Where(r => r.RecyclingStatus == OciRecyclingStatus.Failed).ToList();
 
                 var totalRecycled = processedRecords.Sum(r => r.OciRecycledAmount);
                 var gainCount = processedRecords.Count(r => r.RecyclingType == OciRecyclingType.Gain);
@@ -460,11 +460,18 @@ namespace Securities_OCI_Recycling_Job.Services
                         $"{r.SecurityCode}/{r.SellTransactionId}: {DeriveStep(r)} — {r.ErrorMessage}"))
                     : null;
 
+                // A "pending" record (holding not valued this date — Valuation Engine partial) did NOT
+                // recycle and will retry once Valuation completes. It is NOT a clean outcome: the stage
+                // flags it (Pending > 0 → CompletedWithErrors), so the activity log must agree rather than
+                // report the run "Successful". Broken out from Skipped so the message is unambiguous.
+                var genuinelySkipped = skippedRecords.Count - pendingCount;
+                var ociClean = failedCount == 0 && pendingCount == 0;
+
                 var summaryMessage =
                     $"OCI Recycling completed for {processingDate:dd-MMM-yyyy} (RunId {model.eocRunId}). " +
                     $"Sells evaluated: {ociRecords.Count} across {fvociBookings.Count} FVOCI holding(s). " +
                     $"Recycled: {processedRecords.Count} (Gains: {gainCount}, Losses: {lossCount}), " +
-                    $"Skipped: {skippedRecords.Count}, Failed: {failedRecords.Count}. " +
+                    $"Skipped: {genuinelySkipped}, Deferred (pending re-run): {pendingCount}, Failed: {failedRecords.Count}. " +
                     $"Total OCI recycled to P&L: {totalRecycled:N2}.";
 
                 _logger.LogInformation(
@@ -476,7 +483,7 @@ namespace Securities_OCI_Recycling_Job.Services
                 {
                     Eligible = ociRecords.Count,
                     Processed = successCount,
-                    Skipped = skippedRecords.Count - pendingCount,
+                    Skipped = genuinelySkipped,
                     Failed = failedCount,
                     Pending = pendingCount,
                     Details = summaryMessage,
@@ -484,10 +491,10 @@ namespace Securities_OCI_Recycling_Job.Services
                 });
 
                 await PublishLog(model,
-                    failedCount == 0 ? "Successful" : "PartialFailure",
+                    ociClean ? "Successful" : "PartialFailure",
                     summaryMessage,
                     hasEnded: true, success: successCount, failed: failedCount,
-                    isSuccess: failedCount == 0,
+                    isSuccess: ociClean,
                     logObjects: MapToLogObjects(ociRecords),
                     errors: errorSummary);
             }
@@ -679,12 +686,11 @@ namespace Securities_OCI_Recycling_Job.Services
         //    return matches.FirstOrDefault();
         //}
 
-        //private Task<PortfolioCategory?> ResolveGlMapping(SecurityBooking booking, Product product) =>
-        //    PortfolioCategoryResolver.ResolveAsync(_portfolioCategoryRepo, Portfolio_Type_Category.FVOCI, product.InstrumentName);
+        private Task<PortfolioCategory?> ResolveGlMapping(SecurityBooking booking, Product product) =>
+            PortfolioCategoryResolver.ResolveAsync(
+                _portfolioCategoryRepo, Portfolio_Type_Category.FVOCI,
+                product.InterestBearingInstrumentType, product.InstrumentName);
 
-        private Task<PortfolioCategory?> ResolveGlMapping(SecurityBooking booking, Product product) => PortfolioCategoryResolver.ResolveAsync(
-         _portfolioCategoryRepo, Portfolio_Type_Category.FVOCI,
-         product.InterestBearingInstrumentType, product.InstrumentName);
         private async Task PublishLog(EocRequestModel model, string status, string message,
             bool hasEnded, int success, int failed, bool isSuccess,
             List<LogObject>? logObjects = null, string? errors = null)

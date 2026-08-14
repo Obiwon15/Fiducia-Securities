@@ -61,8 +61,13 @@ namespace Settlement_Processor.Service.Models
         public int TotalTradesSkipped { get; set; }
         public int TotalBucketsProcessed { get; set; }
         public int TotalBucketsFailed { get; set; }
+        // Phase 3 (EIR recompute) outcome — folded into the SettlementAndEir stage completion so
+        // an EIR recompute failure is not silently reported as a clean settlement run.
+        public int EirRecomputed { get; set; }
+        public int EirFailed { get; set; }
+        public int EirSkipped { get; set; }
         public List<BucketResult> BucketResults { get; set; } = new();
-        public bool IsSuccess => TotalBucketsFailed == 0 && TotalTradesFailed == 0;
+        public bool IsSuccess => TotalBucketsFailed == 0 && TotalTradesFailed == 0 && EirFailed == 0;
     }
 
     /// <summary>
