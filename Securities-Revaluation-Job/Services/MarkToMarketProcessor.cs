@@ -67,15 +67,19 @@ namespace Securities_Revaluation_Job.Services
 
         public async Task ProcessAsync(EocRequestModel model)
         {
+            var businessDate = DateOnly.TryParse(model.coreBankingDate, out var parsedDate)
+                ? parsedDate
+                : DateOnly.FromDateTime(DateTime.Now);
+
             _logger.LogInformation(
                 "Mark-to-Market Processing started - RunId: {RunId}, Date: {Date}, ForceRerun: {ForceRerun}",
-                model.eocRunId, model.coreBankingDate, model.ForceRerun);
+                model.eocRunId, businessDate, model.ForceRerun);
 
             await _eocLogService.PublishEocActivityLog(new EocActivityLogModel
             {
                 RequestModel = model,
                 ActivityStatus = "Initiated",
-                LogMessage = $"Mark-to-Market EOC process has started for date {model.coreBankingDate}",
+                LogMessage = $"Mark-to-Market EOC process has started for date {businessDate}",
                 LogLevel = LogLevel.Information.ToString(),
                 AuditLogToken = "Null",
                 ImpactedDatabaseTables = new List<string> { "SecurityBookings", "MarkToMarketInstruments", "SubPortfolios" },
@@ -85,8 +89,6 @@ namespace Securities_Revaluation_Job.Services
                 IsSuccess = true,
                 LogObjects = new List<LogObject>()
             });
-
-            var businessDate = DateOnly.FromDateTime(DateTime.Parse(model.coreBankingDate, CultureInfo.InvariantCulture));
 
             // ── Record stage start and gate on the previous stage (Interest Engine) ──
             await _eodStage.BeginStageAsync(EodStage.Valuation, model, businessDate);

@@ -59,9 +59,9 @@ namespace Settlement_Processor.Service
             var batch = new SettlementBatchResult
             {
                 BatchId = model?.eocRunId ?? Guid.NewGuid(),
-                BusinessDate = !string.IsNullOrEmpty(model?.coreBankingDate)
-                    ? DateOnly.Parse(model.coreBankingDate)
-                    : DateOnly.FromDateTime(DateTime.Now),
+                BusinessDate = DateOnly.TryParse(model?.coreBankingDate, out var parsedDate)
+                ? parsedDate
+                : DateOnly.FromDateTime(DateTime.Now),
                 StartedAt = DateTime.UtcNow
             };
 
@@ -136,6 +136,12 @@ namespace Settlement_Processor.Service
                     batch.BusinessDate,
                     batch.BatchId.ToString(),
                     model);
+
+                // Fold the Phase 3 outcome into the batch so stage completion + activity log
+                // reflect EIR failures (batch.IsSuccess also keys off EirFailed).
+                batch.EirRecomputed = eirResult.SuccessCount;
+                batch.EirFailed = eirResult.FailedCount;
+                batch.EirSkipped = eirResult.SkippedCount;
 
                 _logger.LogInformation(
                     "Phase 3 EIR Recompute — Success={S}, Failed={F}, Skipped={Sk}",
@@ -962,7 +968,6 @@ namespace Settlement_Processor.Service
             // below. Floor at zero to stay safe against any drift. For discount instruments (which
             // still book their whole face onto the booking) UnsettledFaceValue is 0, so this is a no-op.
             booking.UnsettledFaceValue = Math.Max(0m, booking.UnsettledFaceValue - trade.FaceValue);
-
             // Move the lot's pending book value into the settled BookValue (recalculated below).
             booking.UnsettledBookValue = Math.Max(0m, booking.UnsettledBookValue - trade.BookValue);
 
@@ -1312,9 +1317,31 @@ namespace Settlement_Processor.Service
                 ? string.Join(" | ", failures.Select(f =>
                     $"{f.SecurityCode}/{f.TransactionId}: {f.Step} — {f.Error}"))
                 : null;
+
+            // Phase 3 (EIR recompute) is part of THIS combined stage. Fold its failure count into
+            // the batch-completion summary + stage outcome so an EIR failure is not reported as a
+            // clean run. Per-holding EIR detail is published separately by the EIR Recompute log.
+            var totalStageFailed = batch.TotalTradesFailed + batch.EirFailed;
+            if (batch.EirFailed > 0)
+            {
+                failureLogObjects.Add(new LogObject
+                {
+                    recordStatus = "Failed",
+                    processingStep = "EIR Recompute (Phase 3)",
+                    reasonForFailure = $"{batch.EirFailed} holding EIR recompute(s) failed — see the 'EIR Recompute' activity log for per-holding detail."
+                });
+            }
+            var eirReason = batch.EirFailed > 0
+                ? $"EIR recompute failed for {batch.EirFailed} holding(s) — see the 'EIR Recompute' activity log for per-holding detail."
+                : null;
+            var combinedFailureReason = string.Join(" || ",
+                new[] { failureSummary, eirReason }.Where(s => !string.IsNullOrEmpty(s)));
+            if (string.IsNullOrEmpty(combinedFailureReason)) combinedFailureReason = null;
+
             var settlementMessage =
                 $"Trade Settlement completed. Settled:{batch.TotalTradesSettled}, Failed:{batch.TotalTradesFailed}, Skipped:{batch.TotalTradesSkipped}."
-                + (failures.Any() ? $" First failure: {failures[0].SecurityCode}/{failures[0].TransactionId} — {failures[0].Step}: {failures[0].Error}" : "");
+                + $" EIR Recompute: recomputed {batch.EirRecomputed}, failed {batch.EirFailed}, skipped {batch.EirSkipped}."
+                + (failures.Any() ? $" First settlement failure: {failures[0].SecurityCode}/{failures[0].TransactionId} — {failures[0].Step}: {failures[0].Error}" : "");
 
             // Publish to EOC audit system if model provided
             if (model != null)
@@ -1331,9 +1358,9 @@ namespace Settlement_Processor.Service
                         ImpactedDatabaseTables = new List<string> { "SecurityBookings", "SecurityTransactions" },
                         HasActivityRunEnded = true,
                         TotalSuccessful = batch.TotalTradesSettled,
-                        TotalFailed = batch.TotalTradesFailed,
+                        TotalFailed = totalStageFailed,
                         IsSuccess = batch.IsSuccess,
-                        Errors = failureSummary,
+                        Errors = combinedFailureReason,
                         LogObjects = failureLogObjects
                     });
                 }
@@ -1348,10 +1375,11 @@ namespace Settlement_Processor.Service
                     Eligible = batch.TotalTradesFetched,
                     Processed = batch.TotalTradesSettled,
                     Skipped = batch.TotalTradesSkipped,
-                    Failed = batch.TotalTradesFailed,
-                    Details = $"Settlement+EIR: fetched {batch.TotalTradesFetched}, settled {batch.TotalTradesSettled}, " +
-                              $"failed {batch.TotalTradesFailed}, skipped {batch.TotalTradesSkipped}.",
-                    FailureReason = failureSummary
+                    Failed = totalStageFailed,
+                    Details = $"Settlement: fetched {batch.TotalTradesFetched}, settled {batch.TotalTradesSettled}, " +
+                              $"failed {batch.TotalTradesFailed}, skipped {batch.TotalTradesSkipped}. " +
+                              $"EIR Recompute: recomputed {batch.EirRecomputed}, failed {batch.EirFailed}, skipped {batch.EirSkipped}.",
+                    FailureReason = combinedFailureReason
                 });
             }
         }

@@ -75,10 +75,9 @@ public class CouponPaymentEodService : ICouponPaymentEodService
 
     public async Task ProcessAsync(EocRequestModel model, CancellationToken cancellationToken = default)
     {
-        //var processingDate = DateOnly.Parse(model.coreBankingDate);
         var processingDate = DateOnly.TryParse(model?.coreBankingDate, out var parsedDate)
-                ? parsedDate
-                : DateOnly.FromDateTime(DateTime.Now);
+            ? parsedDate
+            : DateOnly.FromDateTime(DateTime.Now);
 
         var batchId = $"CPNPAY_{processingDate:yyyyMMdd}_{model.eocRunId.ToString("N")[..8]}";
 
@@ -405,14 +404,22 @@ public class CouponPaymentEodService : ICouponPaymentEodService
             recordsPersisted = true;
 
             // ── Build a rich, per-record activity log ─────────────────────────
-            var settled     = eodRecords.Count(r => r.PaymentStatus == CouponPaymentEodStatus.Settled);
-            var partial     = eodRecords.Count(r => r.PaymentStatus == CouponPaymentEodStatus.PartiallySettled);
-            var defaulted   = eodRecords.Count(r => r.PaymentStatus == CouponPaymentEodStatus.Defaulted);
+            var settled = eodRecords.Count(r => r.PaymentStatus == CouponPaymentEodStatus.Settled);
+            var partial = eodRecords.Count(r => r.PaymentStatus == CouponPaymentEodStatus.PartiallySettled);
+            var defaulted = eodRecords.Count(r => r.PaymentStatus == CouponPaymentEodStatus.Defaulted);
             var failedItems = eodRecords.Where(r => r.PaymentStatus == CouponPaymentEodStatus.Failed).ToList();
 
-            var totalDue      = eodRecords.Sum(r => r.CouponDue);
+            var totalDue = eodRecords.Sum(r => r.CouponDue);
             var totalReceived = eodRecords.Sum(r => r.CouponReceived);
             var totalOutstanding = eodRecords.Sum(r => r.OutstandingCoupon);
+
+            // Headline buckets, shared by the stage completion AND the activity log so they never
+            // diverge. A Defaulted coupon (issuer did not pay) is a business exception the run must
+            // surface — it counts as a non-clean outcome, NOT a success. (Previously the activity log
+            // reported defaulted coupons under `successCount` and marked the run "Successful", while
+            // the stage row was correctly CompletedWithErrors — the two disagreed.)
+            var couponProcessed = settled + partial;
+            var couponFailed = failedItems.Count + defaulted;
 
             var errorSummary = (defaulted > 0 || failedItems.Any())
                 ? string.Join(" | ", eodRecords
@@ -434,18 +441,18 @@ public class CouponPaymentEodService : ICouponPaymentEodService
             await _eodStage.CompleteStageAsync(EodStage.CouponPayment, model, processingDate, new EodStageOutcome
             {
                 Eligible = eodRecords.Count,
-                Processed = settled + partial,
+                Processed = couponProcessed,
                 Skipped = skippedCount,
-                Failed = failedItems.Count + defaulted,
+                Failed = couponFailed,
                 Details = summaryMessage,
                 FailureReason = errorSummary
             });
 
             await PublishLog(model,
-                failedCount == 0 ? "Successful" : "PartialFailure",
+                couponFailed == 0 ? "Successful" : "PartialFailure",
                 summaryMessage,
-                hasEnded: true, success: successCount, failed: failedCount,
-                isSuccess: failedCount == 0,
+                hasEnded: true, success: couponProcessed, failed: couponFailed,
+                isSuccess: couponFailed == 0,
                 logObjects: MapToLogObjects(eodRecords),
                 errors: errorSummary);
         }
@@ -540,7 +547,7 @@ public class CouponPaymentEodService : ICouponPaymentEodService
         });
 
         // Validate balance
-        var totalDebits  = journal.debitEntries.Sum(d => d.debitAmount);
+        var totalDebits = journal.debitEntries.Sum(d => d.debitAmount);
         var totalCredits = journal.creditEntries.Sum(c => c.creditAmount);
         if (Math.Abs(totalDebits - totalCredits) > BalanceTolerance)
             throw new ValidationException(
