@@ -85,23 +85,21 @@ namespace Securities_Interest_Engine.Services
 
         public async Task ProcessAsync(EocRequestModel model)
         {
+            // Stage tracking keys on the orchestrator's business date so the whole chain lines up,
+            // even though accruals below are stamped with today's date.
+            var businessDate = DateOnly.TryParse(model?.coreBankingDate, out var parsedDate)
+                ? parsedDate
+                : DateOnly.FromDateTime(DateTime.Now);
+
             var startedAt = DateTime.UtcNow;
 
             _logger.LogInformation(
                 "Interest Engine started — RunId: {RunId}, Date: {Date}",
-                model.eocRunId, model.coreBankingDate);
+                model.eocRunId, businessDate);
 
             await PublishLog(model, "Initiated",
-                $"Interest Engine started for date {model.coreBankingDate} (RunId {model.eocRunId}).",
+                $"Interest Engine started for date {businessDate} (RunId {model.eocRunId}).",
                 hasEnded: false, success: 0, failed: 0, isSuccess: true);
-
-            // Stage tracking keys on the orchestrator's business date so the whole chain lines up,
-            // even though accruals below are stamped with today's date.
-            //var businessDate = DateOnly.FromDateTime(DateTime.Parse(model.coreBankingDate, CultureInfo.InvariantCulture));
- 
-            var businessDate = DateOnly.TryParse(model?.coreBankingDate, out var parsedDate)
-                ? parsedDate
-                : DateOnly.FromDateTime(DateTime.Now);
 
             try
             {

@@ -59,9 +59,9 @@ namespace Settlement_Processor.Service
             var batch = new SettlementBatchResult
             {
                 BatchId = model?.eocRunId ?? Guid.NewGuid(),
-                BusinessDate = !string.IsNullOrEmpty(model?.coreBankingDate)
-                    ? DateOnly.Parse(model.coreBankingDate)
-                    : DateOnly.FromDateTime(DateTime.Now),
+                BusinessDate = DateOnly.TryParse(model?.coreBankingDate, out var parsedDate)
+                ? parsedDate
+                : DateOnly.FromDateTime(DateTime.Now),
                 StartedAt = DateTime.UtcNow
             };
 

@@ -78,6 +78,7 @@ public class CouponPaymentEodService : ICouponPaymentEodService
         var processingDate = DateOnly.TryParse(model?.coreBankingDate, out var parsedDate)
             ? parsedDate
             : DateOnly.FromDateTime(DateTime.Now);
+
         var batchId = $"CPNPAY_{processingDate:yyyyMMdd}_{model.eocRunId.ToString("N")[..8]}";
 
         _logger.LogInformation(

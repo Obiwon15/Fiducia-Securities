@@ -82,8 +82,8 @@ namespace Securities_OCI_Recycling_Job.Services
         public async Task ProcessAsync(EocRequestModel model)
         {
             var processingDate = DateOnly.TryParse(model?.coreBankingDate, out var parsedDate)
-         ? parsedDate
-         : DateOnly.FromDateTime(DateTime.Now);
+                ? parsedDate
+                : DateOnly.FromDateTime(DateTime.Now);
 
             _logger.LogInformation(
                 "OCI Recycling Engine started — RunId: {RunId}, Date: {Date}",
