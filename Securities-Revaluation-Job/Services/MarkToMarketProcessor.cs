@@ -124,29 +124,64 @@ namespace Securities_Revaluation_Job.Services
             {
                 await ProcessMtmAdjustments(model);
 
-                // Derive stage tallies from the valuation entries this run produced for the date.
-                var entries = await _valuationEntryRepo.GetAsync(v => v.BusinessDate == businessDate && !v.Deleted);
-                var valued = entries.Count(e => e.IsSuccessful);
-                var failedValuations = entries.Count(e => !e.IsSuccessful);
-
-                // Missing-price / validation-failed / skipped holdings do NOT produce a valuation entry,
-                // so they are invisible in the entry counts above. Surface them from the booking
-                // ValuationStatus — otherwise a day with no market prices reads as a clean run here and
-                // only surfaces as a blocking exception at the Snapshot & Freeze gate.
+                // ALL tallies are PER-BOOKING (from ValuationStatus) — retry-stable. Counting valued/
+                // failed from valuation ENTRIES was wrong: a re-run re-processes every non-Valued booking
+                // and APPENDS new entries, so entry-based counts inflate on each retry (why a retry read
+                // "12 failed" when only 6 bookings actually failed). statusBookings = every booking MTM
+                // touched this date; each carries a terminal ValuationStatus, so this is the truth.
                 var statusBookings = await _bookingRepo.GetAsync(b => !b.Deleted && b.ValuationDate == businessDate);
+                var valued = statusBookings.Count(b => b.ValuationStatus == ValuationStatus.Valued);
+                var failedValuations = statusBookings.Count(b => b.ValuationStatus == ValuationStatus.Failed);
                 var missingPrice = statusBookings.Count(b => b.ValuationStatus == ValuationStatus.Failed_Missing_Price);
                 var failedValidation = statusBookings.Count(b => b.ValuationStatus == ValuationStatus.Failed_Validation);
                 var skipped = statusBookings.Count(b => b.ValuationStatus == ValuationStatus.Skipped);
+                var touched = valued + failedValuations + missingPrice + failedValidation + skipped;
+                var missingInstruments = statusBookings
+                    .Where(b => b.ValuationStatus == ValuationStatus.Failed_Missing_Price)
+                    .Select(b => b.SecurityName).Distinct().Count();
 
                 var details =
-                    $"Valuation produced {entries.Count} entry(ies): {valued} valued, {failedValuations} failed."
-                    + (missingPrice > 0 ? $" {missingPrice} missing market price." : "")
+                    $"Valuation touched {touched} holding(s): {valued} valued, {failedValuations} failed."
+                    + (missingPrice > 0 ? $" {missingPrice} missing market price ({missingInstruments} instrument(s))." : "")
                     + (failedValidation > 0 ? $" {failedValidation} failed validation." : "")
                     + (skipped > 0 ? $" {skipped} skipped." : "");
 
+                // Per-booking failure detail so the activity log spells out WHY holdings failed (was an
+                // empty Log Object). Hard failures listed individually; missing-price is rolled up per
+                // INSTRUMENT — the actionable unit, since one uploaded price clears all its holdings.
+                var failureLogObjects = statusBookings
+                    .Where(b => b.ValuationStatus is ValuationStatus.Failed or ValuationStatus.Failed_Validation)
+                    .Select(b => new LogObject
+                    {
+                        bookingId = b.Id.ToString(),
+                        securityCode = b.SecurityCode,
+                        instrumentName = b.SecurityName,
+                        recordStatus = b.ValuationStatus.ToString(),
+                        processingStep = "Mark-to-Market Valuation",
+                        reasonForFailure = b.ValuationStatus == ValuationStatus.Failed_Validation
+                            ? "Validation failed — GL mapping / sub-category unresolved, or invalid FVOCI short."
+                            : "Valuation or journal-posting error (see the app log for the exception)."
+                    })
+                    .ToList();
+                failureLogObjects.AddRange(statusBookings
+                    .Where(b => b.ValuationStatus == ValuationStatus.Failed_Missing_Price)
+                    .GroupBy(b => b.SecurityName ?? "(no SecurityName)")
+                    .Select(g => new LogObject
+                    {
+                        instrumentName = g.Key,
+                        securityCode = g.First().SecurityCode,
+                        recordStatus = "Failed_Missing_Price",
+                        processingStep = "Mark-to-Market Valuation",
+                        reasonForFailure =
+                            $"No active market price for '{g.Key}' — {g.Count()} holding(s) affected. Check " +
+                            "MarkToMarketInstruments: exact InstrumentName match to the booking SecurityName, " +
+                            "IsActive=true, NewPrice>0, RevaluationDate<=business date."
+                    }));
+                var boundedFailureLogs = failureLogObjects.Take(500).ToList();
+
                 await _eodStage.CompleteStageAsync(EodStage.Valuation, model, businessDate, new EodStageOutcome
                 {
-                    Eligible = entries.Count + missingPrice + failedValidation + skipped,
+                    Eligible = touched,
                     Processed = valued,
                     Failed = failedValuations + missingPrice + failedValidation,
                     Skipped = skipped,
@@ -171,8 +206,10 @@ namespace Securities_Revaluation_Job.Services
                     TotalSuccessful = valued,
                     TotalFailed = failedValuations + missingPrice + failedValidation,
                     IsSuccess = !hasIssues,
-                    Errors = missingPrice > 0 ? $"{missingPrice} FVPL/FVOCI position(s) missing a market price for {businessDate}." : null,
-                    LogObjects = new List<LogObject>()
+                    Errors = missingPrice > 0
+                        ? $"{missingPrice} FVPL/FVOCI position(s) across {missingInstruments} instrument(s) missing a market price for {businessDate}."
+                        : (failedValuations + failedValidation > 0 ? $"{failedValuations + failedValidation} holding(s) failed valuation for {businessDate}." : null),
+                    LogObjects = boundedFailureLogs
                 });
             }
             catch (Exception ex)
