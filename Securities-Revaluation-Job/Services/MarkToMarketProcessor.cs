@@ -312,7 +312,6 @@ namespace Securities_Revaluation_Job.Services
             int successCount = 0;
             int failedCount = 0;
             var bookingsToUpdate = new List<SecurityBooking>();
-            var consumedInstruments = new List<MarkToMarketInstrument>();
             var valuationEntries = new List<SecurityValuationEodEntry>();
 
             foreach (var booking in valuableBookings)
@@ -467,7 +466,6 @@ namespace Securities_Revaluation_Job.Services
                         booking.OciReserve += movementToPost;
 
                     bookingsToUpdate.Add(booking);
-                    consumedInstruments.Add(mtmInstrument);
 
                     valuationEntries.Add(new SecurityValuationEodEntry
                     {
@@ -558,19 +556,13 @@ namespace Securities_Revaluation_Job.Services
                     "Persisted {Count} booking updates — RunId: {RunId}", bookingsToUpdate.Count, model.eocRunId);
             }
 
-            // ── Mark consumed instruments so they are not reused next run ────────
-            if (consumedInstruments.Any())
-            {
-                var distinctConsumed = consumedInstruments
-                    .GroupBy(i => i.Id)
-                    .Select(g => g.First())
-                    .ToList();
-
-                foreach (var i in distinctConsumed)
-                    i.IsActive = false;
-
-                await _mtmInstrumentRepo.UpdateRangeAsync(distinctConsumed);
-            }
+            // Prices are NOT retired after use — a price CARRIES FORWARD and is reused on every
+            // subsequent run/day until a newer price (later RevaluationDate) is uploaded for the same
+            // instrument. Retiring them (IsActive=false after one use) defeated the "reuse most recent
+            // price" policy: an instrument with no fresh price for the day would have no active price and
+            // fail Failed_Missing_Price, forcing a re-upload every day and blocking Snapshot & Freeze.
+            // Newest-wins is handled at read time (instrumentsByName picks the latest RevaluationDate);
+            // a genuinely superseded price is simply never selected, so no explicit retirement is needed.
 
             // ── Persist valuation audit entries ────────────────────────────────────
             if (valuationEntries.Any())
