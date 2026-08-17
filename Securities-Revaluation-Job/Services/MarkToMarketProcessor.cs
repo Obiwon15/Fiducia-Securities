@@ -309,6 +309,21 @@ namespace Securities_Revaluation_Job.Services
             var products = (await _productRepo.GetAsync(p => productIds.Contains(p.Id)))
                 .ToDictionary(p => p.Id, p => p);
 
+            // ── 3a. Acquire the system-user auth token ONCE for the whole run ─────
+            // Previously PostValuationJournal logged in per holding — one auth round-trip for
+            // every valued booking (500+ on a full run). That hammered the auth service and
+            // produced sporadic timeouts that failed otherwise-valid holdings (the transient
+            // "Valuation or journal-posting error" holdings that cleared on retry). Fetch once
+            // here — matching the Interest Engine / OCI pattern — with a bounded wait so an
+            // unreachable auth service fails the whole run fast and cleanly (caught by the outer
+            // handler and recorded as a single stage Failure) rather than per holding.
+            var loginTask = _loginService.SystemUserLogin(model);
+            if (await Task.WhenAny(loginTask, Task.Delay(TimeSpan.FromSeconds(AuthTimeoutSeconds))) != loginTask)
+                throw new TimeoutException(
+                    $"System-user login did not respond within {AuthTimeoutSeconds}s — the auth service " +
+                    "(AUTH_SERVICE_API_URL) is unreachable or slow from this environment.");
+            var runToken = await loginTask;
+
             int successCount = 0;
             int failedCount = 0;
             var bookingsToUpdate = new List<SecurityBooking>();
@@ -447,7 +462,7 @@ namespace Securities_Revaluation_Job.Services
                     // is written and the holding is never left as Pending with a posted GL entry.
                     var journalResult = await PostValuationJournal(
                         portfolioCategory, product, booking,
-                        movementToPost, isShortPosition, model);
+                        movementToPost, isShortPosition, model, runToken.access);
 
                     booking.FairValue = currentFairValue;
                     booking.UnrealisedGainLoss = movementToPost;
@@ -591,7 +606,8 @@ namespace Securities_Revaluation_Job.Services
             SecurityBooking booking,
             decimal movementToPost,
             bool isShortPosition,
-            EocRequestModel model)
+            EocRequestModel model,
+            string accessToken)
         {
             var absAmount = Math.Abs(movementToPost);
 
@@ -735,15 +751,9 @@ namespace Securities_Revaluation_Job.Services
             journal.PostedByBranchCode = journal.InitiatedByBranchCode;
             journal.ApprovedByBranchCode = model.ResolveJournalBranchCode();
 
-            // Bounded so a hung/unreachable auth service fails fast (surfaces via the caller's
-            // try/catch as a terminal "Failed") instead of stalling on the 100s HttpClient default.
-            var loginTask = _loginService.SystemUserLogin(model);
-            if (await Task.WhenAny(loginTask, Task.Delay(TimeSpan.FromSeconds(AuthTimeoutSeconds))) != loginTask)
-                throw new TimeoutException(
-                    $"System-user login did not respond within {AuthTimeoutSeconds}s — the auth service " +
-                    "(AUTH_SERVICE_API_URL) is unreachable or slow from this environment.");
-            var token = await loginTask;
-            var postResult = await _journalPostService.PostJournal(journal, null, token.access);
+            // Auth token is acquired once per run by the caller (ProcessMtmAdjustments) and passed in,
+            // instead of logging in per holding — see the "3a" note there.
+            var postResult = await _journalPostService.PostJournal(journal, null, accessToken);
 
             _logger.LogInformation(
                 "Journal posted — Instrument: {Name}, Portfolio: {Portfolio}, Movement: {Movement}, " +
