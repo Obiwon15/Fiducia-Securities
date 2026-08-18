@@ -415,7 +415,8 @@ namespace RetailCore_Securities_Management.Service.Features.EocLogFeature
                     sortCode = model.RequestModel.sortCode,
                     totalSuccessful = model.TotalSuccessful,
                     totalFailed = model.TotalFailed,
-                    totalCount = model.TotalSuccessful + model.TotalFailed,
+                    totalSkipped = model.TotalSkipped,
+                    totalCount = model.TotalSuccessful + model.TotalFailed + model.TotalSkipped,
                     hasActivityRunEnded = model.HasActivityRunEnded,
                     isRetry = model.RequestModel.isRetry,
                 };
