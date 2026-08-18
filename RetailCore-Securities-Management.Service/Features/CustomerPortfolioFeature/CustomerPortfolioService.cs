@@ -216,6 +216,8 @@ namespace RetailCore_Securities_Management.Service.Features.CustomerPortfolioFea
             {
                 request.MetaInfo = JsonSerializer.Serialize(model, options);
                 request.RequestStatus = RequestStatus.InReview;
+                await _repoRequest.UpdateAsync(request);
+                await _activitylogService.AddLog(new() { Description = description, CustomerPortfolioId = null, CustomerPortfolioRequestId = request.Id });
             }
 
             return (true, "Request saved", request);

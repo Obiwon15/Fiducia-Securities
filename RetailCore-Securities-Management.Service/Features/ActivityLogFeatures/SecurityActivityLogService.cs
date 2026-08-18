@@ -34,7 +34,7 @@ namespace RetailCore_Securities_Management.Service.Features.ActivityLogFeatures
 
         public async Task<PagedResponse<IReadOnlyList<SecurityActivityLog>>> GetLogBySecurityBookingId(Guid securityBookingId)
         {
-            var records = await _logRepo.GetAllQueryable(l => l.SecurityBookingId == securityBookingId);
+            var records = await _logRepo.GetAllQueryable(l => l.SecurityBookingId == securityBookingId || l.SecurityBookingRequestId == securityBookingId);
             var pagedData = records.GetPaginatedReponseAsync(1, records.Count());
 
             return new PagedResponse<IReadOnlyList<SecurityActivityLog>>("Success",pagedData,records.Count());
