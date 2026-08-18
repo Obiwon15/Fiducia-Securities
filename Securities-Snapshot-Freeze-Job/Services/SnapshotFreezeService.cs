@@ -462,9 +462,13 @@ public class SnapshotFreezeService : ISnapshotFreezeService
             !t.Deleted)).ToList();
         var tradesByBooking = todaysTrades.GroupBy(t => t.SecurityBookingId).ToDictionary(g => g.Key, g => g.ToList());
 
+        // Latest record per booking (append-only — one row per Interest Engine run), matching every
+        // other audit lookup here. Plain ToDictionary(keySelector) would also THROW on a duplicate key
+        // if the engine ever wrote two rows for the same booking + accrual date.
         var interestByBooking = (await _interestEngineRepo.GetAsync(x =>
             bookingIds.Contains(x.SecurityBookingId) && x.AccrualDate == businessDate))
-            .ToDictionary(x => x.SecurityBookingId);
+            .GroupBy(x => x.SecurityBookingId)
+            .ToDictionary(g => g.Key, g => g.OrderByDescending(x => x.Created_At).First());
 
         var valuationByBooking = (await _valuationRepo.GetAsync(x =>
             bookingIds.Contains(x.SecurityBookingId) && x.BusinessDate == businessDate))
@@ -517,10 +521,15 @@ public class SnapshotFreezeService : ISnapshotFreezeService
             var closingFaceValue = booking.FaceValue;
             var openingFaceValue = closingFaceValue - purchases + sales + maturedAmount;
 
-            // Prefer the Interest Engine's own audit record (authoritative for that booking's
-            // day); fall back to the booking's current value when nothing accrued today.
+            // Opening book value comes from the Interest Engine's audit record (the amortised value at
+            // the start of the day), falling back to the current value when nothing accrued today.
             var openingBookValue = interest?.OpeningBookValue ?? booking.BookValue;
-            var closingBookValue = interest?.ClosingBookValue ?? booking.BookValue;
+            // Closing book value is the booking's CURRENT persisted value — it reflects every engine
+            // that ran today, in order. Do NOT take the Interest Engine's ClosingBookValue: for FVPL it
+            // is an intermediate, pre-MTM figure (Valuation overwrites BookValue with fair value after
+            // the Interest Engine), and a stale/garbage interest record must not leak into the snapshot
+            // (an old bad-EIR record summed a sub-portfolio to ~₦1e17 while the booking was ₦302,505).
+            var closingBookValue = booking.BookValue;
 
             var openingEir = eirAudit?.PreviousEIR ?? booking.PortfolioEIR;
             var closingEir = eirAudit?.NewEIR ?? booking.PortfolioEIR;
@@ -939,6 +948,7 @@ public class SnapshotFreezeService : ISnapshotFreezeService
             reasonForFailure = reason
         }).ToList();
 }
+
 
 
 /* using RetailCore_Securities_Management.Domain.Common;
