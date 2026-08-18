@@ -330,7 +330,22 @@ public class SnapshotFreezeService : ISnapshotFreezeService
     {
         var exceptions = new List<string>();
 
-        var failedValuations = await _valuationRepo.GetAsync(x => x.BusinessDate == businessDate && !x.IsSuccessful);
+        //var failedValuations = await _valuationRepo.GetAsync(x => x.BusinessDate == businessDate && !x.IsSuccessful);
+
+        // Count the CURRENT per-booking valuation status, NOT the append-only SecurityValuationEodEntry
+        // audit rows. Those accrue one row PER RUN, so a failure on an earlier retry stays in the table
+        // even after the holding is successfully re-valued — which permanently blocked the freeze
+        // (e.g. 2 corporate bonds that failed at 14:54, then valued at 17:32, still counted as 2 failed).
+        // ValuationStatus on the booking is the retry-stable terminal state — this mirrors the
+        // missing-price check below and the MTM stage tally.
+
+        var failedValuations = await _bookingRepo.GetAsync(x =>
+            !x.Deleted &&
+            (x.Portfolio_Type_Category == Portfolio_Type_Category.FVPL || x.Portfolio_Type_Category == Portfolio_Type_Category.FVOCI) &&
+            x.FaceValue != 0 &&
+            x.ValuationStatus == ValuationStatus.Failed &&
+            x.ValuationDate == businessDate);
+
         if (failedValuations.Any())
             exceptions.Add($"{failedValuations.Count} failed valuation posting(s) on {businessDate}");
 
