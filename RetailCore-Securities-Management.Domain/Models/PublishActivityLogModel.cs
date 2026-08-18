@@ -37,7 +37,6 @@ namespace RetailCore_Securities_Management.Domain.Models
         public string sortCode { get; set; }
         public int? totalSuccessful { get; set; }
         public int? totalFailed { get; set; }
-        public int? totalSkipped { get; set; }
         public int? totalCount { get; set; }
         public bool isRetry { get; set; }
     }
