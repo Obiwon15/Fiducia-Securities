@@ -63,6 +63,8 @@ namespace RetailCore_Securities_Management.Service.Features.ProductRequestFeatur
             //    investmentProductRequest = record,
             //}, options);
 
+            await _activitylogService.AddLog(new() { Description = $"Product {record.RequestType.ToString().ToLower()} request deleted by {user.FullName}", ProductId = record.ProductId, ProductRequestId = record.Id, InitiatorName = record.Created_By, InitiatorId = record.Created_By_Id });
+
             return new AppResponse<bool>(true, "Request has been deleted", null);
 
         }

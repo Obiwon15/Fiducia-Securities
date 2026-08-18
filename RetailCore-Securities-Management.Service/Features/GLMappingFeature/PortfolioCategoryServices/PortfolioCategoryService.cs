@@ -162,7 +162,7 @@ namespace RetailCore_Securities_Management.Service.Features.GLMappingFeature.Por
                 request.RequestStatus = RequestStatus.Approved;
                 _repoRequest.ClearChanges();
                 await _repoRequest.UpdateAsync(request);
-                await _activitylogService.AddLog(new() { Description = description, PortfolioCategoryId = null, PortfolioCategoryRequestId = request.Id });
+                await _activitylogService.AddLog(new() { Description = description, PortfolioCategoryId = portfolioCategory.Id, PortfolioCategoryRequestId = request.Id, InitiatorName = request.Created_By, InitiatorId = request.Created_By_Id });
             }
             else
             {
@@ -170,7 +170,7 @@ namespace RetailCore_Securities_Management.Service.Features.GLMappingFeature.Por
                 request.RequestStatus = RequestStatus.InReview;
                 portfolioCategory.State = ProductState.Pending;
                 description = $"Portfolio creation request submitted for {portfolioCategory.Category.ToString()} by {user.FullName}";
-                await _activitylogService.AddLog(new() { Description = description, PortfolioCategoryId = null, PortfolioCategoryRequestId = request.Id });
+                await _activitylogService.AddLog(new() { Description = description, PortfolioCategoryId = null, PortfolioCategoryRequestId = request.Id, InitiatorName = request.Created_By, InitiatorId = request.Created_By_Id });
             }
 
             return (true, "Request saved", request);
@@ -210,7 +210,7 @@ namespace RetailCore_Securities_Management.Service.Features.GLMappingFeature.Por
 
                 await _repo.UpdateAsync(portfolio);
                 request.PortfolioCategoryId = portfolio.Id;
-                await _activitylogService.AddLog(new() { Description = description, PortfolioCategoryId = portfolio.Id, PortfolioCategoryRequestId = request.Id });
+                await _activitylogService.AddLog(new() { Description = description, PortfolioCategoryId = portfolio.Id, PortfolioCategoryRequestId = request.Id, InitiatorName = request.Created_By, InitiatorId = request.Created_By_Id });
             }
             else
             {
@@ -219,7 +219,7 @@ namespace RetailCore_Securities_Management.Service.Features.GLMappingFeature.Por
                 portfolio.State = ProductState.Pending;
                 description = $"Portfolio {actiontype} submitted for {model.Category.ToString()} by {user.FullName}";
                 await _repoRequest.UpdateAsync(request);
-                await _activitylogService.AddLog(new() { Description = description, PortfolioCategoryId = portfolio.Id, PortfolioCategoryRequestId = request.Id });
+                await _activitylogService.AddLog(new() { Description = description, PortfolioCategoryId = portfolio.Id, PortfolioCategoryRequestId = request.Id, InitiatorName = request.Created_By, InitiatorId = request.Created_By_Id });
             }
 
             return (true, "Request saved", request);
