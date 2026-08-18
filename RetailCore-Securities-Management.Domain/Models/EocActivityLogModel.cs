@@ -13,14 +13,6 @@
         public List<LogObject> LogObjects { get; set; } = [];
         public int TotalSuccessful { get; set; }
         public int TotalFailed { get; set; }
-        /// <summary>
-        /// Holdings that were touched but neither valued nor failed (e.g. already valued today,
-        /// matured, or intentionally excluded). Included in totalCount so the published total
-        /// covers the full population — totalCount = TotalSuccessful + TotalFailed + TotalSkipped.
-        /// Defaults to 0, so engines that don't report skips are unaffected.
-        /// </summary>
-        public int TotalSkipped { get; set; }
         public string Errors { get; set; }
     }
-
 }
