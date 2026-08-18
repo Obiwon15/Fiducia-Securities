@@ -90,26 +90,27 @@ public class SnapshotFreezeService : ISnapshotFreezeService
 
     public async Task ProcessAsync(EocRequestModel model)
     {
-        var businessDate = DateOnly.TryParse(model?.coreBankingDate, out var parsedDate)
-            ? parsedDate
-            : DateOnly.FromDateTime(DateTime.Now);
-
-        var eodUser = Environment.GetEnvironmentVariable(EnvNames.EodUser) ?? "SYSTEM";
-
-        _logger.LogInformation(
-            "Snapshot & Freeze Engine started — RunId: {RunId}, Date: {Date}",
-            model.eocRunId, businessDate);
-
-        await PublishLog(model, "Initiated",
-            $"Snapshot & Freeze Engine started for date {businessDate} (RunId {model.eocRunId}). " +
-            "Validates upstream EOD engines, records the official EOD position at position/sub-portfolio/" +
-            "portfolio/GL level, then locks the business date.",
-            hasEnded: false, success: 0, failed: 0, isSuccess: true);
-
+        // `default` until parsed inside the guard — then the catch still emits a terminal log.
+        DateOnly businessDate = default;
         var failingStep = "initialization";
 
         try
         {
+            // Parse INSIDE the guard so a bad coreBankingDate still emits a terminal "Failed" log
+            // instead of killing the background job silently (mirrors the Interest Engine fix).
+            businessDate = DateOnly.Parse(model.coreBankingDate);
+            var eodUser = Environment.GetEnvironmentVariable(EnvNames.EodUser) ?? "SYSTEM";
+
+            _logger.LogInformation(
+                "Snapshot & Freeze Engine started — RunId: {RunId}, Date: {Date}, RequestPayload: {Payload}",
+                model.eocRunId, businessDate, LogObjectFactory.SafeSerialize(model));
+
+            await PublishLog(model, "Initiated",
+                $"Snapshot & Freeze Engine started for date {businessDate} (RunId {model.eocRunId}). " +
+                "Validates upstream EOD engines, records the official EOD position at position/sub-portfolio/" +
+                "portfolio/GL level, then locks the business date.",
+                hasEnded: false, success: 0, failed: 0, isSuccess: true,
+                logObjects: new List<LogObject> { LogObjectFactory.RequestPayload(model) });
             // ── Idempotency (PRD §27) ─────────────────────────────────────────
             failingStep = "idempotency check / open freeze record";
             var existing = await _freezeRepo.GetBy(f => f.BusinessDate == businessDate);
@@ -265,14 +266,17 @@ public class SnapshotFreezeService : ISnapshotFreezeService
                 "Snapshot & Freeze Engine failed — RunId: {RunId}, Date: {Date}, Step: {Step}, Error: {Error}",
                 model.eocRunId, businessDate, failingStep, ex.Message);
 
-            await _eodStage.CompleteStageAsync(EodStage.SnapshotFreeze, model, businessDate,
-                EodStageOutcome.Failure($"{failingStep}: {ex.Message}"));
-
+            // Terminal activity log FIRST so the frontend always gets a run-ended signal, even if
+            // stage bookkeeping can't be written or the date never parsed.
             await PublishLog(model, "Failed",
                 $"Snapshot & Freeze Engine failed for {businessDate} (RunId {model.eocRunId}) at step '{failingStep}': {ex.Message}",
                 hasEnded: true, success: 0, failed: 1, isSuccess: false,
                 logObjects: BuildIssueLogObjects(new List<string> { $"{failingStep}: {ex.Message}" }, failingStep),
                 errors: $"{failingStep}: {ex}");
+
+            if (businessDate != default)
+                await _eodStage.CompleteStageAsync(EodStage.SnapshotFreeze, model, businessDate,
+                    EodStageOutcome.Failure($"{failingStep}: {ex.Message}"));
         }
     }
 

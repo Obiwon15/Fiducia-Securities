@@ -60,5 +60,37 @@ namespace RetailCore_Securities_Management.Domain.Models
         public string journalReference { get; set; }
         public string journalRequest { get; set; }
         public string journalResponse { get; set; }
+        // Full serialized EocRequestModel the caller (frontend/orchestrator) passed to ProcessAsync —
+        // stamped on each engine's "Initiated" log so operations can see exactly what was sent
+        // (e.g. the coreBankingDate format) and diagnose UI-vs-direct differences.
+        public string requestPayload { get; set; }
+    }
+
+    /// <summary>
+    /// Helpers for building activity-log detail objects consistently across all EOD engines.
+    /// </summary>
+    public static class LogObjectFactory
+    {
+        /// <summary>
+        /// A single LogObject that captures the serialized request payload the frontend/orchestrator
+        /// sent to an engine's ProcessAsync. Attach this to the engine's "Initiated" activity log.
+        /// </summary>
+        public static LogObject RequestPayload(EocRequestModel model) => new LogObject
+        {
+            processingStep = "Request received (frontend payload)",
+            recordStatus = "Info",
+            requestPayload = SafeSerialize(model)
+        };
+
+        /// <summary>
+        /// Serialize the request model without ever throwing — payload logging often runs before/outside
+        /// an engine's try/catch, so a serialization error must not become a new silent-death path.
+        /// </summary>
+        public static string SafeSerialize(EocRequestModel model)
+        {
+            if (model == null) return "null";
+            try { return System.Text.Json.JsonSerializer.Serialize(model); }
+            catch (Exception ex) { return $"<unserializable EocRequestModel: {ex.Message}>"; }
+        }
     }
 }

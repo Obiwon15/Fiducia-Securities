@@ -108,8 +108,11 @@ namespace RetailCore_Securities_Management.Service.Features.JournalPostingFeatur
             model.approvedBy = Environment.GetEnvironmentVariable(EnvNames.EodUser);
             model.postedBy = Environment.GetEnvironmentVariable(EnvNames.EodUser);
             model.InitiatedBy = Environment.GetEnvironmentVariable(EnvNames.EodUser);
-            model.InitiatedByBranchCode = branchCode; 
-            model.PostedByBranchCode = branchCode;
+            //model.InitiatedByBranchCode = branchCode; 
+            //model.PostedByBranchCode = branchCode;
+            var safeBranchCode = string.IsNullOrWhiteSpace(branchCode) ? Guid.Empty.ToString() : branchCode;
+            model.InitiatedByBranchCode = safeBranchCode;
+            model.PostedByBranchCode = safeBranchCode;
             model.approvedBy = Environment.GetEnvironmentVariable(EnvNames.EodUser);
             model.ApprovedByBranchCode = Guid.Empty.ToString();
             model.currencyCode = model.currencyCode;

@@ -2144,6 +2144,9 @@ namespace RetailCore_Securities_Management.Infrastructure.Migrations
                     b.Property<Guid?>("SecurityBookingId")
                         .HasColumnType("uuid");
 
+                    b.Property<string>("SecurityBookingNumber")
+                        .HasColumnType("text");
+
                     b.Property<decimal?>("SellConsideration")
                         .HasColumnType("numeric");
 
