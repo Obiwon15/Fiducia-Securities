@@ -205,6 +205,7 @@ namespace Securities_Revaluation_Job.Services
                     HasActivityRunEnded = true,
                     TotalSuccessful = valued,
                     TotalFailed = failedValuations + missingPrice + failedValidation,
+                    TotalSkipped = skipped,
                     IsSuccess = !hasIssues,
                     Errors = missingPrice > 0
                         ? $"{missingPrice} FVPL/FVOCI position(s) across {missingInstruments} instrument(s) missing a market price for {businessDate}."
