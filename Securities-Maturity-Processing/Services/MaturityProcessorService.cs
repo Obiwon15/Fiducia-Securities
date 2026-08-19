@@ -392,7 +392,9 @@ namespace Securities_Maturity_Processing.Services
                 Eligible = exec.eligible,
                 Processed = exec.success,
                 Failed = exec.fail,
-                Details = $"Maturity processed {exec.eligible} job(s): {exec.success} settled, {exec.fail} failed."
+                Skipped = exec.orphaned,
+                Details = $"Maturity processed {exec.eligible} job(s): {exec.success} settled, {exec.fail} failed"
+                    + (exec.orphaned > 0 ? $", {exec.orphaned} skipped (booking deleted)" : "") + "."
             });
 
             return "DONE";
@@ -428,12 +430,12 @@ namespace Securities_Maturity_Processing.Services
         // complete the Maturity stage from real results. The caller must NOT re-derive the failure
         // count from the in-memory job list it created — those instances stay Status.Pending because
         // this method reloads and mutates fresh DB rows, so the in-memory copies never see the update.
-        public async Task<(int eligible, int success, int fail)> ExecuteTransaction(EocRequestModel model, DateOnly coreBankingDate)
+        public async Task<(int eligible, int success, int fail, int orphaned)> ExecuteTransaction(EocRequestModel model, DateOnly coreBankingDate)
         {
             var unprocessedJobs = await _maturityJobRepo.GetAsync(
                 x => !x.IsSuccessful && !x.IsFinalFailure && x.Status == Status.Pending);
 
-            int successCount = 0, failCount = 0;
+            int successCount = 0, failCount = 0, orphanedCount = 0;
             var affectedSubPortfolioIds = new HashSet<Guid>();
 
             foreach (var job in unprocessedJobs)
@@ -443,12 +445,20 @@ namespace Securities_Maturity_Processing.Services
                     var booking = await _bookingRepo.GetByIdAsync(job.SecurityBookingId);
                     if (booking == null)
                     {
-                        job.FailureReason = "SecurityBooking not found";
-                        job.Remarks = "Failed: SecurityBooking not found";
+                        // The position no longer exists (e.g. the booking was soft-deleted). This is a
+                        // data-cleanup situation, NOT a maturity processing failure — finalise the
+                        // orphaned job so it never re-runs, but count it as SKIPPED so it does not fail
+                        // the whole EOD maturity stage (which was turning red just because deleted test
+                        // bookings left pending jobs behind).
+                        job.FailureReason = "SecurityBooking not found (orphaned job)";
+                        job.Remarks = "Skipped: SecurityBooking not found — orphaned job finalized";
                         job.IsFinalFailure = true;
                         job.Status = Status.Failed;
                         job.MaturityProcessingStatus = MaturityProcessingStatus.Failed;
-                        failCount++;
+                        orphanedCount++;
+                        _logger.LogWarning(
+                            "Maturity: orphaned job {JobId} — SecurityBooking {BookingId} not found; finalised and skipped. RunId: {RunId}",
+                            job.Id, job.SecurityBookingId, model.eocRunId);
                         await _maturityJobRepo.UpdateAsync(job);
                         continue;
                     }
@@ -683,7 +693,8 @@ namespace Securities_Maturity_Processing.Services
                 ActivityStatus = failCount == 0
                     ? ActivityStatus.Successful.ToString()
                     : ActivityStatus.Failed.ToString(),
-                LogMessage = $"Completed maturity processing. Success: {successCount}, Failed: {failCount}",
+                LogMessage = $"Completed maturity processing. Success: {successCount}, Failed: {failCount}"
+                    + (orphanedCount > 0 ? $", Skipped (orphaned/booking deleted): {orphanedCount}" : ""),
                 LogLevel = failCount == 0
                     ? LogLevel.Information.ToString()
                     : LogLevel.Error.ToString(),
@@ -696,7 +707,7 @@ namespace Securities_Maturity_Processing.Services
                 LogObjects = new List<LogObject>()
             });
 
-            return (unprocessedJobs.Count, successCount, failCount);
+            return (unprocessedJobs.Count, successCount, failCount, orphanedCount);
         }
 
         // ── Step 6 — final coupon settlement ────────────────────────────────────
