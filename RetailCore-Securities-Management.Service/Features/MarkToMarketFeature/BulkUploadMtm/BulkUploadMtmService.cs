@@ -278,8 +278,13 @@ namespace RetailCore_Securities_Management.Service.Features.MarkToMarketFeature.
                 if (lastApprovedMtmDate != default && item.RevaluationDate < lastApprovedMtmDate)
                     response.Errors.Add("Valuation date cannot be earlier than last approved MTM date");
 
-                var bookings = (await _repoBooking
-                    .GetAllQueryable(x => x.ProductId == product.Id)).FirstOrDefault(x => x.SecurityName == product.SecurityName);
+                //var bookings = (await _repoBooking
+                //    .GetAllQueryable(x => x.ProductId == product.Id)).FirstOrDefault(x => x.SecurityName == product.SecurityName);
+
+                var productBookings = (await _repoBooking
+                    .GetAllQueryable(x => x.ProductId == product.Id))
+                    .Where(x => x.SecurityName == product.SecurityName)
+                    .ToList();
 
                 //var checkBookingExist = bookings.FirstOrDefault(x => x.SecurityName == item.InstrumentName || x.InstrumentName == item.InstrumentName);
                 //var checkBookingExist = bookings.FirstOrDefault(x => x.SecurityName == product.SecurityName);
