@@ -289,6 +289,16 @@ namespace RetailCore_Securities_Management.Service.Features.MarkToMarketFeature.
                 //var checkBookingExist = bookings.FirstOrDefault(x => x.SecurityName == item.InstrumentName || x.InstrumentName == item.InstrumentName);
                 //var checkBookingExist = bookings.FirstOrDefault(x => x.SecurityName == product.SecurityName);
 
+                // Prefer an FVPL/FVOCI holding — those are the ones MTM will actually value. The
+                // previous code took a single FirstOrDefault booking and checked ITS category, so an
+                // instrument ALSO held in HTM could hand back the HTM booking and be wrongly rejected
+                // as "does not support MTM" even though eligible FVPL/FVOCI holdings exist and need the price.
+                var eligibleBookings = productBookings
+                    .Where(x => x.Portfolio_Type_Category == Portfolio_Type_Category.FVPL ||
+                                x.Portfolio_Type_Category == Portfolio_Type_Category.FVOCI)
+                    .ToList();
+                var representative = eligibleBookings.FirstOrDefault() ?? productBookings.FirstOrDefault();
+
                 if (bookings is null)
                 {
                     response.IsActive = false;
