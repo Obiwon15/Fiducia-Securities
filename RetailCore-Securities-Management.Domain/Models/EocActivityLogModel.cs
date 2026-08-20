@@ -15,5 +15,4 @@
         public int TotalFailed { get; set; }
         public string Errors { get; set; }
     }
-
 }
