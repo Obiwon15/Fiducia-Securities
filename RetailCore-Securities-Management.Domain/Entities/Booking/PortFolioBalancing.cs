@@ -29,24 +29,56 @@ namespace RetailCore_Securities_Management.Domain.Entities.Booking
             booking.Premium = (booking.Premium - tx.Premium);
             booking.Discount = (booking.Discount - tx.Discount);
 
-            booking.BookValue = booking.FaceValue + booking.Premium - booking.Discount;
-            booking.Discount_Premium = booking.Premium - booking.Discount;
-
-            //booking.WeightedAverage = (booking.BookValue / booking.FaceValue) * 100;
-
-            //CalculateWeightedAveragePrice(booking, tx);
-
-            if (booking.FaceValue > 0)
-                booking.WeightedAverage = (booking.BookValue / booking.FaceValue) * 100;
-            else
+            if (booking.FaceValue <= 0)
+            {
+                // Long fully closed (or sold into a short — the short leg is set separately by
+                // porfolioUpdateForShortSale). No cost basis remains, so the amortized-cost fields MUST
+                // zeroise. Subtracting the sell's own Premium/Discount (priced at execution, not at cost)
+                // otherwise leaves a residual that strands a non-zero BookValue on a flat position.
+                // Applies to every portfolio category (FVPL/FVOCI/HTM); realised P&L was already posted
+                // by the sell journal before this update.
+                booking.Premium = 0;
+                booking.Discount = 0;
+                booking.Discount_Premium = 0;
+                booking.BookValue = 0;
                 booking.WeightedAverage = 0;
+            }
+            else
+            {
+                booking.BookValue = booking.FaceValue + booking.Premium - booking.Discount;
+                booking.Discount_Premium = booking.Premium - booking.Discount;
+                booking.WeightedAverage = (booking.BookValue / booking.FaceValue) * 100;
+            }
 
             return booking;
-
-            //UpdatePositionforSell(booking, tx);
-
-            //no weightd average calculation for sell
         }
+
+        //public static SecurityBooking porfolioUpdateForSell(this SecurityBooking booking, SecurityTransaction tx)
+        //{
+        //    booking.Consideration = (booking.Consideration - tx.Consideration);
+        //    booking.FaceValue = (booking.FaceValue - tx.FaceValue);
+        //    booking.Position = (booking.Position - tx.FaceValue);
+        //    booking.Premium = (booking.Premium - tx.Premium);
+        //    booking.Discount = (booking.Discount - tx.Discount);
+
+        //    booking.BookValue = booking.FaceValue + booking.Premium - booking.Discount;
+        //    booking.Discount_Premium = booking.Premium - booking.Discount;
+
+        //    //booking.WeightedAverage = (booking.BookValue / booking.FaceValue) * 100;
+
+        //    //CalculateWeightedAveragePrice(booking, tx);
+
+        //    if (booking.FaceValue > 0)
+        //        booking.WeightedAverage = (booking.BookValue / booking.FaceValue) * 100;
+        //    else
+        //        booking.WeightedAverage = 0;
+
+        //    return booking;
+
+        //    //UpdatePositionforSell(booking, tx);
+
+        //    //no weightd average calculation for sell
+        //}
 
         public static SecurityBooking porfolioUpdateForShortSale(this SecurityBooking booking, SecurityTransaction tx)
         {

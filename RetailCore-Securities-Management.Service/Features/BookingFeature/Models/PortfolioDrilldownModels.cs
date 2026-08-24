@@ -385,7 +385,8 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature.Model
         public DateOnly? SettlementDate { get; set; }
         public string Counterparty { get; set; }
         public decimal FaceValue { get; set; }
-        public decimal Price { get; set; }
+        public decimal DirtyPrice { get; set; }
+        public decimal CleanPrice { get; set; }
         /// <summary>Weighted-average cost (clean price per 100 face) of the position this trade belongs to.</summary>
         public decimal WeightedAverageCost { get; set; }
         public decimal Consideration { get; set; }
