@@ -278,13 +278,29 @@ namespace RetailCore_Securities_Management.Service.Features.MarkToMarketFeature.
                 if (lastApprovedMtmDate != default && item.RevaluationDate < lastApprovedMtmDate)
                     response.Errors.Add("Valuation date cannot be earlier than last approved MTM date");
 
-                var bookings = (await _repoBooking
-                    .GetAllQueryable(x => x.ProductId == product.Id)).FirstOrDefault(x => x.SecurityName == product.SecurityName);
+                //var bookings = (await _repoBooking
+                //    .GetAllQueryable(x => x.ProductId == product.Id)).FirstOrDefault(x => x.SecurityName == product.SecurityName);
+
+                var productBookings = (await _repoBooking
+                    .GetAllQueryable(x => x.ProductId == product.Id))
+                    .Where(x => x.SecurityName == product.SecurityName)
+                    .ToList();
 
                 //var checkBookingExist = bookings.FirstOrDefault(x => x.SecurityName == item.InstrumentName || x.InstrumentName == item.InstrumentName);
                 //var checkBookingExist = bookings.FirstOrDefault(x => x.SecurityName == product.SecurityName);
 
-                if (bookings is null)
+                // Prefer an FVPL/FVOCI holding — those are the ones MTM will actually value. The
+                // previous code took a single FirstOrDefault booking and checked ITS category, so an
+                // instrument ALSO held in HTM could hand back the HTM booking and be wrongly rejected
+                // as "does not support MTM" even though eligible FVPL/FVOCI holdings exist and need the price.
+                var eligibleBookings = productBookings
+                    .Where(x => x.Portfolio_Type_Category == Portfolio_Type_Category.FVPL ||
+                                x.Portfolio_Type_Category == Portfolio_Type_Category.FVOCI)
+                    .ToList();
+                var representative = eligibleBookings.FirstOrDefault() ?? productBookings.FirstOrDefault();
+
+                //if (bookings is null)
+                if (representative is null)
                 {
                     response.IsActive = false;
                     response.ProductType = product.ProductType;
@@ -293,7 +309,8 @@ namespace RetailCore_Securities_Management.Service.Features.MarkToMarketFeature.
                 else
                 {
                     response.IsActive = true;
-                    response.ProductType = bookings.ProductType;
+                    //response.ProductType = bookings.ProductType;
+                    response.ProductType = representative.ProductType;
 
                     if (response.ProductType != ProductType.InterestBearing)
                     {
@@ -303,17 +320,26 @@ namespace RetailCore_Securities_Management.Service.Features.MarkToMarketFeature.
                         }
                     }
 
-                    var anyEligibleCategory =
-                        bookings.Portfolio_Type_Category == Portfolio_Type_Category.FVPL ||
-                        bookings.Portfolio_Type_Category == Portfolio_Type_Category.FVOCI;
+                    //var anyEligibleCategory =
+                    //    bookings.Portfolio_Type_Category == Portfolio_Type_Category.FVPL ||
+                    //    bookings.Portfolio_Type_Category == Portfolio_Type_Category.FVOCI;
 
-                    if (!anyEligibleCategory)
+                    //if (!anyEligibleCategory)
+
+                    // Eligible if ANY holding of this instrument is FVPL/FVOCI (not just the first one).
+                    if (!eligibleBookings.Any())
                         response.Errors.Add("Instrument category does not support MTM (FVPL/FVOCI only)");
 
-                    if (item.RevaluationDate < bookings.TradeDate)
+                    //if (item.RevaluationDate < bookings.TradeDate)
+
+                    // Validate the revaluation date against the ELIGIBLE holdings (the ones MTM values):
+                    // on/after the earliest eligible trade date and on/before maturity.
+                    var checkBookings = eligibleBookings.Any() ? eligibleBookings : productBookings;
+                    if (item.RevaluationDate < checkBookings.Min(x => x.TradeDate))
                         response.Errors.Add("Valuation date cannot be earlier than trade date");
 
-                    if (item.RevaluationDate > bookings.MaturityDate)
+                    //if (item.RevaluationDate > bookings.MaturityDate)
+                    if (item.RevaluationDate > checkBookings.Max(x => x.MaturityDate))
                         response.Errors.Add("Instrument matured before valuation date");
                 }
 

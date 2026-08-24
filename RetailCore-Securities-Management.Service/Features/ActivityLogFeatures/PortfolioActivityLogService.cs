@@ -44,7 +44,7 @@ namespace RetailCore_Securities_Management.Service.Features.ActivityLogFeatures
 
         public async Task<PagedResponse<IReadOnlyList<PortfolioActivitylog>>> GetLogbyPortfolioCategoryId(Guid portfolioCategoryId)
         {
-            var records = await _repo.GetAllQueryable(c => c.PortfolioCategoryId == portfolioCategoryId || c.PortfolioCategoryRequestId == portfolioCategoryId, null, null);
+            var records = await _repo.GetAllQueryable(c => c.PortfolioCategoryRequestId == portfolioCategoryId || c.PortfolioCategoryId == portfolioCategoryId, null, null);
             var count = records.Count();
 
             if (count == 0)
@@ -52,7 +52,7 @@ namespace RetailCore_Securities_Management.Service.Features.ActivityLogFeatures
                 var category = await _portfolioCategoryRepo.GetBy(c => c.Id == portfolioCategoryId || c.PortfolioRequestId == portfolioCategoryId);
                 if (category != null)
                 {
-                    records = await _repo.GetAllQueryable(c => c.PortfolioCategoryId == category.Id || c.PortfolioCategoryRequestId == category.PortfolioRequestId, null, null);
+                    records = await _repo.GetAllQueryable(c => c.PortfolioCategoryRequestId == category.PortfolioRequestId || c.PortfolioCategoryId == category.Id, null, null);
                     count = records.Count();
                 }
             }
@@ -71,7 +71,7 @@ namespace RetailCore_Securities_Management.Service.Features.ActivityLogFeatures
 
         public async Task<PagedResponse<IReadOnlyList<PortfolioActivitylog>>> GetLogByCustomerPortfolioId(Guid customerPortfolioId)
         {
-            var records = await _repo.GetAllQueryable(c => c.CustomerPortfolioId == customerPortfolioId || c.CustomerPortfolioRequestId == customerPortfolioId, null, null);
+            var records = await _repo.GetAllQueryable(c => c.CustomerPortfolioRequestId == customerPortfolioId || c.CustomerPortfolioId == customerPortfolioId, null, null);
             var count = records.Count();
 
             if (count == 0)
@@ -79,7 +79,7 @@ namespace RetailCore_Securities_Management.Service.Features.ActivityLogFeatures
                 var portfolio = await _customerPortfolioRepo.GetBy(c => c.Id == customerPortfolioId || c.RequestId == customerPortfolioId);
                 if (portfolio != null)
                 {
-                    records = await _repo.GetAllQueryable(c => c.CustomerPortfolioId == portfolio.Id || c.CustomerPortfolioRequestId == portfolio.RequestId, null, null);
+                    records = await _repo.GetAllQueryable(c => c.CustomerPortfolioRequestId == portfolio.RequestId || c.CustomerPortfolioId == portfolio.Id, null, null);
                     count = records.Count();
                 }
             }
@@ -90,7 +90,7 @@ namespace RetailCore_Securities_Management.Service.Features.ActivityLogFeatures
 
         public async Task<PagedResponse<IReadOnlyList<PortfolioActivitylog>>> GetLogBySubPortfolioId(Guid subPortfolioId)
         {
-            var records = await _repo.GetAllQueryable(c => c.SubPortfolioId == subPortfolioId || c.SubPortfolioRequestId == subPortfolioId, null, null);
+            var records = await _repo.GetAllQueryable(c => c.SubPortfolioRequestId == subPortfolioId || c.SubPortfolioId == subPortfolioId, null, null);
             var count = records.Count();
 
             if (count == 0)
@@ -100,7 +100,7 @@ namespace RetailCore_Securities_Management.Service.Features.ActivityLogFeatures
                 if (request?.SubPortfolioId != null)
                 {
                     records = await _repo.GetAllQueryable(
-                        c => c.SubPortfolioId == request.SubPortfolioId || c.SubPortfolioRequestId == request.Id,
+                        c => c.SubPortfolioRequestId == request.Id || c.SubPortfolioId == request.SubPortfolioId,
                         null, null);
                     count = records.Count();
                 }

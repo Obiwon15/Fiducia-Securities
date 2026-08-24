@@ -29,7 +29,7 @@ namespace RetailCore_Securities_Management.Service.Features.ActivityLogFeatures
 
         public async Task<PagedResponse<IReadOnlyList<ProductActivityLog>>> GetLogs(Guid id)
         {
-            var records = await _repo.GetAllQueryable(c => c.ProductId == id || c.ProductRequestId == id, null, null);
+            var records = await _repo.GetAllQueryable(c => c.ProductRequestId == id || c.ProductId == id, null, null);
             var count = records.Count();
 
             if (count == 0)
@@ -37,7 +37,7 @@ namespace RetailCore_Securities_Management.Service.Features.ActivityLogFeatures
                 var product = await _productRepo.GetBy(c => c.Id == id || c.ProductRequestId == id);
                 if (product != null)
                 {
-                    records = await _repo.GetAllQueryable(c => c.ProductId == product.Id || c.ProductRequestId == product.ProductRequestId, null, null);
+                    records = await _repo.GetAllQueryable(c => c.ProductRequestId == product.ProductRequestId || c.ProductId == product.Id, null, null);
                     count = records.Count();
                 }
             }

@@ -316,16 +316,15 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
             request.MetaInfo = JsonSerializer.Serialize(model, options);
             await _repoRequest.UpdateAsync(request);
 
+            await _activitylogService.AddLog(new() { Description = description, SecurityBookingId = null, SecurityBookingRequestId = request.Id });
+
             if (user.Is_Super.ToLower() == "true")
             {
                 await _bookingRequestService.ApproveRequest(request.Id, user, token);
             }
-
             else
             {
                 request.RequestStatus = RequestStatus.InReview;
-                description = $"Booking creation request submitted for {booking.BookingType.ToString()} by {user.FullName}";
-                await _activitylogService.AddLog(new() { Description = description, SecurityBookingId = null, SecurityBookingRequestId = request.Id });
             }
 
             return (true, "Request saved", request);
