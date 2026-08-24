@@ -208,12 +208,12 @@ namespace RetailCore_Securities_Management.Tests.Tests
         [Fact]
         public async Task FailedValuationPosting_BlocksFreezeAndRecordsReason()
         {
-            _valuationRepo
-                .Setup(r => r.GetAsync(It.IsAny<Expression<Func<SecurityValuationEodEntry, bool>>>()))
-                .ReturnsAsync(new List<SecurityValuationEodEntry>
-                {
-                    new() { BusinessDate = _businessDate, IsSuccessful = false }
-                });
+            // §7.1 — a FVPL/FVOCI holding whose CURRENT ValuationStatus is Failed for the business date
+            // blocks the freeze. The scan reads the booking's retry-stable ValuationStatus, NOT the
+            // append-only SecurityValuationEodEntry rows (which would keep a stale failure after a
+            // successful re-value).
+            _allBookings[0].ValuationStatus = ValuationStatus.Failed;
+            _allBookings[0].ValuationDate = _businessDate;
 
             await _service.ProcessAsync(BuildRequest());
 
@@ -240,8 +240,13 @@ namespace RetailCore_Securities_Management.Tests.Tests
         }
 
         [Fact]
-        public async Task SubPortfolioTotalsDisagreeWithSummedPositions_BlocksFreeze()
+        public async Task SubPortfolioTotalsDisagreeWithSummedPositions_SelfHealsInsteadOfBlocking()
         {
+            // §7.5 — the stored SubPortfolio aggregate drifts from the true summed positions every EOD
+            // (the Interest Engine mutates each booking's BookValue daily but never the aggregate). A
+            // PLAUSIBLE drift is SELF-HEALED — Snapshot recomputes the aggregate from the authoritative
+            // position snapshots and persists it — rather than blocking the freeze. (Only an implausibly
+            // large sum, i.e. corrupt booking data, still blocks.)
             var subPortfolioId = Guid.NewGuid();
             _allBookings[0].SubPortfolioId = subPortfolioId;
 
@@ -249,14 +254,28 @@ namespace RetailCore_Securities_Management.Tests.Tests
                 .Setup(r => r.GetAsync(It.IsAny<Expression<Func<SubPortfolio, bool>>>()))
                 .ReturnsAsync(new List<SubPortfolio>
                 {
+                    // Stored TotalFaceValue (999,999,999) has drifted from the true summed 10,000,000.
                     new() { Id = subPortfolioId, SubPortfolioName = "SUB-1", TotalFaceValue = 999_999_999m, TotalBookValue = 10_000_000m }
                 });
 
+            var healed = new List<SubPortfolio>();
+            _subPortfolioRepo
+                .Setup(r => r.UpdateRangeAsync(It.IsAny<List<SubPortfolio>>()))
+                .Callback<List<SubPortfolio>>(list => healed.AddRange(list))
+                .ReturnsAsync(0);
+
             await _service.ProcessAsync(BuildRequest());
 
-            var freeze = Assert.Single(_capturedFreezeUpdates.Where(f => f.SnapshotStatus == SnapshotStatus.Failed));
-            Assert.Contains("TotalFaceValue", freeze.FailureReason);
-            Assert.False(freeze.PositionToSubPortfolioReconciled);
+            // NOT blocked — the freeze completes and the aggregate is corrected in place.
+            Assert.DoesNotContain(_capturedFreezeUpdates, f => f.SnapshotStatus == SnapshotStatus.Failed);
+            var freeze = Assert.Single(_capturedFreezeUpdates.Where(f => f.FreezeStatus == FreezeStatus.Frozen));
+            Assert.True(freeze.PositionToSubPortfolioReconciled);
+            Assert.Contains("Self-healed", freeze.ReconciliationDetails);
+
+            // The drifted aggregate was recomputed from the summed positions (10,000,000) and persisted.
+            var corrected = Assert.Single(healed);
+            Assert.Equal(subPortfolioId, corrected.Id);
+            Assert.Equal(10_000_000m, corrected.TotalFaceValue);
         }
 
         // ════════════════════════════════════════════════════════════════
