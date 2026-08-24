@@ -139,7 +139,7 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
             {
                 journal.AddCreditEntry(new()
                 {
-                    creditAccountNumber = glMapping.PremiumAccount,
+                    creditAccountNumber = glMapping.Discount_PremiumAccount,
                     creditAmount = AsPositive(premiumUnwind),
                     creditNarration = $"Premium Unwind on Sale, {bookingInfo.SecurityName}{Suf(bookingInfo, "S")}"
                 });
