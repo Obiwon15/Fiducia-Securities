@@ -124,12 +124,23 @@ namespace Securities_Interest_Engine.Services
                 var today = DateOnly.FromDateTime(DateTime.UtcNow);
 
                 // ── 1. Load all eligible long interest-bearing settled holdings ─
-                var allBookings = await _bookingRepo.GetAsync(b =>
-                    b.FaceValue > 0 &&
-                    b.ProductType == ProductType.InterestBearing &&
-                    b.SettlementStatus == SettlementStatus.Settled &&
-                    b.BookingTransactionType != BookingTransactionType.Sell &&
-                    !b.Deleted);
+                const string eligibleBookingsQuery = @"
+                    SELECT *
+                                        FROM ""SecurityBookings""
+                                        WHERE ""FaceValue"" > 0
+                                            AND ""ProductType"" = @ProductType
+                                            AND ""SettlementStatus"" = @SettlementStatus
+                                            AND ""BookingTransactionType"" <> @SellTransactionType
+                                            AND ""Deleted"" = FALSE;";
+
+                var allBookings = (await _bookingRepo.ExecuteSqlQueryAsync<SecurityBooking>(
+                    eligibleBookingsQuery,
+                    new
+                    {
+                        ProductType = (int)ProductType.InterestBearing,
+                        SettlementStatus = (int)SettlementStatus.Settled,
+                        SellTransactionType = (int)BookingTransactionType.Sell
+                    })).ToList();
 
                 if (!allBookings.Any())
                 {
