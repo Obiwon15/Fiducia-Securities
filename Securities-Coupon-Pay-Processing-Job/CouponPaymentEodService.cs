@@ -26,6 +26,8 @@ namespace Securities_Coupon_Pay_Processing_Job;
 ///   4. Post settlement journal: Dr Settlement Account / Cr Coupon Receivable
 ///   5. Advance coupon schedule status
 ///   6. Write CouponPaymentEodRecord for the full audit trail
+/// After the loop, for each instrument that settled: advance the Product's Last/Next Coupon
+/// Date (PRD Steps 7-8 — Next Coupon Date = the earliest future CouponSchedule).
 /// </summary>
 public class CouponPaymentEodService : ICouponPaymentEodService
 {
@@ -146,6 +148,11 @@ public class CouponPaymentEodService : ICouponPaymentEodService
             var securityCodes = dueSchedules.Select(s => s.SecurityCode).Distinct().ToList();
             var products = (await _productRepo.GetAsync(p => securityCodes.Contains(p.SecurityCode)))
                 .ToDictionary(p => p.SecurityCode!, p => p);
+
+            // Instruments whose coupon SETTLED this run — their Product statistics (Last/Next Coupon
+            // Date, PRD Steps 7-8) are rolled forward after the processing loop.
+            var settledInstruments = new HashSet<string>();
+            var productsToUpdate = new List<Product>();
 
             // Acquire system token once for the whole run — bounded so a hung/unreachable auth
             // service fails fast with a terminal "Failed" instead of an indefinite "Processing".
@@ -380,6 +387,12 @@ public class CouponPaymentEodService : ICouponPaymentEodService
                     schedule.SuccessfulPayments = scheduleSuccess;
                     schedule.FailedPayments = 0;
                     schedule.ProcessedAmount = scheduleRecords.Sum(r => r.CouponReceived);
+
+                    // PRD Step 7: "Once coupon settles successfully" — roll this instrument's Product
+                    // dates (below). Guarded on an actual settlement (a schedule that only SKIPPED,
+                    // e.g. zero coupon due, completes but pays nothing, so its dates should not move).
+                    if (scheduleSuccess > 0)
+                        settledInstruments.Add(schedule.SecurityCode);
                 }
                 else if (scheduleSuccess > 0)
                 {
@@ -399,13 +412,44 @@ public class CouponPaymentEodService : ICouponPaymentEodService
                 }
             }
 
+            // ── Step 7/8: Advance instrument coupon statistics ────────────────────
+            // For each instrument whose coupon settled this run, set Last Coupon Date to the settled
+            // date and roll Next Coupon Date to the next scheduled coupon (null once the final coupon
+            // before maturity has been paid). Coupon dates are pre-generated one CouponSchedule per
+            // period, so the next date is the earliest FUTURE schedule for the instrument — the source
+            // of truth, rather than recomputing from CouponFrequency.
+            failingStep = "advance instrument coupon dates (Last/Next Coupon Date)";
+            if (settledInstruments.Any())
+            {
+                var futureSchedules = await _couponScheduleRepo.GetAsync(s =>
+                    settledInstruments.Contains(s.SecurityCode) && s.CouponDate > processingDate);
+
+                foreach (var code in settledInstruments)
+                {
+                    if (!products.TryGetValue(code, out var product) || product == null) continue;
+
+                    var nextCouponDate = futureSchedules
+                        .Where(s => s.SecurityCode == code)
+                        .OrderBy(s => s.CouponDate)
+                        .Select(s => (DateOnly?)s.CouponDate)
+                        .FirstOrDefault();
+
+                    product.LastCouponDate = processingDate;   // the coupon that just settled
+                    product.NextCouponDate = nextCouponDate;   // next scheduled coupon, or null if none remain
+                    productsToUpdate.Add(product);
+                }
+            }
+
             // ── Step 5: Persist all changes ───────────────────────────────────
-            failingStep = "persist bookings, schedules and coupon payment records";
+            failingStep = "persist bookings, schedules, products and coupon payment records";
             if (bookingsToUpdate.Any())
                 await _bookingRepo.UpdateRangeAsync(bookingsToUpdate);
 
             if (schedulesToUpdate.Any())
                 await _couponScheduleRepo.UpdateRangeAsync(schedulesToUpdate);
+
+            if (productsToUpdate.Any())
+                await _productRepo.UpdateRangeAsync(productsToUpdate);
 
             if (eodRecords.Any())
                 await _eodRecordRepo.AddManyAsync(eodRecords);
