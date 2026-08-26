@@ -153,6 +153,9 @@ public class CouponPaymentEodService : ICouponPaymentEodService
             // Date, PRD Steps 7-8) are rolled forward after the processing loop.
             var settledInstruments = new HashSet<string>();
             var productsToUpdate = new List<Product>();
+            // Guards against double-posting a booking's coupon within a SINGLE run — the persisted
+            // idempotency check below can't see records from this run (they persist only at the end).
+            var processedThisRun = new HashSet<(Guid BookingId, DateOnly CouponDate)>();
 
             // Acquire system token once for the whole run — bounded so a hung/unreachable auth
             // service fails fast with a terminal "Failed" instead of an indefinite "Processing".
@@ -173,9 +176,14 @@ public class CouponPaymentEodService : ICouponPaymentEodService
                 schedule.ProcessingStatus = CouponProcessingStatus.Processing;
                 schedulesToUpdate.Add(schedule);
 
-                // Find active positions for this instrument
+                // Load the booking THIS schedule belongs to. A CouponSchedule is per-booking
+                // (SecurityBookingId), so an instrument with N holdings has N schedules due today —
+                // keying on SecurityCode pulled ALL N bookings into EVERY schedule, settling each booking
+                // N times: double journal posting (double payment), duplicate CouponPaymentEodRecords,
+                // and an EF "another instance with the same key is already being tracked" conflict on the
+                // batched booking update. Key on the schedule's own SecurityBookingId instead.
                 var positions = await _bookingRepo.GetAsync(b =>
-                    b.SecurityCode == schedule.SecurityCode &&
+                    b.Id == schedule.SecurityBookingId &&
                     b.FaceValue > 0 &&
                     b.MaturityDate > processingDate &&
                     !b.Deleted);
@@ -217,6 +225,19 @@ public class CouponPaymentEodService : ICouponPaymentEodService
 
                     try
                     {
+                        // ── In-run guard (prevents double payment WITHIN this run) ───────
+                        // The persisted check below cannot see records from THIS run (batched, saved at
+                        // the end), so a booking reached twice in one run — e.g. a duplicate schedule for
+                        // the same booking — would double-post. Skip the second occurrence.
+                        if (!processedThisRun.Add((booking.Id, schedule.CouponDate)))
+                        {
+                            record.PaymentStatus = CouponPaymentEodStatus.Skipped;
+                            record.ErrorMessage = "Already processed earlier in this run — skipped to avoid double payment";
+                            eodRecords.Add(record);
+                            skippedCount++;
+                            continue;
+                        }
+
                         // ── Idempotency guard (prevents double payment) ───────
                         // A schedule left Partial/Failed is re-runnable, and settlement journals
                         // post per-booking BEFORE the batched AccruedInterest reduction persists.
