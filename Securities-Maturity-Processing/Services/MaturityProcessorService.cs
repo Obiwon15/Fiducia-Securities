@@ -87,7 +87,13 @@ namespace Securities_Maturity_Processing.Services
 
         public async Task<string> ProcessMaturingSecuritiesAsync(EocRequestModel model)
         {
-            var coreBankingDate = DateOnly.Parse(model.coreBankingDate);
+            var coreBankingDate = DateOnly.TryParse(model?.coreBankingDate, out var parsedDate)
+           ? parsedDate
+           : DateOnly.FromDateTime(DateTime.Now);
+
+            _logger.LogInformation(
+                "Maturity Processing started — RunId: {RunId}, Date: {Date}, RequestPayload: {Payload}",
+                model.eocRunId, model.coreBankingDate, LogObjectFactory.SafeSerialize(model));
 
             await _eocLogService.PublishEocActivityLog(new EocActivityLogModel
             {
@@ -101,7 +107,7 @@ namespace Securities_Maturity_Processing.Services
                 TotalSuccessful = 0,
                 TotalFailed = 0,
                 IsSuccess = true,
-                LogObjects = new List<LogObject>()
+                LogObjects = new List<LogObject> { LogObjectFactory.RequestPayload(model) }
             });
 
             // ── Record stage start and gate on the previous stages (Valuation, Interest) ──
@@ -131,22 +137,16 @@ namespace Securities_Maturity_Processing.Services
                 return "BLOCKED_DEPENDENCY_NOT_MET";
             }
 
-            // Step 4 — Valuation Engine dependency check. Fair values must be final before a
-            // holding is derecognised.
-            var valuationComplete = await _valuationEntryRepo.GetBy(x =>
-                x.BusinessDate == coreBankingDate &&
-                x.IsSuccessful == true &&
-                x.Status == Status.Completed);
-
-            if (valuationComplete == null)
-                return await AbortForDependency(model, coreBankingDate, "Valuation Engine");
-
-            // Step 4 — Interest Engine dependency check. Coupon accrual/EIR/amortization must
-            // have run today so AccruedInterest (the coupon-due amount) is current.
-            var interestEngineRan = await _accrualRepo.GetBy(x => x.AccrualDate == coreBankingDate);
-
-            if (interestEngineRan == null)
-                return await AbortForDependency(model, coreBankingDate, "Interest Engine");
+            // The Valuation + Interest Engine dependencies are already enforced by the cross-engine
+            // stage gate above (CheckDependenciesAsync), which correctly treats a legitimately quiet
+            // upstream stage (Status = NoRecord — nothing to value / nothing to accrue) as satisfied.
+            //
+            // Previously this method ALSO did entry-presence checks here — GetBy on
+            // SecurityValuationEodEntries / CouponAccrualAndAmortizationEods — and aborted if none were
+            // found. Those duplicated the gate but did NOT understand NoRecord, so on a day where
+            // Valuation ran with nothing to value (0 entries), Maturity falsely blocked with
+            // "Valuation Engine has not completed". Removed — the stage gate is the single source of
+            // truth for upstream completion.
 
             // ── Step 1: gather bookings to attempt today ──────────────────────────────
             // (a) Newly maturing today.
@@ -292,7 +292,8 @@ namespace Securities_Maturity_Processing.Services
 
                 //var subCategory = TryParseCategory(product.InstrumentName);
                 var portfolio = await PortfolioCategoryResolver.ResolveAsync(
-                   _portfolioRepo, booking.Portfolio_Type_Category, product.InstrumentName, requireActive: true);
+                   _portfolioRepo, booking.Portfolio_Type_Category,
+                   product.InterestBearingInstrumentType, product.InstrumentName, requireActive: true);
 
                 //var portfolio = await _portfolioRepo.GetBy(x =>
                 //    x.Category == booking.Portfolio_Type_Category &&
@@ -304,7 +305,7 @@ namespace Securities_Maturity_Processing.Services
                 {
                     _logger.LogError(
                         "Missing portfolio GL mapping for Category={Category}, SubCategory={SubCategory}",
-                        booking.Portfolio_Type_Category, PortfolioCategoryResolver.ParseSubCategory(product.InstrumentName));
+                        booking.Portfolio_Type_Category, product.InterestBearingInstrumentType ?? PortfolioCategoryResolver.ParseSubCategory(product.InstrumentName));
                     continue;
                 }
 
@@ -357,8 +358,8 @@ namespace Securities_Maturity_Processing.Services
             if (maturityJobEntries.Any())
                 await _maturityJobRepo.AddManyAsync(maturityJobEntries);
 
-            await ExecuteTransaction(model, coreBankingDate);
-
+            // Progress log (created N jobs) BEFORE processing — non-terminal, so it must precede
+            // ExecuteTransaction's terminal "Completed maturity processing" log, not follow it.
             var logObjects = maturityJobEntries
                 .Select(job => new LogObject
                 {
@@ -381,13 +382,19 @@ namespace Securities_Maturity_Processing.Services
                 LogObjects = logObjects
             });
 
-            var jobsFailed = maturityJobEntries.Count(j => j.Status == Status.Failed);
+            // Process, then complete the stage from the ACTUAL settlement outcome. (Deriving the
+            // failure count from maturityJobEntries here is wrong — those in-memory jobs stay Pending
+            // because ExecuteTransaction reloads and mutates fresh DB rows; jobsFailed was always 0.)
+            var exec = await ExecuteTransaction(model, coreBankingDate);
+
             await _eodStage.CompleteStageAsync(EodStage.Maturity, model, coreBankingDate, new EodStageOutcome
             {
-                Eligible = maturityJobEntries.Count,
-                Processed = maturityJobEntries.Count - jobsFailed,
-                Failed = jobsFailed,
-                Details = $"Maturity created {maturityJobEntries.Count} job(s), {jobsFailed} failed."
+                Eligible = exec.eligible,
+                Processed = exec.success,
+                Failed = exec.fail,
+                Skipped = exec.orphaned,
+                Details = $"Maturity processed {exec.eligible} job(s): {exec.success} settled, {exec.fail} failed"
+                    + (exec.orphaned > 0 ? $", {exec.orphaned} skipped (booking deleted)" : "") + "."
             });
 
             return "DONE";
@@ -419,12 +426,16 @@ namespace Securities_Maturity_Processing.Services
             return "ABORTED_DEPENDENCY_NOT_MET";
         }
 
-        public async Task ExecuteTransaction(EocRequestModel model, DateOnly coreBankingDate)
+        // Returns the ACTUAL processing outcome (eligible jobs, settled, failed) so the caller can
+        // complete the Maturity stage from real results. The caller must NOT re-derive the failure
+        // count from the in-memory job list it created — those instances stay Status.Pending because
+        // this method reloads and mutates fresh DB rows, so the in-memory copies never see the update.
+        public async Task<(int eligible, int success, int fail, int orphaned)> ExecuteTransaction(EocRequestModel model, DateOnly coreBankingDate)
         {
             var unprocessedJobs = await _maturityJobRepo.GetAsync(
                 x => !x.IsSuccessful && !x.IsFinalFailure && x.Status == Status.Pending);
 
-            int successCount = 0, failCount = 0;
+            int successCount = 0, failCount = 0, orphanedCount = 0;
             var affectedSubPortfolioIds = new HashSet<Guid>();
 
             foreach (var job in unprocessedJobs)
@@ -434,12 +445,20 @@ namespace Securities_Maturity_Processing.Services
                     var booking = await _bookingRepo.GetByIdAsync(job.SecurityBookingId);
                     if (booking == null)
                     {
-                        job.FailureReason = "SecurityBooking not found";
-                        job.Remarks = "Failed: SecurityBooking not found";
+                        // The position no longer exists (e.g. the booking was soft-deleted). This is a
+                        // data-cleanup situation, NOT a maturity processing failure — finalise the
+                        // orphaned job so it never re-runs, but count it as SKIPPED so it does not fail
+                        // the whole EOD maturity stage (which was turning red just because deleted test
+                        // bookings left pending jobs behind).
+                        job.FailureReason = "SecurityBooking not found (orphaned job)";
+                        job.Remarks = "Skipped: SecurityBooking not found — orphaned job finalized";
                         job.IsFinalFailure = true;
                         job.Status = Status.Failed;
                         job.MaturityProcessingStatus = MaturityProcessingStatus.Failed;
-                        failCount++;
+                        orphanedCount++;
+                        _logger.LogWarning(
+                            "Maturity: orphaned job {JobId} — SecurityBooking {BookingId} not found; finalised and skipped. RunId: {RunId}",
+                            job.Id, job.SecurityBookingId, model.eocRunId);
                         await _maturityJobRepo.UpdateAsync(job);
                         continue;
                     }
@@ -651,8 +670,8 @@ namespace Securities_Maturity_Processing.Services
 
                 subPortfolio.TotalFaceValue = remainingBookings.Sum(b => b.FaceValue);
                 subPortfolio.TotalBookValue = remainingBookings.Sum(b => b.BookValue);
-                subPortfolio.TotalPremium   = remainingBookings.Sum(b => b.Premium);
-                subPortfolio.TotalDiscount  = remainingBookings.Sum(b => b.Discount);
+                subPortfolio.TotalPremium = remainingBookings.Sum(b => b.Premium);
+                subPortfolio.TotalDiscount = remainingBookings.Sum(b => b.Discount);
 
                 subPortfolio.SubPortfolioEIR = subPortfolio.TotalBookValue > 0
                     ? remainingBookings.Sum(b => b.BookValue * b.PortfolioEIR) / subPortfolio.TotalBookValue
@@ -674,7 +693,8 @@ namespace Securities_Maturity_Processing.Services
                 ActivityStatus = failCount == 0
                     ? ActivityStatus.Successful.ToString()
                     : ActivityStatus.Failed.ToString(),
-                LogMessage = $"Completed maturity processing. Success: {successCount}, Failed: {failCount}",
+                LogMessage = $"Completed maturity processing. Success: {successCount}, Failed: {failCount}"
+                    + (orphanedCount > 0 ? $", Skipped (orphaned/booking deleted): {orphanedCount}" : ""),
                 LogLevel = failCount == 0
                     ? LogLevel.Information.ToString()
                     : LogLevel.Error.ToString(),
@@ -686,6 +706,8 @@ namespace Securities_Maturity_Processing.Services
                 IsSuccess = failCount == 0,
                 LogObjects = new List<LogObject>()
             });
+
+            return (unprocessedJobs.Count, successCount, failCount, orphanedCount);
         }
 
         // ── Step 6 — final coupon settlement ────────────────────────────────────
@@ -784,9 +806,15 @@ namespace Securities_Maturity_Processing.Services
             journal.approvedBy = Environment.GetEnvironmentVariable(EnvNames.EodUser);
             journal.postedBy = journal.approvedBy;
             journal.InitiatedBy = journal.approvedBy;
-            journal.InitiatedByBranchCode = booking.Created_By_Branch ?? Guid.Empty.ToString();
-            journal.PostedByBranchCode = journal.InitiatedByBranchCode;
-            journal.ApprovedByBranchCode = booking.Approved_By_BranchName ?? Guid.Empty.ToString();
+            // CAMS rejects a blank branch code, and Created_By_Branch may be "" (not null) so `??` won't
+            // catch it. Use the booking's originating branch CODE for all three (Approved_By_BranchName is
+            // a display NAME, not a code), falling back to a non-blank placeholder.
+            var maturityBranchCode = string.IsNullOrWhiteSpace(booking.Created_By_Branch)
+                ? Guid.Empty.ToString()
+                : booking.Created_By_Branch;
+            journal.InitiatedByBranchCode = maturityBranchCode;
+            journal.PostedByBranchCode = maturityBranchCode;
+            journal.ApprovedByBranchCode = maturityBranchCode;
 
             var journalRsp = await PostJournalInternal(journal);
 

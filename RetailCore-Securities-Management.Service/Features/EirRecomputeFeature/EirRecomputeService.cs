@@ -85,11 +85,23 @@ namespace RetailCore_Securities_Management.Service.Features.EirRecomputeFeature
                 "═══ EIR Recompute Phase 3 COMPLETED — Success={S}, Failed={F}, Skipped={Sk}, BatchId={BatchId} ═══",
                 result.SuccessCount, result.FailedCount, result.SkippedCount, batchId);
 
+            // Surface WHY holdings failed — the reasons were collected but previously dropped, so the
+            // activity log showed "Failed: 3" with an empty Log Object and no way to diagnose it.
+            var errorSummary = result.FailureDetails.Any()
+                ? string.Join(" | ", result.FailureDetails.Take(20))
+                : null;
+            var firstFailure = result.FailureDetails.FirstOrDefault();
+            var completionMessage =
+                $"EIR Recompute completed. Success: {result.SuccessCount}, Failed: {result.FailedCount}, Skipped: {result.SkippedCount}"
+                + (firstFailure != null ? $". First failure: {firstFailure}" : "");
+
             await PublishLog(model,
                 result.FailedCount == 0 ? "Successful" : "PartialFailure",
-                $"EIR Recompute completed. Success: {result.SuccessCount}, Failed: {result.FailedCount}, Skipped: {result.SkippedCount}",
+                completionMessage,
                 hasEnded: true, success: result.SuccessCount, failed: result.FailedCount,
-                isSuccess: result.FailedCount == 0);
+                isSuccess: result.FailedCount == 0,
+                logObjects: result.FailureLogObjects.Take(500).ToList(),
+                errors: errorSummary);
 
             return result;
         }
@@ -135,7 +147,8 @@ namespace RetailCore_Securities_Management.Service.Features.EirRecomputeFeature
 
                 // ── §5.1 Portfolio (GL mapping) exists and is active ──────
                 var portfolioCategory = await PortfolioCategoryResolver.ResolveAsync(
-                    _portfolioCategoryRepo, booking.Portfolio_Type_Category, product.InstrumentName, requireActive: true);
+                    _portfolioCategoryRepo, booking.Portfolio_Type_Category,
+                    product.InterestBearingInstrumentType, product.InstrumentName, requireActive: true);
                 if (portfolioCategory == null)
                 {
                     await FailHolding(booking, audit, result,
@@ -249,6 +262,17 @@ namespace RetailCore_Securities_Management.Service.Features.EirRecomputeFeature
 
             result.FailedCount++;
             result.FailureDetails.Add($"[{booking.Id}] {booking.SecurityCode}: {reason}");
+            result.FailureLogObjects.Add(new LogObject
+            {
+                bookingId = booking.Id.ToString(),
+                transactionId = booking.TransactionId,
+                securityCode = booking.SecurityCode,
+                instrumentName = booking.InstrumentName,
+                accountNumber = booking.SecurityCode,
+                processingStep = "EIR Recompute (Phase 3)",
+                recordStatus = "Failed",
+                reasonForFailure = reason
+            });
 
             _logger.LogError(
                 "EIR recompute FAILED — BookingId={Id}, Instrument={Code}, Reason={Reason}",
@@ -287,24 +311,36 @@ namespace RetailCore_Securities_Management.Service.Features.EirRecomputeFeature
         // recurring job calls ProcessAsync(null), so there is no EocRequestModel to publish
         // against on that path. Silently skip rather than fabricate one.
         private async Task PublishLog(EocRequestModel? model, string status, string message,
-            bool hasEnded, int success, int failed, bool isSuccess)
+            bool hasEnded, int success, int failed, bool isSuccess,
+            List<LogObject>? logObjects = null, string? errors = null)
         {
             if (model == null) return;
 
-            await _eocLogService.PublishEocActivityLog(new EocActivityLogModel
+            // Publishing must never break Phase 3 (RecomputeAsync runs inside SettlementProcessor's
+            // batch) — mirror the other engines and swallow any transport error.
+            try
             {
-                RequestModel = model,
-                ActivityStatus = status,
-                LogMessage = message,
-                LogLevel = (isSuccess ? Microsoft.Extensions.Logging.LogLevel.Information : Microsoft.Extensions.Logging.LogLevel.Error).ToString(),
-                AuditLogToken = "Null",
-                ImpactedDatabaseTables = new List<string> { "SecurityBookings", "EirRecomputeAuditLogs" },
-                HasActivityRunEnded = hasEnded,
-                TotalSuccessful = success,
-                TotalFailed = failed,
-                IsSuccess = isSuccess,
-                LogObjects = new List<LogObject>()
-            });
+                await _eocLogService.PublishEocActivityLog(new EocActivityLogModel
+                {
+                    RequestModel = model,
+                    ActivityStatus = status,
+                    LogMessage = message,
+                    LogLevel = (isSuccess ? Microsoft.Extensions.Logging.LogLevel.Information : Microsoft.Extensions.Logging.LogLevel.Error).ToString(),
+                    AuditLogToken = "Null",
+                    ImpactedDatabaseTables = new List<string> { "SecurityBookings", "EirRecomputeAuditLogs" },
+                    HasActivityRunEnded = hasEnded,
+                    TotalSuccessful = success,
+                    TotalFailed = failed,
+                    IsSuccess = isSuccess,
+                    Errors = errors,
+                    LogObjects = logObjects ?? new List<LogObject>()
+                });
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex,
+                    "EIR Recompute: failed to publish EOC activity log (status {Status})", status);
+            }
         }
     }
 }

@@ -1,3 +1,5 @@
+using RetailCore_Securities_Management.Domain.Models;
+
 namespace Settlement_Processor.Service.Models
 {
     /// <summary>
@@ -61,8 +63,17 @@ namespace Settlement_Processor.Service.Models
         public int TotalTradesSkipped { get; set; }
         public int TotalBucketsProcessed { get; set; }
         public int TotalBucketsFailed { get; set; }
+        // Phase 3 (EIR recompute) outcome — folded into the SettlementAndEir stage completion so
+        // an EIR recompute failure is not silently reported as a clean settlement run.
+        public int EirRecomputed { get; set; }
+        public int EirFailed { get; set; }
+        public int EirSkipped { get; set; }
+        // Per-holding EIR failure detail bubbled up from Phase 3 so the settlement activity log shows
+        // the actual reasons (not just a pointer to the EIR log).
+        public List<LogObject> EirFailureLogObjects { get; set; } = new();
+        public List<string> EirFailureDetails { get; set; } = new();
         public List<BucketResult> BucketResults { get; set; } = new();
-        public bool IsSuccess => TotalBucketsFailed == 0 && TotalTradesFailed == 0;
+        public bool IsSuccess => TotalBucketsFailed == 0 && TotalTradesFailed == 0 && EirFailed == 0;
     }
 
     /// <summary>

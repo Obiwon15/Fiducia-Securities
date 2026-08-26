@@ -9,5 +9,7 @@ namespace RetailCore_Securities_Management.Service.Features.ActivityLogFeatures
         Task AddLog(NewPortFolioCategoryLogModel model);
         Task<PagedResponse<IReadOnlyList<PortfolioActivitylog>>> GetLogbyPortfolioCategoryId(Guid portfolioCategoryId);
         Task<PagedResponse<IReadOnlyList<PortfolioActivitylog>>> GetLogbyRequestId(Guid requestId);
+        Task<PagedResponse<IReadOnlyList<PortfolioActivitylog>>> GetLogByCustomerPortfolioId(Guid customerPortfolioId);
+        Task<PagedResponse<IReadOnlyList<PortfolioActivitylog>>> GetLogBySubPortfolioId(Guid subPortfolioId);
     }
 }

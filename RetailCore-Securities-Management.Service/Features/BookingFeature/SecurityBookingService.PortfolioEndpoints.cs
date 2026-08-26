@@ -87,13 +87,13 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
         /// Weighted-average cost (clean price per 100 face) over a set of holdings:
         /// Σ(BookValue) / Σ(FaceValue) × 100, restricted to long positions (FaceValue &gt; 0) so
         /// short positions (whose WAC is undefined) do not distort the average. Returns 0 when
-        /// there is no long face. Rounded to 10 dp to preserve full price precision.
+        /// there is no long face. Rounded to 4 dp to match the other weighted-average figures.
         /// </summary>
         private static decimal WeightedAverageCostOf(IEnumerable<SecurityBooking> holdings)
         {
             var longs = holdings.Where(b => b.FaceValue > 0m);
             var face = longs.Sum(b => b.FaceValue);
-            return face > 0m ? Math.Round(longs.Sum(BvOf) / face * 100m, 12) : 0m; // was 10
+            return face > 0m ? Math.Round(longs.Sum(BvOf) / face * 100m, 4) : 0m;
         }
 
         // ── Settled / pending / total face value ──────────────────────────────────
@@ -1234,7 +1234,8 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                 SettlementDate = tx.SettleDate,
                 Counterparty = counterparty,
                 FaceValue = Math.Round(Math.Abs(tx.FaceValue), 2),
-                Price = Math.Round(tx.DirtyPrice, 4),
+                DirtyPrice = Math.Round(tx.DirtyPrice, 4),  
+                CleanPrice = Math.Round(tx.Price, 4),        
                 WeightedAverageCost = booking != null ? WeightedAverageCostOf(new[] { booking }) : 0m,
                 Consideration = Math.Round(tx.Consideration, 2),
                 ChargesTaxes = Math.Round(fees, 2),
@@ -1406,7 +1407,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
         {
             var longs = holdings.Where(b => b.FaceValue > 0m);
             var face = longs.Sum(b => b.FaceValue);
-            return face > 0m ? Math.Round(longs.Sum(BvOf) / face * 100m, 12) : 0m; // was 4
+            return face > 0m ? Math.Round(longs.Sum(BvOf) / face * 100m, 4) : 0m;
         }
 
         // ── Settled / pending / total face value ──────────────────────────────────
@@ -1561,7 +1562,8 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                 AccruedInterest = Math.Round(holdings.Sum(b => b.AccruedInterest), 2),
                 PremiumDiscountRemaining = Math.Round(holdings.Sum(b => b.Discount_Premium), 2),
                 WeightedAverageEIR = Math.Round(avgEIR, 4),
-                WeightedAverageYield = Math.Round(avgWAY, 4)
+                WeightedAverageYield = Math.Round(avgWAY, 4),
+                WeightedAverageCost = WeightedAverageCostOf(holdings)
             };
 
             // ── 4. Charts ─────────────────────────────────────────────────────
@@ -1588,7 +1590,8 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
             // Build Balances now that MvOf is available
             var balances = new PortfolioBalances
             {
-                TotalFaceValue = Math.Round(holdings.Sum(b => b.FaceValue), 2),
+                //TotalFaceValue = Math.Round(holdings.Sum(b => b.FaceValue), 2),
+                TotalFaceValue = Math.Round(holdings.Sum(TotalFaceOf), 2),
                 TotalBookValue = Math.Round(totalBV, 2),
                 TotalMarketValue = Math.Round(holdings.Sum(b => MvOf(b)), 2),
                 SettledBookValue = Math.Round(settledBV, 2),
@@ -1687,9 +1690,12 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                 var mtm = items.Sum(b => b.Mtm_Adjustment_Amount);
                 var sBV = items.Where(b => b.SettlementStatus == SettlementStatus.Settled).Sum(BvOf);
                 var uBV = items.Where(b => b.SettlementStatus == SettlementStatus.UnSettled).Sum(BvOf);
-                var sFV = items.Where(b => b.SettlementStatus == SettlementStatus.Settled).Sum(b => b.FaceValue);
-                var uFV = items.Where(b => b.SettlementStatus == SettlementStatus.UnSettled).Sum(b => b.FaceValue);
-                var fv = items.Sum(b => b.FaceValue);
+                //var sFV = items.Where(b => b.SettlementStatus == SettlementStatus.Settled).Sum(b => b.FaceValue);
+                //var uFV = items.Where(b => b.SettlementStatus == SettlementStatus.UnSettled).Sum(b => b.FaceValue);
+                //var fv = items.Sum(b => b.FaceValue);
+                var sFV = items.Sum(SettledFaceOf);
+                var uFV = items.Sum(PendingFaceOf);
+                var fv = items.Sum(TotalFaceOf);
 
                 // Market value using FaceValue × QuotedPrice / 100 per booking
                 var totalMV = items.Sum(b => MvOf(b));
@@ -1726,6 +1732,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                     AccruedInterest = Math.Round(items.Sum(b => b.AccruedInterest), 2),
                     PremiumDiscount = Math.Round(items.Sum(b => b.Discount_Premium), 2),
                     AverageEIRWeighted = Math.Round(spEIR, 4),
+                    WeightedAverageCost = WeightedAverageCostOf(items),
                     InstrumentsCount = items.Select(b => b.ProductId).Distinct().Count(),
                     UnsettledTrades = unsettled,
                     LastTradeDate = lastTrade
@@ -1826,9 +1833,12 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                 var mtm   = g.Sum(b => b.Mtm_Adjustment_Amount);
                 var sBV = g.Where(b => b.SettlementStatus == SettlementStatus.Settled).Sum(BvOf);
                 var uBV = g.Where(b => b.SettlementStatus == SettlementStatus.UnSettled).Sum(BvOf);
-                var sFV = g.Where(b => b.SettlementStatus == SettlementStatus.Settled).Sum(b => b.FaceValue);
-                var uFV = g.Where(b => b.SettlementStatus == SettlementStatus.UnSettled).Sum(b => b.FaceValue);
-                var fv    = g.Sum(b => b.FaceValue);
+                //var sFV = g.Where(b => b.SettlementStatus == SettlementStatus.Settled).Sum(b => b.FaceValue);
+                //var uFV = g.Where(b => b.SettlementStatus == SettlementStatus.UnSettled).Sum(b => b.FaceValue);
+                //var fv    = g.Sum(b => b.FaceValue);
+                var sFV = g.Sum(SettledFaceOf);
+                var uFV = g.Sum(PendingFaceOf);
+                var fv = g.Sum(TotalFaceOf);
                 var sMV   = bv > 0 && sBV > 0 ? sBV + mtm * (sBV / bv) : sBV;
                 var uMV   = bv > 0 && uBV > 0 ? uBV + mtm * (uBV / bv) : uBV;
 
@@ -1862,6 +1872,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                     AccruedInterest   = Math.Round(g.Sum(b => b.AccruedInterest), 2),
                     PremiumDiscount   = Math.Round(g.Sum(b => b.Discount_Premium), 2),
                     AverageEIRWeighted= Math.Round(iEIR, 4),
+                    WeightedAverageCost = WeightedAverageCostOf(g),
                     LastPriceDate   = latestMtm?.RevaluationDate.ToDateTime(TimeOnly.MinValue),
                     PriceSourceStatus = latestMtm?.NewPrice.HasValue == true ? "Okay" : "Missing"
                 };
@@ -1884,18 +1895,27 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                 AsOfDate               = DateTime.UtcNow,
                 Portfolio              = CategoryLabel(cat),
                 BaseCurrency           = spEnt?.SubPortfolioCurrency ?? holdings.FirstOrDefault()?.Currency ?? "NGN",
-                TotalFaceValue         = Math.Round(holdings.Sum(b => b.FaceValue), 2),
+                //TotalFaceValue         = Math.Round(holdings.Sum(b => b.FaceValue), 2),
+                TotalFaceValue = Math.Round(holdings.Sum(TotalFaceOf), 2),
                 TotalBookValue         = Math.Round(totalBV, 2),
                 TotalMarketValue       = Math.Round(totalBV + totalMtm, 2),
-                SettledFaceValue       = Math.Round(holdings.Where(b => b.SettlementStatus == SettlementStatus.Settled).Sum(b => b.FaceValue), 2),
-                UnsettledFaceValue     = Math.Round(holdings.Where(b => b.SettlementStatus == SettlementStatus.UnSettled).Sum(b => b.FaceValue), 2),
+                //SettledFaceValue       = Math.Round(holdings.Where(b => b.SettlementStatus == SettlementStatus.Settled).Sum(b => b.FaceValue), 2),
+                ////UnsettledFaceValue     = Math.Round(holdings.Where(b => b.SettlementStatus == SettlementStatus.UnSettled).Sum(b => b.FaceValue), 2),
+                //// Pending = the consolidated pending column (interest-bearing) plus the whole face of
+                //// any still-fragmented wholly-unsettled bookings (discount path). These never overlap:
+                //// a consolidated pending-only booking has FaceValue 0, a fragmented one has UnsettledFaceValue 0.
+                //UnsettledFaceValue = Math.Round(holdings.Sum(b => b.UnsettledFaceValue)
+                //                            + holdings.Where(b => b.SettlementStatus == SettlementStatus.UnSettled).Sum(b => b.FaceValue), 2),
+                SettledFaceValue = Math.Round(holdings.Sum(SettledFaceOf), 2),
+                UnsettledFaceValue = Math.Round(holdings.Sum(PendingFaceOf), 2),
                 SettledBookValue       = Math.Round(holdings.Where(b => b.SettlementStatus == SettlementStatus.Settled).Sum(BvOf), 2),
-                UnsettledBookValue     = Math.Round(holdings.Where(b => b.SettlementStatus == SettlementStatus.UnSettled).Sum(BvOf), 2),
+                UnsettledBookValue = Math.Round(holdings.Where(b => b.SettlementStatus == SettlementStatus.UnSettled).Sum(BvOf), 2),
                 UnrealizedPLOrOCI      = Math.Round(totalMtm, 2),
                 RealizedPL             = Math.Round(realizedPL, 2),
                 AccruedInterest        = Math.Round(holdings.Sum(b => b.AccruedInterest), 2),
                 PremiumDiscountRemaining= Math.Round(holdings.Sum(b => b.Discount_Premium), 2),
                 WeightedAverageEIR     = Math.Round(avgEIR, 4),
+                WeightedAverageCost    = WeightedAverageCostOf(holdings),
                 InstrumentsCount       = totalInstr,
                 UnsettledTrades        = all.Count(b => b.SettlementStatus == SettlementStatus.UnSettled),
                 Instruments            = pagedInstr,
@@ -1971,10 +1991,19 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                 Portfolio              = CategoryLabel(booking.Portfolio_Type_Category),
                 SubPortfolio           = spName,
                 Metadata               = metadata,
-                TotalFaceValue         = Math.Round(booking.FaceValue, 2),
+                //TotalFaceValue         = Math.Round(booking.FaceValue, 2),
+                TotalFaceValue = Math.Round(TotalFaceOf(booking), 2),
                 TotalBookValue         = Math.Round(bv, 2),
-                SettledFaceValue       = booking.ValueDate <= DateOnly.FromDateTime(DateTime.Today) ? Math.Round(booking.FaceValue, 2) : 0m,
-                UnsettledFaceValue     = booking.ValueDate > DateOnly.FromDateTime(DateTime.Today) ? Math.Round(booking.FaceValue, 2) : 0m,
+                //SettledFaceValue       = booking.ValueDate <= DateOnly.FromDateTime(DateTime.Today) ? Math.Round(booking.FaceValue, 2) : 0m,
+                //UnsettledFaceValue     = booking.ValueDate > DateOnly.FromDateTime(DateTime.Today) ? Math.Round(booking.FaceValue, 2) : 0m,
+                //SettledFaceValue = booking.SettlementStatus == SettlementStatus.Settled ? Math.Round(booking.FaceValue, 2) : 0m,
+                //// Prefer the consolidated pending column; fall back to a wholly-unsettled booking's
+                //// face (the still-fragmented discount path).
+                //UnsettledFaceValue = booking.UnsettledFaceValue > 0m
+                //                            ? Math.Round(booking.UnsettledFaceValue, 2)
+                //                            : (booking.SettlementStatus == SettlementStatus.UnSettled ? Math.Round(booking.FaceValue, 2) : 0m),
+                SettledFaceValue = Math.Round(SettledFaceOf(booking), 2),
+                UnsettledFaceValue = Math.Round(PendingFaceOf(booking), 2),
                 SettledBookValue       = booking.ValueDate <= DateOnly.FromDateTime(DateTime.Today) ? Math.Round(bv, 2) : 0m,
                 UnsettledBookValue     = booking.ValueDate > DateOnly.FromDateTime(DateTime.Today) ? Math.Round(bv, 2) : 0m,
                 MarketValue            = Math.Round(mv, 2),
@@ -1984,6 +2013,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                 UnrealizedPLOrOCI      = Math.Round(booking.Mtm_Adjustment_Amount, 2),
                 PremiumDiscountRemaining= Math.Round(booking.Discount_Premium, 2),
                 WeightedAverageEIR     = Math.Round(booking.PortfolioEIR, 4),
+                WeightedAverageCost = WeightedAverageCostOf(new[] { booking }),
                 TradesPeriodCount      = tradeCount,
                 NextSettlementDue      = nextSettlement,
                 NextCouponDate         = nextCoupon,
@@ -2052,6 +2082,11 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
             string? settlementStatus,
             AppUser user)
         {
+            // The position's weighted-average cost is a booking-level figure; surface it on each
+            // trade row so a trade is shown in the context of the position's blended cost.
+            var booking = await _repo.GetBy(b => b.Id == bookingId);
+            var positionWac = booking != null ? WeightedAverageCostOf(new[] { booking }) : 0m;
+
             var transactions = (await _repoSecurityTransaction.GetAsync(t => t.SecurityBookingId == bookingId))
                 .OrderByDescending(t => t.Created_At)
                 .ToList();
@@ -2093,13 +2128,15 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                     CleanPrice       = Math.Round(t.DirtyPrice - t.AccruedInterest, 4),
                     DirtyPrice       = Math.Round(t.DirtyPrice, 4),
                     Yield            = Math.Round(t.Yield, 4),
+                    WeightedAverageCost = positionWac,
                     FeesChargesTaxes = Math.Round(fees, 2),
                     BookImpact       = Math.Round(t.Position, 2),
                     RealizedPL       = realPL.HasValue ? Math.Round(realPL.Value, 2) : null,
                     ApprovalStatus   = t.IsCompleted ? "Approved" : "Pending",
                     PostingStatus    = t.IsJournalPosted ? "Posted" : "Not Posted",
                     SettlementStatus = t.SettlementStatus == Domain.Common.SettlementStatus.UnSettled ? "Unsettled" : t.SettlementStatus.ToString(),
-                    TradeDate        = t.Created_At
+                    TradeDate = t.TradeDate.ToDateTime(TimeOnly.MinValue)
+                    //TradeDate = t.Created_At
                 };
             }).ToList();
 
@@ -2490,6 +2527,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                 Counterparty     = counterparty,
                 FaceValue        = Math.Round(Math.Abs(tx.FaceValue), 2),
                 Price            = Math.Round(tx.DirtyPrice, 4),
+                WeightedAverageCost = booking != null ? WeightedAverageCostOf(new[] { booking }) : 0m,
                 Consideration    = Math.Round(tx.Consideration, 2),
                 ChargesTaxes     = Math.Round(fees, 2),
                 NetAmount        = Math.Round(tx.Consideration - fees, 2),
@@ -2563,3 +2601,4 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
         }
     }
 }
+*/

@@ -22,5 +22,13 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature.Model
         public DateTime? End_Date { get; set; }
         // Preserves the old stats-only "category" query param so existing callers don't need to change.
         public Portfolio_Type_Category? Category { get; set; }
+
+        public SecurityBookingFilterParam? FilterParam { get; set; }
+    }
+
+    public enum SecurityBookingFilterParam
+    {
+        SecurityCode = 0,
+        SecurityName = 1,
     }
 }

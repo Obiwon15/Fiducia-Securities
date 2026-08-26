@@ -96,7 +96,12 @@ namespace RetailCore_Securities_Management.Service.Features.GLMappingFeature.Por
                 case RequestType.Modify:
                     await ApproveModification(record, user);
                     break;
-
+                case RequestType.Deactivation:
+                    await ApproveDeactivation(record, user);
+                    break;
+                case RequestType.Reactivation:
+                    await ApproveReactivation(record, user);
+                    break;
             }
 
 
@@ -170,7 +175,7 @@ namespace RetailCore_Securities_Management.Service.Features.GLMappingFeature.Por
             rejectrecord.LastComment = rejectmsg;
             await _repo.UpdateAsync(rejectrecord);
 
-            await _activitylogService.AddLog(new() { Description = rejectmsg, PortfolioCategoryId = rejectrecord?.PortfolioCategoryId, PortfolioCategoryRequestId = rejectrecord.Id });
+            await _activitylogService.AddLog(new() { Description = rejectmsg, PortfolioCategoryId = rejectrecord?.PortfolioCategoryId, PortfolioCategoryRequestId = rejectrecord.Id, InitiatorName = rejectrecord.Created_By, InitiatorId = rejectrecord.Created_By_Id });
 
             // Add Audit value for log
             // Get product details for logging
@@ -208,7 +213,7 @@ namespace RetailCore_Securities_Management.Service.Features.GLMappingFeature.Por
 
             await _repo.UpdateAsync(request);
             await _portfolioCategoryRepository.UpdateAsync(portfolioCategory);
-            await _activitylogService.AddLog(new() { Description = description, PortfolioCategoryId = portfolioCategory.Id, PortfolioCategoryRequestId = request.Id });
+            await _activitylogService.AddLog(new() { Description = description, PortfolioCategoryId = portfolioCategory.Id, PortfolioCategoryRequestId = request.Id, InitiatorName = request.Created_By, InitiatorId = request.Created_By_Id });
 
         }
 
@@ -228,7 +233,7 @@ namespace RetailCore_Securities_Management.Service.Features.GLMappingFeature.Por
 
             await _repo.UpdateAsync(request);
             await _portfolioCategoryRepository.UpdateAsync(portfolioCategory);
-            await _activitylogService.AddLog(new() { Description = description, PortfolioCategoryId = portfolioCategory.Id, PortfolioCategoryRequestId = request.Id });
+            await _activitylogService.AddLog(new() { Description = description, PortfolioCategoryId = portfolioCategory.Id, PortfolioCategoryRequestId = request.Id, InitiatorName = request.Created_By, InitiatorId = request.Created_By_Id });
 
         }
 
@@ -263,7 +268,7 @@ namespace RetailCore_Securities_Management.Service.Features.GLMappingFeature.Por
 
             await _repo.UpdateAsync(request);
 
-            await _activitylogService.AddLog(new() { Description = description, PortfolioCategoryId = portfolioCategory.Id, PortfolioCategoryRequestId = request.Id });
+            await _activitylogService.AddLog(new() { Description = description, PortfolioCategoryId = portfolioCategory.Id, PortfolioCategoryRequestId = request.Id, InitiatorName = request.Created_By, InitiatorId = request.Created_By_Id });
 
         }
 
@@ -291,7 +296,7 @@ namespace RetailCore_Securities_Management.Service.Features.GLMappingFeature.Por
             await _repo.UpdateAsync(request);
 
 
-            await _activitylogService.AddLog(new() { Description = description, PortfolioCategoryId = portfoliocategory.Id, PortfolioCategoryRequestId = request.Id });
+            await _activitylogService.AddLog(new() { Description = description, PortfolioCategoryId = portfoliocategory.Id, PortfolioCategoryRequestId = request.Id, InitiatorName = request.Created_By, InitiatorId = request.Created_By_Id });
 
         }
 
