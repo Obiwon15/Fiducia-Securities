@@ -1794,7 +1794,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
             if (position.TotalFaceValue > 0)
             {
                 position.WAC = Math.Round(
-                    (position.TotalBookValue / position.TotalFaceValue) * 100, 12); // was 2
+                    (position.TotalBookValue / position.TotalFaceValue) * 100, 2);
             }
 
             return new AppResponse<PortfolioPositionModel>(position, "Success");

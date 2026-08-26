@@ -420,8 +420,8 @@ namespace RetailCore_Securities_Management.Service.Features.SubPortfolioFeature
                         SettledBookValue = settledBookValue,
                         UnsettledBookValue = unsettledBookValue,
                         TotalBookValue = totalBookValue,
-                        WeightedAveragePrice = Math.Round(weightedAveragePrice, 12), // was 2
-                        WeightedAverageDirtyPrice = Math.Round(weightedAverageDirtyPrice, 12) // was 2
+                        WeightedAveragePrice = Math.Round(weightedAveragePrice, 2),
+                        WeightedAverageDirtyPrice = Math.Round(weightedAverageDirtyPrice, 2)
                     };
                 })
                 .ToList();
@@ -493,9 +493,9 @@ namespace RetailCore_Securities_Management.Service.Features.SubPortfolioFeature
                         SettledBookValue = settledBookValue,
                         UnsettledBookValue = unsettledBookValue,
                         TotalBookValue = totalBookValue,
-                        WeightedAveragePrice = Math.Round(weightedAveragePrice, 12), // was 2
-                        WeightedAverageDirtyPrice = Math.Round(weightedAverageDirtyPrice, 12), // was 2
-                        Yield = Math.Round(weightedAverageYield, 12) // was 2
+                        WeightedAveragePrice = Math.Round(weightedAveragePrice, 2),
+                        WeightedAverageDirtyPrice = Math.Round(weightedAverageDirtyPrice, 2),
+                        Yield = Math.Round(weightedAverageYield, 2)
                     };
                 })
                 .ToList();
