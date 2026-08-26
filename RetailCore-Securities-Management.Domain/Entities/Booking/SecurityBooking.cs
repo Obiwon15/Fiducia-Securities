@@ -166,7 +166,7 @@ namespace RetailCore_Securities_Management.Domain.Entities.Booking
             get
             {
                 if (Price > 0)
-                    return Math.Round(FaceValue * (Price / 100m), 2);
+                    return FaceValue * (Price / 100m);
                 return 0;
             }
         }

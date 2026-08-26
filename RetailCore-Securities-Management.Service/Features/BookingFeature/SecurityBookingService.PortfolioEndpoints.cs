@@ -21,6 +21,1319 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
         private static Portfolio_Type_Category ParseCategory(string category) => category?.ToUpper() switch
         {
             "FVOCI" => Portfolio_Type_Category.FVOCI,
+            "HTM" => Portfolio_Type_Category.Amortized_Cost,
+            _ => Portfolio_Type_Category.FVPL   // default FVPL
+        };
+
+        private static string CategoryLabel(Portfolio_Type_Category cat) => cat switch
+        {
+            Portfolio_Type_Category.FVOCI => "FVOCI",
+            Portfolio_Type_Category.Amortized_Cost => "HTM",
+            _ => "FVPL"
+        };
+
+        private static string UnrealizedLabel(Portfolio_Type_Category cat) =>
+            cat == Portfolio_Type_Category.FVOCI ? "Unrealized OCI" : "Unrealized P&L";
+
+        private static string MaturityBucket(int days)
+        {
+            if (days <= 7) return "0-7d";
+            if (days <= 30) return "8-30d";
+            if (days <= 90) return "31-90d";
+            if (days <= 180) return "91-180d";
+            if (days <= 365) return "181-365d";
+            if (days <= 1095) return "1-3y";
+            return "3y+";
+        }
+
+        private static string FormatTenor(int days)
+        {
+            if (days <= 0) return "Matured";
+            if (days < 365) return $"{days} Days";
+            var years = days / 365;
+            var rem = days % 365;
+            return rem == 0 ? $"{years} Year{(years > 1 ? "s" : "")}"
+                            : $"{years} Year{(years > 1 ? "s" : "")} {rem} Days";
+        }
+
+        private static string CountBasisDescription(CountBasis cb) => cb switch
+        {
+            CountBasis.Actual_Actual => "Actual/Actual",
+            CountBasis.Actual_365 => "Actual/365",
+            CountBasis.Thirty_360 => "30/360",
+            CountBasis.Actual_360 => "Actual/360",
+            _ => cb.ToString()
+        };
+
+        private static string CouponFrequencyLabel(SecurityPurchaseIntervals? freq) => freq switch
+        {
+            SecurityPurchaseIntervals.Monthly => "Monthly",
+            SecurityPurchaseIntervals.Quaterly => "Quarterly",
+            SecurityPurchaseIntervals.SemiAnnually => "Semi-Annually",
+            SecurityPurchaseIntervals.Annually => "Annually",
+            _ => freq?.ToString() ?? "N/A"
+        };
+
+        /// <summary>
+        /// Effective book value for a holding.
+        /// BookValue is updated by the EIR engine; fall back to Consideration if not yet set.
+        /// SettledBookValue / UnsettledBookValue DB columns are never written by the booking
+        /// pipeline and are always 0 — never use them for BV calculations.
+        /// </summary>
+        private static decimal BvOf(SecurityBooking b) =>
+            b.BookValue != 0 ? b.BookValue : b.Consideration;
+
+        /// <summary>
+        /// Weighted-average cost (clean price per 100 face) over a set of holdings:
+        /// Σ(BookValue) / Σ(FaceValue) × 100, restricted to long positions (FaceValue &gt; 0) so
+        /// short positions (whose WAC is undefined) do not distort the average. Returns 0 when
+        /// there is no long face. Rounded to 10 dp to preserve full price precision.
+        /// </summary>
+        private static decimal WeightedAverageCostOf(IEnumerable<SecurityBooking> holdings)
+        {
+            var longs = holdings.Where(b => b.FaceValue > 0m);
+            var face = longs.Sum(b => b.FaceValue);
+            return face > 0m ? Math.Round(longs.Sum(BvOf) / face * 100m, 12) : 0m; // was 10
+        }
+
+        // ── Settled / pending / total face value ──────────────────────────────────
+        // A consolidated position keeps its SETTLED quantity in FaceValue and its PENDING (unsettled)
+        // quantity in UnsettledFaceValue — so a face display MUST combine both, else additional future
+        // lots (which only grow UnsettledFaceValue) vanish from the position's face. These helpers give
+        // one consistent split everywhere and also cover the still-fragmented discount path (a wholly
+        // unsettled booking with UnsettledFaceValue == 0 whose whole FaceValue is pending).
+
+        /// <summary>Settled face value: FaceValue holds the settled quantity (0 for a pending-only booking).</summary>
+        private static decimal SettledFaceOf(SecurityBooking b) =>
+            b.SettlementStatus == SettlementStatus.Settled ? b.FaceValue : 0m;
+
+        /// <summary>Pending (unsettled) face value: the UnsettledFaceValue column, or a wholly-unsettled
+        /// booking's FaceValue when the column is not populated (fragmented discount path).</summary>
+        private static decimal PendingFaceOf(SecurityBooking b) =>
+            b.UnsettledFaceValue > 0m
+                ? b.UnsettledFaceValue
+                : (b.SettlementStatus == SettlementStatus.UnSettled ? b.FaceValue : 0m);
+
+        /// <summary>Total position face value = settled + pending.</summary>
+        private static decimal TotalFaceOf(SecurityBooking b) => SettledFaceOf(b) + PendingFaceOf(b);
+
+        /// <summary>Settled book value: BookValue holds the settled cost (0 for a pending-only booking).</summary>
+        private static decimal SettledBookOf(SecurityBooking b) =>
+            b.SettlementStatus == SettlementStatus.Settled ? BvOf(b) : 0m;
+
+        /// <summary>Pending (unsettled) book value: the UnsettledBookValue column, or a wholly-unsettled
+        /// booking's book value when the column is not populated (fragmented discount path).</summary>
+        private static decimal PendingBookOf(SecurityBooking b) =>
+            b.UnsettledBookValue > 0m
+                ? b.UnsettledBookValue
+                : (b.SettlementStatus == SettlementStatus.UnSettled ? BvOf(b) : 0m);
+
+        /// <summary>Total position book value = settled + pending.</summary>
+        private static decimal TotalBookOf(SecurityBooking b) => SettledBookOf(b) + PendingBookOf(b);
+
+        /// <summary>
+        /// Build a { accountNumber → accountName } lookup from the PortfolioCategory entity
+        /// so GL entries show the human-readable account name instead of the raw narration.
+        /// Falls back to narration text in the caller when an account number is not mapped.
+        /// </summary>
+        private static Dictionary<string, string> BuildAccountNameLookup(PortfolioCategory? pc)
+        {
+            var d = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+            if (pc == null) return d;
+
+            void Add(string? num, string? name)
+            {
+                if (!string.IsNullOrWhiteSpace(num) && !string.IsNullOrWhiteSpace(name))
+                    d.TryAdd(num, name);
+            }
+
+            Add(pc.FaceValueAccount, pc.FaceValueAccountName);
+            Add(pc.CouponRecievableAccount, pc.CouponRecievableAccountName);
+            Add(pc.Discount_PremiumAccount, pc.Discount_PremiumAccountName);
+            Add(pc.PremiumAccount, pc.PremiumAccountName);
+            Add(pc.PorLAccount, pc.PorLAccountName);
+            Add(pc.NewInvestmentAccount, pc.NewInvestmentAccountName);
+            Add(pc.Mtm_Adjustment_Account, pc.Mtm_Adjustment_AccountName);
+            Add(pc.CBN_NostroAccount, pc.CBN_NostroAccountName);
+            Add(pc.ReserveAccount, pc.ReserveAccountName);
+            Add(pc.InterestIncomeAccount, pc.InterestIncomeAccountName);
+            Add(pc.InterestBearingNetSettlementAccount, pc.InterestBearingNetSettlementAccountName);
+            Add(pc.DiscountNetSettlementAccount, pc.DiscountNetSettlementAccountName);
+            Add(pc.InterestBearingConsiderationAccount, pc.InterestBearingConsiderationAccountName);
+            Add(pc.DiscountConsiderationAccount, pc.DiscountConsiderationAccountName);
+            Add(pc.ShortSaleHoldingAccount, pc.ShortSaleHoldingAccountName);
+            Add(pc.InterestExpenseAccount, pc.InterestExpenseAccountName);
+            Add(pc.AccruedInterestPayableAccount, pc.AccruedInterestPayableAccountName);
+
+            return d;
+        }
+
+        /// <summary>
+        /// Parse JournalPayload JSON safely; returns null on failure.
+        /// </summary>
+        private static JournalPostModel? TryParseJournal(string payload)
+        {
+            if (string.IsNullOrWhiteSpace(payload)) return null;
+            try { return JsonSerializer.Deserialize<JournalPostModel>(payload, new JsonSerializerOptions { PropertyNameCaseInsensitive = true }); }
+            catch { return null; }
+        }
+
+        private static string TransactionEventLabel(BookingTransactionType t) => t switch
+        {
+            BookingTransactionType.Buy => "Purchase",
+            BookingTransactionType.Sell => "Sale",
+            BookingTransactionType.DailyAccrual => "Daily Accrual",
+            BookingTransactionType.CouponPayment => "Coupon Payment",
+            BookingTransactionType.Settlement => "Settlement",
+            BookingTransactionType.ManualCorrection => "Amortisation",
+            _ => t.ToString()
+        };
+
+        // ══════════════════════════════════════════════════════════════════════
+        // ENDPOINT 1 — Portfolio Detail
+        // GET v1/booking/portfolio/{category}
+        // ══════════════════════════════════════════════════════════════════════
+
+        public async Task<AppResponse<PortfolioDetailResponse>> GetPortfolioDetail(
+            string categoryStr, int page, int pageSize, string? search,
+            DateOnly? chartStart, DateOnly? chartEnd, AppUser user)
+        {
+            var cat = ParseCategory(categoryStr);
+            var today = DateOnly.FromDateTime(DateTime.Today);
+
+            // ── 1. Load all bookings for this portfolio category ──────────────
+            var all = (await _repo.GetAllQueryable(null, null, null))
+                .Where(b => b.Portfolio_Type_Category == cat)
+                .ToList();
+
+            var holdings = all
+                .Where(b => b.BookingTransactionType != BookingTransactionType.ThirdParty
+                         && b.BookingTransactionType != BookingTransactionType.SoloTrade
+                         && b.BookingTransactionType != BookingTransactionType.Settlement
+                         && b.BookingTransactionType != BookingTransactionType.Sell)
+                .ToList();
+
+            var sells = all
+                .Where(b => b.BookingTransactionType == BookingTransactionType.Sell)
+                .ToList();
+
+            // Apply date filter by ValueDate across all data sections.
+            if (chartStart.HasValue)
+            {
+                holdings = holdings.Where(b => b.ValueDate >= chartStart.Value).ToList();
+                sells = sells.Where(b => b.ValueDate >= chartStart.Value).ToList();
+            }
+            if (chartEnd.HasValue)
+            {
+                holdings = holdings.Where(b => b.ValueDate <= chartEnd.Value).ToList();
+                sells = sells.Where(b => b.ValueDate <= chartEnd.Value).ToList();
+            }
+
+            // ── 2. Balances ───────────────────────────────────────────────────
+            // Note: MvOf is defined after mtmRecords are loaded (section 4b). We compute
+            // market value totals after that. For now store BV and MTM sums used in Profitability.
+            var totalBV = holdings.Sum(BvOf);
+            var totalMtm = holdings.Sum(b => b.Mtm_Adjustment_Amount);
+            var settledBV = holdings.Sum(SettledBookOf);
+            var unsettBV = holdings.Sum(PendingBookOf);
+
+            // ── 3. Profitability ──────────────────────────────────────────────
+            var realizedPL = sells.Sum(b => b.Consideration - (Math.Abs(b.FaceValue) + b.Discount_Premium));
+
+            // Weighted Average EIR: Σ(BV × PortfolioEIR) / ΣBV
+            var eirNum = holdings.Sum(b => b.PortfolioEIR * BvOf(b));
+            var avgEIR = totalBV > 0 ? eirNum / totalBV : 0m;
+
+            // Weighted Average Yield: from Product.CouponRate
+            var holdingProductIds = holdings.Select(b => b.ProductId).Distinct().ToList();
+            var holdingProducts = (await _repoProduct.GetAsync(p => holdingProductIds.Contains(p.Id)))
+                .Where(p => p.CouponRate.HasValue && p.CouponRate.Value > 0)
+                .ToDictionary(p => p.Id, p => p.CouponRate!.Value);
+
+            var wayNum = holdings.Where(b => holdingProducts.ContainsKey(b.ProductId))
+                                  .Sum(b => b.Position * holdingProducts[b.ProductId]);
+            var wayDen = holdings.Where(b => holdingProducts.ContainsKey(b.ProductId) && b.Position > 0).Sum(b => b.Position);
+            var avgWAY = wayDen > 0 ? wayNum / wayDen : 0m;
+
+            var profitability = new PortfolioProfitability
+            {
+                UnrealizedPLOrOCI = Math.Round(totalMtm, 2),
+                RealizedPL = Math.Round(realizedPL, 2),
+                AccruedInterest = Math.Round(holdings.Sum(b => b.AccruedInterest), 2),
+                PremiumDiscountRemaining = Math.Round(holdings.Sum(b => b.Discount_Premium), 2),
+                WeightedAverageEIR = Math.Round(avgEIR, 4),
+                WeightedAverageYield = Math.Round(avgWAY, 4),
+                WeightedAverageCost = WeightedAverageCostOf(holdings)
+            };
+
+            // ── 4. Charts ─────────────────────────────────────────────────────
+
+            // Load MTM records first so we can build the market-value helper used by all chart sections.
+            var securityNames = holdings.Select(b => b.SecurityName).Distinct().ToList();
+            var mtmRecords = (await _repoMtmInstrument.GetAsync(m => securityNames.Contains(m.InstrumentName))).ToList();
+
+            // Latest quoted price per security (from all-time MTM records, unfiltered by chart period).
+            // Market Value = FaceValue × QuotedPrice / 100 per booking; falls back to BvOf + MTM.
+            var latestPriceMap = mtmRecords
+                .Where(m => !string.IsNullOrEmpty(m.InstrumentName))
+                .GroupBy(m => m.InstrumentName)
+                .ToDictionary(
+                    g => g.Key,
+                    g => g.OrderByDescending(m => m.RevaluationDate).First().NewPrice ?? 0m);
+
+            decimal MvOf(SecurityBooking b) =>
+                 !string.IsNullOrEmpty(b.SecurityName)
+                    && latestPriceMap.TryGetValue(b.SecurityName, out var qp) && qp > 0
+                    ? Math.Round(b.FaceValue * qp / 100m, 2)
+                    : Math.Round(BvOf(b) + b.Mtm_Adjustment_Amount, 2);
+
+            // Build Balances now that MvOf is available
+            var balances = new PortfolioBalances
+            {
+                TotalFaceValue = Math.Round(holdings.Sum(TotalFaceOf), 2),
+                TotalBookValue = Math.Round(holdings.Sum(TotalBookOf), 2),
+                TotalMarketValue = Math.Round(holdings.Where(b => b.SettlementStatus == SettlementStatus.Settled).Sum(b => MvOf(b)) + unsettBV, 2),
+                SettledBookValue = Math.Round(settledBV, 2),
+                UnsettledBookValue = Math.Round(unsettBV, 2),
+                SettledMarketValue = Math.Round(holdings.Where(b => b.SettlementStatus == SettlementStatus.Settled).Sum(b => MvOf(b)), 2),
+                UnsettledMarketValue = Math.Round(unsettBV, 2)
+            };
+
+            // 4a. Maturity Buckets
+            var buckets = new[] { "0-7d", "8-30d", "31-90d", "91-180d", "181-365d", "1-3y", "3y+" };
+            var bucketMap = holdings.GroupBy(b =>
+            {
+                var days = (b.MaturityDate.ToDateTime(TimeOnly.MinValue) - DateTime.Today).Days;
+                return MaturityBucket(Math.Max(days, 0));
+            }).ToDictionary(g => g.Key,
+                            g => Math.Round(g.Sum(b => MvOf(b)), 2));
+
+            var maturityBuckets = buckets.Select(b => new MaturityBucketData
+            {
+                Bucket = b,
+                MarketValue = bucketMap.TryGetValue(b, out var v) ? v : 0m
+            }).ToList();
+
+            // 4b. P&L Movement Over Time (from MTM records, date-filtered)
+            if (chartStart.HasValue)
+                mtmRecords = mtmRecords.Where(m => m.RevaluationDate >= chartStart.Value).ToList();
+            if (chartEnd.HasValue)
+                mtmRecords = mtmRecords.Where(m => m.RevaluationDate <= chartEnd.Value).ToList();
+
+            var plOverTime = mtmRecords
+                .GroupBy(m => m.RevaluationDate)
+                .OrderBy(g => g.Key)
+                .Select(g => new PLMovementPoint
+                {
+                    Date = g.Key.ToString("dd/MM"),
+                    PL = Math.Round(g.Sum(m => m.MtmAdjustmentAmount), 2)
+                }).ToList();
+
+            // 4c. Concentration by Issuer — uses date-filtered holdings already applied above
+            var issuerScope = holdings;
+
+            // Concentration by Issuer: (Fair Value or Carrying Amount of issuer assets) / Total × 100
+            // Fair Value = FaceValue × QuotedPrice / 100 (or BvOf + MTM as fallback)
+            var issuerTotal = issuerScope.Sum(b => MvOf(b));
+            var concentration = issuerScope
+                .Where(b => !string.IsNullOrEmpty(b.Issuer))
+                .GroupBy(b => b.Issuer)
+                .Select(g =>
+                {
+                    var val = Math.Round(g.Sum(b => MvOf(b)), 2);
+                    return new IssuerConcentration
+                    {
+                        Issuer = g.Key,
+                        Value = val,
+                        Percentage = issuerTotal > 0 ? Math.Round(val / issuerTotal * 100, 2) : 0m
+                    };
+                })
+                .OrderByDescending(i => i.Value)
+                .ToList();
+            // 4d. Holdings Allocation (IB vs Discount) — uses date-filtered holdings already applied above
+            var ibValue = holdings.Where(b => b.ProductType == ProductType.InterestBearing).Sum(b => b.Position);
+            var diValue = holdings.Where(b => b.ProductType == ProductType.NonInterestBearing).Sum(b => b.Position);
+            var hTotal = ibValue + diValue;
+            var holdingsAlloc = new HoldingsAllocationData
+            {
+                TotalValue = Math.Round(hTotal, 2),
+                InterestBearingValue = Math.Round(ibValue, 2),
+                DiscountInstrumentValue = Math.Round(diValue, 2),
+                InterestBearingPercentage = hTotal > 0 ? Math.Round(ibValue / hTotal * 100, 2) : 0,
+                DiscountInstrumentPercentage = hTotal > 0 ? Math.Round(diValue / hTotal * 100, 2) : 0
+            };
+
+            var charts = new PortfolioCharts
+            {
+                MaturityBuckets = maturityBuckets,
+                PLMovementOverTime = plOverTime,
+                ConcentrationByIssuer = concentration,
+                HoldingsAllocation = holdingsAlloc
+            };
+
+            // ── 5. Sub-Portfolios table ───────────────────────────────────────
+            var subPortfolioIds = holdings.Where(b => b.SubPortfolioId.HasValue)
+                                          .Select(b => b.SubPortfolioId!.Value).Distinct().ToList();
+            var subPortfolioEntities = (await _repoSubPortfolio.GetAsync(sp => subPortfolioIds.Contains(sp.Id)))
+                .ToDictionary(sp => sp.Id, sp => sp);
+
+            var subGroups = holdings.GroupBy(b => b.SubPortfolioId ?? Guid.Empty).ToList();
+
+            // Unsettled TRADE (transaction) counts per sub-portfolio — a consolidated booking can hold
+            // several unsettled trades (e.g. 2 buys + 1 sell), so counting unsettled bookings under-reports.
+            var catBookingIds = all.Select(b => b.Id).Distinct().ToList();
+            var bookingToSub = all.GroupBy(b => b.Id).ToDictionary(gb => gb.Key, gb => gb.First().SubPortfolioId ?? Guid.Empty);
+            var unsettledTradesBySub = (await _repoSecurityTransaction.GetAsync(t =>
+                    catBookingIds.Contains(t.SecurityBookingId)
+                    && t.SettlementStatus == SettlementStatus.UnSettled))
+                .Where(t => bookingToSub.ContainsKey(t.SecurityBookingId))
+                .GroupBy(t => bookingToSub[t.SecurityBookingId])
+                .ToDictionary(gr => gr.Key, gr => gr.Count());
+
+            var subRows = subGroups.Select(g =>
+            {
+                var spId = g.Key;
+                var spEnt = spId != Guid.Empty && subPortfolioEntities.TryGetValue(spId, out var s) ? s : null;
+                var items = g.ToList();
+
+                var bv = items.Sum(BvOf);   // settled book basis (used for EIR weighting)
+                var mtm = items.Sum(b => b.Mtm_Adjustment_Amount);
+                var sBV = items.Sum(SettledBookOf);   // settled book value
+                var uBV = items.Sum(PendingBookOf);   // pending book value
+                var tBV = items.Sum(TotalBookOf);     // total = settled + pending
+                var sFV = items.Sum(SettledFaceOf);
+                var uFV = items.Sum(PendingFaceOf);
+                var fv = items.Sum(TotalFaceOf);
+
+                // Market value: settled positions are marked to market (MvOf); unsettled lots are not
+                // yet valued, so their market value = their pending book value.
+                var sMV = items.Where(b => b.SettlementStatus == SettlementStatus.Settled).Sum(b => MvOf(b));
+                var uMV = uBV;
+                var totalMV = sMV + uMV;
+
+                // Weighted EIR
+                var eirN = items.Sum(b => b.PortfolioEIR * BvOf(b));
+                var spEIR = bv > 0 ? eirN / bv : 0m;
+
+                // Realized P&L for this sub-portfolio
+                var spSells = sells.Where(b => b.SubPortfolioId == spId).ToList();
+                var spRealized = spSells.Sum(b => b.Consideration - (Math.Abs(b.FaceValue) + b.Discount_Premium));
+
+                // Unsettled TRADE (transaction) count for this sub-portfolio.
+                var unsettled = unsettledTradesBySub.TryGetValue(spId, out var utc) ? utc : 0;
+
+                // Last trade date
+                var lastTrade = all.Where(b => b.SubPortfolioId == spId)
+                                   .OrderByDescending(b => b.Updated_At)
+                                   .FirstOrDefault()?.Updated_At;
+
+                return new SubPortfolioRow
+                {
+                    SubPortfolioId = spId == Guid.Empty ? null : spId,
+                    SubPortfolioName = spEnt?.SubPortfolioName ?? items.FirstOrDefault()?.SubPortfolioName ?? "Unassigned",
+                    Currency = spEnt?.SubPortfolioCurrency ?? items.FirstOrDefault()?.Currency ?? "NGN",
+                    FaceValue = new SutValue { Settled = Math.Round(sFV, 2), Unsettled = Math.Round(uFV, 2), Total = Math.Round(fv, 2) },
+                    BookValue = new SutValue { Settled = Math.Round(sBV, 2), Unsettled = Math.Round(uBV, 2), Total = Math.Round(tBV, 2) },
+                    MarketValue = new SutValue { Settled = Math.Round(sMV, 2), Unsettled = Math.Round(uMV, 2), Total = Math.Round(totalMV, 2) },
+                    UnrealizedPLOrOCI = Math.Round(mtm, 2),
+                    RealizedPL = Math.Round(spRealized, 2),
+                    AccruedInterest = Math.Round(items.Sum(b => b.AccruedInterest), 2),
+                    PremiumDiscount = Math.Round(items.Sum(b => b.Discount_Premium), 2),
+                    AverageEIRWeighted = Math.Round(spEIR, 4),
+                    WeightedAverageCost = WeightedAverageCostOf(items),
+                    InstrumentsCount = items.Select(b => b.ProductId).Distinct().Count(),
+                    UnsettledTrades = unsettled,
+                    LastTradeDate = lastTrade
+                };
+            });
+
+            // Apply search filter on sub-portfolio name
+            if (!string.IsNullOrWhiteSpace(search))
+                subRows = subRows.Where(r => r.SubPortfolioName.Contains(search, StringComparison.OrdinalIgnoreCase));
+
+            var subList = subRows.OrderByDescending(r => r.LastTradeDate).ToList();
+            var totalSP = subList.Count;
+            var pagedSP = subList.Skip((page - 1) * pageSize).Take(pageSize).ToList();
+
+            var response = new PortfolioDetailResponse
+            {
+                AsOfDate = DateTime.UtcNow,
+                Category = CategoryLabel(cat),
+                UnrealizedLabel = UnrealizedLabel(cat),
+                Balances = balances,
+                Profitability = profitability,
+                Charts = charts,
+                SubPortfolios = pagedSP,
+                TotalSubPortfolioCount = totalSP,
+                Page = page,
+                PageSize = pageSize
+            };
+
+            return new AppResponse<PortfolioDetailResponse>(response, $"{CategoryLabel(cat)} Portfolio Detail");
+        }
+
+        // ══════════════════════════════════════════════════════════════════════
+        // ENDPOINT 2 — Sub-Portfolio Detail
+        // GET v1/booking/sub-portfolio/{subPortfolioId}
+        // ══════════════════════════════════════════════════════════════════════
+
+        public async Task<AppResponse<SubPortfolioDetailResponse>> GetSubPortfolioDetail(Guid subPortfolioId, int page, int pageSize, string? search, DateOnly? startDate, DateOnly? endDate, AppUser user)
+        {
+            var today = DateOnly.FromDateTime(DateTime.Today);
+
+            // ── 1. Load bookings ──────────────────────────────────────────────
+            var all = (await _repo.GetAllQueryable(null, null, null))
+                .Where(b => b.SubPortfolioId == subPortfolioId)
+                .ToList();
+
+            var holdings = all
+                .Where(b => b.BookingTransactionType != BookingTransactionType.ThirdParty
+                         && b.BookingTransactionType != BookingTransactionType.SoloTrade
+                         && b.BookingTransactionType != BookingTransactionType.Settlement
+                         && b.BookingTransactionType != BookingTransactionType.Sell)
+                .ToList();
+
+            var sells = all.Where(b => b.BookingTransactionType == BookingTransactionType.Sell).ToList();
+
+            // Apply date filter by ValueDate across all data sections.
+            if (startDate.HasValue)
+            {
+                holdings = holdings.Where(b => b.ValueDate >= startDate.Value).ToList();
+                sells = sells.Where(b => b.ValueDate >= startDate.Value).ToList();
+            }
+            if (endDate.HasValue)
+            {
+                holdings = holdings.Where(b => b.ValueDate <= endDate.Value).ToList();
+                sells = sells.Where(b => b.ValueDate <= endDate.Value).ToList();
+            }
+
+            // ── 2. Sub-portfolio entity ───────────────────────────────────────
+            var spEnt = (await _repoSubPortfolio.GetAsync(sp => sp.Id == subPortfolioId)).FirstOrDefault();
+
+            // ── 3. KPIs ───────────────────────────────────────────────────────
+            var totalBV = holdings.Sum(BvOf);
+            var totalMtm = holdings.Sum(b => b.Mtm_Adjustment_Amount);
+            var eirNum = holdings.Sum(b => b.PortfolioEIR * BvOf(b));
+            var avgEIR = totalBV > 0 ? eirNum / totalBV : 0m;
+            var realizedPL = sells.Sum(b => b.Consideration - (Math.Abs(b.FaceValue) + b.Discount_Premium));
+
+            // ── 4. Products lookup (for instrument metadata) ──────────────────
+            var productIds = holdings.Select(b => b.ProductId).Distinct().ToList();
+            var products = (await _repoProduct.GetAsync(p => productIds.Contains(p.Id)))
+                .ToDictionary(p => p.Id, p => p);
+
+            // ── 5. MTM records (latest per instrument for price status) ───────
+            var secNames = holdings.Select(b => b.SecurityName).Distinct().ToList();
+            var mtmLatest = (await _repoMtmInstrument.GetAsync(m => secNames.Contains(m.InstrumentName)))
+                .GroupBy(m => m.InstrumentName)
+                .ToDictionary(g => g.Key,
+                              g => g.OrderByDescending(m => m.RevaluationDate).First());
+
+            // ── 6. Instruments table — group by ProductId ─────────────────────
+            var instrumentGroups = holdings.GroupBy(b => b.ProductId).ToList();
+
+            var instrumentRows = instrumentGroups.Select(g =>
+            {
+                var sample = g.OrderByDescending(b => b.Updated_At).First();
+                products.TryGetValue(g.Key, out var prod);
+
+                var bv = g.Sum(BvOf);   // settled book basis (used for EIR weighting)
+                var mtm = g.Sum(b => b.Mtm_Adjustment_Amount);
+                var sBV = g.Sum(SettledBookOf);   // settled book value
+                var uBV = g.Sum(PendingBookOf);   // pending book value
+                var tBV = g.Sum(TotalBookOf);     // total = settled + pending
+                var sFV = g.Sum(SettledFaceOf);
+                var uFV = g.Sum(PendingFaceOf);
+                var fv = g.Sum(TotalFaceOf);
+                var sMV = sBV + mtm;   // settled market = settled book + MTM (only settled positions are valued)
+                var uMV = uBV;         // pending market = pending book (unsettled lots carry no MTM)
+
+                var iEirNum = g.Sum(b => b.PortfolioEIR * BvOf(b));
+                var iEIR = bv > 0 ? iEirNum / bv : 0m;
+
+                var iSells = sells.Where(b => b.ProductId == g.Key).ToList();
+                var iRealPL = iSells.Sum(b => b.Consideration - (Math.Abs(b.FaceValue) + b.Discount_Premium));
+
+                var days = Math.Max(0, (sample.MaturityDate.ToDateTime(TimeOnly.MinValue) - DateTime.Today).Days);
+                mtmLatest.TryGetValue(sample.SecurityName, out var latestMtm);
+
+                return new InstrumentRow
+                {
+                    BookingId = sample.Id,
+                    InstrumentCode = prod?.SecurityCode ?? sample.SecurityCode,
+                    InstrumentName = prod?.ProductName ?? prod?.InstrumentName ?? sample.SecurityName,
+                    InstrumentType = sample.ProductType == ProductType.InterestBearing ? "Interest Bearing" : "Discount",
+                    Issuer = prod?.Issuer ?? sample.Issuer ?? string.Empty,
+                    Currency = sample.Currency ?? prod?.Currency ?? "NGN",
+                    MaturityDate = sample.MaturityDate,
+                    TenorRemaining = FormatTenor(days),
+                    CouponRate = prod?.CouponRate,
+                    FaceValue = new SutValue { Settled = Math.Round(sFV, 2), Unsettled = Math.Round(uFV, 2), Total = Math.Round(fv, 2) },
+                    BookValue = new SutValue { Settled = Math.Round(sBV, 2), Unsettled = Math.Round(uBV, 2), Total = Math.Round(tBV, 2) },
+                    MarketValue = new SutValue { Settled = Math.Round(sMV, 2), Unsettled = Math.Round(uMV, 2), Total = Math.Round(sMV + uMV, 2) },
+                    CleanPrice = Math.Round(sample.Price, 4),
+                    DirtyPrice = Math.Round(sample.DirtyPrice, 4),
+                    UnrealizedPLOrOCI = Math.Round(mtm, 2),
+                    RealizedPL = Math.Round(iRealPL, 2),
+                    AccruedInterest = Math.Round(g.Sum(b => b.AccruedInterest), 2),
+                    PremiumDiscount = Math.Round(g.Sum(b => b.Discount_Premium), 2),
+                    AverageEIRWeighted = Math.Round(iEIR, 4),
+                    WeightedAverageCost = WeightedAverageCostOf(g),
+                    LastPriceDate = latestMtm?.RevaluationDate.ToDateTime(TimeOnly.MinValue),
+                    PriceSourceStatus = latestMtm?.NewPrice.HasValue == true ? "Okay" : "Missing"
+                };
+            });
+
+            if (!string.IsNullOrWhiteSpace(search))
+                instrumentRows = instrumentRows.Where(r =>
+                    r.InstrumentName.Contains(search, StringComparison.OrdinalIgnoreCase) ||
+                    r.InstrumentCode.Contains(search, StringComparison.OrdinalIgnoreCase));
+
+            var instrList = instrumentRows.OrderByDescending(r => r.MaturityDate).ToList();
+            var totalInstr = instrList.Count;
+            var pagedInstr = instrList.Skip((page - 1) * pageSize).Take(pageSize).ToList();
+
+            var cat = holdings.FirstOrDefault()?.Portfolio_Type_Category ?? Portfolio_Type_Category.FVPL;
+
+            // Count unsettled TRADES (transactions), not unsettled bookings — a consolidated booking can
+            // hold several unsettled trades (e.g. 2 buys + 1 sell), so counting bookings under-reports.
+            var spBookingIds = all.Select(b => b.Id).ToList();
+            var unsettledTradeCount = (await _repoSecurityTransaction.GetAsync(t =>
+                spBookingIds.Contains(t.SecurityBookingId)
+                && t.SettlementStatus == SettlementStatus.UnSettled)).Count();
+
+            var response = new SubPortfolioDetailResponse
+            {
+                SubPortfolioId = subPortfolioId,
+                SubPortfolioName = spEnt?.SubPortfolioName ?? holdings.FirstOrDefault()?.SubPortfolioName ?? "Unknown",
+                AsOfDate = DateTime.UtcNow,
+                Portfolio = CategoryLabel(cat),
+                BaseCurrency = spEnt?.SubPortfolioCurrency ?? holdings.FirstOrDefault()?.Currency ?? "NGN",
+                TotalFaceValue = Math.Round(holdings.Sum(TotalFaceOf), 2),
+                TotalBookValue = Math.Round(holdings.Sum(TotalBookOf), 2),
+                TotalMarketValue = Math.Round(holdings.Sum(TotalBookOf) + totalMtm, 2),
+                SettledFaceValue = Math.Round(holdings.Sum(SettledFaceOf), 2),
+                UnsettledFaceValue = Math.Round(holdings.Sum(PendingFaceOf), 2),
+                SettledBookValue = Math.Round(holdings.Sum(SettledBookOf), 2),
+                UnsettledBookValue = Math.Round(holdings.Sum(PendingBookOf), 2),
+                UnrealizedPLOrOCI = Math.Round(totalMtm, 2),
+                RealizedPL = Math.Round(realizedPL, 2),
+                AccruedInterest = Math.Round(holdings.Sum(b => b.AccruedInterest), 2),
+                PremiumDiscountRemaining = Math.Round(holdings.Sum(b => b.Discount_Premium), 2),
+                WeightedAverageEIR = Math.Round(avgEIR, 4),
+                WeightedAverageCost = WeightedAverageCostOf(holdings),
+                InstrumentsCount = totalInstr,
+                UnsettledTrades = unsettledTradeCount,
+                Instruments = pagedInstr,
+                TotalInstrumentCount = totalInstr,
+                Page = page,
+                PageSize = pageSize
+            };
+
+            return new AppResponse<SubPortfolioDetailResponse>(response, "Sub-Portfolio Detail");
+        }
+
+        // ══════════════════════════════════════════════════════════════════════
+        // ENDPOINT 3 — Instrument Detail Header
+        // GET v1/booking/instrument/{bookingId}
+        // ══════════════════════════════════════════════════════════════════════
+
+        public async Task<AppResponse<InstrumentDetailResponse>> GetInstrumentDetail(Guid bookingId, AppUser user)
+        {
+            var booking = await _repo.GetBy(b => b.Id == bookingId);
+            if (booking == null) throw new ValidationException("Booking not found.");
+
+            var product = (await _repoProduct.GetAsync(p => p.Id == booking.ProductId)).FirstOrDefault();
+
+            var spName = string.Empty;
+            if (booking.SubPortfolioId.HasValue)
+            {
+                var sp = (await _repoSubPortfolio.GetAsync(s => s.Id == booking.SubPortfolioId.Value)).FirstOrDefault();
+                spName = sp?.SubPortfolioName ?? booking.SubPortfolioName ?? string.Empty;
+            }
+
+            // Next coupon date
+            var nextCoupon = (await _repoCouponSchedule.GetAsync(
+                c => c.SecurityBookingId == bookingId && !c.IsProcessed && c.CouponDate >= DateOnly.FromDateTime(DateTime.Today)))
+                .OrderBy(c => c.CouponDate)
+                .FirstOrDefault()?.CouponDate;
+
+            // Alternatively use Product.NextCouponDate if no schedule record
+            if (!nextCoupon.HasValue && product?.NextCouponDate.HasValue == true)
+                nextCoupon = product.NextCouponDate;
+
+            // Next settlement due (nearest unsettled transaction)
+            var nextSettlement = (await _repoSecurityTransaction.GetAsync(
+                t => t.SecurityBookingId == bookingId && t.SettlementStatus == SettlementStatus.UnSettled))
+                .OrderBy(t => t.ValueDate)
+                .FirstOrDefault()?.ValueDate;
+
+            // Trade count
+            var tradeCount = (await _repoSecurityTransaction.GetAsync(t => t.SecurityBookingId == bookingId)).Count();
+
+            // Tenor / maturity countdown
+            var daysToMaturity = Math.Max(0, (booking.MaturityDate.ToDateTime(TimeOnly.MinValue) - DateTime.Today).Days);
+
+            var metadata = new InstrumentMetadata
+            {
+                InstrumentCode = product?.SecurityCode ?? booking.SecurityCode,
+                Issuer = product?.Issuer ?? booking.Issuer ?? string.Empty,
+                Type = booking.ProductType == ProductType.InterestBearing ? "Interest Bearing" : "Discount",
+                Currency = product?.Currency ?? booking.Currency ?? "NGN",
+                IssueDate = product?.IssueDate,
+                MaturityDate = booking.MaturityDate,
+                CouponFrequency = CouponFrequencyLabel(product?.CouponFrequency),
+                DayCountBasis = product != null ? CountBasisDescription(product.CountBasis) : "N/A"
+            };
+
+            var bv = BvOf(booking);
+            var mv = bv + booking.Mtm_Adjustment_Amount;
+
+            var response = new InstrumentDetailResponse
+            {
+                AsOfDate = DateTime.UtcNow,
+                InstrumentName = product?.ProductName ?? product?.InstrumentName ?? booking.SecurityName,
+                InstrumentCode = product?.SecurityCode ?? booking.SecurityCode,
+                Portfolio = CategoryLabel(booking.Portfolio_Type_Category),
+                SubPortfolio = spName,
+                Metadata = metadata,
+                TotalFaceValue = Math.Round(TotalFaceOf(booking), 2),
+                TotalBookValue = Math.Round(TotalBookOf(booking), 2),
+                SettledFaceValue = Math.Round(SettledFaceOf(booking), 2),
+                UnsettledFaceValue = Math.Round(PendingFaceOf(booking), 2),
+                SettledBookValue = Math.Round(SettledBookOf(booking), 2),
+                UnsettledBookValue = Math.Round(PendingBookOf(booking), 2),
+                MarketValue = Math.Round(mv + PendingBookOf(booking), 2),
+                CleanPrice = Math.Round(booking.Price, 4),
+                DirtyPrice = Math.Round(booking.DirtyPrice, 4),
+                AccruedInterest = Math.Round(booking.AccruedInterest, 2),
+                UnrealizedPLOrOCI = Math.Round(booking.Mtm_Adjustment_Amount, 2),
+                PremiumDiscountRemaining = Math.Round(booking.Discount_Premium, 2),
+                WeightedAverageEIR = Math.Round(booking.PortfolioEIR, 4),
+                WeightedAverageCost = WeightedAverageCostOf(new[] { booking }),
+                TradesPeriodCount = tradeCount,
+                NextSettlementDue = nextSettlement,
+                NextCouponDate = nextCoupon,
+                MaturityCountdown = FormatTenor(daysToMaturity)
+            };
+
+            return new AppResponse<InstrumentDetailResponse>(response, "Instrument Detail");
+        }
+
+        // ══════════════════════════════════════════════════════════════════════
+        // ENDPOINT 4 — Position Tab (purchase history)
+        // GET v1/booking/instrument/{bookingId}/position
+        // ══════════════════════════════════════════════════════════════════════
+
+        public async Task<AppResponse<PositionTabResponse>> GetInstrumentPosition(
+           Guid bookingId, int page, int pageSize,
+            DateOnly? purchaseStartDate, DateOnly? purchaseEndDate,
+            AppUser user)
+        {
+            var transactions = (await _repoSecurityTransaction.GetAsync(
+                t => t.SecurityBookingId == bookingId
+                  && (t.BookingTransactionType == BookingTransactionType.Buy
+                   || t.TransactionType == BookingTransactionType.Buy)))
+                .OrderByDescending(t => t.Created_At)
+                .ToList();
+
+            if (purchaseStartDate.HasValue)
+                transactions = transactions.Where(t => t.ValueDate >= purchaseStartDate.Value).ToList();
+            if (purchaseEndDate.HasValue)
+                transactions = transactions.Where(t => t.ValueDate <= purchaseEndDate.Value).ToList();
+
+            var total = transactions.Count;
+            var paged = transactions.Skip((page - 1) * pageSize).Take(pageSize).ToList();
+            var number = total; // counting down from latest
+
+            var rows = paged.Select((t, i) =>
+            {
+                var seq = total - ((page - 1) * pageSize) - i;
+                return new PurchaseHistoryRow
+                {
+                    Purchase = $"Purchase History {seq}",
+                    PurchaseBookValue = Math.Round(t.BookValue != 0 ? t.BookValue : t.Consideration, 2),
+                    PurchaseDate = t.Created_At,
+                    WeightedEIRComputation = Math.Round(t.CouponRate, 4)
+                };
+            }).ToList();
+
+            return new AppResponse<PositionTabResponse>(new PositionTabResponse
+            {
+                Purchases = rows,
+                TotalCount = total,
+                Page = page,
+                PageSize = pageSize
+            }, "Purchase History");
+        }
+
+        // ══════════════════════════════════════════════════════════════════════
+        // ENDPOINT 5 — Trades Tab
+        // GET v1/booking/instrument/{bookingId}/trades
+        // ══════════════════════════════════════════════════════════════════════
+
+        public async Task<AppResponse<TradesTabResponse>> GetInstrumentTrades(
+           Guid bookingId, int page, int pageSize, string? search,
+            DateOnly? tradeStartDate, DateOnly? tradeEndDate,
+            DateOnly? valueStartDate, DateOnly? valueEndDate,
+            string? settlementStatus,
+            AppUser user)
+        {
+            // The position's weighted-average cost is a booking-level figure; surface it on each
+            // trade row so a trade is shown in the context of the position's blended cost.
+            var booking = await _repo.GetBy(b => b.Id == bookingId);
+            var positionWac = booking != null ? WeightedAverageCostOf(new[] { booking }) : 0m;
+
+            var transactions = (await _repoSecurityTransaction.GetAsync(t => t.SecurityBookingId == bookingId))
+                .OrderByDescending(t => t.Created_At)
+                .ToList();
+
+            if (!string.IsNullOrWhiteSpace(search))
+                transactions = transactions.Where(t =>
+                    (t.JournalPostingReference ?? string.Empty).Contains(search, StringComparison.OrdinalIgnoreCase) ||
+                    (t.SecurityCode ?? string.Empty).Contains(search, StringComparison.OrdinalIgnoreCase)).ToList();
+
+            if (tradeStartDate.HasValue)
+                transactions = transactions.Where(t => t.TradeDate >= tradeStartDate.Value).ToList();
+            if (tradeEndDate.HasValue)
+                transactions = transactions.Where(t => t.TradeDate <= tradeEndDate.Value).ToList();
+            if (valueStartDate.HasValue)
+                transactions = transactions.Where(t => t.ValueDate >= valueStartDate.Value).ToList();
+            if (valueEndDate.HasValue)
+                transactions = transactions.Where(t => t.ValueDate <= valueEndDate.Value).ToList();
+            if (!string.IsNullOrWhiteSpace(settlementStatus))
+                transactions = transactions.Where(t =>
+                    t.SettlementStatus.ToString().Equals(settlementStatus, StringComparison.OrdinalIgnoreCase)).ToList();
+
+            var total = transactions.Count;
+            var paged = transactions.Skip((page - 1) * pageSize).Take(pageSize).ToList();
+
+            var rows = paged.Select(t =>
+            {
+                var isSell = t.BookingTransactionType == BookingTransactionType.Sell
+                          || t.TradeDirection == TradeDirection.Sell;
+                var fees = (t.FMDQCharge ?? 0) + (t.CustodyFee ?? 0) + (t.WithHoldingTax ?? 0) + (t.SecAndFMDQCharge ?? 0);
+                var realPL = isSell ? t.Consideration - (Math.Abs(t.FaceValue) + t.Discount_Premium) : (decimal?)null;
+
+                return new TradeRow
+                {
+                    TransactionId = t.Id,
+                    TradeReference = t.JournalPostingReference ?? t.Id.ToString(),
+                    TradeType = isSell ? "Sell" : t.BookingTransactionType.ToString(),
+                    FaceValue = Math.Round(Math.Abs(t.FaceValue), 2),
+                    ValueDate = t.ValueDate,
+                    CleanPrice = Math.Round(t.DirtyPrice - t.AccruedInterest, 4),
+                    DirtyPrice = Math.Round(t.DirtyPrice, 4),
+                    Yield = Math.Round(t.Yield, 4),
+                    WeightedAverageCost = positionWac,
+                    FeesChargesTaxes = Math.Round(fees, 2),
+                    BookImpact = Math.Round(t.Position, 2),
+                    RealizedPL = realPL.HasValue ? Math.Round(realPL.Value, 2) : null,
+                    ApprovalStatus = t.IsCompleted ? "Approved" : "Pending",
+                    PostingStatus = t.IsJournalPosted ? "Posted" : "Not Posted",
+                    SettlementStatus = t.SettlementStatus == Domain.Common.SettlementStatus.UnSettled ? "Unsettled" : t.SettlementStatus.ToString(),
+                    // The "Trade Date" column must show the trade's execution date and match the
+                    // Trade Date filter above (which filters on t.TradeDate). It previously showed
+                    // t.Created_At (the record-creation time), so a trade whose TradeDate was outside
+                    // the filter range was hidden even though the displayed date looked in-range —
+                    // making it vanish from Trades while still appearing in GL Entries / Audit
+                    // (both of which filter and display the posting date, t.Created_At).
+                    TradeDate = t.TradeDate.ToDateTime(TimeOnly.MinValue)
+                };
+            }).ToList();
+
+            return new AppResponse<TradesTabResponse>(new TradesTabResponse
+            {
+                Trades = rows,
+                TotalCount = total,
+                Page = page,
+                PageSize = pageSize
+            }, "Trade History");
+        }
+
+        // ══════════════════════════════════════════════════════════════════════
+        // ENDPOINT 6 — Valuation History Tab
+        // GET v1/booking/instrument/{bookingId}/valuation-history
+        // ══════════════════════════════════════════════════════════════════════
+
+        public async Task<AppResponse<ValuationHistoryTabResponse>> GetInstrumentValuationHistory(
+            Guid bookingId, int page, int pageSize, DateOnly? start, DateOnly? end, AppUser user)
+        {
+            var booking = await _repo.GetBy(b => b.Id == bookingId);
+            if (booking == null) throw new ValidationException("Booking not found.");
+
+            var bv = BvOf(booking);
+
+            var mtmRecords = (await _repoMtmInstrument.GetAsync(m => m.InstrumentName == booking.SecurityName))
+                .OrderByDescending(m => m.RevaluationDate)
+                .ToList();
+
+            if (start.HasValue) mtmRecords = mtmRecords.Where(m => m.RevaluationDate >= start.Value).ToList();
+            if (end.HasValue) mtmRecords = mtmRecords.Where(m => m.RevaluationDate <= end.Value).ToList();
+
+            var total = mtmRecords.Count;
+            var paged = mtmRecords.Skip((page - 1) * pageSize).Take(pageSize).ToList();
+
+            var rows = paged.Select(m => new ValuationHistoryRow
+            {
+                Date = m.RevaluationDate,
+                DailyPrice = m.NewPrice,
+                MarketValue = Math.Round(bv + m.MtmAdjustmentAmount, 2),
+                PriceExceptionsLog = m.NewPrice.HasValue ? "Okay" : "Missing",
+                UnrealizedPLOrOCI = Math.Round(m.MtmAdjustmentAmount, 2)
+            }).ToList();
+
+            return new AppResponse<ValuationHistoryTabResponse>(new ValuationHistoryTabResponse
+            {
+                Records = rows,
+                TotalCount = total,
+                Page = page,
+                PageSize = pageSize
+            }, "Valuation History");
+        }
+
+        // ══════════════════════════════════════════════════════════════════════
+        // ENDPOINT 7 — Cashflows Tab
+        // GET v1/booking/instrument/{bookingId}/cashflows
+        // ══════════════════════════════════════════════════════════════════════
+
+        public async Task<AppResponse<CashflowsTabResponse>> GetInstrumentCashflows(Guid bookingId, int page, int pageSize,
+            DateOnly? startDate, DateOnly? endDate,
+            string? type,
+            AppUser user)
+        {
+            var booking = await _repo.GetBy(b => b.Id == bookingId);
+            if (booking == null) throw new ValidationException("Booking not found.");
+
+            // Payments per year: Annually=1, SemiAnnually=2, Monthly=12, Quarterly=4
+            static decimal PaymentsPerYear(SecurityPurchaseIntervals freq) => freq switch
+            {
+                SecurityPurchaseIntervals.Monthly => 12m,
+                SecurityPurchaseIntervals.Quaterly => 4m,
+                SecurityPurchaseIntervals.SemiAnnually => 2m,
+                _ => 1m
+            };
+
+            var coupons = (await _repoCouponSchedule.GetAsync(c => c.SecurityBookingId == bookingId))
+                .Select(c => new CashflowRow
+                {
+                    Date = c.CouponDate,
+                    Type = "Coupon Payment",
+                    CashflowAmount = Math.Round(Math.Abs(booking.FaceValue) * c.CouponRate / PaymentsPerYear(c.CouponFrequency), 2)
+                }).ToList();
+
+            // Add Principal Repayment at MaturityDate
+            var principal = new CashflowRow
+            {
+                Date = booking.MaturityDate,
+                Type = "Principal Repayment",
+                CashflowAmount = Math.Round(Math.Abs(booking.FaceValue), 2)
+            };
+
+            var all = new List<CashflowRow> { principal };
+            all.AddRange(coupons);
+            all = all.OrderByDescending(c => c.Date).ToList();
+
+            if (startDate.HasValue)
+                all = all.Where(c => c.Date >= startDate.Value).ToList();
+            if (endDate.HasValue)
+                all = all.Where(c => c.Date <= endDate.Value).ToList();
+            if (!string.IsNullOrWhiteSpace(type))
+                all = all.Where(c => c.Type.Equals(type, StringComparison.OrdinalIgnoreCase)).ToList();
+
+            var total = all.Count;
+            var paged = all.Skip((page - 1) * pageSize).Take(pageSize).ToList();
+
+            return new AppResponse<CashflowsTabResponse>(new CashflowsTabResponse
+            {
+                Cashflows = paged,
+                TotalCount = total,
+                Page = page,
+                PageSize = pageSize
+            }, "Cashflows");
+        }
+
+        // ══════════════════════════════════════════════════════════════════════
+        // ENDPOINT 8 — GL Entries Tab
+        // GET v1/booking/instrument/{bookingId}/gl-entries
+        // ══════════════════════════════════════════════════════════════════════
+
+        public async Task<AppResponse<GLEntriesTabResponse>> GetInstrumentGLEntries(Guid bookingId, int page, int pageSize,
+            string? eventFilter,
+            DateOnly? valueStartDate, DateOnly? valueEndDate,
+            DateOnly? transactionStartDate, DateOnly? transactionEndDate,
+            AppUser user)
+        {
+            var booking = await _repo.GetBy(b => b.Id == bookingId);
+
+
+            // Load GL account-name lookup — must match both Category AND Sub_Category (same
+            // logic AccountEntry.Initialize uses) so the right account numbers are resolved.
+            PortfolioCategory? pc = null;
+            if (booking != null)
+            {
+                var glProduct = (await _repoProduct.GetAsync(p => p.Id == booking.ProductId)).FirstOrDefault();
+                var sanitized = glProduct?.InstrumentName?.Replace(" ", "_");
+                Security_Category? subCat = null;
+                if (!string.IsNullOrEmpty(sanitized) && Enum.TryParse<Security_Category>(sanitized, out var parsedCat))
+                    subCat = parsedCat;
+
+                var pcs = subCat.HasValue
+                    ? await _repoGLMapping.GetAsync(p => p.Category == booking.Portfolio_Type_Category && p.Sub_Category == subCat.Value)
+                    : await _repoGLMapping.GetAsync(p => p.Category == booking.Portfolio_Type_Category);
+                pc = pcs.FirstOrDefault();
+            }
+            var accountNames = BuildAccountNameLookup(pc);
+
+            var transactions = (await _repoSecurityTransaction.GetAsync(t => t.SecurityBookingId == bookingId))
+                .OrderByDescending(t => t.Created_At)
+                .ToList();
+
+            if (transactionStartDate.HasValue)
+                transactions = transactions.Where(t => DateOnly.FromDateTime(t.Created_At) >= transactionStartDate.Value).ToList();
+            if (transactionEndDate.HasValue)
+                transactions = transactions.Where(t => DateOnly.FromDateTime(t.Created_At) <= transactionEndDate.Value).ToList();
+            if (valueStartDate.HasValue)
+                transactions = transactions.Where(t => t.ValueDate >= valueStartDate.Value).ToList();
+            if (valueEndDate.HasValue)
+                transactions = transactions.Where(t => t.ValueDate <= valueEndDate.Value).ToList();
+
+            // Emit every debit entry as its own row and every credit entry as its own row.
+            // This avoids null on either side when debit/credit counts differ.
+            var allRows = new List<GLEntryRow>();
+            foreach (var t in transactions)
+            {
+                var journal = TryParseJournal(t.JournalPayload);
+                if (journal == null) continue;
+
+                var eventLabel = TransactionEventLabel(t.BookingTransactionType);
+                var maxLen = Math.Max(journal.debitEntries.Count, journal.creditEntries.Count);
+                var txRef = t.JournalPostingReference ?? t.Id.ToString();
+
+                // One row per debit entry
+                foreach (var dr in journal.debitEntries)
+                {
+                    var name = accountNames.TryGetValue(dr.debitAccountNumber ?? string.Empty, out var n) ? n : dr.debitNarration;
+                    allRows.Add(new GLEntryRow
+                    {
+                        Event = eventLabel,
+                        TransactionDate = t.Created_At,
+                        ValueDate = t.ValueDate,
+                        TransactionId = txRef,
+                        DebitEntry = new GLAccount { Name = name, AccountNumber = dr.debitAccountNumber ?? string.Empty },
+                        DebitAmount = dr.debitAmount,
+                        CreditEntry = null,
+                        CreditAmount = 0
+                    });
+                }
+
+                // One row per credit entry
+                foreach (var cr in journal.creditEntries)
+                {
+                    var name = accountNames.TryGetValue(cr.creditAccountNumber ?? string.Empty, out var n) ? n : cr.creditNarration;
+                    allRows.Add(new GLEntryRow
+                    {
+                        Event = eventLabel,
+                        TransactionDate = t.Created_At,
+                        ValueDate = t.ValueDate,
+                        TransactionId = txRef,
+                        DebitEntry = null,
+                        DebitAmount = 0,
+                        CreditEntry = new GLAccount { Name = name, AccountNumber = cr.creditAccountNumber ?? string.Empty },
+                        CreditAmount = cr.creditAmount
+                    });
+                }
+            }
+
+            if (!string.IsNullOrWhiteSpace(eventFilter))
+                allRows = allRows.Where(r =>
+                    r.Event.Contains(eventFilter, StringComparison.OrdinalIgnoreCase)).ToList();
+
+            var total = allRows.Count;
+            var paged = allRows.Skip((page - 1) * pageSize).Take(pageSize).ToList();
+
+            return new AppResponse<GLEntriesTabResponse>(new GLEntriesTabResponse
+            {
+                Entries = paged,
+                TotalCount = total,
+                Page = page,
+                PageSize = pageSize
+            }, "GL Entries");
+        }
+
+        // ══════════════════════════════════════════════════════════════════════
+        // ENDPOINT 9 — Audit Tab
+        // GET v1/booking/instrument/{bookingId}/audit
+        // ══════════════════════════════════════════════════════════════════════
+
+        public async Task<AppResponse<AuditTabResponse>> GetInstrumentAudit(Guid bookingId, int page, int pageSize,
+            DateOnly? postingStartDate, DateOnly? postingEndDate,
+            DateOnly? valueStartDate, DateOnly? valueEndDate,
+            AppUser user)
+        {
+            var transactions = (await _repoSecurityTransaction.GetAsync(t => t.SecurityBookingId == bookingId))
+                .OrderByDescending(t => t.Created_At)
+                .ToList();
+
+            if (postingStartDate.HasValue)
+                transactions = transactions.Where(t => DateOnly.FromDateTime(t.Created_At) >= postingStartDate.Value).ToList();
+            if (postingEndDate.HasValue)
+                transactions = transactions.Where(t => DateOnly.FromDateTime(t.Created_At) <= postingEndDate.Value).ToList();
+            if (valueStartDate.HasValue)
+                transactions = transactions.Where(t => t.ValueDate >= valueStartDate.Value).ToList();
+            if (valueEndDate.HasValue)
+                transactions = transactions.Where(t => t.ValueDate <= valueEndDate.Value).ToList();
+
+            var rows = transactions.Select(t =>
+            {
+                var journal = TryParseJournal(t.JournalPayload);
+                var isSell = t.BookingTransactionType == BookingTransactionType.Sell || t.TradeDirection == TradeDirection.Sell;
+                // t.Narration holds the raw XML settlement instruction (SetSettlementNarration) and is not
+                // for display. Prefer the journal's reconciliation remark; otherwise (e.g. an unsettled
+                // trade with no journal yet) build a clean, human-readable narration.
+                var narration = !string.IsNullOrWhiteSpace(journal?.reconciliationRemarks)
+                    ? journal!.reconciliationRemarks
+                    : $"{(isSell ? "Sell" : "Buy")} for {t.SecurityName}";
+                var totalDebit = journal?.debitEntries.Sum(d => d.debitAmount) ?? 0;
+                var totalCredit = journal?.creditEntries.Sum(c => c.creditAmount) ?? 0;
+
+                return new AuditRow
+                {
+                    TransactionId = t.JournalPostingReference ?? t.Id.ToString(),
+                    PostingDate = t.Created_At,
+                    ValueDate = t.ValueDate,
+                    Narration = narration,
+                    RetrievalReferenceNumber = t.TransactionId ?? string.Empty,
+                    DebitAmount = Math.Round(totalDebit, 2),
+                    CreditAmount = Math.Round(totalCredit, 2)
+                };
+            }).ToList();
+
+            var total = rows.Count;
+            var paged = rows.Skip((page - 1) * pageSize).Take(pageSize).ToList();
+
+            return new AppResponse<AuditTabResponse>(new AuditTabResponse
+            {
+                Records = paged,
+                TotalCount = total,
+                Page = page,
+                PageSize = pageSize
+            }, "Audit Trail");
+        }
+
+        // ══════════════════════════════════════════════════════════════════════
+        // ENDPOINT 10 — Trade Details
+        // GET v1/booking/trade/{transactionId}
+        // ══════════════════════════════════════════════════════════════════════
+
+        public async Task<AppResponse<TradeDetailsResponse>> GetTradeDetails(Guid transactionId, AppUser user)
+        {
+            var tx = await _repoSecurityTransaction.GetBy(t => t.Id == transactionId);
+            if (tx == null) throw new ValidationException("Transaction not found.");
+
+            var booking = await _repo.GetBy(b => b.Id == tx.SecurityBookingId);
+            var product = booking != null
+                ? (await _repoProduct.GetAsync(p => p.Id == booking.ProductId)).FirstOrDefault()
+                : null;
+
+            var spName = string.Empty;
+            if (booking?.SubPortfolioId.HasValue == true)
+            {
+                var sp = (await _repoSubPortfolio.GetAsync(s => s.Id == booking.SubPortfolioId!.Value)).FirstOrDefault();
+                spName = sp?.SubPortfolioName ?? booking.SubPortfolioName ?? string.Empty;
+            }
+            // GL account-name lookup — match both Category AND Sub_Category (mirrors AccountEntry.Initialize)
+            PortfolioCategory? pc = null;
+            if (booking != null)
+            {
+                var sanitized = product?.InstrumentName?.Replace(" ", "_");
+                Security_Category? subCat = null;
+                if (!string.IsNullOrEmpty(sanitized) && Enum.TryParse<Security_Category>(sanitized, out var parsedCat))
+                    subCat = parsedCat;
+
+                var pcs = subCat.HasValue
+                    ? await _repoGLMapping.GetAsync(p => p.Category == booking.Portfolio_Type_Category && p.Sub_Category == subCat.Value)
+                    : await _repoGLMapping.GetAsync(p => p.Category == booking.Portfolio_Type_Category);
+                pc = pcs.FirstOrDefault();
+            }
+            var accountNames = BuildAccountNameLookup(pc);
+
+            // Status pipeline
+            var pipeline = new List<string> { "Created" };
+            if (tx.IsCompleted) pipeline.Add("Approved");
+            if (tx.IsJournalPosted) pipeline.Add("Posted");
+            if (tx.IsSettlementSuccessful || tx.SettlementStatus == SettlementStatus.Settled) pipeline.Add("Settled");
+
+            // GL Posting (from JournalPayload)
+            var glPosting = BuildGLPostingRows(tx.JournalPayload, tx.Created_At, accountNames, tx.JournalPostingReference);
+
+            // For split-parent transactions (sale-into-short), the accounting entries live on the
+            // child split transactions, not the parent. Combine long + short children if present.
+            if (glPosting.Count == 0 && (tx.SplitLongTransactionId.HasValue || tx.SplitShortTransactionId.HasValue))
+            {
+                if (tx.SplitLongTransactionId.HasValue)
+                {
+                    var longTx = await _repoSecurityTransaction.GetBy(t => t.Id == tx.SplitLongTransactionId.Value);
+                    if (longTx != null)
+                        glPosting.AddRange(BuildGLPostingRows(longTx.JournalPayload, longTx.Created_At, accountNames, longTx.JournalPostingReference));
+                }
+                if (tx.SplitShortTransactionId.HasValue)
+                {
+                    var shortTx = await _repoSecurityTransaction.GetBy(t => t.Id == tx.SplitShortTransactionId.Value);
+                    if (shortTx != null)
+                        glPosting.AddRange(BuildGLPostingRows(shortTx.JournalPayload, shortTx.Created_At, accountNames, shortTx.JournalPostingReference));
+                }
+            }
+
+            // Settlement Posting — from settlement-type sibling transactions
+            var settlementTxs = booking != null
+                ? (await _repoSecurityTransaction.GetAsync(t =>
+                    t.SecurityBookingId == tx.SecurityBookingId
+                 && t.BookingTransactionType == BookingTransactionType.Settlement)).ToList()
+                : new List<SecurityTransaction>();
+
+            var settlementPosting = settlementTxs
+                           .SelectMany(st => BuildGLPostingRows(st.JournalPayload, st.Created_At, accountNames, st.JournalPostingReference))
+                           .ToList();
+
+            // Activity Log
+            var activityLogs = new List<ActivityLogEntry>();
+            if (booking != null)
+            {
+                var logResult = await _activitylogService.GetLogBySecurityBookingId(booking.Id);
+                if (logResult?.Results != null)
+                {
+                    activityLogs = logResult.Results
+                        .OrderBy(l => l.Created_At)
+                        .Select(l => new ActivityLogEntry
+                        {
+                            Description = l.Description,
+                            Timestamp = l.Created_At
+                        }).ToList();
+                }
+            }
+
+            var isSell = tx.BookingTransactionType == BookingTransactionType.Sell
+                       || tx.TradeDirection == TradeDirection.Sell;
+            var fees = (tx.FMDQCharge ?? 0) + (tx.CustodyFee ?? 0) + (tx.WithHoldingTax ?? 0) + (tx.SecAndFMDQCharge ?? 0);
+
+            // Counterparty: prefer transaction-level field; fall back to booking.CounterPartyName
+            var counterparty = isSell
+                ? (tx.SellCounterParty ?? booking?.CounterPartyName ?? string.Empty)
+                : (tx.BuyCounterParty ?? booking?.CounterPartyName ?? string.Empty);
+
+            var response = new TradeDetailsResponse
+            {
+                TradeReference = tx.JournalPostingReference ?? tx.Id.ToString(),
+                TradeType = isSell ? "Sell" : "Buy",
+                Instrument = product?.SecurityName ?? tx.SecurityName,
+                Portfolio = booking != null ? CategoryLabel(booking.Portfolio_Type_Category) : string.Empty,
+                SubPortfolio = spName,
+                TradeDate = tx.Created_At,
+                ValueDate = tx.ValueDate.ToDateTime(TimeOnly.MinValue),
+                SettlementDate = tx.SettleDate,
+                Counterparty = counterparty,
+                FaceValue = Math.Round(Math.Abs(tx.FaceValue), 2),
+                Price = Math.Round(tx.DirtyPrice, 4),
+                WeightedAverageCost = booking != null ? WeightedAverageCostOf(new[] { booking }) : 0m,
+                Consideration = Math.Round(tx.Consideration, 2),
+                ChargesTaxes = Math.Round(fees, 2),
+                NetAmount = Math.Round(tx.Consideration - fees, 2),
+                StatusPipeline = pipeline,
+                GLPosting = glPosting,
+                SettlementPosting = settlementPosting,
+                ActivityLog = activityLogs
+            };
+
+            return new AppResponse<TradeDetailsResponse>(response, "Trade Details");
+        }
+
+        /// <summary>
+        /// Expand a JournalPayload into GL posting rows.
+        /// One row per debit entry, then one row per credit entry (no zip-pairing).
+        /// Account names resolved from <paramref name="accountNames"/> lookup (falls back to narration).
+        /// </summary>
+        private static List<GLPostingRow> BuildGLPostingRows(
+            string? payload,
+            DateTime postingDate,
+            Dictionary<string, string>? accountNames = null,
+            string? postingReference = null)
+        {
+            var journal = TryParseJournal(payload);
+            if (journal == null) return new List<GLPostingRow>();
+
+            accountNames ??= new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+
+            string ResolveName(string? accountNumber, string? narration)
+            {
+                if (!string.IsNullOrEmpty(accountNumber) && accountNames.TryGetValue(accountNumber, out var n)) return n;
+                return narration ?? string.Empty;
+            }
+
+            var description = journal.reconciliationRemarks ?? string.Empty;
+            var rows = new List<GLPostingRow>();
+
+            foreach (var dr in journal.debitEntries)
+            {
+                rows.Add(new GLPostingRow
+                {
+                    PostingDate = postingDate,
+                    PostingReference = postingReference ?? string.Empty,
+                    DebitEntry = ResolveName(dr.debitAccountNumber, dr.debitNarration),
+                    DebitAccountNumber = dr.debitAccountNumber ?? string.Empty,
+                    DebitAmount = dr.debitAmount,
+                    CreditEntry = string.Empty,
+                    CreditAccountNumber = string.Empty,
+                    CreditAmount = 0,
+                    PostingDescription = description
+                });
+            }
+
+            foreach (var cr in journal.creditEntries)
+            {
+                rows.Add(new GLPostingRow
+                {
+                    PostingDate = postingDate,
+                    PostingReference = postingReference ?? string.Empty,
+                    DebitEntry = string.Empty,
+                    DebitAccountNumber = string.Empty,
+                    DebitAmount = 0,
+                    CreditEntry = ResolveName(cr.creditAccountNumber, cr.creditNarration),
+                    CreditAccountNumber = cr.creditAccountNumber ?? string.Empty,
+                    CreditAmount = cr.creditAmount,
+                    PostingDescription = description
+                });
+            }
+
+            return rows;
+        }
+    }
+}
+
+/*
+using RetailCore_Securities_Management.Domain.Common;
+using RetailCore_Securities_Management.Domain.Entities;
+using RetailCore_Securities_Management.Domain.Entities.Booking;
+using RetailCore_Securities_Management.Domain.Entities.GLMapping;
+using RetailCore_Securities_Management.Domain.Entities.MarkToMarket;
+using RetailCore_Securities_Management.Domain.Models;
+using RetailCore_Securities_Management.Service.Features.ActivityLogFeatures;
+using RetailCore_Securities_Management.Service.Features.BookingFeature.Models;
+using RetailCore_Securities_Management.Service.Features.JournalPostingFeatures.Models;
+using RetailCore_Securities_Management.Service.Util;
+using System.ComponentModel.DataAnnotations;
+using System.Text.Json;
+
+namespace RetailCore_Securities_Management.Service.Features.BookingFeature
+{
+    public partial class SecurityBookingService
+    {
+        // ─── Shared helpers ───────────────────────────────────────────────────
+
+        /// <summary>Maps display string to Portfolio_Type_Category enum.</summary>
+        private static Portfolio_Type_Category ParseCategory(string category) => category?.ToUpper() switch
+        {
+            "FVOCI" => Portfolio_Type_Category.FVOCI,
             "HTM"   => Portfolio_Type_Category.Amortized_Cost,
             _       => Portfolio_Type_Category.FVPL   // default FVPL
         };
@@ -82,6 +1395,40 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
         /// </summary>
         private static decimal BvOf(SecurityBooking b) =>
             b.BookValue != 0 ? b.BookValue : b.Consideration;
+
+        /// <summary>
+        ///  /// Weighted-average cost (clean price per 100 face) over a set of holdings:
+        /// Σ(BookValue) / Σ(FaceValue) × 100, restricted to long positions (FaceValue &gt; 0) so
+        /// short positions (whose WAC is undefined) do not distort the average. Returns 0 when
+        /// there is no long face. Rounded to 4 dp to match the other weighted-average figures.
+        /// </summary>
+        private static decimal WeightedAverageCostOf(IEnumerable<SecurityBooking> holdings)
+        {
+            var longs = holdings.Where(b => b.FaceValue > 0m);
+            var face = longs.Sum(b => b.FaceValue);
+            return face > 0m ? Math.Round(longs.Sum(BvOf) / face * 100m, 12) : 0m; // was 4
+        }
+
+        // ── Settled / pending / total face value ──────────────────────────────────
+        // A consolidated position keeps its SETTLED quantity in FaceValue and its PENDING (unsettled)
+        // quantity in UnsettledFaceValue — so a face display MUST combine both, else additional future
+        // lots (which only grow UnsettledFaceValue) vanish from the position's face. These helpers give
+        // one consistent split everywhere and also cover the still-fragmented discount path (a wholly
+        // unsettled booking with UnsettledFaceValue == 0 whose whole FaceValue is pending).
+
+        /// <summary>Settled face value: FaceValue holds the settled quantity (0 for a pending-only booking).</summary>
+        private static decimal SettledFaceOf(SecurityBooking b) =>
+            b.SettlementStatus == SettlementStatus.Settled ? b.FaceValue : 0m;
+
+        /// <summary>Pending (unsettled) face value: the UnsettledFaceValue column, or a wholly-unsettled
+        /// booking's FaceValue when the column is not populated (fragmented discount path).</summary>
+        private static decimal PendingFaceOf(SecurityBooking b) =>
+            b.UnsettledFaceValue > 0m
+                ? b.UnsettledFaceValue
+                : (b.SettlementStatus == SettlementStatus.UnSettled ? b.FaceValue : 0m);
+
+        /// <summary>Total position face value = settled + pending.</summary>
+        private static decimal TotalFaceOf(SecurityBooking b) => SettledFaceOf(b) + PendingFaceOf(b);
 
         /// <summary>
         /// Build a { accountNumber → accountName } lookup from the PortfolioCategory entity
