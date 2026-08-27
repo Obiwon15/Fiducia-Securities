@@ -13,10 +13,12 @@ using RetailCore_Securities_Management.Service.Features.JournalPostingFeatures.M
 using RetailCore_Securities_Management.Service.Features.LoginFeature;
 using RetailCore_Securities_Management.Service.Util;
 using Securities.Functions.Features.Discounts;
+using System.Collections.Concurrent;
 using System.ComponentModel.DataAnnotations;
 using System.Globalization;
 using System.Runtime.InteropServices.Marshalling;
 using System.Text.Json;
+using System.Threading;
 
 namespace Securities_Revaluation_Job.Services
 {
@@ -37,6 +39,10 @@ namespace Securities_Revaluation_Job.Services
         private readonly IEodStageService _eodStage;
         // Max seconds to wait for the system-user auth token before failing the run fast.
         private const int AuthTimeoutSeconds = 45;
+        // Concurrent CAMS journal posts during valuation. The dominant cost is the per-holding journal
+        // HTTP call; posting them in bounded parallel (instead of serially) is what keeps 500+ holdings
+        // under the target. Bounded so CAMS/auth aren't flooded — tune per CAMS throughput.
+        private const int MtmMaxParallelism = 16;
 
         public MarkToMarketProcessor(
             ILogger<MarkToMarketProcessor> logger,
@@ -324,249 +330,266 @@ namespace Securities_Revaluation_Job.Services
                     "(AUTH_SERVICE_API_URL) is unreachable or slow from this environment.");
             var runToken = await loginTask;
 
+            // Pre-load all GL mappings ONCE — was a PortfolioCategoryResolver DB round-trip PER holding
+            // (500+ queries). Resolved in-memory below by (portfolio category, sub-category).
+            var glByKey = (await _portfolioCategoryRepo.GetAsync(c => !c.Deleted))
+                .GroupBy(c => (c.Category, c.Sub_Category))
+                .ToDictionary(g => g.Key, g => g.First());
+
             int successCount = 0;
             int failedCount = 0;
-            var bookingsToUpdate = new List<SecurityBooking>();
-            var valuationEntries = new List<SecurityValuationEodEntry>();
+            var bookingsToUpdate = new ConcurrentBag<SecurityBooking>();
+            var valuationEntries = new ConcurrentBag<SecurityValuationEodEntry>();
 
-            foreach (var booking in valuableBookings)
-            {
-                try
+            // Value holdings in BOUNDED PARALLEL. The per-holding CAMS journal post is the dominant cost,
+            // so posting them concurrently (rather than one-at-a-time) is what brings 500+ holdings under
+            // the target. Safe because: bookings are AsNoTracking/detached (no shared EF change tracker —
+            // each iteration mutates its OWN booking), GL mappings are pre-loaded (no DbContext touched
+            // per holding), journal posting is stateless HTTP (IHttpClientFactory), the auth token is
+            // shared read-only, and the output collections/counters are thread-safe.
+            await Parallel.ForEachAsync(
+                valuableBookings,
+                new ParallelOptions { MaxDegreeOfParallelism = MtmMaxParallelism },
+                async (booking, ct) =>
                 {
-                    // ── HTM defensive guard ───────────────────────────────────────
-                    if (booking.Portfolio_Type_Category == Portfolio_Type_Category.Amortized_Cost)
+                    try
                     {
-                        _logger.LogWarning("HTM booking {Id} reached valuation loop — skipped by design. — RunId: {RunId}", booking.Id, model.eocRunId);
-                        continue;
-                    }
+                        // ── HTM defensive guard ───────────────────────────────────────
+                        if (booking.Portfolio_Type_Category == Portfolio_Type_Category.Amortized_Cost)
+                        {
+                            _logger.LogWarning("HTM booking {Id} reached valuation loop — skipped by design. — RunId: {RunId}", booking.Id, model.eocRunId);
+                            return;
+                        }
 
-                    // ── Idempotency ───────────────────────────────────────────────
-                    if (!model.ForceRerun &&
-                        booking.ValuationDate == businessDate &&
-                        booking.ValuationStatus == ValuationStatus.Valued)
-                    {
+                        // ── Idempotency ───────────────────────────────────────────────
+                        if (!model.ForceRerun &&
+                            booking.ValuationDate == businessDate &&
+                            booking.ValuationStatus == ValuationStatus.Valued)
+                        {
+                            _logger.LogInformation(
+                                "Booking {Id} already valued for {Date} — skipping.", booking.Id, businessDate);
+                            return;
+                        }
+
+                        // ── Product lookup ────────────────────────────────────────────
+                        if (!products.TryGetValue(booking.ProductId, out var product))
+                        {
+                            _logger.LogWarning("Product not found for booking {Id} — RunId: {RunId}", booking.Id, model.eocRunId);
+                            booking.ValuationStatus = ValuationStatus.Failed_Validation;
+                            booking.ValuationDate = businessDate;
+                            bookingsToUpdate.Add(booking);
+                            Interlocked.Increment(ref failedCount);
+                            return;
+                        }
+
+                        // ── Instrument active ─────────────────────────────────────────
+                        if (product.State != ProductState.Active)
+                        {
+                            _logger.LogWarning("Booking {Id} skipped — instrument {Name} is inactive.", booking.Id, product.SecurityName);
+                            booking.ValuationStatus = ValuationStatus.Skipped;
+                            booking.ValuationDate = businessDate;
+                            bookingsToUpdate.Add(booking);
+                            return;
+                        }
+
+                        // ── Maturity exclusion ────────────────────────────────────────
+                        if (product.MaturityDate <= businessDate)
+                        {
+                            _logger.LogWarning(
+                                "Booking {Id} skipped — instrument {Name} matured on {Date}.",
+                                booking.Id, product.SecurityName, product.MaturityDate);
+                            booking.ValuationStatus = ValuationStatus.Skipped;
+                            booking.ValuationDate = businessDate;
+                            bookingsToUpdate.Add(booking);
+                            return;
+                        }
+
+                        // ── FVOCI short defensive guard ───────────────────────────────
+                        if (booking.Portfolio_Type_Category == Portfolio_Type_Category.FVOCI && booking.FaceValue < 0)
+                        {
+                            _logger.LogCritical(
+                                "FVOCI short position detected on booking {Id} — skipped. Investigate data integrity. — RunId: {RunId}, Portfolio: {Portfolio}",
+                                booking.Id, model.eocRunId, booking.Portfolio_Type_Category);
+                            return;
+                        }
+
+                        // ── Market price lookup ───────────────────────────────────────
+                        if (!instrumentsByName.TryGetValue(product.SecurityName, out var mtmInstrument))
+                        {
+                            _logger.LogWarning(
+                                "No approved price for {Name} on {Date} — BookingId: {Id}, RunId: {RunId}",
+                                product.SecurityName, businessDate, booking.Id, model.eocRunId);
+                            booking.ValuationStatus = ValuationStatus.Failed_Missing_Price;
+                            booking.ValuationDate = businessDate;
+                            bookingsToUpdate.Add(booking);
+                            Interlocked.Increment(ref failedCount);
+                            return;
+                        }
+
+                        var marketPrice = mtmInstrument.NewPrice!.Value;
+
+                        // ── GL mapping lookup (in-memory, from the pre-loaded dictionary) ─
+                        var subCategory = product.InterestBearingInstrumentType
+                                          ?? PortfolioCategoryResolver.ParseSubCategory(product.InstrumentName);
+                        PortfolioCategory portfolioCategory = null;
+                        if (subCategory.HasValue)
+                            glByKey.TryGetValue((booking.Portfolio_Type_Category, subCategory.Value), out portfolioCategory);
+
+                        if (portfolioCategory == null)
+                        {
+                            _logger.LogWarning(
+                                "GL mapping not found — BookingId: {Id}, Portfolio: {Portfolio}, SubCategory: {Sub}, RunId: {RunId}",
+                                booking.Id, booking.Portfolio_Type_Category,
+                                product.InterestBearingInstrumentType ?? PortfolioCategoryResolver.ParseSubCategory(product.InstrumentName), model.eocRunId);
+                            booking.ValuationStatus = ValuationStatus.Failed_Validation;
+                            booking.ValuationDate = businessDate;
+                            bookingsToUpdate.Add(booking);
+                            Interlocked.Increment(ref failedCount);
+                            return;
+                        }
+
+                        // ── Fair value and movement calculation ───────────────────────
+                        var previousFairValue = booking.FairValue;
+                        var currentFairValue = booking.FaceValue * (marketPrice / 100m);
+                        var isShortPosition = booking.FaceValue < 0;
+
+                        decimal movementToPost;
+                        if (isShortPosition)
+                            // Short: movement is change in fair value (both negative values)
+                            movementToPost = currentFairValue - previousFairValue;
+                        else
+                        {
+                            // Long: unrealised G/L = FairValue − CarryingAmount (BookValue after Interest Engine).
+                            // Read booking.BookValue directly — it's what the Interest Engine maintains daily
+                            // (ClosingBookValue = OpeningBookValue + DailyAmortization). Recomputing from
+                            // FaceValue + Premium - Discount here would use stale Premium/Discount fields,
+                            // since the Interest Engine only ever updates BookValue and Discount_Premium,
+                            // never the separate Premium/Discount fields.
+                            // For non-interest-bearing instruments use the discount calculator delta
+                            movementToPost = booking.ProductType == ProductType.InterestBearing
+                                ? currentFairValue - booking.BookValue
+                                : DiscountsCalculator.CalculateMtmAdjustmentAmt_EOD(marketPrice, booking.Price, booking.Position);
+                        }
+
+                        // Skip negligible movements to avoid rounding noise
+                        if (Math.Abs(movementToPost) < 0.01m)
+                        {
+                            _logger.LogInformation(
+                                "Negligible movement ({Movement}) for booking {Id} — skipped. — RunId: {RunId}", movementToPost, booking.Id, model.eocRunId);
+                            return;
+                        }
+
+                        // ── Post GL journal and update holding state ──────────────────
+                        // Both operations sit inside the same try block so that if journal
+                        // posting succeeds but the state update below throws, ValuationStatus.Failed
+                        // is written and the holding is never left as Pending with a posted GL entry.
+                        var journalResult = await PostValuationJournal(
+                            portfolioCategory, product, booking,
+                            movementToPost, isShortPosition, model, runToken.access);
+
+                        booking.FairValue = currentFairValue;
+                        booking.UnrealisedGainLoss = movementToPost;
+                        booking.ValuationDate = businessDate;
+                        booking.ValuationStatus = ValuationStatus.Valued;
+                        booking.Mtm_Adjustment_Amount = movementToPost;
+                        booking.Price = marketPrice;
+                        // WeightedAverage is the cost-basis weighted average price (BookValue/FaceValue
+                        // × 100, set by Trade Settlement) — it is not the market price. Valuation must
+                        // not overwrite it; doing so was clobbering the cost basis other flows rely on.
+
+                        if (booking.Portfolio_Type_Category == Portfolio_Type_Category.FVPL)
+                            booking.BookValue = currentFairValue;
+
+                        if (booking.Portfolio_Type_Category == Portfolio_Type_Category.FVOCI)
+                            booking.OciReserve += movementToPost;
+
+                        bookingsToUpdate.Add(booking);
+
+                        valuationEntries.Add(new SecurityValuationEodEntry
+                        {
+                            SecurityBookingId = booking.Id,
+                            ProductId = booking.ProductId,
+                            RunId = model.eocRunId,
+                            BusinessDate = businessDate,
+                            InstrumentName = product.InstrumentName,
+                            SecurityName = product.SecurityName,
+                            PortfolioCategory = booking.Portfolio_Type_Category,
+                            FaceValue = booking.FaceValue,
+                            MarketPrice = marketPrice,
+                            PreviousFairValue = previousFairValue,
+                            CurrentFairValue = currentFairValue,
+                            MovementAmount = movementToPost,
+                            BookValue = booking.BookValue,
+                            IsShortPosition = isShortPosition,
+                            JournalPayload = journalResult.Payload,
+                            JournalResponse = journalResult.Response,
+                            JournalTransactionId = journalResult.TransactionId,
+                            IsJournalPosted = journalResult.IsSuccess,
+                            JournalPostingError = journalResult.Error,
+                            ValuationStatus = ValuationStatus.Valued,
+                            IsSuccessful = true,
+                            Status = Status.Completed,
+                            EocRequestModel = JsonSerializer.Serialize(model)
+                        });
+
+                        Interlocked.Increment(ref successCount);
+
                         _logger.LogInformation(
-                            "Booking {Id} already valued for {Date} — skipping.", booking.Id, businessDate);
-                        continue;
+                            "Valued — BookingId: {Id}, Instrument: {Name}, Portfolio: {Portfolio}, " +
+                            "FaceValue: {FV}, FairValue: {FairValue}, Movement: {Movement}, RunId: {RunId}",
+                            booking.Id, product.SecurityName, booking.Portfolio_Type_Category,
+                            booking.FaceValue, currentFairValue, movementToPost, model.eocRunId);
                     }
-
-                    // ── Product lookup ────────────────────────────────────────────
-                    if (!products.TryGetValue(booking.ProductId, out var product))
+                    catch (Exception ex)
                     {
-                        _logger.LogWarning("Product not found for booking {Id} — RunId: {RunId}", booking.Id, model.eocRunId);
-                        booking.ValuationStatus = ValuationStatus.Failed_Validation;
+                        // Execution failure: the holding passed all checks but something went wrong
+                        // during journal posting or state update. ValuationStatus.Failed is the correct
+                        // status here — distinct from Failed_Missing_Price (no approved price) and
+                        // Failed_Validation (eligibility check). Enables retry logic and audit queries
+                        // to filter by the actual failure category.
+                        var failedInstrument = products.TryGetValue(booking.ProductId, out var failedProduct)
+                            ? failedProduct.SecurityName
+                            : "unknown";
+
+                        _logger.LogError(ex,
+                            "Execution failure valuing booking {Id}, Instrument: {Instrument}, Portfolio: {Portfolio} — RunId: {RunId}",
+                            booking.Id, failedInstrument, booking.Portfolio_Type_Category, model.eocRunId);
+
+                        booking.ValuationStatus = ValuationStatus.Failed;
                         booking.ValuationDate = businessDate;
-                        bookingsToUpdate.Add(booking);
-                        failedCount++;
-                        continue;
+
+                        if (!bookingsToUpdate.Contains(booking))
+                            bookingsToUpdate.Add(booking);
+
+                        valuationEntries.Add(new SecurityValuationEodEntry
+                        {
+                            SecurityBookingId = booking.Id,
+                            ProductId = booking.ProductId,
+                            RunId = model.eocRunId,
+                            BusinessDate = businessDate,
+                            InstrumentName = failedInstrument,
+                            SecurityName = failedInstrument,
+                            PortfolioCategory = booking.Portfolio_Type_Category,
+                            FaceValue = booking.FaceValue,
+                            PreviousFairValue = booking.FairValue,
+                            CurrentFairValue = booking.FairValue,
+                            IsJournalPosted = false,
+                            JournalPostingError = ex.Message,
+                            ValuationStatus = ValuationStatus.Failed,
+                            IsSuccessful = false,
+                            FailureReason = ex.Message,
+                            Status = Status.Failed,
+                            EocRequestModel = JsonSerializer.Serialize(model)
+                        });
+
+                        Interlocked.Increment(ref failedCount);
                     }
-
-                    // ── Instrument active ─────────────────────────────────────────
-                    if (product.State != ProductState.Active)
-                    {
-                        _logger.LogWarning("Booking {Id} skipped — instrument {Name} is inactive.", booking.Id, product.SecurityName);
-                        booking.ValuationStatus = ValuationStatus.Skipped;
-                        booking.ValuationDate = businessDate;
-                        bookingsToUpdate.Add(booking);
-                        continue;
-                    }
-
-                    // ── Maturity exclusion ────────────────────────────────────────
-                    if (product.MaturityDate <= businessDate)
-                    {
-                        _logger.LogWarning(
-                            "Booking {Id} skipped — instrument {Name} matured on {Date}.",
-                            booking.Id, product.SecurityName, product.MaturityDate);
-                        booking.ValuationStatus = ValuationStatus.Skipped;
-                        booking.ValuationDate = businessDate;
-                        bookingsToUpdate.Add(booking);
-                        continue;
-                    }
-
-                    // ── FVOCI short defensive guard ───────────────────────────────
-                    if (booking.Portfolio_Type_Category == Portfolio_Type_Category.FVOCI && booking.FaceValue < 0)
-                    {
-                        _logger.LogCritical(
-                            "FVOCI short position detected on booking {Id} — skipped. Investigate data integrity. — RunId: {RunId}, Portfolio: {Portfolio}",
-                            booking.Id, model.eocRunId, booking.Portfolio_Type_Category);
-                        continue;
-                    }
-
-                    // ── Market price lookup ───────────────────────────────────────
-                    if (!instrumentsByName.TryGetValue(product.SecurityName, out var mtmInstrument))
-                    {
-                        _logger.LogWarning(
-                            "No approved price for {Name} on {Date} — BookingId: {Id}, RunId: {RunId}",
-                            product.SecurityName, businessDate, booking.Id, model.eocRunId);
-                        booking.ValuationStatus = ValuationStatus.Failed_Missing_Price;
-                        booking.ValuationDate = businessDate;
-                        bookingsToUpdate.Add(booking);
-                        failedCount++;
-                        continue;
-                    }
-
-                    var marketPrice = mtmInstrument.NewPrice!.Value;
-
-                    // ── GL mapping lookup (dynamic — uses booking's portfolio type) ─
-                    var portfolioCategory = await PortfolioCategoryResolver.ResolveAsync(
-                        _portfolioCategoryRepo, booking.Portfolio_Type_Category,
-                        product.InterestBearingInstrumentType, product.InstrumentName);
-
-                    if (portfolioCategory == null)
-                    {
-                        _logger.LogWarning(
-                            "GL mapping not found — BookingId: {Id}, Portfolio: {Portfolio}, SubCategory: {Sub}, RunId: {RunId}",
-                            booking.Id, booking.Portfolio_Type_Category,
-                            product.InterestBearingInstrumentType ?? PortfolioCategoryResolver.ParseSubCategory(product.InstrumentName), model.eocRunId);
-                        booking.ValuationStatus = ValuationStatus.Failed_Validation;
-                        booking.ValuationDate = businessDate;
-                        bookingsToUpdate.Add(booking);
-                        failedCount++;
-                        continue;
-                    }
-
-                    // ── Fair value and movement calculation ───────────────────────
-                    var previousFairValue = booking.FairValue;
-                    var currentFairValue = booking.FaceValue * (marketPrice / 100m);
-                    var isShortPosition = booking.FaceValue < 0;
-
-                    decimal movementToPost;
-                    if (isShortPosition)
-                        // Short: movement is change in fair value (both negative values)
-                        movementToPost = currentFairValue - previousFairValue;
-                    else
-                    {
-                        // Long: unrealised G/L = FairValue − CarryingAmount (BookValue after Interest Engine).
-                        // Read booking.BookValue directly — it's what the Interest Engine maintains daily
-                        // (ClosingBookValue = OpeningBookValue + DailyAmortization). Recomputing from
-                        // FaceValue + Premium - Discount here would use stale Premium/Discount fields,
-                        // since the Interest Engine only ever updates BookValue and Discount_Premium,
-                        // never the separate Premium/Discount fields.
-                        // For non-interest-bearing instruments use the discount calculator delta
-                        movementToPost = booking.ProductType == ProductType.InterestBearing
-                            ? currentFairValue - booking.BookValue
-                            : DiscountsCalculator.CalculateMtmAdjustmentAmt_EOD(marketPrice, booking.Price, booking.Position);
-                    }
-
-                    // Skip negligible movements to avoid rounding noise
-                    if (Math.Abs(movementToPost) < 0.01m)
-                    {
-                        _logger.LogInformation(
-                            "Negligible movement ({Movement}) for booking {Id} — skipped. — RunId: {RunId}", movementToPost, booking.Id, model.eocRunId);
-                        continue;
-                    }
-
-                    // ── Post GL journal and update holding state ──────────────────
-                    // Both operations sit inside the same try block so that if journal
-                    // posting succeeds but the state update below throws, ValuationStatus.Failed
-                    // is written and the holding is never left as Pending with a posted GL entry.
-                    var journalResult = await PostValuationJournal(
-                        portfolioCategory, product, booking,
-                        movementToPost, isShortPosition, model, runToken.access);
-
-                    booking.FairValue = currentFairValue;
-                    booking.UnrealisedGainLoss = movementToPost;
-                    booking.ValuationDate = businessDate;
-                    booking.ValuationStatus = ValuationStatus.Valued;
-                    booking.Mtm_Adjustment_Amount = movementToPost;
-                    booking.Price = marketPrice;
-                    // WeightedAverage is the cost-basis weighted average price (BookValue/FaceValue
-                    // × 100, set by Trade Settlement) — it is not the market price. Valuation must
-                    // not overwrite it; doing so was clobbering the cost basis other flows rely on.
-
-                    if (booking.Portfolio_Type_Category == Portfolio_Type_Category.FVPL)
-                        booking.BookValue = currentFairValue;
-
-                    if (booking.Portfolio_Type_Category == Portfolio_Type_Category.FVOCI)
-                        booking.OciReserve += movementToPost;
-
-                    bookingsToUpdate.Add(booking);
-
-                    valuationEntries.Add(new SecurityValuationEodEntry
-                    {
-                        SecurityBookingId = booking.Id,
-                        ProductId = booking.ProductId,
-                        RunId = model.eocRunId,
-                        BusinessDate = businessDate,
-                        InstrumentName = product.InstrumentName,
-                        SecurityName = product.SecurityName,
-                        PortfolioCategory = booking.Portfolio_Type_Category,
-                        FaceValue = booking.FaceValue,
-                        MarketPrice = marketPrice,
-                        PreviousFairValue = previousFairValue,
-                        CurrentFairValue = currentFairValue,
-                        MovementAmount = movementToPost,
-                        BookValue = booking.BookValue,
-                        IsShortPosition = isShortPosition,
-                        JournalPayload = journalResult.Payload,
-                        JournalResponse = journalResult.Response,
-                        JournalTransactionId = journalResult.TransactionId,
-                        IsJournalPosted = journalResult.IsSuccess,
-                        JournalPostingError = journalResult.Error,
-                        ValuationStatus = ValuationStatus.Valued,
-                        IsSuccessful = true,
-                        Status = Status.Completed,
-                        EocRequestModel = JsonSerializer.Serialize(model)
-                    });
-
-                    successCount++;
-
-                    _logger.LogInformation(
-                        "Valued — BookingId: {Id}, Instrument: {Name}, Portfolio: {Portfolio}, " +
-                        "FaceValue: {FV}, FairValue: {FairValue}, Movement: {Movement}, RunId: {RunId}",
-                        booking.Id, product.SecurityName, booking.Portfolio_Type_Category,
-                        booking.FaceValue, currentFairValue, movementToPost, model.eocRunId);
-                }
-                catch (Exception ex)
-                {
-                    // Execution failure: the holding passed all checks but something went wrong
-                    // during journal posting or state update. ValuationStatus.Failed is the correct
-                    // status here — distinct from Failed_Missing_Price (no approved price) and
-                    // Failed_Validation (eligibility check). Enables retry logic and audit queries
-                    // to filter by the actual failure category.
-                    var failedInstrument = products.TryGetValue(booking.ProductId, out var failedProduct)
-                        ? failedProduct.SecurityName
-                        : "unknown";
-
-                    _logger.LogError(ex,
-                        "Execution failure valuing booking {Id}, Instrument: {Instrument}, Portfolio: {Portfolio} — RunId: {RunId}",
-                        booking.Id, failedInstrument, booking.Portfolio_Type_Category, model.eocRunId);
-
-                    booking.ValuationStatus = ValuationStatus.Failed;
-                    booking.ValuationDate = businessDate;
-
-                    if (!bookingsToUpdate.Contains(booking))
-                        bookingsToUpdate.Add(booking);
-
-                    valuationEntries.Add(new SecurityValuationEodEntry
-                    {
-                        SecurityBookingId = booking.Id,
-                        ProductId = booking.ProductId,
-                        RunId = model.eocRunId,
-                        BusinessDate = businessDate,
-                        InstrumentName = failedInstrument,
-                        SecurityName = failedInstrument,
-                        PortfolioCategory = booking.Portfolio_Type_Category,
-                        FaceValue = booking.FaceValue,
-                        PreviousFairValue = booking.FairValue,
-                        CurrentFairValue = booking.FairValue,
-                        IsJournalPosted = false,
-                        JournalPostingError = ex.Message,
-                        ValuationStatus = ValuationStatus.Failed,
-                        IsSuccessful = false,
-                        FailureReason = ex.Message,
-                        Status = Status.Failed,
-                        EocRequestModel = JsonSerializer.Serialize(model)
-                    });
-
-                    failedCount++;
-                }
-            }
+                });
 
             // ── Persist booking updates ───────────────────────────────────────────
-            if (bookingsToUpdate.Any())
+            if (!bookingsToUpdate.IsEmpty)
             {
-                await _bookingRepo.UpdateRangeAsync(bookingsToUpdate);
+                await _bookingRepo.UpdateRangeAsync(bookingsToUpdate.ToList());
                 _logger.LogInformation(
                     "Persisted {Count} booking updates — RunId: {RunId}", bookingsToUpdate.Count, model.eocRunId);
             }
@@ -580,9 +603,9 @@ namespace Securities_Revaluation_Job.Services
             // a genuinely superseded price is simply never selected, so no explicit retirement is needed.
 
             // ── Persist valuation audit entries ────────────────────────────────────
-            if (valuationEntries.Any())
+            if (!valuationEntries.IsEmpty)
             {
-                await _valuationEntryRepo.AddManyAsync(valuationEntries);
+                await _valuationEntryRepo.AddManyAsync(valuationEntries.ToList());
                 _logger.LogInformation(
                     "Persisted {Count} valuation audit entries — RunId: {RunId}", valuationEntries.Count, model.eocRunId);
             }
