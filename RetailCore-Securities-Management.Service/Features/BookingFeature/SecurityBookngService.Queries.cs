@@ -409,7 +409,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
 
                         DirtyPrice = sample.DirtyPrice,
                         CouponRate = product.CouponRate,
-                        WeightedAveragePrice = Math.Round(weightedAveragePrice, 10), // CORRECTED: Uses grouped totals
+                        WeightedAveragePrice = Math.Round(weightedAveragePrice, 12), // CORRECTED: Uses grouped totals
 
                         Status = product.State.ToString(),
                         LastDate = DateOnly.FromDateTime(sample.Updated_At),
