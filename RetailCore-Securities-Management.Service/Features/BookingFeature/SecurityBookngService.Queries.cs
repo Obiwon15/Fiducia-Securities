@@ -1309,15 +1309,18 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
             if (filter?.End_Date is not null)
                 filteredBookings = filteredBookings.Where(c => c.ValueDate <= DateOnly.FromDateTime(filter.End_Date.Value));
             var dateFilteredBookings = filteredBookings.ToList();
-            
-            // Holding bookings only (exclude sells from position/BV aggregates)
+
+            // Classify by POSITION STATE, not by the initiating trade type. A short sale creates a
+            // Sell-typed booking that stays an OPEN position (FaceValue != 0) until it is covered, so an
+            // open short must render as a holding — not be hidden as a realized sale. Only a fully-closed
+            // (FaceValue == 0) Sell booking is a realized sell.
             var holdingBookings = dateFilteredBookings
-                .Where(c => c.BookingTransactionType != BookingTransactionType.Sell)
+                .Where(c => c.BookingTransactionType != BookingTransactionType.Sell || c.FaceValue != 0m)
                 .ToList();
 
-            // Sell bookings — used for realized P&L
+            // Sell bookings — realized P&L only: fully-covered (closed) short-sale bookings.
             var sellBookings = dateFilteredBookings
-                .Where(c => c.BookingTransactionType == BookingTransactionType.Sell)
+                .Where(c => c.BookingTransactionType == BookingTransactionType.Sell && c.FaceValue == 0m)
                 .ToList();
 
             // ── 2. Portfolio category helpers ─────────────────────────────────────
