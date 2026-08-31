@@ -206,16 +206,19 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                 .Where(b => b.Portfolio_Type_Category == cat)
                 .ToList();
 
+            // Classify by POSITION STATE: an OPEN short (Sell-typed booking with FaceValue != 0) is a live
+            // position and must appear in holdings; only a fully-closed (FaceValue == 0) Sell booking is a
+            // realized sell. Operational types (ThirdParty/SoloTrade/Settlement) are never holdings.
             var holdings = all
                 .Where(b => b.BookingTransactionType != BookingTransactionType.ThirdParty
                          && b.BookingTransactionType != BookingTransactionType.SoloTrade
                          && b.BookingTransactionType != BookingTransactionType.Settlement
-                         && b.BookingTransactionType != BookingTransactionType.Sell)
+                         && (b.BookingTransactionType != BookingTransactionType.Sell || b.FaceValue != 0m))
                 .ToList();
 
             var sells = all
-                .Where(b => b.BookingTransactionType == BookingTransactionType.Sell)
-                .ToList();
+                 .Where(b => b.BookingTransactionType == BookingTransactionType.Sell && b.FaceValue == 0m)
+                 .ToList();
 
             // Apply date filter by ValueDate across all data sections.
             if (chartStart.HasValue)
