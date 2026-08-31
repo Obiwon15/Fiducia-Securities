@@ -50,7 +50,7 @@ namespace Securities.Functions.Features.Bonds
             couponRate = couponRate / 100;
             var dirtyPrice = CalcDirtyPrice(cleanPrice, couponRate, valueDate, maturityDate, interval, countBasis);
             var totalConsideration = faceValue * (dirtyPrice / 100);
-            return Math.Round(totalConsideration, 2);
+            return Math.Round(totalConsideration, 12); // was 2
         }
 
         public static decimal CouponReceivableCalc(decimal faceValue, DateOnly valueDate, DateOnly maturityDate, decimal couponRate, int interval, int countBasis = 1)
@@ -60,7 +60,7 @@ namespace Securities.Functions.Features.Bonds
             var percentAccruedInt = accruedInterest / 100;
 
             var result = percentAccruedInt * faceValue;
-            return Math.Round(result,2);
+            return Math.Round(result, 12); // was 2
         }
 
         [Obsolete("Use CalculatePremiumAndDiscount instead. This method returns a single value " +
@@ -87,12 +87,12 @@ namespace Securities.Functions.Features.Bonds
                 discount = faceValue - cleanValue;
             }
 
-            return (Math.Round(premium, 2), Math.Round(discount, 2));
+            return (Math.Round(premium, 12), Math.Round(discount, 12)); // was 2
         }
 
         public static decimal CalculateCleanValue(decimal faceValue, decimal cleanPrice)
         {
-            return Math.Round(faceValue * (cleanPrice / 100m), 2);
+            return Math.Round(faceValue * (cleanPrice / 100m), 12); // was 2
         }
 
         public static decimal DiscountOrPremiumAmountEod(decimal currentDiscountAmount, DateOnly maturityDate, DateOnly valueDate)

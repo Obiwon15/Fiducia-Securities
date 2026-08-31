@@ -847,8 +847,8 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                         BookValue = bookValue,
                         FaceValue = faceValue,
                         Yield = b.Yield,
-                        WeightedAverageDiscountRate = Math.Round(weightedDiscountRate, 2),
-                        WeightedAverageYield = Math.Round(bookValue / faceValue * 100, 2),
+                        WeightedAverageDiscountRate = Math.Round(weightedDiscountRate, 12), // was 2
+                        WeightedAverageYield = Math.Round(bookValue / faceValue * 100, 12), // was 2
                         //Status = product.State == ProductState.Active? "Active" : "Inactive",
                         Status = product.State.ToString(),
                         LastDate = DateOnly.FromDateTime(b.Updated_At),
