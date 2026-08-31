@@ -1783,6 +1783,25 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
             }
         }
 
+        // Orphaned-trade guard. Every trade booked through this service creates a SecurityBooking, so its
+        // SecurityBookingId must be non-empty — a trade persisted with Guid.Empty can never be joined to a
+        // position and vanishes from every holdings screen. The historical cause (securityBooking.Id =
+        // new Guid() for future trades) is fixed; this detects any regression loudly without breaking a
+        // booking. (CASA customer trades legitimately have no SecurityBooking — they use
+        // CustomerSecuritiesHolding via CustomerTradeService, a different path, and never reach here.)
+        private async Task PersistSecurityTransactionGuarded(SecurityTransaction txn)
+        {
+            if (txn.SecurityBookingId == Guid.Empty)
+                _logger.LogError(
+                    "Orphaned-trade guard: SecurityTransaction {TxnId} ({Code}) is being saved with an EMPTY " +
+                    "SecurityBookingId — it will not link to any position/holding. BookingType={BookingType}, " +
+                    "TxnType={TxnType}, Future={Future}, RequestId={RequestId}.",
+                    txn.Id, txn.SecurityCode, txn.BookingType, txn.BookingTransactionType,
+                    txn.IsFutureTransaction, txn.SecurityBookingRequestId);
+
+            await _repoTransaction.AddAsync(txn);
+        }
+
         // Helper method to handle error cleanup
         private async Task HandleErrorCleanup(bool existed, SecurityBooking securityBooking, string context, Exception ex)
         {
