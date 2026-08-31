@@ -1318,9 +1318,9 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                 .Where(c => c.BookingTransactionType != BookingTransactionType.Sell || c.FaceValue != 0m)
                 .ToList();
 
-            // Sell bookings — used for realized P&L
+            // Sell bookings — realized P&L only: fully-covered (closed) short-sale bookings.
             var sellBookings = dateFilteredBookings
-                .Where(c => c.BookingTransactionType == BookingTransactionType.Sell)
+                .Where(c => c.BookingTransactionType == BookingTransactionType.Sell && c.FaceValue == 0m)
                 .ToList();
 
             // ── 2. Portfolio category helpers ─────────────────────────────────────
