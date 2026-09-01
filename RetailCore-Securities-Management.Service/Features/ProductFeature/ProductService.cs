@@ -104,7 +104,7 @@ namespace RetailCore_Securities_Management.Service.Features.ProductFeature
 
             await VerifyName(new() { ProductName = model.ProductName });
             
-            var product = ProductMapper.MapToProduct(model, new Product(), true, user, ProductMapper.GenerateSecurityName(model.InstrumentName, model.MaturityDate.Value), null);
+            var product = ProductMapper.MapToProduct(model, new Product(), true, user, null, null);
 
             if (request.Id == Guid.Empty)
                 await _repoRequest.AddAsync(request);
@@ -321,7 +321,7 @@ namespace RetailCore_Securities_Management.Service.Features.ProductFeature
             {
                 // SecurityCode is assigned once at creation and frozen — an edit never regenerates it
                 // (regenerating would consume a new sequence and change the product's permanent code).
-                product = ProductMapper.MapToProduct(model, product, false, user, ProductMapper.GenerateSecurityName(model.InstrumentName, model.MaturityDate.Value), product.SecurityCode);
+                product = ProductMapper.MapToProduct(model, product, false, user, product.SecurityName, product.SecurityCode);
             }
             else
             {
