@@ -104,7 +104,6 @@ namespace RetailCore_Securities_Management.Service.Features.ProductFeature
 
             await VerifyName(new() { ProductName = model.ProductName });
             
-            //var product = ProductMapper.MapToProduct(model, new Product(), true, user, ProductMapper.GenerateSecurityName(model.InstrumentName, model.MaturityDate.Value), ProductMapper.GenerateSecurityCode(model.InstrumentName, model.MaturityDate.Value));
             var product = ProductMapper.MapToProduct(model, new Product(), true, user, ProductMapper.GenerateSecurityName(model.InstrumentName, model.MaturityDate.Value), null);
 
             if (request.Id == Guid.Empty)
@@ -320,7 +319,9 @@ namespace RetailCore_Securities_Management.Service.Features.ProductFeature
             var hasbooking = await _securityBookingRepo.GetBy(c => c.ProductId == product.Id);
             if (hasbooking is null)
             {
-                product = ProductMapper.MapToProduct(model, product, false, user, ProductMapper.GenerateSecurityName(model.InstrumentName, model.MaturityDate.Value), ProductMapper.GenerateSecurityCode(model.InstrumentName, model.MaturityDate.Value));
+                // SecurityCode is assigned once at creation and frozen — an edit never regenerates it
+                // (regenerating would consume a new sequence and change the product's permanent code).
+                product = ProductMapper.MapToProduct(model, product, false, user, ProductMapper.GenerateSecurityName(model.InstrumentName, model.MaturityDate.Value), product.SecurityCode);
             }
             else
             {
@@ -382,7 +383,16 @@ namespace RetailCore_Securities_Management.Service.Features.ProductFeature
         //    return newname;
         //}
 
-      
+        // Returns the next value of the global product-code sequence (PRD "Product Factory - Securities
+        // Product Code Generation"). Idempotently creates the sequence on first use so no separate
+        // migration/startup step is required; nextval is atomic, so it is safe under concurrent creation.
+        private async Task<long> NextProductCodeSequenceAsync()
+        {
+            await _repo.ExecuteSqlCommandAsync(
+                "CREATE SEQUENCE IF NOT EXISTS securities_product_code_seq AS bigint START WITH 1 INCREMENT BY 1;");
+            return await _repo.ExecuteScalarAsync<long>("SELECT nextval('securities_product_code_seq');");
+        }
+
 
         public async Task<AppResponse<bool>> VerifyName(VerifyNameModel model)
         {
