@@ -490,7 +490,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                         SubPortfolioName = sample.SubPortfolioName,
                         PortfolioCategory = sample.PortfolioCategory,
                         TotalBookValue = Math.Round(totalBV, 2),
-                        WeightedAverageYield = Math.Round(weightedYield, 4)
+                        WeightedAverageYield = Math.Round(weightedYield, 12) // was 4
                     };
                 })
                 .ToList();
@@ -508,7 +508,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                     {
                         Category = g.Key,
                         TotalBookValue = Math.Round(totalBV, 2),
-                        WeightedAverageYield = Math.Round(weightedYield, 4)
+                        WeightedAverageYield = Math.Round(weightedYield, 12) // was 4
                     };
                 })
                 .ToList();
@@ -523,7 +523,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
             {
                 SubPortfolios = subPortfolioWays,
                 Portfolios = portfolioWays,
-                EnterpriseWay = Math.Round(enterpriseWay, 4),
+                EnterpriseWay = Math.Round(enterpriseWay, 12), // was 4
                 EnterpriseTotalBookValue = Math.Round(enterpriseTotalBV, 2)
             };
 
@@ -1533,7 +1533,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                     UnrealizedPLOrOCI = Math.Round(catMtm, 2),
                     RealizedPL = realizedPL,
                     AccruedInterest = Math.Round(catHoldings.Sum(b => b.AccruedInterest), 2),
-                    AvgEIRWeighted = Math.Round(avgEIR, 4),
+                    AvgEIRWeighted = Math.Round(avgEIR, 12), // was 4
                     WeightedAverageCost = WeightedAverageCostOf(catHoldings),
                     SubPortfolioCount = subPortCountByCategory.TryGetValue(cat, out var spCntRow) ? spCntRow : 0,
                     InstrumentCount = dateFilteredBookings.Where(b => b.Portfolio_Type_Category == cat).Select(b => b.ProductId).Distinct().Count()

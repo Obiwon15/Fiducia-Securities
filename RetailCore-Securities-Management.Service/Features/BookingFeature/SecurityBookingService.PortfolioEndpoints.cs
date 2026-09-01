@@ -93,7 +93,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
         {
             var longs = holdings.Where(b => b.FaceValue > 0m);
             var face = longs.Sum(b => b.FaceValue);
-            return face > 0m ? Math.Round(longs.Sum(BvOf) / face * 100m, 4) : 0m;
+            return face > 0m ? Math.Round(longs.Sum(BvOf) / face * 100m, 12) : 0m; // was 4
         }
 
         // ── Settled / pending / total face value ──────────────────────────────────
@@ -261,8 +261,8 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                 RealizedPL = Math.Round(realizedPL, 2),
                 AccruedInterest = Math.Round(holdings.Sum(b => b.AccruedInterest), 2),
                 PremiumDiscountRemaining = Math.Round(holdings.Sum(b => b.Discount_Premium), 2),
-                WeightedAverageEIR = Math.Round(avgEIR, 4),
-                WeightedAverageYield = Math.Round(avgWAY, 4),
+                WeightedAverageEIR = Math.Round(avgEIR, 12), // was 4
+                WeightedAverageYield = Math.Round(avgWAY, 12), // was 4
                 WeightedAverageCost = WeightedAverageCostOf(holdings)
             };
 
@@ -439,7 +439,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                     RealizedPL = Math.Round(spRealized, 2),
                     AccruedInterest = Math.Round(items.Sum(b => b.AccruedInterest), 2),
                     PremiumDiscount = Math.Round(items.Sum(b => b.Discount_Premium), 2),
-                    AverageEIRWeighted = Math.Round(spEIR, 4),
+                    AverageEIRWeighted = Math.Round(spEIR, 12), // was 4
                     WeightedAverageCost = WeightedAverageCostOf(items),
                     InstrumentsCount = items.Select(b => b.ProductId).Distinct().Count(),
                     UnsettledTrades = unsettled,
@@ -571,13 +571,13 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                     FaceValue = new SutValue { Settled = Math.Round(sFV, 2), Unsettled = Math.Round(uFV, 2), Total = Math.Round(fv, 2) },
                     BookValue = new SutValue { Settled = Math.Round(sBV, 2), Unsettled = Math.Round(uBV, 2), Total = Math.Round(tBV, 2) },
                     MarketValue = new SutValue { Settled = Math.Round(sMV, 2), Unsettled = Math.Round(uMV, 2), Total = Math.Round(sMV + uMV, 2) },
-                    CleanPrice = Math.Round(sample.Price, 4),
-                    DirtyPrice = Math.Round(sample.DirtyPrice, 4),
+                    CleanPrice = Math.Round(sample.Price, 12), // was 4
+                    DirtyPrice = Math.Round(sample.DirtyPrice, 12), // was 4
                     UnrealizedPLOrOCI = Math.Round(mtm, 2),
                     RealizedPL = Math.Round(iRealPL, 2),
                     AccruedInterest = Math.Round(g.Sum(b => b.AccruedInterest), 2),
                     PremiumDiscount = Math.Round(g.Sum(b => b.Discount_Premium), 2),
-                    AverageEIRWeighted = Math.Round(iEIR, 4),
+                    AverageEIRWeighted = Math.Round(iEIR, 12), // was 4
                     WeightedAverageCost = WeightedAverageCostOf(g),
                     LastPriceDate = latestMtm?.RevaluationDate.ToDateTime(TimeOnly.MinValue),
                     PriceSourceStatus = latestMtm?.NewPrice.HasValue == true ? "Okay" : "Missing"
@@ -620,7 +620,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                 RealizedPL = Math.Round(realizedPL, 2),
                 AccruedInterest = Math.Round(holdings.Sum(b => b.AccruedInterest), 2),
                 PremiumDiscountRemaining = Math.Round(holdings.Sum(b => b.Discount_Premium), 2),
-                WeightedAverageEIR = Math.Round(avgEIR, 4),
+                WeightedAverageEIR = Math.Round(avgEIR, 12), // was 4
                 WeightedAverageCost = WeightedAverageCostOf(holdings),
                 InstrumentsCount = totalInstr,
                 UnsettledTrades = unsettledTradeCount,
@@ -704,12 +704,12 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                 SettledBookValue = Math.Round(SettledBookOf(booking), 2),
                 UnsettledBookValue = Math.Round(PendingBookOf(booking), 2),
                 MarketValue = Math.Round(mv + PendingBookOf(booking), 2),
-                CleanPrice = Math.Round(booking.Price, 4),
-                DirtyPrice = Math.Round(booking.DirtyPrice, 4),
+                CleanPrice = Math.Round(booking.Price, 12), // was 4
+                DirtyPrice = Math.Round(booking.DirtyPrice, 12), // was 4
                 AccruedInterest = Math.Round(booking.AccruedInterest, 2),
                 UnrealizedPLOrOCI = Math.Round(booking.Mtm_Adjustment_Amount, 2),
                 PremiumDiscountRemaining = Math.Round(booking.Discount_Premium, 2),
-                WeightedAverageEIR = Math.Round(booking.PortfolioEIR, 4),
+                WeightedAverageEIR = Math.Round(booking.PortfolioEIR, 12), // was 4
                 WeightedAverageCost = WeightedAverageCostOf(new[] { booking }),
                 TradesPeriodCount = tradeCount,
                 NextSettlementDue = nextSettlement,
@@ -754,7 +754,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                     Purchase = $"Purchase History {seq}",
                     PurchaseBookValue = Math.Round(t.BookValue != 0 ? t.BookValue : t.Consideration, 2),
                     PurchaseDate = t.Created_At,
-                    WeightedEIRComputation = Math.Round(t.CouponRate, 4)
+                    WeightedEIRComputation = Math.Round(t.CouponRate, 12) // was 4
                 };
             }).ToList();
 
@@ -822,9 +822,9 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                     TradeType = isSell ? "Sell" : t.BookingTransactionType.ToString(),
                     FaceValue = Math.Round(Math.Abs(t.FaceValue), 2),
                     ValueDate = t.ValueDate,
-                    CleanPrice = Math.Round(t.DirtyPrice - t.AccruedInterest, 4),
-                    DirtyPrice = Math.Round(t.DirtyPrice, 4),
-                    Yield = Math.Round(t.Yield, 4),
+                    CleanPrice = Math.Round(t.DirtyPrice - t.AccruedInterest, 12), // was 4
+                    DirtyPrice = Math.Round(t.DirtyPrice, 12), // was 4
+                    Yield = Math.Round(t.Yield, 12), // was 4
                     WeightedAverageCost = positionWac,
                     FeesChargesTaxes = Math.Round(fees, 2),
                     BookImpact = Math.Round(t.Position, 2),
@@ -1234,8 +1234,8 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                 SettlementDate = tx.SettleDate,
                 Counterparty = counterparty,
                 FaceValue = Math.Round(Math.Abs(tx.FaceValue), 2),
-                DirtyPrice = Math.Round(tx.DirtyPrice, 4),  
-                CleanPrice = Math.Round(tx.Price, 4),        
+                DirtyPrice = Math.Round(tx.DirtyPrice, 12), // was 4  
+                CleanPrice = Math.Round(tx.Price, 12), // was 4        
                 WeightedAverageCost = booking != null ? WeightedAverageCostOf(new[] { booking }) : 0m,
                 Consideration = Math.Round(tx.Consideration, 2),
                 ChargesTaxes = Math.Round(fees, 2),

@@ -1129,7 +1129,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                 DiscountRate = model.DiscountRate.Value,
                 ValueDate = model.ValueDate.Value,
                 MaturityDate = product.MaturityDate,
-            }).Data;
+            }, isSystem: true).Data;
 
             model.AccruedInterest = calc.AccruedInterest;
             model.DirtyPrice = calc.DirtyPrice;
@@ -2152,7 +2152,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                     CurrrentDiscountPremiumAmount = existingSecurity.Discount_Premium,
                     ValueDate = model.ValueDate.Value,
                     MaturityDate = product.MaturityDate,
-                }).Data;
+                }, isSystem: true).Data;
 
                 longSaleTransaction.Consideration = longCalc.BondConsideration;
                 longSaleTransaction.AccruedInterest = longCalc.AccruedInterest;
@@ -2185,7 +2185,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                     Interval = product.CouponFrequency,
                     ValueDate = model.ValueDate.Value,
                     MaturityDate = product.MaturityDate,
-                }).Data;
+                }, isSystem: true).Data;
 
                 shortSaleTransaction.Consideration = shortCalc.BondConsideration;
                 shortSaleTransaction.AccruedInterest = shortCalc.AccruedInterest;
@@ -2339,7 +2339,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                 Interval = product.CouponFrequency,
                 ValueDate = model.ValueDate.Value,
                 MaturityDate = product.MaturityDate,
-            }).Data;
+            }, isSystem: true).Data;
 
             // Update model with calculated values
             model.AccruedInterest = calc.AccruedInterest;
