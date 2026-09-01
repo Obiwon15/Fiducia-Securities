@@ -93,11 +93,12 @@ namespace RetailCore_Securities_Management.Service.Features.ProductFeature
            
         }
 
-        public static string GenerateSecurityName(string instrumentName, DateOnly maturityDate)
+        public static string GenerateSecurityName(string instrumentName, DateOnly maturityDate, long sequence)
         {
-            var newname = $"{instrumentName.ToUpperInvariant()}{maturityDate.Month.ToString("D2")}{maturityDate.Day.ToString("D2")}{maturityDate.Year}";
+            var newname = $"{instrumentName.ToUpperInvariant()}{maturityDate.Month:D2}{maturityDate.Day:D2}{maturityDate.Year:D4}";
             newname = newname.Replace(" ", "-");
-            return newname;
+
+            return $"{newname}-{sequence:D8}";
         }
 
         // PRD "Product Factory - Securities Product Code Generation": a product code is
