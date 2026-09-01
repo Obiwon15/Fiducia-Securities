@@ -260,8 +260,8 @@ namespace RetailCore_Securities_Management.Service.Features.ProductRequestFeatur
             var model = JsonSerializer.Deserialize<NewProductModel>(request.MetaInfo, options);
 
             // SecurityCode is assigned below, at the moment of creation, with its system-generated sequence.
-            var product = ProductMapper.MapToProduct(model, new Product(), true, user, ProductMapper.GenerateSecurityName(model.InstrumentName, model.MaturityDate.Value), null);
-             
+            var product = ProductMapper.MapToProduct(model, new Product(), true, user, null, null);
+
             product.State = ProductState.Active;
             var description = $"Product created and approved for {product.ProductName} by {user.FullName}";
 
@@ -275,6 +275,11 @@ namespace RetailCore_Securities_Management.Service.Features.ProductRequestFeatur
             product.Approved_By = user.FullName;
             product.Approved_By_Id = user.UserId;
             product.Approved_By_Branch_Id = user.BranchCode;
+
+            // Product is being created now — assign its final sequenced name + code (one shared sequence).
+            var seq = await NextProductCodeSequenceAsync();
+            product.SecurityName = ProductMapper.GenerateSecurityName(model.InstrumentName, model.MaturityDate.Value, seq);
+            product.SecurityCode = ProductMapper.GenerateSecurityCode(model.InstrumentName, model.MaturityDate.Value, seq);
 
             await _productRepository.AddAsync(product);
 
