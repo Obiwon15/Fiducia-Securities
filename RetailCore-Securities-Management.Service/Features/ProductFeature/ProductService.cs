@@ -363,26 +363,6 @@ namespace RetailCore_Securities_Management.Service.Features.ProductFeature
             return (true, "Request saved", request);
         }
 
-
-
-
-        //private async Task<string> GenerateSecurityCode(string instrumentName)
-        //{
-        //    var total = await _repo.Count(c => c.Deleted == false);
-        //    var count = (total + 1).ToString("D3");
-
-        //    var name = Regex.Replace(instrumentName.Trim(), "[^a-zA-Z0-9]", String.Empty, RegexOptions.Compiled, TimeSpan.FromSeconds(5));
-
-        //    if (string.IsNullOrEmpty(name) || name.Length < 3)
-        //        throw new ArgumentException("name must be at least 3 characters long.");
-
-
-        //    string prefix = name.Substring(0, 3).ToUpper();
-
-        //    var newname = $"{prefix}{count}";
-        //    return newname;
-        //}
-
         // Returns the next value of the global product-code sequence (PRD "Product Factory - Securities
         // Product Code Generation"). Idempotently creates the sequence on first use so no separate
         // migration/startup step is required; nextval is atomic, so it is safe under concurrent creation.
@@ -392,7 +372,6 @@ namespace RetailCore_Securities_Management.Service.Features.ProductFeature
                 "CREATE SEQUENCE IF NOT EXISTS securities_product_code_seq AS bigint START WITH 1 INCREMENT BY 1;");
             return await _repo.ExecuteScalarAsync<long>("SELECT nextval('securities_product_code_seq');");
         }
-
 
         public async Task<AppResponse<bool>> VerifyName(VerifyNameModel model)
         {
