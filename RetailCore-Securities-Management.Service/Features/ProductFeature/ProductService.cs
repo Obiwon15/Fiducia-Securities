@@ -104,7 +104,8 @@ namespace RetailCore_Securities_Management.Service.Features.ProductFeature
 
             await VerifyName(new() { ProductName = model.ProductName });
             
-            var product = ProductMapper.MapToProduct(model, new Product(), true, user, ProductMapper.GenerateSecurityName(model.InstrumentName, model.MaturityDate.Value), ProductMapper.GenerateSecurityCode(model.InstrumentName, model.MaturityDate.Value));
+            //var product = ProductMapper.MapToProduct(model, new Product(), true, user, ProductMapper.GenerateSecurityName(model.InstrumentName, model.MaturityDate.Value), ProductMapper.GenerateSecurityCode(model.InstrumentName, model.MaturityDate.Value));
+            var product = ProductMapper.MapToProduct(model, new Product(), true, user, ProductMapper.GenerateSecurityName(model.InstrumentName, model.MaturityDate.Value), null);
 
             if (request.Id == Guid.Empty)
                 await _repoRequest.AddAsync(request);
@@ -131,6 +132,9 @@ namespace RetailCore_Securities_Management.Service.Features.ProductFeature
                 product.Approved_By_Id = user.UserId;
                 product.Approved_By_Branch_Id = user.BranchCode;
 
+                // Product is being created now — assign its final sequenced code.
+                product.SecurityCode = ProductMapper.GenerateSecurityCode(
+                    model.InstrumentName, model.MaturityDate.Value, await NextProductCodeSequenceAsync());
 
                 await _repo.AddAsync(product);
 
