@@ -104,6 +104,9 @@ namespace RetailCore_Securities_Management.Service.Features.ProductFeature
 
             await VerifyName(new() { ProductName = model.ProductName });
             
+            // SecurityName and SecurityCode both carry the same system-generated sequence and are assigned
+            // when the product is actually created (below / at approval), so rejected requests don't consume
+            // a sequence number.
             var product = ProductMapper.MapToProduct(model, new Product(), true, user, null, null);
 
             if (request.Id == Guid.Empty)
@@ -131,9 +134,10 @@ namespace RetailCore_Securities_Management.Service.Features.ProductFeature
                 product.Approved_By_Id = user.UserId;
                 product.Approved_By_Branch_Id = user.BranchCode;
 
-                // Product is being created now — assign its final sequenced code.
-                product.SecurityCode = ProductMapper.GenerateSecurityCode(
-                    model.InstrumentName, model.MaturityDate.Value, await NextProductCodeSequenceAsync());
+                // Product is being created now — assign its final sequenced name + code (one shared sequence).
+                var seq = await NextProductCodeSequenceAsync();
+                product.SecurityName = ProductMapper.GenerateSecurityName(model.InstrumentName, model.MaturityDate.Value, seq);
+                product.SecurityCode = ProductMapper.GenerateSecurityCode(model.InstrumentName, model.MaturityDate.Value, seq);
 
                 await _repo.AddAsync(product);
 

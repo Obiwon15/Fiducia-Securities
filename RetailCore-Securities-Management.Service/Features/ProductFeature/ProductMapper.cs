@@ -93,11 +93,14 @@ namespace RetailCore_Securities_Management.Service.Features.ProductFeature
            
         }
 
+        // SecurityName carries the same system-generated sequence as the SecurityCode (one number per
+        // product, assigned at creation), so two products for the same instrument + maturity no longer
+        // share a name. SecurityName is a match key (Mark-to-Market matches InstrumentName == SecurityName,
+        // and products are grouped by SecurityName), so a unique name removes that ambiguity too.
         public static string GenerateSecurityName(string instrumentName, DateOnly maturityDate, long sequence)
         {
             var newname = $"{instrumentName.ToUpperInvariant()}{maturityDate.Month:D2}{maturityDate.Day:D2}{maturityDate.Year:D4}";
             newname = newname.Replace(" ", "-");
-
             return $"{newname}-{sequence:D8}";
         }
 
