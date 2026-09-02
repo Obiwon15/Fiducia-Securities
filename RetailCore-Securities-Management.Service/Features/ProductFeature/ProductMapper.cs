@@ -122,6 +122,15 @@ namespace RetailCore_Securities_Management.Service.Features.ProductFeature
             return $"{name}-{datePart}-{sequence:D8}";
         }
 
+        // Assign SecurityName and SecurityCode together as ONE unit — they always share the same sequence
+        // and must never diverge. Setting them in a single tuple assignment means a future edit/merge can't
+        // accidentally keep one and drop the other (which is how products ended up with a valid SecurityCode
+        // but a null SecurityName).
+        public static (string securityName, string securityCode) GenerateSecurityIdentifiers(
+            string instrumentName, DateOnly maturityDate, long sequence)
+            => (GenerateSecurityName(instrumentName, maturityDate, sequence),
+                GenerateSecurityCode(instrumentName, maturityDate, sequence));
+
     }
 
 

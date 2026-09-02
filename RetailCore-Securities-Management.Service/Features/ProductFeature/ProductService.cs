@@ -134,9 +134,12 @@ namespace RetailCore_Securities_Management.Service.Features.ProductFeature
                 product.Approved_By_Id = user.UserId;
                 product.Approved_By_Branch_Id = user.BranchCode;
 
+                // Product is being created now — assign its final sequenced name + code together (one shared
+                // sequence, one atomic assignment so they can never diverge)
                 var seq = await NextProductCodeSequenceAsync();
-                product.SecurityName = ProductMapper.GenerateSecurityName(model.InstrumentName, model.MaturityDate.Value, seq);
-                product.SecurityCode = ProductMapper.GenerateSecurityCode(model.InstrumentName, model.MaturityDate.Value, seq);
+
+                (product.SecurityName, product.SecurityCode) =
+                    ProductMapper.GenerateSecurityIdentifiers(model.InstrumentName, model.MaturityDate.Value, seq);
 
                 await _repo.AddAsync(product);
 
