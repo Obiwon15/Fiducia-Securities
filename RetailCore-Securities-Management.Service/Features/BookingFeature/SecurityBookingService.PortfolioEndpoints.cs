@@ -530,8 +530,10 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                 .ToDictionary(p => p.Id, p => p);
 
             // ── 5. MTM records (latest per instrument for price status) ───────
-            var secNames = holdings.Select(b => b.SecurityName).Distinct().ToList();
+            var secNames = holdings.Select(b => b.SecurityName).Where(s => !string.IsNullOrEmpty(s)).Distinct().ToList();
+
             var mtmLatest = (await _repoMtmInstrument.GetAsync(m => secNames.Contains(m.InstrumentName)))
+                .Where(m => !string.IsNullOrEmpty(m.InstrumentName))
                 .GroupBy(m => m.InstrumentName)
                 .ToDictionary(g => g.Key,
                               g => g.OrderByDescending(m => m.RevaluationDate).First());
@@ -562,7 +564,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                 var iRealPL = iSells.Sum(b => b.Consideration - (Math.Abs(b.FaceValue) + b.Discount_Premium));
 
                 var days = Math.Max(0, (sample.MaturityDate.ToDateTime(TimeOnly.MinValue) - DateTime.Today).Days);
-                mtmLatest.TryGetValue(sample.SecurityName, out var latestMtm);
+                mtmLatest.TryGetValue(sample.SecurityName ?? string.Empty, out var latestMtm);
 
                 return new InstrumentRow
                 {

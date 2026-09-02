@@ -93,11 +93,14 @@ namespace RetailCore_Securities_Management.Service.Features.ProductFeature
            
         }
 
+        // SecurityName carries the same system-generated sequence as the SecurityCode (one number per
+        // product, assigned at creation), so two products for the same instrument + maturity no longer
+        // share a name. SecurityName is a match key (Mark-to-Market matches InstrumentName == SecurityName,
+        // and products are grouped by SecurityName), so a unique name removes that ambiguity too.
         public static string GenerateSecurityName(string instrumentName, DateOnly maturityDate, long sequence)
         {
             var newname = $"{instrumentName.ToUpperInvariant()}{maturityDate.Month:D2}{maturityDate.Day:D2}{maturityDate.Year:D4}";
             newname = newname.Replace(" ", "-");
-
             return $"{newname}-{sequence:D8}";
         }
 
@@ -118,6 +121,15 @@ namespace RetailCore_Securities_Management.Service.Features.ProductFeature
             var datePart = $"{maturityDate.Month:D2}{maturityDate.Day:D2}{maturityDate.Year:D4}";
             return $"{name}-{datePart}-{sequence:D8}";
         }
+
+        // Assign SecurityName and SecurityCode together as ONE unit — they always share the same sequence
+        // and must never diverge. Setting them in a single tuple assignment means a future edit/merge can't
+        // accidentally keep one and drop the other (which is how products ended up with a valid SecurityCode
+        // but a null SecurityName).
+        public static (string securityName, string securityCode) GenerateSecurityIdentifiers(
+            string instrumentName, DateOnly maturityDate, long sequence)
+            => (GenerateSecurityName(instrumentName, maturityDate, sequence),
+                GenerateSecurityCode(instrumentName, maturityDate, sequence));
 
     }
 
