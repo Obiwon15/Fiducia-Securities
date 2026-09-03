@@ -1,0 +1,272 @@
+﻿using RetailCore_Securities_Management.Domain.Common;
+
+namespace RetailCore_Securities_Management.Domain.Entities.Booking
+{
+    public static class PortFolioBalancing
+    {
+        public static SecurityBooking porfolioUpdateForBuy(this SecurityBooking booking, SecurityTransaction transaction)
+        {
+            UpdatePositionforBuy(booking, transaction);
+
+            CalculateWeightedAveragePrice(booking, transaction);
+
+            // This runs only for a SETTLED buy (every caller guards on !IsFutureTransaction), so the
+            // holding now has settled quantity in FaceValue. Mark the booking Settled — otherwise, when
+            // a settled lot lands on a position that already holds a PENDING lot (consolidation), the
+            // booking would stay UnSettled and its settled FaceValue would be treated as not-settled by
+            // both the face-value read helpers (SettledFaceOf) and EOD eligibility (FaceValue > 0 &&
+            // SettlementStatus == Settled). The pending quantity remains tracked in UnsettledFaceValue.
+            booking.SettlementStatus = SettlementStatus.Settled;
+
+            return booking;
+        }
+
+        public static SecurityBooking porfolioUpdateForSell(this SecurityBooking booking, SecurityTransaction tx)
+        {
+            booking.Consideration = (booking.Consideration - tx.Consideration);
+            booking.FaceValue = (booking.FaceValue - tx.FaceValue);
+            booking.Position = (booking.Position - tx.FaceValue);
+            booking.Premium = (booking.Premium - tx.Premium);
+            booking.Discount = (booking.Discount - tx.Discount);
+
+            if (booking.FaceValue <= 0)
+            {
+                // Long fully closed (or sold into a short — the short leg is set separately by
+                // porfolioUpdateForShortSale). No cost basis remains, so the amortized-cost fields MUST
+                // zeroise. Subtracting the sell's own Premium/Discount (priced at execution, not at cost)
+                // otherwise leaves a residual that strands a non-zero BookValue on a flat position.
+                // Applies to every portfolio category (FVPL/FVOCI/HTM); realised P&L was already posted
+                // by the sell journal before this update.
+                booking.Premium = 0;
+                booking.Discount = 0;
+                booking.Discount_Premium = 0;
+                booking.BookValue = 0;
+                booking.WeightedAverage = 0;
+            }
+            else
+            {
+                booking.BookValue = booking.FaceValue + booking.Premium - booking.Discount;
+                booking.Discount_Premium = booking.Premium - booking.Discount;
+                booking.WeightedAverage = (booking.BookValue / booking.FaceValue) * 100;
+            }
+
+            return booking;
+        }
+
+        //public static SecurityBooking porfolioUpdateForSell(this SecurityBooking booking, SecurityTransaction tx)
+        //{
+        //    booking.Consideration = (booking.Consideration - tx.Consideration);
+        //    booking.FaceValue = (booking.FaceValue - tx.FaceValue);
+        //    booking.Position = (booking.Position - tx.FaceValue);
+        //    booking.Premium = (booking.Premium - tx.Premium);
+        //    booking.Discount = (booking.Discount - tx.Discount);
+
+        //    booking.BookValue = booking.FaceValue + booking.Premium - booking.Discount;
+        //    booking.Discount_Premium = booking.Premium - booking.Discount;
+
+        //    //booking.WeightedAverage = (booking.BookValue / booking.FaceValue) * 100;
+
+        //    //CalculateWeightedAveragePrice(booking, tx);
+
+        //    if (booking.FaceValue > 0)
+        //        booking.WeightedAverage = (booking.BookValue / booking.FaceValue) * 100;
+        //    else
+        //        booking.WeightedAverage = 0;
+
+        //    return booking;
+
+        //    //UpdatePositionforSell(booking, tx);
+
+        //    //no weightd average calculation for sell
+        //}
+
+        public static SecurityBooking porfolioUpdateForShortSale(this SecurityBooking booking, SecurityTransaction tx)
+        {
+            booking.FaceValue = -tx.FaceValue;
+            booking.Position = -tx.FaceValue;
+            booking.Premium = 0;          // No premium for shorts
+            booking.Discount = 0;         // No discount for shorts
+            booking.Discount_Premium = 0;
+            booking.BookValue = 0;        // No cost basis for shorts
+            booking.WeightedAverage = 0;  // No WA for shorts
+            booking.Consideration = -tx.Consideration;
+            return booking;
+        }
+        private static void UpdatePositionforBuy(SecurityBooking booking, SecurityTransaction transaction)
+        {
+            if (transaction.BookingType == BookingType.CouterParty)
+            {
+                booking.Consideration = booking.Consideration + transaction.Consideration;
+                booking.FaceValue = booking.FaceValue + transaction.FaceValue;
+                booking.Position = booking.Position + transaction.FaceValue;
+
+                // ✅ FIX: Also accumulate Premium/Discount here if set on transaction
+                // (Or let CalculateWeightedAveragePrice handle it)
+            }
+            else
+            {
+                booking.Consideration = booking.Consideration - transaction.Consideration;
+                booking.FaceValue = booking.FaceValue - transaction.FaceValue;
+                booking.Position = booking.Position - transaction.FaceValue;
+            }
+        }
+
+
+        public static void CalculateWeightedAveragePrice(SecurityBooking booking, SecurityTransaction tx)
+        {
+            var cleanValue = tx.FaceValue * (tx.Price / 100m);
+
+            // Calculate transaction's Premium/Discount
+            decimal txPremium = 0;
+            decimal txDiscount = 0;
+            decimal txBookValue = 0;
+
+            if (tx.Price == 100)
+            {
+                // At PAR - no premium or discount
+                txBookValue = tx.FaceValue;
+                txPremium = 0;
+                txDiscount = 0;
+            }
+            else if (tx.Price > 100)
+            {
+                // Premium purchase
+                txPremium = cleanValue - tx.FaceValue;
+                txDiscount = 0;
+                txBookValue = cleanValue;  // ✅ FIX: Use cleanValue, not FV + (cleanValue - FV)
+            }
+            else if (tx.Price < 100)
+            {
+                // Discount purchase
+                txPremium = 0;
+                txDiscount = tx.FaceValue - cleanValue;
+                txBookValue = cleanValue;  // ✅ FIX: Use cleanValue (was: FV + (FV - cleanValue) = WRONG!)
+            }
+
+            // Store on transaction for reference
+            tx.Premium = txPremium;
+            tx.Discount = txDiscount;
+            tx.BookValue = txBookValue;
+
+            // ════════════════════════════════════════════════════════════════════
+            // ✅ FIX: ACCUMULATE Premium/Discount (don't overwrite!)
+            // Per Dome Doc: Total Premium = existing + new
+            // ════════════════════════════════════════════════════════════════════
+            booking.Premium = booking.Premium + txPremium;
+            booking.Discount = booking.Discount + txDiscount;
+            booking.Discount_Premium = booking.Premium - booking.Discount;
+
+            // ════════════════════════════════════════════════════════════════════
+            // Recalculate BookValue per Dome Doc
+            // BookValue = FaceValue + Premium - Discount
+            // ════════════════════════════════════════════════════════════════════
+            booking.BookValue = booking.FaceValue + booking.Premium - booking.Discount;
+
+            // ════════════════════════════════════════════════════════════════════
+            // Calculate Weighted Average per Dome Doc
+            // WA = BookValue / FaceValue * 100
+            // ════════════════════════════════════════════════════════════════════
+            if (booking.FaceValue > 0)
+            {
+                booking.WeightedAverage = (booking.BookValue / booking.FaceValue) * 100;
+            }
+            else
+            {
+                booking.WeightedAverage = 0;
+            }
+
+            // Calculate DirtyPrice
+            var totalConsideration = booking.Consideration;
+            var totalFaceValue = booking.FaceValue;
+            var totalAccruedInterest = booking.AccruedInterest + tx.AccruedInterest;
+
+            if (totalFaceValue <= 0)
+                return;
+
+            var weightedDirtyPrice = (totalConsideration / totalFaceValue) * 100m;
+
+            booking.DirtyPrice = Math.Round(weightedDirtyPrice, 6);
+            booking.AccruedInterest = Math.Round(totalAccruedInterest, 2);
+            booking.Price = Math.Round(booking.WeightedAverage, 6);  // Clean price = WA
+        }
+      
+    }
+}
+
+//private static void UpdatePositionforBuy(SecurityBooking booking, SecurityTransaction transaction)
+//{
+//    if (transaction.BookingType == BookingType.CouterParty)
+//    {
+//        booking.Consideration =(booking.Consideration + transaction.Consideration);
+//        booking.FaceValue = (booking.FaceValue + transaction.FaceValue);
+//        booking.Position = (booking.Position + transaction.FaceValue);
+//    }
+//    else
+//    {
+//        booking.Consideration = (booking.Consideration - transaction.Consideration);
+//        booking.FaceValue = (booking.FaceValue - transaction.FaceValue);
+//        booking.Position = (booking.Position - transaction.FaceValue);
+//    }
+//}
+
+
+//public static void CalculateWeightedAveragePrice(SecurityBooking booking, SecurityTransaction tx)
+//{
+//    decimal bookedValue = 0m;
+//    var cleanValue = tx.FaceValue * (tx.Price / 100m);
+
+//    if (tx.Price == 100)
+//    {
+//      bookedValue = tx.FaceValue;
+//    }
+
+//    else if (tx.Price > 100)
+//    {
+//        bookedValue = tx.FaceValue + (cleanValue - tx.FaceValue);
+//        booking.Premium = cleanValue - tx.FaceValue;
+//    }
+
+//    else if (tx.Price < 100)
+//    {
+//        bookedValue = tx.FaceValue + (tx.FaceValue - cleanValue);
+//        booking.Discount = tx.FaceValue - cleanValue;
+//    }
+
+//    var newBookValue = booking.BookValue + cleanValue;
+//    var weightedAverage = (booking.BookValue + bookedValue) / (booking.FaceValue);
+
+//    booking.BookValue = newBookValue;
+//    //booking.WeightedAverage = weightedAverage;
+//    booking.WeightedAverage = (booking.BookValue / booking.FaceValue) * 100;
+//    tx.BookValue = bookedValue;
+
+
+
+//    var totalConsideration =
+//        (booking?.Consideration ?? 0m) +
+//        (tx?.Consideration ?? 0m);
+
+//    var totalFaceValue =
+//        (booking?.FaceValue ?? 0m) +
+//        (tx?.FaceValue ?? 0m);
+
+//    var totalAccruedInterest =
+//        (booking?.AccruedInterest ?? 0m) +
+//        (tx?.AccruedInterest ?? 0m);
+
+//    if (totalFaceValue <= 0)
+//        return;
+
+//    // ✅ Book value (amortised cost basis)
+//    var bookValue = totalConsideration - totalAccruedInterest;
+
+//    // ✅ Weighted Average Dirty Price
+//    var weightedDirtyPrice = (totalConsideration / totalFaceValue) * 100m;
+
+//    // ✅ Weighted Average Clean Price
+//    var weightedCleanPrice = (bookValue / totalFaceValue) * 100m;
+
+//    booking.DirtyPrice = Math.Round(weightedDirtyPrice, 6);
+//    booking.AccruedInterest = Math.Round(totalAccruedInterest, 2);
+//    booking.Price = Math.Round(weightedCleanPrice, 6);
+//}

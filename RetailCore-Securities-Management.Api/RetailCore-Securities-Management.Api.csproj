@@ -1,0 +1,49 @@
+﻿<Project Sdk="Microsoft.NET.Sdk.Web">
+
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <Nullable>disable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <RootNamespace>RetailCore_Securities_Management.Api</RootNamespace>
+    <DockerDefaultTargetOS>Linux</DockerDefaultTargetOS>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Content Remove="Properties\launchSettings.local.json" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Asp.Versioning.Mvc" Version="8.1.1" />
+    <PackageReference Include="AutoMapper" Version="15.1.3" />
+    <PackageReference Include="AutoMapper.Extensions.Microsoft.DependencyInjection" Version="12.0.0" />
+    <PackageReference Include="CsvHelper" Version="33.0.1" />
+    <PackageReference Include="ExcelMapper" Version="6.0.609" />
+    <PackageReference Include="Hangfire.AspNetCore" Version="1.8.20" />
+	 <!--<PackageReference Include="Hangfire.PostgreSql" Version="1.20.9" />-->
+	  <PackageReference Include="Hangfire.InMemory" Version="1.0.0" />
+	  <PackageReference Include="Hangfire.PostgreSql" Version="1.20.9" />
+    <PackageReference Include="Microsoft.Extensions.DependencyInjection.Abstractions" Version="8.0.2" />
+    <PackageReference Include="Serilog.AspNetCore" Version="8.0.1" />
+    <PackageReference Include="Serilog.Enrichers.Environment" Version="3.0.1" />
+    <PackageReference Include="Serilog.Enrichers.Thread" Version="4.0.0" />
+    <PackageReference Include="Serilog.Sinks.Console" Version="6.0.0" />
+    <PackageReference Include="Serilog.Sinks.Elasticsearch" Version="9.0.3" />
+    <PackageReference Include="Serilog.Sinks.File" Version="6.0.0" />
+    <PackageReference Include="Swashbuckle.AspNetCore" Version="6.6.2" />
+	  <PackageReference Include="Microsoft.EntityFrameworkCore.Design" Version="8.0.7" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\RetailCore-Securities-Management.Infrastructure\RetailCore-Securities-Management.Infrastructure.csproj" />
+    <ProjectReference Include="..\RetailCore-Securities-Management.Service\RetailCore-Securities-Management.Service.csproj" />
+    <ProjectReference Include="..\RetailCore-Securities-Management.Tests\RetailCore-Securities-Management.Tests.csproj" />
+    <ProjectReference Include="..\Securities-Coupon-Pay-Processing-Job\Securities-Coupon-Pay-Processing.csproj" />
+    <ProjectReference Include="..\Securities-Interest-Engine\Securities-Interest-Engine.csproj" />
+    <ProjectReference Include="..\Securities-Maturity-Processing\Securities-Maturity-Processing.csproj" />
+    <ProjectReference Include="..\Securities-OCI-Recycling-Job\Securities-OCI-Recycling.csproj" />
+    <ProjectReference Include="..\Securities-Revaluation-Job\Securities-MTM-Revaluation.csproj" />
+    <ProjectReference Include="..\Securities-Snapshot-Freeze-Job\Securities-Snapshot-Freeze.csproj" />
+    <ProjectReference Include="..\Settlement_Processor\Settlement_Processor.csproj" />
+  </ItemGroup>
+
+</Project>

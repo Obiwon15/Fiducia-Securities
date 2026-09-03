@@ -1,0 +1,294 @@
+using RetailCore_Securities_Management.Domain.Common;
+using RetailCore_Securities_Management.Domain.Entities;
+using RetailCore_Securities_Management.Domain.Entities.Booking;
+using RetailCore_Securities_Management.Domain.Models;
+using RetailCore_Securities_Management.Infrastructure;
+using RetailCore_Securities_Management.Service.Features.ActivityLogFeatures;
+using RetailCore_Securities_Management.Service.Features.CustomerPortfolioFeature.Model;
+using RetailCore_Securities_Management.Service.Features.CustomerPortfolioRequestFeature;
+using System.ComponentModel.DataAnnotations;
+using System.Text.Json;
+
+namespace RetailCore_Securities_Management.Service.Features.CustomerPortfolioFeature
+{
+    public partial class CustomerPortfolioService : ICustomerPortfolioService
+    {
+        private readonly IGenericRepository<CustomerPortfolio> _customerRepo;
+        private readonly IGenericRepository<CustomerPortfolioRequest> _repoRequest;
+        private readonly IGenericRepository<SubAccount> _repoSubAccount;
+        private readonly IGenericRepository<SubAccountRequest> _repoSubAccountRequest;
+        private readonly IGenericRepository<SecurityTransaction> _repoSecurityTransaction;
+        private readonly IPortfolioActivityLogService _activitylogService;
+
+        public CustomerPortfolioService(
+            IGenericRepository<CustomerPortfolio> customerRepo,
+            IGenericRepository<CustomerPortfolioRequest> repoRequest,
+            IGenericRepository<SubAccount> repoSubAccount,
+            IGenericRepository<SubAccountRequest> repoSubAccountRequest,
+            IGenericRepository<SecurityTransaction> repoSecurityTransaction,
+            IPortfolioActivityLogService activitylogService)
+        {
+            _customerRepo = customerRepo;
+            _repoRequest = repoRequest;
+            _repoSubAccount = repoSubAccount;
+            _repoSubAccountRequest = repoSubAccountRequest;
+            _repoSecurityTransaction = repoSecurityTransaction;
+            _activitylogService = activitylogService;
+        }
+
+        public async Task<AppResponse<Guid>> AddCustomerPortfolio(CustomerPortfolioModel model, AppUser user)
+        {
+            if (model.IsDraft)
+            {
+                var draftresult = await SaveDraftRequest(null, model, RequestType.Create, "Creation", user);
+
+                return new AppResponse<Guid>(draftresult.data.Id, draftresult.message, null);
+            }
+
+            if (model.IsSubAccount)
+                throw new ValidationException("Use the sub-account endpoint to create a sub-account");
+
+            var result = await SaveRequest(model, RequestType.Create, "Create", user);
+
+            return new AppResponse<Guid>(result.data.Id, result.message, null);
+        }
+
+        public async Task<AppResponse<Guid>> AddSubAccount(AddSubAccountModel model, AppUser user)
+        {
+            var parentPortfolio = await _customerRepo.GetByIdAsync(model.CustomerPortfolioId);
+            if (parentPortfolio is null)
+                throw new ValidationException("Customer portfolio not found");
+
+            var subAccountExists = await _repoSubAccount.GetBy(s => s.Name.ToLower().Trim() == model.Name.ToLower().Trim() && s.CustomerPortfolioId == parentPortfolio.Id);
+            if (subAccountExists is not null)
+                throw new ValidationException($"A sub-account with the name '{model.Name}' already exists.");
+
+            var options = new JsonSerializerOptions { PropertyNamingPolicy = JsonNamingPolicy.CamelCase };
+
+            var request = new SubAccountRequest();
+            CustomerPortfolioMappers.SubAccountRequestMapping(model, parentPortfolio, RequestType.Create, "Creation", user, options, request);
+            request.RequestStatus = RequestStatus.Approved;
+            request.Approved_By = user.FullName;
+            request.Approved_By_Id = user.UserId;
+            request.Approved_By_Branch_Id = user.BranchCode;
+            request.Approved_By_BranchName = user.BranchName;
+            request.ApprovedOn = DateTime.UtcNow;
+
+            await _repoSubAccountRequest.AddAsync(request);
+
+            var subAccount = CustomerPortfolioMappers.BuildSubAccount(model, request.RequestId);
+            subAccount.CustomerPortfolioId = parentPortfolio.Id;
+            subAccount.Created_By = user.FullName;
+            subAccount.Created_By_Id = user.UserId;
+            subAccount.Created_By_Branch = user.Branch;
+            subAccount.Created_By_BranchName = user.BranchName;
+            subAccount.ApprovedOn = DateTime.UtcNow;
+            subAccount.Approved_By = user.FullName;
+            subAccount.Approved_By_Id = user.UserId;
+            subAccount.Approved_By_Branch_Id = user.BranchCode;
+            subAccount.Approved_By_BranchName = user.BranchName;
+
+            await _repoSubAccount.AddAsync(subAccount);
+
+            return new AppResponse<Guid>(subAccount.Id, "Sub account created", null);
+        }
+
+        public async Task<AppResponse<Guid>> EditCustomerPortfolio(Guid custprotId, CustomerPortfolioModel model, AppUser user)
+        {
+            var custportfolio = await _customerRepo.GetByIdAsync(custprotId);
+            if (custportfolio is null)
+                throw new ValidationException("Portfolio not found");
+
+            if (model.IsDraft)
+            {
+                var draftresult = await SaveDraftRequest(custprotId, model, RequestType.Modify, "Modification", user);
+
+                return new AppResponse<Guid>(draftresult.data.Id, draftresult.message, null);
+            }
+            var result = await SaveEditRequest(custportfolio, model, RequestType.Modify, "Modification", user);
+
+            return new AppResponse<Guid>(result.data.Id, result.message, null);
+        }
+
+        private async Task<(bool status, string message, CustomerPortfolioRequest data)> SaveDraftRequest(Guid? customerportfolioId, CustomerPortfolioModel model, RequestType requestType, string actiontype, AppUser user)
+        {
+            var options = new JsonSerializerOptions { PropertyNamingPolicy = JsonNamingPolicy.CamelCase };
+
+            CustomerPortfolioRequest request = await GetOrCreateCustomerPortfolioRequest(model);
+            request.CustomerPortfolioId = customerportfolioId;
+            CustomerPortfolioMappers.RequestMapping(model, requestType, actiontype, user, options, request);
+
+            // Save sub-accounts as draft
+            //if (model.IsSubAccount == true)
+            //{
+            //    SubAccount subAccount = new()
+            //    {
+            //        CustomerPortfolioId = model.CustomerPortfolioId,
+            //        Name = model.SubName,
+            //        Description = model.SubDescription,
+            //    };
+            //    await _repoSubAccount.AddAsync(subAccount);
+
+            //    //request.MetaInfo = JsonSerializer.Serialize(model, options);
+            //}
+
+            if (model.RequestId is null)
+                await _repoRequest.AddAsync(request);
+            else
+                await _repoRequest.UpdateAsync(request);
+
+            return (true, "Request saved as draft", request);
+        }
+
+
+        private async Task<CustomerPortfolioRequest> GetOrCreateCustomerPortfolioRequest(CustomerPortfolioModel model)
+        {
+            CustomerPortfolioRequest request = null;
+            if (model.RequestId is null)
+            {
+                request = new CustomerPortfolioRequest();
+            }
+            else
+            {
+                request = await _repoRequest.GetByIdAsync(model.RequestId.Value);
+                if (request is null)
+                    throw new ValidationException("Request not found");
+            }
+
+            return request;
+        }
+
+        
+
+        private async Task<(bool status, string message, CustomerPortfolioRequest data)> SaveRequest(CustomerPortfolioModel model, RequestType requestType, string actiontype, AppUser user)
+        {
+            var options = new JsonSerializerOptions { PropertyNamingPolicy = JsonNamingPolicy.CamelCase };
+            CustomerPortfolioRequest request = await GetOrCreateCustomerPortfolioRequest(model);
+
+            CustomerPortfolioMappers.RequestMapping(model, requestType, actiontype, user, options, request);
+            request.RequestStatus = RequestStatus.InReview;
+
+            var existingportfolio = await _customerRepo.GetBy(c=>c.CustomerId == model.CustomerId && !model.IsSubAccount);
+            if (existingportfolio is not null)
+            {
+                throw new ValidationException("This customer already has a portfolio");
+            }
+            //await VerifyCustomerName(new() { FirstName = model.FirstName, LastName = model.LastName });
+
+            CustomerPortfolio customerportfolio = new();
+            customerportfolio.MaptoCustomerPortfolio(model);
+
+           
+
+
+            if (request.Id == Guid.Empty)
+                await _repoRequest.AddAsync(request);
+            else
+                await _repoRequest.UpdateAsync(request);
+
+            string description = $"Portfolio {actiontype} submitted for {customerportfolio.FirstName} {customerportfolio.LastName} by {user.FullName}";
+
+            if (user.Is_Super.ToLower() == "true")
+            {
+                //TODO: 
+                //CustomerPortfolioMappers.RequestApprovalMapping(user, request);
+                //description = $"Portfolio created and approved for {customerportfolio.FirstName} {customerportfolio.LastName} by {user.FullName}";
+
+                //customerportfolio.RequestId = request.Id;
+                //customerportfolio.ApprovedOn = DateTime.UtcNow;
+                //customerportfolio.Approved_By = user.FullName;
+                //customerportfolio.Approved_By_Id = user.UserId;
+                //customerportfolio.Approved_By_Branch_Id = user.BranchCode;
+                //customerportfolio.Created_By_BranchName = user.BranchName;
+                //customerportfolio.Created_At = DateTime.UtcNow;
+                //customerportfolio.Created_By = user.FullName;
+                //customerportfolio.Created_By_Id = user.UserId;
+                //customerportfolio.PortfolioCode = await GeneratePortfolioCode(customerportfolio.FirstName, customerportfolio.LastName);
+
+                //await _customerRepo.AddAsync(customerportfolio);
+
+                //request.CustomerPortfolioId = customerportfolio.Id;
+                //request.RequestStatus = RequestStatus.Approved;
+                //_repoRequest.ClearChanges();
+                //await _repoRequest.UpdateAsync(request);
+            }
+            else
+            {
+                request.MetaInfo = JsonSerializer.Serialize(model, options);
+                request.RequestStatus = RequestStatus.InReview;
+                await _repoRequest.UpdateAsync(request);
+                await _activitylogService.AddLog(new() { Description = description, CustomerPortfolioId = null, CustomerPortfolioRequestId = request.Id });
+            }
+
+            return (true, "Request saved", request);
+        }
+
+
+        private async Task<(bool status, string message, CustomerPortfolioRequest data)> SaveEditRequest(CustomerPortfolio custportfolio, CustomerPortfolioModel model, RequestType requestType, string actiontype, AppUser user)
+        {
+            var options = new JsonSerializerOptions { PropertyNamingPolicy = JsonNamingPolicy.CamelCase };
+            CustomerPortfolioRequest request = await GetOrCreateCustomerPortfolioRequest(model);
+
+            CustomerPortfolioMappers.RequestMapping(model, requestType, actiontype, user, options, request);
+            request.RequestStatus = RequestStatus.InReview;
+
+            var description = "";
+
+            await VerifyCustomerName(new() { FirstName = model.FirstName, LastName = model.LastName});
+            custportfolio.MaptoCustomerPortfolio(model);
+
+            // product.Id = productId;
+            if (request.Id == Guid.Empty)
+                await _repoRequest.AddAsync(request);
+            else
+                await _repoRequest.UpdateAsync(request);
+
+
+            if (user.Is_Super.ToLower() == "true")
+            {
+                CustomerPortfolioMappers.RequestApprovalMapping(user, request);
+                description = $"Portfolio modification submitted and approved for {custportfolio.FirstName} {custportfolio.LastName} by {user.FullName}";
+
+                request.CustomerPortfolioId = custportfolio.Id;
+                custportfolio.RequestId = request.Id;
+                await _repoRequest.UpdateAsync(request);
+
+                await _customerRepo.UpdateAsync(custportfolio);
+                await _activitylogService.AddLog(new() { Description = description, CustomerPortfolioId = custportfolio.Id, CustomerPortfolioRequestId = request.Id });
+            }
+            else
+            {
+                request.MetaInfo = JsonSerializer.Serialize<CustomerPortfolioModel>(model, options);
+                request.RequestStatus = RequestStatus.InReview;
+                description = $"Portfolio {actiontype} submitted for {model.FirstName} {model.LastName} by {user.FullName}";
+                await _repoRequest.UpdateAsync(request);
+                await _activitylogService.AddLog(new() { Description = description, CustomerPortfolioId = custportfolio.Id, CustomerPortfolioRequestId = request.Id });
+            }
+
+            return (true, "Request saved", request);
+        }
+
+
+
+
+
+        public async Task<AppResponse<bool>> VerifyCustomerName(VerifyCustomerPortfolioModel model)
+        {
+            var records = await _customerRepo.GetAllQueryable(c => c.FirstName == model.FirstName || c.LastName == model.LastName);
+            
+
+            if (records != null)
+                throw new ValidationException("This customer already has a portfolio");
+
+            return new AppResponse<bool>(true, "Name is Available");
+        }
+
+
+        private async Task<string> GeneratePortfolioCode(string firstName, string lastName)
+        {
+            int count = await _customerRepo.Count(c => true); // Count all entries in the CustomerPortfolio table
+            string portfolioId = $"{firstName.Substring(0, 3).ToUpper()}{lastName.Substring(0, 3).ToUpper()}{count + 1:D4}";
+            return portfolioId;
+        }
+    }
+}

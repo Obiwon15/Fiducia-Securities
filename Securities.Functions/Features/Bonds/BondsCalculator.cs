@@ -1,0 +1,186 @@
+﻿using Excel.FinancialFunctions;
+
+namespace Securities.Functions.Features.Bonds
+{
+    public class BondsCalculator
+    {
+        public static decimal AccruedInterestCalc(DateOnly valueDate, DateOnly maturityDate, decimal rate, int frequency, int basis)
+        {
+            var nextCouponDate = CouponDates.COUPNCDCalc(valueDate, maturityDate, frequency, basis);
+            var lastCouponDate = CouponDates.COUPPCDCalc(valueDate, maturityDate, frequency, basis);
+
+            try
+            {
+                var accruedInterest = Financial.AccrInt(lastCouponDate.ToDateTime(TimeOnly.MinValue), nextCouponDate.ToDateTime(TimeOnly.MinValue), valueDate.ToDateTime(TimeOnly.MinValue), (double)rate, 100, (Frequency)frequency, (DayCountBasis)basis);
+                return Math.Round((decimal)accruedInterest, 12); // was raw cast — double→decimal noise truncated here
+            }
+            catch (Exception ex)
+            {
+                var exe = ex;
+                return 0;
+            }
+           
+        }
+
+        public static decimal YieldRate(decimal cleanPrice, decimal couponRate, DateOnly valueDate, DateOnly maturityDate, int interval, int countBasis = 1)
+        {
+            decimal? yieldRate = 0;
+            if (maturityDate > valueDate)
+            {
+                couponRate = couponRate / 100;
+                yieldRate = Math.Round((decimal)Financial.Yield(valueDate.ToDateTime(TimeOnly.MinValue), maturityDate.ToDateTime(TimeOnly.MinValue), 
+                    (double)couponRate, (double)cleanPrice, 100, (Frequency)interval, (DayCountBasis)countBasis), 12); // was raw cast — double→decimal noise truncated here
+            }
+            return yieldRate.Value;
+        }
+
+        public static decimal CalcDirtyPrice(decimal cleanPrice, decimal couponRate, DateOnly valueDate, DateOnly maturityDate, int interval, int countBasis = 1)
+        {
+            decimal? dirtyPrice = 0;
+            if (maturityDate > valueDate)
+            {
+                var accruedInterest = AccruedInterestCalc(valueDate, maturityDate, couponRate, interval, countBasis);
+                dirtyPrice = cleanPrice + accruedInterest;
+            }
+            return dirtyPrice.Value;
+        }
+
+        public static decimal CalcBondsTotalConsideration(decimal faceValue, decimal cleanPrice, decimal couponRate, DateOnly valueDate, DateOnly maturityDate, int interval, int countBasis = 1)
+        {
+            couponRate = couponRate / 100;
+            var dirtyPrice = CalcDirtyPrice(cleanPrice, couponRate, valueDate, maturityDate, interval, countBasis);
+            var totalConsideration = faceValue * (dirtyPrice / 100);
+            return Math.Round(totalConsideration, 12); // was 2
+        }
+
+        public static decimal CouponReceivableCalc(decimal faceValue, DateOnly valueDate, DateOnly maturityDate, decimal couponRate, int interval, int countBasis = 1)
+        {
+            couponRate = couponRate / 100;
+            var accruedInterest = AccruedInterestCalc(valueDate, maturityDate, couponRate, interval, countBasis);
+            var percentAccruedInt = accruedInterest / 100;
+
+            var result = percentAccruedInt * faceValue;
+            return Math.Round(result, 12); // was 2
+        }
+
+        [Obsolete("Use CalculatePremiumAndDiscount instead. This method returns a single value " +
+          "which doesn't properly separate premium from discount per accounting standards.")]
+        public static decimal DiscountOrPremiumAmount(decimal faceValue, decimal cleanPrice)
+        {
+            var discountOrPremiumAmount = faceValue * ((100 - cleanPrice) / 100);
+            return discountOrPremiumAmount;
+        }
+
+        public static (decimal Premium, decimal Discount) CalculatePremiumAndDiscount(decimal faceValue, decimal cleanPrice)
+        {
+            decimal premium = 0;
+            decimal discount = 0;
+
+            decimal cleanValue = faceValue * (cleanPrice / 100m);
+
+            if (cleanPrice > 100m)
+            {
+                premium = cleanValue - faceValue;
+            }
+            else if (cleanPrice < 100m)
+            {
+                discount = faceValue - cleanValue;
+            }
+
+            return (Math.Round(premium, 12), Math.Round(discount, 12)); // was 2
+        }
+
+        public static decimal CalculateCleanValue(decimal faceValue, decimal cleanPrice)
+        {
+            return Math.Round(faceValue * (cleanPrice / 100m), 12); // was 2
+        }
+
+        public static decimal DiscountOrPremiumAmountEod(decimal currentDiscountAmount, DateOnly maturityDate, DateOnly valueDate)
+        {
+            var discountOrPremiumAmount = currentDiscountAmount / (maturityDate.ToDateTime(TimeOnly.MinValue) - valueDate.ToDateTime(TimeOnly.MinValue)).Days;
+            return discountOrPremiumAmount;
+        }
+
+        public static decimal DiscountOrPremiumAmountShortBuyLongSale(decimal currentFaceValuePostition, decimal currentDiscountAmount, decimal faceValueAmount)
+        {
+            var discountOrPremiumAmount = (faceValueAmount / currentFaceValuePostition) * currentDiscountAmount;
+            return discountOrPremiumAmount;
+        }
+
+        public static decimal MtmAdjtAmtLongBuy(decimal newConsideration, decimal prevConsideration)
+        {
+            var mtmAdjustmentAmount = (newConsideration - prevConsideration);
+            return mtmAdjustmentAmount;
+        }
+
+        public static decimal MtmAdjtAmtLongSaleShortBuy(decimal faceValueAmount, decimal currentFaceValuePostition, decimal currentMtmAdjustmentAmount)
+        {
+            var mtmAdjustmentAmount = (faceValueAmount / currentFaceValuePostition) * currentMtmAdjustmentAmount;
+            return mtmAdjustmentAmount;
+        }
+
+        /// <summary>
+        /// Computes the Portfolio EIR (Effective Interest Rate) after a buy settlement.
+        /// Uses BondCal (ExcelFinancialFunctions) to solve for the yield that makes
+        /// PV of remaining cashflows = BookValue.
+        /// </summary>
+        /// <param name="bookValue">Current portfolio BookValue (TotalFace + Premium - Discount)</param>
+        /// <param name="totalFace">Current total face value of the position</param>
+        /// <param name="couponRate">Coupon rate (e.g. 12 for 12%)</param>
+        /// <param name="valuationDate">Settlement/valuation date</param>
+        /// <param name="maturityDate">Instrument maturity date</param>
+        /// <param name="interval">Coupon frequency (1=Annual, 2=Semi, etc.)</param>
+        /// <param name="countBasis">Day count basis</param>
+        /// <returns>Portfolio EIR as a decimal (e.g. 0.12 for 12%)</returns>
+        public static decimal ComputePortfolioEir( decimal bookValue, decimal totalFace, decimal couponRate, DateOnly valuationDate, DateOnly maturityDate, int interval, int countBasis = 1)
+        {
+            if (totalFace <= 0 || bookValue <= 0)
+                return 0;
+
+            if (maturityDate <= valuationDate)
+                return 0;
+
+            // Derive effective clean price from portfolio state
+            // BookValue = TotalFace * (EffectiveCleanPrice / 100)
+            // => EffectiveCleanPrice = (BookValue / TotalFace) * 100
+            var effectiveCleanPrice = (bookValue / totalFace) * 100m;
+
+            // Use BondCal (Financial.Yield) to solve for yield
+            var portfolioEir = YieldRate(effectiveCleanPrice, couponRate, valuationDate, maturityDate, interval, countBasis);
+
+            // Validation: recompute PV at the solved yield and check tolerance
+            // Financial.Price returns clean price per 100 face at the given yield
+            var couponRateDecimal = couponRate / 100m;
+            var priceCheck = Math.Round((decimal)Financial.Price(
+                valuationDate.ToDateTime(TimeOnly.MinValue),
+                maturityDate.ToDateTime(TimeOnly.MinValue),
+                (double)couponRateDecimal,
+                (double)portfolioEir,
+                100,
+                (Frequency)interval,
+                (DayCountBasis)countBasis), 12); // was raw cast — double→decimal noise truncated here
+
+            var pvCheck = totalFace * (priceCheck / 100m);
+            var tolerance = 0.01m; // 1 kobo
+
+            if (Math.Abs(pvCheck - bookValue) > tolerance)
+            {
+                throw new InvalidOperationException(
+                    $"Portfolio EIR validation failed. PV_check={pvCheck:N4}, BookValue={bookValue:N4}, " +
+                    $"Difference={Math.Abs(pvCheck - bookValue):N6}, Tolerance={tolerance}. " +
+                    $"The yield computation did not converge properly.");
+            }
+
+            return portfolioEir;
+        }
+
+        public static decimal MtmAdjtAmtPortfolioBalancingEod(decimal faceValueAmount, decimal newPrice, 
+            decimal currentFaceValuePostition, decimal currentDiscountAmount, decimal currentMtmAdjustmentAmount)
+        {
+            var x = (currentFaceValuePostition + currentDiscountAmount + currentMtmAdjustmentAmount);
+            var y = ((newPrice * faceValueAmount) / 100);
+            var mtmAdjustmentAmount = - (x + y);
+            return mtmAdjustmentAmount;
+        }
+    }
+}
