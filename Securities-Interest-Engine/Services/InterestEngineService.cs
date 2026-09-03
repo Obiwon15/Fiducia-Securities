@@ -11,8 +11,10 @@ using RetailCore_Securities_Management.Service.Features.JournalPostingFeatures;
 using RetailCore_Securities_Management.Service.Features.JournalPostingFeatures.Models;
 using RetailCore_Securities_Management.Service.Features.LoginFeature;
 using RetailCore_Securities_Management.Service.Util;
+using System.Collections.Concurrent;
 using System.ComponentModel.DataAnnotations;
 using System.Globalization;
+using System.Threading;
 
 namespace Securities_Interest_Engine.Services
 {
@@ -62,6 +64,13 @@ namespace Securities_Interest_Engine.Services
         private const decimal MaxPlausibleBookValue = 100_000_000_000_000m; // ₦100 trillion
         // Max seconds to wait for the system-user auth token before failing the run fast.
         private const int AuthTimeoutSeconds = 45;
+
+        // Bounded parallelism for the per-holding journal posts, which are HTTP-bound — overlapping them
+        // cuts EOD wall-clock without touching the accrual math or per-booking audit. Kept moderate on
+        // purpose: every journal debits/credits the SHARED interest-income GL account, so the central
+        // journal service may row-lock/serialize on it — raising this too far yields diminishing returns
+        // (or contention). Tune after watching the journal service under load.
+        private const int InterestEngineMaxParallelism = 8;
 
         public InterestEngineService(
             ILogger<InterestEngineService> logger,
@@ -172,6 +181,13 @@ namespace Securities_Interest_Engine.Services
                 var products = (await _productRepo.GetAsync(p => productIds.Contains(p.Id)))
                     .ToDictionary(p => p.Id, p => p);
 
+                // Preload GL mappings ONCE so the parallel loop below does no per-booking DB query — the
+                // shared EF DbContext is not thread-safe. Keyed on (Category, Sub_Category), exactly as
+                // PortfolioCategoryResolver.ResolveAsync matches.
+                var glByKey = ((await _portfolioCategoryRepo.GetAsync(c => !c.Deleted)) ?? new List<PortfolioCategory>())
+                    .GroupBy(c => (c.Category, c.Sub_Category))
+                    .ToDictionary(g => g.Key, g => g.First());
+
                 // ── 4. Get auth token once ───────────────────────────────────────
                 // Breadcrumbs bracket the external auth call: if the log shows "requesting system-user
                 // token" but never "token obtained", the engine is blocked on the auth service
@@ -198,192 +214,205 @@ namespace Securities_Interest_Engine.Services
 
                 // ── 5. Process each holding ──────────────────────────────────────
                 int successCount = 0, failedCount = 0;
-                var bookingsToUpdate = new List<SecurityBooking>();
-                var eodRecordsToInsert = new List<CouponAccrualAndAmortizationEod>();
-                var logObjects = new List<LogObject>();
+                // Thread-safe collections — the loop below runs holdings in parallel.
+                var bookingsToUpdate = new ConcurrentBag<SecurityBooking>();
+                var eodRecordsToInsert = new ConcurrentBag<CouponAccrualAndAmortizationEod>();
+                var logObjects = new ConcurrentBag<LogObject>();
 
-                foreach (var booking in pending)
-                {
-                    try
+                // Post each holding's journals with BOUNDED concurrency: the accrual/amortization posts are
+                // HTTP-bound, so overlapping them (degree = InterestEngineMaxParallelism) cuts wall-clock.
+                // The accrual math, per-booking audit rows, and Processed/Failed accounting are unchanged;
+                // only the transport is parallelized. No DB access happens inside — products and GL mappings
+                // are preloaded — so the shared DbContext is never touched concurrently.
+                await Parallel.ForEachAsync(pending,
+                    new ParallelOptions { MaxDegreeOfParallelism = InterestEngineMaxParallelism },
+                    async (booking, ct) =>
                     {
-                        if (!products.TryGetValue(booking.ProductId, out var product))
+                        try
                         {
-                            _logger.LogWarning(
-                                "Interest Engine: product not found for BookingId: {BookingId} — skipped",
-                                booking.Id);
-                            logObjects.Add(BuildFailureLog(booking, null, "Product Lookup",
-                                $"Product {booking.ProductId} not found for the booking."));
-                            failedCount++;
-                            continue;
-                        }
-                        booking.Currency = product.Currency;
+                            if (!products.TryGetValue(booking.ProductId, out var product))
+                            {
+                                _logger.LogWarning(
+                                    "Interest Engine: product not found for BookingId: {BookingId} — skipped",
+                                    booking.Id);
+                                logObjects.Add(BuildFailureLog(booking, null, "Product Lookup",
+                                    $"Product {booking.ProductId} not found for the booking."));
+                                Interlocked.Increment(ref failedCount);
+                                return;
+                            }
+                            booking.Currency = product.Currency;
 
-                        var glMapping = await ResolveGlMapping(booking, product);
-                        if (glMapping == null)
-                        {
-                            var reason =
-                                $"No PortfolioCategory GL mapping for Category '{booking.Portfolio_Type_Category}' " +
-                                $"/ Instrument '{product.InstrumentName}'.";
-                            _logger.LogWarning(
-                                "Interest Engine: {Reason} BookingId: {BookingId} — skipped",
-                                reason, booking.Id);
-                            logObjects.Add(BuildFailureLog(booking, product, "GL Mapping Resolution", reason));
-                            failedCount++;
-                            continue;
-                        }
+                            // In-memory GL resolve (no DB) — mirrors PortfolioCategoryResolver.ResolveAsync.
+                            var subCategory = product.InterestBearingInstrumentType
+                                ?? PortfolioCategoryResolver.ParseSubCategory(product.InstrumentName);
+                            PortfolioCategory? glMapping = null;
+                            if (subCategory.HasValue)
+                                glByKey.TryGetValue((booking.Portfolio_Type_Category, subCategory.Value), out glMapping);
+                            if (glMapping == null)
+                            {
+                                var reason =
+                                    $"No PortfolioCategory GL mapping for Category '{booking.Portfolio_Type_Category}' " +
+                                    $"/ Instrument '{product.InstrumentName}'.";
+                                _logger.LogWarning(
+                                    "Interest Engine: {Reason} BookingId: {BookingId} — skipped",
+                                    reason, booking.Id);
+                                logObjects.Add(BuildFailureLog(booking, product, "GL Mapping Resolution", reason));
+                                Interlocked.Increment(ref failedCount);
+                                return;
+                            }
 
-                        // Coupon Receivable is the asset account being recognised — no fallback.
-                        // Interest Income falls back to the P&L account when not explicitly configured,
-                        // mirroring AccountEntry.Amortised.Accrual.cs, so the engine is not blocked by GL
-                        // mappings that pre-date the InterestIncomeAccount column.
-                        var interestIncomeAccount = ResolveInterestIncomeAccount(glMapping);
-                        if (string.IsNullOrWhiteSpace(glMapping.CouponRecievableAccount) ||
-                            string.IsNullOrWhiteSpace(interestIncomeAccount))
-                        {
-                            var reason = string.IsNullOrWhiteSpace(glMapping.CouponRecievableAccount)
-                                ? "CouponReceivableAccount not configured on the GL mapping."
-                                : "Neither InterestIncomeAccount nor PorLAccount is configured on the GL mapping.";
-                            _logger.LogWarning(
-                                "Interest Engine: {Reason} BookingId: {BookingId} — skipped",
-                                reason, booking.Id);
-                            logObjects.Add(BuildFailureLog(booking, product, "GL Account Configuration", reason));
-                            failedCount++;
-                            continue;
-                        }
+                            // Coupon Receivable is the asset account being recognised — no fallback.
+                            // Interest Income falls back to the P&L account when not explicitly configured,
+                            // mirroring AccountEntry.Amortised.Accrual.cs, so the engine is not blocked by GL
+                            // mappings that pre-date the InterestIncomeAccount column.
+                            var interestIncomeAccount = ResolveInterestIncomeAccount(glMapping);
+                            if (string.IsNullOrWhiteSpace(glMapping.CouponRecievableAccount) ||
+                                string.IsNullOrWhiteSpace(interestIncomeAccount))
+                            {
+                                var reason = string.IsNullOrWhiteSpace(glMapping.CouponRecievableAccount)
+                                    ? "CouponReceivableAccount not configured on the GL mapping."
+                                    : "Neither InterestIncomeAccount nor PorLAccount is configured on the GL mapping.";
+                                _logger.LogWarning(
+                                    "Interest Engine: {Reason} BookingId: {BookingId} — skipped",
+                                    reason, booking.Id);
+                                logObjects.Add(BuildFailureLog(booking, product, "GL Account Configuration", reason));
+                                Interlocked.Increment(ref failedCount);
+                                return;
+                            }
 
-                        // ── Compute daily amounts ────────────────────────────────
-                        var dayFraction = GetDayFraction(product.CountBasis, today.Year);
-                        var openingBV = booking.BookValue != 0 ? booking.BookValue : booking.Consideration;
+                            // ── Compute daily amounts ────────────────────────────────
+                            var dayFraction = GetDayFraction(product.CountBasis, today.Year);
+                            var openingBV = booking.BookValue != 0 ? booking.BookValue : booking.Consideration;
 
-                        // Sanity guard — refuse to amortise an implausible book value. A booking seeded
-                        // with garbage (~₦1e17) would otherwise post a trillion-naira EIR/amortisation
-                        // journal into the GL (garbage in → garbage out) and poison the EOD snapshot.
-                        // Skip-and-flag instead so the bad holding is surfaced, not silently accrued.
-                        if (Math.Abs(openingBV) > MaxPlausibleBookValue)
-                        {
-                            var reason =
-                                $"Opening book value {openingBV:N2} exceeds the plausibility ceiling " +
-                                $"({MaxPlausibleBookValue:N0}) — corrupt book-value data. Skipped: not " +
-                                "amortised and no journal posted, to avoid contaminating the GL.";
-                            _logger.LogError(
-                                "Interest Engine: {Reason} BookingId: {BookingId}, RunId: {RunId}",
-                                reason, booking.Id, model.eocRunId);
-                            logObjects.Add(BuildFailureLog(booking, product, "Book Value Sanity Check", reason));
-                            failedCount++;
-                            continue;
-                        }
+                            // Sanity guard — refuse to amortise an implausible book value. A booking seeded
+                            // with garbage (~₦1e17) would otherwise post a trillion-naira EIR/amortisation
+                            // journal into the GL (garbage in → garbage out) and poison the EOD snapshot.
+                            // Skip-and-flag instead so the bad holding is surfaced, not silently accrued.
+                            if (Math.Abs(openingBV) > MaxPlausibleBookValue)
+                            {
+                                var reason =
+                                    $"Opening book value {openingBV:N2} exceeds the plausibility ceiling " +
+                                    $"({MaxPlausibleBookValue:N0}) — corrupt book-value data. Skipped: not " +
+                                    "amortised and no journal posted, to avoid contaminating the GL.";
+                                _logger.LogError(
+                                    "Interest Engine: {Reason} BookingId: {BookingId}, RunId: {RunId}",
+                                    reason, booking.Id, model.eocRunId);
+                                logObjects.Add(BuildFailureLog(booking, product, "Book Value Sanity Check", reason));
+                                Interlocked.Increment(ref failedCount);
+                                return;
+                            }
 
-                        // CouponRate is stored as a percentage (e.g. 10 for 10%) — divide by 100.
-                        var couponRate = (product.CouponRate ?? (decimal?)booking.CouponRate) ?? 0m;
-                        var dailyCouponAccrual =
-                            Math.Round(booking.FaceValue * (couponRate / 100m) * dayFraction, 2);
+                            // CouponRate is stored as a percentage (e.g. 10 for 10%) — divide by 100.
+                            var couponRate = (product.CouponRate ?? (decimal?)booking.CouponRate) ?? 0m;
+                            var dailyCouponAccrual =
+                                Math.Round(booking.FaceValue * (couponRate / 100m) * dayFraction, 2);
 
-                        // PortfolioEIR is stored as a decimal fraction (e.g. 0.08 for 8%).
-                        // If not yet computed, treat as at-par: EIR interest = coupon, amortization = 0.
-                        decimal dailyEirInterest;
-                        decimal dailyAmortization;
+                            // PortfolioEIR is stored as a decimal fraction (e.g. 0.08 for 8%).
+                            // If not yet computed, treat as at-par: EIR interest = coupon, amortization = 0.
+                            decimal dailyEirInterest;
+                            decimal dailyAmortization;
 
-                        if (booking.PortfolioEIR > 0)
-                        {
-                            dailyEirInterest =
-                                Math.Round(openingBV * booking.PortfolioEIR * dayFraction, 2);
-                            dailyAmortization =
-                                Math.Round(dailyEirInterest - dailyCouponAccrual, 2);
-                        }
-                        else
-                        {
-                            dailyEirInterest = dailyCouponAccrual;
-                            dailyAmortization = 0m;
-                        }
+                            if (booking.PortfolioEIR > 0)
+                            {
+                                dailyEirInterest =
+                                    Math.Round(openingBV * booking.PortfolioEIR * dayFraction, 2);
+                                dailyAmortization =
+                                    Math.Round(dailyEirInterest - dailyCouponAccrual, 2);
+                            }
+                            else
+                            {
+                                dailyEirInterest = dailyCouponAccrual;
+                                dailyAmortization = 0m;
+                            }
 
-                        var closingBV = openingBV + dailyAmortization;
+                            var closingBV = openingBV + dailyAmortization;
 
-                        // True-up on the maturity date: "At maturity: Book Value = Face Value.
-                        // Always." (PRD). The formula-driven amortization converges toward Face
-                        // Value but can leave a few cents of rounding drift over the life of the
-                        // bond — the final day's amortization absorbs whatever remains so the
-                        // Maturity Engine redeems against an exact, not approximate, book value.
-                        if (today >= product.MaturityDate)
-                        {
-                            dailyAmortization = booking.FaceValue - openingBV;
-                            closingBV = booking.FaceValue;
-                            dailyEirInterest = dailyCouponAccrual + dailyAmortization;
-                        }
+                            // True-up on the maturity date: "At maturity: Book Value = Face Value.
+                            // Always." (PRD). The formula-driven amortization converges toward Face
+                            // Value but can leave a few cents of rounding drift over the life of the
+                            // bond — the final day's amortization absorbs whatever remains so the
+                            // Maturity Engine redeems against an exact, not approximate, book value.
+                            if (today >= product.MaturityDate)
+                            {
+                                dailyAmortization = booking.FaceValue - openingBV;
+                                closingBV = booking.FaceValue;
+                                dailyEirInterest = dailyCouponAccrual + dailyAmortization;
+                            }
 
-                        if (dailyCouponAccrual < MinAmortizationThreshold)
-                        {
-                            _logger.LogInformation(
-                                "Interest Engine: DailyCouponAccrual {Amount} below threshold for " +
-                                "BookingId: {BookingId} — inserting zero record, no journal posted",
-                                dailyCouponAccrual, booking.Id);
+                            if (dailyCouponAccrual < MinAmortizationThreshold)
+                            {
+                                _logger.LogInformation(
+                                    "Interest Engine: DailyCouponAccrual {Amount} below threshold for " +
+                                    "BookingId: {BookingId} — inserting zero record, no journal posted",
+                                    dailyCouponAccrual, booking.Id);
 
+                                eodRecordsToInsert.Add(BuildEodRecord(
+                                    booking, today, openingBV, dailyCouponAccrual,
+                                    dailyEirInterest, dailyAmortization, closingBV,
+                                    couponAccrualJournalRequest: null,
+                                    couponAccrualJournalResponse: null,
+                                    amortizationJournalPosted: false,
+                                    amortizationJournalRequest: null,
+                                    amortizationJournalResponse: null,
+                                    eodUser, model));
+
+                                logObjects.Add(BuildProcessedLog(booking, product, "Coupon Accrual (below threshold)",
+                                    "Skipped", dailyCouponAccrual, null, null));
+                                Interlocked.Increment(ref successCount);
+                                return;
+                            }
+
+                            // ── Post journals and capture serialized payloads ────────
+                            var payloads = await PostInterestEngineJournal(
+                                glMapping, interestIncomeAccount, booking, product, today,
+                                dailyCouponAccrual, dailyAmortization,
+                                eodUser, model, token.access);
+
+                            // ── Update booking state ─────────────────────────────────
+                            booking.AccruedInterest += dailyCouponAccrual;
+                            booking.BookValue = closingBV;
+                            booking.Discount_Premium += dailyAmortization;
+                            bookingsToUpdate.Add(booking);
+
+                            // ── Record EOD row ───────────────────────────────────────
                             eodRecordsToInsert.Add(BuildEodRecord(
                                 booking, today, openingBV, dailyCouponAccrual,
                                 dailyEirInterest, dailyAmortization, closingBV,
-                                couponAccrualJournalRequest: null,
-                                couponAccrualJournalResponse: null,
-                                amortizationJournalPosted: false,
-                                amortizationJournalRequest: null,
-                                amortizationJournalResponse: null,
+                                payloads.CouponRequest, payloads.CouponResponse,
+                                payloads.AmortizationPosted,
+                                payloads.AmortizationRequest, payloads.AmortizationResponse,
                                 eodUser, model));
 
-                            logObjects.Add(BuildProcessedLog(booking, product, "Coupon Accrual (below threshold)",
-                                "Skipped", dailyCouponAccrual, null, null));
-                            successCount++;
-                            continue;
+                            logObjects.Add(BuildProcessedLog(booking, product, "Coupon Accrual / Amortization",
+                                "Processed", dailyCouponAccrual,
+                                payloads.CouponRequest, payloads.CouponResponse));
+
+                            _logger.LogInformation(
+                                "Interest Engine: processed BookingId: {BookingId}, " +
+                                "CouponAccrual: {Coupon:N4}, EirInterest: {Eir:N4}, " +
+                                "Amortization: {Amort:N4}, ClosingBV: {BV:N4}, RunId: {RunId}",
+                                booking.Id, dailyCouponAccrual, dailyEirInterest,
+                                dailyAmortization, closingBV, model.eocRunId);
+
+                            Interlocked.Increment(ref successCount);
                         }
-
-                        // ── Post journals and capture serialized payloads ────────
-                        var payloads = await PostInterestEngineJournal(
-                            glMapping, interestIncomeAccount, booking, product, today,
-                            dailyCouponAccrual, dailyAmortization,
-                            eodUser, model, token.access);
-
-                        // ── Update booking state ─────────────────────────────────
-                        booking.AccruedInterest += dailyCouponAccrual;
-                        booking.BookValue = closingBV;
-                        booking.Discount_Premium += dailyAmortization;
-                        bookingsToUpdate.Add(booking);
-
-                        // ── Record EOD row ───────────────────────────────────────
-                        eodRecordsToInsert.Add(BuildEodRecord(
-                            booking, today, openingBV, dailyCouponAccrual,
-                            dailyEirInterest, dailyAmortization, closingBV,
-                            payloads.CouponRequest, payloads.CouponResponse,
-                            payloads.AmortizationPosted,
-                            payloads.AmortizationRequest, payloads.AmortizationResponse,
-                            eodUser, model));
-
-                        logObjects.Add(BuildProcessedLog(booking, product, "Coupon Accrual / Amortization",
-                            "Processed", dailyCouponAccrual,
-                            payloads.CouponRequest, payloads.CouponResponse));
-
-                        _logger.LogInformation(
-                            "Interest Engine: processed BookingId: {BookingId}, " +
-                            "CouponAccrual: {Coupon:N4}, EirInterest: {Eir:N4}, " +
-                            "Amortization: {Amort:N4}, ClosingBV: {BV:N4}, RunId: {RunId}",
-                            booking.Id, dailyCouponAccrual, dailyEirInterest,
-                            dailyAmortization, closingBV, model.eocRunId);
-
-                        successCount++;
-                    }
-                    catch (Exception ex)
-                    {
-                        _logger.LogError(ex,
-                            "Interest Engine: error for BookingId: {BookingId}, RunId: {RunId}",
-                            booking.Id, model.eocRunId);
-                        products.TryGetValue(booking.ProductId, out var failedProduct);
-                        logObjects.Add(BuildFailureLog(booking, failedProduct, "Journal Posting", ex.Message));
-                        failedCount++;
-                    }
-                }
+                        catch (Exception ex)
+                        {
+                            _logger.LogError(ex,
+                                "Interest Engine: error for BookingId: {BookingId}, RunId: {RunId}",
+                                booking.Id, model.eocRunId);
+                            products.TryGetValue(booking.ProductId, out var failedProduct);
+                            logObjects.Add(BuildFailureLog(booking, failedProduct, "Journal Posting", ex.Message));
+                            Interlocked.Increment(ref failedCount);
+                        }
+                    });
 
                 // ── 6. Persist all changes ────────────────────────────────────────
-                if (bookingsToUpdate.Any())
-                    await _bookingRepo.UpdateRangeAsync(bookingsToUpdate);
+                if (!bookingsToUpdate.IsEmpty)
+                    await _bookingRepo.UpdateRangeAsync(bookingsToUpdate.ToList());
 
-                if (eodRecordsToInsert.Any())
-                    await _eodRepo.AddManyAsync(eodRecordsToInsert);
+                if (!eodRecordsToInsert.IsEmpty)
+                    await _eodRepo.AddManyAsync(eodRecordsToInsert.ToList());
 
                 // ── 7. Build the completion picture (mirrors SettlementProcessor.LogBatchCompletion) ──
                 var duration = DateTime.UtcNow - startedAt;
@@ -792,8 +821,10 @@ namespace Securities_Interest_Engine.Services
 
 
 
-/*
-using Newtonsoft.Json;
+
+
+
+/*using Newtonsoft.Json;
 using RetailCore_Securities_Management.Domain.Common;
 using RetailCore_Securities_Management.Domain.Entities;
 using RetailCore_Securities_Management.Domain.Entities.Booking;
@@ -851,6 +882,10 @@ namespace Securities_Interest_Engine.Services
 
         private const decimal BalanceTolerance = 0.000001m;
         private const decimal MinAmortizationThreshold = 0.01m;
+        // A holding whose opening book value exceeds this is treated as corrupt data: it is NOT
+        // amortised and NO journal is posted, so garbage (e.g. a booking seeded to ~₦1e17) cannot
+        // contaminate the GL with a trillion-naira accrual. Mirrors the snapshot's plausibility guard.
+        private const decimal MaxPlausibleBookValue = 100_000_000_000_000m; // ₦100 trillion
         // Max seconds to wait for the system-user auth token before failing the run fast.
         private const int AuthTimeoutSeconds = 45;
 
@@ -919,23 +954,12 @@ namespace Securities_Interest_Engine.Services
                 var today = DateOnly.FromDateTime(DateTime.UtcNow);
 
                 // ── 1. Load all eligible long interest-bearing settled holdings ─
-                const string eligibleBookingsQuery = @"
-                    SELECT *
-                                        FROM ""SecurityBookings""
-                                        WHERE ""FaceValue"" > 0
-                                            AND ""ProductType"" = @ProductType
-                                            AND ""SettlementStatus"" = @SettlementStatus
-                                            AND ""BookingTransactionType"" <> @SellTransactionType
-                                            AND ""Deleted"" = FALSE;";
-
-                var allBookings = (await _bookingRepo.ExecuteSqlQueryAsync<SecurityBooking>(
-                    eligibleBookingsQuery,
-                    new
-                    {
-                        ProductType = (int)ProductType.InterestBearing,
-                        SettlementStatus = (int)SettlementStatus.Settled,
-                        SellTransactionType = (int)BookingTransactionType.Sell
-                    })).ToList();
+                var allBookings = await _bookingRepo.GetAsync(b =>
+                    b.FaceValue > 0 &&
+                    b.ProductType == ProductType.InterestBearing &&
+                    b.SettlementStatus == SettlementStatus.Settled &&
+                    b.BookingTransactionType != BookingTransactionType.Sell &&
+                    !b.Deleted);
 
                 if (!allBookings.Any())
                 {
@@ -1056,6 +1080,24 @@ namespace Securities_Interest_Engine.Services
                         // ── Compute daily amounts ────────────────────────────────
                         var dayFraction = GetDayFraction(product.CountBasis, today.Year);
                         var openingBV = booking.BookValue != 0 ? booking.BookValue : booking.Consideration;
+
+                        // Sanity guard — refuse to amortise an implausible book value. A booking seeded
+                        // with garbage (~₦1e17) would otherwise post a trillion-naira EIR/amortisation
+                        // journal into the GL (garbage in → garbage out) and poison the EOD snapshot.
+                        // Skip-and-flag instead so the bad holding is surfaced, not silently accrued.
+                        if (Math.Abs(openingBV) > MaxPlausibleBookValue)
+                        {
+                            var reason =
+                                $"Opening book value {openingBV:N2} exceeds the plausibility ceiling " +
+                                $"({MaxPlausibleBookValue:N0}) — corrupt book-value data. Skipped: not " +
+                                "amortised and no journal posted, to avoid contaminating the GL.";
+                            _logger.LogError(
+                                "Interest Engine: {Reason} BookingId: {BookingId}, RunId: {RunId}",
+                                reason, booking.Id, model.eocRunId);
+                            logObjects.Add(BuildFailureLog(booking, product, "Book Value Sanity Check", reason));
+                            failedCount++;
+                            continue;
+                        }
 
                         // CouponRate is stored as a percentage (e.g. 10 for 10%) — divide by 100.
                         var couponRate = (product.CouponRate ?? (decimal?)booking.CouponRate) ?? 0m;
