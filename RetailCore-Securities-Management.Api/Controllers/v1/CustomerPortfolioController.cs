@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.Mvc;
 using RetailCore_Securities_Management.Api.Attributes;
 using RetailCore_Securities_Management.Domain.Entities;
 using RetailCore_Securities_Management.Domain.Models;
+using RetailCore_Securities_Management.Service.Features.ActivityLogFeatures;
 using RetailCore_Securities_Management.Service.Features.CustomerPortfolioFeature;
 using RetailCore_Securities_Management.Service.Features.CustomerPortfolioFeature.Model;
 
@@ -14,11 +15,12 @@ namespace RetailCore_Securities_Management.Api.Controllers.v1
     public class CustomerPortfolioController : BaseApiController
     {
         private readonly ICustomerPortfolioService _service;
-        //private readonly IPortfolioActivityLogService _activitylogService;
-        public CustomerPortfolioController(ICustomerPortfolioService service)
+        private readonly IPortfolioActivityLogService _activitylogService;
+
+        public CustomerPortfolioController(ICustomerPortfolioService service, IPortfolioActivityLogService activitylogService)
         {
             _service = service;
-            //_activitylogService = activitylogService;
+            _activitylogService = activitylogService;
         }
 
 
@@ -75,12 +77,12 @@ namespace RetailCore_Securities_Management.Api.Controllers.v1
             return Ok(result);
         }
 
-        //[HttpGet("activitylog/{portfolioCategoryId}")]
-        //public async Task<IActionResult> GetLogs(Guid portfolioCategoryId)
-        //{
-        //    var result = await _activitylogService.GetLogbyPortfolioCategoryId(portfolioCategoryId);
-        //    return Ok(result);
-        //}
+        [HttpGet("activitylog/{portfolioId}")]
+        public async Task<IActionResult> GetLogs([FromRoute] Guid portfolioId)
+        {
+            var result = await _activitylogService.GetLogByCustomerPortfolioId(portfolioId);
+            return Ok(result);
+        }
 
         [HttpGet("details/{id}")]
         public async Task<IActionResult> GetDetails([FromRoute] Guid id)

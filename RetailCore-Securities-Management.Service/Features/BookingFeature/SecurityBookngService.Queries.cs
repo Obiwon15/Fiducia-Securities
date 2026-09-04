@@ -409,7 +409,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
 
                         DirtyPrice = sample.DirtyPrice,
                         CouponRate = product.CouponRate,
-                        WeightedAveragePrice = Math.Round(weightedAveragePrice, 2), // CORRECTED: Uses grouped totals
+                        WeightedAveragePrice = Math.Round(weightedAveragePrice, 12), // CORRECTED: Uses grouped totals
 
                         Status = product.State.ToString(),
                         LastDate = DateOnly.FromDateTime(sample.Updated_At),
@@ -490,7 +490,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                         SubPortfolioName = sample.SubPortfolioName,
                         PortfolioCategory = sample.PortfolioCategory,
                         TotalBookValue = Math.Round(totalBV, 2),
-                        WeightedAverageYield = Math.Round(weightedYield, 4)
+                        WeightedAverageYield = Math.Round(weightedYield, 12) // was 4
                     };
                 })
                 .ToList();
@@ -508,7 +508,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                     {
                         Category = g.Key,
                         TotalBookValue = Math.Round(totalBV, 2),
-                        WeightedAverageYield = Math.Round(weightedYield, 4)
+                        WeightedAverageYield = Math.Round(weightedYield, 12) // was 4
                     };
                 })
                 .ToList();
@@ -523,7 +523,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
             {
                 SubPortfolios = subPortfolioWays,
                 Portfolios = portfolioWays,
-                EnterpriseWay = Math.Round(enterpriseWay, 4),
+                EnterpriseWay = Math.Round(enterpriseWay, 12), // was 4
                 EnterpriseTotalBookValue = Math.Round(enterpriseTotalBV, 2)
             };
 
@@ -847,8 +847,8 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                         BookValue = bookValue,
                         FaceValue = faceValue,
                         Yield = b.Yield,
-                        WeightedAverageDiscountRate = Math.Round(weightedDiscountRate, 2),
-                        WeightedAverageYield = Math.Round(bookValue / faceValue * 100, 2),
+                        WeightedAverageDiscountRate = Math.Round(weightedDiscountRate, 12), // was 2
+                        WeightedAverageYield = Math.Round(bookValue / faceValue * 100, 12), // was 2
                         //Status = product.State == ProductState.Active? "Active" : "Inactive",
                         Status = product.State.ToString(),
                         LastDate = DateOnly.FromDateTime(b.Updated_At),
@@ -1309,15 +1309,18 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
             if (filter?.End_Date is not null)
                 filteredBookings = filteredBookings.Where(c => c.ValueDate <= DateOnly.FromDateTime(filter.End_Date.Value));
             var dateFilteredBookings = filteredBookings.ToList();
-            
-            // Holding bookings only (exclude sells from position/BV aggregates)
+
+            // Classify by POSITION STATE, not by the initiating trade type. A short sale creates a
+            // Sell-typed booking that stays an OPEN position (FaceValue != 0) until it is covered, so an
+            // open short must render as a holding — not be hidden as a realized sale. Only a fully-closed
+            // (FaceValue == 0) Sell booking is a realized sell.
             var holdingBookings = dateFilteredBookings
-                .Where(c => c.BookingTransactionType != BookingTransactionType.Sell)
+                .Where(c => c.BookingTransactionType != BookingTransactionType.Sell || c.FaceValue != 0m)
                 .ToList();
 
-            // Sell bookings — used for realized P&L
+            // Sell bookings — realized P&L only: fully-covered (closed) short-sale bookings.
             var sellBookings = dateFilteredBookings
-                .Where(c => c.BookingTransactionType == BookingTransactionType.Sell)
+                .Where(c => c.BookingTransactionType == BookingTransactionType.Sell && c.FaceValue == 0m)
                 .ToList();
 
             // ── 2. Portfolio category helpers ─────────────────────────────────────
@@ -1371,16 +1374,23 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
             static decimal BvOf(SecurityBooking b) => b.BookValue != 0 ? b.BookValue : b.Consideration;
             var totalBookValue = holdingBookings.Sum(BvOf);
             var totalMtm = holdingBookings.Sum(b => b.Mtm_Adjustment_Amount);
-            var totalFaceValue = holdingBookings.Sum(b => b.FaceValue);
-            var settledBookValue = holdingBookings.Where(b => b.SettlementStatus == SettlementStatus.Settled).Sum(BvOf);
-            var unsettledBookValue = holdingBookings.Where(b => b.SettlementStatus == SettlementStatus.UnSettled).Sum(BvOf);
+            var totalFaceValue = holdingBookings.Sum(TotalFaceOf);
+            //var settledBookValue = holdingBookings.Where(b => b.SettlementStatus == SettlementStatus.Settled).Sum(BvOf);
+            //var unsettledBookValue = holdingBookings.Where(b => b.SettlementStatus == SettlementStatus.UnSettled).Sum(BvOf);
+            var settledBookValue = holdingBookings.Sum(SettledBookOf);
+            var unsettledBookValue = holdingBookings.Sum(PendingBookOf);
+            var totalBookOverall = settledBookValue + unsettledBookValue;
             var totalAccruedInt = holdingBookings.Sum(b => b.AccruedInterest);
 
             // Settled / Unsettled Market Value: pro-rate total MTM by settlement split
-            var settledMtm = totalBookValue > 0 && settledBookValue > 0
-                ? totalMtm * (settledBookValue / totalBookValue)
-                : 0m;
-            var unsettledMtm = totalMtm - settledMtm;
+            //var settledMtm = totalBookValue > 0 && settledBookValue > 0
+            //    ? totalMtm * (settledBookValue / totalBookValue)
+            //    : 0m;
+            //var unsettledMtm = totalMtm - settledMtm;
+
+            // Only settled positions are marked to market; unsettled lots carry no MTM.
+            var settledMtm = totalMtm;
+            var unsettledMtm = 0m;
 
             // Unrealized P&L = FVPL + HTM MTM; Unrealized OCI = FVOCI MTM
             var fvociMtm = holdingBookings
@@ -1402,9 +1412,12 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
 
             var bankWideData = new BankWideData
             {
-                TotalMarketValue = Math.Round(totalBookValue + totalMtm, 2),
-                TotalBookValue = Math.Round(totalBookValue, 2),
+                //TotalMarketValue = Math.Round(totalBookValue + totalMtm, 2),
+                //TotalBookValue = Math.Round(totalBookValue, 2),
+                TotalMarketValue = Math.Round(totalBookOverall + totalMtm, 2),
+                TotalBookValue = Math.Round(totalBookOverall, 2),
                 TotalFaceValue = Math.Round(totalFaceValue, 2),
+                WeightedAverageCost = WeightedAverageCostOf(holdingBookings),
                 SettledBookValue = Math.Round(settledBookValue, 2),
                 UnsettledBookValue = Math.Round(unsettledBookValue, 2),
                 SettledMarketValue = Math.Round(settledBookValue + settledMtm, 2),
@@ -1471,20 +1484,32 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                 var catMtm = catHoldings.Sum(b => b.Mtm_Adjustment_Amount);
 
                 // Derive settled / unsettled splits from SettlementStatus (DB columns always 0)
-                var settledBV = catHoldings.Where(b => b.SettlementStatus == SettlementStatus.Settled).Sum(BvOf);
-                var unsettledBV = catHoldings.Where(b => b.SettlementStatus == SettlementStatus.UnSettled).Sum(BvOf);
+                //var settledBV = catHoldings.Where(b => b.SettlementStatus == SettlementStatus.Settled).Sum(BvOf);
+                //var unsettledBV = catHoldings.Where(b => b.SettlementStatus == SettlementStatus.UnSettled).Sum(BvOf);
 
-                var settledFV = catHoldings.Where(b => b.SettlementStatus == SettlementStatus.Settled).Sum(b => b.FaceValue);
-                var unsettledFV = catHoldings.Where(b => b.SettlementStatus == SettlementStatus.UnSettled).Sum(b => b.FaceValue);
-                var totalFV = catHoldings.Sum(b => b.FaceValue);
+                // Settled = FaceValue/BookValue columns; Unsettled = UnsettledFaceValue/UnsettledBookValue.
+                var settledBV = catHoldings.Sum(SettledBookOf);
+                var unsettledBV = catHoldings.Sum(PendingBookOf);
+                var totalBV = settledBV + unsettledBV;
+
+                //var settledFV = catHoldings.Where(b => b.SettlementStatus == SettlementStatus.Settled).Sum(b => b.FaceValue);
+                //var unsettledFV = catHoldings.Where(b => b.SettlementStatus == SettlementStatus.UnSettled).Sum(b => b.FaceValue);
+                //var totalFV = catHoldings.Sum(b => b.FaceValue);
+                var settledFV = catHoldings.Sum(SettledFaceOf);
+                var unsettledFV = catHoldings.Sum(PendingFaceOf);
+                var totalFV = catHoldings.Sum(TotalFaceOf);
 
                 // Market value S/U/T: pro-rate total MTM by book-value split
-                var settledMV = bv > 0 && settledBV > 0
-                    ? settledBV + catMtm * (settledBV / bv)
-                    : settledBV;
-                var unsettledMV = bv > 0 && unsettledBV > 0
-                    ? unsettledBV + catMtm * (unsettledBV / bv)
-                    : unsettledBV;
+                //var settledMV = bv > 0 && settledBV > 0
+                //    ? settledBV + catMtm * (settledBV / bv)
+                //    : settledBV;
+                //var unsettledMV = bv > 0 && unsettledBV > 0
+                //    ? unsettledBV + catMtm * (unsettledBV / bv)
+                //    : unsettledBV;
+
+                // Only settled positions are marked to market; unsettled lots carry no MTM.
+                var settledMV = settledBV + catMtm;
+                var unsettledMV = unsettledBV;
 
                 // Weighted average EIR: Σ(BookValue × PortfolioEIR) / ΣBookValue
                 var eirNumerator = catHoldings.Sum(b => b.PortfolioEIR * BvOf(b));
@@ -1504,12 +1529,15 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                 {
                     Portfolio = Label(cat),
                     FaceValue = new SutValue { Settled = Math.Round(settledFV, 2), Unsettled = Math.Round(unsettledFV, 2), Total = Math.Round(totalFV, 2) },
-                    BookValue = new SutValue { Settled = Math.Round(settledBV, 2), Unsettled = Math.Round(unsettledBV, 2), Total = Math.Round(bv, 2) },
-                    MarketValue = new SutValue { Settled = Math.Round(settledMV, 2), Unsettled = Math.Round(unsettledMV, 2), Total = Math.Round(bv + catMtm, 2) },
+                    //BookValue = new SutValue { Settled = Math.Round(settledBV, 2), Unsettled = Math.Round(unsettledBV, 2), Total = Math.Round(bv, 2) },
+                    //MarketValue = new SutValue { Settled = Math.Round(settledMV, 2), Unsettled = Math.Round(unsettledMV, 2), Total = Math.Round(bv + catMtm, 2) },
+                    BookValue = new SutValue { Settled = Math.Round(settledBV, 2), Unsettled = Math.Round(unsettledBV, 2), Total = Math.Round(totalBV, 2) },
+                    MarketValue = new SutValue { Settled = Math.Round(settledMV, 2), Unsettled = Math.Round(unsettledMV, 2), Total = Math.Round(settledMV + unsettledMV, 2) },
                     UnrealizedPLOrOCI = Math.Round(catMtm, 2),
                     RealizedPL = realizedPL,
                     AccruedInterest = Math.Round(catHoldings.Sum(b => b.AccruedInterest), 2),
-                    AvgEIRWeighted = Math.Round(avgEIR, 4),
+                    AvgEIRWeighted = Math.Round(avgEIR, 12), // was 4
+                    WeightedAverageCost = WeightedAverageCostOf(catHoldings),
                     SubPortfolioCount = subPortCountByCategory.TryGetValue(cat, out var spCntRow) ? spCntRow : 0,
                     InstrumentCount = dateFilteredBookings.Where(b => b.Portfolio_Type_Category == cat).Select(b => b.ProductId).Distinct().Count()
                 };

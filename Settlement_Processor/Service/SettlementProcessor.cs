@@ -59,9 +59,9 @@ namespace Settlement_Processor.Service
             var batch = new SettlementBatchResult
             {
                 BatchId = model?.eocRunId ?? Guid.NewGuid(),
-                BusinessDate = !string.IsNullOrEmpty(model?.coreBankingDate)
-                    ? DateOnly.Parse(model.coreBankingDate)
-                    : DateOnly.FromDateTime(DateTime.Now),
+                BusinessDate = DateOnly.TryParse(model?.coreBankingDate, out var parsedDate)
+                ? parsedDate
+                : DateOnly.FromDateTime(DateTime.Now),
                 StartedAt = DateTime.UtcNow
             };
 
@@ -134,8 +134,14 @@ namespace Settlement_Processor.Service
                 // ── PHASE 3: EIR Recompute ──────────────────────────────────────────────────
                 var eirResult = await _eirRecomputeService.RecomputeAsync(
                     batch.BusinessDate,
-                    batch.BatchId.ToString(), 
+                    batch.BatchId.ToString(),
                     model);
+
+                // Fold the Phase 3 outcome into the batch so stage completion + activity log
+                // reflect EIR failures (batch.IsSuccess also keys off EirFailed).
+                batch.EirRecomputed = eirResult.SuccessCount;
+                batch.EirFailed = eirResult.FailedCount;
+                batch.EirSkipped = eirResult.SkippedCount;
 
                 _logger.LogInformation(
                     "Phase 3 EIR Recompute — Success={S}, Failed={F}, Skipped={Sk}",
@@ -596,12 +602,18 @@ namespace Settlement_Processor.Service
                             eirRecomputeRequired = true;
                         }
 
-                        // Mark trade as settled
+                        // Mark trade as settled.
+                        // The GL journal was already posted for every trade in this bucket during
+                        // STEP 9 (PostJournalForTrade) before this atomic block began — so flag the
+                        // trade posted here. Without this, a settled trade shows "Not Posted" in the
+                        // Trades tab (PostingStatus binds to IsJournalPosted) even though its journal
+                        // is live on the GL and visible in the Audit tab.
                         trade.SettlementStatus = SettlementStatus.Settled;
                         trade.IsFutureTransaction = false;
                         trade.SettleDate = businessDate;
                         trade.SettlementAttemptedAt = DateTime.UtcNow;
                         trade.IsSettlementSuccessful = true;
+                        trade.IsJournalPosted = true;
                         await _securityTrxRepo.UpdateAsync(trade);
 
                         result.TradesProcessed++;
@@ -707,10 +719,18 @@ namespace Settlement_Processor.Service
                 {
                     try
                     {
+                        // The GL journals for this bucket were already posted (STEP 9) before the
+                        // atomic position block that just rolled back. The rollback reverts only local
+                        // position state — it cannot un-post the GL entries. Flag the trade journal-
+                        // posted so (a) the Trades tab reflects the live GL entry rather than showing
+                        // "Not Posted", and (b) the re-run guard (!IsJournalPosted in FetchEligibleTrades)
+                        // does not re-post and double-count. These trades need manual GL reconciliation.
                         trade.SettlementStatus = SettlementStatus.Failed;
-                        trade.SettlementErrorMessage = $"Bucket rollback: {ex.Message}";
+                        trade.SettlementErrorMessage =
+                            $"Bucket rollback after GL post — REQUIRES MANUAL GL RECONCILIATION: {ex.Message}";
                         trade.SettlementAttemptedAt = DateTime.UtcNow;
                         trade.IsSettlementSuccessful = false;
+                        trade.IsJournalPosted = true;
                         await _securityTrxRepo.UpdateAsync(trade);
                     }
                     catch (Exception markEx)
@@ -881,16 +901,27 @@ namespace Settlement_Processor.Service
         private static CalcInvestmentBondResponse BuildCalcFromTransaction(
             SecurityTransaction trade, SecurityBooking booking)
         {
+            // Clean (dirty-price) value of THIS trade — what the buy journal debits as face + premium/discount.
+            var cleanValue = trade.FaceValue * (trade.Price / 100m);
+
+            // Consideration = CleanValue + Accrued Interest (accrued was folded into it at booking time).
+            // The AccountEntry buy builders post accrued and premium/discount as SEPARATE journal legs, read
+            // from CouponReceivable / DiscountPremiumAmount / Premium / Discount — so every one of those must
+            // be populated here or the leg is dropped and the journal fails "Total Debits != total credits".
+            var accruedInterest = trade.Consideration - cleanValue;
+            var premium = cleanValue > trade.FaceValue ? cleanValue - trade.FaceValue : 0m;   // FVOCI premium leg
+            var discount = cleanValue < trade.FaceValue ? trade.FaceValue - cleanValue : 0m;   // FVOCI discount leg
+
             return new CalcInvestmentBondResponse
             {
                 BondConsideration = trade.Consideration,
-                Premium = trade.Premium,
-                Discount = trade.Discount,
+                CleanValue = cleanValue,
+                CouponReceivable = accruedInterest,                 // FVPL/FVOCI/HTM accrued-interest debit leg
+                DiscountPremiumAmount = trade.FaceValue - cleanValue, // FVPL leg: <0 = premium, >0 = discount
+                Premium = premium,
+                Discount = discount,
+                AccruedInterest = accruedInterest,
                 DirtyPrice = trade.Price,
-                CleanValue = booking.FaceValue > 0
-                    ? trade.FaceValue * (trade.Price / 100m)
-                    : 0m,
-                AccruedInterest = 0,  // accrued interest was factored into Consideration at booking time
                 YieldRate = 0
             };
         }
@@ -932,6 +963,14 @@ namespace Settlement_Processor.Service
 
         private void ApplyBuyToHolding(SecurityBooking booking, SecurityTransaction trade)
         {
+            // This buy is settling now (the settlement engine only picks up deferred future trades),
+            // so move its quantity out of the pending bucket as it enters the live settled position
+            // below. Floor at zero to stay safe against any drift. For discount instruments (which
+            // still book their whole face onto the booking) UnsettledFaceValue is 0, so this is a no-op.
+            booking.UnsettledFaceValue = Math.Max(0m, booking.UnsettledFaceValue - trade.FaceValue);
+            // Move the lot's pending book value into the settled BookValue (recalculated below).
+            booking.UnsettledBookValue = Math.Max(0m, booking.UnsettledBookValue - trade.BookValue);
+
             if (trade.BookingType == BookingType.CouterParty)
             {
                 // Counter-party buy: increases position
@@ -1278,9 +1317,31 @@ namespace Settlement_Processor.Service
                 ? string.Join(" | ", failures.Select(f =>
                     $"{f.SecurityCode}/{f.TransactionId}: {f.Step} — {f.Error}"))
                 : null;
+
+            // Phase 3 (EIR recompute) is part of THIS combined stage. Fold its failure count into
+            // the batch-completion summary + stage outcome so an EIR failure is not reported as a
+            // clean run. Per-holding EIR detail is published separately by the EIR Recompute log.
+            var totalStageFailed = batch.TotalTradesFailed + batch.EirFailed;
+            if (batch.EirFailed > 0)
+            {
+                failureLogObjects.Add(new LogObject
+                {
+                    recordStatus = "Failed",
+                    processingStep = "EIR Recompute (Phase 3)",
+                    reasonForFailure = $"{batch.EirFailed} holding EIR recompute(s) failed — see the 'EIR Recompute' activity log for per-holding detail."
+                });
+            }
+            var eirReason = batch.EirFailed > 0
+                ? $"EIR recompute failed for {batch.EirFailed} holding(s) — see the 'EIR Recompute' activity log for per-holding detail."
+                : null;
+            var combinedFailureReason = string.Join(" || ",
+                new[] { failureSummary, eirReason }.Where(s => !string.IsNullOrEmpty(s)));
+            if (string.IsNullOrEmpty(combinedFailureReason)) combinedFailureReason = null;
+
             var settlementMessage =
                 $"Trade Settlement completed. Settled:{batch.TotalTradesSettled}, Failed:{batch.TotalTradesFailed}, Skipped:{batch.TotalTradesSkipped}."
-                + (failures.Any() ? $" First failure: {failures[0].SecurityCode}/{failures[0].TransactionId} — {failures[0].Step}: {failures[0].Error}" : "");
+                + $" EIR Recompute: recomputed {batch.EirRecomputed}, failed {batch.EirFailed}, skipped {batch.EirSkipped}."
+                + (failures.Any() ? $" First settlement failure: {failures[0].SecurityCode}/{failures[0].TransactionId} — {failures[0].Step}: {failures[0].Error}" : "");
 
             // Publish to EOC audit system if model provided
             if (model != null)
@@ -1297,9 +1358,9 @@ namespace Settlement_Processor.Service
                         ImpactedDatabaseTables = new List<string> { "SecurityBookings", "SecurityTransactions" },
                         HasActivityRunEnded = true,
                         TotalSuccessful = batch.TotalTradesSettled,
-                        TotalFailed = batch.TotalTradesFailed,
+                        TotalFailed = totalStageFailed,
                         IsSuccess = batch.IsSuccess,
-                        Errors = failureSummary,
+                        Errors = combinedFailureReason,
                         LogObjects = failureLogObjects
                     });
                 }
@@ -1314,10 +1375,11 @@ namespace Settlement_Processor.Service
                     Eligible = batch.TotalTradesFetched,
                     Processed = batch.TotalTradesSettled,
                     Skipped = batch.TotalTradesSkipped,
-                    Failed = batch.TotalTradesFailed,
-                    Details = $"Settlement+EIR: fetched {batch.TotalTradesFetched}, settled {batch.TotalTradesSettled}, " +
-                              $"failed {batch.TotalTradesFailed}, skipped {batch.TotalTradesSkipped}.",
-                    FailureReason = failureSummary
+                    Failed = totalStageFailed,
+                    Details = $"Settlement: fetched {batch.TotalTradesFetched}, settled {batch.TotalTradesSettled}, " +
+                              $"failed {batch.TotalTradesFailed}, skipped {batch.TotalTradesSkipped}. " +
+                              $"EIR Recompute: recomputed {batch.EirRecomputed}, failed {batch.EirFailed}, skipped {batch.EirSkipped}.",
+                    FailureReason = combinedFailureReason
                 });
             }
         }

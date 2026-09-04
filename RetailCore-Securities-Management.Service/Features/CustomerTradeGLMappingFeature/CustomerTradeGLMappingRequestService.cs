@@ -98,8 +98,8 @@ namespace RetailCore_Securities_Management.Service.Features.CustomerTradeGLMappi
                 Description = rejectMsg,
                 SecurityBookingId = record.CustomerTradeGLMappingId,
                 SecurityBookingRequestId = record.Id,
-                MakerId = user.UserId,
-                MakerName = user.FullName
+                MakerId = record.Created_By_Id,
+                MakerName = record.Created_By
             });
 
             return new AppResponse<bool>(true, $"Customer Trade GL Mapping {record.RequestType} rejected", null);
@@ -158,8 +158,8 @@ namespace RetailCore_Securities_Management.Service.Features.CustomerTradeGLMappi
                 Description = description,
                 SecurityBookingId = mapping.Id,
                 SecurityBookingRequestId = request.Id,
-                MakerId = user.UserId,
-                MakerName = user.FullName
+                MakerId = request.Created_By_Id,
+                MakerName = request.Created_By
             });
         }
 
@@ -194,8 +194,8 @@ namespace RetailCore_Securities_Management.Service.Features.CustomerTradeGLMappi
                 Description = description,
                 SecurityBookingId = mapping.Id,
                 SecurityBookingRequestId = request.Id,
-                MakerId = user.UserId,
-                MakerName = user.FullName
+                MakerId = request.Created_By_Id,
+                MakerName = request.Created_By
             });
         }
 

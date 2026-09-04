@@ -29,9 +29,9 @@ namespace RetailCore_Securities_Management.Service.Features.CustomerPortfolioReq
                     {
                         case CustomerPortfolioFilterParam.CustomerName:
                             records = records.Where(
-                               c => c.CustomerName.ToLower().Contains(filter.Search.ToLower()) ||
-                               c.InitiatorName.ToLower().Contains(filter.Search.ToLower()) ||
-                               c.ReviewerName.ToLower().Contains(filter.Search.ToLower())
+                               c => (c.Request != null && c.Request.ToLower().Contains(filter.Search.ToLower())) ||
+                               (c.InitiatorName != null && c.InitiatorName.ToLower().Contains(filter.Search.ToLower())) ||
+                               (c.CustomerName != null && c.CustomerName.ToLower().Contains(filter.Search.ToLower())) 
                                ).AsQueryable();
                             break;
 
@@ -43,14 +43,19 @@ namespace RetailCore_Securities_Management.Service.Features.CustomerPortfolioReq
                             break;
 
                         case CustomerPortfolioFilterParam.CustomerId:
-                            if (Guid.TryParse(filter.Search, out Guid customerid))
-                            {
-                                records = records.Where(c => c.CustomerPortfolioId == customerid).AsQueryable();
-                            }
+                            records = records.Where(c => (c.CustomerPortfolioId != null && c.CustomerPortfolioId.ToString().ToLower() == filter.Search.ToLower()) || (c.CustomerNumber != null && c.CustomerNumber.ToLower().Contains(filter.Search.ToLower())) || (c.CustomerId != null && c.CustomerId.ToLower().Contains(filter.Search.ToLower())) || c.RequestId.ToString().ToLower().Contains(filter.Search.ToLower())).AsQueryable();
                             break;
                     }
                 }
-
+                else { 
+                    records = records.Where(
+                        c => (c.Request != null && c.Request.ToLower().Contains(filter.Search.ToLower())) ||
+                             (c.InitiatorName != null && c.InitiatorName.ToLower().Contains(filter.Search.ToLower())) ||
+                             (c.ReviewerName != null && c.ReviewerName.ToLower().Contains(filter.Search.ToLower())) ||
+                             (c.CustomerPortfolioId.HasValue && c.CustomerPortfolioId.ToString().ToLower() == filter.Search.ToLower()) ||
+                             c.RequestId.ToString().ToLower().Contains(filter.Search.ToLower())
+                    ).AsQueryable();
+                }
             }
 
             records = GenericFilters<CustomerPortfolioRequest>

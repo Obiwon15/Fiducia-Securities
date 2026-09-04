@@ -26,6 +26,8 @@ namespace Securities_Coupon_Pay_Processing_Job;
 ///   4. Post settlement journal: Dr Settlement Account / Cr Coupon Receivable
 ///   5. Advance coupon schedule status
 ///   6. Write CouponPaymentEodRecord for the full audit trail
+/// After the loop, for each instrument that settled: advance the Product's Last/Next Coupon
+/// Date (PRD Steps 7-8 — Next Coupon Date = the earliest future CouponSchedule).
 /// </summary>
 public class CouponPaymentEodService : ICouponPaymentEodService
 {
@@ -42,6 +44,8 @@ public class CouponPaymentEodService : ICouponPaymentEodService
     private readonly IEodStageService _eodStage;
 
     private const decimal BalanceTolerance = 0.001m;
+    // Max seconds to wait for the system-user auth token before failing the run fast.
+    private const int AuthTimeoutSeconds = 45;
 
     public CouponPaymentEodService(
         ILogger<CouponPaymentEodService> logger,
@@ -75,17 +79,20 @@ public class CouponPaymentEodService : ICouponPaymentEodService
 
     public async Task ProcessAsync(EocRequestModel model, CancellationToken cancellationToken = default)
     {
-        var processingDate = DateOnly.Parse(model.coreBankingDate);
+        var processingDate = DateOnly.TryParse(model?.coreBankingDate, out var parsedDate)
+            ? parsedDate
+            : DateOnly.FromDateTime(DateTime.Now);
         var batchId = $"CPNPAY_{processingDate:yyyyMMdd}_{model.eocRunId.ToString("N")[..8]}";
 
         _logger.LogInformation(
-            "Coupon Payment EOD Engine started — RunId: {RunId}, Date: {Date}, BatchId: {BatchId}",
-            model.eocRunId, processingDate, batchId);
+            "Coupon Payment EOD Engine started — RunId: {RunId}, Date: {Date}, BatchId: {BatchId}, RequestPayload: {Payload}",
+            model.eocRunId, processingDate, batchId, LogObjectFactory.SafeSerialize(model));
 
         await PublishLog(model, "Initiated",
             $"Coupon Payment EOD Engine started for date {processingDate} (RunId {model.eocRunId}, BatchId {batchId}). " +
             "Scope: coupon schedules due today with active positions. Runs after the Interest Engine, before Valuation.",
-            hasEnded: false, success: 0, failed: 0, isSuccess: true);
+            hasEnded: false, success: 0, failed: 0, isSuccess: true,
+            logObjects: new List<LogObject> { LogObjectFactory.RequestPayload(model) });
 
         int successCount = 0, failedCount = 0, skippedCount = 0;
         var eodRecords = new List<CouponPaymentEodRecord>();
@@ -142,8 +149,22 @@ public class CouponPaymentEodService : ICouponPaymentEodService
             var products = (await _productRepo.GetAsync(p => securityCodes.Contains(p.SecurityCode)))
                 .ToDictionary(p => p.SecurityCode!, p => p);
 
-            // Acquire system token once for the whole run
-            var token = await _loginService.SystemUserLogin(model);
+            // Instruments whose coupon SETTLED this run — their Product statistics (Last/Next Coupon
+            // Date, PRD Steps 7-8) are rolled forward after the processing loop.
+            var settledInstruments = new HashSet<string>();
+            var productsToUpdate = new List<Product>();
+            // Guards against double-posting a booking's coupon within a SINGLE run — the persisted
+            // idempotency check below can't see records from this run (they persist only at the end).
+            var processedThisRun = new HashSet<(Guid BookingId, DateOnly CouponDate)>();
+
+            // Acquire system token once for the whole run — bounded so a hung/unreachable auth
+            // service fails fast with a terminal "Failed" instead of an indefinite "Processing".
+            var loginTask = _loginService.SystemUserLogin(model);
+            if (await Task.WhenAny(loginTask, Task.Delay(TimeSpan.FromSeconds(AuthTimeoutSeconds))) != loginTask)
+                throw new TimeoutException(
+                    $"System-user login did not respond within {AuthTimeoutSeconds}s — the auth service " +
+                    "(AUTH_SERVICE_API_URL) is unreachable or slow from this environment.");
+            var token = await loginTask;
             var eodUser = Environment.GetEnvironmentVariable(EnvNames.EodUser) ?? "SYSTEM";
 
             // ── Step 2–10: Process each due schedule ─────────────────────────
@@ -155,9 +176,14 @@ public class CouponPaymentEodService : ICouponPaymentEodService
                 schedule.ProcessingStatus = CouponProcessingStatus.Processing;
                 schedulesToUpdate.Add(schedule);
 
-                // Find active positions for this instrument
+                // Load the booking THIS schedule belongs to. A CouponSchedule is per-booking
+                // (SecurityBookingId), so an instrument with N holdings has N schedules due today —
+                // keying on SecurityCode pulled ALL N bookings into EVERY schedule, settling each booking
+                // N times: double journal posting (double payment), duplicate CouponPaymentEodRecords,
+                // and an EF "another instance with the same key is already being tracked" conflict on the
+                // batched booking update. Key on the schedule's own SecurityBookingId instead.
                 var positions = await _bookingRepo.GetAsync(b =>
-                    b.SecurityCode == schedule.SecurityCode &&
+                    b.Id == schedule.SecurityBookingId &&
                     b.FaceValue > 0 &&
                     b.MaturityDate > processingDate &&
                     !b.Deleted);
@@ -199,6 +225,19 @@ public class CouponPaymentEodService : ICouponPaymentEodService
 
                     try
                     {
+                        // ── In-run guard (prevents double payment WITHIN this run) ───────
+                        // The persisted check below cannot see records from THIS run (batched, saved at
+                        // the end), so a booking reached twice in one run — e.g. a duplicate schedule for
+                        // the same booking — would double-post. Skip the second occurrence.
+                        if (!processedThisRun.Add((booking.Id, schedule.CouponDate)))
+                        {
+                            record.PaymentStatus = CouponPaymentEodStatus.Skipped;
+                            record.ErrorMessage = "Already processed earlier in this run — skipped to avoid double payment";
+                            eodRecords.Add(record);
+                            skippedCount++;
+                            continue;
+                        }
+
                         // ── Idempotency guard (prevents double payment) ───────
                         // A schedule left Partial/Failed is re-runnable, and settlement journals
                         // post per-booking BEFORE the batched AccruedInterest reduction persists.
@@ -369,6 +408,12 @@ public class CouponPaymentEodService : ICouponPaymentEodService
                     schedule.SuccessfulPayments = scheduleSuccess;
                     schedule.FailedPayments = 0;
                     schedule.ProcessedAmount = scheduleRecords.Sum(r => r.CouponReceived);
+
+                    // PRD Step 7: "Once coupon settles successfully" — roll this instrument's Product
+                    // dates (below). Guarded on an actual settlement (a schedule that only SKIPPED,
+                    // e.g. zero coupon due, completes but pays nothing, so its dates should not move).
+                    if (scheduleSuccess > 0)
+                        settledInstruments.Add(schedule.SecurityCode);
                 }
                 else if (scheduleSuccess > 0)
                 {
@@ -388,27 +433,66 @@ public class CouponPaymentEodService : ICouponPaymentEodService
                 }
             }
 
+            // ── Step 7/8: Advance instrument coupon statistics ────────────────────
+            // For each instrument whose coupon settled this run, set Last Coupon Date to the settled
+            // date and roll Next Coupon Date to the next scheduled coupon (null once the final coupon
+            // before maturity has been paid). Coupon dates are pre-generated one CouponSchedule per
+            // period, so the next date is the earliest FUTURE schedule for the instrument — the source
+            // of truth, rather than recomputing from CouponFrequency.
+            failingStep = "advance instrument coupon dates (Last/Next Coupon Date)";
+            if (settledInstruments.Any())
+            {
+                var futureSchedules = await _couponScheduleRepo.GetAsync(s =>
+                    settledInstruments.Contains(s.SecurityCode) && s.CouponDate > processingDate);
+
+                foreach (var code in settledInstruments)
+                {
+                    if (!products.TryGetValue(code, out var product) || product == null) continue;
+
+                    var nextCouponDate = futureSchedules
+                        .Where(s => s.SecurityCode == code)
+                        .OrderBy(s => s.CouponDate)
+                        .Select(s => (DateOnly?)s.CouponDate)
+                        .FirstOrDefault();
+
+                    product.LastCouponDate = processingDate;   // the coupon that just settled
+                    product.NextCouponDate = nextCouponDate;   // next scheduled coupon, or null if none remain
+                    productsToUpdate.Add(product);
+                }
+            }
+
             // ── Step 5: Persist all changes ───────────────────────────────────
-            failingStep = "persist bookings, schedules and coupon payment records";
+            failingStep = "persist bookings, schedules, products and coupon payment records";
             if (bookingsToUpdate.Any())
                 await _bookingRepo.UpdateRangeAsync(bookingsToUpdate);
 
             if (schedulesToUpdate.Any())
                 await _couponScheduleRepo.UpdateRangeAsync(schedulesToUpdate);
 
+            if (productsToUpdate.Any())
+                await _productRepo.UpdateRangeAsync(productsToUpdate);
+
             if (eodRecords.Any())
                 await _eodRecordRepo.AddManyAsync(eodRecords);
             recordsPersisted = true;
 
             // ── Build a rich, per-record activity log ─────────────────────────
-            var settled     = eodRecords.Count(r => r.PaymentStatus == CouponPaymentEodStatus.Settled);
-            var partial     = eodRecords.Count(r => r.PaymentStatus == CouponPaymentEodStatus.PartiallySettled);
-            var defaulted   = eodRecords.Count(r => r.PaymentStatus == CouponPaymentEodStatus.Defaulted);
+            var settled = eodRecords.Count(r => r.PaymentStatus == CouponPaymentEodStatus.Settled);
+            var partial = eodRecords.Count(r => r.PaymentStatus == CouponPaymentEodStatus.PartiallySettled);
+            var defaulted = eodRecords.Count(r => r.PaymentStatus == CouponPaymentEodStatus.Defaulted);
             var failedItems = eodRecords.Where(r => r.PaymentStatus == CouponPaymentEodStatus.Failed).ToList();
 
-            var totalDue      = eodRecords.Sum(r => r.CouponDue);
+            var totalDue = eodRecords.Sum(r => r.CouponDue);
             var totalReceived = eodRecords.Sum(r => r.CouponReceived);
             var totalOutstanding = eodRecords.Sum(r => r.OutstandingCoupon);
+
+            // Headline buckets, shared by the stage completion AND the activity log so they never
+            // diverge. A Defaulted coupon (issuer did not pay) is a business exception the run must
+            // surface — it counts as a non-clean outcome, NOT a success. (Previously the activity log
+            // reported defaulted coupons under `successCount` and marked the run "Successful", while
+            // the stage row was correctly CompletedWithErrors — the two disagreed.)
+            var couponProcessed = settled + partial;
+            var couponFailed = failedItems.Count + defaulted;
 
             var errorSummary = (defaulted > 0 || failedItems.Any())
                 ? string.Join(" | ", eodRecords
@@ -430,18 +514,18 @@ public class CouponPaymentEodService : ICouponPaymentEodService
             await _eodStage.CompleteStageAsync(EodStage.CouponPayment, model, processingDate, new EodStageOutcome
             {
                 Eligible = eodRecords.Count,
-                Processed = settled + partial,
+                Processed = couponProcessed,
                 Skipped = skippedCount,
-                Failed = failedItems.Count + defaulted,
+                Failed = couponFailed,
                 Details = summaryMessage,
                 FailureReason = errorSummary
             });
 
             await PublishLog(model,
-                failedCount == 0 ? "Successful" : "PartialFailure",
+                couponFailed == 0 ? "Successful" : "PartialFailure",
                 summaryMessage,
-                hasEnded: true, success: successCount, failed: failedCount,
-                isSuccess: failedCount == 0,
+                hasEnded: true, success: couponProcessed, failed: couponFailed,
+                isSuccess: couponFailed == 0,
                 logObjects: MapToLogObjects(eodRecords),
                 errors: errorSummary);
         }
@@ -514,9 +598,9 @@ public class CouponPaymentEodService : ICouponPaymentEodService
             approvedBy = eodUser,
             postedBy = eodUser,
             InitiatedBy = eodUser,
-            InitiatedByBranchCode = model.branchName ?? Guid.Empty.ToString(),
-            PostedByBranchCode = model.branchName ?? Guid.Empty.ToString(),
-            ApprovedByBranchCode = model.branchName ?? Guid.Empty.ToString()
+            InitiatedByBranchCode = model.ResolveJournalBranchCode(),
+            PostedByBranchCode = model.ResolveJournalBranchCode(),
+            ApprovedByBranchCode = model.ResolveJournalBranchCode()
         };
 
         // Dr Settlement Account — cash received from issuer
@@ -536,7 +620,7 @@ public class CouponPaymentEodService : ICouponPaymentEodService
         });
 
         // Validate balance
-        var totalDebits  = journal.debitEntries.Sum(d => d.debitAmount);
+        var totalDebits = journal.debitEntries.Sum(d => d.debitAmount);
         var totalCredits = journal.creditEntries.Sum(c => c.creditAmount);
         if (Math.Abs(totalDebits - totalCredits) > BalanceTolerance)
             throw new ValidationException(

@@ -19,6 +19,7 @@ namespace RetailCore_Securities_Management.Service.Features.SubPortfolioFeature
         private readonly IGenericRepository<SecurityBooking> _repoBooking;
         private readonly IGenericRepository<Product> _repoProduct;
         private readonly ISecurityActivityLogService _activitylogService;
+        private readonly IPortfolioActivityLogService _activityplogService;
         private readonly ISubPortfolioRequestService _requestService;
 
         public SubPortfolioService(
@@ -26,12 +27,14 @@ namespace RetailCore_Securities_Management.Service.Features.SubPortfolioFeature
             IGenericRepository<SecurityBooking> repoBooking,
             IGenericRepository<Product> repoProduct,
             ISecurityActivityLogService activitylogService,
+            IPortfolioActivityLogService activityplogService,
             ISubPortfolioRequestService requestService)
         {
             _repo = repo;
             _repoBooking = repoBooking;
             _repoProduct = repoProduct;
             _activitylogService = activitylogService;
+            _activityplogService = activityplogService;
             _requestService = requestService;
         }
 
@@ -56,11 +59,12 @@ namespace RetailCore_Securities_Management.Service.Features.SubPortfolioFeature
 
             await _repo.UpdateAsync(subPortfolio);
 
-            await _activitylogService.AddLog(new() 
+            await _activityplogService.AddLog(new() 
             { 
                 Description = $"Sub-portfolio '{subPortfolio.SubPortfolioName}' ({subPortfolio.SubPortfolioCode}) deleted by {user.FullName}",
                 SecurityBookingId = null,
-                SecurityBookingRequestId = null
+                SecurityBookingRequestId = null,
+                SubPortfolioId = subPortfolio.Id
             });
 
             return new AppResponse<bool>(true, "Sub-portfolio deleted successfully", null);
@@ -84,11 +88,12 @@ namespace RetailCore_Securities_Management.Service.Features.SubPortfolioFeature
 
             await _repo.UpdateAsync(subPortfolio);
 
-            await _activitylogService.AddLog(new() 
+            await _activityplogService.AddLog(new() 
             { 
                 Description = $"Sub-portfolio '{subPortfolio.SubPortfolioName}' ({subPortfolio.SubPortfolioCode}) activated by {user.FullName}",
                 SecurityBookingId = null,
-                SecurityBookingRequestId = null
+                SecurityBookingRequestId = null,
+                SubPortfolioId = subPortfolio.Id
             });
 
             return new AppResponse<bool>(true, "Sub-portfolio activated successfully", null);
@@ -415,8 +420,8 @@ namespace RetailCore_Securities_Management.Service.Features.SubPortfolioFeature
                         SettledBookValue = settledBookValue,
                         UnsettledBookValue = unsettledBookValue,
                         TotalBookValue = totalBookValue,
-                        WeightedAveragePrice = Math.Round(weightedAveragePrice, 2),
-                        WeightedAverageDirtyPrice = Math.Round(weightedAverageDirtyPrice, 2)
+                        WeightedAveragePrice = Math.Round(weightedAveragePrice, 12), // was 2
+                        WeightedAverageDirtyPrice = Math.Round(weightedAverageDirtyPrice, 12) // was 2
                     };
                 })
                 .ToList();
@@ -488,9 +493,9 @@ namespace RetailCore_Securities_Management.Service.Features.SubPortfolioFeature
                         SettledBookValue = settledBookValue,
                         UnsettledBookValue = unsettledBookValue,
                         TotalBookValue = totalBookValue,
-                        WeightedAveragePrice = Math.Round(weightedAveragePrice, 2),
-                        WeightedAverageDirtyPrice = Math.Round(weightedAverageDirtyPrice, 2),
-                        Yield = Math.Round(weightedAverageYield, 2)
+                        WeightedAveragePrice = Math.Round(weightedAveragePrice, 12), // was 2
+                        WeightedAverageDirtyPrice = Math.Round(weightedAverageDirtyPrice, 12), // was 2
+                        Yield = Math.Round(weightedAverageYield, 12) // was 2
                     };
                 })
                 .ToList();

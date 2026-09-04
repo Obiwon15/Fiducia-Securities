@@ -1,8 +1,9 @@
-﻿using RetailCore_Securities_Management.Domain.Common;
+using RetailCore_Securities_Management.Domain.Common;
 using RetailCore_Securities_Management.Domain.Entities;
 using RetailCore_Securities_Management.Domain.Entities.Booking;
 using RetailCore_Securities_Management.Domain.Models;
 using RetailCore_Securities_Management.Infrastructure;
+using RetailCore_Securities_Management.Service.Features.ActivityLogFeatures;
 using RetailCore_Securities_Management.Service.Features.CustomerPortfolioFeature.Model;
 using RetailCore_Securities_Management.Service.Features.CustomerPortfolioRequestFeature;
 using System.ComponentModel.DataAnnotations;
@@ -17,16 +18,22 @@ namespace RetailCore_Securities_Management.Service.Features.CustomerPortfolioFea
         private readonly IGenericRepository<SubAccount> _repoSubAccount;
         private readonly IGenericRepository<SubAccountRequest> _repoSubAccountRequest;
         private readonly IGenericRepository<SecurityTransaction> _repoSecurityTransaction;
+        private readonly IPortfolioActivityLogService _activitylogService;
 
-        public CustomerPortfolioService(IGenericRepository<CustomerPortfolio> customerRepo, IGenericRepository<CustomerPortfolioRequest> repoRequest,
-            IGenericRepository<SubAccount> repoSubAccount, IGenericRepository<SubAccountRequest> repoSubAccountRequest,
-            IGenericRepository<SecurityTransaction> repoSecurityTransaction)
+        public CustomerPortfolioService(
+            IGenericRepository<CustomerPortfolio> customerRepo,
+            IGenericRepository<CustomerPortfolioRequest> repoRequest,
+            IGenericRepository<SubAccount> repoSubAccount,
+            IGenericRepository<SubAccountRequest> repoSubAccountRequest,
+            IGenericRepository<SecurityTransaction> repoSecurityTransaction,
+            IPortfolioActivityLogService activitylogService)
         {
             _customerRepo = customerRepo;
             _repoRequest = repoRequest;
             _repoSubAccount = repoSubAccount;
             _repoSubAccountRequest = repoSubAccountRequest;
             _repoSecurityTransaction = repoSecurityTransaction;
+            _activitylogService = activitylogService;
         }
 
         public async Task<AppResponse<Guid>> AddCustomerPortfolio(CustomerPortfolioModel model, AppUser user)
@@ -209,6 +216,8 @@ namespace RetailCore_Securities_Management.Service.Features.CustomerPortfolioFea
             {
                 request.MetaInfo = JsonSerializer.Serialize(model, options);
                 request.RequestStatus = RequestStatus.InReview;
+                await _repoRequest.UpdateAsync(request);
+                await _activitylogService.AddLog(new() { Description = description, CustomerPortfolioId = null, CustomerPortfolioRequestId = request.Id });
             }
 
             return (true, "Request saved", request);
@@ -238,24 +247,22 @@ namespace RetailCore_Securities_Management.Service.Features.CustomerPortfolioFea
             if (user.Is_Super.ToLower() == "true")
             {
                 CustomerPortfolioMappers.RequestApprovalMapping(user, request);
-                //portfolio.State = ProductState.Active;
-                description = $"Portfolio created and approved for {custportfolio.FirstName}{custportfolio.LastName} by {user.FullName}";
+                description = $"Portfolio modification submitted and approved for {custportfolio.FirstName} {custportfolio.LastName} by {user.FullName}";
 
-                await _repoRequest.UpdateAsync(request);
+                request.CustomerPortfolioId = custportfolio.Id;
                 custportfolio.RequestId = request.Id;
+                await _repoRequest.UpdateAsync(request);
 
                 await _customerRepo.UpdateAsync(custportfolio);
-                request.CustomerPortfolioId = custportfolio.Id;
-                //await _activitylogService.AddLog(new() { Description = description, PortfolioCategoryId = portfolio.Id, PortfolioCategoryRequestId = request.Id });
+                await _activitylogService.AddLog(new() { Description = description, CustomerPortfolioId = custportfolio.Id, CustomerPortfolioRequestId = request.Id });
             }
             else
             {
                 request.MetaInfo = JsonSerializer.Serialize<CustomerPortfolioModel>(model, options);
                 request.RequestStatus = RequestStatus.InReview;
-                //portfolio.State = ProductState.Pending;
-                description = $"Portfolio {actiontype} submitted for {model.FirstName}{model.LastName} by {user.FullName}";
+                description = $"Portfolio {actiontype} submitted for {model.FirstName} {model.LastName} by {user.FullName}";
                 await _repoRequest.UpdateAsync(request);
-                //await _activitylogService.AddLog(new() { Description = description, PortfolioCategoryId = portfolio.Id, PortfolioCategoryRequestId = request.Id });
+                await _activitylogService.AddLog(new() { Description = description, CustomerPortfolioId = custportfolio.Id, CustomerPortfolioRequestId = request.Id });
             }
 
             return (true, "Request saved", request);

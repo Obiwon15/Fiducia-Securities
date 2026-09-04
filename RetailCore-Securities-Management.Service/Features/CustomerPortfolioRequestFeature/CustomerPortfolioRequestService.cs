@@ -26,13 +26,20 @@ namespace RetailCore_Securities_Management.Service.Features.CustomerPortfolioReq
         private readonly IGenericRepository<CustomerPortfolioRequest> _requestRepo;
         private readonly IGenericRepository<SubAccount> _subAccountRepository;
         private readonly IGenericRepository<SubAccountRequest> _subRequestRepo;
-        public CustomerPortfolioRequestService(IGenericRepository<CustomerPortfolio> customerPortfolioRepository, IGenericRepository<CustomerPortfolioRequest> requestRepo, 
-            IGenericRepository<SubAccount> subAccountRepository, IGenericRepository<SubAccountRequest> subRequestRepo)
+        private readonly IPortfolioActivityLogService _activitylogService;
+
+        public CustomerPortfolioRequestService(
+            IGenericRepository<CustomerPortfolio> customerPortfolioRepository,
+            IGenericRepository<CustomerPortfolioRequest> requestRepo,
+            IGenericRepository<SubAccount> subAccountRepository,
+            IGenericRepository<SubAccountRequest> subRequestRepo,
+            IPortfolioActivityLogService activitylogService)
         {
             _customerPortfolioRepository = customerPortfolioRepository;
             _requestRepo = requestRepo;
             _subAccountRepository = subAccountRepository;
             _subRequestRepo = subRequestRepo;
+            _activitylogService = activitylogService;
         }
 
 
@@ -52,11 +59,9 @@ namespace RetailCore_Securities_Management.Service.Features.CustomerPortfolioReq
 
             await _requestRepo.UpdateAsync(record);
 
-            // Add Audit value for log
-            var options = new JsonSerializerOptions { PropertyNamingPolicy = JsonNamingPolicy.CamelCase };
-            
-            return new AppResponse<bool>(true, "Request has been deleted", null);
+            await _activitylogService.AddLog(new() { Description = $"Customer Portfolio request deleted by {user.FullName}", CustomerPortfolioId = record.CustomerPortfolioId, CustomerPortfolioRequestId = record.Id, InitiatorName = record.Created_By, InitiatorId = record.Created_By_Id });
 
+            return new AppResponse<bool>(true, "Request has been deleted", null);
         }
 
         public async Task<AppResponse<bool>> ApproveRequest(Guid requestId, AppUser user)
@@ -90,27 +95,7 @@ namespace RetailCore_Securities_Management.Service.Features.CustomerPortfolioReq
 
             }
 
-
-
-            // Add Audit value for log
-            // Get product details for logging
-            var options = new JsonSerializerOptions { PropertyNamingPolicy = JsonNamingPolicy.CamelCase };
-            //var productName = "";
-            //if (record.ProductId != null)
-            //{
-            //    var productRecord = await _repoProduct.GetByIdAsync(record.InvestementProductId.Value);
-            //    productName = productRecord.ProductName;
-            //}
-            //string auditLogJson = JsonSerializer.Serialize<AuditLogDTO>(new AuditLogDTO
-            //{
-            //    productId = record.ProductId == null ? "" : record.ProductId.ToString(),
-            //    productName = productName,
-            //    productType = record.ProductType == null ? "" : record.ProductType.ToString(),
-            //    investmentProductRequest = record,
-            //    prevInvestmentProductRequest = oldRecordValue,
-            //}, options);
-
-            return new AppResponse<bool>(true, $"Customer Portfolio {record.RequestType.ToString()} approved", null);
+            return new AppResponse<bool>(true, $"Customer Portfolio {record.RequestType} approved", null);
         }
 
         public async Task<AppResponse<bool>> RejectRequest(Guid requestId, AppUser user, RejectRequestModel model)
@@ -161,18 +146,9 @@ namespace RetailCore_Securities_Management.Service.Features.CustomerPortfolioReq
             rejectrecord.LastComment = rejectmsg;
             await _requestRepo.UpdateAsync(rejectrecord);
 
-            //await _activitylogService.AddLog(new() { Description = rejectmsg, PortfolioCategoryId = rejectrecord?.PortfolioCategoryId, PortfolioCategoryRequestId = rejectrecord.Id });
+            await _activitylogService.AddLog(new() { Description = rejectmsg, CustomerPortfolioId = rejectrecord.CustomerPortfolioId, CustomerPortfolioRequestId = rejectrecord.Id, InitiatorName = rejectrecord.Created_By, InitiatorId = rejectrecord.Created_By_Id });
 
-            var options = new JsonSerializerOptions { PropertyNamingPolicy = JsonNamingPolicy.CamelCase };
-            var customerName = $"";
-            if (rejectrecord.CustomerPortfolioId != null)
-            {
-                var custRecord = await _customerPortfolioRepository.GetByIdAsync(rejectrecord.CustomerPortfolioId.Value);
-                customerName = custRecord.FirstName + " " + custRecord.LastName;
-            }
-           
-
-            return new AppResponse<bool>(true, $"Customer Portfolio {rejectrecord.RequestType.ToString()} rejected", null);
+            return new AppResponse<bool>(true, $"Customer Portfolio {rejectrecord.RequestType} rejected", null);
         }
 
 
@@ -190,8 +166,7 @@ namespace RetailCore_Securities_Management.Service.Features.CustomerPortfolioReq
 
             await _requestRepo.UpdateAsync(request);
             await _customerPortfolioRepository.UpdateAsync(portfolioCustomer);
-            //await _activitylogService.AddLog(new() { Description = description, PortfolioCategoryId = portfolioCategory.Id, PortfolioCategoryRequestId = request.Id });
-
+            await _activitylogService.AddLog(new() { Description = description, CustomerPortfolioId = portfolioCustomer.Id, CustomerPortfolioRequestId = request.Id, InitiatorName = request.Created_By, InitiatorId = request.Created_By_Id });
         }
 
         private async Task ApproveReactivation(CustomerPortfolioRequest request, AppUser user)
@@ -210,8 +185,7 @@ namespace RetailCore_Securities_Management.Service.Features.CustomerPortfolioReq
 
             await _requestRepo.UpdateAsync(request);
             await _customerPortfolioRepository.UpdateAsync(custp);
-            //await _activitylogService.AddLog(new() { Description = description, PortfolioCategoryId = portfolioCategory.Id, PortfolioCategoryRequestId = request.Id });
-
+            await _activitylogService.AddLog(new() { Description = description, CustomerPortfolioId = custp.Id, CustomerPortfolioRequestId = request.Id, InitiatorName = request.Created_By, InitiatorId = request.Created_By_Id });
         }
 
         private async Task ApproveCreation(CustomerPortfolioRequest request, AppUser user)
@@ -273,6 +247,8 @@ namespace RetailCore_Securities_Management.Service.Features.CustomerPortfolioReq
 
                 await _requestRepo.UpdateAsync(request);
 
+                await _activitylogService.AddLog(new() { Description = $"Sub-account creation approved by {user.FullName}", CustomerPortfolioId = model.Id, CustomerPortfolioRequestId = request.Id, InitiatorName = request.Created_By, InitiatorId = request.Created_By_Id });
+
             }
             else
             {
@@ -297,10 +273,10 @@ namespace RetailCore_Securities_Management.Service.Features.CustomerPortfolioReq
                 request.RequestStatus = RequestStatus.Approved;
 
                 await _requestRepo.UpdateAsync(request);
+
+                await _activitylogService.AddLog(new() { Description = $"Customer Portfolio creation approved by {user.FullName}", CustomerPortfolioId = customerPortfolio.Id, CustomerPortfolioRequestId = request.Id, InitiatorName = request.Created_By, InitiatorId = request.Created_By_Id });
             }
         }
-
-
 
         private async Task ApproveModification(CustomerPortfolioRequest request, AppUser user)
         {
@@ -325,9 +301,7 @@ namespace RetailCore_Securities_Management.Service.Features.CustomerPortfolioReq
             await _customerPortfolioRepository.UpdateAsync(customerportfolio);
             await _requestRepo.UpdateAsync(request);
 
-
-            //await _activitylogService.AddLog(new() { Description = description, PortfolioCategoryId = portfoliocategory.Id, PortfolioCategoryRequestId = request.Id });
-
+            await _activitylogService.AddLog(new() { Description = description, CustomerPortfolioId = customerportfolio.Id, CustomerPortfolioRequestId = request.Id, InitiatorName = request.Created_By, InitiatorId = request.Created_By_Id });
         }
 
         //private async Task ApproveSubAccountModification(SubAccountRequest request, AppUser user)

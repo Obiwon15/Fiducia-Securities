@@ -4,6 +4,7 @@ using RetailCore_Securities_Management.Domain.Common;
 using RetailCore_Securities_Management.Domain.Entities;
 using RetailCore_Securities_Management.Domain.Entities.Booking;
 using RetailCore_Securities_Management.Domain.Entities.GLMapping;
+using RetailCore_Securities_Management.Domain.Entities.MarkToMarket;
 using RetailCore_Securities_Management.Domain.Models;
 using RetailCore_Securities_Management.Infrastructure;
 using RetailCore_Securities_Management.Service.Features.AccountEntryFeature;
@@ -39,12 +40,13 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
         private readonly IGenericRepository<PledgeInstrument> _repoPledgeInstruments;
         private readonly IJournalPostService _journalPostService;
         private readonly IGenericRepository<PortfolioCategory> _repoPortfolioCategory;
+        private readonly IGenericRepository<MarkToMarketInstrument> _mtmInstrumentRepo;
         private readonly ICustomerPortfolioService _customerPortfolioService;
         private readonly IHttpHelper _htppHelper;
         private readonly ILogger<SecurityBookingRequestService> _logger;
         private readonly ICustomerTradeService _customerTradeService;
 
-        public SecurityBookingRequestService(IGenericRepository<SecurityBooking> securityBookingRepository, IGenericRepository<SecurityBookingRequest> securityBookingRequestRepository, ISecurityActivityLogService activitylogService, IGenericRepository<Product> repoProduct, IAccountEntry accountingEntry, IBondCalculationService calculator, IGenericRepository<SecurityTransaction> repoTransaction, IGenericRepository<SubAccount> repoSubAccount, IGenericRepository<CouponSchedule> securityCouponDates, IGenericRepository<CustomerSecurityBooking> customerBooking, IDiscountCalculatorService discountCalc, IGenericRepository<PledgeInstrument> repoPledgeInstruments, IJournalPostService journalPostService, IGenericRepository<PortfolioCategory> repoPortfolioCategory, ICustomerPortfolioService customerPortfolioService, IDiscountAccountEntry discountAccountEntry, IHttpHelper htppHelper, ILogger<SecurityBookingRequestService> logger, ICustomerTradeService customerTradeService)
+        public SecurityBookingRequestService(IGenericRepository<SecurityBooking> securityBookingRepository, IGenericRepository<SecurityBookingRequest> securityBookingRequestRepository, ISecurityActivityLogService activitylogService, IGenericRepository<Product> repoProduct, IAccountEntry accountingEntry, IBondCalculationService calculator, IGenericRepository<SecurityTransaction> repoTransaction, IGenericRepository<SubAccount> repoSubAccount, IGenericRepository<CouponSchedule> securityCouponDates, IGenericRepository<CustomerSecurityBooking> customerBooking, IDiscountCalculatorService discountCalc, IGenericRepository<PledgeInstrument> repoPledgeInstruments, IJournalPostService journalPostService, IGenericRepository<PortfolioCategory> repoPortfolioCategory, ICustomerPortfolioService customerPortfolioService, IDiscountAccountEntry discountAccountEntry, IHttpHelper htppHelper, ILogger<SecurityBookingRequestService> logger, ICustomerTradeService customerTradeService, IGenericRepository<MarkToMarketInstrument> mtmInstrumentRepo)
         {
             _securityBookingRepository = securityBookingRepository;
             _repo = securityBookingRequestRepository;
@@ -65,6 +67,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
             _htppHelper = htppHelper;
             _logger = logger;
             _customerTradeService = customerTradeService;
+            mtmInstrumentRepo = mtmInstrumentRepo;
         }
 
         public async Task<AppResponse<bool>> Delete(Guid requestId, AppUser user)
@@ -148,6 +151,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
 
             await _repo.UpdateAsync(record);
 
+            await _activitylogService.AddLog(new() { Description = $"Security booking withdrawn to draft by {user.FullName}", SecurityBookingId = record.SecurityBookingId, SecurityBookingRequestId = record.Id, MakerName = record.Created_By, MakerId = record.Created_By_Id });
 
             return new AppResponse<Guid>(record.Id, "Request saved as draft", null);
         }
@@ -196,7 +200,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
             rejectrecord.LastComment = rejectmsg;
             await _repo.UpdateAsync(rejectrecord);
 
-            await _activitylogService.AddLog(new() { Description = rejectmsg, SecurityBookingId = rejectrecord?.SecurityBookingId, SecurityBookingRequestId = rejectrecord.Id });
+            await _activitylogService.AddLog(new() { Description = rejectmsg, SecurityBookingId = rejectrecord?.SecurityBookingId, SecurityBookingRequestId = rejectrecord.Id, MakerName = rejectrecord.Created_By, MakerId = rejectrecord.Created_By_Id });
 
             return new AppResponse<bool>(true, $"Security booking {rejectrecord.RequestType.ToString()} rejected", null);
         }
@@ -244,8 +248,15 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
             bool existed = false;
 
             var existingSecurity = await _securityBookingRepository.GetBy(c => c.SecurityCode == product.SecurityCode && c.Portfolio_Type_Category == model.Portfolio_Type_Category && c.SubPortfolioId == model.SubPortfolioId);
+            //if (existingSecurity is null || securityBooking.SettlementStatus == SettlementStatus.UnSettled)
 
-            if (existingSecurity is null || securityBooking.SettlementStatus == SettlementStatus.UnSettled)
+            // Consolidate future (unsettled) INTEREST-BEARING buys into the existing position rather
+            // than fragmenting the holding into a separate booking per lot. The pending quantity is
+            // tracked in SecurityBooking.UnsettledFaceValue and moved into the live position by the
+            // settlement engine when it settles. Discount instruments keep their prior behaviour.
+            if (existingSecurity is null
+                || (securityBooking.SettlementStatus == SettlementStatus.UnSettled
+                    && product.ProductType != ProductType.InterestBearing))
             {
                 description = $"Security purchase created and approved for {securityBooking.BookingType.ToString()} by {user.FullName}";
                 securityBooking.Created_By = request.Created_By;
@@ -350,7 +361,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
             request.LastComment = $"Solo Trade approved by {user.FullName}";
             await _repo.UpdateAsync(request);
 
-            await _activitylogService.AddLog(new() { Description = description, SecurityBookingId = securityBooking.Id, SecurityBookingRequestId = request.Id });
+            await _activitylogService.AddLog(new() { Description = description, SecurityBookingId = securityBooking.Id, SecurityBookingRequestId = request.Id, MakerName = request.Created_By, MakerId = request.Created_By_Id });
         }
 
         private async Task<string> BookInterestBearingInstrumentForSoloTrade(SecurityBookingRequest request, AppUser user, string token, NewBookingModel model, SecurityBooking securityBooking, Product product, string description, bool existed, SecurityBooking existingSecurity, string fmdqAccount, string commissionAccount, string custodyChargeAccount, string secAndFmdqAccount)
@@ -761,7 +772,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
 
             await _repo.UpdateAsync(request);
 
-            await _activitylogService.AddLog(new() { Description = "Third Party Settlement approved successfully", SecurityBookingRequestId = request.Id });
+            await _activitylogService.AddLog(new() { Description = "Third Party Settlement approved successfully", SecurityBookingRequestId = request.Id, MakerName = request.Created_By, MakerId = request.Created_By_Id });
 
         }
 
@@ -1118,7 +1129,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                 DiscountRate = model.DiscountRate.Value,
                 ValueDate = model.ValueDate.Value,
                 MaturityDate = product.MaturityDate,
-            }).Data;
+            }, isSystem: true).Data;
 
             model.AccruedInterest = calc.AccruedInterest;
             model.DirtyPrice = calc.DirtyPrice;
@@ -1543,7 +1554,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
             if (model.BookingType == BookingType.Customer && !securityTransaction.IsFutureTransaction)
                 await UpdateCustomerSecurityPosition(securityTransaction);
 
-            await _activitylogService.AddLog(new() { Description = description, SecurityBookingId = securityBooking.Id, SecurityBookingRequestId = request.Id });
+            await _activitylogService.AddLog(new() { Description = description, SecurityBookingId = securityBooking.Id, SecurityBookingRequestId = request.Id, MakerName = request.Created_By, MakerId = request.Created_By_Id });
             return description;
         }
 
@@ -1604,7 +1615,8 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
         }
 
         // Helper method to update booking values for new or future transactions
-        private void UpdateBookingForNewTransaction(NewBookingModel model, SecurityBooking securityBooking, SecurityTransaction securityTransaction, CalcInvestmentBondResponse calc)
+        //private void UpdateBookingForNewTransaction(NewBookingModel model, SecurityBooking securityBooking, SecurityTransaction securityTransaction, CalcInvestmentBondResponse calc)
+        private void UpdateBookingForNewTransaction(NewBookingModel model, SecurityBooking securityBooking, SecurityTransaction securityTransaction, CalcInvestmentBondResponse calc, bool existed = false)
         {
             var faceValue = model.FaceValue.Value;
             var consideration = model.Consideration.Value;
@@ -1630,26 +1642,71 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                 securityTransaction.Premium = cleanValue - faceValue;
             }
 
-            // For future/unsettled transactions, DON'T update portfolio balances
+            //// For future/unsettled transactions, DON'T update portfolio balances
+            //if (securityTransaction.IsFutureTransaction)
+            //{
+            //    // Set booking to zero/pending state
+            //    securityBooking.FaceValue = faceValue;
+            //    securityBooking.Position = faceValue;
+            //    securityBooking.Consideration = consideration;
+            //    securityBooking.BookValue = securityTransaction.BookValue;
+            //    securityBooking.WeightedAverage = 0;
+            //    securityBooking.Premium = securityTransaction.Premium;
+            //    securityBooking.Discount = securityTransaction.Discount;
+            //    securityBooking.Discount_Premium = calc.DiscountPremiumAmount;
+
+            //    // Store trade details for reference (but not as portfolio state)
+            //    securityBooking.Price = model.Price.Value;
+            //    securityBooking.DirtyPrice = model.DirtyPrice.Value;
+            //    securityBooking.AccruedInterest = model.AccruedInterest.Value;
+            //    securityBooking.SettlementStatus = SettlementStatus.UnSettled;
+
+            //    return;  // Exit early - no portfolio update
+            //}
+
+            // Future/unsettled buy: record the PENDING quantity only. The live settled position
+            // (FaceValue / BookValue / WeightedAverage) is advanced by the settlement engine when
+            // the trade settles on its value date (SettlementProcessor.ApplyBuyToHolding), which
+            // also moves the quantity out of UnsettledFaceValue. This is correct for both a brand-new
+            // pending-only booking (settled FaceValue starts at 0) and a future lot added to an
+            // existing settled position (the settled figures are left untouched here).
             if (securityTransaction.IsFutureTransaction)
             {
-                // Set booking to zero/pending state
-                securityBooking.FaceValue = faceValue;
-                securityBooking.Position = faceValue;
-                securityBooking.Consideration = consideration;
-                securityBooking.BookValue = securityTransaction.BookValue;
-                securityBooking.WeightedAverage = 0;
-                securityBooking.Premium = securityTransaction.Premium;
-                securityBooking.Discount = securityTransaction.Discount;
-                securityBooking.Discount_Premium = calc.DiscountPremiumAmount;
+                // A brand-new booking whose first lot is a future buy has NOTHING settled yet, but
+                // MapToBooking pre-set FaceValue/Position/Consideration to this lot's values. Reset the
+                // SETTLED figures to 0 so FaceValue holds only the settled quantity and UnsettledFaceValue
+                // holds only the pending quantity (no overlap, no settlement double-count). Settlement
+                // advances the settled figures when the lot settles. For an EXISTING position, leave its
+                // settled figures untouched — the new lot is added to UnsettledFaceValue only.
+                if (!existed)
+                {
+                    securityBooking.FaceValue = 0m;
+                    securityBooking.Position = 0m;
+                    securityBooking.Consideration = 0m;
+                    securityBooking.BookValue = 0m;
+                    securityBooking.Premium = 0m;
+                    securityBooking.Discount = 0m;
+                    securityBooking.Discount_Premium = 0m;
+                    securityBooking.WeightedAverage = 0m;
+                }
 
-                // Store trade details for reference (but not as portfolio state)
+                securityBooking.UnsettledFaceValue += faceValue;
+
+                // Pending book value — mirrors UnsettledFaceValue so book/market value can be split the
+                // same way (settlement moves this into the settled BookValue when the lot settles).
+                securityBooking.UnsettledBookValue += securityTransaction.BookValue;
+
+                // Store trade-detail refs so a brand-new pending-only position has something to show.
                 securityBooking.Price = model.Price.Value;
                 securityBooking.DirtyPrice = model.DirtyPrice.Value;
                 securityBooking.AccruedInterest = model.AccruedInterest.Value;
-                securityBooking.SettlementStatus = SettlementStatus.UnSettled;
 
-                return;  // Exit early - no portfolio update
+                // Only mark the booking Unsettled when nothing has settled yet — never downgrade an
+                // existing settled position that is merely taking on a pending lot.
+                if (securityBooking.FaceValue == 0m)
+                    securityBooking.SettlementStatus = SettlementStatus.UnSettled;
+
+                return;  // Exit early - settled portfolio state is advanced at settlement
             }
 
             // For settled transactions, update portfolio balances
@@ -1724,6 +1781,25 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                 case Portfolio_Type_Category.Amortized_Cost:
                     throw new ValidationException("Short selling is not allowed for HTM (Amortised Cost) portfolios.");
             }
+        }
+
+        // Orphaned-trade guard. Every trade booked through this service creates a SecurityBooking, so its
+        // SecurityBookingId must be non-empty — a trade persisted with Guid.Empty can never be joined to a
+        // position and vanishes from every holdings screen. The historical cause (securityBooking.Id =
+        // new Guid() for future trades) is fixed; this detects any regression loudly without breaking a
+        // booking. (CASA customer trades legitimately have no SecurityBooking — they use
+        // CustomerSecuritiesHolding via CustomerTradeService, a different path, and never reach here.)
+        private async Task PersistSecurityTransactionGuarded(SecurityTransaction txn)
+        {
+            if (txn.SecurityBookingId == Guid.Empty)
+                _logger.LogError(
+                    "Orphaned-trade guard: SecurityTransaction {TxnId} ({Code}) is being saved with an EMPTY " +
+                    "SecurityBookingId — it will not link to any position/holding. BookingType={BookingType}, " +
+                    "TxnType={TxnType}, Future={Future}, RequestId={RequestId}.",
+                    txn.Id, txn.SecurityCode, txn.BookingType, txn.BookingTransactionType,
+                    txn.IsFutureTransaction, txn.SecurityBookingRequestId);
+
+            await _repoTransaction.AddAsync(txn);
         }
 
         // Helper method to handle error cleanup
@@ -1913,6 +1989,57 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                         await _accountingEntry.Fvoci_LongplusSell(securityBooking.Id, request.Id, user, securityTransaction, token, securityBooking);
                     break;
             }
+            // Seed a day-0 market price for a newly-booked FVPL/FVOCI instrument (auto-active) so its
+            // FIRST Valuation EOD has a price to mark against instead of failing Failed_Missing_Price and
+            // blocking Snapshot & Freeze. Idempotent — only when the instrument has no active price yet.
+            await SeedMarkToMarketPrice(securityBooking);
+        }
+
+        /// <summary>
+        /// Seed a day-0 market price for a newly-booked FVPL/FVOCI instrument from its trade CLEAN price,
+        /// so the instrument is never "unpriced" on its first Valuation EOD (unrealised movement ≈ 0 —
+        /// correct for a fresh position; the trade price IS the fair value at acquisition). Auto-active
+        /// (no maker-checker for the seed); a later approved market price supersedes it by RevaluationDate
+        /// (newest-wins). Idempotent: only when the instrument has no active price yet — the market feed /
+        /// manual uploads take over from there. Never breaks the booking (failure just leaves the
+        /// pre-existing "upload a price first" behaviour).
+        /// </summary>
+        private async Task SeedMarkToMarketPrice(SecurityBooking booking)
+        {
+            if (booking is null) return;
+            if (booking.Portfolio_Type_Category != Portfolio_Type_Category.FVPL &&
+                booking.Portfolio_Type_Category != Portfolio_Type_Category.FVOCI)
+                return;                                   // only FVPL/FVOCI are marked to market
+            if (string.IsNullOrWhiteSpace(booking.SecurityName) || booking.Price <= 0)
+                return;
+
+            try
+            {
+                var existing = await _mtmInstrumentRepo.GetBy(m =>
+                    m.InstrumentName == booking.SecurityName && m.IsActive && !m.Deleted);
+                if (existing != null) return;             // already priced — don't overwrite the market price
+
+                await _mtmInstrumentRepo.AddAsync(new MarkToMarketInstrument
+                {
+                    Id = Guid.NewGuid(),
+                    InstrumentName = booking.SecurityName, // matches Product.SecurityName — the MTM lookup key
+                    NewPrice = booking.Price,              // trade clean price = fair value at acquisition
+                    CurrentPrice = booking.Price,
+                    PreviousPrice = booking.Price,
+                    RevaluationDate = booking.ValueDate,
+                    ProductType = booking.ProductType,
+                    IsActive = true,                       // auto-active per the agreed policy
+                    Created_By = booking.Created_By
+                });
+
+                _logger.LogInformation(
+                    "Seeded day-0 MTM price for {Instrument} at {Price} from the trade — no prior active price.",
+                    booking.SecurityName, booking.Price);
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "Failed to seed day-0 MTM price for {Instrument}", booking.SecurityName);
+            }
         }
 
         #region ProcessSellTransaction - CORRECTED
@@ -1930,6 +2057,22 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
         /// </summary>
         private async Task ProcessSellTransaction(SecurityBookingRequest request, SecurityBooking securityBooking, SecurityTransaction securityTransaction, NewBookingModel model, AppUser user, string token, CalcInvestmentBondResponse calc, bool existed, SecurityBooking existingSecurity)
         {
+            // Shorts are only permitted in FVPL. Reject a counter-party sell that would create or extend
+            // a short in FVOCI / HTM — you cannot short a hold-to-collect (Amortised) or OCI position.
+            // Checked against the TOTAL held quantity (settled + pending buys) so selling against a lot
+            // that is still settling is allowed, but a genuine net short is refused at booking time
+            // instead of silently creating a negative-face position that only blocks the EOD freeze gate.
+            if (securityTransaction.BookingType == BookingType.CouterParty
+                && model.Portfolio_Type_Category != Portfolio_Type_Category.FVPL)
+            {
+                var heldQty = (existingSecurity?.FaceValue ?? 0m) + (existingSecurity?.UnsettledFaceValue ?? 0m);
+                if (securityTransaction.FaceValue > heldQty)
+                    throw new ValidationException(
+                        $"Cannot short a {model.Portfolio_Type_Category} position. This sell of " +
+                        $"{securityTransaction.FaceValue:N0} exceeds the held quantity of {heldQty:N0} " +
+                        $"for {securityBooking.SecurityName}. Short positions are only allowed in FVPL.");
+            }
+
             // Future-dated trades: do NOT post GL journals at booking time.
             // The settlement processor picks up these trades on their value date
             // (via the !IsJournalPosted filter) and posts the journal then.
@@ -2028,7 +2171,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                     CurrrentDiscountPremiumAmount = existingSecurity.Discount_Premium,
                     ValueDate = model.ValueDate.Value,
                     MaturityDate = product.MaturityDate,
-                }).Data;
+                }, isSystem: true).Data;
 
                 longSaleTransaction.Consideration = longCalc.BondConsideration;
                 longSaleTransaction.AccruedInterest = longCalc.AccruedInterest;
@@ -2061,7 +2204,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                     Interval = product.CouponFrequency,
                     ValueDate = model.ValueDate.Value,
                     MaturityDate = product.MaturityDate,
-                }).Data;
+                }, isSystem: true).Data;
 
                 shortSaleTransaction.Consideration = shortCalc.BondConsideration;
                 shortSaleTransaction.AccruedInterest = shortCalc.AccruedInterest;
@@ -2215,7 +2358,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                 Interval = product.CouponFrequency,
                 ValueDate = model.ValueDate.Value,
                 MaturityDate = product.MaturityDate,
-            }).Data;
+            }, isSystem: true).Data;
 
             // Update model with calculated values
             model.AccruedInterest = calc.AccruedInterest;
@@ -2232,6 +2375,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                 await SubAccountChecks(model.SubAccountId.Value, securityTransaction.Consideration, securityTransaction.BookingType, securityTransaction.BookingTransactionType);
             }
 
+            /*
             // Handle new booking or future transaction
             if (!existed || securityTransaction.IsFutureTransaction)
             {
@@ -2242,6 +2386,36 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                 await _securityBookingRepository.AddAsync(securityBooking);
                 request.SecurityBookingId = securityBooking.Id;
             }
+            */
+
+            // Handle: (a) a brand-new booking, (b) a future buy added to an existing position, or
+            // (c) an additional settled buy on an existing position.
+            if (!existed)
+            {
+                if (model.DirtyPrice is null || model.AccruedInterest is null || model.Price is null)
+                    throw new ValidationException("Required pricing values (DirtyPrice, AccruedInterest, Price) cannot be null");
+                
+                UpdateBookingForNewTransaction(model, securityBooking, securityTransaction, calc, existed);
+                
+                await _securityBookingRepository.AddAsync(securityBooking);
+                request.SecurityBookingId = securityBooking.Id;
+            }
+            else if (securityTransaction.IsFutureTransaction)
+            {
+                // Future buy into an existing position: accumulate the pending quantity on the
+                // existing booking (UpdateBookingForNewTransaction's future branch); the settled
+                // position is advanced at settlement. The booking is persisted by the UpdateAsync
+                // calls below — no AddAsync (it already exists).
+                if (model.DirtyPrice is null || model.AccruedInterest is null || model.Price is null)
+                    throw new ValidationException("Required pricing values (DirtyPrice, AccruedInterest, Price) cannot be null");
+
+                description = $"future purchase added to existing position for {securityBooking.BookingType} by {user.FullName}";
+                securityBooking.Id = existingSecurity.Id;
+                //UpdateBookingForNewTransaction(model, securityBooking, securityTransaction, calc);
+                UpdateBookingForNewTransaction(model, securityBooking, securityTransaction, calc, existed);
+                request.SecurityBookingId = securityBooking.Id;
+            }
+
             else
             {
                 description = $"purchase of additional security created and approved for {securityBooking.BookingType} by {user.FullName}";
@@ -2315,7 +2489,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
             if (product.ProductType == ProductType.InterestBearing && !existed)
                 await CreateCouponSchedule(securityBooking, product, model.Portfolio_Type_Category.Value);
 
-            await _activitylogService.AddLog(new() { Description = description, SecurityBookingId = securityBooking.Id, SecurityBookingRequestId = request.Id });
+            await _activitylogService.AddLog(new() { Description = description, SecurityBookingId = securityBooking.Id, SecurityBookingRequestId = request.Id, MakerName = request.Created_By, MakerId = request.Created_By_Id });
 
             return description;
         }
@@ -2348,7 +2522,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
             await _securityBookingRepository.UpdateAsync(securityBooking);
             await _repo.UpdateAsync(request);
 
-            await _activitylogService.AddLog(new() { Description = description, SecurityBookingId = securityBooking.Id, SecurityBookingRequestId = request.Id });
+            await _activitylogService.AddLog(new() { Description = description, SecurityBookingId = securityBooking.Id, SecurityBookingRequestId = request.Id, MakerName = request.Created_By, MakerId = request.Created_By_Id });
         }
 
         private static string Approvemsg(RequestStatus status)
@@ -2543,13 +2717,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
             await _repo.UpdateAsync(request);
 
 
-            await _activitylogService.AddLog(new() { Description = description, SecurityBookingRequestId = request.Id });
-
-
-
-
-
-
+            await _activitylogService.AddLog(new() { Description = description, SecurityBookingRequestId = request.Id, MakerName = request.Created_By, MakerId = request.Created_By_Id });
         }
 
         private string GenerateJournalPostId(SecurityBooking booking, SecurityTransaction transaction, Product product)
@@ -2774,7 +2942,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
             }
 
             await HandleTPSBulkTransactionsUpload(request, user, model, securityBooking, product, description, existed, existingSecurity);
-            await _activitylogService.AddLog(new() { Description = "Third Party Settlement approved successfully (Pending posting)", SecurityBookingRequestId = request.Id });
+            await _activitylogService.AddLog(new() { Description = "Third Party Settlement approved successfully (Pending posting)", SecurityBookingRequestId = request.Id, MakerName = request.Created_By, MakerId = request.Created_By_Id });
 
             return securityBooking;
         }

@@ -147,7 +147,7 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
             // DR: Premium on HTM Securities = CleanValue − FV
             journal.AddDebitEntry(new()
             {
-                debitAccountNumber = glMapping.PremiumAccount,
+                debitAccountNumber = glMapping.Discount_PremiumAccount,
                 debitAmount = premium,
                 debitNarration = $"Premium on HTM Securities, {bookingInfo.SecurityName}{Suf(bookingInfo, "B")}"
             });
@@ -215,7 +215,7 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
                 var premium = cleanValue - faceValue;
                 journal.AddDebitEntry(new()
                 {
-                    debitAccountNumber = glMapping.PremiumAccount,
+                    debitAccountNumber = glMapping.Discount_PremiumAccount,
                     debitAmount = premium,
                     debitNarration = $"Premium on HTM Securities (Additional), {bookingInfo.SecurityName}{Suf(bookingInfo, "B")}"
                 });
