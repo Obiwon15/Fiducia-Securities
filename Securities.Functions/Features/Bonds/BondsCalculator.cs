@@ -12,7 +12,7 @@ namespace Securities.Functions.Features.Bonds
             try
             {
                 var accruedInterest = Financial.AccrInt(lastCouponDate.ToDateTime(TimeOnly.MinValue), nextCouponDate.ToDateTime(TimeOnly.MinValue), valueDate.ToDateTime(TimeOnly.MinValue), (double)rate, 100, (Frequency)frequency, (DayCountBasis)basis);
-                return (decimal)accruedInterest;
+                return Math.Round((decimal)accruedInterest, 12); // the library works in double, rounding here before it becomes a decimal so we dont carry over any floating point imprecision
             }
             catch (Exception ex)
             {
@@ -28,8 +28,8 @@ namespace Securities.Functions.Features.Bonds
             if (maturityDate > valueDate)
             {
                 couponRate = couponRate / 100;
-                yieldRate = (decimal)Financial.Yield(valueDate.ToDateTime(TimeOnly.MinValue), maturityDate.ToDateTime(TimeOnly.MinValue), 
-                    (double)couponRate, (double)cleanPrice, 100, (Frequency)interval, (DayCountBasis)countBasis);
+                yieldRate = Math.Round((decimal)Financial.Yield(valueDate.ToDateTime(TimeOnly.MinValue), maturityDate.ToDateTime(TimeOnly.MinValue), 
+                    (double)couponRate, (double)cleanPrice, 100, (Frequency)interval, (DayCountBasis)countBasis), 12); // the library works in double, rounding here before it becomes a decimal so we dont carry over any floating point imprecision
             }
             return yieldRate.Value;
         }
@@ -151,14 +151,14 @@ namespace Securities.Functions.Features.Bonds
             // Validation: recompute PV at the solved yield and check tolerance
             // Financial.Price returns clean price per 100 face at the given yield
             var couponRateDecimal = couponRate / 100m;
-            var priceCheck = (decimal)Financial.Price(
+            var priceCheck = Math.Round((decimal)Financial.Price(
                 valuationDate.ToDateTime(TimeOnly.MinValue),
                 maturityDate.ToDateTime(TimeOnly.MinValue),
                 (double)couponRateDecimal,
                 (double)portfolioEir,
                 100,
                 (Frequency)interval,
-                (DayCountBasis)countBasis);
+                (DayCountBasis)countBasis), 12); // rounding here before it goes into the PV check, same reason as above, the library gives back a double
 
             var pvCheck = totalFace * (priceCheck / 100m);
             var tolerance = 0.01m; // 1 kobo
