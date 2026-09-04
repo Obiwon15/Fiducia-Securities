@@ -12,3 +12,5 @@ f5a2fbc3e7dc09b3c09c3c8a1198d0d9abc72578:RetailCore-Securities-Management.Api/ap
 88f13d1869ad43deb4f6831412400395ac5ee42b:RetailCore-Securities-Management.Api/appsettings.json:db-connection-string-password:49
 d120e629ebba78ef65959a790ea586421e03f5d8:RetailCore-Securities-Management.Api/appsettings.json:db-connection-string-password:42
 d120e629ebba78ef65959a790ea586421e03f5d8:RetailCore-Securities-Management.Api/appsettings.json:db-connection-string-password:43
+6d4e947425fcf0fb175057c73b86f61ebd8ccb95:Securities-Jobs/appsettings.json:db-connection-string-password:39
+6d4e947425fcf0fb175057c73b86f61ebd8ccb95:RetailCore-Securities-Management.Api/appsettings.json:generic-api-key:70
