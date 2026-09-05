@@ -34,6 +34,7 @@
   </ItemGroup>
 
   <ItemGroup>
+    <ProjectReference Include="..\InterestBearingTrades.Tests\InterestBearingTrades.Tests.csproj" />
     <ProjectReference Include="..\RetailCore-Securities-Management.Infrastructure\RetailCore-Securities-Management.Infrastructure.csproj" />
     <ProjectReference Include="..\RetailCore-Securities-Management.Service\RetailCore-Securities-Management.Service.csproj" />
     <ProjectReference Include="..\RetailCore-Securities-Management.Tests\RetailCore-Securities-Management.Tests.csproj" />

@@ -1,0 +1,231 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Linq.Expressions;
+using System.Security.Claims;
+using System.Threading.Tasks;
+using Moq;
+using RetailCore_Securities_Management.Domain.Common;
+using RetailCore_Securities_Management.Domain.Entities;
+using RetailCore_Securities_Management.Domain.Entities.Booking;
+using RetailCore_Securities_Management.Domain.Models;
+using RetailCore_Securities_Management.Infrastructure;
+using RetailCore_Securities_Management.Service.Features.ActivityLogFeatures;
+using RetailCore_Securities_Management.Service.Features.ActivityLogFeatures.Models;
+using RetailCore_Securities_Management.Service.Features.CustomerPortfolioFeature;
+using RetailCore_Securities_Management.Service.Features.CustomerPortfolioFeature.Model;
+using Xunit;
+using ValidationException = System.ComponentModel.DataAnnotations.ValidationException;
+
+namespace RetailCore_Securities_Management.Tests.Tests
+{
+    /// <summary>
+    /// Unit tests for CustomerPortfolioService — customer (portfolio) creation/configuration and
+    /// sub-account creation. Real logic runs; the customer, request, sub-account, sub-account-request
+    /// and transaction repositories plus the activity log are mocked.
+    ///
+    /// Covers the create guards (one portfolio per CustomerId, sub-account endpoint routing), the draft
+    /// path, sub-account creation (parent existence, duplicate name, auto-approved build) and the
+    /// VerifyCustomerName duplicate/self-exclusion behaviour (whose null-check bug this fix corrects).
+    /// </summary>
+    public class CustomerPortfolioServiceTests
+    {
+        private readonly Mock<IGenericRepository<CustomerPortfolio>> _customerRepo = new();
+        private readonly Mock<IGenericRepository<CustomerPortfolioRequest>> _repoRequest = new();
+        private readonly Mock<IGenericRepository<SubAccount>> _repoSubAccount = new();
+        private readonly Mock<IGenericRepository<SubAccountRequest>> _repoSubAccountRequest = new();
+        private readonly Mock<IGenericRepository<SecurityTransaction>> _repoTx = new();
+        private readonly Mock<IPortfolioActivityLogService> _log = new();
+
+        private readonly CustomerPortfolioService _service;
+
+        private readonly List<CustomerPortfolio> _existing = new(); // for VerifyCustomerName
+        private CustomerPortfolio _customerById;                     // for Edit / AddSubAccount parent
+        private CustomerPortfolio _existingByCustomerId;            // for SaveRequest duplicate guard
+        private CustomerPortfolioRequest _requestById;
+        private SubAccount _existingSubAccount;                      // for AddSubAccount duplicate guard
+
+        private readonly List<CustomerPortfolio> _addedCustomers = new();
+        private readonly List<CustomerPortfolio> _updatedCustomers = new();
+        private readonly List<CustomerPortfolioRequest> _savedRequests = new();
+        private readonly List<SubAccount> _addedSubAccounts = new();
+        private readonly List<SubAccountRequest> _savedSubAccountRequests = new();
+
+        public CustomerPortfolioServiceTests()
+        {
+            _service = new CustomerPortfolioService(_customerRepo.Object, _repoRequest.Object, _repoSubAccount.Object,
+                _repoSubAccountRequest.Object, _repoTx.Object, _log.Object);
+
+            _customerRepo.Setup(r => r.GetAllQueryable(
+                    It.IsAny<Expression<Func<CustomerPortfolio, bool>>>(),
+                    It.IsAny<Func<IQueryable<CustomerPortfolio>, IOrderedQueryable<CustomerPortfolio>>>(),
+                    It.IsAny<Expression<Func<CustomerPortfolio, object>>[]>()))
+                .ReturnsAsync(() => _existing.AsQueryable());
+            _customerRepo.Setup(r => r.GetByIdAsync(It.IsAny<Guid>())).ReturnsAsync(() => _customerById);
+            _customerRepo.Setup(r => r.GetBy(It.IsAny<Expression<Func<CustomerPortfolio, bool>>>())).ReturnsAsync(() => _existingByCustomerId);
+            _repoRequest.Setup(r => r.GetByIdAsync(It.IsAny<Guid>())).ReturnsAsync(() => _requestById);
+            _repoSubAccount.Setup(r => r.GetBy(It.IsAny<Expression<Func<SubAccount, bool>>>())).ReturnsAsync(() => _existingSubAccount);
+
+            _customerRepo.Setup(r => r.AddAsync(It.IsAny<CustomerPortfolio>()))
+                .Callback<CustomerPortfolio>(c => _addedCustomers.Add(c)).ReturnsAsync((CustomerPortfolio c) => c);
+            _customerRepo.Setup(r => r.UpdateAsync(It.IsAny<CustomerPortfolio>()))
+                .Callback<CustomerPortfolio>(c => _updatedCustomers.Add(c)).Returns(Task.CompletedTask);
+            _repoRequest.Setup(r => r.AddAsync(It.IsAny<CustomerPortfolioRequest>()))
+                .Callback<CustomerPortfolioRequest>(r2 => _savedRequests.Add(r2)).ReturnsAsync((CustomerPortfolioRequest r2) => r2);
+            _repoRequest.Setup(r => r.UpdateAsync(It.IsAny<CustomerPortfolioRequest>()))
+                .Callback<CustomerPortfolioRequest>(r2 => _savedRequests.Add(r2)).Returns(Task.CompletedTask);
+            _repoSubAccount.Setup(r => r.AddAsync(It.IsAny<SubAccount>()))
+                .Callback<SubAccount>(s => _addedSubAccounts.Add(s)).ReturnsAsync((SubAccount s) => s);
+            _repoSubAccountRequest.Setup(r => r.AddAsync(It.IsAny<SubAccountRequest>()))
+                .Callback<SubAccountRequest>(s => _savedSubAccountRequests.Add(s)).ReturnsAsync((SubAccountRequest s) => s);
+            _log.Setup(l => l.AddLog(It.IsAny<NewPortFolioCategoryLogModel>())).Returns(Task.CompletedTask);
+        }
+
+        private static CustomerPortfolioModel Model(bool draft = false, bool isSubAccount = false)
+            => new CustomerPortfolioModel
+            {
+                FirstName = "Jane", LastName = "Doe", CustomerId = "CUST-1",
+                IsDraft = draft, IsSubAccount = isSubAccount
+            };
+
+        private static AddSubAccountModel SubModel(Guid parentId)
+            => new AddSubAccountModel { CustomerPortfolioId = parentId, Name = "Growth", Description = "d", Currency = "NGN", Amount = 1000m };
+
+        private static AppUser User(bool super = false)
+        {
+            var claims = new List<Claim>
+            {
+                new Claim(ClaimTypes.NameIdentifier, Guid.NewGuid().ToString()), // mappers do Guid.Parse
+                new Claim(ClaimTypes.Name, "Maker"),
+                new Claim("branch", "BR01"),
+                new Claim("branch_name", "Main"),
+                new Claim("branch_code", "B1"),
+                new Claim("is_super", super ? "true" : "false"),
+            };
+            return new AppUser(new ClaimsPrincipal(new ClaimsIdentity(claims)));
+        }
+
+        // ── Customer portfolio creation ──────────────────────────────────────────────
+
+        [Fact]
+        public async Task AddCustomerPortfolio_NonDraft_NewCustomer_SubmitsForReview()
+        {
+            _existingByCustomerId = null;
+
+            await _service.AddCustomerPortfolio(Model(), User(super: false));
+
+            Assert.Empty(_addedCustomers); // customer portfolios always go through review (no super auto-create)
+            Assert.Contains(_savedRequests, r => r.RequestStatus == RequestStatus.InReview);
+        }
+
+        [Fact]
+        public async Task AddCustomerPortfolio_CustomerAlreadyHasPortfolio_Throws()
+        {
+            _existingByCustomerId = new CustomerPortfolio { Id = Guid.NewGuid(), CustomerId = "CUST-1" };
+            await Assert.ThrowsAsync<ValidationException>(() => _service.AddCustomerPortfolio(Model(), User(super: false)));
+        }
+
+        [Fact]
+        public async Task AddCustomerPortfolio_IsSubAccount_NonDraft_RoutesToSubAccountEndpoint()
+        {
+            var ex = await Assert.ThrowsAsync<ValidationException>(() =>
+                _service.AddCustomerPortfolio(Model(isSubAccount: true), User(super: false)));
+            Assert.Contains("sub-account endpoint", ex.Message);
+        }
+
+        [Fact]
+        public async Task AddCustomerPortfolio_Draft_SavesDraftRequest()
+        {
+            await _service.AddCustomerPortfolio(Model(draft: true), User(super: false));
+
+            Assert.Empty(_addedCustomers);
+            Assert.Single(_savedRequests.Distinct());
+        }
+
+        // ── Sub-account creation ─────────────────────────────────────────────────────
+
+        [Fact]
+        public async Task AddSubAccount_ParentPortfolioNotFound_Throws()
+        {
+            _customerById = null;
+            await Assert.ThrowsAsync<ValidationException>(() => _service.AddSubAccount(SubModel(Guid.NewGuid()), User()));
+        }
+
+        [Fact]
+        public async Task AddSubAccount_DuplicateName_Throws()
+        {
+            var parentId = Guid.NewGuid();
+            _customerById = new CustomerPortfolio { Id = parentId };
+            _existingSubAccount = new SubAccount { Id = Guid.NewGuid(), Name = "Growth" };
+
+            var ex = await Assert.ThrowsAsync<ValidationException>(() => _service.AddSubAccount(SubModel(parentId), User()));
+            Assert.Contains("already exists", ex.Message);
+        }
+
+        [Fact]
+        public async Task AddSubAccount_Valid_CreatesApprovedSubAccountUnderParent()
+        {
+            var parentId = Guid.NewGuid();
+            _customerById = new CustomerPortfolio { Id = parentId };
+            _existingSubAccount = null;
+
+            var result = await _service.AddSubAccount(SubModel(parentId), User());
+
+            var sub = Assert.Single(_addedSubAccounts);
+            Assert.Equal(parentId, sub.CustomerPortfolioId);
+            Assert.Equal("Growth", sub.Name);
+            Assert.Equal(sub.Id, result.Data);
+            var req = Assert.Single(_savedSubAccountRequests);
+            Assert.Equal(RequestStatus.Approved, req.RequestStatus);
+        }
+
+        // ── Edit + VerifyCustomerName (bug fix) ──────────────────────────────────────
+
+        [Fact]
+        public async Task EditCustomerPortfolio_NotFound_Throws()
+        {
+            _customerById = null;
+            await Assert.ThrowsAsync<ValidationException>(() =>
+                _service.EditCustomerPortfolio(Guid.NewGuid(), Model(), User(super: false)));
+        }
+
+        [Fact]
+        public async Task EditCustomerPortfolio_NonSuper_SubmitsForReview()
+        {
+            // Regression guard: this used to always throw because VerifyCustomerName treated the
+            // never-null IQueryable as a duplicate. With no other customer of this name, edit proceeds.
+            var id = Guid.NewGuid();
+            _customerById = new CustomerPortfolio { Id = id, FirstName = "Jane", LastName = "Doe" };
+            _existing.Clear(); // no OTHER customer with this name
+
+            await _service.EditCustomerPortfolio(id, Model(), User(super: false));
+
+            Assert.Contains(_savedRequests, r => r.RequestStatus == RequestStatus.InReview);
+        }
+
+        [Fact]
+        public async Task VerifyCustomerName_NoDuplicate_ReturnsAvailable()
+        {
+            _existing.Clear();
+            Assert.True((await _service.VerifyCustomerName(
+                new VerifyCustomerPortfolioModel { FirstName = "New", LastName = "Person" })).Succeeded);
+        }
+
+        [Fact]
+        public async Task VerifyCustomerName_Duplicate_Throws()
+        {
+            _existing.Add(new CustomerPortfolio { Id = Guid.NewGuid(), FirstName = "Jane", LastName = "Doe" });
+            await Assert.ThrowsAsync<ValidationException>(() => _service.VerifyCustomerName(
+                new VerifyCustomerPortfolioModel { FirstName = "Jane", LastName = "Doe" }));
+        }
+
+        [Fact]
+        public async Task VerifyCustomerName_ExcludesSelfById()
+        {
+            var selfId = Guid.NewGuid();
+            _existing.Add(new CustomerPortfolio { Id = selfId, FirstName = "Jane", LastName = "Doe" });
+            Assert.True((await _service.VerifyCustomerName(
+                new VerifyCustomerPortfolioModel { FirstName = "Jane", LastName = "Doe", Id = selfId })).Succeeded);
+        }
+    }
+}

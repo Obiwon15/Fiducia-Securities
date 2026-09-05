@@ -29,7 +29,8 @@ namespace InterestBearingTrades.CompleteIntegrationTests
     /// Validates against Test Specifications:
     /// - Instrument: FGN 12.00% 2028 (TEST)
     /// - Day Count: Actual / 365
-    /// - Trade Date: 2026-01-31 (T+0)
+    /// - Trade Date: 2026-03-02 (30 days after the 2026-01-31 coupon — a T+0 trade
+    ///   ON a coupon date accrues 0 days, so the spec's 30-day AI needs an off-coupon date)
     /// - AI Factor: 0.0098630137
     ///
     /// Tests ALL accounting entry methods from AccountEntry.FVPL.Buy.cs:
@@ -48,7 +49,7 @@ namespace InterestBearingTrades.CompleteIntegrationTests
         private readonly Guid _subPortfolioId = Guid.NewGuid();
         private readonly Guid _portfolioCategoryId = Guid.NewGuid();
         private readonly Guid _customerPortfolioId = Guid.NewGuid();
-        private readonly DateOnly _tradeDate = new DateOnly(2026, 1, 31);
+        private readonly DateOnly _tradeDate = new DateOnly(2026, 3, 2);
         private readonly DateOnly _maturityDate = new DateOnly(2028, 1, 31);
 
         private readonly Mock<IGenericRepository<SecurityBooking>> _mockBookingRepo;
@@ -110,7 +111,7 @@ namespace InterestBearingTrades.CompleteIntegrationTests
                 Interval = SecurityPurchaseIntervals.SemiAnnually,
                 ValueDate = _tradeDate,
                 MaturityDate = _maturityDate,
-                DayCountBasis = CountBasis.Actual_Actual
+                DayCountBasis = CountBasis.Actual_365
             }).Data;
 
             // Act - Call YOUR ACTUAL LongBuy method
@@ -173,7 +174,7 @@ namespace InterestBearingTrades.CompleteIntegrationTests
                 Interval = SecurityPurchaseIntervals.SemiAnnually,
                 ValueDate = _tradeDate,
                 MaturityDate = _maturityDate,
-                DayCountBasis = CountBasis.Actual_Actual
+                DayCountBasis = CountBasis.Actual_365
             }).Data;
 
             decimal actualCleanValue = BondsCalculator.CalculateCleanValue(faceValue, price);
@@ -211,7 +212,7 @@ namespace InterestBearingTrades.CompleteIntegrationTests
                 Interval = SecurityPurchaseIntervals.SemiAnnually,
                 ValueDate = _tradeDate,
                 MaturityDate = _maturityDate,
-                DayCountBasis = CountBasis.Actual_Actual
+                DayCountBasis = CountBasis.Actual_365
             }).Data;
 
             // Act - Call YOUR ACTUAL LongBuy method
@@ -275,7 +276,7 @@ namespace InterestBearingTrades.CompleteIntegrationTests
                 Interval = SecurityPurchaseIntervals.SemiAnnually,
                 ValueDate = _tradeDate,
                 MaturityDate = _maturityDate,
-                DayCountBasis = CountBasis.Actual_Actual
+                DayCountBasis = CountBasis.Actual_365
             }).Data;
 
             // Act - Call YOUR ACTUAL LongBuy method
@@ -336,7 +337,7 @@ namespace InterestBearingTrades.CompleteIntegrationTests
                 Interval = SecurityPurchaseIntervals.SemiAnnually,
                 ValueDate = _tradeDate,
                 MaturityDate = _maturityDate,
-                DayCountBasis = CountBasis.Actual_Actual
+                DayCountBasis = CountBasis.Actual_365
             }).Data;
 
             // Act - Call YOUR ACTUAL AdditionalPurchase method
@@ -382,7 +383,7 @@ namespace InterestBearingTrades.CompleteIntegrationTests
                 Interval = SecurityPurchaseIntervals.SemiAnnually,
                 ValueDate = _tradeDate,
                 MaturityDate = _maturityDate,
-                DayCountBasis = CountBasis.Actual_Actual
+                DayCountBasis = CountBasis.Actual_365
             }).Data;
 
             decimal actualClean = BondsCalculator.CalculateCleanValue(faceValue, price);
@@ -475,7 +476,7 @@ namespace InterestBearingTrades.CompleteIntegrationTests
                 Interval = SecurityPurchaseIntervals.SemiAnnually,
                 ValueDate = _tradeDate,
                 MaturityDate = _maturityDate,
-                DayCountBasis = CountBasis.Actual_Actual
+                DayCountBasis = CountBasis.Actual_365
             }).Data;
 
             await _accountEntry.LongBuy(_bookingId, _requestId, CreateTestUser(), transaction, "test-token", calc);
@@ -646,7 +647,7 @@ namespace InterestBearingTrades.CompleteIntegrationTests
 
     public class JournalPostResponseValue
     {
-        public string transactionId { get; set; } = Guid.NewGuid().ToString();  
+        public string transactionId { get; set; } = Guid.NewGuid().ToString();
     }
 
     #endregion

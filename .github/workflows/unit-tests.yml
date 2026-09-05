@@ -1,0 +1,59 @@
+name: ✅ Unit Tests & Coverage
+
+# A focused, fast unit-test + coverage safety net. This runs ALONGSIDE the
+# existing build/scan/deploy pipeline (test-build-deploy.yml) — it does not
+# replace it. Its job is a single thing: build the solution, run every unit
+# test, and fail the run if any test fails.
+
+on:
+  pull_request:
+    branches: [dev, develop, qa, release]
+  push:
+    branches: [dev, develop, qa, release]
+
+# Cancel superseded runs on the same ref (e.g. a new push to a PR branch).
+concurrency:
+  group: unit-tests-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: Build, Test & Coverage
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup .NET 8 SDK
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 8.0.x
+
+      # Restore, build (Release), run all unit tests, collect coverage, and
+      # fail on any test failure — all via the same script developers run locally.
+      - name: Run unit tests + coverage
+        env:
+          CONFIG: Release
+        run: bash scripts/test.sh
+
+      # Keep the raw results (Cobertura XML + .trx) available for download and
+      # for downstream tooling (e.g. a coverage report generator in Stage 2).
+      - name: Upload coverage (Cobertura)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: coverage
+          path: '**/coverage.cobertura.xml'
+          if-no-files-found: warn
+
+      - name: Upload test results (.trx)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-results
+          path: 'TestResults/**/*.trx'
+          if-no-files-found: warn

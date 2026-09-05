@@ -174,7 +174,12 @@ namespace RetailCore_Securities_Management.Tests.Tests
         {
             var booking = BuildBooking(Portfolio_Type_Category.FVOCI, faceValue: 10_000_000m, bookValue: 10_000_000m, fairValue: 10_000_000m);
             booking.OciReserve = 50_000m; // pre-existing reserve balance
-            WireCommon(booking, price: 103m, gl: BuildGlMapping());
+            // GL mapping must be categorised FVOCI: the processor resolves the mapping by
+            // (booking.Portfolio_Type_Category, Sub_Category), so an FVPL-categorised mapping
+            // would not be found for an FVOCI booking and the holding would be skipped.
+            var gl = BuildGlMapping();
+            gl.Category = Portfolio_Type_Category.FVOCI;
+            WireCommon(booking, price: 103m, gl: gl);
 
             await _service.ProcessAsync(BuildRequest());
 

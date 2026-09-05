@@ -1354,7 +1354,12 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                     .Where(b => b.Portfolio_Type_Category == cat)
                     .ToList();
 
-                var bookValue = catBookings.Sum(BvOf);
+                // Book value must be the FULL position (settled + pending) so the per-category
+                // cards agree with this category's Portfolio Summary row and add up to the
+                // Bank Wide total — both of which use SettledBookOf + PendingBookOf (TotalBookOf).
+                // Using bare BvOf here undercounts any position that still has unsettled lots.
+                var bookValue = catBookings.Sum(TotalBookOf);
+                //var bookValue = catBookings.Sum(BvOf);
                 var mtmTotal = catBookings.Sum(b => b.Mtm_Adjustment_Amount);
                 var accruedInterest = catBookings.Sum(b => b.AccruedInterest);
 
