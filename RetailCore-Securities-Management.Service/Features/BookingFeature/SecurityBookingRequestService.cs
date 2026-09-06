@@ -46,7 +46,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
         private readonly ILogger<SecurityBookingRequestService> _logger;
         private readonly ICustomerTradeService _customerTradeService;
 
-        public SecurityBookingRequestService(IGenericRepository<SecurityBooking> securityBookingRepository, IGenericRepository<SecurityBookingRequest> securityBookingRequestRepository, ISecurityActivityLogService activitylogService, IGenericRepository<Product> repoProduct, IAccountEntry accountingEntry, IBondCalculationService calculator, IGenericRepository<SecurityTransaction> repoTransaction, IGenericRepository<SubAccount> repoSubAccount, IGenericRepository<CouponSchedule> securityCouponDates, IGenericRepository<CustomerSecurityBooking> customerBooking, IDiscountCalculatorService discountCalc, IGenericRepository<PledgeInstrument> repoPledgeInstruments, IJournalPostService journalPostService, IGenericRepository<PortfolioCategory> repoPortfolioCategory, ICustomerPortfolioService customerPortfolioService, IDiscountAccountEntry discountAccountEntry, IHttpHelper htppHelper, ILogger<SecurityBookingRequestService> logger, ICustomerTradeService customerTradeService, IGenericRepository<MarkToMarketInstrument> mtmInstrumentRepo)
+        public SecurityBookingRequestService(IGenericRepository<SecurityBooking> securityBookingRepository, IGenericRepository<SecurityBookingRequest> securityBookingRequestRepository, ISecurityActivityLogService activitylogService, IGenericRepository<Product> repoProduct, IAccountEntry accountingEntry, IBondCalculationService calculator, IGenericRepository<SecurityTransaction> repoTransaction, IGenericRepository<SubAccount> repoSubAccount, IGenericRepository<CouponSchedule> securityCouponDates, IGenericRepository<CustomerSecurityBooking> customerBooking, IDiscountCalculatorService discountCalc, IGenericRepository<PledgeInstrument> repoPledgeInstruments, IJournalPostService journalPostService, IGenericRepository<PortfolioCategory> repoPortfolioCategory, ICustomerPortfolioService customerPortfolioService, IDiscountAccountEntry discountAccountEntry, IHttpHelper htppHelper, ILogger<SecurityBookingRequestService> logger, ICustomerTradeService customerTradeService)
         {
             _securityBookingRepository = securityBookingRepository;
             _repo = securityBookingRequestRepository;
@@ -67,7 +67,6 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
             _htppHelper = htppHelper;
             _logger = logger;
             _customerTradeService = customerTradeService;
-            mtmInstrumentRepo = mtmInstrumentRepo;
         }
 
         public async Task<AppResponse<bool>> Delete(Guid requestId, AppUser user)
@@ -1992,7 +1991,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
             // Seed a day-0 market price for a newly-booked FVPL/FVOCI instrument (auto-active) so its
             // FIRST Valuation EOD has a price to mark against instead of failing Failed_Missing_Price and
             // blocking Snapshot & Freeze. Idempotent — only when the instrument has no active price yet.
-            await SeedMarkToMarketPrice(securityBooking);
+            //await SeedMarkToMarketPrice(securityBooking);
         }
 
         /// <summary>
@@ -2004,43 +2003,43 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
         /// manual uploads take over from there. Never breaks the booking (failure just leaves the
         /// pre-existing "upload a price first" behaviour).
         /// </summary>
-        private async Task SeedMarkToMarketPrice(SecurityBooking booking)
-        {
-            if (booking is null) return;
-            if (booking.Portfolio_Type_Category != Portfolio_Type_Category.FVPL &&
-                booking.Portfolio_Type_Category != Portfolio_Type_Category.FVOCI)
-                return;                                   // only FVPL/FVOCI are marked to market
-            if (string.IsNullOrWhiteSpace(booking.SecurityName) || booking.Price <= 0)
-                return;
+        //private async Task SeedMarkToMarketPrice(SecurityBooking booking)
+        //{
+        //    if (booking is null) return;
+        //    if (booking.Portfolio_Type_Category != Portfolio_Type_Category.FVPL &&
+        //        booking.Portfolio_Type_Category != Portfolio_Type_Category.FVOCI)
+        //        return;                                   // only FVPL/FVOCI are marked to market
+        //    if (string.IsNullOrWhiteSpace(booking.SecurityName) || booking.Price <= 0)
+        //        return;
 
-            try
-            {
-                var existing = await _mtmInstrumentRepo.GetBy(m =>
-                    m.InstrumentName == booking.SecurityName && m.IsActive && !m.Deleted);
-                if (existing != null) return;             // already priced — don't overwrite the market price
+        //    try
+        //    {
+        //        var existing = await _mtmInstrumentRepo.GetBy(m =>
+        //            m.InstrumentName == booking.SecurityName && m.IsActive && !m.Deleted);
+        //        if (existing != null) return;             // already priced — don't overwrite the market price
 
-                await _mtmInstrumentRepo.AddAsync(new MarkToMarketInstrument
-                {
-                    Id = Guid.NewGuid(),
-                    InstrumentName = booking.SecurityName, // matches Product.SecurityName — the MTM lookup key
-                    NewPrice = booking.Price,              // trade clean price = fair value at acquisition
-                    CurrentPrice = booking.Price,
-                    PreviousPrice = booking.Price,
-                    RevaluationDate = booking.ValueDate,
-                    ProductType = booking.ProductType,
-                    IsActive = true,                       // auto-active per the agreed policy
-                    Created_By = booking.Created_By
-                });
+        //        await _mtmInstrumentRepo.AddAsync(new MarkToMarketInstrument
+        //        {
+        //            Id = Guid.NewGuid(),
+        //            InstrumentName = booking.SecurityName, // matches Product.SecurityName — the MTM lookup key
+        //            NewPrice = booking.Price,              // trade clean price = fair value at acquisition
+        //            CurrentPrice = booking.Price,
+        //            PreviousPrice = booking.Price,
+        //            RevaluationDate = booking.ValueDate,
+        //            ProductType = booking.ProductType,
+        //            IsActive = true,                       // auto-active per the agreed policy
+        //            Created_By = booking.Created_By
+        //        });
 
-                _logger.LogInformation(
-                    "Seeded day-0 MTM price for {Instrument} at {Price} from the trade — no prior active price.",
-                    booking.SecurityName, booking.Price);
-            }
-            catch (Exception ex)
-            {
-                _logger.LogError(ex, "Failed to seed day-0 MTM price for {Instrument}", booking.SecurityName);
-            }
-        }
+        //        _logger.LogInformation(
+        //            "Seeded day-0 MTM price for {Instrument} at {Price} from the trade — no prior active price.",
+        //            booking.SecurityName, booking.Price);
+        //    }
+        //    catch (Exception ex)
+        //    {
+        //        _logger.LogError(ex, "Failed to seed day-0 MTM price for {Instrument}", booking.SecurityName);
+        //    }
+        //}
 
         #region ProcessSellTransaction - CORRECTED
         /// <summary>
