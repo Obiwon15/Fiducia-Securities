@@ -42,7 +42,7 @@ namespace Securities_Revaluation_Job.Services
         // Concurrent CAMS journal posts during valuation. The dominant cost is the per-holding journal
         // HTTP call; posting them in bounded parallel (instead of serially) is what keeps 500+ holdings
         // under the target. Bounded so CAMS/auth aren't flooded — tune per CAMS throughput.
-        private const int MtmMaxParallelism = 16;
+        private const int MtmMaxParallelism = 4;
 
         public MarkToMarketProcessor(
             ILogger<MarkToMarketProcessor> logger,
