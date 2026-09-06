@@ -186,11 +186,37 @@ namespace RetailCore_Securities_Management.Tests.Tests
             var journal = Assert.Single(_capturedJournals);
             AssertBalanced(journal);
             Assert.Equal("1007-MTM-ADJ", journal.debitEntries.Single().debitAccountNumber);
-            Assert.Equal(300_000m, journal.debitEntries.Single().debitAmount);
+            // Cumulative fair-value adjustment = FV(10,300,000) − BookValue(10,000,000) = 300,000.
+            // 50,000 is ALREADY reserved, so only the DELTA (250,000) is posted to the GL — NOT the full
+            // 300,000 again (that was the double-posting bug).
+            Assert.Equal(250_000m, journal.debitEntries.Single().debitAmount);
             Assert.Equal("1008-RESERVE", journal.creditEntries.Single().creditAccountNumber);
 
-            Assert.Equal(350_000m, booking.OciReserve); // 50,000 + 300,000
+            // Reserve lands on the cumulative adjustment (FV − amortized cost), not 50,000 + 300,000.
+            Assert.Equal(300_000m, booking.OciReserve);
             Assert.Equal(10_000_000m, booking.BookValue); // FVOCI: BookValue untouched by valuation
+        }
+
+        [Fact]
+        public async Task FvociValuedTwiceSameDay_ReserveDoesNotDouble()
+        {
+            // Regression guard for the FVOCI double-posting bug: re-valuing at a STABLE price must not
+            // re-post the full fair-value adjustment. The OCI reserve must stay at the cumulative
+            // adjustment (FV − amortized cost), not accumulate it once per run.
+            var booking = BuildBooking(Portfolio_Type_Category.FVOCI, faceValue: 10_000_000m, bookValue: 10_000_000m, fairValue: 10_000_000m);
+            var gl = BuildGlMapping();
+            gl.Category = Portfolio_Type_Category.FVOCI;
+            WireCommon(booking, price: 103m, gl: gl); // FV = 10,300,000 → cumulative adjustment = 300,000
+
+            await _service.ProcessAsync(BuildRequest());                 // run 1: posts 300,000, reserve = 300,000
+            await _service.ProcessAsync(BuildRequest(forceRerun: true)); // run 2: delta = 0, posts nothing
+
+            // Only the first run posts; the second run's delta is 0 (nothing added).
+            var journal = Assert.Single(_capturedJournals);
+            Assert.Equal(300_000m, journal.debitEntries.Single().debitAmount);
+            // Reserve stays at the cumulative adjustment — NOT 600,000.
+            Assert.Equal(300_000m, booking.OciReserve);
+            Assert.Equal(10_000_000m, booking.BookValue);
         }
 
         // ════════════════════════════════════════════════════════════════
@@ -256,7 +282,9 @@ namespace RetailCore_Securities_Management.Tests.Tests
             await _service.ProcessAsync(BuildRequest());
 
             Assert.Empty(_capturedJournals);
-            Assert.Equal(ValuationStatus.Failed_Missing_Price, booking.ValuationStatus);
+            // Policy: no market price uploaded for the business date → the holding is SKIPPED (not valued),
+            // not a blocking Failed_Missing_Price. Only instruments with a fresh price for the day are valued.
+            Assert.Equal(ValuationStatus.Skipped, booking.ValuationStatus);
             Assert.Equal(_businessDate, booking.ValuationDate);
         }
 

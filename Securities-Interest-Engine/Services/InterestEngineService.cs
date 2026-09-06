@@ -70,7 +70,7 @@ namespace Securities_Interest_Engine.Services
         // purpose: every journal debits/credits the SHARED interest-income GL account, so the central
         // journal service may row-lock/serialize on it — raising this too far yields diminishing returns
         // (or contention). Tune after watching the journal service under load.
-        private const int InterestEngineMaxParallelism = 8;
+        private const int InterestEngineMaxParallelism = 4;
 
         public InterestEngineService(
             ILogger<InterestEngineService> logger,
