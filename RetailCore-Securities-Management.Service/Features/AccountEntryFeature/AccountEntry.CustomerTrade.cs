@@ -172,7 +172,9 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
             });
             journal.AddCreditEntry(new Creditentry
             {
-                creditAccountNumber = portfolioCategory.FaceValueAccount,
+                creditAccountNumber = portfolioType == Portfolio_Type_Category.FVPL
+                    ? portfolioCategory.NewInvestmentAccount
+                    : portfolioCategory.FaceValueAccount,
                 creditAmount        = faceValue,
                 creditNarration     = $"Treasury securities disposed for {securityName}{suf}"
             });
@@ -225,7 +227,9 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
         {
             journal.AddDebitEntry(new Debitentry
             {
-                debitAccountNumber = portfolioCategory.FaceValueAccount,
+                debitAccountNumber = portfolioType == Portfolio_Type_Category.FVPL
+                    ? portfolioCategory.NewInvestmentAccount
+                    : portfolioCategory.FaceValueAccount,
                 debitAmount        = faceValue,
                 debitNarration     = $"Treasury securities received for {securityName}{suf}"
             });
