@@ -393,6 +393,13 @@ namespace RetailCore_Securities_Management.Service.Features.EocLogFeature
         {
             try
             {
+                var totalSuccessful = model.TotalSuccessful;
+                var totalFailed = model.TotalFailed;
+                if (model.HasActivityRunEnded && model.IsSuccess && totalSuccessful == 0 && totalFailed == 0)
+                {
+                    totalSuccessful = 1;
+                }
+
                 var log = new LogData
                 {
                     eocRunId = model.RequestModel.eocRunId,
@@ -413,9 +420,12 @@ namespace RetailCore_Securities_Management.Service.Features.EocLogFeature
                     totalNumberOfStages = model.RequestModel.totalNumberOfStages,
                     totalNumberOfActivities = model.RequestModel.totalNumberOfActivities,
                     sortCode = model.RequestModel.sortCode,
-                    totalSuccessful = model.TotalSuccessful,
-                    totalFailed = model.TotalFailed,
-                    totalCount = model.TotalSuccessful + model.TotalFailed,
+                    //totalSuccessful = model.TotalSuccessful,
+                    //totalFailed = model.TotalFailed,
+                    //totalCount = model.TotalSuccessful + model.TotalFailed,
+                    totalSuccessful = totalSuccessful,
+                    totalFailed = totalFailed,
+                    totalCount = totalSuccessful + totalFailed,
                     hasActivityRunEnded = model.HasActivityRunEnded,
                     isRetry = model.RequestModel.isRetry,
                 };
