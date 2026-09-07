@@ -65,12 +65,934 @@ namespace Securities_Interest_Engine.Services
         // Max seconds to wait for the system-user auth token before failing the run fast.
         private const int AuthTimeoutSeconds = 45;
 
+        // Holdings per CONSOLIDATED journal voucher. The engine used to post ~1-2 journals PER HOLDING
+        // (~1,000 HTTP posts/run), all hitting the SHARED interest-income GL — they deadlocked (40P01)
+        // against each other and runtime swung from 9 to 160 minutes. Instead we now aggregate every
+        // holding's own DR/CR lines into a handful of vouchers (this many holdings each) and post them
+        // SEQUENTIALLY: a few HTTP calls, one ledger transaction apiece, no cross-post contention. Amounts,
+        // accounts and per-holding audit are unchanged; only the number of vouchers drops. Keep it large
+        // enough to stay a handful of posts, small enough to bound one voucher's payload and blast radius.
+        private const int JournalBatchSize = 100;
+
+        public InterestEngineService(
+            ILogger<InterestEngineService> logger,
+            IGenericRepository<SecurityBooking> bookingRepo,
+            IGenericRepository<Product> productRepo,
+            IGenericRepository<PortfolioCategory> portfolioCategoryRepo,
+            IGenericRepository<CouponAccrualAndAmortizationEod> eodRepo,
+            IJournalPostService journalPostService,
+            IEocLogService eocLogService,
+            ILoginService loginService,
+            IEodStageService eodStage)
+        {
+            _logger = logger;
+            _bookingRepo = bookingRepo;
+            _productRepo = productRepo;
+            _portfolioCategoryRepo = portfolioCategoryRepo;
+            _eodRepo = eodRepo;
+            _journalPostService = journalPostService;
+            _eocLogService = eocLogService;
+            _loginService = loginService;
+            _eodStage = eodStage;
+        }
+
+        // ════════════════════════════════════════════════════════════════════════
+        // ENTRY POINT
+        // ════════════════════════════════════════════════════════════════════════
+
+        public async Task ProcessAsync(EocRequestModel model)
+        {
+            // Stage tracking keys on the orchestrator's business date so the whole chain lines up,
+            // even though accruals below are stamped with today's date.
+            var businessDate = DateOnly.TryParse(model?.coreBankingDate, out var parsedDate)
+                ? parsedDate
+                : DateOnly.FromDateTime(DateTime.Now);
+
+            var startedAt = DateTime.UtcNow;
+
+            _logger.LogInformation(
+                "Interest Engine started — RunId: {RunId}, Date: {Date}, RequestPayload: {Payload}",
+                model.eocRunId, businessDate, LogObjectFactory.SafeSerialize(model));
+
+            await PublishLog(model, "Initiated",
+                $"Interest Engine started for date {businessDate} (RunId {model.eocRunId}).",
+                hasEnded: false, success: 0, failed: 0, isSuccess: true,
+                logObjects: new List<LogObject> { LogObjectFactory.RequestPayload(model) });
+
+            try
+            {
+                // ── 0. Record stage start and gate on the previous stage (Settlement + EIR) ──
+                await _eodStage.BeginStageAsync(EodStage.InterestEngine, model, businessDate);
+                var dependency = await _eodStage.CheckDependenciesAsync(EodStage.InterestEngine, businessDate);
+                if (!dependency.CanRun)
+                {
+                    _logger.LogWarning(
+                        "Interest Engine blocked — {Message}, RunId: {RunId}", dependency.Message, model.eocRunId);
+                    await _eodStage.CompleteStageAsync(EodStage.InterestEngine, model, businessDate,
+                        EodStageOutcome.Blocked(dependency.Message));
+                    await PublishLog(model, "Blocked",
+                        $"Interest Engine cannot run for {businessDate} — {dependency.Message}",
+                        hasEnded: true, success: 0, failed: 0, isSuccess: false);
+                    return;
+                }
+
+                var today = DateOnly.FromDateTime(DateTime.UtcNow);
+
+                // ── 1. Load all eligible long interest-bearing settled holdings ─
+                var allBookings = await _bookingRepo.GetAsync(b =>
+                    b.FaceValue > 0 &&
+                    b.ProductType == ProductType.InterestBearing &&
+                    b.SettlementStatus == SettlementStatus.Settled &&
+                    b.BookingTransactionType != BookingTransactionType.Sell &&
+                    !b.Deleted);
+
+                if (!allBookings.Any())
+                {
+                    await _eodStage.CompleteStageAsync(EodStage.InterestEngine, model, businessDate,
+                        EodStageOutcome.NoRecord("No eligible interest-bearing holdings found."));
+                    await PublishLog(model, "NoRecord",
+                        "No eligible interest-bearing holdings found.",
+                        hasEnded: true, success: 0, failed: 0, isSuccess: true);
+                    return;
+                }
+
+                // ── 2. Idempotency: skip bookings already processed today ────────
+                var allBookingIds = allBookings.Select(b => b.Id).ToList();
+                var processedToday = await _eodRepo.GetAsync(r =>
+                    r.AccrualDate == today &&
+                    allBookingIds.Contains(r.SecurityBookingId));
+                var processedIds = processedToday.Select(r => r.SecurityBookingId).ToHashSet();
+
+                var pending = allBookings.Where(b => !processedIds.Contains(b.Id)).ToList();
+
+                if (!pending.Any())
+                {
+                    _logger.LogInformation(
+                        "Interest Engine: all eligible holdings already processed for {Date} — RunId: {RunId}",
+                        today, model.eocRunId);
+                    await _eodStage.CompleteStageAsync(EodStage.InterestEngine, model, businessDate,
+                        EodStageOutcome.NoRecord($"All eligible holdings already processed for {today}."));
+                    await PublishLog(model, "NoRecord",
+                        $"All eligible holdings already processed for {today}.",
+                        hasEnded: true, success: 0, failed: 0, isSuccess: true);
+                    return;
+                }
+
+                // ── 3. Pre-load products ─────────────────────────────────────────
+                var productIds = pending.Select(b => b.ProductId).Distinct().ToList();
+                var products = (await _productRepo.GetAsync(p => productIds.Contains(p.Id)))
+                    .ToDictionary(p => p.Id, p => p);
+
+                // Preload GL mappings ONCE so the parallel loop below does no per-booking DB query — the
+                // shared EF DbContext is not thread-safe. Keyed on (Category, Sub_Category), exactly as
+                // PortfolioCategoryResolver.ResolveAsync matches.
+                var glByKey = ((await _portfolioCategoryRepo.GetAsync(c => !c.Deleted)) ?? new List<PortfolioCategory>())
+                    .GroupBy(c => (c.Category, c.Sub_Category))
+                    .ToDictionary(g => g.Key, g => g.First());
+
+                // ── 4. Get auth token once ───────────────────────────────────────
+                // Breadcrumbs bracket the external auth call: if the log shows "requesting system-user
+                // token" but never "token obtained", the engine is blocked on the auth service
+                // (AUTH_SERVICE_API_URL). If it shows "token obtained" but no per-holding "processed"
+                // lines follow, it is blocked on the first journal post (CAMS_POST_JOURNAL_API_URL).
+                // Either external call uses the default 100s HttpClient timeout before it throws.
+                _logger.LogInformation(
+                    "Interest Engine: {Count} holding(s) to process for {Date}; requesting system-user token " +
+                    "from the auth service — RunId: {RunId}", pending.Count, today, model.eocRunId);
+
+                // Bounded so a hung/unreachable auth service fails fast with a terminal "Failed"
+                // instead of sitting in "Processing" on the 100s HttpClient default.
+                var loginTask = _loginService.SystemUserLogin(model);
+                if (await Task.WhenAny(loginTask, Task.Delay(TimeSpan.FromSeconds(AuthTimeoutSeconds))) != loginTask)
+                    throw new TimeoutException(
+                        $"System-user login did not respond within {AuthTimeoutSeconds}s — the auth service " +
+                        "(AUTH_SERVICE_API_URL) is unreachable or slow from this environment.");
+                var token = await loginTask;
+
+                _logger.LogInformation(
+                    "Interest Engine: system-user token obtained; beginning journal posting for {Count} holding(s) " +
+                    "— RunId: {RunId}", pending.Count, model.eocRunId);
+                var eodUser = Environment.GetEnvironmentVariable(EnvNames.EodUser) ?? "SYSTEM";
+
+                // ── 5. PHASE 1 — compute every holding's accrual (pure arithmetic, no I/O) ────────
+                // The slow part is journal posting, which Phase 2 CONSOLIDATES into a few vouchers instead
+                // of ~2 HTTP posts per holding. Computing here is microseconds, so it runs inline — no
+                // parallelism or shared-DbContext concerns. Skips, GL/config failures and below-threshold
+                // zero-records are settled here exactly as before; postable holdings become AccrualPlans.
+                int successCount = 0, failedCount = 0;
+                var bookingsToUpdate = new List<SecurityBooking>();
+                var eodRecordsToInsert = new List<CouponAccrualAndAmortizationEod>();
+                var logObjects = new List<LogObject>();
+                var plans = new List<AccrualPlan>();
+
+                foreach (var booking in pending)
+                {
+                    try
+                    {
+                        if (!products.TryGetValue(booking.ProductId, out var product))
+                        {
+                            _logger.LogWarning(
+                                "Interest Engine: product not found for BookingId: {BookingId} — skipped",
+                                booking.Id);
+                            logObjects.Add(BuildFailureLog(booking, null, "Product Lookup",
+                                $"Product {booking.ProductId} not found for the booking."));
+                            failedCount++;
+                            continue;
+                        }
+                        booking.Currency = product.Currency;
+
+                        // In-memory GL resolve (no DB) — mirrors PortfolioCategoryResolver.ResolveAsync.
+                        var subCategory = product.InterestBearingInstrumentType
+                            ?? PortfolioCategoryResolver.ParseSubCategory(product.InstrumentName);
+                        PortfolioCategory? glMapping = null;
+                        if (subCategory.HasValue)
+                            glByKey.TryGetValue((booking.Portfolio_Type_Category, subCategory.Value), out glMapping);
+                        if (glMapping == null)
+                        {
+                            var reason =
+                                $"No PortfolioCategory GL mapping for Category '{booking.Portfolio_Type_Category}' " +
+                                $"/ Instrument '{product.InstrumentName}'.";
+                            _logger.LogWarning(
+                                "Interest Engine: {Reason} BookingId: {BookingId} — skipped",
+                                reason, booking.Id);
+                            logObjects.Add(BuildFailureLog(booking, product, "GL Mapping Resolution", reason));
+                            failedCount++;
+                            continue;
+                        }
+
+                        // Coupon Receivable is the asset account being recognised — no fallback.
+                        // Interest Income falls back to the P&L account when not explicitly configured,
+                        // mirroring AccountEntry.Amortised.Accrual.cs, so the engine is not blocked by GL
+                        // mappings that pre-date the InterestIncomeAccount column.
+                        var interestIncomeAccount = ResolveInterestIncomeAccount(glMapping);
+                        if (string.IsNullOrWhiteSpace(glMapping.CouponRecievableAccount) ||
+                            string.IsNullOrWhiteSpace(interestIncomeAccount))
+                        {
+                            var reason = string.IsNullOrWhiteSpace(glMapping.CouponRecievableAccount)
+                                ? "CouponReceivableAccount not configured on the GL mapping."
+                                : "Neither InterestIncomeAccount nor PorLAccount is configured on the GL mapping.";
+                            _logger.LogWarning(
+                                "Interest Engine: {Reason} BookingId: {BookingId} — skipped",
+                                reason, booking.Id);
+                            logObjects.Add(BuildFailureLog(booking, product, "GL Account Configuration", reason));
+                            failedCount++;
+                            continue;
+                        }
+
+                        // ── Compute daily amounts ────────────────────────────────
+                        var dayFraction = GetDayFraction(product.CountBasis, today.Year);
+                        var openingBV = booking.BookValue != 0 ? booking.BookValue : booking.Consideration;
+
+                        // Sanity guard — refuse to amortise an implausible book value. A booking seeded
+                        // with garbage (~₦1e17) would otherwise post a trillion-naira EIR/amortisation
+                        // journal into the GL (garbage in → garbage out) and poison the EOD snapshot.
+                        // Skip-and-flag instead so the bad holding is surfaced, not silently accrued.
+                        if (Math.Abs(openingBV) > MaxPlausibleBookValue)
+                        {
+                            var reason =
+                                $"Opening book value {openingBV:N2} exceeds the plausibility ceiling " +
+                                $"({MaxPlausibleBookValue:N0}) — corrupt book-value data. Skipped: not " +
+                                "amortised and no journal posted, to avoid contaminating the GL.";
+                            _logger.LogError(
+                                "Interest Engine: {Reason} BookingId: {BookingId}, RunId: {RunId}",
+                                reason, booking.Id, model.eocRunId);
+                            logObjects.Add(BuildFailureLog(booking, product, "Book Value Sanity Check", reason));
+                            failedCount++;
+                            continue;
+                        }
+
+                        // CouponRate is stored as a percentage (e.g. 10 for 10%) — divide by 100.
+                        var couponRate = (product.CouponRate ?? (decimal?)booking.CouponRate) ?? 0m;
+                        var dailyCouponAccrual =
+                            Math.Round(booking.FaceValue * (couponRate / 100m) * dayFraction, 2);
+
+                        // PortfolioEIR is stored as a decimal fraction (e.g. 0.08 for 8%).
+                        // If not yet computed, treat as at-par: EIR interest = coupon, amortization = 0.
+                        decimal dailyEirInterest;
+                        decimal dailyAmortization;
+
+                        if (booking.PortfolioEIR > 0)
+                        {
+                            dailyEirInterest =
+                                Math.Round(openingBV * booking.PortfolioEIR * dayFraction, 2);
+                            dailyAmortization =
+                                Math.Round(dailyEirInterest - dailyCouponAccrual, 2);
+                        }
+                        else
+                        {
+                            dailyEirInterest = dailyCouponAccrual;
+                            dailyAmortization = 0m;
+                        }
+
+                        var closingBV = openingBV + dailyAmortization;
+
+                        // True-up on the maturity date: "At maturity: Book Value = Face Value.
+                        // Always." (PRD). The formula-driven amortization converges toward Face
+                        // Value but can leave a few cents of rounding drift over the life of the
+                        // bond — the final day's amortization absorbs whatever remains so the
+                        // Maturity Engine redeems against an exact, not approximate, book value.
+                        if (today >= product.MaturityDate)
+                        {
+                            dailyAmortization = booking.FaceValue - openingBV;
+                            closingBV = booking.FaceValue;
+                            dailyEirInterest = dailyCouponAccrual + dailyAmortization;
+                        }
+
+                        if (dailyCouponAccrual < MinAmortizationThreshold)
+                        {
+                            _logger.LogInformation(
+                                "Interest Engine: DailyCouponAccrual {Amount} below threshold for " +
+                                "BookingId: {BookingId} — inserting zero record, no journal posted",
+                                dailyCouponAccrual, booking.Id);
+
+                            eodRecordsToInsert.Add(BuildEodRecord(
+                                booking, today, openingBV, dailyCouponAccrual,
+                                dailyEirInterest, dailyAmortization, closingBV,
+                                couponAccrualJournalRequest: null,
+                                couponAccrualJournalResponse: null,
+                                amortizationJournalPosted: false,
+                                amortizationJournalRequest: null,
+                                amortizationJournalResponse: null,
+                                eodUser, model));
+
+                            logObjects.Add(BuildProcessedLog(booking, product, "Coupon Accrual (below threshold)",
+                                "Skipped", dailyCouponAccrual, null, null));
+                            successCount++;
+                            continue;
+                        }
+
+                        // Postable holding — its lines are batched into a consolidated voucher in Phase 2.
+                        var absAmort = Math.Abs(dailyAmortization);
+                        plans.Add(new AccrualPlan(
+                            booking, product, openingBV, dailyCouponAccrual, dailyEirInterest,
+                            dailyAmortization, closingBV,
+                            glMapping.CouponRecievableAccount!, interestIncomeAccount!,
+                            HasAmort: absAmort >= MinAmortizationThreshold,
+                            IsPremium: dailyAmortization < 0,
+                            AbsAmort: absAmort,
+                            PremiumAccount: !string.IsNullOrWhiteSpace(glMapping.PremiumAccount)
+                                ? glMapping.PremiumAccount : glMapping.Discount_PremiumAccount,
+                            DiscountAccount: glMapping.Discount_PremiumAccount));
+                    }
+                    catch (Exception ex)
+                    {
+                        _logger.LogError(ex,
+                            "Interest Engine: error computing accrual for BookingId: {BookingId}, RunId: {RunId}",
+                            booking.Id, model.eocRunId);
+                        products.TryGetValue(booking.ProductId, out var failedProduct);
+                        logObjects.Add(BuildFailureLog(booking, failedProduct, "Accrual Computation", ex.Message));
+                        failedCount++;
+                    }
+                }
+
+                // ── 6. PHASE 2 — post CONSOLIDATED vouchers, per currency, chunked & SEQUENTIAL ──────
+                // One voucher carries every holding's own DR/CR lines (identical amounts and accounts as
+                // before), so ~1,000 posts collapse to a handful. Grouped by currency (no mixed-currency
+                // voucher) and posted one after another: a single ledger transaction each, no cross-post
+                // contention — the 40P01 deadlock storms that dominated wall-clock cannot occur. Deterministic
+                // order + content-hashed requestIds make a retry re-chunk an unprocessed subset idempotently.
+                foreach (var currencyGroup in plans.GroupBy(p => p.Booking.Currency ?? "NGN"))
+                {
+                    foreach (var chunk in currencyGroup.OrderBy(p => p.Booking.Id).Chunk(JournalBatchSize))
+                    {
+                        var (chunkSuccess, chunkFailed) = await PostAccrualChunk(
+                            chunk, today, eodUser, model, token.access,
+                            eodRecordsToInsert, bookingsToUpdate, logObjects);
+                        successCount += chunkSuccess;
+                        failedCount += chunkFailed;
+                    }
+                }
+
+                // ── 7. Persist all changes ────────────────────────────────────────
+                if (bookingsToUpdate.Count > 0)
+                    await _bookingRepo.UpdateRangeAsync(bookingsToUpdate);
+
+                if (eodRecordsToInsert.Count > 0)
+                    await _eodRepo.AddManyAsync(eodRecordsToInsert);
+
+                // ── 7. Build the completion picture (mirrors SettlementProcessor.LogBatchCompletion) ──
+                var duration = DateTime.UtcNow - startedAt;
+                var failedLogs = logObjects.Where(l => l.recordStatus == "Failed").ToList();
+                var journalsPosted = logObjects.Count(l =>
+                    l.recordStatus == "Processed" && !string.IsNullOrEmpty(l.journalRequest));
+
+                // Structured multi-line summary so a run's outcome is legible at a glance in the app log.
+                _logger.LogInformation(
+                    "═══ Interest Engine COMPLETED ═══\n" +
+                    "  RunId:            {RunId}\n" +
+                    "  BusinessDate:     {BusinessDate}\n" +
+                    "  Duration:         {Duration:F1}s\n" +
+                    "  Eligible:         {Eligible}\n" +
+                    "  Processed:        {Processed}\n" +
+                    "  Failed:           {Failed}\n" +
+                    "  Journals Posted:  {Journals}\n" +
+                    "  Status:           {Status}",
+                    model.eocRunId, businessDate, duration.TotalSeconds,
+                    pending.Count, successCount, failedCount, journalsPosted,
+                    failedCount == 0 ? "SUCCESS" : "COMPLETED WITH ERRORS");
+
+                await _eodStage.CompleteStageAsync(EodStage.InterestEngine, model, businessDate, new EodStageOutcome
+                {
+                    Eligible = pending.Count,
+                    Processed = successCount,
+                    Failed = failedCount,
+                    Details = $"Interest Engine processed {successCount} holding(s), {failedCount} failed."
+                });
+
+                // Aggregate every failed booking's reason so the activity log spells out WHY the run
+                // failed instead of publishing an empty Log Object — exactly like Trade Settlement.
+                var errorSummary = failedLogs.Any()
+                    ? string.Join(" | ", failedLogs
+                        .Select(l => $"{l.securityCode}/{l.bookingId}: {l.processingStep} — {l.reasonForFailure}")
+                        .Distinct()
+                        .Take(20))
+                    : null;
+
+                var firstFailure = failedLogs.FirstOrDefault();
+                var completionMessage =
+                    $"Interest Engine completed. Processed:{successCount}, Failed:{failedCount} of {pending.Count} eligible holding(s). Journals posted:{journalsPosted}."
+                    + (firstFailure != null
+                        ? $" First failure: {firstFailure.securityCode}/{firstFailure.bookingId} — {firstFailure.processingStep}: {firstFailure.reasonForFailure}"
+                        : "");
+
+                // Publish only the (bounded) FAILURE log objects — exactly like Trade Settlement.
+                // Sending a LogObject per processed record, each carrying the serialized journal
+                // request+response, produced a multi-MB payload for hundreds of holdings that the
+                // EOC transport could not deliver — so NO terminal log was published and the stage
+                // hung in "Processing". The full per-record detail (incl. journal payloads) is
+                // already persisted in the CouponAccrualAndAmortizationEods table.
+                await PublishLog(model,
+                    failedCount == 0 ? "Successful" : "PartialFailure",
+                    completionMessage,
+                    hasEnded: true, success: successCount, failed: failedCount,
+                    isSuccess: failedCount == 0,
+                    logObjects: failedLogs.Take(500).ToList(), errors: errorSummary);
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex,
+                    "Interest Engine failed — RunId: {RunId}, Date: {Date}",
+                    model.eocRunId, model.coreBankingDate);
+
+                await _eodStage.CompleteStageAsync(EodStage.InterestEngine, model, businessDate,
+                    EodStageOutcome.Failure(ex.Message));
+
+                await PublishLog(model, "Failed",
+                    $"Interest Engine failed: {ex.Message}",
+                    hasEnded: true, success: 0, failed: 1, isSuccess: false);
+            }
+        }
+
+        // ════════════════════════════════════════════════════════════════════════
+        // JOURNAL POSTING
+        // ════════════════════════════════════════════════════════════════════════
+
+        // One holding's fully-computed daily accrual, ready to contribute its DR/CR lines to a
+        // consolidated voucher in Phase 2. Amounts and accounts are exactly what the per-holding
+        // posts used before — only the transport (one voucher for many holdings) changes.
+        private sealed record AccrualPlan(
+            SecurityBooking Booking,
+            Product Product,
+            decimal OpeningBV,
+            decimal DailyCouponAccrual,
+            decimal DailyEirInterest,
+            decimal DailyAmortization,
+            decimal ClosingBV,
+            string CouponReceivableAccount,
+            string InterestIncomeAccount,
+            bool HasAmort,
+            bool IsPremium,
+            decimal AbsAmort,
+            string PremiumAccount,
+            string DiscountAccount);
+
+        // Posts ONE chunk (already single-currency) as consolidated vouchers: a coupon voucher carrying
+        // every holding's DR CouponReceivable / CR InterestIncome line, then (only if any holding has a
+        // material amortization) premium- and discount-amortization vouchers — split so InterestIncome
+        // never lands on both sides of a single voucher. Returns (processed, failed) for this chunk. The
+        // coupon voucher is atomic: if it fails, the whole chunk is unprocessed (no state change, no EOD
+        // rows) and a retry re-posts it idempotently. Amortization is best-effort: if it fails, the coupon
+        // still stands and the book value is simply not advanced, so the amortization retries next run.
+        private async Task<(int Success, int Failed)> PostAccrualChunk(
+            IReadOnlyList<AccrualPlan> chunk,
+            DateOnly today,
+            string eodUser,
+            EocRequestModel model,
+            string accessToken,
+            List<CouponAccrualAndAmortizationEod> eodRecords,
+            List<SecurityBooking> bookingsToUpdate,
+            List<LogObject> logObjects)
+        {
+            // ── Voucher 1: Coupon Accrual (all holdings) ─────────────────────────
+            var couponVoucher = NewVoucher(
+                chunk, "Coupon Accrual", "INTEREST_ENGINE_COUPON", today, eodUser, model,
+                StableRequestId(model.eocRunId, "COUPON", chunk));
+
+            foreach (var p in chunk)
+            {
+                couponVoucher.AddDebitEntry(new Debitentry
+                {
+                    debitAccountNumber = p.CouponReceivableAccount,
+                    debitAmount = p.DailyCouponAccrual,
+                    debitNarration =
+                        $"Accrued Coupon Receivable — {p.Product.InstrumentName} — {today:yyyy-MM-dd}"
+                });
+                couponVoucher.AddCreditEntry(new Creditentry
+                {
+                    creditAccountNumber = p.InterestIncomeAccount,
+                    creditAmount = p.DailyCouponAccrual,
+                    creditNarration =
+                        $"Coupon Interest Income — {p.Product.InstrumentName} — {today:yyyy-MM-dd}"
+                });
+            }
+            ValidateBalance(couponVoucher, "Coupon Accrual (batch)", Guid.Empty);
+
+            string couponResponseJson;
+            try
+            {
+                var couponResult = await _journalPostService.PostJournal(couponVoucher, null, accessToken);
+                couponResponseJson = JsonConvert.SerializeObject(couponResult);
+                _logger.LogInformation(
+                    "Interest Engine: coupon accrual voucher posted for {Count} holding(s) — " +
+                    "Ref: {Ref}, RunId: {RunId}",
+                    chunk.Count, couponResult.value?.transactionId, model.eocRunId);
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex,
+                    "Interest Engine: coupon accrual voucher FAILED for {Count} holding(s) — whole chunk " +
+                    "unprocessed, will retry — RunId: {RunId}", chunk.Count, model.eocRunId);
+                foreach (var p in chunk)
+                    logObjects.Add(BuildFailureLog(p.Booking, p.Product, "Journal Posting (coupon batch)", ex.Message));
+                return (0, chunk.Count);
+            }
+
+            // ── Voucher 2/3: Amortization — split premium vs discount ────────────
+            var premiumPlans = chunk.Where(p => p.HasAmort && p.IsPremium).ToList();
+            var discountPlans = chunk.Where(p => p.HasAmort && !p.IsPremium).ToList();
+
+            var premium = await PostAmortVoucher(premiumPlans, isPremium: true, today, eodUser, model, accessToken);
+            var discount = await PostAmortVoucher(discountPlans, isPremium: false, today, eodUser, model, accessToken);
+
+            // ── Finalize each holding (coupon succeeded for the whole chunk) ─────
+            foreach (var p in chunk)
+            {
+                var amortApplicable = p.HasAmort;
+                var amortOk = !amortApplicable || (p.IsPremium ? premium.Ok : discount.Ok);
+                var amortResponseJson = amortApplicable ? (p.IsPremium ? premium.ResponseJson : discount.ResponseJson) : null;
+                var booking = p.Booking;
+
+                booking.AccruedInterest += p.DailyCouponAccrual;
+                if (amortOk)
+                {
+                    booking.BookValue = p.ClosingBV;
+                    booking.Discount_Premium += p.DailyAmortization;
+                }
+                else
+                {
+                    // Amortization voucher failed — do NOT advance the book value, so the ledger (amort not
+                    // posted) and the holding stay in step. Tomorrow's run re-amortizes from the same BV.
+                    booking.BookValue = p.OpeningBV;
+                }
+                bookingsToUpdate.Add(booking);
+
+                var couponRequestJson = SerializeCouponLines(p, today);
+                var amortRequestJson = (amortApplicable && amortOk) ? SerializeAmortLines(p, today) : null;
+
+                eodRecords.Add(BuildEodRecord(
+                    booking, today, p.OpeningBV, p.DailyCouponAccrual, p.DailyEirInterest,
+                    amortOk ? p.DailyAmortization : 0m,
+                    amortOk ? p.ClosingBV : p.OpeningBV,
+                    couponRequestJson, couponResponseJson,
+                    amortizationJournalPosted: amortApplicable && amortOk,
+                    amortRequestJson, amortResponseJson,
+                    eodUser, model));
+
+                logObjects.Add(BuildProcessedLog(booking, p.Product, "Coupon Accrual / Amortization",
+                    "Processed", p.DailyCouponAccrual, couponRequestJson, couponResponseJson));
+
+                _logger.LogInformation(
+                    "Interest Engine: processed BookingId: {BookingId}, CouponAccrual: {Coupon:N4}, " +
+                    "EirInterest: {Eir:N4}, Amortization: {Amort:N4}, ClosingBV: {BV:N4}, RunId: {RunId}",
+                    booking.Id, p.DailyCouponAccrual, p.DailyEirInterest,
+                    amortOk ? p.DailyAmortization : 0m, amortOk ? p.ClosingBV : p.OpeningBV, model.eocRunId);
+            }
+
+            return (chunk.Count, 0);
+        }
+
+        // Posts a single consolidated amortization voucher (premium OR discount) for the holdings that need
+        // it. No holdings → no-op success. Failure is non-fatal to the coupon accrual (see PostAccrualChunk).
+        private async Task<(bool Ok, string? ResponseJson)> PostAmortVoucher(
+            IReadOnlyList<AccrualPlan> plans, bool isPremium, DateOnly today,
+            string eodUser, EocRequestModel model, string accessToken)
+        {
+            if (plans.Count == 0)
+                return (true, null);
+
+            var label = isPremium ? "Premium Amortization" : "Discount Accretion";
+            var voucher = NewVoucher(
+                plans, label,
+                isPremium ? "INTEREST_ENGINE_AMORT_PREMIUM" : "INTEREST_ENGINE_AMORT_DISCOUNT",
+                today, eodUser, model,
+                StableRequestId(model.eocRunId, isPremium ? "AMORT_PREMIUM" : "AMORT_DISCOUNT", plans));
+
+            foreach (var p in plans)
+            {
+                if (isPremium)
+                {
+                    // Premium amortization: DR Interest Income (reduce income to EIR), CR Premium (reduce B/S).
+                    voucher.AddDebitEntry(new Debitentry
+                    {
+                        debitAccountNumber = p.InterestIncomeAccount,
+                        debitAmount = p.AbsAmort,
+                        debitNarration = $"Premium Amortization — {p.Product.InstrumentName} — {today:yyyy-MM-dd}"
+                    });
+                    voucher.AddCreditEntry(new Creditentry
+                    {
+                        creditAccountNumber = p.PremiumAccount,
+                        creditAmount = p.AbsAmort,
+                        creditNarration = $"Premium Ledger Reduction — {p.Product.InstrumentName} — {today:yyyy-MM-dd}"
+                    });
+                }
+                else
+                {
+                    // Discount accretion: DR Discount (reduce B/S discount), CR Interest Income (extra income).
+                    voucher.AddDebitEntry(new Debitentry
+                    {
+                        debitAccountNumber = p.DiscountAccount,
+                        debitAmount = p.AbsAmort,
+                        debitNarration = $"Discount Accretion — {p.Product.InstrumentName} — {today:yyyy-MM-dd}"
+                    });
+                    voucher.AddCreditEntry(new Creditentry
+                    {
+                        creditAccountNumber = p.InterestIncomeAccount,
+                        creditAmount = p.AbsAmort,
+                        creditNarration = $"Discount Accretion Income — {p.Product.InstrumentName} — {today:yyyy-MM-dd}"
+                    });
+                }
+            }
+            ValidateBalance(voucher, label + " (batch)", Guid.Empty);
+
+            try
+            {
+                var result = await _journalPostService.PostJournal(voucher, null, accessToken);
+                _logger.LogInformation(
+                    "Interest Engine: {Label} voucher posted for {Count} holding(s) — Ref: {Ref}, RunId: {RunId}",
+                    label, plans.Count, result.value?.transactionId, model.eocRunId);
+                return (true, JsonConvert.SerializeObject(result));
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex,
+                    "Interest Engine: {Label} voucher FAILED for {Count} holding(s) — coupon stands, " +
+                    "amortization will retry next run — RunId: {RunId}", label, plans.Count, model.eocRunId);
+                return (false, JsonConvert.SerializeObject(new { error = ex.Message }));
+            }
+        }
+
+        // Common voucher header for a batch of holdings. Currency comes from the (single-currency) chunk.
+        private static JournalPostModel NewVoucher(
+            IReadOnlyList<AccrualPlan> plans, string label, string channelId,
+            DateOnly today, string eodUser, EocRequestModel model, string requestId) =>
+            new JournalPostModel
+            {
+                requestId = requestId,
+                currencyCode = plans.Count > 0 ? (plans[0].Booking.Currency ?? "NGN") : "NGN",
+                reconciliationRemarks = $"{label} (batch × {plans.Count}) — {today:yyyy-MM-dd}",
+                transactionCategory = TransactionCategory.SI,
+                transactionSubSource = TransactionSubSource.PURCHASEOFSECURITIES,
+                valueDate = today,
+                ChannelId = channelId,
+                approvedBy = eodUser,
+                postedBy = eodUser,
+                InitiatedBy = eodUser,
+                InitiatedByBranchCode = model.ResolveJournalBranchCode(),
+                PostedByBranchCode = model.ResolveJournalBranchCode(),
+                ApprovedByBranchCode = model.ResolveJournalBranchCode(),
+            };
+
+        // Deterministic requestId from the chunk's booking Ids, so a retry that re-chunks the SAME
+        // unprocessed subset produces the SAME requestId and the central journal service dedupes it
+        // (idempotent) — even if a prior response was lost after a successful post.
+        private static string StableRequestId(Guid runId, string tag, IEnumerable<AccrualPlan> plans)
+        {
+            var joined = string.Join(",", plans.Select(p => p.Booking.Id).OrderBy(id => id));
+            var hash = Convert.ToHexString(
+                System.Security.Cryptography.MD5.HashData(System.Text.Encoding.UTF8.GetBytes(joined)));
+            return $"{runId}:{tag}:{hash}";
+        }
+
+        // Compact per-holding audit of the lines this holding contributed to the consolidated voucher —
+        // stored on its EOD row (the full per-holding amounts are already dedicated columns there).
+        private static string SerializeCouponLines(AccrualPlan p, DateOnly today) =>
+            JsonConvert.SerializeObject(new
+            {
+                type = "CouponAccrual",
+                valueDate = today.ToString("yyyy-MM-dd"),
+                amount = p.DailyCouponAccrual,
+                debit = new { account = p.CouponReceivableAccount, amount = p.DailyCouponAccrual },
+                credit = new { account = p.InterestIncomeAccount, amount = p.DailyCouponAccrual }
+            });
+
+        private static string SerializeAmortLines(AccrualPlan p, DateOnly today) =>
+            JsonConvert.SerializeObject(p.IsPremium
+                ? (object)new
+                {
+                    type = "PremiumAmortization",
+                    valueDate = today.ToString("yyyy-MM-dd"),
+                    amount = p.AbsAmort,
+                    debit = new { account = p.InterestIncomeAccount, amount = p.AbsAmort },
+                    credit = new { account = p.PremiumAccount, amount = p.AbsAmort }
+                }
+                : new
+                {
+                    type = "DiscountAccretion",
+                    valueDate = today.ToString("yyyy-MM-dd"),
+                    amount = p.AbsAmort,
+                    debit = new { account = p.DiscountAccount, amount = p.AbsAmort },
+                    credit = new { account = p.InterestIncomeAccount, amount = p.AbsAmort }
+                });
+
+        // ════════════════════════════════════════════════════════════════════════
+        // HELPERS
+        // ════════════════════════════════════════════════════════════════════════
+
+        private static CouponAccrualAndAmortizationEod BuildEodRecord(
+            SecurityBooking booking,
+            DateOnly today,
+            decimal openingBV,
+            decimal dailyCouponAccrual,
+            decimal dailyEirInterest,
+            decimal dailyAmortization,
+            decimal closingBV,
+            string? couponAccrualJournalRequest,
+            string? couponAccrualJournalResponse,
+            bool amortizationJournalPosted,
+            string? amortizationJournalRequest,
+            string? amortizationJournalResponse,
+            string eodUser,
+            EocRequestModel model)
+        {
+            return new CouponAccrualAndAmortizationEod
+            {
+                Id = Guid.NewGuid(),
+                SecurityBookingId = booking.Id,
+                AccrualDate = today,
+                OpeningBookValue = openingBV,
+                DailyCouponAccrual = dailyCouponAccrual,
+                DailyEirInterest = dailyEirInterest,
+                DailyAmortization = dailyAmortization,
+                ClosingBookValue = closingBV,
+                Currency = booking.Currency,
+                CouponAccrualJournalRequest = couponAccrualJournalRequest,
+                CouponAccrualJournalResponse = couponAccrualJournalResponse,
+                AmortizationJournalPosted = amortizationJournalPosted,
+                AmortizationJournalRequest = amortizationJournalRequest,
+                AmortizationJournalResponse = amortizationJournalResponse,
+                Created_By = eodUser,
+                Created_By_Id = eodUser,
+                Created_By_Branch = model.branchName ?? "SYSTEM",
+                Created_By_BranchName = model.branchName ?? "SYSTEM",
+                Created_At = DateTime.UtcNow,
+                Updated_At = DateTime.UtcNow
+            };
+        }
+
+        private static decimal GetDayFraction(CountBasis basis, int year)
+        {
+            return basis switch
+            {
+                CountBasis.Actual_Actual => 1m / (DateTime.IsLeapYear(year) ? 366m : 365m),
+                CountBasis.Actual_365 => 1m / 365m,
+                CountBasis.Thirty_360 => 1m / 360m,
+                CountBasis.Actual_360 => 1m / 360m,
+                _ => 1m / 365m
+            };
+        }
+
+        //private async Task<PortfolioCategory?> ResolveGlMapping(SecurityBooking booking, Product product)
+        //{
+        //    var sanitized = product.InstrumentName?.Replace(" ", "_");
+        //    if (string.IsNullOrEmpty(sanitized) ||
+        //        !Enum.TryParse<Security_Category>(sanitized, out var subCategory))
+        //        return null;
+
+        //    var matches = await _portfolioCategoryRepo.GetAsync(c =>
+        //        c.Category == booking.Portfolio_Type_Category &&
+        //        c.Sub_Category == subCategory &&
+        //        !c.Deleted);
+
+        //    return matches.FirstOrDefault();
+        //}
+
+        private Task<PortfolioCategory?> ResolveGlMapping(SecurityBooking booking, Product product) =>
+          PortfolioCategoryResolver.ResolveAsync(
+              _portfolioCategoryRepo, booking.Portfolio_Type_Category,
+              product.InterestBearingInstrumentType, product.InstrumentName);
+
+        private static void ValidateBalance(JournalPostModel journal, string label, Guid bookingId)
+        {
+            var totalDebits = journal.debitEntries.Sum(d => d.debitAmount);
+            var totalCredits = journal.creditEntries.Sum(c => c.creditAmount);
+            if (Math.Abs(totalDebits - totalCredits) > BalanceTolerance)
+                throw new ValidationException(
+                    $"Interest Engine {label} journal does not balance for BookingId: {bookingId}. " +
+                    $"DR: {totalDebits}, CR: {totalCredits}");
+        }
+
+        private async Task PublishLog(EocRequestModel model, string status, string message,
+            bool hasEnded, int success, int failed, bool isSuccess,
+            List<LogObject>? logObjects = null, string? errors = null)
+        {
+            // Publishing the activity log must NEVER break the engine, and a terminal (hasEnded)
+            // log must reach the EOC system even if a payload/transport issue occurs — mirrors
+            // SettlementProcessor.LogBatchCompletion (which wraps PublishEocActivityLog in try/catch).
+            try
+            {
+                await _eocLogService.PublishEocActivityLog(new EocActivityLogModel
+                {
+                    RequestModel = model,
+                    ActivityStatus = status,
+                    LogMessage = message,
+                    LogLevel = (isSuccess ? LogLevel.Information : LogLevel.Error).ToString(),
+                    AuditLogToken = "Null",
+                    ImpactedDatabaseTables = new List<string>
+                        { "SecurityBookings", "CouponAccrualAndAmortizationEods" },
+                    HasActivityRunEnded = hasEnded,
+                    TotalSuccessful = success,
+                    TotalFailed = failed,
+                    IsSuccess = isSuccess,
+                    Errors = errors,
+                    LogObjects = logObjects ?? new List<LogObject>()
+                });
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex,
+                    "Interest Engine: failed to publish EOC activity log (status {Status}) — RunId: {RunId}",
+                    status, model.eocRunId);
+            }
+        }
+
+        /// <summary>
+        /// Interest Income posts to the configured InterestIncomeAccount, falling back to the
+        /// P&amp;L account (PorLAccount) when it is not set — matching AccountEntry.Amortised.Accrual.cs.
+        /// </summary>
+        private static string? ResolveInterestIncomeAccount(PortfolioCategory glMapping) =>
+            !string.IsNullOrWhiteSpace(glMapping.InterestIncomeAccount)
+                ? glMapping.InterestIncomeAccount
+                : glMapping.PorLAccount;
+
+        private static LogObject BuildFailureLog(
+            SecurityBooking booking, Product? product, string step, string reason) =>
+            new LogObject
+            {
+                bookingId = booking.Id.ToString(),
+                transactionId = booking.TransactionId,
+                securityCode = booking.SecurityCode,
+                instrumentName = product?.InstrumentName ?? booking.InstrumentName,
+                accountNumber = booking.SecurityCode,
+                processingStep = step,
+                recordStatus = "Failed",
+                reasonForFailure = reason
+            };
+
+        private static LogObject BuildProcessedLog(
+            SecurityBooking booking, Product product, string step, string status,
+            decimal amount, string? journalRequest, string? journalResponse) =>
+            new LogObject
+            {
+                bookingId = booking.Id.ToString(),
+                transactionId = booking.TransactionId,
+                securityCode = booking.SecurityCode,
+                instrumentName = product?.InstrumentName ?? booking.InstrumentName,
+                accountNumber = booking.SecurityCode,
+                processingStep = step,
+                recordStatus = status,
+                amount = amount,
+                amountToAccrue = amount,
+                journalRequest = journalRequest,
+                journalResponse = journalResponse
+            };
+    }
+}
+
+
+/*
+using Newtonsoft.Json;
+using RetailCore_Securities_Management.Domain.Common;
+using RetailCore_Securities_Management.Domain.Entities;
+using RetailCore_Securities_Management.Domain.Entities.Booking;
+using RetailCore_Securities_Management.Domain.Entities.GLMapping;
+using RetailCore_Securities_Management.Domain.Models;
+using RetailCore_Securities_Management.Infrastructure;
+using RetailCore_Securities_Management.Service.Features.EocLogFeature;
+using RetailCore_Securities_Management.Service.Features.EodStageFeature;
+using RetailCore_Securities_Management.Service.Features.JournalPostingFeatures;
+using RetailCore_Securities_Management.Service.Features.JournalPostingFeatures.Models;
+using RetailCore_Securities_Management.Service.Features.LoginFeature;
+using RetailCore_Securities_Management.Service.Util;
+using System.Collections.Concurrent;
+using System.ComponentModel.DataAnnotations;
+using System.Globalization;
+using System.Threading;
+
+namespace Securities_Interest_Engine.Services
+{
+    /// <summary>
+    /// Interest Engine EOD — EIR Interest, Coupon Accrual, and Amortization.
+    ///
+    /// For each settled long interest-bearing holding not yet processed today:
+    ///   1. DailyCouponAccrual  = FaceValue × (CouponRate / 100) × DayFraction
+    ///   2. DailyEirInterest    = OpeningBookValue × PortfolioEIR × DayFraction
+    ///   3. DailyAmortization   = DailyEirInterest − DailyCouponAccrual
+    ///      • Negative → Premium amortization (book value falls toward face value)
+    ///      • Positive → Discount accretion  (book value rises toward face value)
+    ///
+    /// Journal 1 — Coupon Accrual:
+    ///   DR CouponReceivableAccount, CR InterestIncomeAccount
+    ///
+    /// Journal 2 — Amortization (only if |DailyAmortization| ≥ 0.01):
+    ///   Premium: DR InterestIncomeAccount, CR PremiumAccount (fallback: Discount_PremiumAccount)
+    ///   Discount: DR Discount_PremiumAccount, CR InterestIncomeAccount
+    ///
+    /// Booking updates (persisted in bulk at the end):
+    ///   AccruedInterest  += DailyCouponAccrual
+    ///   BookValue         = OpeningBV + DailyAmortization
+    ///   Discount_Premium += DailyAmortization
+    ///
+    /// EOD record inserted per booking into CouponAccrualAndAmortizationEods:
+    ///   Stores all computed amounts plus serialized journal request/response payloads.
+    ///   Idempotency: skip booking if a record already exists for SecurityBookingId + today.
+    /// </summary>
+    public class InterestEngineService : IInterestEngineService
+    {
+        private readonly ILogger<InterestEngineService> _logger;
+        private readonly IGenericRepository<SecurityBooking> _bookingRepo;
+        private readonly IGenericRepository<Product> _productRepo;
+        private readonly IGenericRepository<PortfolioCategory> _portfolioCategoryRepo;
+        private readonly IGenericRepository<CouponAccrualAndAmortizationEod> _eodRepo;
+        private readonly IJournalPostService _journalPostService;
+        private readonly IEocLogService _eocLogService;
+        private readonly ILoginService _loginService;
+        private readonly IEodStageService _eodStage;
+
+        private const decimal BalanceTolerance = 0.000001m;
+        private const decimal MinAmortizationThreshold = 0.01m;
+        // A holding whose opening book value exceeds this is treated as corrupt data: it is NOT
+        // amortised and NO journal is posted, so garbage (e.g. a booking seeded to ~₦1e17) cannot
+        // contaminate the GL with a trillion-naira accrual. Mirrors the snapshot's plausibility guard.
+        private const decimal MaxPlausibleBookValue = 100_000_000_000_000m; // ₦100 trillion
+        // Max seconds to wait for the system-user auth token before failing the run fast.
+        private const int AuthTimeoutSeconds = 45;
+
         // Bounded parallelism for the per-holding journal posts, which are HTTP-bound — overlapping them
         // cuts EOD wall-clock without touching the accrual math or per-booking audit. Kept moderate on
         // purpose: every journal debits/credits the SHARED interest-income GL account, so the central
         // journal service may row-lock/serialize on it — raising this too far yields diminishing returns
         // (or contention). Tune after watching the journal service under load.
-        private const int InterestEngineMaxParallelism = 4;
+        private const int InterestEngineMaxParallelism = 8;
 
         public InterestEngineService(
             ILogger<InterestEngineService> logger,
@@ -818,7 +1740,7 @@ namespace Securities_Interest_Engine.Services
             };
     }
 }
-
+*/
 
 
 
