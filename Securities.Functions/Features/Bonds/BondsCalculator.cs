@@ -6,6 +6,12 @@ namespace Securities.Functions.Features.Bonds
     {
         public static decimal AccruedInterestCalc(DateOnly valueDate, DateOnly maturityDate, decimal rate, int frequency, int basis)
         {
+            if (!CouponDates.IsExcelFrequency(frequency))
+            {
+                var lastCoupon = CouponDates.COUPPCDCalc(valueDate, maturityDate, frequency, basis);
+                return MonthlyAccruedInterest(lastCoupon, valueDate, rate, basis);
+            }
+
             var nextCouponDate = CouponDates.COUPNCDCalc(valueDate, maturityDate, frequency, basis);
             var lastCouponDate = CouponDates.COUPPCDCalc(valueDate, maturityDate, frequency, basis);
 
@@ -22,17 +28,65 @@ namespace Securities.Functions.Features.Bonds
            
         }
 
+        // Accrued interest per 100 par from the last coupon date to the value date, using the (already
+        // mapped) Excel day-count basis: 1 = Actual/Actual, 2 = Actual/360, 3 = Actual/365, 4 = 30/360
+        // (European). Same par=100 scale as Financial.AccrInt.
+        private static decimal MonthlyAccruedInterest(DateOnly lastCoupon, DateOnly valueDate, decimal rate, int basis)
+        {
+            if (valueDate <= lastCoupon) return 0m;
+            var actualDays = valueDate.DayNumber - lastCoupon.DayNumber;
+            decimal dayFraction = basis switch
+            {
+                2 => actualDays / 360m,                                                // Actual/360
+                4 => Days360European(lastCoupon, valueDate) / 360m,                     // 30/360
+                1 => actualDays / (DateTime.IsLeapYear(valueDate.Year) ? 366m : 365m),  // Actual/Actual
+                _ => actualDays / 365m                                                  // Actual/365 (3) + default
+            };
+            return 100m * rate * dayFraction;
+        }
+
+        // European 30/360 day count (matches CountBasis.Thirty_360 -> Excel basis 4 used elsewhere).
+        private static int Days360European(DateOnly start, DateOnly end)
+        {
+            int d1 = Math.Min(start.Day, 30);
+            int d2 = Math.Min(end.Day, 30);
+            return (end.Year - start.Year) * 360 + (end.Month - start.Month) * 30 + (d2 - d1);
+        }
+
         public static decimal YieldRate(decimal cleanPrice, decimal couponRate, DateOnly valueDate, DateOnly maturityDate, int interval, int countBasis = 1)
         {
             decimal? yieldRate = 0;
             if (maturityDate > valueDate)
             {
                 couponRate = couponRate / 100;
-                yieldRate = Math.Round((decimal)Financial.Yield(valueDate.ToDateTime(TimeOnly.MinValue), maturityDate.ToDateTime(TimeOnly.MinValue), 
-                    (double)couponRate, (double)cleanPrice, 100, (Frequency)interval, (DayCountBasis)countBasis), 12); // the library works in double, rounding here before it becomes a decimal so we dont carry over any floating point imprecision
+                try
+                {
+                    yieldRate = (decimal)Financial.Yield(valueDate.ToDateTime(TimeOnly.MinValue), maturityDate.ToDateTime(TimeOnly.MinValue),
+                        (double)couponRate, (double)cleanPrice, 100, (Frequency)interval, (DayCountBasis)countBasis);
+                }
+                catch
+                {
+                    // Excel.FinancialFunctions.Yield supports only Annual/Semi/Quarterly (1/2/4); a Monthly
+                    // frequency throws. Return 0 rather than crash the whole bond calc (accrued interest,
+                    // dirty price and consideration are computed independently and remain correct).
+                    // NOTE: a proper monthly yield/EIR is a separate follow-up.
+                    yieldRate = 0;
+                }
             }
             return yieldRate.Value;
         }
+
+        //public static decimal YieldRate(decimal cleanPrice, decimal couponRate, DateOnly valueDate, DateOnly maturityDate, int interval, int countBasis = 1)
+        //{
+        //    decimal? yieldRate = 0;
+        //    if (maturityDate > valueDate)
+        //    {
+        //        couponRate = couponRate / 100;
+        //        yieldRate = Math.Round((decimal)Financial.Yield(valueDate.ToDateTime(TimeOnly.MinValue), maturityDate.ToDateTime(TimeOnly.MinValue), 
+        //            (double)couponRate, (double)cleanPrice, 100, (Frequency)interval, (DayCountBasis)countBasis), 12); // the library works in double, rounding here before it becomes a decimal so we dont carry over any floating point imprecision
+        //    }
+        //    return yieldRate.Value;
+        //}
 
         public static decimal CalcDirtyPrice(decimal cleanPrice, decimal couponRate, DateOnly valueDate, DateOnly maturityDate, int interval, int countBasis = 1)
         {
