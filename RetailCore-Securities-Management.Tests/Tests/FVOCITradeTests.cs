@@ -315,7 +315,7 @@ namespace InterestBearingTrades.Tests.Tests
             AssertBalanced(j);
 
             // Premium uses PremiumAccount
-            AssertDebit(j, gl.PremiumAccount, 150_000m);
+            AssertDebit(j, gl.Discount_PremiumAccount, 150_000m);
         }
 
         [Fact]
