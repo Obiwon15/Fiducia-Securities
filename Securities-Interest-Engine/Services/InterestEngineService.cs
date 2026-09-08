@@ -65,15 +65,6 @@ namespace Securities_Interest_Engine.Services
         // Max seconds to wait for the system-user auth token before failing the run fast.
         private const int AuthTimeoutSeconds = 45;
 
-        // Holdings per CONSOLIDATED journal voucher. The engine used to post ~1-2 journals PER HOLDING
-        // (~1,000 HTTP posts/run), all hitting the SHARED interest-income GL — they deadlocked (40P01)
-        // against each other and runtime swung from 9 to 160 minutes. Instead we now aggregate every
-        // holding's own DR/CR lines into a handful of vouchers (this many holdings each) and post them
-        // SEQUENTIALLY: a few HTTP calls, one ledger transaction apiece, no cross-post contention. Amounts,
-        // accounts and per-holding audit are unchanged; only the number of vouchers drops. Keep it large
-        // enough to stay a handful of posts, small enough to bound one voucher's payload and blast radius.
-        private const int JournalBatchSize = 100;
-
         public InterestEngineService(
             ILogger<InterestEngineService> logger,
             IGenericRepository<SecurityBooking> bookingRepo,
@@ -385,22 +376,28 @@ namespace Securities_Interest_Engine.Services
                     }
                 }
 
-                // ── 6. PHASE 2 — post CONSOLIDATED vouchers, per currency, chunked & SEQUENTIAL ──────
-                // One voucher carries every holding's own DR/CR lines (identical amounts and accounts as
-                // before), so ~1,000 posts collapse to a handful. Grouped by currency (no mixed-currency
-                // voucher) and posted one after another: a single ledger transaction each, no cross-post
-                // contention — the 40P01 deadlock storms that dominated wall-clock cannot occur. Deterministic
-                // order + content-hashed requestIds make a retry re-chunk an unprocessed subset idempotently.
-                foreach (var currencyGroup in plans.GroupBy(p => p.Booking.Currency ?? "NGN"))
+                // ── 6. PHASE 2 — post NETTED vouchers, one per (currency + GL-account set) — SEQUENTIAL ──
+                // The central journal service REJECTS a voucher whose debit lines resolve to different source
+                // branches ("Source Account Branch Code cannot be different for each debit entry when multiple
+                // entry is passed", responseCode 97). Debit entries carry NO branch — the service derives it
+                // from the account — so every debit line in a voucher must share one account. Holdings that
+                // share a GL account share it entirely, so per-holding GL lines add no granularity anyway
+                // (the per-holding breakdown lives in the CouponAccrualAndAmortizationEod audit rows). So we
+                // GROUP by the GL-account set and NET each group into ONE balanced voucher: ~500 posts collapse
+                // to a few (one per distinct GL mapping × currency), posted sequentially — one ledger txn each,
+                // uniform branch, no cross-post 40P01 deadlocks. Content-hashed requestIds keep retries
+                // idempotent; a netted voucher is atomic, so a group is all-or-nothing (never partial).
+                foreach (var group in plans.GroupBy(p => (
+                             p.Booking.Currency ?? "NGN",
+                             p.CouponReceivableAccount, p.InterestIncomeAccount,
+                             p.PremiumAccount, p.DiscountAccount)))
                 {
-                    foreach (var chunk in currencyGroup.OrderBy(p => p.Booking.Id).Chunk(JournalBatchSize))
-                    {
-                        var (chunkSuccess, chunkFailed) = await PostAccrualChunk(
-                            chunk, today, eodUser, model, token.access,
-                            eodRecordsToInsert, bookingsToUpdate, logObjects);
-                        successCount += chunkSuccess;
-                        failedCount += chunkFailed;
-                    }
+                    var (grpSuccess, grpFailed) = await PostAccrualGroup(
+                        group.OrderBy(p => p.Booking.Id).ToList(),
+                        today, eodUser, model, token.access,
+                        eodRecordsToInsert, bookingsToUpdate, logObjects);
+                    successCount += grpSuccess;
+                    failedCount += grpFailed;
                 }
 
                 // ── 7. Persist all changes ────────────────────────────────────────
@@ -506,15 +503,16 @@ namespace Securities_Interest_Engine.Services
             string PremiumAccount,
             string DiscountAccount);
 
-        // Posts ONE chunk (already single-currency) as consolidated vouchers: a coupon voucher carrying
-        // every holding's DR CouponReceivable / CR InterestIncome line, then (only if any holding has a
-        // material amortization) premium- and discount-amortization vouchers — split so InterestIncome
-        // never lands on both sides of a single voucher. Returns (processed, failed) for this chunk. The
-        // coupon voucher is atomic: if it fails, the whole chunk is unprocessed (no state change, no EOD
-        // rows) and a retry re-posts it idempotently. Amortization is best-effort: if it fails, the coupon
-        // still stands and the book value is simply not advanced, so the amortization retries next run.
-        private async Task<(int Success, int Failed)> PostAccrualChunk(
-            IReadOnlyList<AccrualPlan> chunk,
+        // Posts ONE group (single currency, single GL-account set) as NETTED vouchers: a coupon voucher of
+        // one DR CouponReceivable / CR InterestIncome line summing the group, then (only if any holding has a
+        // material amortization) premium- and discount-amortization vouchers — split so InterestIncome never
+        // lands on both sides of one voucher. Every debit line shares one account = one source branch, which
+        // the central journal service requires for a multi-entry voucher (responseCode 97 otherwise). Returns
+        // (processed, failed). The coupon voucher is atomic: if it fails, the whole group is unprocessed (no
+        // state change, no EOD rows) and a retry re-posts it idempotently. Amortization is best-effort: if it
+        // fails, the coupon still stands and the book value is simply not advanced, so amort retries next run.
+        private async Task<(int Success, int Failed)> PostAccrualGroup(
+            IReadOnlyList<AccrualPlan> group,
             DateOnly today,
             string eodUser,
             EocRequestModel model,
@@ -523,29 +521,26 @@ namespace Securities_Interest_Engine.Services
             List<SecurityBooking> bookingsToUpdate,
             List<LogObject> logObjects)
         {
-            // ── Voucher 1: Coupon Accrual (all holdings) ─────────────────────────
+            // ── Voucher 1: Coupon Accrual — NETTED to one DR/CR line ─────────────
+            // Every holding in the group shares CouponReceivableAccount + InterestIncomeAccount, so the whole
+            // group posts as a single balanced line pair. Per-holding amounts are kept in the EOD rows below.
+            var couponTotal = group.Sum(p => p.DailyCouponAccrual);
             var couponVoucher = NewVoucher(
-                chunk, "Coupon Accrual", "INTEREST_ENGINE_COUPON", today, eodUser, model,
-                StableRequestId(model.eocRunId, "COUPON", chunk));
-
-            foreach (var p in chunk)
+                group, "Coupon Accrual", "INTEREST_ENGINE_COUPON", today, eodUser, model,
+                StableRequestId(model.eocRunId, "COUPON", group));
+            couponVoucher.AddDebitEntry(new Debitentry
             {
-                couponVoucher.AddDebitEntry(new Debitentry
-                {
-                    debitAccountNumber = p.CouponReceivableAccount,
-                    debitAmount = p.DailyCouponAccrual,
-                    debitNarration =
-                        $"Accrued Coupon Receivable — {p.Product.InstrumentName} — {today:yyyy-MM-dd}"
-                });
-                couponVoucher.AddCreditEntry(new Creditentry
-                {
-                    creditAccountNumber = p.InterestIncomeAccount,
-                    creditAmount = p.DailyCouponAccrual,
-                    creditNarration =
-                        $"Coupon Interest Income — {p.Product.InstrumentName} — {today:yyyy-MM-dd}"
-                });
-            }
-            ValidateBalance(couponVoucher, "Coupon Accrual (batch)", Guid.Empty);
+                debitAccountNumber = group[0].CouponReceivableAccount,
+                debitAmount = couponTotal,
+                debitNarration = $"Accrued Coupon Receivable — {group.Count} holding(s) — {today:yyyy-MM-dd}"
+            });
+            couponVoucher.AddCreditEntry(new Creditentry
+            {
+                creditAccountNumber = group[0].InterestIncomeAccount,
+                creditAmount = couponTotal,
+                creditNarration = $"Coupon Interest Income — {group.Count} holding(s) — {today:yyyy-MM-dd}"
+            });
+            ValidateBalance(couponVoucher, "Coupon Accrual (netted)", Guid.Empty);
 
             string couponResponseJson;
             try
@@ -555,27 +550,27 @@ namespace Securities_Interest_Engine.Services
                 _logger.LogInformation(
                     "Interest Engine: coupon accrual voucher posted for {Count} holding(s) — " +
                     "Ref: {Ref}, RunId: {RunId}",
-                    chunk.Count, couponResult.value?.transactionId, model.eocRunId);
+                    group.Count, couponResult.value?.transactionId, model.eocRunId);
             }
             catch (Exception ex)
             {
                 _logger.LogError(ex,
-                    "Interest Engine: coupon accrual voucher FAILED for {Count} holding(s) — whole chunk " +
-                    "unprocessed, will retry — RunId: {RunId}", chunk.Count, model.eocRunId);
-                foreach (var p in chunk)
+                    "Interest Engine: coupon accrual voucher FAILED for {Count} holding(s) — whole group " +
+                    "unprocessed, will retry — RunId: {RunId}", group.Count, model.eocRunId);
+                foreach (var p in group)
                     logObjects.Add(BuildFailureLog(p.Booking, p.Product, "Journal Posting (coupon batch)", ex.Message));
-                return (0, chunk.Count);
+                return (0, group.Count);
             }
 
-            // ── Voucher 2/3: Amortization — split premium vs discount ────────────
-            var premiumPlans = chunk.Where(p => p.HasAmort && p.IsPremium).ToList();
-            var discountPlans = chunk.Where(p => p.HasAmort && !p.IsPremium).ToList();
+            // ── Voucher 2/3: Amortization — split premium vs discount, each netted ─
+            var premiumPlans = group.Where(p => p.HasAmort && p.IsPremium).ToList();
+            var discountPlans = group.Where(p => p.HasAmort && !p.IsPremium).ToList();
 
             var premium = await PostAmortVoucher(premiumPlans, isPremium: true, today, eodUser, model, accessToken);
             var discount = await PostAmortVoucher(discountPlans, isPremium: false, today, eodUser, model, accessToken);
 
-            // ── Finalize each holding (coupon succeeded for the whole chunk) ─────
-            foreach (var p in chunk)
+            // ── Finalize each holding (coupon succeeded for the whole group) ─────
+            foreach (var p in group)
             {
                 var amortApplicable = p.HasAmort;
                 var amortOk = !amortApplicable || (p.IsPremium ? premium.Ok : discount.Ok);
@@ -618,11 +613,12 @@ namespace Securities_Interest_Engine.Services
                     amortOk ? p.DailyAmortization : 0m, amortOk ? p.ClosingBV : p.OpeningBV, model.eocRunId);
             }
 
-            return (chunk.Count, 0);
+            return (group.Count, 0);
         }
 
-        // Posts a single consolidated amortization voucher (premium OR discount) for the holdings that need
-        // it. No holdings → no-op success. Failure is non-fatal to the coupon accrual (see PostAccrualChunk).
+        // Posts a single NETTED amortization voucher (premium OR discount) — one DR/CR line summing the
+        // holdings that need it (all share the group's accounts). No holdings → no-op success. Failure is
+        // non-fatal to the coupon accrual (see PostAccrualGroup).
         private async Task<(bool Ok, string? ResponseJson)> PostAmortVoucher(
             IReadOnlyList<AccrualPlan> plans, bool isPremium, DateOnly today,
             string eodUser, EocRequestModel model, string accessToken)
@@ -637,42 +633,41 @@ namespace Securities_Interest_Engine.Services
                 today, eodUser, model,
                 StableRequestId(model.eocRunId, isPremium ? "AMORT_PREMIUM" : "AMORT_DISCOUNT", plans));
 
-            foreach (var p in plans)
+            // NETTED to one DR/CR line — all holdings share the group's accounts (same source branch).
+            var amortTotal = plans.Sum(p => p.AbsAmort);
+            if (isPremium)
             {
-                if (isPremium)
+                // Premium amortization: DR Interest Income (reduce income to EIR), CR Premium (reduce B/S).
+                voucher.AddDebitEntry(new Debitentry
                 {
-                    // Premium amortization: DR Interest Income (reduce income to EIR), CR Premium (reduce B/S).
-                    voucher.AddDebitEntry(new Debitentry
-                    {
-                        debitAccountNumber = p.InterestIncomeAccount,
-                        debitAmount = p.AbsAmort,
-                        debitNarration = $"Premium Amortization — {p.Product.InstrumentName} — {today:yyyy-MM-dd}"
-                    });
-                    voucher.AddCreditEntry(new Creditentry
-                    {
-                        creditAccountNumber = p.PremiumAccount,
-                        creditAmount = p.AbsAmort,
-                        creditNarration = $"Premium Ledger Reduction — {p.Product.InstrumentName} — {today:yyyy-MM-dd}"
-                    });
-                }
-                else
+                    debitAccountNumber = plans[0].InterestIncomeAccount,
+                    debitAmount = amortTotal,
+                    debitNarration = $"Premium Amortization — {plans.Count} holding(s) — {today:yyyy-MM-dd}"
+                });
+                voucher.AddCreditEntry(new Creditentry
                 {
-                    // Discount accretion: DR Discount (reduce B/S discount), CR Interest Income (extra income).
-                    voucher.AddDebitEntry(new Debitentry
-                    {
-                        debitAccountNumber = p.DiscountAccount,
-                        debitAmount = p.AbsAmort,
-                        debitNarration = $"Discount Accretion — {p.Product.InstrumentName} — {today:yyyy-MM-dd}"
-                    });
-                    voucher.AddCreditEntry(new Creditentry
-                    {
-                        creditAccountNumber = p.InterestIncomeAccount,
-                        creditAmount = p.AbsAmort,
-                        creditNarration = $"Discount Accretion Income — {p.Product.InstrumentName} — {today:yyyy-MM-dd}"
-                    });
-                }
+                    creditAccountNumber = plans[0].PremiumAccount,
+                    creditAmount = amortTotal,
+                    creditNarration = $"Premium Ledger Reduction — {plans.Count} holding(s) — {today:yyyy-MM-dd}"
+                });
             }
-            ValidateBalance(voucher, label + " (batch)", Guid.Empty);
+            else
+            {
+                // Discount accretion: DR Discount (reduce B/S discount), CR Interest Income (extra income).
+                voucher.AddDebitEntry(new Debitentry
+                {
+                    debitAccountNumber = plans[0].DiscountAccount,
+                    debitAmount = amortTotal,
+                    debitNarration = $"Discount Accretion — {plans.Count} holding(s) — {today:yyyy-MM-dd}"
+                });
+                voucher.AddCreditEntry(new Creditentry
+                {
+                    creditAccountNumber = plans[0].InterestIncomeAccount,
+                    creditAmount = amortTotal,
+                    creditNarration = $"Discount Accretion Income — {plans.Count} holding(s) — {today:yyyy-MM-dd}"
+                });
+            }
+            ValidateBalance(voucher, label + " (netted)", Guid.Empty);
 
             try
             {
@@ -691,7 +686,7 @@ namespace Securities_Interest_Engine.Services
             }
         }
 
-        // Common voucher header for a batch of holdings. Currency comes from the (single-currency) chunk.
+        // Common voucher header for a group of holdings. Currency comes from the (single-currency) group.
         private static JournalPostModel NewVoucher(
             IReadOnlyList<AccrualPlan> plans, string label, string channelId,
             DateOnly today, string eodUser, EocRequestModel model, string requestId) =>
@@ -712,7 +707,7 @@ namespace Securities_Interest_Engine.Services
                 ApprovedByBranchCode = model.ResolveJournalBranchCode(),
             };
 
-        // Deterministic requestId from the chunk's booking Ids, so a retry that re-chunks the SAME
+        // Deterministic requestId from the group's booking Ids, so a retry that re-groups the SAME
         // unprocessed subset produces the SAME requestId and the central journal service dedupes it
         // (idempotent) — even if a prior response was lost after a successful post.
         private static string StableRequestId(Guid runId, string tag, IEnumerable<AccrualPlan> plans)
@@ -917,6 +912,10 @@ namespace Securities_Interest_Engine.Services
             };
     }
 }
+
+
+
+
 
 
 /*

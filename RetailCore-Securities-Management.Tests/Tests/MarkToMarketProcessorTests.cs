@@ -263,7 +263,7 @@ namespace RetailCore_Securities_Management.Tests.Tests
         }
 
         [Fact]
-        public async Task MissingApprovedPrice_MarksFailedMissingPriceWithoutPosting()
+        public async Task NoPriceUploaded_SkipsHoldingAndReportsSuccessToActivityLog()
         {
             var booking = BuildBooking(Portfolio_Type_Category.FVPL, faceValue: 10_000_000m, bookValue: 10_000_000m, fairValue: 10_000_000m);
             _bookingRepo
@@ -286,6 +286,15 @@ namespace RetailCore_Securities_Management.Tests.Tests
             // not a blocking Failed_Missing_Price. Only instruments with a fresh price for the day are valued.
             Assert.Equal(ValuationStatus.Skipped, booking.ValuationStatus);
             Assert.Equal(_businessDate, booking.ValuationDate);
+
+            // An all-skipped (no-price) day is a CLEAN, completed run — MTM must report SUCCESS to the
+            // activity log (not a failure/CompletedWithErrors), so the stage completes and Snapshot & Freeze
+            // is not blocked. (EocLogService then normalizes this 0-success/0-failed publish to 1/1 so the
+            // external platform marks it completed — that normalization is covered by EocLogServiceTests.)
+            var completion = Assert.Single(_capturedLogs, l => l.HasActivityRunEnded);
+            Assert.Equal("Successful", completion.ActivityStatus);
+            Assert.True(completion.IsSuccess);
+            Assert.Equal(0, completion.TotalFailed);
         }
 
         [Fact]
