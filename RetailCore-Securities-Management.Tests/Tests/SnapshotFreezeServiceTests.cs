@@ -226,6 +226,25 @@ namespace RetailCore_Securities_Management.Tests.Tests
         }
 
         [Fact]
+        public async Task SkippedValuation_DoesNotBlockFreeze()
+        {
+            // A holding SKIPPED because no market price was uploaded for the day (MTM's no-price policy) is
+            // a clean, expected state — it must NOT block the freeze the way a Failed valuation does. The
+            // §7.2 scan blocks only on ValuationStatus.Failed, so a Skipped holding for the business date
+            // still freezes normally. Mirrors FailedValuationPosting_BlocksFreeze, but with Skipped.
+            _allBookings[0].ValuationStatus = ValuationStatus.Skipped;
+            _allBookings[0].ValuationDate = _businessDate;
+
+            await _service.ProcessAsync(BuildRequest());
+
+            var freeze = Assert.Single(_capturedFreezeUpdates.Where(f => f.FreezeStatus == FreezeStatus.Frozen));
+            Assert.Equal(SnapshotStatus.Completed, freeze.SnapshotStatus);
+            Assert.Equal(BusinessDateStatus.Frozen, freeze.BusinessDateStatus);
+            Assert.Null(freeze.FailureReason);
+            Assert.Contains(_capturedLogs, l => l.ActivityStatus == "Successful");
+        }
+
+        [Fact]
         public async Task InterestEngineDidNotRunToday_HardBlocksFreeze()
         {
             _interestEngineRepo

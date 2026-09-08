@@ -185,7 +185,7 @@ namespace InterestBearingTrades.Tests.Tests
         #endregion
 
         // ════════════════════════════════════════════════════════════════════
-        // FVOCI-02 : Fvoci_LongBuy at Premium – Separated PremiumAccount GL
+        // FVOCI-02 : Fvoci_LongBuy at Premium – combined Discount/Premium GL
         // ════════════════════════════════════════════════════════════════════
 
         #region FVOCI-02
@@ -201,7 +201,7 @@ namespace InterestBearingTrades.Tests.Tests
         }
 
         [Fact]
-        public async Task FVOCI02_Fvoci_LongBuy_AtPremium_UsesSeparatePremiumGL()
+        public async Task FVOCI02_Fvoci_LongBuy_AtPremium_UsesCombinedPremiumDiscountGL()
         {
             var booking = MakeBooking(5_000_000m, 103m);
             var gl = MakeFVOCIGLMapping();
@@ -220,11 +220,11 @@ namespace InterestBearingTrades.Tests.Tests
             // DR FaceValueAccount = 5 000 000
             AssertDebit(j, gl.FaceValueAccount, 5_000_000m);
 
-            // DR PremiumAccount = 150 000  (SEPARATE GL per FVOCI spec)
-            AssertDebit(j, gl.PremiumAccount, 150_000m);
+            // DR Discount_PremiumAccount = 150 000  (premium posts to the combined Premium/Discount GL)
+            AssertDebit(j, gl.Discount_PremiumAccount, 150_000m);
 
-            // Must NOT use Discount_PremiumAccount for a premium
-            Assert.DoesNotContain(j.debitEntries, e => e.debitAccountNumber == gl.Discount_PremiumAccount);
+            // Must NOT use the dedicated PremiumAccount — premium and discount share one GL
+            Assert.DoesNotContain(j.debitEntries, e => e.debitAccountNumber == gl.PremiumAccount);
         }
 
         [Fact]
@@ -314,7 +314,7 @@ namespace InterestBearingTrades.Tests.Tests
             var j = _capturedJournals[0];
             AssertBalanced(j);
 
-            // Premium uses PremiumAccount
+            // Premium posts to the combined Discount/Premium GL
             AssertDebit(j, gl.Discount_PremiumAccount, 150_000m);
         }
 
@@ -384,9 +384,9 @@ namespace InterestBearingTrades.Tests.Tests
 
             decimal saleRatio = 5_000_000m / 19_000_000m;
 
-            // CR premium unwind (pro-rata). NOTE: the current FVOCI sell posts this to the combined
-            // Discount_PremiumAccount (AccountEntry.FVOCI.Sell.cs:95) — asymmetric with the buy, which
-            // debits premium to the separate PremiumAccount. Flagged as a suspected production bug.
+            // CR premium unwind (pro-rata), posted to the combined Discount_PremiumAccount
+            // (AccountEntry.FVOCI.Sell.cs:95) — now symmetric with the buy, which also posts premium
+            // to Discount_PremiumAccount.
             var premCr = j.creditEntries.FirstOrDefault(e => e.creditAccountNumber == gl.Discount_PremiumAccount);
             Assert.NotNull(premCr);
             var expectedPremUnwind = Math.Round(150_000m * saleRatio, 2);
