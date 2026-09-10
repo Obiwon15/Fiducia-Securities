@@ -127,7 +127,7 @@ namespace Securities_Interest_Engine.Services
                     return;
                 }
 
-                var today = DateOnly.FromDateTime(DateTime.UtcNow);
+                //var today = DateOnly.FromDateTime(DateTime.UtcNow);
 
                 // ── 1. Load all eligible long interest-bearing settled holdings ─
                 var allBookings = await _bookingRepo.GetAsync(b =>
@@ -150,7 +150,7 @@ namespace Securities_Interest_Engine.Services
                 // ── 2. Idempotency: skip bookings already processed today ────────
                 var allBookingIds = allBookings.Select(b => b.Id).ToList();
                 var processedToday = await _eodRepo.GetAsync(r =>
-                    r.AccrualDate == today &&
+                    r.AccrualDate == businessDate &&
                     allBookingIds.Contains(r.SecurityBookingId));
                 var processedIds = processedToday.Select(r => r.SecurityBookingId).ToHashSet();
 
@@ -160,11 +160,11 @@ namespace Securities_Interest_Engine.Services
                 {
                     _logger.LogInformation(
                         "Interest Engine: all eligible holdings already processed for {Date} — RunId: {RunId}",
-                        today, model.eocRunId);
+                        businessDate, model.eocRunId);
                     await _eodStage.CompleteStageAsync(EodStage.InterestEngine, model, businessDate,
-                        EodStageOutcome.NoRecord($"All eligible holdings already processed for {today}."));
+                        EodStageOutcome.NoRecord($"All eligible holdings already processed for {businessDate}."));
                     await PublishLog(model, "NoRecord",
-                        $"All eligible holdings already processed for {today}.",
+                        $"All eligible holdings already processed for {businessDate}.",
                         hasEnded: true, success: 0, failed: 0, isSuccess: true);
                     return;
                 }
@@ -189,7 +189,7 @@ namespace Securities_Interest_Engine.Services
                 // Either external call uses the default 100s HttpClient timeout before it throws.
                 _logger.LogInformation(
                     "Interest Engine: {Count} holding(s) to process for {Date}; requesting system-user token " +
-                    "from the auth service — RunId: {RunId}", pending.Count, today, model.eocRunId);
+                    "from the auth service — RunId: {RunId}", pending.Count, businessDate, model.eocRunId);
 
                 // Bounded so a hung/unreachable auth service fails fast with a terminal "Failed"
                 // instead of sitting in "Processing" on the 100s HttpClient default.
@@ -271,7 +271,7 @@ namespace Securities_Interest_Engine.Services
                         }
 
                         // ── Compute daily amounts ────────────────────────────────
-                        var dayFraction = GetDayFraction(product.CountBasis, today.Year);
+                        var dayFraction = GetDayFraction(product.CountBasis, businessDate.Year);
                         var openingBV = booking.BookValue != 0 ? booking.BookValue : booking.Consideration;
 
                         // Sanity guard — refuse to amortise an implausible book value. A booking seeded
@@ -322,7 +322,7 @@ namespace Securities_Interest_Engine.Services
                         // Value but can leave a few cents of rounding drift over the life of the
                         // bond — the final day's amortization absorbs whatever remains so the
                         // Maturity Engine redeems against an exact, not approximate, book value.
-                        if (today >= product.MaturityDate)
+                        if (businessDate >= product.MaturityDate)
                         {
                             dailyAmortization = booking.FaceValue - openingBV;
                             closingBV = booking.FaceValue;
@@ -337,7 +337,7 @@ namespace Securities_Interest_Engine.Services
                                 dailyCouponAccrual, booking.Id);
 
                             eodRecordsToInsert.Add(BuildEodRecord(
-                                booking, today, openingBV, dailyCouponAccrual,
+                                booking, businessDate, openingBV, dailyCouponAccrual,
                                 dailyEirInterest, dailyAmortization, closingBV,
                                 couponAccrualJournalRequest: null,
                                 couponAccrualJournalResponse: null,
@@ -394,7 +394,7 @@ namespace Securities_Interest_Engine.Services
                 {
                     var (grpSuccess, grpFailed) = await PostAccrualGroup(
                         group.OrderBy(p => p.Booking.Id).ToList(),
-                        today, eodUser, model, token.access,
+                        businessDate, eodUser, model, token.access,
                         eodRecordsToInsert, bookingsToUpdate, logObjects);
                     successCount += grpSuccess;
                     failedCount += grpFailed;
