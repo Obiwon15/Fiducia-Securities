@@ -253,6 +253,12 @@ namespace RetailCore_Securities_Management.Service.Features.CustomerPortfolioReq
             else
             {
                 var customerPortfolio = new CustomerPortfolio();
+
+                customerPortfolio = await _customerPortfolioRepository.GetBy(x => x.AccountNumber == model.AccountNumber || x.CustomerBVN == model.CustomerBVN);
+
+                if (customerPortfolio is not null)
+                    throw new ValidationException("A portfolio has already been approved for this customer.");
+
                 customerPortfolio.MaptoCustomerPortfolio(model);
 
                 // Update customer portfolio approval details
@@ -289,6 +295,7 @@ namespace RetailCore_Securities_Management.Service.Features.CustomerPortfolioReq
                 throw new ValidationException("customer portfolio not found");
 
             var options = new JsonSerializerOptions { PropertyNamingPolicy = JsonNamingPolicy.CamelCase };
+
             var model = JsonSerializer.Deserialize<CustomerPortfolioModel>(request.MetaInfo, options);
 
             customerportfolio.MaptoCustomerPortfolio(model);

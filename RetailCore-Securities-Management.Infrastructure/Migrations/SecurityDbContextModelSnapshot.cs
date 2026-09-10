@@ -4396,6 +4396,9 @@ namespace RetailCore_Securities_Management.Infrastructure.Migrations
                     b.Property<string>("Department")
                         .HasColumnType("text");
 
+                    b.Property<string>("Depository")
+                        .HasColumnType("text");
+
                     b.Property<string>("Description")
                         .HasColumnType("text");
 
@@ -4588,6 +4591,9 @@ namespace RetailCore_Securities_Management.Infrastructure.Migrations
                         .HasColumnType("text");
 
                     b.Property<string>("Department")
+                        .HasColumnType("text");
+
+                    b.Property<string>("Depository")
                         .HasColumnType("text");
 
                     b.Property<Guid>("InitiatorId")
