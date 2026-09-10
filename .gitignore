@@ -49,6 +49,13 @@ coverage.xml
 *.cover
 *.py,cover
 .hypothesis/
+
+# .NET test results & coverage (produced by scripts/test.sh and CI)
+TestResults/
+**/TestResults/
+*.trx
+*.cobertura.xml
+coverage-report/
 .pytest_cache/
 cover/
 

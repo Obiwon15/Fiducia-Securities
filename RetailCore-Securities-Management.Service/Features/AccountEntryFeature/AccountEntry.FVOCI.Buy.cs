@@ -62,7 +62,7 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
                 // At Premium: DR Premium on Securities
                 journal.AddDebitEntry(new()
                 {
-                    debitAccountNumber = glMapping.PremiumAccount,
+                    debitAccountNumber = glMapping.Discount_PremiumAccount,
                     debitAmount = AsPositive(calc.Premium),
                     debitNarration = $"Premium on {bookingInfo.SecurityName}{Suf(bookingInfo, "B")}"
                 });
@@ -152,7 +152,7 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
                 // At Premium: DR Premium on Securities
                 journal.AddDebitEntry(new()
                 {
-                    debitAccountNumber = glMapping.PremiumAccount,
+                    debitAccountNumber = glMapping.Discount_PremiumAccount,
                     debitAmount = AsPositive(calc.Premium),
                     debitNarration = $"Premium on {bookingInfo.SecurityName}{Suf(bookingInfo, "B")}"
                 });
@@ -274,7 +274,7 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
                 // At Premium: DR Premium on Securities
                 journal.AddDebitEntry(new()
                 {
-                    debitAccountNumber = glMapping.PremiumAccount,
+                    debitAccountNumber = glMapping.Discount_PremiumAccount,
                     debitAmount = AsPositive(calc.Premium),
                     debitNarration = $"Premium for short buy {bookingInfo.SecurityName}{Suf(bookingInfo, "B")}",
                 });
@@ -413,7 +413,7 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
                 // At Premium: DR Premium on Securities
                 journal.AddDebitEntry(new()
                 {
-                    debitAccountNumber = glMapping.PremiumAccount,
+                    debitAccountNumber = glMapping.Discount_PremiumAccount,
                     debitAmount = AsPositive(calc.Premium),
                     debitNarration = $"Premium for long position buy {bookingInfo.SecurityName}{Suf(bookingInfo, "B")}",
                 });

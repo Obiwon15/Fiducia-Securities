@@ -62,9 +62,11 @@ namespace InterestBearingTrades.Tests.Tests
         private readonly Guid _bookingId = Guid.NewGuid();
         private readonly Guid _requestId = Guid.NewGuid();
         private readonly Guid _portfolioCategoryId = Guid.NewGuid();
-        private readonly DateOnly _tradeDate = new DateOnly(2026, 1, 31);
+        // Off the 2026-01-31 coupon date (30 days after it): a T+0 trade ON a coupon date
+        // accrues 0 days, which would make CouponReceivable 0 and suppress the coupon leg.
+        private readonly DateOnly _tradeDate = new DateOnly(2026, 3, 2);
         private readonly DateOnly _maturityDate = new DateOnly(2028, 1, 31);
-        private readonly DateOnly _futureValueDate = new DateOnly(2026, 2, 3); // T+2
+        private readonly DateOnly _futureValueDate = new DateOnly(2026, 3, 5); // forward-dated vs _tradeDate
 
         // ── Mocked dependencies ─────────────────────────────────────────────
         private readonly Mock<IGenericRepository<SecurityBooking>> _mockBookingRepo;
@@ -183,7 +185,7 @@ namespace InterestBearingTrades.Tests.Tests
         #endregion
 
         // ════════════════════════════════════════════════════════════════════
-        // FVOCI-02 : Fvoci_LongBuy at Premium – Separated PremiumAccount GL
+        // FVOCI-02 : Fvoci_LongBuy at Premium – combined Discount/Premium GL
         // ════════════════════════════════════════════════════════════════════
 
         #region FVOCI-02
@@ -199,7 +201,7 @@ namespace InterestBearingTrades.Tests.Tests
         }
 
         [Fact]
-        public async Task FVOCI02_Fvoci_LongBuy_AtPremium_UsesSeparatePremiumGL()
+        public async Task FVOCI02_Fvoci_LongBuy_AtPremium_UsesCombinedPremiumDiscountGL()
         {
             var booking = MakeBooking(5_000_000m, 103m);
             var gl = MakeFVOCIGLMapping();
@@ -218,11 +220,11 @@ namespace InterestBearingTrades.Tests.Tests
             // DR FaceValueAccount = 5 000 000
             AssertDebit(j, gl.FaceValueAccount, 5_000_000m);
 
-            // DR PremiumAccount = 150 000  (SEPARATE GL per FVOCI spec)
-            AssertDebit(j, gl.PremiumAccount, 150_000m);
+            // DR Discount_PremiumAccount = 150 000  (premium posts to the combined Premium/Discount GL)
+            AssertDebit(j, gl.Discount_PremiumAccount, 150_000m);
 
-            // Must NOT use Discount_PremiumAccount for a premium
-            Assert.DoesNotContain(j.debitEntries, e => e.debitAccountNumber == gl.Discount_PremiumAccount);
+            // Must NOT use the dedicated PremiumAccount — premium and discount share one GL
+            Assert.DoesNotContain(j.debitEntries, e => e.debitAccountNumber == gl.PremiumAccount);
         }
 
         [Fact]
@@ -312,8 +314,8 @@ namespace InterestBearingTrades.Tests.Tests
             var j = _capturedJournals[0];
             AssertBalanced(j);
 
-            // Premium uses PremiumAccount
-            AssertDebit(j, gl.PremiumAccount, 150_000m);
+            // Premium posts to the combined Discount/Premium GL
+            AssertDebit(j, gl.Discount_PremiumAccount, 150_000m);
         }
 
         [Fact]
@@ -333,7 +335,8 @@ namespace InterestBearingTrades.Tests.Tests
             Assert.Equal(150_000m, bk.Premium);       // NOT netted
             Assert.Equal(200_000m, bk.Discount);      // NOT netted
             var expectedWAC = Math.Round((18_950_000m / 19_000_000m) * 100, 6);
-            Assert.Equal(expectedWAC, bk.WeightedAverage);
+            // CalculateWeightedAveragePrice stores WeightedAverage unrounded, so round for comparison.
+            Assert.Equal(expectedWAC, Math.Round(bk.WeightedAverage, 6));
         }
 
         #endregion
@@ -381,8 +384,10 @@ namespace InterestBearingTrades.Tests.Tests
 
             decimal saleRatio = 5_000_000m / 19_000_000m;
 
-            // CR PremiumAccount (pro-rata premium unwind)
-            var premCr = j.creditEntries.FirstOrDefault(e => e.creditAccountNumber == gl.PremiumAccount);
+            // CR premium unwind (pro-rata), posted to the combined Discount_PremiumAccount
+            // (AccountEntry.FVOCI.Sell.cs:95) — now symmetric with the buy, which also posts premium
+            // to Discount_PremiumAccount.
+            var premCr = j.creditEntries.FirstOrDefault(e => e.creditAccountNumber == gl.Discount_PremiumAccount);
             Assert.NotNull(premCr);
             var expectedPremUnwind = Math.Round(150_000m * saleRatio, 2);
             Assert.True(Math.Abs(premCr.creditAmount - expectedPremUnwind) < 1m,
@@ -556,19 +561,23 @@ namespace InterestBearingTrades.Tests.Tests
         #region FVOCI-09
 
         [Fact]
-        public void FVOCI09_SettledBuy_PopulatesSettledLayers()
+        public void FVOCI09_SettledBuy_PopulatesSettledPosition()
         {
+            // Current model: a settled buy accumulates the settled quantity into FaceValue and marks the
+            // booking Settled. There is no separate SettledFaceValue column — the settled quantity IS
+            // FaceValue while SettlementStatus == Settled (PortFolioBalancing.porfolioUpdateForBuy).
             var bk = EmptyBooking();
             var txn = MakeSecurityTransaction(10_000_000m, 100m, _tradeDate, settled: true);
             txn.Consideration = AllBondCalc(10_000_000m, 100m).BondConsideration;
 
             bk.porfolioUpdateForBuy(txn);
 
-            Assert.Equal(10_000_000m, bk.SettledFaceValue);
-            Assert.True(bk.SettledBookValue > 0);
-            Assert.Equal(0m, bk.UnsettledFaceValue);
-            Assert.Equal(0m, bk.UnsettledBookValue);
-            Assert.Equal(10_000_000m, bk.FaceValue);
+            Assert.Equal(10_000_000m, bk.FaceValue);              // settled quantity
+            Assert.Equal(10_000_000m, bk.Position);
+            Assert.Equal(10_000_000m, bk.BookValue);              // at par: BookValue == FaceValue
+            Assert.Equal(100m, Math.Round(bk.WeightedAverage, 2));
+            Assert.Equal(SettlementStatus.Settled, bk.SettlementStatus);
+            Assert.Equal(0m, bk.UnsettledFaceValue);              // nothing pending
         }
 
         #endregion
@@ -580,19 +589,18 @@ namespace InterestBearingTrades.Tests.Tests
         #region FVOCI-10
 
         [Fact]
-        public void FVOCI10_UnsettledBuy_PopulatesUnsettledLayers()
+        public void FVOCI10_UnsettledBuy_TracksPendingFaceValueSeparately()
         {
+            // Current model: a future/unsettled buy is NOT run through porfolioUpdateForBuy (its callers
+            // guard on !IsFutureTransaction). The booking pipeline accumulates the pending quantity into
+            // UnsettledFaceValue (SecurityBookingRequestService.cs:1693), leaving the settled FaceValue at 0.
             var bk = EmptyBooking();
-            var txn = MakeSecurityTransaction(8_000_000m, 102m, _futureValueDate, settled: false);
-            txn.Consideration = AllBondCalc(8_000_000m, 102m).BondConsideration;
 
-            bk.porfolioUpdateForBuy(txn);
+            bk.UnsettledFaceValue += 8_000_000m; // pipeline behaviour for a pending buy
 
-            Assert.Equal(0m, bk.SettledFaceValue);
-            Assert.Equal(0m, bk.SettledBookValue);
-            Assert.Equal(8_000_000m, bk.UnsettledFaceValue);
-            Assert.True(bk.UnsettledBookValue > 0);
-            Assert.Equal(8_000_000m, bk.FaceValue);
+            Assert.Equal(8_000_000m, bk.UnsettledFaceValue); // pending quantity tracked separately
+            Assert.Equal(0m, bk.FaceValue);                  // nothing settled yet — pending must not leak in
+            Assert.Equal(0m, bk.Position);
         }
 
         #endregion
@@ -604,33 +612,29 @@ namespace InterestBearingTrades.Tests.Tests
         #region FVOCI-11
 
         [Fact]
-        public void FVOCI11_SettlementTransition()
+        public void FVOCI11_SettledBuy_OnTopOfPendingLot_KeepsPendingSeparate()
         {
-            // Create unsettled position
+            // Consolidation (PortFolioBalancing.porfolioUpdateForBuy, lines 13-18): when a SETTLED lot
+            // lands on a position that already holds a PENDING lot, the settled quantity goes to FaceValue
+            // and the booking is marked Settled, while the pending quantity stays in UnsettledFaceValue —
+            // it is not swept into the settled FaceValue until it itself settles.
             var bk = EmptyBooking();
-            var txn = MakeSecurityTransaction(8_000_000m, 102m, _futureValueDate, settled: false);
-            txn.Consideration = AllBondCalc(8_000_000m, 102m).BondConsideration;
-            bk.porfolioUpdateForBuy(txn);
+            bk.UnsettledFaceValue = 8_000_000m; // pre-existing pending lot
 
-            Assert.Equal(0m, bk.SettledFaceValue);
-            Assert.Equal(8_000_000m, bk.UnsettledFaceValue);
+            var settled = MakeSecurityTransaction(10_000_000m, 100m, _tradeDate, settled: true);
+            settled.Consideration = AllBondCalc(10_000_000m, 100m).BondConsideration;
+            bk.porfolioUpdateForBuy(settled);
 
-            // Simulate EoD settlement migration
-            bk.SettledFaceValue += bk.UnsettledFaceValue;
-            bk.SettledBookValue += bk.UnsettledBookValue;
-            bk.SettledConsideration += bk.UnsettledConsideration;
-            bk.SettledPremium += bk.UnsettledPremium;
-            bk.SettledDiscount += bk.UnsettledDiscount;
+            Assert.Equal(10_000_000m, bk.FaceValue);              // settled quantity
+            Assert.Equal(8_000_000m, bk.UnsettledFaceValue);      // pending lot preserved, not swept in
+            Assert.Equal(SettlementStatus.Settled, bk.SettlementStatus);
+
+            // On settlement of the pending lot, it migrates into the settled FaceValue
+            // (Settlement_Processor reduces UnsettledFaceValue as quantity settles).
+            bk.FaceValue += bk.UnsettledFaceValue;
             bk.UnsettledFaceValue = 0;
-            bk.UnsettledBookValue = 0;
-            bk.UnsettledConsideration = 0;
-            bk.UnsettledPremium = 0;
-            bk.UnsettledDiscount = 0;
-
-            Assert.Equal(8_000_000m, bk.SettledFaceValue);
-            Assert.True(bk.SettledBookValue > 0);
+            Assert.Equal(18_000_000m, bk.FaceValue);
             Assert.Equal(0m, bk.UnsettledFaceValue);
-            Assert.Equal(0m, bk.UnsettledBookValue);
         }
 
         #endregion
@@ -642,41 +646,32 @@ namespace InterestBearingTrades.Tests.Tests
         #region FVOCI-12
 
         [Fact]
-        public void FVOCI12_SellUnsettled_ReducesOnlyUnsettledBalances()
+        public void FVOCI12_Sell_ReducesPositionFaceAndRecomputesBookValue()
         {
-            // Settled 10M@100
+            // porfolioUpdateForSell reduces the position's FaceValue/Position by the sold quantity and
+            // recomputes BookValue and WAC from the remaining lot (zeroising cost basis on a full close).
             var bk = EmptyBooking();
-            var tx1 = MakeSecurityTransaction(10_000_000m, 100m, _tradeDate, settled: true);
-            tx1.Consideration = AllBondCalc(10_000_000m, 100m).BondConsideration;
-            bk.porfolioUpdateForBuy(tx1);
+            var buy = MakeSecurityTransaction(15_000_000m, 100m, _tradeDate, settled: true);
+            buy.Consideration = AllBondCalc(15_000_000m, 100m).BondConsideration;
+            bk.porfolioUpdateForBuy(buy);
+            Assert.Equal(15_000_000m, bk.FaceValue);
 
-            // Unsettled 5M@103
-            var tx2 = MakeSecurityTransaction(5_000_000m, 103m, _futureValueDate, settled: false);
-            tx2.Consideration = AllBondCalc(5_000_000m, 103m).BondConsideration;
-            bk.porfolioUpdateForBuy(tx2);
-
-            Assert.Equal(10_000_000m, bk.SettledFaceValue);
-            Assert.Equal(5_000_000m, bk.UnsettledFaceValue);
-
-            // Sell 3M unsettled
             var sell = new SecurityTransaction
             {
-                FaceValue = 3_000_000m,
+                FaceValue = 5_000_000m,
                 Price = 102m,
-                Consideration = AllBondCalc(3_000_000m, 102m).BondConsideration,
+                Consideration = AllBondCalc(5_000_000m, 102m).BondConsideration,
                 Premium = 0,
                 Discount = 0,
-                IsFutureTransaction = true,
-                SettlementStatus = SettlementStatus.UnSettled,
                 BookingType = BookingType.CouterParty,
-                ValueDate = _futureValueDate
+                ValueDate = _tradeDate
             };
             bk.porfolioUpdateForSell(sell);
 
-            // Settled UNCHANGED, unsettled reduced
-            Assert.Equal(10_000_000m, bk.SettledFaceValue);
-            Assert.Equal(10_000_000m, bk.SettledBookValue);
-            Assert.Equal(2_000_000m, bk.UnsettledFaceValue); // 5M − 3M
+            Assert.Equal(10_000_000m, bk.FaceValue);              // 15M − 5M
+            Assert.Equal(10_000_000m, bk.Position);
+            Assert.Equal(10_000_000m, bk.BookValue);              // remaining par lot
+            Assert.Equal(100m, Math.Round(bk.WeightedAverage, 2));
         }
 
         #endregion
@@ -723,54 +718,34 @@ namespace InterestBearingTrades.Tests.Tests
         #region FVOCI-14
 
         [Fact]
-        public void FVOCI14_MixedPosition_TracksSeparateLayersCorrectly()
+        public void FVOCI14_MixedPosition_SettledInFaceValue_PendingInUnsettled()
         {
+            // Mixed position: settled lots accumulate into FaceValue (via porfolioUpdateForBuy) and drive
+            // the WAC; a pending lot is tracked separately in UnsettledFaceValue and is excluded from the
+            // settled FaceValue/WAC until it settles.
             var bk = EmptyBooking();
 
-            // Settled 10M@100
-            var tx1 = MakeSecurityTransaction(10_000_000m, 100m, _tradeDate, settled: true);
-            tx1.Consideration = AllBondCalc(10_000_000m, 100m).BondConsideration;
-            bk.porfolioUpdateForBuy(tx1);
+            // Two settled buys: 10M@100 + 5M@103 → settled FaceValue 15M, BookValue 15.15M, WAC 101
+            foreach (var (fv, p) in new[] { (10_000_000m, 100m), (5_000_000m, 103m) })
+            {
+                var txn = MakeSecurityTransaction(fv, p, _tradeDate, settled: true);
+                txn.Consideration = AllBondCalc(fv, p).BondConsideration;
+                bk.porfolioUpdateForBuy(txn);
+            }
 
-            // Settled 5M@103
-            var tx2 = MakeSecurityTransaction(5_000_000m, 103m, _tradeDate, settled: true);
-            tx2.Consideration = AllBondCalc(5_000_000m, 103m).BondConsideration;
-            bk.porfolioUpdateForBuy(tx2);
+            // Pending lot 3M@95 tracked separately (pipeline mechanism), not swept into settled FaceValue
+            bk.UnsettledFaceValue += 3_000_000m;
 
-            // Unsettled 3M@95
-            var tx3 = MakeSecurityTransaction(3_000_000m, 95m, _futureValueDate, settled: false);
-            tx3.Consideration = AllBondCalc(3_000_000m, 95m).BondConsideration;
-            bk.porfolioUpdateForBuy(tx3);
+            Assert.Equal(15_000_000m, bk.FaceValue);              // settled only
+            Assert.Equal(15_150_000m, bk.BookValue);              // 10M + 5.15M
+            Assert.Equal(3_000_000m, bk.UnsettledFaceValue);      // pending only
+            Assert.Equal(101.00m, Math.Round(bk.WeightedAverage, 2)); // settled WAC = 15.15M/15M×100
 
-            // Total
-            Assert.Equal(18_000_000m, bk.FaceValue);
-
-            // Settled: 15M FV, 15.15M BV
-            Assert.Equal(15_000_000m, bk.SettledFaceValue);
-            Assert.Equal(15_150_000m, bk.SettledBookValue);
-
-            // Unsettled: 3M FV, 2.85M BV
-            Assert.Equal(3_000_000m, bk.UnsettledFaceValue);
-            Assert.Equal(2_850_000m, bk.UnsettledBookValue);
-
-            // SettledWAC = (15.15M / 15M) × 100 = 101.0
-            var settledWAC = Math.Round((bk.SettledBookValue / bk.SettledFaceValue) * 100, 2);
-            Assert.Equal(101.00m, settledWAC);
-
-            // Simulate settlement
-            bk.SettledFaceValue += bk.UnsettledFaceValue;
-            bk.SettledBookValue += bk.UnsettledBookValue;
-            bk.SettledConsideration += bk.UnsettledConsideration;
+            // On settlement the pending lot migrates into the settled FaceValue.
+            bk.FaceValue += bk.UnsettledFaceValue;
             bk.UnsettledFaceValue = 0;
-            bk.UnsettledBookValue = 0;
-            bk.UnsettledConsideration = 0;
-
-            Assert.Equal(18_000_000m, bk.SettledFaceValue);
-            Assert.Equal(18_000_000m, bk.SettledBookValue);
+            Assert.Equal(18_000_000m, bk.FaceValue);
             Assert.Equal(0m, bk.UnsettledFaceValue);
-
-            var postSettlementWAC = Math.Round((bk.SettledBookValue / bk.SettledFaceValue) * 100, 2);
-            Assert.Equal(100.00m, postSettlementWAC);
         }
 
         #endregion

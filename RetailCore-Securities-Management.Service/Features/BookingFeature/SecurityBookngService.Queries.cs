@@ -490,7 +490,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                         SubPortfolioName = sample.SubPortfolioName,
                         PortfolioCategory = sample.PortfolioCategory,
                         TotalBookValue = Math.Round(totalBV, 2),
-                        WeightedAverageYield = Math.Round(weightedYield, 4)
+                        WeightedAverageYield = Math.Round(weightedYield, 12) // was 4
                     };
                 })
                 .ToList();
@@ -508,7 +508,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                     {
                         Category = g.Key,
                         TotalBookValue = Math.Round(totalBV, 2),
-                        WeightedAverageYield = Math.Round(weightedYield, 4)
+                        WeightedAverageYield = Math.Round(weightedYield, 12) // was 4
                     };
                 })
                 .ToList();
@@ -523,7 +523,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
             {
                 SubPortfolios = subPortfolioWays,
                 Portfolios = portfolioWays,
-                EnterpriseWay = Math.Round(enterpriseWay, 4),
+                EnterpriseWay = Math.Round(enterpriseWay, 12), // was 4
                 EnterpriseTotalBookValue = Math.Round(enterpriseTotalBV, 2)
             };
 
@@ -847,8 +847,8 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                         BookValue = bookValue,
                         FaceValue = faceValue,
                         Yield = b.Yield,
-                        WeightedAverageDiscountRate = Math.Round(weightedDiscountRate, 2),
-                        WeightedAverageYield = Math.Round(bookValue / faceValue * 100, 2),
+                        WeightedAverageDiscountRate = Math.Round(weightedDiscountRate, 12), // was 2
+                        WeightedAverageYield = Math.Round(bookValue / faceValue * 100, 12), // was 2
                         //Status = product.State == ProductState.Active? "Active" : "Inactive",
                         Status = product.State.ToString(),
                         LastDate = DateOnly.FromDateTime(b.Updated_At),
@@ -1309,15 +1309,18 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
             if (filter?.End_Date is not null)
                 filteredBookings = filteredBookings.Where(c => c.ValueDate <= DateOnly.FromDateTime(filter.End_Date.Value));
             var dateFilteredBookings = filteredBookings.ToList();
-            
-            // Holding bookings only (exclude sells from position/BV aggregates)
+
+            // Classify by POSITION STATE, not by the initiating trade type. A short sale creates a
+            // Sell-typed booking that stays an OPEN position (FaceValue != 0) until it is covered, so an
+            // open short must render as a holding — not be hidden as a realized sale. Only a fully-closed
+            // (FaceValue == 0) Sell booking is a realized sell.
             var holdingBookings = dateFilteredBookings
-                .Where(c => c.BookingTransactionType != BookingTransactionType.Sell)
+                .Where(c => c.BookingTransactionType != BookingTransactionType.Sell || c.FaceValue != 0m)
                 .ToList();
 
-            // Sell bookings — used for realized P&L
+            // Sell bookings — realized P&L only: fully-covered (closed) short-sale bookings.
             var sellBookings = dateFilteredBookings
-                .Where(c => c.BookingTransactionType == BookingTransactionType.Sell)
+                .Where(c => c.BookingTransactionType == BookingTransactionType.Sell && c.FaceValue == 0m)
                 .ToList();
 
             // ── 2. Portfolio category helpers ─────────────────────────────────────
@@ -1351,7 +1354,12 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                     .Where(b => b.Portfolio_Type_Category == cat)
                     .ToList();
 
-                var bookValue = catBookings.Sum(BvOf);
+                // Book value must be the FULL position (settled + pending) so the per-category
+                // cards agree with this category's Portfolio Summary row and add up to the
+                // Bank Wide total — both of which use SettledBookOf + PendingBookOf (TotalBookOf).
+                // Using bare BvOf here undercounts any position that still has unsettled lots.
+                var bookValue = catBookings.Sum(TotalBookOf);
+                //var bookValue = catBookings.Sum(BvOf);
                 var mtmTotal = catBookings.Sum(b => b.Mtm_Adjustment_Amount);
                 var accruedInterest = catBookings.Sum(b => b.AccruedInterest);
 
@@ -1533,7 +1541,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                     UnrealizedPLOrOCI = Math.Round(catMtm, 2),
                     RealizedPL = realizedPL,
                     AccruedInterest = Math.Round(catHoldings.Sum(b => b.AccruedInterest), 2),
-                    AvgEIRWeighted = Math.Round(avgEIR, 4),
+                    AvgEIRWeighted = Math.Round(avgEIR, 12), // was 4
                     WeightedAverageCost = WeightedAverageCostOf(catHoldings),
                     SubPortfolioCount = subPortCountByCategory.TryGetValue(cat, out var spCntRow) ? spCntRow : 0,
                     InstrumentCount = dateFilteredBookings.Where(b => b.Portfolio_Type_Category == cat).Select(b => b.ProductId).Distinct().Count()

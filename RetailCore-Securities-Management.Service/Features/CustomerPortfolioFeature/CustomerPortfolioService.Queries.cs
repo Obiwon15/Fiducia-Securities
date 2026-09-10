@@ -156,11 +156,19 @@ namespace RetailCore_Securities_Management.Service.Features.CustomerPortfolioFea
                     (t.TransactionId ?? "").ToLower().Contains(filter.Search.ToLower()) ||
                     (t.JournalPostingReference ?? "").ToLower().Contains(filter.Search.ToLower()));
 
-            if (filter.Start_Date is not null)
-                records = records.Where(t => t.TradeDate >= DateOnly.FromDateTime(filter.Start_Date.Value));
+            var startDate = filter.Start_Date is not null ? DateOnly.FromDateTime(filter.Start_Date.Value) : (DateOnly?)null;
+            var endDate = filter.End_Date is not null ? DateOnly.FromDateTime(filter.End_Date.Value) : (DateOnly?)null;
 
-            if (filter.End_Date is not null)
-                records = records.Where(t => t.TradeDate <= DateOnly.FromDateTime(filter.End_Date.Value));
+            if (startDate is not null && startDate == endDate)
+                records = records.Where(t => t.TradeDate == startDate.Value);
+            else
+            {
+                if (startDate is not null)
+                    records = records.Where(t => t.TradeDate >= startDate.Value);
+
+                if (endDate is not null)
+                    records = records.Where(t => t.TradeDate <= endDate.Value);
+            }
 
             var count = records.Count();
             var pagedResult = records.Paginate(filter.Page, filter.Page_Size).ToList();

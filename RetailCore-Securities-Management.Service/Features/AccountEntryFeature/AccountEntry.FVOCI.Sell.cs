@@ -470,7 +470,7 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
                 // CR Premium on Securities (unwind premium)
                 journal.AddCreditEntry(new()
                 {
-                    creditAccountNumber = glMapping.PremiumAccount,
+                    creditAccountNumber = glMapping.Discount_PremiumAccount,
                     creditAmount = AsPositive(calc.Premium),
                     creditNarration = $"Premium unwind, Sale of {bookingInfo.SecurityName}{Suf(bookingInfo, "S")}",
                 });

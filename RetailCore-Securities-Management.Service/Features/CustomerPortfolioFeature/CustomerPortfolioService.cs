@@ -242,6 +242,8 @@ namespace RetailCore_Securities_Management.Service.Features.CustomerPortfolioFea
                     throw new ValidationException("This customer already has a portfolio");
                 }
             }
+            //await VerifyCustomerName(new() { FirstName = model.FirstName, LastName = model.LastName});
+            await VerifyCustomerName(new() { FirstName = model.FirstName, LastName = model.LastName, Id = custportfolio.Id });
             custportfolio.MaptoCustomerPortfolio(model);
 
             // product.Id = productId;
@@ -278,14 +280,35 @@ namespace RetailCore_Securities_Management.Service.Features.CustomerPortfolioFea
 
         public async Task<AppResponse<bool>> VerifyCustomerName(VerifyCustomerPortfolioModel model)
         {
-            var records = await _customerRepo.GetAllQueryable(c => c.FirstName == model.FirstName || c.LastName == model.LastName);
-            
+            // A customer is identified by their FULL name, so match on FirstName AND LastName (an OR match
+            // would wrongly block anyone merely sharing a first or last name). Materialise and check for an
+            // actual matching record — GetAllQueryable returns a query object that is never null, so the
+            // previous `records != null` guard threw on EVERY call, breaking customer-portfolio edits.
+            var records = await _customerRepo.GetAllQueryable(c => c.FirstName == model.FirstName && c.LastName == model.LastName);
 
-            if (records != null)
+            if (model.Id is not null)
+                records = records.Where(c => c.Id != model.Id);
+
+            var record = records.FirstOrDefault();
+
+            if (record is not null)
                 throw new ValidationException("This customer already has a portfolio");
 
             return new AppResponse<bool>(true, "Name is Available");
         }
+
+
+        //public async Task<AppResponse<bool>> VerifyCustomerName(VerifyCustomerPortfolioModel model)
+        //{
+        //    var records = await _customerRepo.GetAllQueryable(c => c.FirstName == model.FirstName || c.LastName == model.LastName);
+
+
+        //    if (records != null)
+        //        throw new ValidationException("This customer already has a portfolio");
+
+        //    return new AppResponse<bool>(true, "Name is Available");
+        //}
+
 
         private async Task<string> GeneratePortfolioCode(string firstName, string lastName)
         {

@@ -95,28 +95,44 @@ namespace RetailCore_Securities_Management.Service.Features.ProductFeature
             request.Depository = model.Depository;           
         }
 
-        public static string GenerateSecurityName(string instrumentName, DateOnly maturityDate)
+        // SecurityName carries the same system-generated sequence as the SecurityCode (one number per
+        // product, assigned at creation), so two products for the same instrument + maturity no longer
+        // share a name. SecurityName is a match key (Mark-to-Market matches InstrumentName == SecurityName,
+        // and products are grouped by SecurityName), so a unique name removes that ambiguity too.
+        public static string GenerateSecurityName(string instrumentName, DateOnly maturityDate, long sequence)
         {
-            var newname = $"{instrumentName.ToUpperInvariant()}{maturityDate.Month.ToString("D2")}{maturityDate.Day.ToString("D2")}{maturityDate.Year}";
+            var newname = $"{instrumentName.ToUpperInvariant()}{maturityDate.Month:D2}{maturityDate.Day:D2}{maturityDate.Year:D4}";
             newname = newname.Replace(" ", "-");
-            return newname;
+            return $"{newname}-{sequence:D8}";
         }
 
-
-        public static string GenerateSecurityCode(string instrumentName, DateOnly maturityDate)
+        // PRD "Product Factory - Securities Product Code Generation": a product code is
+        //   {BOND TYPE}-{MMDDYYYY}-{8-digit sequence}   e.g.  FGNBOND-08272027-00000001
+        // Bond type is derived from the Instrument Name (alphanumerics only, upper-cased); the maturity
+        // date is MMDDYYYY; the 8-digit sequence is a global, system-generated unique number assigned when
+        // the product is created (see NextProductCodeSequenceAsync). The sequence guarantees uniqueness, so
+        // two products with the same bond type + maturity no longer collide.
+        public static string GenerateSecurityCode(string instrumentName, DateOnly maturityDate, long sequence)
         {
-            var name = Regex.Replace(instrumentName.Trim(), "[^a-zA-Z0-9]", String.Empty, RegexOptions.Compiled, TimeSpan.FromSeconds(5));
+            var name = Regex.Replace(instrumentName.Trim(), "[^a-zA-Z0-9]", String.Empty, RegexOptions.Compiled, TimeSpan.FromSeconds(5))
+                .ToUpperInvariant();
 
             if (string.IsNullOrEmpty(name) || name.Length < 2)
                 throw new ArgumentException("name must be at least 2 characters long.");
-             
 
-            var newname = $"{instrumentName.ToUpperInvariant()}-{maturityDate.Month.ToString("D2")}-{maturityDate.Day.ToString("D2")}-{maturityDate.Year}";
-
-            newname = newname.Replace(" ", "-");
-            return newname;
+            var datePart = $"{maturityDate.Month:D2}{maturityDate.Day:D2}{maturityDate.Year:D4}";
+            return $"{name}-{datePart}-{sequence:D8}";
         }
-    
+
+        // Assign SecurityName and SecurityCode together as ONE unit — they always share the same sequence
+        // and must never diverge. Setting them in a single tuple assignment means a future edit/merge can't
+        // accidentally keep one and drop the other (which is how products ended up with a valid SecurityCode
+        // but a null SecurityName).
+        public static (string securityName, string securityCode) GenerateSecurityIdentifiers(
+            string instrumentName, DateOnly maturityDate, long sequence)
+            => (GenerateSecurityName(instrumentName, maturityDate, sequence),
+                GenerateSecurityCode(instrumentName, maturityDate, sequence));
+
     }
 
 

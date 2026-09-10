@@ -46,7 +46,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
         private readonly ILogger<SecurityBookingRequestService> _logger;
         private readonly ICustomerTradeService _customerTradeService;
 
-        public SecurityBookingRequestService(IGenericRepository<SecurityBooking> securityBookingRepository, IGenericRepository<SecurityBookingRequest> securityBookingRequestRepository, ISecurityActivityLogService activitylogService, IGenericRepository<Product> repoProduct, IAccountEntry accountingEntry, IBondCalculationService calculator, IGenericRepository<SecurityTransaction> repoTransaction, IGenericRepository<SubAccount> repoSubAccount, IGenericRepository<CouponSchedule> securityCouponDates, IGenericRepository<CustomerSecurityBooking> customerBooking, IDiscountCalculatorService discountCalc, IGenericRepository<PledgeInstrument> repoPledgeInstruments, IJournalPostService journalPostService, IGenericRepository<PortfolioCategory> repoPortfolioCategory, ICustomerPortfolioService customerPortfolioService, IDiscountAccountEntry discountAccountEntry, IHttpHelper htppHelper, ILogger<SecurityBookingRequestService> logger, ICustomerTradeService customerTradeService, IGenericRepository<MarkToMarketInstrument> mtmInstrumentRepo)
+        public SecurityBookingRequestService(IGenericRepository<SecurityBooking> securityBookingRepository, IGenericRepository<SecurityBookingRequest> securityBookingRequestRepository, ISecurityActivityLogService activitylogService, IGenericRepository<Product> repoProduct, IAccountEntry accountingEntry, IBondCalculationService calculator, IGenericRepository<SecurityTransaction> repoTransaction, IGenericRepository<SubAccount> repoSubAccount, IGenericRepository<CouponSchedule> securityCouponDates, IGenericRepository<CustomerSecurityBooking> customerBooking, IDiscountCalculatorService discountCalc, IGenericRepository<PledgeInstrument> repoPledgeInstruments, IJournalPostService journalPostService, IGenericRepository<PortfolioCategory> repoPortfolioCategory, ICustomerPortfolioService customerPortfolioService, IDiscountAccountEntry discountAccountEntry, IHttpHelper htppHelper, ILogger<SecurityBookingRequestService> logger, ICustomerTradeService customerTradeService)
         {
             _securityBookingRepository = securityBookingRepository;
             _repo = securityBookingRequestRepository;
@@ -67,7 +67,6 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
             _htppHelper = htppHelper;
             _logger = logger;
             _customerTradeService = customerTradeService;
-            mtmInstrumentRepo = mtmInstrumentRepo;
         }
 
         public async Task<AppResponse<bool>> Delete(Guid requestId, AppUser user)
@@ -1129,7 +1128,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                 DiscountRate = model.DiscountRate.Value,
                 ValueDate = model.ValueDate.Value,
                 MaturityDate = product.MaturityDate,
-            }).Data;
+            }, isSystem: true).Data;
 
             model.AccruedInterest = calc.AccruedInterest;
             model.DirtyPrice = calc.DirtyPrice;
@@ -1783,6 +1782,25 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
             }
         }
 
+        // Orphaned-trade guard. Every trade booked through this service creates a SecurityBooking, so its
+        // SecurityBookingId must be non-empty — a trade persisted with Guid.Empty can never be joined to a
+        // position and vanishes from every holdings screen. The historical cause (securityBooking.Id =
+        // new Guid() for future trades) is fixed; this detects any regression loudly without breaking a
+        // booking. (CASA customer trades legitimately have no SecurityBooking — they use
+        // CustomerSecuritiesHolding via CustomerTradeService, a different path, and never reach here.)
+        private async Task PersistSecurityTransactionGuarded(SecurityTransaction txn)
+        {
+            if (txn.SecurityBookingId == Guid.Empty)
+                _logger.LogError(
+                    "Orphaned-trade guard: SecurityTransaction {TxnId} ({Code}) is being saved with an EMPTY " +
+                    "SecurityBookingId — it will not link to any position/holding. BookingType={BookingType}, " +
+                    "TxnType={TxnType}, Future={Future}, RequestId={RequestId}.",
+                    txn.Id, txn.SecurityCode, txn.BookingType, txn.BookingTransactionType,
+                    txn.IsFutureTransaction, txn.SecurityBookingRequestId);
+
+            await _repoTransaction.AddAsync(txn);
+        }
+
         // Helper method to handle error cleanup
         private async Task HandleErrorCleanup(bool existed, SecurityBooking securityBooking, string context, Exception ex)
         {
@@ -1973,7 +1991,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
             // Seed a day-0 market price for a newly-booked FVPL/FVOCI instrument (auto-active) so its
             // FIRST Valuation EOD has a price to mark against instead of failing Failed_Missing_Price and
             // blocking Snapshot & Freeze. Idempotent — only when the instrument has no active price yet.
-            await SeedMarkToMarketPrice(securityBooking);
+            //await SeedMarkToMarketPrice(securityBooking);
         }
 
         /// <summary>
@@ -1985,43 +2003,43 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
         /// manual uploads take over from there. Never breaks the booking (failure just leaves the
         /// pre-existing "upload a price first" behaviour).
         /// </summary>
-        private async Task SeedMarkToMarketPrice(SecurityBooking booking)
-        {
-            if (booking is null) return;
-            if (booking.Portfolio_Type_Category != Portfolio_Type_Category.FVPL &&
-                booking.Portfolio_Type_Category != Portfolio_Type_Category.FVOCI)
-                return;                                   // only FVPL/FVOCI are marked to market
-            if (string.IsNullOrWhiteSpace(booking.SecurityName) || booking.Price <= 0)
-                return;
+        //private async Task SeedMarkToMarketPrice(SecurityBooking booking)
+        //{
+        //    if (booking is null) return;
+        //    if (booking.Portfolio_Type_Category != Portfolio_Type_Category.FVPL &&
+        //        booking.Portfolio_Type_Category != Portfolio_Type_Category.FVOCI)
+        //        return;                                   // only FVPL/FVOCI are marked to market
+        //    if (string.IsNullOrWhiteSpace(booking.SecurityName) || booking.Price <= 0)
+        //        return;
 
-            try
-            {
-                var existing = await _mtmInstrumentRepo.GetBy(m =>
-                    m.InstrumentName == booking.SecurityName && m.IsActive && !m.Deleted);
-                if (existing != null) return;             // already priced — don't overwrite the market price
+        //    try
+        //    {
+        //        var existing = await _mtmInstrumentRepo.GetBy(m =>
+        //            m.InstrumentName == booking.SecurityName && m.IsActive && !m.Deleted);
+        //        if (existing != null) return;             // already priced — don't overwrite the market price
 
-                await _mtmInstrumentRepo.AddAsync(new MarkToMarketInstrument
-                {
-                    Id = Guid.NewGuid(),
-                    InstrumentName = booking.SecurityName, // matches Product.SecurityName — the MTM lookup key
-                    NewPrice = booking.Price,              // trade clean price = fair value at acquisition
-                    CurrentPrice = booking.Price,
-                    PreviousPrice = booking.Price,
-                    RevaluationDate = booking.ValueDate,
-                    ProductType = booking.ProductType,
-                    IsActive = true,                       // auto-active per the agreed policy
-                    Created_By = booking.Created_By
-                });
+        //        await _mtmInstrumentRepo.AddAsync(new MarkToMarketInstrument
+        //        {
+        //            Id = Guid.NewGuid(),
+        //            InstrumentName = booking.SecurityName, // matches Product.SecurityName — the MTM lookup key
+        //            NewPrice = booking.Price,              // trade clean price = fair value at acquisition
+        //            CurrentPrice = booking.Price,
+        //            PreviousPrice = booking.Price,
+        //            RevaluationDate = booking.ValueDate,
+        //            ProductType = booking.ProductType,
+        //            IsActive = true,                       // auto-active per the agreed policy
+        //            Created_By = booking.Created_By
+        //        });
 
-                _logger.LogInformation(
-                    "Seeded day-0 MTM price for {Instrument} at {Price} from the trade — no prior active price.",
-                    booking.SecurityName, booking.Price);
-            }
-            catch (Exception ex)
-            {
-                _logger.LogError(ex, "Failed to seed day-0 MTM price for {Instrument}", booking.SecurityName);
-            }
-        }
+        //        _logger.LogInformation(
+        //            "Seeded day-0 MTM price for {Instrument} at {Price} from the trade — no prior active price.",
+        //            booking.SecurityName, booking.Price);
+        //    }
+        //    catch (Exception ex)
+        //    {
+        //        _logger.LogError(ex, "Failed to seed day-0 MTM price for {Instrument}", booking.SecurityName);
+        //    }
+        //}
 
         #region ProcessSellTransaction - CORRECTED
         /// <summary>
@@ -2152,7 +2170,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                     CurrrentDiscountPremiumAmount = existingSecurity.Discount_Premium,
                     ValueDate = model.ValueDate.Value,
                     MaturityDate = product.MaturityDate,
-                }).Data;
+                }, isSystem: true).Data;
 
                 longSaleTransaction.Consideration = longCalc.BondConsideration;
                 longSaleTransaction.AccruedInterest = longCalc.AccruedInterest;
@@ -2185,7 +2203,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                     Interval = product.CouponFrequency,
                     ValueDate = model.ValueDate.Value,
                     MaturityDate = product.MaturityDate,
-                }).Data;
+                }, isSystem: true).Data;
 
                 shortSaleTransaction.Consideration = shortCalc.BondConsideration;
                 shortSaleTransaction.AccruedInterest = shortCalc.AccruedInterest;
@@ -2339,7 +2357,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                 Interval = product.CouponFrequency,
                 ValueDate = model.ValueDate.Value,
                 MaturityDate = product.MaturityDate,
-            }).Data;
+            }, isSystem: true).Data;
 
             // Update model with calculated values
             model.AccruedInterest = calc.AccruedInterest;

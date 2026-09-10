@@ -196,7 +196,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                         ValueDate = model.ValueDate,
                         MaturityDate = product.MaturityDate,
 
-                    }).Data;
+                    }, isSystem: true).Data;
 
                     model.AccruedInterest = calc.AccruedInterest;
                     model.DirtyPrice = calc.DirtyPrice;
@@ -954,7 +954,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                         CleanPrice = model.BuyPrice,
                         Interval = product.CouponFrequency,
                         DayCountBasis = product.CountBasis
-                    });
+                    }, isSystem: true);
 
                     model.BuyConsideration = buy.Data.BondConsideration;
                 }
@@ -970,7 +970,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                         CleanPrice = model.SellPrice,
                         Interval = product.CouponFrequency,
                         DayCountBasis = product.CountBasis
-                    });
+                    }, isSystem: true);
 
                     model.SellConsideration = sell.Data.BondConsideration;
                 }
@@ -1356,7 +1356,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                         DayCountBasis = product.CountBasis
                     };
 
-                    var bondResponse = _bondCalculationService.AllBondCalc(bondCalcModel);
+                    var bondResponse = _bondCalculationService.AllBondCalc(bondCalcModel, isSystem: true);
                     if (bondResponse.Succeeded && bondResponse.Data != null)
                     {
                         booking.DirtyPrice = bondResponse.Data.DirtyPrice;
@@ -1609,7 +1609,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                         CleanPrice = model.BuyPrice,
                         Interval = product.CouponFrequency,
                         DayCountBasis = product.CountBasis
-                    });
+                    }, isSystem: true);
 
                     model.BuyConsideration = buy.Data.BondConsideration;
                 }
@@ -1625,7 +1625,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                         CleanPrice = model.SellPrice,
                         Interval = product.CouponFrequency,
                         DayCountBasis = product.CountBasis
-                    });
+                    }, isSystem: true);
 
                     model.SellConsideration = sell.Data.BondConsideration;
                 }
@@ -1794,7 +1794,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
             if (position.TotalFaceValue > 0)
             {
                 position.WAC = Math.Round(
-                    (position.TotalBookValue / position.TotalFaceValue) * 100, 2);
+                    (position.TotalBookValue / position.TotalFaceValue) * 100, 12); // was 2
             }
 
             return new AppResponse<PortfolioPositionModel>(position, "Success");

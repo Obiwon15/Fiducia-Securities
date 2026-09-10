@@ -1,0 +1,36 @@
+#!/usr/bin/env bash
+#
+# Git pre-push hook — runs the unit-test suite before every push and BLOCKS the
+# push if any test fails. It reuses the exact same runner as CI (scripts/test.sh)
+# so "green locally" means "green in CI".
+#
+# Install once per clone:   bash scripts/install-hooks.sh
+#
+# Emergency bypass (use sparingly — GitHub CI remains the authoritative gate):
+#   git push --no-verify           # skip all pre-push hooks
+#   SKIP_TESTS=1 git push          # skip just this test run
+#
+set -uo pipefail
+
+if [ "${SKIP_TESTS:-0}" = "1" ]; then
+  echo "pre-push: SKIP_TESTS=1 — skipping local tests (CI will still run them)."
+  exit 0
+fi
+
+ROOT="$(git rev-parse --show-toplevel)"
+
+echo "pre-push: running unit tests before pushing (bypass with 'git push --no-verify')..."
+if ! bash "$ROOT/scripts/test.sh"; then
+  echo ""
+  echo "════════════════════════════════════════════════════════════════"
+  echo "  ❌ PUSH BLOCKED — unit tests failed."
+  echo ""
+  echo "  Fix the failing tests, then push again."
+  echo "  Emergency bypass (discouraged): git push --no-verify"
+  echo "  GitHub Actions will still run the tests and gate the PR."
+  echo "════════════════════════════════════════════════════════════════"
+  exit 1
+fi
+
+echo "pre-push: ✅ all tests passed — proceeding with push."
+exit 0

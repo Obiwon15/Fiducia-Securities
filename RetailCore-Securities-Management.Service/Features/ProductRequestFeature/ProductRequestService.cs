@@ -244,14 +244,24 @@ namespace RetailCore_Securities_Management.Service.Features.ProductRequestFeatur
 
         }
 
+        // Next value of the global product-code sequence (PRD "Product Factory - Securities Product Code
+        // Generation"). Idempotently creates the sequence on first use; nextval is atomic and safe under
+        // concurrent approvals.
+        private async Task<long> NextProductCodeSequenceAsync()
+        {
+            await _productRepository.ExecuteSqlCommandAsync(
+                "CREATE SEQUENCE IF NOT EXISTS securities_product_code_seq AS bigint START WITH 1 INCREMENT BY 1;");
+            return await _productRepository.ExecuteScalarAsync<long>("SELECT nextval('securities_product_code_seq');");
+        }
+
         private async Task ApproveProductCreation(ProductRequest request, AppUser user)
         {
             var options = new JsonSerializerOptions { PropertyNamingPolicy = JsonNamingPolicy.CamelCase };
             var model = JsonSerializer.Deserialize<NewProductModel>(request.MetaInfo, options);
 
+            // SecurityCode is assigned below, at the moment of creation, with its system-generated sequence.
+            var product = ProductMapper.MapToProduct(model, new Product(), true, user, null, null);
 
-            var product = ProductMapper.MapToProduct(model, new Product(), true, user, ProductMapper.GenerateSecurityName(model.InstrumentName,model.MaturityDate.Value),ProductMapper.GenerateSecurityCode(model.InstrumentName, model.MaturityDate.Value));
-             
             product.State = ProductState.Active;
             var description = $"Product created and approved for {product.ProductName} by {user.FullName}";
 
@@ -265,6 +275,13 @@ namespace RetailCore_Securities_Management.Service.Features.ProductRequestFeatur
             product.Approved_By = user.FullName;
             product.Approved_By_Id = user.UserId;
             product.Approved_By_Branch_Id = user.BranchCode;
+
+            // Product is being created now — assign its final sequenced name + code together (one shared
+            // sequence, one atomic assignment so they can never diverge).
+            var seq = await NextProductCodeSequenceAsync();
+
+            (product.SecurityName, product.SecurityCode) =
+               ProductMapper.GenerateSecurityIdentifiers(model.InstrumentName, model.MaturityDate.Value, seq);
 
             await _productRepository.AddAsync(product);
 

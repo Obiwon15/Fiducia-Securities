@@ -62,12 +62,26 @@ namespace RetailCore_Securities_Management.Service.Features.CustomerTradeFeature
         public async Task ApproveFromBookingRequestAsync(
             SecurityBookingRequest request, AppUser user, string token)
         {
+            // Guard the null/blank case explicitly: JsonSerializer.Deserialize throws a raw
+            // ArgumentNullException on a null string, so the "?? throw" below only ever catches a
+            // literal "null" JSON payload — not a genuinely missing MetaInfo.
+            if (string.IsNullOrWhiteSpace(request.MetaInfo))
+                throw new ValidationException("Booking request payload is missing.");
+
             var options = new JsonSerializerOptions { PropertyNamingPolicy = JsonNamingPolicy.CamelCase };
             var model = JsonSerializer.Deserialize<NewBookingModel>(request.MetaInfo, options)
                 ?? throw new ValidationException("Booking request payload is missing.");
 
             if (!model.IsCasaInterestBearingCustomerTrade())
                 throw new ValidationException("This booking request is not a CASA customer interest-bearing trade.");
+
+            //// CASA trade direction is reversed: an incoming BUY is processed as a SELL and vice
+            //// versa. Flipping the transaction type once here means every downstream step —
+            //// validations, calculations, GL postings, holding / sub-portfolio updates and the
+            //// persisted transaction type — follows the switched direction.
+            //model.BookingTransactionType = model.BookingTransactionType == BookingTransactionType.Buy
+            //    ? BookingTransactionType.Sell
+            //    : BookingTransactionType.Buy;
 
             if (request.Created_By_Id == user.UserId && user.Is_Super?.ToLower() != "true")
                 throw new ValidationException("The maker and checker cannot be the same user.");

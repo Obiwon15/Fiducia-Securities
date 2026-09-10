@@ -1,0 +1,12 @@
+{
+  "mcpServers": {
+    "seabaas": {
+      "command": "node",
+      "args": ["./seabaas-mcp/dist/index.js"],
+      "env": {
+        "SEABAAS_BASE_URL": "http://localhost:5247",
+        "SEABAAS_TOKEN": "dev-token"
+      }
+    }
+  }
+}
