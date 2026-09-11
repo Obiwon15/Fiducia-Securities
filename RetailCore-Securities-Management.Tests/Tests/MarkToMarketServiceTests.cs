@@ -20,6 +20,7 @@ using RetailCore_Securities_Management.Service.Features.JournalPostingFeatures;
 using RetailCore_Securities_Management.Service.Features.MarkToMarketFeature;
 using RetailCore_Securities_Management.Service.Features.MarkToMarketFeature.Model;
 using Xunit;
+using ValidationException = System.ComponentModel.DataAnnotations.ValidationException;
 
 namespace RetailCore_Securities_Management.Tests.Tests
 {
@@ -73,12 +74,15 @@ namespace RetailCore_Securities_Management.Tests.Tests
                         Func<IQueryable<MarkToMarketRequest>, IOrderedQueryable<MarkToMarketRequest>> orderBy,
                         Expression<Func<MarkToMarketRequest, object>>[] includes) =>
                     _requests.AsQueryable().Where(filter));
+
+            _activityLogService.Setup(s => s.AddLog(It.IsAny<NewSecurityBookingLogModel>())).Returns(Task.CompletedTask);
         }
 
-        private static AppUser User() => new AppUser(new ClaimsPrincipal(new ClaimsIdentity(new[]
+        private static AppUser User(bool super = false) => new AppUser(new ClaimsPrincipal(new ClaimsIdentity(new[]
         {
             new Claim(ClaimTypes.NameIdentifier, Guid.NewGuid().ToString()),
-            new Claim(ClaimTypes.Name, "Maker User")
+            new Claim(ClaimTypes.Name, "Maker User"),
+            new Claim("is_super", super ? "true" : "false")
         })));
 
         private static MarkToMarketSecuritiesModel DraftModel(Guid? requestId, Guid? batchId) => new()
@@ -97,6 +101,31 @@ namespace RetailCore_Securities_Management.Tests.Tests
                 }
             }
         };
+
+        private static MarkToMarketSecuritiesModel SubmitModel(Guid? requestId, decimal newPrice = 55m) => new()
+        {
+            MarkToMarketRequestId = requestId,
+            IsDraft = false,
+            ProductType = ProductType.InterestBearing,
+            markToMarketModel = new List<MarkToMarketModel>
+            {
+                new()
+                {
+                    InstrumentName = "FGN 12% 2028",
+                    NewPrice = newPrice,
+                    RevaluationDate = DateOnly.FromDateTime(DateTime.UtcNow)
+                }
+            }
+        };
+
+        // Seeds an existing request directly into the backing store, as if it had already gone
+        // through a prior draft/submit/reject cycle, without exercising the service under test.
+        private MarkToMarketRequest SeedExistingRequest(RequestStatus status)
+        {
+            var request = new MarkToMarketRequest { Id = Guid.NewGuid(), RequestStatus = status, BatchId = Guid.NewGuid() };
+            _requests.Add(request);
+            return request;
+        }
 
         [Fact]
         public async Task ResubmitWithEarlierBatchId_ReusesExistingDraft_DoesNotDuplicate()
@@ -127,6 +156,60 @@ namespace RetailCore_Securities_Management.Tests.Tests
             Assert.Equal(2, _requests.Count);
             Assert.NotEqual(_requests[0].BatchId, _requests[1].BatchId);
             _requestRepo.Verify(r => r.AddAsync(It.IsAny<MarkToMarketRequest>()), Times.Exactly(2));
+        }
+
+        // ── Modifying an existing request by status ─────────────────────────────────
+
+        [Fact]
+        public async Task ModifyRequest_InReview_Succeeds()
+        {
+            var existing = SeedExistingRequest(RequestStatus.InReview);
+
+            var result = await _service.UpdatePriceMTM(SubmitModel(existing.Id), User());
+
+            Assert.Equal(existing.Id, result.Data);
+            Assert.Single(_requests); // updated in place, not duplicated
+            Assert.Equal(RequestStatus.InReview, existing.RequestStatus); // resubmitted, back to InReview
+            _requestRepo.Verify(r => r.UpdateAsync(It.IsAny<MarkToMarketRequest>()), Times.Once);
+            _requestRepo.Verify(r => r.AddAsync(It.IsAny<MarkToMarketRequest>()), Times.Never);
+        }
+
+        [Fact]
+        public async Task ModifyRequest_Rejected_Succeeds()
+        {
+            var existing = SeedExistingRequest(RequestStatus.InIssue);
+
+            var result = await _service.UpdatePriceMTM(SubmitModel(existing.Id), User());
+
+            Assert.Equal(existing.Id, result.Data);
+            Assert.Single(_requests);
+            Assert.Equal(RequestStatus.InReview, existing.RequestStatus); // resubmitted out of Rejected
+            _requestRepo.Verify(r => r.UpdateAsync(It.IsAny<MarkToMarketRequest>()), Times.Once);
+            _requestRepo.Verify(r => r.AddAsync(It.IsAny<MarkToMarketRequest>()), Times.Never);
+        }
+
+        [Fact]
+        public async Task ModifyRequest_Draft_Succeeds()
+        {
+            var existing = SeedExistingRequest(RequestStatus.Draft);
+
+            var result = await _service.UpdatePriceMTM(DraftModel(existing.Id, existing.BatchId), User());
+
+            Assert.Equal(existing.Id, result.Data);
+            Assert.Single(_requests);
+            _requestRepo.Verify(r => r.UpdateAsync(It.IsAny<MarkToMarketRequest>()), Times.Once);
+            _requestRepo.Verify(r => r.AddAsync(It.IsAny<MarkToMarketRequest>()), Times.Never);
+        }
+
+        [Fact]
+        public async Task ModifyRequest_Approved_Throws()
+        {
+            var existing = SeedExistingRequest(RequestStatus.Approved);
+
+            await Assert.ThrowsAsync<ValidationException>(() =>
+                _service.UpdatePriceMTM(SubmitModel(existing.Id), User()));
+
+            _requestRepo.Verify(r => r.UpdateAsync(It.IsAny<MarkToMarketRequest>()), Times.Never);
         }
     }
 }
