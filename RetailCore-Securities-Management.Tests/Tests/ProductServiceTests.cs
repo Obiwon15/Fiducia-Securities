@@ -165,17 +165,12 @@ namespace RetailCore_Securities_Management.Tests.Tests
         }
 
         [Fact]
-        public async Task AddProduct_Super_NonDraft_InterestBearing_SeedsApprovedMtmInstrumentAtPar()
+        public async Task AddProduct_Super_NonDraft_InterestBearing_DoesNotSeedMtmInstrument()
         {
             await _service.AddProduct(Model(), User(super: true));
 
-            var product = Assert.Single(_addedProducts);
-            _mtmInstrumentRepo.Verify(r => r.AddAsync(It.Is<MarkToMarketInstrument>(m =>
-                m.InstrumentName == product.SecurityName &&
-                m.ProductType == ProductType.InterestBearing &&
-                m.PreviousPrice == 100m &&
-                m.NewPrice == 100m &&
-                m.ApprovedOn.HasValue)), Times.Once);
+            Assert.Single(_addedProducts);
+            _mtmInstrumentRepo.Verify(r => r.AddAsync(It.IsAny<MarkToMarketInstrument>()), Times.Never);
         }
 
         [Fact]

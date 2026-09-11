@@ -60,32 +60,6 @@ namespace RetailCore_Securities_Management.Service.Features.MarkToMarketFeature
             request.ProductType = model.ProductType;
         }
 
-        // Interest-bearing instruments must be MTM-eligible the moment the product goes live —
-        // otherwise nobody can select it for pricing until someone happens to submit a price for
-        // it first. Seed an already-approved MarkToMarketInstrument row at par (100) so the
-        // instrument is immediately visible/selectable; its first real revaluation still comes
-        // from a regular MTM submission.
-        public static MarkToMarketInstrument SeedApprovedInterestBearingInstrument(Product product, AppUser user)
-        {
-            const decimal parPrice = 100m;
-            return new MarkToMarketInstrument
-            {
-                InstrumentName = product.SecurityName,
-                ProductType = product.ProductType,
-                RevaluationDate = DateOnly.FromDateTime(DateTime.UtcNow),
-                PreviousPrice = parPrice,
-                NewPrice = parPrice,
-                MtmAdjustmentAmount = 0,
-                IsActive = true,
-                Created_By = user.FullName,
-                Created_By_Id = user.UserId,
-                ApprovedOn = DateTime.UtcNow,
-                Approved_By = user.FullName,
-                Approved_By_Id = user.UserId,
-                Approved_By_Branch_Id = user.BranchCode,
-            };
-        }
-
         public static void RequestApprovalMapping(AppUser user, MarkToMarketRequest request)
         {
             request.RequestStatus = RequestStatus.Approved;

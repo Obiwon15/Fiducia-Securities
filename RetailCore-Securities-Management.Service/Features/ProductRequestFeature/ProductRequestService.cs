@@ -290,9 +290,6 @@ namespace RetailCore_Securities_Management.Service.Features.ProductRequestFeatur
 
             await _productRepository.AddAsync(product);
 
-            if (product.ProductType == ProductType.InterestBearing)
-                await _mtmInstrumentRepository.AddAsync(MarkToMarketMapper.SeedApprovedInterestBearingInstrument(product, user));
-
             request.ProductId = product.Id;
             request.RequestStatus= RequestStatus.Approved;
 
