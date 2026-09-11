@@ -793,7 +793,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
             var booking = await _repo.GetBy(b => b.Id == bookingId);
             var positionWac = booking != null ? WeightedAverageCostOf(new[] { booking }) : 0m;
 
-            var transactions = (await _repoSecurityTransaction.GetAsync(t => t.SecurityBookingId == bookingId))
+            var transactions = (await _repoSecurityTransaction.GetAsync(t => t.SecurityBookingId == bookingId && t.TransactionSplitType == SplitType.None))
                 .OrderByDescending(t => t.Created_At)
                 .ToList();
 
