@@ -551,10 +551,13 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
 
             // ── 3. KPIs ───────────────────────────────────────────────────────
             var totalBV = holdings.Sum(BvOf);
-            var totalMtm = holdings.Sum(b => b.Mtm_Adjustment_Amount);
+            // Unrealized only on OPEN positions — a closed FaceValue==0 holding carries stale MTM (see GetPortfolioDetail).
+            var totalMtm = holdings.Where(b => b.FaceValue != 0m).Sum(b => b.Mtm_Adjustment_Amount);
+
             var eirNum = holdings.Sum(b => b.PortfolioEIR * BvOf(b));
             var avgEIR = totalBV > 0 ? eirNum / totalBV : 0m;
-            var realizedPL = sells.Sum(b => b.Consideration - (Math.Abs(b.FaceValue) + b.Discount_Premium));
+            var realizedByBooking = await RealizedPlByBookingAsync(all.Select(b => b.Id).ToList(), startDate, endDate);
+            var realizedPL = realizedByBooking.Values.Sum();
 
             // ── 4. Products lookup (for instrument metadata) ──────────────────
             var productIds = holdings.Select(b => b.ProductId).Distinct().ToList();
@@ -579,7 +582,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                 products.TryGetValue(g.Key, out var prod);
 
                 var bv = g.Sum(BvOf);   // settled book basis (used for EIR weighting)
-                var mtm = g.Sum(b => b.Mtm_Adjustment_Amount);
+                var mtm = g.Where(b => b.FaceValue != 0m).Sum(b => b.Mtm_Adjustment_Amount);
                 var sBV = g.Sum(SettledBookOf);   // settled book value
                 var uBV = g.Sum(PendingBookOf);   // pending book value
                 var tBV = g.Sum(TotalBookOf);     // total = settled + pending
@@ -592,8 +595,8 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                 var iEirNum = g.Sum(b => b.PortfolioEIR * BvOf(b));
                 var iEIR = bv > 0 ? iEirNum / bv : 0m;
 
-                var iSells = sells.Where(b => b.ProductId == g.Key).ToList();
-                var iRealPL = iSells.Sum(b => b.Consideration - (Math.Abs(b.FaceValue) + b.Discount_Premium));
+                var iRealPL = all.Where(b => b.ProductId == g.Key)
+                                 .Sum(b => realizedByBooking.GetValueOrDefault(b.Id, 0m));
 
                 var days = Math.Max(0, (sample.MaturityDate.ToDateTime(TimeOnly.MinValue) - DateTime.Today).Days);
                 mtmLatest.TryGetValue(sample.SecurityName ?? string.Empty, out var latestMtm);
