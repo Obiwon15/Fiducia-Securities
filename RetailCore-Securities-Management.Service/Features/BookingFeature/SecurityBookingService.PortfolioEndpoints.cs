@@ -75,32 +75,33 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
             _ => freq?.ToString() ?? "N/A"
         };
 
-        // Realized P&L for a set of holdings, summed from their SELL transactions (the actual sales) rather
-        // than from booking rows. A sale reduces the booking's face/consideration but never retypes it to
-        // Sell, so the old "closed Sell booking (FaceValue==0)" set was always empty and realized P&L read 0.
-        // This mirrors the per-trade Realized P&L on the Trades tab (proceeds − (|face| + premium/discount)),
-        // so the portfolio total is exactly the sum of those per-trade figures. Split children are excluded
-        // (TransactionSplitType == None) so a sale-into-short is counted once via its parent sell. Keyed by
-        // SecurityBookingId so callers can roll up per sub-portfolio / per instrument.
-        private async Task<Dictionary<Guid, decimal>> RealizedPlByBookingAsync(
-            IReadOnlyCollection<Guid> bookingIds, DateOnly? start, DateOnly? end)
-        {
-            if (bookingIds.Count == 0) return new Dictionary<Guid, decimal>();
+        //// Realized P&L for a set of holdings, summed from their SELL transactions (the actual sales) rather
+        //// than from booking rows. A sale reduces the booking's face/consideration but never retypes it to
+        //// Sell, so the old "closed Sell booking (FaceValue==0)" set was always empty and realized P&L read 0.
+        //// This mirrors the per-trade Realized P&L on the Trades tab (proceeds − (|face| + premium/discount)),
+        //// so the portfolio total is exactly the sum of those per-trade figures. Split children are excluded
+        //// (TransactionSplitType == None) so a sale-into-short is counted once via its parent sell. Keyed by
+        //// SecurityBookingId so callers can roll up per sub-portfolio / per instrument.
+        //private async Task<Dictionary<Guid, decimal>> RealizedPlByBookingAsync(
+        //    IReadOnlyCollection<Guid> bookingIds, DateOnly? start, DateOnly? end)
+        //{
+        //    if (bookingIds.Count == 0) return new Dictionary<Guid, decimal>();
 
-            var sells = (await _repoSecurityTransaction.GetAsync(t =>
-                    bookingIds.Contains(t.SecurityBookingId)
-                    && t.TransactionSplitType == SplitType.None
-                    && (t.BookingTransactionType == BookingTransactionType.Sell
-                        || t.TradeDirection == TradeDirection.Sell))).ToList();
+        //    var sells = (await _repoSecurityTransaction.GetAsync(t =>
+        //            bookingIds.Contains(t.SecurityBookingId)
+        //            && t.TransactionSplitType == SplitType.None
+        //            && (t.BookingTransactionType == BookingTransactionType.Sell
+        //               || t.TradeDirection == TradeDirection.Sell))) ?? new List<SecurityTransaction>().ToList();
 
-            if (start.HasValue) sells = sells.Where(t => t.ValueDate >= start.Value).ToList();
-            if (end.HasValue) sells = sells.Where(t => t.ValueDate <= end.Value).ToList();
 
-            return sells
-                .GroupBy(t => t.SecurityBookingId)
-                .ToDictionary(g => g.Key,
-                              g => g.Sum(t => t.Consideration - (Math.Abs(t.FaceValue) + t.Discount_Premium)));
-        }
+        //    if (start.HasValue) sells = sells.Where(t => t.ValueDate >= start.Value).ToList();
+        //    if (end.HasValue) sells = sells.Where(t => t.ValueDate <= end.Value).ToList();
+
+        //    return sells
+        //        .GroupBy(t => t.SecurityBookingId)
+        //        .ToDictionary(g => g.Key,
+        //                      g => g.Sum(t => t.Consideration - (Math.Abs(t.FaceValue) + t.Discount_Premium)));
+        //}
 
         /// <summary>
         /// Effective book value for a holding.
@@ -264,15 +265,16 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
             // Note: MvOf is defined after mtmRecords are loaded (section 4b). We compute
             // market value totals after that. For now store BV and MTM sums used in Profitability.
             var totalBV = holdings.Sum(BvOf);
-            var totalMtm = holdings.Where(b => b.FaceValue != 0m).Sum(b => b.Mtm_Adjustment_Amount);
+            var totalMtm = holdings.Sum(b => b.Mtm_Adjustment_Amount);
             var settledBV = holdings.Sum(SettledBookOf);
             var unsettBV = holdings.Sum(PendingBookOf);
 
             // ── 3. Profitability ──────────────────────────────────────────────
             // Realized P&L from the SELL transactions of these holdings (see RealizedPlByBookingAsync) — the
             // old sum over closed Sell-typed bookings was always empty, so this read 0.
-            var realizedByBooking = await RealizedPlByBookingAsync(all.Select(b => b.Id).ToList(), chartStart, chartEnd);
-            var realizedPL = realizedByBooking.Values.Sum();
+            //var realizedByBooking = await RealizedPlByBookingAsync(all.Select(b => b.Id).ToList(), chartStart, chartEnd);
+            //var realizedPL = realizedByBooking.Values.Sum();
+            var realizedPL = sells.Sum(b => b.Consideration - (Math.Abs(b.FaceValue) + b.Discount_Premium));
 
             // Weighted Average EIR: Σ(BV × PortfolioEIR) / ΣBV
             var eirNum = holdings.Sum(b => b.PortfolioEIR * BvOf(b));
@@ -431,7 +433,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                 var items = g.ToList();
 
                 var bv = items.Sum(BvOf);   // settled book basis (used for EIR weighting)
-                var mtm = items.Where(b => b.FaceValue != 0m).Sum(b => b.Mtm_Adjustment_Amount);
+                var mtm = items.Sum(b => b.Mtm_Adjustment_Amount);
                 var sBV = items.Sum(SettledBookOf);   // settled book value
                 var uBV = items.Sum(PendingBookOf);   // pending book value
                 var tBV = items.Sum(TotalBookOf);     // total = settled + pending
@@ -450,9 +452,10 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                 var spEIR = bv > 0 ? eirN / bv : 0m;
 
                 // Realized P&L for this sub-portfolio
+                //var spRealized = all.Where(b => b.SubPortfolioId == spId)
+                //                   .Sum(b => realizedByBooking.GetValueOrDefault(b.Id, 0m));
                 var spSells = sells.Where(b => b.SubPortfolioId == spId).ToList();
-                var spRealized = all.Where(b => b.SubPortfolioId == spId)
-                                   .Sum(b => realizedByBooking.GetValueOrDefault(b.Id, 0m));
+                var spRealized = spSells.Sum(b => b.Consideration - (Math.Abs(b.FaceValue) + b.Discount_Premium));
 
                 // Unsettled TRADE (transaction) count for this sub-portfolio.
                 var unsettled = unsettledTradesBySub.TryGetValue(spId, out var utc) ? utc : 0;
@@ -551,13 +554,11 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
 
             // ── 3. KPIs ───────────────────────────────────────────────────────
             var totalBV = holdings.Sum(BvOf);
-            // Unrealized only on OPEN positions — a closed FaceValue==0 holding carries stale MTM (see GetPortfolioDetail).
-            var totalMtm = holdings.Where(b => b.FaceValue != 0m).Sum(b => b.Mtm_Adjustment_Amount);
+            var totalMtm = holdings.Sum(b => b.Mtm_Adjustment_Amount);
 
             var eirNum = holdings.Sum(b => b.PortfolioEIR * BvOf(b));
             var avgEIR = totalBV > 0 ? eirNum / totalBV : 0m;
-            var realizedByBooking = await RealizedPlByBookingAsync(all.Select(b => b.Id).ToList(), startDate, endDate);
-            var realizedPL = realizedByBooking.Values.Sum();
+            var realizedPL = sells.Sum(b => b.Consideration - (Math.Abs(b.FaceValue) + b.Discount_Premium));
 
             // ── 4. Products lookup (for instrument metadata) ──────────────────
             var productIds = holdings.Select(b => b.ProductId).Distinct().ToList();
@@ -582,7 +583,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                 products.TryGetValue(g.Key, out var prod);
 
                 var bv = g.Sum(BvOf);   // settled book basis (used for EIR weighting)
-                var mtm = g.Where(b => b.FaceValue != 0m).Sum(b => b.Mtm_Adjustment_Amount);
+                var mtm = g.Sum(b => b.Mtm_Adjustment_Amount);
                 var sBV = g.Sum(SettledBookOf);   // settled book value
                 var uBV = g.Sum(PendingBookOf);   // pending book value
                 var tBV = g.Sum(TotalBookOf);     // total = settled + pending
@@ -595,8 +596,8 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                 var iEirNum = g.Sum(b => b.PortfolioEIR * BvOf(b));
                 var iEIR = bv > 0 ? iEirNum / bv : 0m;
 
-                var iRealPL = all.Where(b => b.ProductId == g.Key)
-                                 .Sum(b => realizedByBooking.GetValueOrDefault(b.Id, 0m));
+                var iSells = sells.Where(b => b.ProductId == g.Key).ToList();
+                var iRealPL = iSells.Sum(b => b.Consideration - (Math.Abs(b.FaceValue) + b.Discount_Premium));
 
                 var days = Math.Max(0, (sample.MaturityDate.ToDateTime(TimeOnly.MinValue) - DateTime.Today).Days);
                 mtmLatest.TryGetValue(sample.SecurityName ?? string.Empty, out var latestMtm);

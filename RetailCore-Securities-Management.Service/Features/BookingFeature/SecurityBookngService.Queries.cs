@@ -1378,7 +1378,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
             // ── 4. Bank Wide Data ─────────────────────────────────────────────────
             static decimal BvOf(SecurityBooking b) => b.BookValue != 0 ? b.BookValue : b.Consideration;
             var totalBookValue = holdingBookings.Sum(BvOf);
-            var totalMtm = holdingBookings.Where(b => b.FaceValue != 0m).Sum(b => b.Mtm_Adjustment_Amount);
+            var totalMtm = holdingBookings.Sum(b => b.Mtm_Adjustment_Amount);
             var totalFaceValue = holdingBookings.Sum(TotalFaceOf);
             var settledBookValue = holdingBookings.Sum(SettledBookOf);
             var unsettledBookValue = holdingBookings.Sum(PendingBookOf);
@@ -1397,17 +1397,15 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
 
             // Unrealized P&L = FVPL + HTM MTM; Unrealized OCI = FVOCI MTM
             var fvociMtm = holdingBookings
-                .Where(b => b.Portfolio_Type_Category == Portfolio_Type_Category.FVOCI && b.FaceValue != 0m)
+                  .Where(b => b.Portfolio_Type_Category == Portfolio_Type_Category.FVOCI)
                 .Sum(b => b.Mtm_Adjustment_Amount);
             var plMtm = totalMtm - fvociMtm;
 
-            // Realized P&L from the SELL transactions of these bookings (see RealizedPlByBookingAsync). A sale
-            // never retypes the booking to Sell, so the old sum over closed Sell-typed bookings was always 0.
-            var realizedByBooking = await RealizedPlByBookingAsync(
-                coreBookings.Select(b => b.Id).ToList(),
-                filter?.Start_Date is null ? (DateOnly?)null : DateOnly.FromDateTime(filter.Start_Date.Value),
-                filter?.End_Date is null ? (DateOnly?)null : DateOnly.FromDateTime(filter.End_Date.Value));
-            var totalRealizedPL = realizedByBooking.Values.Sum();
+            // Realized P&L from sell bookings:
+            // Gain/Loss = Consideration received − carrying amount of what was sold
+            // Carrying amount sold ≈ |FaceValue| + Discount_Premium (same formula as AccountEntry)
+            var totalRealizedPL = sellBookings
+                .Sum(b => b.Consideration - (Math.Abs(b.FaceValue) + b.Discount_Premium));
 
             var unsettledTradesCount = allBookings
                 .Count(c => c.SettlementStatus == SettlementStatus.UnSettled
