@@ -101,9 +101,6 @@ namespace RetailCore_Securities_Management.Service.Features.ProductFeature
 
             var pagedResult = records.Paginate(filter.Page, filter.Page_Size);
 
-
-
-
             return new PagedResponse<IReadOnlyList<Product>>("Success", pagedResult.ToList(), count, filter.Page, filter.Page_Size);
         }
 

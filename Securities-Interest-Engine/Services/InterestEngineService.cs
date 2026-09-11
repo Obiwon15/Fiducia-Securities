@@ -1810,6 +1810,70 @@ namespace Securities_Interest_Engine.Services
         // Max seconds to wait for the system-user auth token before failing the run fast.
         private const int AuthTimeoutSeconds = 45;
 
+        private const string EligibleBookingsCountSql = @"
+            SELECT COUNT(1)
+            FROM ""SecurityBookings"" b
+            WHERE b.""FaceValue"" > 0
+              AND b.""ProductType"" = @ProductType
+              AND b.""SettlementStatus"" = @SettlementStatus
+              AND b.""BookingTransactionType"" <> @SellTransactionType
+              AND b.""Deleted"" = FALSE;";
+
+        private const string PendingBookingsSql = @"
+            SELECT b.*
+            FROM ""SecurityBookings"" b
+            WHERE b.""FaceValue"" > 0
+              AND b.""ProductType"" = @ProductType
+              AND b.""SettlementStatus"" = @SettlementStatus
+              AND b.""BookingTransactionType"" <> @SellTransactionType
+              AND b.""Deleted"" = FALSE
+              AND NOT EXISTS (
+                  SELECT 1
+                  FROM ""CouponAccrualAndAmortizationEods"" e
+                  WHERE e.""SecurityBookingId"" = b.""Id""
+                    AND e.""AccrualDate"" = @Today
+                    AND e.""Deleted"" = FALSE
+              );";
+
+        private const string ProductsByIdsSql = @"
+            SELECT *
+            FROM ""Products""
+            WHERE ""Id"" = ANY(@ProductIds)
+              AND ""Deleted"" = FALSE;";
+
+        private const string PortfolioCategoryByKeysSql = @"
+            SELECT *
+            FROM ""PortfolioCategories""
+            WHERE ""Category"" = @Category
+              AND ""Sub_Category"" = @SubCategory
+              AND ""Deleted"" = FALSE
+            LIMIT 1;";
+
+        private const string UpdateBookingForInterestRunSql = @"
+            UPDATE ""SecurityBookings""
+            SET ""AccruedInterest"" = @AccruedInterest,
+                ""BookValue"" = @BookValue,
+                ""Discount_Premium"" = @DiscountPremium,
+                ""Currency"" = @Currency,
+                ""Updated_At"" = @UpdatedAt
+            WHERE ""Id"" = @Id
+              AND ""Deleted"" = FALSE;";
+
+        private const string InsertEodRecordSql = @"
+            INSERT INTO ""CouponAccrualAndAmortizationEods"" (
+                ""Id"", ""SecurityBookingId"", ""AccrualDate"", ""OpeningBookValue"", ""DailyCouponAccrual"",
+                ""DailyEirInterest"", ""DailyAmortization"", ""ClosingBookValue"", ""Currency"",
+                ""CouponAccrualJournalRequest"", ""CouponAccrualJournalResponse"", ""AmortizationJournalPosted"",
+                ""AmortizationJournalRequest"", ""AmortizationJournalResponse"", ""Created_By"", ""Created_By_Id"",
+                ""Created_By_Branch"", ""Created_By_BranchName"", ""Created_At"", ""Updated_At"", ""Deleted""
+            ) VALUES (
+                @Id, @SecurityBookingId, @AccrualDate, @OpeningBookValue, @DailyCouponAccrual,
+                @DailyEirInterest, @DailyAmortization, @ClosingBookValue, @Currency,
+                @CouponAccrualJournalRequest, @CouponAccrualJournalResponse, @AmortizationJournalPosted,
+                @AmortizationJournalRequest, @AmortizationJournalResponse, @CreatedBy, @CreatedById,
+                @CreatedByBranch, @CreatedByBranchName, @CreatedAt, @UpdatedAt, FALSE
+            );";
+
         public InterestEngineService(
             ILogger<InterestEngineService> logger,
             IGenericRepository<SecurityBooking> bookingRepo,
@@ -1838,9 +1902,12 @@ namespace Securities_Interest_Engine.Services
 
         public async Task ProcessAsync(EocRequestModel model)
         {
+            if (model == null)
+                throw new ArgumentNullException(nameof(model));
+
             // Stage tracking keys on the orchestrator's business date so the whole chain lines up,
             // even though accruals below are stamped with today's date.
-            var businessDate = DateOnly.TryParse(model?.coreBankingDate, out var parsedDate)
+            var businessDate = DateOnly.TryParse(model.coreBankingDate, out var parsedDate)
                 ? parsedDate
                 : DateOnly.FromDateTime(DateTime.Now);
 
@@ -1874,15 +1941,17 @@ namespace Securities_Interest_Engine.Services
 
                 var today = DateOnly.FromDateTime(DateTime.UtcNow);
 
-                // ── 1. Load all eligible long interest-bearing settled holdings ─
-                var allBookings = await _bookingRepo.GetAsync(b =>
-                    b.FaceValue > 0 &&
-                    b.ProductType == ProductType.InterestBearing &&
-                    b.SettlementStatus == SettlementStatus.Settled &&
-                    b.BookingTransactionType != BookingTransactionType.Sell &&
-                    !b.Deleted);
+                // ── 1. Count all eligible long interest-bearing settled holdings ─
+                var eligibleCount = await _bookingRepo.ExecuteScalarAsync<int>(
+                    EligibleBookingsCountSql,
+                    new
+                    {
+                        ProductType = (int)ProductType.InterestBearing,
+                        SettlementStatus = (int)SettlementStatus.Settled,
+                        SellTransactionType = (int)BookingTransactionType.Sell
+                    });
 
-                if (!allBookings.Any())
+                if (eligibleCount == 0)
                 {
                     await _eodStage.CompleteStageAsync(EodStage.InterestEngine, model, businessDate,
                         EodStageOutcome.NoRecord("No eligible interest-bearing holdings found."));
@@ -1892,14 +1961,16 @@ namespace Securities_Interest_Engine.Services
                     return;
                 }
 
-                // ── 2. Idempotency: skip bookings already processed today ────────
-                var allBookingIds = allBookings.Select(b => b.Id).ToList();
-                var processedToday = await _eodRepo.GetAsync(r =>
-                    r.AccrualDate == today &&
-                    allBookingIds.Contains(r.SecurityBookingId));
-                var processedIds = processedToday.Select(r => r.SecurityBookingId).ToHashSet();
-
-                var pending = allBookings.Where(b => !processedIds.Contains(b.Id)).ToList();
+                // ── 2. Idempotency in SQL: load only bookings not processed today ─
+                var pending = (await _bookingRepo.ExecuteSqlQueryAsync<SecurityBooking>(
+                    PendingBookingsSql,
+                    new
+                    {
+                        ProductType = (int)ProductType.InterestBearing,
+                        SettlementStatus = (int)SettlementStatus.Settled,
+                        SellTransactionType = (int)BookingTransactionType.Sell,
+                        Today = today
+                    })).ToList();
 
                 if (!pending.Any())
                 {
@@ -1914,9 +1985,11 @@ namespace Securities_Interest_Engine.Services
                     return;
                 }
 
-                // ── 3. Pre-load products ─────────────────────────────────────────
+                // ── 3. Pre-load products via SQL ─────────────────────────────────
                 var productIds = pending.Select(b => b.ProductId).Distinct().ToList();
-                var products = (await _productRepo.GetAsync(p => productIds.Contains(p.Id)))
+                var products = (await _productRepo.ExecuteSqlQueryAsync<Product>(
+                    ProductsByIdsSql,
+                    new { ProductIds = productIds.ToArray() }))
                     .ToDictionary(p => p.Id, p => p);
 
                 // ── 4. Get auth token once ───────────────────────────────────────
@@ -2127,10 +2200,50 @@ namespace Securities_Interest_Engine.Services
 
                 // ── 6. Persist all changes ────────────────────────────────────────
                 if (bookingsToUpdate.Any())
-                    await _bookingRepo.UpdateRangeAsync(bookingsToUpdate);
+                {
+                    foreach (var booking in bookingsToUpdate)
+                    {
+                        await _bookingRepo.ExecuteSqlCommandAsync(UpdateBookingForInterestRunSql, new
+                        {
+                            booking.Id,
+                            booking.AccruedInterest,
+                            booking.BookValue,
+                            DiscountPremium = booking.Discount_Premium,
+                            booking.Currency,
+                            UpdatedAt = DateTime.UtcNow
+                        });
+                    }
+                }
 
                 if (eodRecordsToInsert.Any())
-                    await _eodRepo.AddManyAsync(eodRecordsToInsert);
+                {
+                    foreach (var record in eodRecordsToInsert)
+                    {
+                        await _eodRepo.ExecuteSqlCommandAsync(InsertEodRecordSql, new
+                        {
+                            record.Id,
+                            record.SecurityBookingId,
+                            record.AccrualDate,
+                            record.OpeningBookValue,
+                            record.DailyCouponAccrual,
+                            record.DailyEirInterest,
+                            record.DailyAmortization,
+                            record.ClosingBookValue,
+                            record.Currency,
+                            record.CouponAccrualJournalRequest,
+                            record.CouponAccrualJournalResponse,
+                            record.AmortizationJournalPosted,
+                            record.AmortizationJournalRequest,
+                            record.AmortizationJournalResponse,
+                            CreatedBy = record.Created_By,
+                            CreatedById = record.Created_By_Id,
+                            CreatedByBranch = record.Created_By_Branch,
+                            CreatedByBranchName = record.Created_By_BranchName,
+                            record.Created_At,
+                            record.Updated_At
+                        });
+                    }
+                }
 
                 // ── 7. Build the completion picture (mirrors SettlementProcessor.LogBatchCompletion) ──
                 var duration = DateTime.UtcNow - startedAt;
@@ -2445,10 +2558,23 @@ namespace Securities_Interest_Engine.Services
         //    return matches.FirstOrDefault();
         //}
 
-        private Task<PortfolioCategory?> ResolveGlMapping(SecurityBooking booking, Product product) =>
-          PortfolioCategoryResolver.ResolveAsync(
-              _portfolioCategoryRepo, booking.Portfolio_Type_Category,
-              product.InterestBearingInstrumentType, product.InstrumentName);
+        private async Task<PortfolioCategory?> ResolveGlMapping(SecurityBooking booking, Product product)
+        {
+            var resolvedSubCategory = product.InterestBearingInstrumentType
+                ?? PortfolioCategoryResolver.ParseSubCategory(product.InstrumentName);
+            if (resolvedSubCategory == null)
+                return null;
+
+            var matches = await _portfolioCategoryRepo.ExecuteSqlQueryAsync<PortfolioCategory>(
+                PortfolioCategoryByKeysSql,
+                new
+                {
+                    Category = (int)booking.Portfolio_Type_Category,
+                    SubCategory = (int)resolvedSubCategory.Value
+                });
+
+            return matches.FirstOrDefault();
+        }
 
         private static void ValidateBalance(JournalPostModel journal, string label, Guid bookingId)
         {

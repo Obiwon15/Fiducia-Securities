@@ -146,6 +146,10 @@ namespace RetailCore_Securities_Management.Service.Features.CustomerPortfolioFea
             CustomerPortfolioRequest request = null;
             if (model.RequestId is null)
             {
+                request = await _repoRequest.GetBy(x => x.CustomerNumber == model.CustomerNumber && !model.IsSubAccount);
+                if (request is not null)
+                    throw new ValidationException("This customer already has a portfolio request!");
+
                 request = new CustomerPortfolioRequest();
             }
             else
@@ -158,8 +162,6 @@ namespace RetailCore_Securities_Management.Service.Features.CustomerPortfolioFea
             return request;
         }
 
-        
-
         private async Task<(bool status, string message, CustomerPortfolioRequest data)> SaveRequest(CustomerPortfolioModel model, RequestType requestType, string actiontype, AppUser user)
         {
             var options = new JsonSerializerOptions { PropertyNamingPolicy = JsonNamingPolicy.CamelCase };
@@ -168,7 +170,7 @@ namespace RetailCore_Securities_Management.Service.Features.CustomerPortfolioFea
             CustomerPortfolioMappers.RequestMapping(model, requestType, actiontype, user, options, request);
             request.RequestStatus = RequestStatus.InReview;
 
-            var existingportfolio = await _customerRepo.GetBy(c=>c.CustomerId == model.CustomerId && !model.IsSubAccount);
+            var existingportfolio = await _customerRepo.GetBy(c=> (c.CustomerId == model.CustomerId && !model.IsSubAccount) || c.AccountNumber == model.AccountNumber);
             if (existingportfolio is not null)
             {
                 throw new ValidationException("This customer already has a portfolio");
@@ -177,9 +179,6 @@ namespace RetailCore_Securities_Management.Service.Features.CustomerPortfolioFea
 
             CustomerPortfolio customerportfolio = new();
             customerportfolio.MaptoCustomerPortfolio(model);
-
-           
-
 
             if (request.Id == Guid.Empty)
                 await _repoRequest.AddAsync(request);
@@ -234,6 +233,15 @@ namespace RetailCore_Securities_Management.Service.Features.CustomerPortfolioFea
 
             var description = "";
 
+            await VerifyCustomerName(new() { FirstName = model.FirstName, LastName = model.LastName});
+            if (model.RequestId == null)
+            {
+                var existingportfolio = await _customerRepo.GetBy(c => (c.CustomerId == model.CustomerId && !model.IsSubAccount) || c.AccountNumber == model.AccountNumber);
+                if (existingportfolio is not null)
+                {
+                    throw new ValidationException("This customer already has a portfolio");
+                }
+            }
             //await VerifyCustomerName(new() { FirstName = model.FirstName, LastName = model.LastName});
             await VerifyCustomerName(new() { FirstName = model.FirstName, LastName = model.LastName, Id = custportfolio.Id });
             custportfolio.MaptoCustomerPortfolio(model);
