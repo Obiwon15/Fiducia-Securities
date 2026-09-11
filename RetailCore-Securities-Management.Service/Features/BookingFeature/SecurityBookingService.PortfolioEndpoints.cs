@@ -8,6 +8,7 @@ using RetailCore_Securities_Management.Service.Features.ActivityLogFeatures;
 using RetailCore_Securities_Management.Service.Features.BookingFeature.Models;
 using RetailCore_Securities_Management.Service.Features.JournalPostingFeatures.Models;
 using RetailCore_Securities_Management.Service.Util;
+using Securities.Functions.Features.Bonds;
 using System.ComponentModel.DataAnnotations;
 using System.Text.Json;
 
@@ -73,6 +74,33 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
             SecurityPurchaseIntervals.Annually => "Annually",
             _ => freq?.ToString() ?? "N/A"
         };
+
+        // Realized P&L for a set of holdings, summed from their SELL transactions (the actual sales) rather
+        // than from booking rows. A sale reduces the booking's face/consideration but never retypes it to
+        // Sell, so the old "closed Sell booking (FaceValue==0)" set was always empty and realized P&L read 0.
+        // This mirrors the per-trade Realized P&L on the Trades tab (proceeds − (|face| + premium/discount)),
+        // so the portfolio total is exactly the sum of those per-trade figures. Split children are excluded
+        // (TransactionSplitType == None) so a sale-into-short is counted once via its parent sell. Keyed by
+        // SecurityBookingId so callers can roll up per sub-portfolio / per instrument.
+        private async Task<Dictionary<Guid, decimal>> RealizedPlByBookingAsync(
+            IReadOnlyCollection<Guid> bookingIds, DateOnly? start, DateOnly? end)
+        {
+            if (bookingIds.Count == 0) return new Dictionary<Guid, decimal>();
+
+            var sells = (await _repoSecurityTransaction.GetAsync(t =>
+                    bookingIds.Contains(t.SecurityBookingId)
+                    && t.TransactionSplitType == SplitType.None
+                    && (t.BookingTransactionType == BookingTransactionType.Sell
+                        || t.TradeDirection == TradeDirection.Sell))).ToList();
+
+            if (start.HasValue) sells = sells.Where(t => t.ValueDate >= start.Value).ToList();
+            if (end.HasValue) sells = sells.Where(t => t.ValueDate <= end.Value).ToList();
+
+            return sells
+                .GroupBy(t => t.SecurityBookingId)
+                .ToDictionary(g => g.Key,
+                              g => g.Sum(t => t.Consideration - (Math.Abs(t.FaceValue) + t.Discount_Premium)));
+        }
 
         /// <summary>
         /// Effective book value for a holding.
@@ -236,7 +264,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
             // Note: MvOf is defined after mtmRecords are loaded (section 4b). We compute
             // market value totals after that. For now store BV and MTM sums used in Profitability.
             var totalBV = holdings.Sum(BvOf);
-            var totalMtm = holdings.Sum(b => b.Mtm_Adjustment_Amount);
+            var totalMtm = holdings.Where(b => b.FaceValue != 0m).Sum(b => b.Mtm_Adjustment_Amount);
             var settledBV = holdings.Sum(SettledBookOf);
             var unsettBV = holdings.Sum(PendingBookOf);
 
@@ -1231,6 +1259,25 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                 ? (tx.SellCounterParty ?? booking?.CounterPartyName ?? string.Empty)
                 : (tx.BuyCounterParty ?? booking?.CounterPartyName ?? string.Empty);
 
+            // Accrued-interest context: the purchased-interest AMOUNT (currency) and the number of days it
+            // covers (last coupon before the value date → value date). tx.AccruedInterest is per-100 (price
+            // points), consistent with DirtyPrice = CleanPrice + AccruedInterest, so the amount scales by face.
+            var accruedInterestAmount = Math.Round(Math.Abs(tx.FaceValue) * (tx.AccruedInterest / 100m), 2);
+            var daysAccrued = 0;
+            if (product != null && booking?.ProductType == ProductType.InterestBearing
+                && product.CouponFrequency.HasValue && product.MaturityDate > tx.ValueDate)
+            {
+                try
+                {
+                    var lastCoupon = CouponDates.COUPPCDCalc(tx.ValueDate, product.MaturityDate, (int)product.CouponFrequency.Value);
+                    daysAccrued = Math.Max(0, tx.ValueDate.DayNumber - lastCoupon.DayNumber);
+                }
+                catch { daysAccrued = 0; }
+            }
+
+            // Weighted-average clean price of the position — the "carrying price" that produces the carrying cost.
+            var carryingPrice = booking != null ? WeightedAverageCostOf(new[] { booking }) : 0m;
+
             var response = new TradeDetailsResponse
             {
                 TradeReference = tx.JournalPostingReference ?? tx.Id.ToString(),
@@ -1243,9 +1290,17 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                 SettlementDate = tx.SettleDate,
                 Counterparty = counterparty,
                 FaceValue = Math.Round(Math.Abs(tx.FaceValue), 2),
-                DirtyPrice = Math.Round(tx.DirtyPrice, 12), // was 4  
-                CleanPrice = Math.Round(tx.Price, 12), // was 4        
-                WeightedAverageCost = booking != null ? WeightedAverageCostOf(new[] { booking }) : 0m,
+                //DirtyPrice = Math.Round(tx.DirtyPrice, 12), // was 4  
+                //CleanPrice = Math.Round(tx.Price, 12), // was 4        
+                //WeightedAverageCost = booking != null ? WeightedAverageCostOf(new[] { booking }) : 0m,
+
+                DirtyPrice = Math.Round(tx.DirtyPrice, 12),
+                CleanPrice = Math.Round(tx.Price, 12),
+                WeightedAverageCost = carryingPrice,
+                CarryingPrice = carryingPrice,
+                DaysAccrued = daysAccrued,
+                AccruedInterest = accruedInterestAmount,
+
                 Consideration = Math.Round(tx.Consideration, 2),
                 ChargesTaxes = Math.Round(fees, 2),
                 NetAmount = Math.Round(tx.Consideration - fees, 2),
