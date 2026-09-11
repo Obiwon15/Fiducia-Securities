@@ -152,6 +152,11 @@ namespace RetailCore_Securities_Management.Service.Features.MarkToMarketFeature.
         public async Task<List<MarkToMarketModel>> ToValidatedMtmModels(List<BulkMtmImportModel> model)
         {
             var validationResult = await ValidateForSubmit(model);
+            return await MapToMtmModels(validationResult);
+        }
+
+        private async Task<List<MarkToMarketModel>> MapToMtmModels(List<BulkMtmImportResponseModel> validationResult)
+        {
             var mtmList = new List<MarkToMarketModel>();
 
             foreach (var item in validationResult)
@@ -218,10 +223,13 @@ namespace RetailCore_Securities_Management.Service.Features.MarkToMarketFeature.
             if (response.NewPrice.HasValue && Math.Abs(response.NewPrice.Value) > maxPrice)
                 response.Errors.Add($"New price must not exceed {maxPrice:N0}.");
 
-            if (item.RevaluationDate != default &&
-                item.RevaluationDate > DateOnly.FromDateTime(DateTime.UtcNow))
+            var today = DateOnly.FromDateTime(DateTime.UtcNow);
+            if (item.RevaluationDate != default)
             {
-                response.Errors.Add(BulkMtmImportResponseModel.FutureValuationDateError);
+                if (item.RevaluationDate > today)
+                    response.Errors.Add(BulkMtmImportResponseModel.FutureValuationDateError);
+                else if (item.RevaluationDate < today)
+                    response.Errors.Add(BulkMtmImportResponseModel.BackdatedValuationDateError);
             }
 
             var product = await _repoProduct.GetBy(x => x.SecurityName == item.ProductName || x.InstrumentName == item.ProductName);
@@ -359,19 +367,35 @@ namespace RetailCore_Securities_Management.Service.Features.MarkToMarketFeature.
                 NewPrice = x.NewPrice
             }).ToList();
 
-            var mtmList = await ToValidatedMtmModels(validationInput);
+            var validationResult = await Validate(validationInput);
+            var validRows = validationResult.Where(IsSubmittable).ToList();
+            var skippedRows = validationResult.Where(x => !IsSubmittable(x)).ToList();
+
+            if (validRows.Count == 0)
+                return new AppResponse<Guid>($"No rows were submitted. {DescribeSkippedRows(skippedRows)}");
 
             var model = new MarkToMarketSecuritiesModel
             {
                 ProductType = productType,
                 IsDraft = false,
-                markToMarketModel = mtmList,
+                markToMarketModel = await MapToMtmModels(validRows),
                 Comment = comment
             };
 
             var result = await _markToMarketService.UpdatePriceMTM(model, user);
 
+            if (skippedRows.Count > 0)
+                result.Message = $"{result.Message} {DescribeSkippedRows(skippedRows)}".Trim();
+
             return result;
         }
+
+        private static bool IsSubmittable(BulkMtmImportResponseModel row) =>
+            row.status && !BulkMtmImportResponseModel.HasBlockingErrors(row.Errors);
+
+        private static string DescribeSkippedRows(IEnumerable<BulkMtmImportResponseModel> skippedRows) =>
+            $"{skippedRows.Count()} row(s) skipped due to validation errors: " +
+            string.Join("; ", skippedRows.Select(r =>
+                $"{r.InstrumentName} ({r.RevaluationDate:yyyy-MM-dd}): {string.Join(", ", r.Errors)}"));
     }
 }
