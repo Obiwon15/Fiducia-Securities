@@ -269,7 +269,10 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
             var unsettBV = holdings.Sum(PendingBookOf);
 
             // ── 3. Profitability ──────────────────────────────────────────────
-            var realizedPL = sells.Sum(b => b.Consideration - (Math.Abs(b.FaceValue) + b.Discount_Premium));
+            // Realized P&L from the SELL transactions of these holdings (see RealizedPlByBookingAsync) — the
+            // old sum over closed Sell-typed bookings was always empty, so this read 0.
+            var realizedByBooking = await RealizedPlByBookingAsync(all.Select(b => b.Id).ToList(), chartStart, chartEnd);
+            var realizedPL = realizedByBooking.Values.Sum();
 
             // Weighted Average EIR: Σ(BV × PortfolioEIR) / ΣBV
             var eirNum = holdings.Sum(b => b.PortfolioEIR * BvOf(b));
@@ -428,7 +431,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                 var items = g.ToList();
 
                 var bv = items.Sum(BvOf);   // settled book basis (used for EIR weighting)
-                var mtm = items.Sum(b => b.Mtm_Adjustment_Amount);
+                var mtm = items.Where(b => b.FaceValue != 0m).Sum(b => b.Mtm_Adjustment_Amount);
                 var sBV = items.Sum(SettledBookOf);   // settled book value
                 var uBV = items.Sum(PendingBookOf);   // pending book value
                 var tBV = items.Sum(TotalBookOf);     // total = settled + pending
@@ -448,7 +451,8 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
 
                 // Realized P&L for this sub-portfolio
                 var spSells = sells.Where(b => b.SubPortfolioId == spId).ToList();
-                var spRealized = spSells.Sum(b => b.Consideration - (Math.Abs(b.FaceValue) + b.Discount_Premium));
+                var spRealized = all.Where(b => b.SubPortfolioId == spId)
+                                   .Sum(b => realizedByBooking.GetValueOrDefault(b.Id, 0m));
 
                 // Unsettled TRADE (transaction) count for this sub-portfolio.
                 var unsettled = unsettledTradesBySub.TryGetValue(spId, out var utc) ? utc : 0;
