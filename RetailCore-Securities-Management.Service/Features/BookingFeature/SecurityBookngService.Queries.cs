@@ -1380,8 +1380,6 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
             var totalBookValue = holdingBookings.Sum(BvOf);
             var totalMtm = holdingBookings.Sum(b => b.Mtm_Adjustment_Amount);
             var totalFaceValue = holdingBookings.Sum(TotalFaceOf);
-            //var settledBookValue = holdingBookings.Where(b => b.SettlementStatus == SettlementStatus.Settled).Sum(BvOf);
-            //var unsettledBookValue = holdingBookings.Where(b => b.SettlementStatus == SettlementStatus.UnSettled).Sum(BvOf);
             var settledBookValue = holdingBookings.Sum(SettledBookOf);
             var unsettledBookValue = holdingBookings.Sum(PendingBookOf);
             var totalBookOverall = settledBookValue + unsettledBookValue;
@@ -1399,15 +1397,17 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
 
             // Unrealized P&L = FVPL + HTM MTM; Unrealized OCI = FVOCI MTM
             var fvociMtm = holdingBookings
-                .Where(b => b.Portfolio_Type_Category == Portfolio_Type_Category.FVOCI)
+                  .Where(b => b.Portfolio_Type_Category == Portfolio_Type_Category.FVOCI)
                 .Sum(b => b.Mtm_Adjustment_Amount);
             var plMtm = totalMtm - fvociMtm;
 
-            // Realized P&L from sell bookings:
-            // Gain/Loss = Consideration received − carrying amount of what was sold
-            // Carrying amount sold ≈ |FaceValue| + Discount_Premium (same formula as AccountEntry)
+            // Realized P&L = covered-short realized (closed Sell bookings) + long-sale realized (stored on
+            // sell transactions, #5). Long sales never create a closed Sell booking, so without the second
+            // term realized read 0 for a book of ordinary long sales.
+            var realizedTxByBooking = await RealizedPlByBookingAsync(coreBookings.Select(b => b.Id).ToList());
             var totalRealizedPL = sellBookings
-                .Sum(b => b.Consideration - (Math.Abs(b.FaceValue) + b.Discount_Premium));
+                .Sum(b => b.Consideration - (Math.Abs(b.FaceValue) + b.Discount_Premium))
+                + realizedTxByBooking.Values.Sum();
 
             var unsettledTradesCount = allBookings
                 .Count(c => c.SettlementStatus == SettlementStatus.UnSettled
@@ -1521,7 +1521,9 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                 var avgEIR = bv > 0 ? eirNumerator / bv : 0m;
 
                 // Realized P&L from sell bookings for this category
-                var catRealizedPL = catSells.Sum(b => b.Consideration - (Math.Abs(b.FaceValue) + b.Discount_Premium));
+                var catRealizedPL = catSells.Sum(b => b.Consideration - (Math.Abs(b.FaceValue) + b.Discount_Premium))
+                                 + coreBookings.Where(b => b.Portfolio_Type_Category == cat)
+                                               .Sum(b => realizedTxByBooking.GetValueOrDefault(b.Id, 0m));
 
                 // HTM realized P&L: not conventionally tracked as "trading" gain/loss → null
                 // FVOCI: realized P&L is via OCI recycling — show computed value

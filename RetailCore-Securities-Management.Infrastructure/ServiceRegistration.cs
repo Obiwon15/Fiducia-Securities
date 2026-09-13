@@ -16,6 +16,7 @@ namespace RetailCore_Securities_Management.Infrastructure
     {
         public static void AddPersistenceInfrastructure(this IServiceCollection services, IConfiguration configuration)
         {
+
             var connectionstring = "";
 #if DEBUG
             connectionstring = configuration.GetSection("ConnectionStrings:DefaultConnection").Value;

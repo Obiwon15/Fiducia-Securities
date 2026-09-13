@@ -389,6 +389,12 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature.Model
         public decimal CleanPrice { get; set; }
         /// <summary>Weighted-average cost (clean price per 100 face) of the position this trade belongs to.</summary>
         public decimal WeightedAverageCost { get; set; }
+        /// <summary>Weighted-average clean price used to derive the position's carrying cost (a.k.a. carrying price).</summary>
+        public decimal CarryingPrice { get; set; }
+        /// <summary>Number of days of accrued (purchased) interest at this trade's value date: last coupon → value date.</summary>
+        public int DaysAccrued { get; set; }
+        /// <summary>Accrued (purchased) interest amount in currency = FaceValue × (AccruedInterest per 100) / 100.</summary>
+        public decimal AccruedInterest { get; set; }
         public decimal Consideration { get; set; }
         public decimal ChargesTaxes { get; set; }
         public decimal NetAmount { get; set; }

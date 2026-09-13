@@ -38,9 +38,12 @@ namespace RetailCore_Securities_Management.Tests.Tests
         private readonly Mock<IGenericRepository<SubPortfolio>> _subPortfolioRepo = new();
         private readonly Mock<IGenericRepository<MarkToMarketInstrument>> _mtmRepo = new();
 
+        private readonly Mock<IGenericRepository<SecurityTransaction>> _txnRepo = new();
+
         private readonly List<SecurityBooking> _bookings = new();
         private readonly List<SubPortfolio> _subPortfolios = new();
         private readonly List<MarkToMarketInstrument> _mtmRecords = new();
+        private readonly List<SecurityTransaction> _transactions = new();
 
         public PortfolioOverviewCalculationsTests()
         {
@@ -61,6 +64,11 @@ namespace RetailCore_Securities_Management.Tests.Tests
                 .Setup(r => r.GetAsync(It.IsAny<Expression<Func<MarkToMarketInstrument, bool>>>()))
                 .ReturnsAsync((Expression<Func<MarkToMarketInstrument, bool>> pred) =>
                     _mtmRecords.Where(pred.Compile()).ToList());
+
+            _txnRepo
+                .Setup(r => r.GetAsync(It.IsAny<Expression<Func<SecurityTransaction, bool>>>()))
+                .ReturnsAsync((Expression<Func<SecurityTransaction, bool>> pred) =>
+                    _transactions.Where(pred.Compile()).ToList());
         }
 
         // ════════════════════════════════════════════════════════════════════
@@ -132,7 +140,7 @@ namespace RetailCore_Securities_Management.Tests.Tests
             null!,                 // calculator
             null!,                 // repoProduct
             null!,                 // bookingRequestService
-            null!,                 // repoSecurityTransaction
+            _txnRepo.Object,       // repoSecurityTransaction
             null!,                 // repoCouponSchedule
             null!,                 // repoCustomerPortfolio
             null!,                 // bondCalculationService
@@ -353,6 +361,22 @@ namespace RetailCore_Securities_Management.Tests.Tests
             Booking(type: BookingTransactionType.Sell, faceValue: 0m, consideration: 300m, discountPremium: 50m);
 
             // (500 - 100) + (300 - 50) = 650
+            Assert.Equal(650m, (await Run()).BankWideData.TotalRealizedPL);
+        }
+
+        [Fact]
+        public async Task BankWide_RealizedPL_IncludesLongSaleRealizedFromTransactions()
+        {
+            // #5: a long sale records its realized P&L on the sell TRANSACTION (SecurityTransaction.RealizedPL),
+            // because a long sale never creates a "closed Sell booking". The overview must ADD that stored
+            // long-sale realized to the covered-short realized — otherwise a book of ordinary long sales
+            // reports realized = 0.
+            Booking(type: BookingTransactionType.Sell, faceValue: 0m, consideration: 500m, discountPremium: 100m); // covered short: 400
+            var longHolding = Booking(category: Portfolio_Type_Category.FVPL, bookValue: 1000m);
+            longHolding.Id = Guid.NewGuid();
+            _transactions.Add(new SecurityTransaction { SecurityBookingId = longHolding.Id, RealizedPL = 250m });
+
+            // covered-short 400 + long-sale 250 = 650
             Assert.Equal(650m, (await Run()).BankWideData.TotalRealizedPL);
         }
 
