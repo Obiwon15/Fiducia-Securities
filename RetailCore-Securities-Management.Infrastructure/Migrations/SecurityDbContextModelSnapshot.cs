@@ -2386,6 +2386,9 @@ namespace RetailCore_Securities_Management.Infrastructure.Migrations
                     b.Property<decimal>("Price")
                         .HasColumnType("numeric");
 
+                    b.Property<decimal>("RealizedPL")
+                        .HasColumnType("numeric");
+
                     b.Property<decimal?>("SecAndFMDQCharge")
                         .HasColumnType("numeric");
 

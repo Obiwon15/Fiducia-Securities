@@ -75,6 +75,30 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
             _ => freq?.ToString() ?? "N/A"
         };
 
+        // Realized P&L recorded on the SELL transactions of these bookings, keyed by SecurityBookingId. This
+        // captures LONG-sale realized P&L (SecurityTransaction.RealizedPL, set by the sell accounting), which
+        // the "closed Sell booking" read path never captured (a long sale doesn't create such a booking).
+        // Callers ADD this to the covered-short realized. Robust to a null repo/Task (unit-test mocks): a null
+        // task or null result yields an empty map, so the query can never NRE the endpoint.
+        private async Task<Dictionary<Guid, decimal>> RealizedPlByBookingAsync(IReadOnlyCollection<Guid> bookingIds)
+        {
+            // Guard the repo itself: some unit-test harnesses construct the service with a null transaction
+            // repo (they don't exercise realized-from-txns), so calling GetAsync would NRE the endpoint.
+            if (_repoSecurityTransaction == null || bookingIds == null || bookingIds.Count == 0)
+                return new Dictionary<Guid, decimal>();
+
+
+            var task = _repoSecurityTransaction.GetAsync(t =>
+                bookingIds.Contains(t.SecurityBookingId) && t.RealizedPL != 0m);
+            var txns = task == null
+                ? Enumerable.Empty<SecurityTransaction>()
+                : ((await task) ?? Enumerable.Empty<SecurityTransaction>());
+
+            return txns
+                .GroupBy(t => t.SecurityBookingId)
+                .ToDictionary(g => g.Key, g => g.Sum(t => t.RealizedPL));
+        }
+
         //// Realized P&L for a set of holdings, summed from their SELL transactions (the actual sales) rather
         //// than from booking rows. A sale reduces the booking's face/consideration but never retypes it to
         //// Sell, so the old "closed Sell booking (FaceValue==0)" set was always empty and realized P&L read 0.
@@ -270,11 +294,10 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
             var unsettBV = holdings.Sum(PendingBookOf);
 
             // ── 3. Profitability ──────────────────────────────────────────────
-            // Realized P&L from the SELL transactions of these holdings (see RealizedPlByBookingAsync) — the
-            // old sum over closed Sell-typed bookings was always empty, so this read 0.
-            //var realizedByBooking = await RealizedPlByBookingAsync(all.Select(b => b.Id).ToList(), chartStart, chartEnd);
-            //var realizedPL = realizedByBooking.Values.Sum();
-            var realizedPL = sells.Sum(b => b.Consideration - (Math.Abs(b.FaceValue) + b.Discount_Premium));
+            // Covered-short realized (closed Sell bookings) PLUS long-sale realized (stored on sell txns, #5).
+            var realizedTxByBooking = await RealizedPlByBookingAsync(all.Select(b => b.Id).ToList());
+            var realizedPL = sells.Sum(b => b.Consideration - (Math.Abs(b.FaceValue) + b.Discount_Premium))
+                            + realizedTxByBooking.Values.Sum();
 
             // Weighted Average EIR: Σ(BV × PortfolioEIR) / ΣBV
             var eirNum = holdings.Sum(b => b.PortfolioEIR * BvOf(b));
@@ -455,7 +478,9 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                 //var spRealized = all.Where(b => b.SubPortfolioId == spId)
                 //                   .Sum(b => realizedByBooking.GetValueOrDefault(b.Id, 0m));
                 var spSells = sells.Where(b => b.SubPortfolioId == spId).ToList();
-                var spRealized = spSells.Sum(b => b.Consideration - (Math.Abs(b.FaceValue) + b.Discount_Premium));
+                var spRealized = spSells.Sum(b => b.Consideration - (Math.Abs(b.FaceValue) + b.Discount_Premium))
+                               + all.Where(b => b.SubPortfolioId == spId).Sum(b => realizedTxByBooking.GetValueOrDefault(b.Id, 0m));
+
 
                 // Unsettled TRADE (transaction) count for this sub-portfolio.
                 var unsettled = unsettledTradesBySub.TryGetValue(spId, out var utc) ? utc : 0;
@@ -558,7 +583,10 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
 
             var eirNum = holdings.Sum(b => b.PortfolioEIR * BvOf(b));
             var avgEIR = totalBV > 0 ? eirNum / totalBV : 0m;
-            var realizedPL = sells.Sum(b => b.Consideration - (Math.Abs(b.FaceValue) + b.Discount_Premium));
+            // Covered-short realized (closed Sell bookings) PLUS long-sale realized (stored on sell txns, #5).
+            var realizedTxByBooking = await RealizedPlByBookingAsync(all.Select(b => b.Id).ToList());
+            var realizedPL = sells.Sum(b => b.Consideration - (Math.Abs(b.FaceValue) + b.Discount_Premium))
+                             + realizedTxByBooking.Values.Sum();
 
             // ── 4. Products lookup (for instrument metadata) ──────────────────
             var productIds = holdings.Select(b => b.ProductId).Distinct().ToList();
@@ -597,7 +625,8 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                 var iEIR = bv > 0 ? iEirNum / bv : 0m;
 
                 var iSells = sells.Where(b => b.ProductId == g.Key).ToList();
-                var iRealPL = iSells.Sum(b => b.Consideration - (Math.Abs(b.FaceValue) + b.Discount_Premium));
+                var iRealPL = iSells.Sum(b => b.Consideration - (Math.Abs(b.FaceValue) + b.Discount_Premium))
+                            + all.Where(b => b.ProductId == g.Key).Sum(b => realizedTxByBooking.GetValueOrDefault(b.Id, 0m));
 
                 var days = Math.Max(0, (sample.MaturityDate.ToDateTime(TimeOnly.MinValue) - DateTime.Today).Days);
                 mtmLatest.TryGetValue(sample.SecurityName ?? string.Empty, out var latestMtm);
@@ -909,24 +938,48 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
 
             var bv = BvOf(booking);
 
-            var mtmRecords = (await _repoMtmInstrument.GetAsync(m => m.InstrumentName == booking.SecurityName))
-                .OrderByDescending(m => m.RevaluationDate)
-                .ToList();
+            // One MTM record per RevaluationDate the instrument was actually priced on (a price upload).
+            var mtmByDate = ((await _repoMtmInstrument.GetAsync(m => m.InstrumentName == booking.SecurityName))
+                    ?? new List<MarkToMarketInstrument>())
+                .GroupBy(m => m.RevaluationDate)
+                .ToDictionary(g => g.Key, g => g.OrderByDescending(x => x.RevaluationDate).First());
 
-            if (start.HasValue) mtmRecords = mtmRecords.Where(m => m.RevaluationDate >= start.Value).ToList();
-            if (end.HasValue) mtmRecords = mtmRecords.Where(m => m.RevaluationDate <= end.Value).ToList();
+            // The Valuation History is a per-DAY view, not a per-upload one: it must show every business day
+            // in the window with its price status, so a day with NO price upload reads "No price updated"
+            // (the MTM engine only values an instrument on days a price was uploaded — see the exact-date,
+            // no-carry-forward policy — so an un-priced day simply produces no MTM record). Rows are newest
+            // first, one per Mon–Fri in [start, end]; start defaults to the first priced date (else the
+            // position's value date) and end to today.
+            var endDate = end ?? DateOnly.FromDateTime(DateTime.Today);
+            var startDate = start ?? (mtmByDate.Count > 0 ? mtmByDate.Keys.Min() : booking.ValueDate);
+            if (startDate > endDate) startDate = endDate;
 
-            var total = mtmRecords.Count;
-            var paged = mtmRecords.Skip((page - 1) * pageSize).Take(pageSize).ToList();
+            var days = new List<DateOnly>();
+            for (var d = endDate; d >= startDate; d = d.AddDays(-1))
+                if (d.DayOfWeek != DayOfWeek.Saturday && d.DayOfWeek != DayOfWeek.Sunday)
+                    days.Add(d);
 
-            var rows = paged.Select(m => new ValuationHistoryRow
-            {
-                Date = m.RevaluationDate,
-                DailyPrice = m.NewPrice,
-                MarketValue = Math.Round(bv + m.MtmAdjustmentAmount, 2),
-                PriceExceptionsLog = m.NewPrice.HasValue ? "Okay" : "Missing",
-                UnrealizedPLOrOCI = Math.Round(m.MtmAdjustmentAmount, 2)
-            }).ToList();
+            var total = days.Count;
+            var paged = days.Skip((page - 1) * pageSize).Take(pageSize);
+
+            var rows = paged.Select(d =>
+                mtmByDate.TryGetValue(d, out var m) && m.NewPrice.HasValue
+                    ? new ValuationHistoryRow
+                    {
+                        Date = d,
+                        DailyPrice = m.NewPrice,
+                        MarketValue = Math.Round(bv + m.MtmAdjustmentAmount, 2),
+                        PriceExceptionsLog = "Okay",
+                        UnrealizedPLOrOCI = Math.Round(m.MtmAdjustmentAmount, 2)
+                    }
+                    : new ValuationHistoryRow
+                    {
+                        Date = d,
+                        DailyPrice = null,
+                        MarketValue = Math.Round(bv, 2),
+                        PriceExceptionsLog = "No price updated",
+                        UnrealizedPLOrOCI = 0m
+                    }).ToList();
 
             return new AppResponse<ValuationHistoryTabResponse>(new ValuationHistoryTabResponse
             {
