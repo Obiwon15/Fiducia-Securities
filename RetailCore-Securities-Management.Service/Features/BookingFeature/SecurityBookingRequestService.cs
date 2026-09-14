@@ -466,6 +466,9 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                 throw new ValidationException($"Interest bearing Consideration Account not configured for {Portfolio_Type_Category.ThirdPartySoloTrade}");
             }
 
+            if (securityBooking.CustomerPortfolioId is null)
+                throw new ValidationException("Customer portfolio not found");
+
             var customerPortfolio = await _customerPortfolioService.GetDetails(securityBooking.CustomerPortfolioId.Value);
 
             if (customerPortfolio?.Data == null)
@@ -637,6 +640,9 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
             {
                 throw new ValidationException($"Discount Consideration Account not configured for {Portfolio_Type_Category.ThirdPartySoloTrade}");
             }
+
+            if (securityBooking.CustomerPortfolioId is null)
+                throw new ValidationException("Customer portfolio not found");
 
             var customerPortfolio = await _customerPortfolioService.GetDetails(securityBooking.CustomerPortfolioId.Value);
             
@@ -885,6 +891,9 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
             if (string.IsNullOrEmpty(ledgerAccountNumber))
                 throw new ValidationException($"Interest Bearing Net Settlement Account not configured for {Portfolio_Type_Category.ThirdPartySettlement}");
 
+            if (securityBooking.CustomerPortfolioId is null)
+                throw new ValidationException("Customer portfolio not found");
+
             var customerPortfolio = await _customerPortfolioService.GetDetails(securityBooking.CustomerPortfolioId.Value);
 
             if (customerPortfolio?.Data == null)
@@ -1043,6 +1052,9 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
 
             if (string.IsNullOrEmpty(ledgerAccountNumber))
                 throw new ValidationException($"Discount Net Settlement Account not configured for {Portfolio_Type_Category.ThirdPartySettlement}");
+
+            if (securityBooking.CustomerPortfolioId is null)
+                throw new ValidationException("Customer portfolio not found");
 
             var customerPortfolio = await _customerPortfolioService.GetDetails(securityBooking.CustomerPortfolioId.Value);
 
@@ -2663,9 +2675,17 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
 
             else
             {
+                // Both call sites reach here only for BookingType.Customer, so a missing or
+                // malformed portfolio id is a data-integrity fault rather than an absent
+                // optional value. Surface it as a validation error instead of letting
+                // Guid.Parse throw a raw FormatException/ArgumentNullException out of approval.
+                if (!Guid.TryParse(securityTransaction.CustomerPortfolioId, out var customerPortfolioId))
+                    throw new ValidationException(
+                        $"Customer portfolio id is missing or invalid for transaction {securityTransaction.Id}; cannot update the customer security position.");
+
                 booking = new();
                 booking.SecurityBookingId = securityTransaction.SecurityBookingId;
-                booking.CustomerPortfolioId = Guid.Parse(securityTransaction.CustomerPortfolioId);
+                booking.CustomerPortfolioId = customerPortfolioId;
             }
 
             if (securityTransaction.BookingTransactionType == BookingTransactionType.Buy)
@@ -2759,7 +2779,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
         private string GenerateJournalPostIdSoloTrade(SecurityBooking booking, SecurityTransaction transaction, Product product, int count)
         {
             var type = product.ProductType == ProductType.InterestBearing ? "IB" : "DI";
-            var instrumentName = product.ProductName.Replace(" ", "");
+            var instrumentName = StripSpaces(product.ProductName);
             var counterParty = FirstLetters(booking.CounterPartyName);
             var maturityDate = product.MaturityDate.ToString("MMMMyyyy");
             var sequenceNumber = (1 + count).ToString();
@@ -2773,7 +2793,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
         {
             var transactiontypeCode = GetTransactType(transaction.BookingTransactionType);
             var type = GenerateBearingTypeCode(product.ProductType);
-            var instrumentName = product.ProductName.Replace(" ", "");
+            var instrumentName = StripSpaces(product.ProductName);
             var counterParty = FirstLetters(booking.CounterPartyName);
             var maturityDate = product.MaturityDate.ToString("MMMMyyyy");
             var sequenceNumber = (1 + count).ToString("D5");
@@ -2840,6 +2860,19 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
             }
 
             return result;
+        }
+
+        /// <summary>
+        /// Removes spaces for use inside a journal posting reference. Returns empty for a
+        /// missing name rather than throwing: a reference segment is descriptive only, and a
+        /// product with no name must not be able to abort an otherwise valid approval.
+        /// </summary>
+        static string StripSpaces(string value)
+        {
+            if (string.IsNullOrWhiteSpace(value))
+                return string.Empty;
+
+            return value.Replace(" ", "");
         }
 
         static string FirstLetters(string phrase)
@@ -3055,6 +3088,17 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
             if (securityBookings == null || !securityBookings.Any())
                 return ("0 record processed", "No approved unposted TPS settlements found.");
 
+            // The grouping key below dereferences CustomerPortfolioId, and it runs outside the
+            // per-group try/catch — so a single booking with no portfolio id would abort the
+            // entire batch. Set those aside as errors and post the rest, matching how every
+            // other per-group failure is handled here.
+            var unassigned = securityBookings.Where(x => x.CustomerPortfolioId is null).ToList();
+            securityBookings = securityBookings.Where(x => x.CustomerPortfolioId is not null).ToList();
+
+            if (!securityBookings.Any())
+                return ("0 record processed",
+                    $"No postable TPS settlements found; {unassigned.Count} booking(s) have no customer portfolio id.");
+
             var grouped = securityBookings
                 .GroupBy(x => new
                 {
@@ -3078,6 +3122,9 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
 
             int groupsPosted = 0;
             var errors = new List<string>();
+
+            foreach (var booking in unassigned)
+                errors.Add($"Skipped booking {booking.Id} ({booking.SecurityCode}): no customer portfolio id.");
 
             foreach (var group in grouped)
             {
