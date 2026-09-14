@@ -590,12 +590,13 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
 
             var filteredResult = records.ToList();
 
-            // ── Also surface InterestBearing instruments that have an active (open) holding
-            // but have never been through an MTM revaluation yet, so they don't disappear
-            // from this list just because no MarkToMarketInstrument record exists for them.
-            var instrumentNamesWithMtm = filteredResult
+            var allMtmInstrumentNames = await (await _repoMtmInstrument.GetAllQueryable(x => x.ProductType == ProductType.InterestBearing))
                 .Select(x => x.InstrumentName)
                 .Where(x => !string.IsNullOrWhiteSpace(x))
+                .Distinct()
+                .ToListAsync();
+
+            var instrumentNamesWithMtm = allMtmInstrumentNames
                 .ToHashSet(StringComparer.OrdinalIgnoreCase);
 
             var interestBearingProducts = await _repoProduct.GetAsync(p => p.ProductType == ProductType.InterestBearing);
@@ -611,12 +612,11 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
 
             if (productsWithoutMtm.Count > 0)
             {
-                var candidateProductIds = productsWithoutMtm.Select(p => p.Id).ToList();
+                var candidateProductIds = productsWithoutMtm
+                    .Where(p => p.State == ProductState.Active)
+                    .Select(p => p.Id)
+                    .ToList();
 
-                // Only real trade bookings (Buy/Sell) indicate an open position; accrual,
-                // coupon and reversal rows don't represent a holding on their own. Also
-                // restrict to FVPL/FVOCI — those are the fair-value categories that get
-                // marked to market; Amortized_Cost (HTM) holdings don't need MTM pricing.
                 var candidateBookings = await _repo.GetAsync(b =>
                     candidateProductIds.Contains(b.ProductId) &&
                     (b.BookingTransactionType == BookingTransactionType.Buy ||
@@ -624,19 +624,16 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                     (b.Portfolio_Type_Category == Portfolio_Type_Category.FVPL ||
                      b.Portfolio_Type_Category == Portfolio_Type_Category.FVOCI));
 
-                // A product has an active holding when its most recent trade booking still
-                // carries a non-zero face value (position not yet fully sold/redeemed).
-                var activeHoldingByProductId = candidateBookings
+                var latestBookingByProductId = candidateBookings
                     .GroupBy(b => b.ProductId)
                     .Select(g => g.OrderByDescending(x => x.Updated_At).First())
-                    .Where(b => b.FaceValue != 0m)
                     .ToDictionary(b => b.ProductId, b => b);
 
                 var syntheticInstruments = productsWithoutMtm
-                    .Where(p => activeHoldingByProductId.ContainsKey(p.Id))
+                    .Where(p => latestBookingByProductId.ContainsKey(p.Id))
                     .Select(p =>
                     {
-                        var booking = activeHoldingByProductId[p.Id];
+                        var booking = latestBookingByProductId[p.Id];
                         return new MarkToMarketInstrument
                         {
                             Id = Guid.NewGuid(),
@@ -724,6 +721,8 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                     .ThenByDescending(x => x.Id)
                     .First())
                 .ToList();
+
+            dedupedResult = dedupedResult.OrderByDescending(x => x.Updated_At).ToList();
 
             var count = dedupedResult.Count;
             var pagedResult = dedupedResult
