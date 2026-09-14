@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Linq.Expressions;
 using System.Security.Claims;
+using System.Text.Json;
 using System.Threading.Tasks;
 using Microsoft.Extensions.Logging;
 using Moq;
@@ -19,6 +20,7 @@ using RetailCore_Securities_Management.Service.Features.DiscountCalculationFeatu
 using RetailCore_Securities_Management.Service.Features.JournalPostingFeatures;
 using RetailCore_Securities_Management.Service.Features.MarkToMarketFeature;
 using RetailCore_Securities_Management.Service.Features.MarkToMarketFeature.Model;
+using RetailCore_Securities_Management.Service.Features.ProductRequestFeature.Models;
 using Xunit;
 using ValidationException = System.ComponentModel.DataAnnotations.ValidationException;
 
@@ -45,6 +47,12 @@ namespace RetailCore_Securities_Management.Tests.Tests
 
         private readonly MarkToMarketService _service;
         private readonly List<MarkToMarketRequest> _requests = new();
+        private readonly List<Product> _products = new();
+        private readonly List<SecurityBooking> _bookings = new();
+        private readonly List<MarkToMarketInstrument> _mtmInstruments = new();
+        private readonly List<MarketDataSnapshot> _snapshots = new();
+
+        private static readonly JsonSerializerOptions JsonOptions = new() { PropertyNamingPolicy = JsonNamingPolicy.CamelCase };
 
         public MarkToMarketServiceTests()
         {
@@ -54,7 +62,8 @@ namespace RetailCore_Securities_Management.Tests.Tests
                 _bondCalc.Object, _discountCalc.Object, _journalPostService.Object,
                 Mock.Of<ILogger<MarkToMarketService>>());
 
-            _productRepo.Setup(r => r.GetBy(It.IsAny<Expression<Func<Product, bool>>>())).ReturnsAsync((Product)null);
+            _productRepo.Setup(r => r.GetBy(It.IsAny<Expression<Func<Product, bool>>>()))
+                .ReturnsAsync((Expression<Func<Product, bool>> pred) => _products.AsQueryable().Where(pred).FirstOrDefault());
 
             _requestRepo.Setup(r => r.AddAsync(It.IsAny<MarkToMarketRequest>()))
                 .ReturnsAsync((MarkToMarketRequest r) =>
@@ -74,6 +83,35 @@ namespace RetailCore_Securities_Management.Tests.Tests
                         Func<IQueryable<MarkToMarketRequest>, IOrderedQueryable<MarkToMarketRequest>> orderBy,
                         Expression<Func<MarkToMarketRequest, object>>[] includes) =>
                     _requests.AsQueryable().Where(filter));
+
+            _bookingRepo.Setup(r => r.GetAllQueryable(
+                    It.IsAny<Expression<Func<SecurityBooking, bool>>>(),
+                    It.IsAny<Func<IQueryable<SecurityBooking>, IOrderedQueryable<SecurityBooking>>>(),
+                    It.IsAny<Expression<Func<SecurityBooking, object>>[]>()))
+                .ReturnsAsync((Expression<Func<SecurityBooking, bool>> filter,
+                        Func<IQueryable<SecurityBooking>, IOrderedQueryable<SecurityBooking>> orderBy,
+                        Expression<Func<SecurityBooking, object>>[] includes) =>
+                    _bookings.AsQueryable().Where(filter));
+            _bookingRepo.Setup(r => r.UpdateAsync(It.IsAny<SecurityBooking>())).Returns(Task.CompletedTask);
+
+            _mtmRepo.Setup(r => r.GetAsync(It.IsAny<Expression<Func<MarkToMarketInstrument, bool>>>()))
+                .ReturnsAsync((Expression<Func<MarkToMarketInstrument, bool>> pred) => _mtmInstruments.AsQueryable().Where(pred).ToList());
+            _mtmRepo.Setup(r => r.AddAsync(It.IsAny<MarkToMarketInstrument>()))
+                .Callback<MarkToMarketInstrument>(m =>
+                {
+                    if (m.Id == Guid.Empty)
+                        m.Id = Guid.NewGuid();
+                    _mtmInstruments.Add(m);
+                })
+                .ReturnsAsync((MarkToMarketInstrument m) => m);
+            _mtmRepo.Setup(r => r.UpdateAsync(It.IsAny<MarkToMarketInstrument>())).Returns(Task.CompletedTask);
+
+            _snapshotRepo.Setup(r => r.GetBy(It.IsAny<Expression<Func<MarketDataSnapshot, bool>>>()))
+                .ReturnsAsync((Expression<Func<MarketDataSnapshot, bool>> pred) => _snapshots.AsQueryable().Where(pred).FirstOrDefault());
+            _snapshotRepo.Setup(r => r.AddAsync(It.IsAny<MarketDataSnapshot>()))
+                .Callback<MarketDataSnapshot>(s => _snapshots.Add(s))
+                .ReturnsAsync((MarketDataSnapshot s) => s);
+            _snapshotRepo.Setup(r => r.UpdateAsync(It.IsAny<MarketDataSnapshot>())).Returns(Task.CompletedTask);
 
             _activityLogService.Setup(s => s.AddLog(It.IsAny<NewSecurityBookingLogModel>())).Returns(Task.CompletedTask);
         }
@@ -120,9 +158,18 @@ namespace RetailCore_Securities_Management.Tests.Tests
 
         // Seeds an existing request directly into the backing store, as if it had already gone
         // through a prior draft/submit/reject cycle, without exercising the service under test.
-        private MarkToMarketRequest SeedExistingRequest(RequestStatus status)
+        // MetaInfo defaults to a serialized SubmitModel so ApproveRequest (which deserializes it)
+        // has something valid to work with even when the caller doesn't care about its content.
+        private MarkToMarketRequest SeedExistingRequest(RequestStatus status, MarkToMarketSecuritiesModel metaModel = null)
         {
-            var request = new MarkToMarketRequest { Id = Guid.NewGuid(), RequestStatus = status, BatchId = Guid.NewGuid() };
+            var request = new MarkToMarketRequest
+            {
+                Id = Guid.NewGuid(),
+                RequestStatus = status,
+                BatchId = Guid.NewGuid(),
+                RequestType = RequestType.Create,
+                MetaInfo = JsonSerializer.Serialize(metaModel ?? SubmitModel(null), JsonOptions)
+            };
             _requests.Add(request);
             return request;
         }
@@ -210,6 +257,143 @@ namespace RetailCore_Securities_Management.Tests.Tests
                 _service.UpdatePriceMTM(SubmitModel(existing.Id), User()));
 
             _requestRepo.Verify(r => r.UpdateAsync(It.IsAny<MarkToMarketRequest>()), Times.Never);
+        }
+
+        // ── Approve ──────────────────────────────────────────────────────────────────
+
+        [Fact]
+        public async Task ApproveRequest_NotFound_Throws()
+            => await Assert.ThrowsAsync<ValidationException>(() => _service.ApproveRequest(Guid.NewGuid(), User()));
+
+        [Fact]
+        public async Task ApproveRequest_Draft_Throws()
+        {
+            var existing = SeedExistingRequest(RequestStatus.Draft);
+            await Assert.ThrowsAsync<ValidationException>(() => _service.ApproveRequest(existing.Id, User()));
+        }
+
+        [Fact]
+        public async Task ApproveRequest_AlreadyApproved_Throws()
+        {
+            var existing = SeedExistingRequest(RequestStatus.Approved);
+            await Assert.ThrowsAsync<ValidationException>(() => _service.ApproveRequest(existing.Id, User()));
+        }
+
+        [Fact]
+        public async Task ApproveRequest_AlreadyRejected_Throws()
+        {
+            var existing = SeedExistingRequest(RequestStatus.InIssue);
+            await Assert.ThrowsAsync<ValidationException>(() => _service.ApproveRequest(existing.Id, User()));
+        }
+
+        [Fact]
+        public async Task ApproveRequest_Create_NewInstrument_AddsMtmInstrumentAndApprovesRequest()
+        {
+            var product = new Product { Id = Guid.NewGuid(), SecurityName = "FGN 12% 2028", SecurityCode = "FGN001", State = ProductState.Active };
+            _products.Add(product);
+            _bookings.Add(new SecurityBooking { Id = Guid.NewGuid(), ProductId = product.Id, Price = 50m, FaceValue = 1_000_000m });
+
+            var existing = SeedExistingRequest(RequestStatus.InReview, SubmitModel(null, newPrice: 55m));
+
+            var result = await _service.ApproveRequest(existing.Id, User(super: true));
+
+            Assert.True(result.Succeeded);
+            Assert.Equal(RequestStatus.Approved, existing.RequestStatus);
+            var instrument = Assert.Single(_mtmInstruments);
+            Assert.Equal("FGN 12% 2028", instrument.InstrumentName);
+            Assert.Equal(55m, instrument.NewPrice);
+            Assert.Equal(existing.Id, instrument.MarkToMarketRequestId);
+            Assert.Single(_snapshots); // IsActive defaults true, so approval queues it for EOD valuation
+        }
+
+        [Fact]
+        public async Task ApproveRequest_Create_ExistingMtmForSameInstrumentAndDate_UpdatesInPlace()
+        {
+            var product = new Product { Id = Guid.NewGuid(), SecurityName = "FGN 12% 2028", SecurityCode = "FGN001", State = ProductState.Active };
+            _products.Add(product);
+            _bookings.Add(new SecurityBooking { Id = Guid.NewGuid(), ProductId = product.Id, Price = 50m, FaceValue = 1_000_000m });
+
+            var revalDate = DateOnly.FromDateTime(DateTime.UtcNow);
+            var existingInstrument = new MarkToMarketInstrument { Id = Guid.NewGuid(), InstrumentName = "FGN 12% 2028", RevaluationDate = revalDate, NewPrice = 50m };
+            _mtmInstruments.Add(existingInstrument);
+
+            var existing = SeedExistingRequest(RequestStatus.InReview, SubmitModel(null, newPrice: 60m));
+
+            await _service.ApproveRequest(existing.Id, User(super: true));
+
+            var instrument = Assert.Single(_mtmInstruments); // updated in place, not duplicated
+            Assert.Equal(existingInstrument.Id, instrument.Id);
+            Assert.Equal(60m, instrument.NewPrice);
+        }
+
+        [Fact]
+        public async Task ApproveRequest_Create_InactiveInstrument_Throws()
+        {
+            var product = new Product { Id = Guid.NewGuid(), SecurityName = "FGN 12% 2028", SecurityCode = "FGN001", State = ProductState.Inactive };
+            _products.Add(product);
+
+            var existing = SeedExistingRequest(RequestStatus.InReview, SubmitModel(null));
+
+            await Assert.ThrowsAsync<ValidationException>(() => _service.ApproveRequest(existing.Id, User(super: true)));
+        }
+
+        // ── Reject ───────────────────────────────────────────────────────────────────
+
+        [Fact]
+        public async Task RejectRequest_NotFound_Throws()
+            => await Assert.ThrowsAsync<ValidationException>(() =>
+                _service.RejectRequest(Guid.NewGuid(), User(), new RejectRequestModel("bad")));
+
+        [Fact]
+        public async Task RejectRequest_Draft_Throws()
+        {
+            var existing = SeedExistingRequest(RequestStatus.Draft);
+            await Assert.ThrowsAsync<ValidationException>(() =>
+                _service.RejectRequest(existing.Id, User(), new RejectRequestModel("bad")));
+        }
+
+        [Fact]
+        public async Task RejectRequest_AlreadyApproved_Throws()
+        {
+            var existing = SeedExistingRequest(RequestStatus.Approved);
+            await Assert.ThrowsAsync<ValidationException>(() =>
+                _service.RejectRequest(existing.Id, User(), new RejectRequestModel("bad")));
+        }
+
+        [Fact]
+        public async Task RejectRequest_AlreadyRejected_Throws()
+        {
+            var existing = SeedExistingRequest(RequestStatus.InIssue);
+            await Assert.ThrowsAsync<ValidationException>(() =>
+                _service.RejectRequest(existing.Id, User(), new RejectRequestModel("bad")));
+        }
+
+        [Fact]
+        public async Task RejectRequest_InReview_SetsInIssueWithReasonAndComment()
+        {
+            var existing = SeedExistingRequest(RequestStatus.InReview);
+            var user = User();
+
+            var result = await _service.RejectRequest(existing.Id, user, new RejectRequestModel("Price looks wrong"));
+
+            Assert.True(result.Succeeded);
+            Assert.Equal(RequestStatus.InIssue, existing.RequestStatus);
+            Assert.Equal("Price looks wrong", existing.Reason);
+            Assert.Equal(user.UserId, existing.Approved_By_Id);
+            Assert.Contains("rejected", existing.LastComment, StringComparison.OrdinalIgnoreCase);
+            _requestRepo.Verify(r => r.UpdateAsync(existing), Times.Once);
+        }
+
+        [Fact]
+        public async Task RejectRequest_WithRouteTo_UpdatesInitiator()
+        {
+            var existing = SeedExistingRequest(RequestStatus.InReview);
+            var routeTo = new BasicUserInfo { UserId = Guid.NewGuid(), FullName = "Second Maker" };
+
+            await _service.RejectRequest(existing.Id, User(), new RejectRequestModel("Needs fixing") { RouteTo = routeTo });
+
+            Assert.Equal(routeTo.UserId, existing.InitiatorId);
+            Assert.Equal("Second Maker", existing.InitiatorName);
         }
     }
 }
