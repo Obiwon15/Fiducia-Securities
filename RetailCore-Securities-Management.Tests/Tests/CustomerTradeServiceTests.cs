@@ -261,6 +261,7 @@ namespace RetailCore_Securities_Management.Tests.Tests
         [Fact]
         public async Task MakerEqualsChecker_Super_IsAllowed()
         {
+            _existingHolding = BuildHolding(1_000_000m, 1_000_000m); // Buy routes to PostSellAsync (reduction) → needs a position (§5.2)
             await Approve(Model(), User("same-user", super: true), createdById: "same-user");
             Assert.NotNull(_addedTx); // proceeded to build & persist the trade
         }
@@ -373,6 +374,7 @@ namespace RetailCore_Securities_Management.Tests.Tests
         public async Task SubAccountNotFound_Throws()
         {
             _subAccount = null;
+            _existingHolding = BuildHolding(2_000_000m, 2_000_000m); // Buy routes to PostSellAsync → give it a position so the flow reaches the sub-account step
             Assert.Contains("Sub Account not found", await ThrowsMessage(() => Approve(Model(BookingTransactionType.Buy))));
         }
 
@@ -389,47 +391,43 @@ namespace RetailCore_Securities_Management.Tests.Tests
         // ════════════════════════════════════════════════════════════════════════
 
         [Fact]
-        public async Task Buy_NoExistingHolding_DispatchesToPostSell_GrowsTreasury_CreatesInactivePlaceholderHolding_CreditsSubAccount()
+        public async Task Buy_NoExistingHolding_IsRejected_NoShortSelling()
         {
-            await Approve(Model(BookingTransactionType.Buy));
+            // Incoming Buy is routed through PostSellAsync (the holding-reduction path). With no
+            // existing holding this is a naked short, which doc §5.2 forbids — it must be rejected,
+            // NOT seeded as an inactive placeholder (the pre-§5.2 behavior). Nothing is posted.
+            _existingHolding = null;
 
-            // Transaction — set before the Post*Async dispatch, unaffected by the crossed routing
-            Assert.NotNull(_addedTx);
-            Assert.Equal(TradeDirection.Buy, _addedTx.TradeDirection);
-            Assert.Equal(BookingType.Customer, _addedTx.BookingType);
-            Assert.Equal(1_009_863m, _addedTx.Consideration);        // dirty value
-            Assert.Equal(9_863m, _addedTx.AccruedInterest);          // coupon receivable
-            Assert.Equal(SettlementStatus.Settled, _addedTx.SettlementStatus);
-            Assert.False(_addedTx.IsFutureTransaction);
-            Assert.Equal("CUST-123", _addedTx.OwnerId);
+            var ex = await Assert.ThrowsAsync<ValidationException>(
+                () => Approve(Model(BookingTransactionType.Buy)));
 
-            // Buy is routed through PostSellAsync, so treasury GROWS as if the customer sold to it
-            var t = Assert.Single(_updatedTreasury);
-            Assert.Equal(11_000_000m, t.FaceValue);                  // 10M + 1M
-            Assert.Equal(11_000_000m, t.BookValue);                  // 10M + 1M clean
+            Assert.Contains("short selling is not allowed", ex.Message);
+            Assert.Null(_addedTx);              // trade never persisted
+            Assert.Empty(_addedHoldings);       // no placeholder holding created
+            Assert.Empty(_updatedHoldings);
+            Assert.Empty(_updatedTreasury);     // treasury untouched
+            _accountEntry.VerifyNoOtherCalls(); // no CAMS journal fired
+        }
 
-            // No prior holding, so PostSellAsync seeds an inactive zero placeholder (no accumulation)
-            var h = Assert.Single(_addedHoldings);
-            Assert.Equal("CUST-123", h.CustomerId);
-            Assert.Equal(0m, h.FaceValue);
-            Assert.Equal(0m, h.AcquisitionCost);
-            Assert.Equal(ProductState.Inactive, h.Status);
+        [Fact]
+        public async Task Buy_ExceedingHeldFaceValue_IsRejected_NoShortSelling()
+        {
+            // Holds 500k but the incoming Buy (routed to PostSellAsync) would reduce by 1M → would go
+            // short, must be blocked (doc §5.2). Nothing posted.
+            _existingHolding = BuildHolding(faceValue: 500_000m, acquisitionCost: 500_000m);
 
-            // CustomerTrade_Sell journal fires for a Buy request under the crossed dispatch
-            _accountEntry.Verify(a => a.CustomerTrade_Sell(
-                It.IsAny<CustomerTradeGLMapping>(), It.IsAny<PortfolioCategory>(), Portfolio_Type_Category.FVPL,
-                It.IsAny<string>(), It.IsAny<string>(), It.IsAny<decimal>(), It.IsAny<decimal>(), It.IsAny<decimal>(),
-                It.IsAny<decimal>(), It.IsAny<decimal>(), It.IsAny<(decimal, decimal)>(), true,
-                It.IsAny<string>(), It.IsAny<string>(), It.IsAny<SecurityTransaction>(), It.IsAny<AppUser>(), It.IsAny<string>()), Times.Once);
+            var ex = await Assert.ThrowsAsync<ValidationException>(
+                () => Approve(Model(BookingTransactionType.Buy)));
 
-            // Sub-account sign still follows model.BookingTransactionType (Buy), not the Post*Async chosen
-            var sa = Assert.Single(_updatedSubAccounts);
-            Assert.Equal(6_000_000m, sa.Amount);                     // 5M + 1M
+            Assert.Contains("exceeds the customer's held face value", ex.Message);
+            Assert.Empty(_updatedHoldings);
+            Assert.Empty(_updatedTreasury);
         }
 
         [Fact]
         public async Task Buy_FutureValueDate_MarksTransactionUnsettled()
         {
+            _existingHolding = BuildHolding(2_000_000m, 2_000_000m); // Buy routes to PostSellAsync (reduction) → needs a position (§5.2)
             await Approve(Model(BookingTransactionType.Buy, valueDate: _today.AddDays(3)));
 
             Assert.True(_addedTx.IsFutureTransaction);
@@ -455,6 +453,7 @@ namespace RetailCore_Securities_Management.Tests.Tests
         public async Task Buy_PostSellAsync_GrowsTreasuryPremiumAndDiscountByRatio()
         {
             // sub totals: face 10M, premium 200k, discount 100k; 1M face → ratio 0.1
+            _existingHolding = BuildHolding(2_000_000m, 2_000_000m); // Buy routes to PostSellAsync (reduction) → needs a position (§5.2)
             await Approve(Model(BookingTransactionType.Buy));
 
             var t = Assert.Single(_updatedTreasury);
