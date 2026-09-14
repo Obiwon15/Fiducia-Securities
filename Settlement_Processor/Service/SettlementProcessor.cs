@@ -208,7 +208,10 @@ namespace Settlement_Processor.Service
                 keyParam.Value = SettlementAdvisoryLockKey;
                 lockCommand.Parameters.Add(keyParam);
 
-                var acquired = (bool)(await lockCommand.ExecuteScalarAsync())!;
+                // Convert rather than unbox: Postgres returns Boolean here, but the scalar's
+                // CLR type is provider-dependent (SQLite, used by the tests, returns Int64).
+                // Convert.ToBoolean handles both and is identical for Postgres' Boolean.
+                var acquired = Convert.ToBoolean(await lockCommand.ExecuteScalarAsync());
                 if (!acquired)
                 {
                     _logger.LogWarning(
