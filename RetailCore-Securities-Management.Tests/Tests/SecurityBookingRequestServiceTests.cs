@@ -2610,6 +2610,134 @@ namespace RetailCore_Securities_Management.Tests.Tests
 
         #endregion
 
+        #region ── Missing-reference guards ───────────────────────────────────
+
+        // These cover data shapes that previously escaped as raw NullReferenceException /
+        // FormatException out of an approval. Each must now surface as a ValidationException
+        // (or degrade gracefully), so the caller gets an actionable message and the request
+        // is not left half-approved behind an opaque 500.
+
+        [Fact]
+        public async Task ApproveSoloTrade_ProductWithNoName_StillProducesJournalReference()
+        {
+            // The product name is a descriptive segment of the posting reference only; a
+            // missing one must not be able to abort an otherwise valid approval.
+            var product = BuildProduct();
+            product.ProductName = null;
+            SeedSoloTradeGlMapping();
+            SeedCustomerPortfolio();
+            var request = BuildRequest(BuildSoloTradeModel(), bookingTxnType: BookingTransactionType.SoloTrade);
+
+            await _service.ApproveRequest(request.Id, BuildUser(), TOKEN);
+
+            var txn = Assert.Single(_addedTransactions);
+            Assert.False(string.IsNullOrWhiteSpace(txn.JournalPostingReference));
+            Assert.StartsWith("STTPS-IB--", txn.JournalPostingReference);
+        }
+
+        [Fact]
+        public async Task ApproveSettlement_ProductWithNoName_StillProducesJournalReference()
+        {
+            var product = BuildProduct();
+            product.ProductName = null;
+            SeedTpsGlMapping();
+            SeedCustomerPortfolio();
+            var request = BuildRequest(BuildSettlementModel(), bookingTxnType: BookingTransactionType.Settlement);
+
+            await _service.ApproveRequest(request.Id, BuildUser(), TOKEN);
+
+            Assert.False(string.IsNullOrWhiteSpace(_addedTransactions.Single().JournalPostingReference));
+        }
+
+        [Fact]
+        public async Task ApproveSoloTrade_BookingWithNoCustomerPortfolio_IsRejectedWithValidationError()
+        {
+            BuildProduct();
+            SeedSoloTradeGlMapping();
+            SeedCustomerPortfolio();
+            var model = BuildSoloTradeModel();
+            model.CustomerPortfolioId = null;
+            var request = BuildRequest(model, bookingTxnType: BookingTransactionType.SoloTrade);
+
+            var ex = await Assert.ThrowsAsync<ValidationException>(
+                () => _service.ApproveRequest(request.Id, BuildUser(), TOKEN));
+
+            Assert.Equal("Customer portfolio not found", ex.Message);
+        }
+
+        [Fact]
+        public async Task ApproveSettlement_BookingWithNoCustomerPortfolio_IsRejectedWithValidationError()
+        {
+            BuildProduct();
+            SeedTpsGlMapping();
+            SeedCustomerPortfolio();
+            var model = BuildSettlementModel();
+            model.CustomerPortfolioId = null;
+            var request = BuildRequest(model, bookingTxnType: BookingTransactionType.Settlement);
+
+            var ex = await Assert.ThrowsAsync<ValidationException>(
+                () => _service.ApproveRequest(request.Id, BuildUser(), TOKEN));
+
+            Assert.Equal("Customer portfolio not found", ex.Message);
+        }
+
+        [Fact]
+        public async Task Buy_CustomerTransactionWithUnparseablePortfolioId_IsRejectedWithValidationError()
+        {
+            // UpdateCustomerSecurityPosition parses CustomerPortfolioId from a string field.
+            // A booking that reaches the customer branch without a usable id is a data fault
+            // and must report as such rather than throwing FormatException.
+            BuildProduct(ProductType.NonInterestBearing);
+            var model = BuildModel(bookingType: BookingType.Customer, productType: ProductType.NonInterestBearing);
+            model.CustomerPortfolioId = null;
+            var request = BuildRequest(model);
+
+            var ex = await Assert.ThrowsAsync<ValidationException>(
+                () => _service.ApproveRequest(request.Id, BuildUser(), TOKEN));
+
+            Assert.Contains("Customer portfolio id is missing or invalid", ex.Message);
+            Assert.Contains("cannot update the customer security position", ex.Message);
+        }
+
+        [Fact]
+        public async Task PostApprovedTPSSettlements_BookingWithNoPortfolioId_IsSkippedNotFatal()
+        {
+            // One malformed booking must not abort the whole batch: the good group still
+            // posts and the bad one is reported.
+            var product = BuildProduct();
+            SeedTpsGlMapping();
+            var portfolio = BuildCustomerPortfolio();
+            var good = BuildTpsBooking(1_000_000m, 0m, "SetA");
+            var orphan = BuildTpsBooking(500_000m, 0m, "SetA");
+            orphan.CustomerPortfolioId = null;
+
+            var (msg, errors) = await _service.PostApprovedTPSSettlements(
+                new List<SecurityBooking> { good, orphan }, new List<Product> { product },
+                new List<CustomerPortfolio> { portfolio }, BuildUser(), TOKEN);
+
+            Assert.Equal("Posted 1 TPS groups. Errors: 1", msg);
+            Assert.Contains($"Skipped booking {orphan.Id}", errors);
+            Assert.Contains("no customer portfolio id", errors);
+        }
+
+        [Fact]
+        public async Task PostApprovedTPSSettlements_AllBookingsMissingPortfolioId_ReportsNothingPostable()
+        {
+            var product = BuildProduct();
+            SeedTpsGlMapping();
+            var orphan = BuildTpsBooking(500_000m, 0m, "SetA");
+            orphan.CustomerPortfolioId = null;
+
+            var (msg, errors) = await _service.PostApprovedTPSSettlements(
+                new List<SecurityBooking> { orphan }, new List<Product> { product },
+                new List<CustomerPortfolio>(), BuildUser(), TOKEN);
+
+            Assert.Equal("0 record processed", msg);
+            Assert.Contains("1 booking(s) have no customer portfolio id", errors);
+        }
+
+        #endregion
+
         #region ── Additional fixture helpers ─────────────────────────────────
 
         private void SeedSoloTradeGlMapping()
