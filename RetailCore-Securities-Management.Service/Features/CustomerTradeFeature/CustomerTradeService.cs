@@ -157,9 +157,9 @@ namespace RetailCore_Securities_Management.Service.Features.CustomerTradeFeature
             try
             {
                 if (isBuy)
-                    await PostBuyAsync(model, product, customerId, category, calc, tradeAccrual, dirtyValue, gl, tradeRef, st, user, token);
-                else
                     await PostSellAsync(model, product, customerId, category, calc, tradeAccrual, dirtyValue, gl, tradeRef, st, user, token);
+                else
+                    await PostBuyAsync(model, product, customerId, category, calc, tradeAccrual, dirtyValue, gl, tradeRef, st, user, token);
 
                 await _transactionRepo.AddAsync(st);
 
