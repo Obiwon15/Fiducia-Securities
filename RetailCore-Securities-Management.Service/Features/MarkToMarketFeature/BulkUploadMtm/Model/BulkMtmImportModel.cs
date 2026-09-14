@@ -33,6 +33,9 @@ namespace RetailCore_Securities_Management.Service.Features.MarkToMarketFeature.
         public const string FutureValuationDateError =
             "Future valuation date is not allowed";
 
+        public const string BackdatedValuationDateError =
+            "Backdated valuation date is not allowed";
+
         public string InstrumentName { get; set; }
         public string InstrumentCode { get; set; }
         public ProductType ProductType { get; set; }
