@@ -216,6 +216,16 @@ namespace Securities_Interest_Engine.Services
                 var logObjects = new List<LogObject>();
                 var plans = new List<AccrualPlan>();
 
+                // SEC-290: interest accrues for every calendar day a holding is held, but the engine runs
+                // per business date. When EOD is skipped over a weekend/holiday, the next run must catch up
+                // the missed days. Pull each pending holding's most recent PRIOR accrual date so the
+                // day-count below can span (businessDate − lastAccrualDate) instead of a flat single day.
+                var pendingIds = pending.Select(b => b.Id).ToList();
+                var lastAccrualByBooking = (await _eodRepo.GetAsync(r =>
+                        pendingIds.Contains(r.SecurityBookingId) && r.AccrualDate < businessDate))
+                    .GroupBy(r => r.SecurityBookingId)
+                    .ToDictionary(g => g.Key, g => g.Max(r => r.AccrualDate));
+
                 foreach (var booking in pending)
                 {
                     try
@@ -272,6 +282,16 @@ namespace Securities_Interest_Engine.Services
 
                         // ── Compute daily amounts ────────────────────────────────
                         var dayFraction = GetDayFraction(product.CountBasis, businessDate.Year);
+
+                        // SEC-290: calendar days to accrue this run = days since the last accrual, so a
+                        // Monday run after a skipped weekend accrues Sat+Sun+Mon. A holding's first-ever
+                        // accrual (no prior record) falls back to a single day — the original behavior.
+                        var daysToAccrue = lastAccrualByBooking.TryGetValue(booking.Id, out var priorAccrualDate)
+                            ? Math.Max(1, businessDate.DayNumber - priorAccrualDate.DayNumber)
+                            : 1;
+                        // Scale the per-day basis fraction by the elapsed days; every amount derived from
+                        // dayFraction below (coupon accrual and EIR interest) then covers the whole gap.
+                        dayFraction *= daysToAccrue;
                         var openingBV = booking.BookValue != 0 ? booking.BookValue : booking.Consideration;
 
                         // Sanity guard — refuse to amortise an implausible book value. A booking seeded

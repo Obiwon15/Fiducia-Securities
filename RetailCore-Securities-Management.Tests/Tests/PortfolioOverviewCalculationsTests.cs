@@ -214,6 +214,22 @@ namespace RetailCore_Securities_Management.Tests.Tests
         }
 
         [Fact]
+        public async Task FullyClosedLong_ZeroFaceBookAndConsideration_ExcludedFromHoldings()
+        {
+            // SEC-214/291: a long fully sold (or an instrument matured) is zeroed across FaceValue,
+            // BookValue AND Consideration (PortFolioBalancing / MaturityProcessor), so it drops off the
+            // overview instead of lingering as a stale row. Contrast with the consideration-tracked
+            // holding above, which keeps a non-zero Consideration and still renders.
+            Booking(type: BookingTransactionType.Buy, faceValue: 0m, bookValue: 0m, consideration: 0m,
+                settlement: SettlementStatus.Settled);
+
+            var r = await Run();
+
+            Assert.Equal(0m, Card(r, "FVPL").BookValue);
+            Assert.Equal(0, Card(r, "FVPL").InstrumentCount); // excluded — not counted as a holding
+        }
+
+        [Fact]
         public async Task DateFilter_ByValueDate_ScopesAggregates()
         {
             Booking(bookValue: 1000m, valueDate: new DateOnly(2026, 6, 15)); // in range

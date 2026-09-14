@@ -188,6 +188,41 @@ namespace RetailCore_Securities_Management.Tests.Tests
         }
 
         // ════════════════════════════════════════════════════════════════
+        // SEC-290 — weekend/holiday catch-up: accrue every elapsed day, not one
+        // ════════════════════════════════════════════════════════════════
+
+        [Fact]
+        public async Task SkippedWeekend_AccruesEveryElapsedDay_NotASingleDay()
+        {
+            var maturity = _today.AddYears(2);
+            var booking = BuildBooking(faceValue: 10_000_000m, bookValue: 10_000_000m, portfolioEir: 0m);
+            var product = BuildProduct(maturity, couponRate: 12m);
+            WireCommon(booking, product, gl: BuildGlMapping());
+
+            // Last accrual was 3 calendar days ago (EOD skipped Sat+Sun, now running Monday). The engine
+            // must accrue all 3 days this run, not a flat single day. The mock applies the predicate so the
+            // idempotency probe (AccrualDate == today) stays empty while the last-accrual probe
+            // (AccrualDate < today) matches this prior record.
+            var priorAccrual = new CouponAccrualAndAmortizationEod
+            {
+                SecurityBookingId = _bookingId,
+                AccrualDate = _today.AddDays(-3)
+            };
+            _eodRepo
+                .Setup(r => r.GetAsync(It.IsAny<Expression<Func<CouponAccrualAndAmortizationEod, bool>>>()))
+                .ReturnsAsync((Expression<Func<CouponAccrualAndAmortizationEod, bool>> pred) =>
+                    new List<CouponAccrualAndAmortizationEod> { priorAccrual }.Where(pred.Compile()).ToList());
+
+            await _service.ProcessAsync(BuildRequest());
+
+            // 1 day = 10,000,000 × 12% × 1/365 = 3,287.67 → 3 days = 9,863.01
+            var couponJournal = _capturedJournals.Single();
+            AssertBalanced(couponJournal);
+            Assert.Equal(9_863.01m, couponJournal.debitEntries.Single().debitAmount);
+            Assert.Equal(9_863.01m, booking.AccruedInterest);
+        }
+
+        // ════════════════════════════════════════════════════════════════
         // Below-threshold coupon accrual — zero record, no journal at all
         // ════════════════════════════════════════════════════════════════
 
