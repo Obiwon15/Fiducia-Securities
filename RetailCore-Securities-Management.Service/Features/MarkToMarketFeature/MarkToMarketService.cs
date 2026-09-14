@@ -785,6 +785,9 @@ namespace RetailCore_Securities_Management.Service.Features.MarkToMarketFeature
         {
             records = GenericFilters<MarkToMarketRequest>.ApplyOwnerFilter(filter.Filter_by, user, records);
 
+            if (filter.BatchId is not null)
+                records = records.Where(c => c.BatchId == filter.BatchId);
+
             if (filter.Start_Date is not null)
                 records = records.Where(c => c.Updated_At >= filter.Start_Date.Value.StartofDay());
 
@@ -800,6 +803,9 @@ namespace RetailCore_Securities_Management.Service.Features.MarkToMarketFeature
             records = records.OrderByDescending(c => c.Updated_At).AsQueryable();
 
             records = ApplyMtmRequestFilters(filter, user, records);
+
+            if (filter.Status_In is not null && filter.Status_In.Length > 0)
+                records = records.Where(c => filter.Status_In.Contains(c.RequestStatus));
 
             var count = records.Count();
 

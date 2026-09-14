@@ -1908,11 +1908,17 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                             DayCountBasis = product.CountBasis
                         };
 
-                        var bondResponse = _bondCalculationService.AllBondCalc(bondCalcModel);
+                        // isSystem: true -> keep full (12 dp) precision on the stored price-derived values.
+                        // Without it the response is rounded to 2 dp, truncating the carrying price / consideration
+                        // and corrupting WAP and realized P&L (SEC-225 / SEC-274). Mirror BuildBookingModel exactly.
+                        var bondResponse = _bondCalculationService.AllBondCalc(bondCalcModel, isSystem: true);
                         if (bondResponse.Succeeded && bondResponse.Data != null)
                         {
                             newBookingModel.DirtyPrice = bondResponse.Data.DirtyPrice;
                             newBookingModel.AccruedInterest = bondResponse.Data.AccruedInterest;
+                            newBookingModel.BookValue = bondResponse.Data.CleanValue;
+                            newBookingModel.Premium = bondResponse.Data.Premium;
+                            newBookingModel.Discount = bondResponse.Data.Discount;
                             newBookingModel.Consideration = bondResponse.Data.BondConsideration;
                             newBookingModel.Yield = bondResponse.Data.YieldRate;
                         }
