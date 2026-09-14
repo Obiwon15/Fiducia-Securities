@@ -527,25 +527,6 @@ namespace RetailCore_Securities_Management.Tests.Tests
             Assert.Equal(ProductState.Inactive, h.Status);
         }
 
-            // Rejected before any state change / CAMS call: no holding created or mutated.
-            Assert.Empty(_addedHoldings);
-            Assert.Empty(_updatedHoldings);
-        }
-
-        [Fact]
-        public async Task Sell_ExceedingHeldFaceValue_IsRejected_NoShortSelling()
-        {
-            // Holds 500k but the trade sells 1,000,000 → would go short, must be blocked (doc §5.2).
-            _existingHolding = BuildHolding(faceValue: 500_000m, acquisitionCost: 500_000m);
-
-            var ex = await Assert.ThrowsAsync<ValidationException>(
-                () => Approve(Model(BookingTransactionType.Sell)));
-
-            Assert.Contains("exceeds the customer's held face value", ex.Message);
-            Assert.Empty(_updatedHoldings);
-        }
-
->>>>>>>>> Temporary merge branch 2
         // ════════════════════════════════════════════════════════════════════════
         // GetHoldingsAsync
         // ════════════════════════════════════════════════════════════════════════
