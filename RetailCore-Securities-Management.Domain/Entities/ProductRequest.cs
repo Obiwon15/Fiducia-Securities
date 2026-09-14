@@ -20,6 +20,7 @@ namespace RetailCore_Securities_Management.Domain.Entities
         public bool RecentUpdated { get; set; }
         public string RecentlyUpdatedMeta { get; set; }
         public string Reason { get; set; }
+        public string Depository { get; set; }
         public ProductType? ProductType { get; set; }
     }
 

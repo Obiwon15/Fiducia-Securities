@@ -22,6 +22,7 @@ namespace RetailCore_Securities_Management.Domain.Entities
         //First Settlement Date
         public DateOnly FirstSettlementDate { get; set; }
 
+        public string Depository { get; set; }
 
         #region specific to interest bearing
         //Coupon Rate= Annual interest rate (e.g., 10% = 0.10)

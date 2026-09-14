@@ -1,9 +1,11 @@
 ﻿using RetailCore_Securities_Management.Domain.Common;
 using RetailCore_Securities_Management.Domain.Entities;
 using RetailCore_Securities_Management.Domain.Entities.Booking;
+using RetailCore_Securities_Management.Domain.Entities.MarkToMarket;
 using RetailCore_Securities_Management.Domain.Models;
 using RetailCore_Securities_Management.Infrastructure;
 using RetailCore_Securities_Management.Service.Features.ActivityLogFeatures;
+using RetailCore_Securities_Management.Service.Features.MarkToMarketFeature;
 using RetailCore_Securities_Management.Service.Features.ProductFeature.Models;
 using RetailCore_Securities_Management.Service.Features.ProductRequestFeature.Models;
 using System.ComponentModel.DataAnnotations;
@@ -17,13 +19,16 @@ namespace RetailCore_Securities_Management.Service.Features.ProductFeature
     {
         private readonly IGenericRepository<Product> _repo;
         private readonly IGenericRepository<ProductRequest> _repoRequest;
+        private readonly IGenericRepository<MarkToMarketInstrument> _repoMtmInstrument;
         private readonly IProductActivityLog _activitylogService;
         private readonly IGenericRepository<SecurityBooking> _securityBookingRepo;
 
-        public ProductService(IGenericRepository<Product> repo, IGenericRepository<ProductRequest> repoRequest, IProductActivityLog activitylogService, IGenericRepository<SecurityBooking> securityBookingRepo)
+        public ProductService(IGenericRepository<Product> repo, IGenericRepository<ProductRequest> repoRequest, IGenericRepository<MarkToMarketInstrument> repoMtmInstrument,
+            IProductActivityLog activitylogService, IGenericRepository<SecurityBooking> securityBookingRepo)
         {
             _repo = repo;
             _repoRequest = repoRequest;
+            _repoMtmInstrument = repoMtmInstrument;
             _activitylogService = activitylogService;
             _securityBookingRepo = securityBookingRepo;
         }

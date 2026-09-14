@@ -545,6 +545,8 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
             var records = await _repoMtmInstrument.GetAllQueryable(x => x.ProductType == ProductType.InterestBearing);
             records = records.OrderByDescending(c => c.Updated_At).AsQueryable();
 
+            List<string> searchMatchedSecurityNames = null;
+
             if (!string.IsNullOrEmpty(filter.Search))
             {
                 var searchTerm = filter.Search.Trim().ToLower();
@@ -558,13 +560,13 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                         (!string.IsNullOrWhiteSpace(p.SecurityName) && p.SecurityName.ToLower().Contains(searchTerm))
                     ));
 
-                var matchingSecurityNames = matchingProducts
+                searchMatchedSecurityNames = matchingProducts
                     .Select(p => p.SecurityName)
                     .Where(x => !string.IsNullOrWhiteSpace(x))
                     .Distinct()
                     .ToList();
 
-                if (matchingSecurityNames.Count == 0)
+                if (searchMatchedSecurityNames.Count == 0)
                 {
                     return new PagedResponse<IReadOnlyList<MarkToMarketInstrument>>(
                         "Success",
@@ -574,7 +576,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                         filter.Page_Size);
                 }
 
-                records = records.Where(c => matchingSecurityNames.Contains(c.InstrumentName));
+                records = records.Where(c => searchMatchedSecurityNames.Contains(c.InstrumentName));
             }
 
             records = GenericFilters<MarkToMarketInstrument>
@@ -587,6 +589,86 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                 records = records.Where(c => c.Updated_At <= filter.End_Date.Value.EndofDay());
 
             var filteredResult = records.ToList();
+
+            // ── Also surface InterestBearing instruments that have an active (open) holding
+            // but have never been through an MTM revaluation yet, so they don't disappear
+            // from this list just because no MarkToMarketInstrument record exists for them.
+            var instrumentNamesWithMtm = filteredResult
+                .Select(x => x.InstrumentName)
+                .Where(x => !string.IsNullOrWhiteSpace(x))
+                .ToHashSet(StringComparer.OrdinalIgnoreCase);
+
+            var interestBearingProducts = await _repoProduct.GetAsync(p => p.ProductType == ProductType.InterestBearing);
+
+            if (searchMatchedSecurityNames is not null)
+                interestBearingProducts = interestBearingProducts
+                    .Where(p => searchMatchedSecurityNames.Contains(p.SecurityName))
+                    .ToList();
+
+            var productsWithoutMtm = interestBearingProducts
+                .Where(p => !string.IsNullOrWhiteSpace(p.SecurityName) && !instrumentNamesWithMtm.Contains(p.SecurityName))
+                .ToList();
+
+            if (productsWithoutMtm.Count > 0)
+            {
+                var candidateProductIds = productsWithoutMtm.Select(p => p.Id).ToList();
+
+                // Only real trade bookings (Buy/Sell) indicate an open position; accrual,
+                // coupon and reversal rows don't represent a holding on their own. Also
+                // restrict to FVPL/FVOCI — those are the fair-value categories that get
+                // marked to market; Amortized_Cost (HTM) holdings don't need MTM pricing.
+                var candidateBookings = await _repo.GetAsync(b =>
+                    candidateProductIds.Contains(b.ProductId) &&
+                    (b.BookingTransactionType == BookingTransactionType.Buy ||
+                     b.BookingTransactionType == BookingTransactionType.Sell) &&
+                    (b.Portfolio_Type_Category == Portfolio_Type_Category.FVPL ||
+                     b.Portfolio_Type_Category == Portfolio_Type_Category.FVOCI));
+
+                // A product has an active holding when its most recent trade booking still
+                // carries a non-zero face value (position not yet fully sold/redeemed).
+                var activeHoldingByProductId = candidateBookings
+                    .GroupBy(b => b.ProductId)
+                    .Select(g => g.OrderByDescending(x => x.Updated_At).First())
+                    .Where(b => b.FaceValue != 0m)
+                    .ToDictionary(b => b.ProductId, b => b);
+
+                var syntheticInstruments = productsWithoutMtm
+                    .Where(p => activeHoldingByProductId.ContainsKey(p.Id))
+                    .Select(p =>
+                    {
+                        var booking = activeHoldingByProductId[p.Id];
+                        return new MarkToMarketInstrument
+                        {
+                            Id = Guid.NewGuid(),
+                            InstrumentName = p.SecurityName,
+                            InstrumentCode = p.SecurityCode,
+                            ProductType = ProductType.InterestBearing,
+                            RevaluationDate = booking.ValueDate,
+                            PreviousPrice = booking.Price,
+                            NewPrice = booking.Price,
+                            CurrentPrice = booking.Price,
+                            MtmAdjustmentAmount = booking.Mtm_Adjustment_Amount,
+                            GainOrLossAmount = booking.Mtm_Adjustment_Amount,
+                            Updated_At = booking.Updated_At,
+                            Created_By_Id = booking.Created_By_Id,
+                            Created_By_Branch = booking.Created_By_Branch,
+                            Approved_By_Id = booking.Approved_By_Id,
+                            Approved_By_Branch_Id = booking.Approved_By_Branch_Id,
+                        };
+                    })
+                    .AsQueryable();
+
+                syntheticInstruments = GenericFilters<MarkToMarketInstrument>
+                    .ApplyOwnerFilter(filter.Filter_by, user, syntheticInstruments);
+
+                if (filter.Start_Date is not null)
+                    syntheticInstruments = syntheticInstruments.Where(c => c.Updated_At >= filter.Start_Date.Value.StartofDay());
+
+                if (filter.End_Date is not null)
+                    syntheticInstruments = syntheticInstruments.Where(c => c.Updated_At <= filter.End_Date.Value.EndofDay());
+
+                filteredResult.AddRange(syntheticInstruments.ToList());
+            }
 
             var instrumentNames = filteredResult
                 .Select(x => x.InstrumentName)
@@ -621,8 +703,12 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
 
                 item.InstrumentCode = product.SecurityCode;
                 item.Status = product.State.ToString();
-                item.LastMtmDate = item.Updated_At;
                 item.CurrentPrice = item.NewPrice ?? item.PreviousPrice;
+
+                // Synthesized entries (active holding, not yet revalued) have no real MTM
+                // record — leave LastMtmDate null instead of claiming one happened.
+                if (item.MarkToMarketRequestId != Guid.Empty)
+                    item.LastMtmDate = item.Updated_At;
 
                 if (latestBookingsByProductId.TryGetValue(product.Id, out var booking))
                 {

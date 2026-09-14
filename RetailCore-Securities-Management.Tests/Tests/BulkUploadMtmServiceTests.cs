@@ -87,7 +87,7 @@ namespace RetailCore_Securities_Management.Tests.Tests
             };
 
         private BulkMtmImportModel Row(decimal? price = 50m, DateOnly? date = null, string name = INSTRUMENT)
-            => new BulkMtmImportModel { ProductName = name, NewPrice = price, RevaluationDate = date ?? _today.AddDays(-1) };
+            => new BulkMtmImportModel { ProductName = name, NewPrice = price, RevaluationDate = date ?? _today };
 
         private async Task<BulkMtmImportResponseModel> ValidateOne(BulkMtmImportModel row)
             => (await _service.Validate(new List<BulkMtmImportModel> { row })).Single();
@@ -136,6 +136,22 @@ namespace RetailCore_Securities_Management.Tests.Tests
         {
             var r = await ValidateOne(Row(date: _today.AddDays(5)));
             Assert.Contains(BulkMtmImportResponseModel.FutureValuationDateError, r.Errors);
+        }
+
+        [Fact]
+        public async Task BackdatedValuationDate_IsRejected()
+        {
+            var r = await ValidateOne(Row(date: _today.AddDays(-1)));
+            Assert.Contains(BulkMtmImportResponseModel.BackdatedValuationDateError, r.Errors);
+            Assert.False(r.status);
+        }
+
+        [Fact]
+        public async Task TodayValuationDate_IsAccepted()
+        {
+            var r = await ValidateOne(Row(date: _today));
+            Assert.DoesNotContain(BulkMtmImportResponseModel.BackdatedValuationDateError, r.Errors);
+            Assert.DoesNotContain(BulkMtmImportResponseModel.FutureValuationDateError, r.Errors);
         }
 
         // ── Instrument existence / state ────────────────────────────────────────────
@@ -280,7 +296,7 @@ namespace RetailCore_Securities_Management.Tests.Tests
         {
             var rows = new List<BulkMtmImportResponseModel>
             {
-                new() { InstrumentName = INSTRUMENT, RevaluationDate = _today.AddDays(-1), NewPrice = 50m }
+                new() { InstrumentName = INSTRUMENT, RevaluationDate = _today, NewPrice = 50m }
             };
 
             var result = await _service.AddMtmBulkUpload(rows, ProductType.InterestBearing, User(), "ok to load");
@@ -289,6 +305,42 @@ namespace RetailCore_Securities_Management.Tests.Tests
             _mtmService.Verify(s => s.UpdatePriceMTM(
                 It.Is<MarkToMarketSecuritiesModel>(m => m.ProductType == ProductType.InterestBearing && !m.IsDraft),
                 It.IsAny<AppUser>()), Times.Once);
+        }
+
+        [Fact]
+        public async Task AddMtmBulkUpload_DuplicateInstrumentRows_SkipsDuplicatesAndSubmitsFirstOccurrence()
+        {
+            // 3 rows for the same instrument+date: the 1st should go through, the other 2 should be
+            // skipped as duplicates rather than failing the whole batch.
+            var d = _today;
+            var rows = new List<BulkMtmImportResponseModel>
+            {
+                new() { InstrumentName = INSTRUMENT, RevaluationDate = d, NewPrice = 50m },
+                new() { InstrumentName = INSTRUMENT, RevaluationDate = d, NewPrice = 51m },
+                new() { InstrumentName = INSTRUMENT, RevaluationDate = d, NewPrice = 52m },
+            };
+
+            var result = await _service.AddMtmBulkUpload(rows, ProductType.InterestBearing, User(), "ok to load");
+
+            Assert.True(result.Succeeded);
+            Assert.Contains("2 row(s) skipped", result.Message);
+            _mtmService.Verify(s => s.UpdatePriceMTM(
+                It.Is<MarkToMarketSecuritiesModel>(m => m.markToMarketModel.Count == 1 && m.markToMarketModel[0].NewPrice == 50m),
+                It.IsAny<AppUser>()), Times.Once);
+        }
+
+        [Fact]
+        public async Task AddMtmBulkUpload_AllRowsInvalid_ReturnsFailureWithoutSubmitting()
+        {
+            var rows = new List<BulkMtmImportResponseModel>
+            {
+                new() { InstrumentName = INSTRUMENT, RevaluationDate = _today.AddDays(5), NewPrice = 50m } // future date
+            };
+
+            var result = await _service.AddMtmBulkUpload(rows, ProductType.InterestBearing, User(), "ok to load");
+
+            Assert.False(result.Succeeded);
+            _mtmService.Verify(s => s.UpdatePriceMTM(It.IsAny<MarkToMarketSecuritiesModel>(), It.IsAny<AppUser>()), Times.Never);
         }
 
         // ── Upload file guard ─────────────────────────────────────────────────────────

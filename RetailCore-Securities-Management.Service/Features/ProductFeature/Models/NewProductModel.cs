@@ -39,6 +39,7 @@ namespace RetailCore_Securities_Management.Service.Features.ProductFeature.Model
         #endregion
         public ProductType ProductType { get; set; }
         public CountBasis? CountBasis { get; set; }
+        public string Depository { get; set; }
 
         public bool IsDraft { get; set; }
         public Guid SecAndFmdqCharge { get; set; }

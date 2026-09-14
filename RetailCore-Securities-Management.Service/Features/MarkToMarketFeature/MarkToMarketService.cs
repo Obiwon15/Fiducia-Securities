@@ -422,7 +422,7 @@ namespace RetailCore_Securities_Management.Service.Features.MarkToMarketFeature
             await EnsureActiveInstrumentsForMtmAsync(model.markToMarketModel);
             MarkToMarketMapper.RequestMapping(model, requestType, actiontype, user, options, request);
 
-            if (model.MarkToMarketRequestId is null)
+            if (request.Id == Guid.Empty)
                 await _repoRequest.AddAsync(request);
             else
                 await _repoRequest.UpdateAsync(request);
@@ -432,20 +432,24 @@ namespace RetailCore_Securities_Management.Service.Features.MarkToMarketFeature
 
         private async Task<MarkToMarketRequest> GetOrCreateBookingRequest(MarkToMarketSecuritiesModel model)
         {
-            MarkToMarketRequest request = null;
-            if (model.MarkToMarketRequestId is null)
+            if (model.MarkToMarketRequestId is Guid requestId)
             {
-                request = new MarkToMarketRequest();
-            }
-            else
-            {
-                request = await _repoRequest.GetByIdAsync(model.MarkToMarketRequestId.Value);
+                var request = await _repoRequest.GetByIdAsync(requestId);
                 if (request is null)
                     throw new ValidationException("Request not found");
                 if (request.RequestStatus == RequestStatus.Approved)
                     throw new ValidationException("Approved MTM batch is locked and cannot be modified");
+                return request;
             }
-            return request;
+
+            var existingDraft = model.BatchId is Guid batchId
+                ? (await _repoRequest.GetAllQueryable(x =>
+                        x.BatchId == batchId && x.RequestStatus == RequestStatus.Draft))
+                    .OrderByDescending(x => x.Updated_At)
+                    .FirstOrDefault()
+                : null;
+
+            return existingDraft ?? new MarkToMarketRequest();
         }
 
         private async Task<(bool status, string message, MarkToMarketRequest data)> SaveRequest(MarkToMarketSecuritiesModel model, RequestType requestType, string actiontype, AppUser user, string token = null)

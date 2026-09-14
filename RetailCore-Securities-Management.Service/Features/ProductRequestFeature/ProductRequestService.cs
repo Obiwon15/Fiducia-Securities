@@ -1,9 +1,11 @@
 ﻿using Azure.Core;
 using RetailCore_Securities_Management.Domain.Common;
 using RetailCore_Securities_Management.Domain.Entities;
+using RetailCore_Securities_Management.Domain.Entities.MarkToMarket;
 using RetailCore_Securities_Management.Domain.Models;
 using RetailCore_Securities_Management.Infrastructure;
 using RetailCore_Securities_Management.Service.Features.ActivityLogFeatures;
+using RetailCore_Securities_Management.Service.Features.MarkToMarketFeature;
 using RetailCore_Securities_Management.Service.Features.ProductFeature;
 using RetailCore_Securities_Management.Service.Features.ProductFeature.Models;
 using RetailCore_Securities_Management.Service.Features.ProductRequestFeature.Models;
@@ -17,11 +19,14 @@ namespace RetailCore_Securities_Management.Service.Features.ProductRequestFeatur
     {
         private readonly IGenericRepository<ProductRequest> _productRequestRepository;
         private readonly IGenericRepository<Product> _productRepository;
+        private readonly IGenericRepository<MarkToMarketInstrument> _mtmInstrumentRepository;
         private readonly IProductActivityLog _activitylogService;
-        public ProductRequestService(IGenericRepository<ProductRequest> productRequestRepository, IGenericRepository<Product> productRepository, IProductActivityLog activitylogService)
+        public ProductRequestService(IGenericRepository<ProductRequest> productRequestRepository, IGenericRepository<Product> productRepository,
+            IGenericRepository<MarkToMarketInstrument> mtmInstrumentRepository, IProductActivityLog activitylogService)
         {
             _productRequestRepository = productRequestRepository;
             _productRepository = productRepository;
+            _mtmInstrumentRepository = mtmInstrumentRepository;
             _activitylogService = activitylogService;
         }
 
