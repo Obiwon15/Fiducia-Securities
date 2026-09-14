@@ -6,6 +6,7 @@ using RetailCore_Securities_Management.Domain.Entities.Booking;
 using RetailCore_Securities_Management.Domain.Entities.GLMapping;
 using RetailCore_Securities_Management.Domain.Entities.MarkToMarket;
 using RetailCore_Securities_Management.Domain.Models;
+using Microsoft.EntityFrameworkCore;
 using RetailCore_Securities_Management.Infrastructure;
 using RetailCore_Securities_Management.Service.Features.AccountEntryFeature;
 using RetailCore_Securities_Management.Service.Features.ActivityLogFeatures;
@@ -27,6 +28,8 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
     {
         private readonly IGenericRepository<SecurityBooking> _securityBookingRepository;
         private readonly IGenericRepository<SecurityBookingRequest> _repo;
+        // SEC-288: shared scoped DbContext used to make the whole approval atomic (see ApproveRequest).
+        private readonly SecurityDbContext _dbContext;
         private readonly ISecurityActivityLogService _activitylogService;
         private readonly IGenericRepository<Product> _repoProduct;
         private readonly IAccountEntry _accountingEntry;
@@ -46,7 +49,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
         private readonly ILogger<SecurityBookingRequestService> _logger;
         private readonly ICustomerTradeService _customerTradeService;
 
-        public SecurityBookingRequestService(IGenericRepository<SecurityBooking> securityBookingRepository, IGenericRepository<SecurityBookingRequest> securityBookingRequestRepository, ISecurityActivityLogService activitylogService, IGenericRepository<Product> repoProduct, IAccountEntry accountingEntry, IBondCalculationService calculator, IGenericRepository<SecurityTransaction> repoTransaction, IGenericRepository<SubAccount> repoSubAccount, IGenericRepository<CouponSchedule> securityCouponDates, IGenericRepository<CustomerSecurityBooking> customerBooking, IDiscountCalculatorService discountCalc, IGenericRepository<PledgeInstrument> repoPledgeInstruments, IJournalPostService journalPostService, IGenericRepository<PortfolioCategory> repoPortfolioCategory, ICustomerPortfolioService customerPortfolioService, IDiscountAccountEntry discountAccountEntry, IHttpHelper htppHelper, ILogger<SecurityBookingRequestService> logger, ICustomerTradeService customerTradeService)
+        public SecurityBookingRequestService(IGenericRepository<SecurityBooking> securityBookingRepository, IGenericRepository<SecurityBookingRequest> securityBookingRequestRepository, ISecurityActivityLogService activitylogService, IGenericRepository<Product> repoProduct, IAccountEntry accountingEntry, IBondCalculationService calculator, IGenericRepository<SecurityTransaction> repoTransaction, IGenericRepository<SubAccount> repoSubAccount, IGenericRepository<CouponSchedule> securityCouponDates, IGenericRepository<CustomerSecurityBooking> customerBooking, IDiscountCalculatorService discountCalc, IGenericRepository<PledgeInstrument> repoPledgeInstruments, IJournalPostService journalPostService, IGenericRepository<PortfolioCategory> repoPortfolioCategory, ICustomerPortfolioService customerPortfolioService, IDiscountAccountEntry discountAccountEntry, IHttpHelper htppHelper, ILogger<SecurityBookingRequestService> logger, ICustomerTradeService customerTradeService, SecurityDbContext dbContext)
         {
             _securityBookingRepository = securityBookingRepository;
             _repo = securityBookingRequestRepository;
@@ -67,6 +70,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
             _htppHelper = htppHelper;
             _logger = logger;
             _customerTradeService = customerTradeService;
+            _dbContext = dbContext;
         }
 
         public async Task<AppResponse<bool>> Delete(Guid requestId, AppUser user)
@@ -105,32 +109,51 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
             BookingMapper.RequestApprovalMapping(user, record);
             record.Updated_At = DateTime.UtcNow;
 
-            switch (record.RequestType)
+            // SEC-288: make the whole approval atomic. The booking (position), any split-sale
+            // transactions, the request status and sub-account moves are otherwise committed piecemeal
+            // (GenericRepository calls SaveChanges per operation), so a valid error part-way through left
+            // phantom data at the Portfolio / Sub-Portfolio / Instrument / Trade levels with no matching
+            // GL. Wrapping the approval in a single transaction rolls every write back together on any
+            // exception. NOTE: the GL post is an external call and cannot be rolled back — but for a valid
+            // error the GL is never posted, so the rollback correctly leaves nothing recorded; and on the
+            // rare path where the GL posts and a later DB write fails, we roll back the local records only.
+            await using var tx = await _dbContext.Database.BeginTransactionAsync();
+            try
             {
-                case RequestType.Create:
-                    switch (record.BookingTransactionType)
-                    {
-                        case BookingTransactionType.Pledge:
-                            await ApprovePledgeCreation(record, user, token);
-                            break;
+                switch (record.RequestType)
+                {
+                    case RequestType.Create:
+                        switch (record.BookingTransactionType)
+                        {
+                            case BookingTransactionType.Pledge:
+                                await ApprovePledgeCreation(record, user, token);
+                                break;
 
-                        case BookingTransactionType.SoloTrade:
-                            await ApproveSoloTrade(record, user, token);
-                            break;
+                            case BookingTransactionType.SoloTrade:
+                                await ApproveSoloTrade(record, user, token);
+                                break;
 
-                        case BookingTransactionType.Settlement:
-                            await ApproveSettlement(record, user, token);
-                            break;
+                            case BookingTransactionType.Settlement:
+                                await ApproveSettlement(record, user, token);
+                                break;
 
-                        default:
-                            await ApproveCreation(record, user, token);
-                            break;
-                    }
-                    break;
+                            default:
+                                await ApproveCreation(record, user, token);
+                                break;
+                        }
+                        break;
 
-                case RequestType.Modify:
-                    await ApproveModification(record, user);
-                    break;
+                    case RequestType.Modify:
+                        await ApproveModification(record, user);
+                        break;
+                }
+
+                await tx.CommitAsync();
+            }
+            catch
+            {
+                await tx.RollbackAsync();
+                throw;
             }
 
             return new AppResponse<bool>(true, $"Booking {record.RequestType.ToString()} approved", null);
