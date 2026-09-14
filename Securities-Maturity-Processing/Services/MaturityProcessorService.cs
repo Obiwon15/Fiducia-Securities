@@ -532,6 +532,19 @@ namespace Securities_Maturity_Processing.Services
                         booking.Position = 0;
                         booking.FaceValue = 0;
 
+                        // SEC-291: a matured position is fully closed, so zero the cost-basis and
+                        // valuation fields as well. Previously only Position/FaceValue were cleared,
+                        // leaving Book Value and Market Value (BookValue + MTM/OCI) stranded on a flat
+                        // position. Mirrors the full-close in PortFolioBalancing.porfolioUpdateForSell.
+                        booking.BookValue = 0;
+                        booking.Premium = 0;
+                        booking.Discount = 0;
+                        booking.WeightedAverage = 0;
+                        booking.Mtm_Adjustment_Amount = 0;
+                        booking.OciReserve = 0;
+                        booking.UnrealisedGainLoss = 0;
+                        booking.Consideration = 0;
+
                         // Step 13 — flag booking for EIR recompute so Interest Engine
                         // excludes this holding from the next weighted-average EIR pass.
                         booking.EIR_Recompute_Flag = true;

@@ -207,6 +207,36 @@ namespace RetailCore_Securities_Management.Tests.Tests
         }
 
         [Fact]
+        public async Task Maturity_Completed_ZeroesBookValueMarketValueAndConsideration()
+        {
+            // SEC-291: at maturity, Face/Position were zeroed but Book Value, Market Value (MTM/OCI) and
+            // Consideration lingered, so a matured instrument kept showing balances and stayed on the
+            // dashboard. A completed maturity must flatten the position entirely.
+            var product = BuildProduct();
+            var booking = BuildBooking(faceValue: 10_000_000m, actualPrincipalReceived: null, accruedInterest: 0m);
+            booking.Consideration = 10_050_000m;
+            booking.Mtm_Adjustment_Amount = 35_000m;
+            booking.OciReserve = 35_000m;
+            booking.Premium = 50_000m;
+            _allProducts.Add(product);
+            _allBookings.Add(booking);
+
+            _couponScheduleRepo
+                .Setup(r => r.GetAsync(It.IsAny<Expression<Func<CouponSchedule, bool>>>()))
+                .ReturnsAsync(new List<CouponSchedule>());
+
+            var result = await _service.ProcessMaturingSecuritiesAsync(BuildRequest());
+
+            Assert.Equal(MaturityProcessingStatus.Completed, booking.MaturityProcessingStatus);
+            Assert.Equal(0m, booking.BookValue);
+            Assert.Equal(0m, booking.Consideration);
+            Assert.Equal(0m, booking.Mtm_Adjustment_Amount);
+            Assert.Equal(0m, booking.OciReserve);
+            Assert.Equal(0m, booking.Premium);
+            Assert.Equal(0m, booking.WeightedAverage);
+        }
+
+        [Fact]
         public async Task NothingReceivedAtAll_MarksMaturityDefaultedWithoutTouchingPosition()
         {
             var product = BuildProduct();
