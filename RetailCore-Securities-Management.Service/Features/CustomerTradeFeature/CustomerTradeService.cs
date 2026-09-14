@@ -106,10 +106,7 @@ namespace RetailCore_Securities_Management.Service.Features.CustomerTradeFeature
             if (isBuy)
                 await EnsureSubPortfolioSufficiencyAsync(model.SubPortfolioId!.Value, product, model.FaceValue!.Value);
             else
-            {
                 await EnsureSubPortfolioActiveAsync(model.SubPortfolioId!.Value);
-                await EnsureCustomerHoldingSufficiencyAsync(customerId, product.Id, model.FaceValue!.Value);
-            }
 
             var tradeRef = $"CT-{(isBuy ? "BUY" : "SELL")}-{request.Id}";
             var isFuture = valueDate > DateOnly.FromDateTime(DateTime.Now.Date);
@@ -236,12 +233,18 @@ namespace RetailCore_Securities_Management.Service.Features.CustomerTradeFeature
 
             var valueDate = DateTime.SpecifyKind(model.ValueDate!.Value.ToDateTime(TimeOnly.MinValue), DateTimeKind.Utc);
 
-            // Short selling is not allowed (doc §5.2). Sufficiency is enforced up-front in
-            // ApproveFromBookingRequestAsync (EnsureCustomerHoldingSufficiencyAsync) before any CAMS
-            // call; a missing holding here is a defensive guard, never the create-a-zero-position path.
+            // No short selling (doc §5.2). PostSellAsync is the holding-reduction path (under the crossed
+            // CASA dispatch an incoming BUY routes here), so the rule lives here rather than in the
+            // approval branch — it then holds no matter which incoming direction is routed through.
+            // Checked before any state change / CAMS call, so a rejected trade posts nothing and creates
+            // no placeholder holding.
             if (holding is null)
                 throw new ValidationException(
                     "Customer holds no active position in this instrument; short selling is not allowed.");
+
+            if (holding.FaceValue < model.FaceValue!.Value)
+                throw new ValidationException(
+                    $"Sell quantity ({model.FaceValue!.Value:N2}) exceeds the customer's held face value ({holding.FaceValue:N2}); short selling is not allowed.");
 
             var proRata = ProRata(holding, model.FaceValue!.Value);
             holding.FaceValue            -= model.FaceValue!.Value;
@@ -452,21 +455,6 @@ namespace RetailCore_Securities_Management.Service.Features.CustomerTradeFeature
             if (treasuryBooking.FaceValue < faceValue)
                 throw new ValidationException(
                     $"Treasury sub-portfolio '{sub.SubPortfolioName}' has insufficient face value.");
-        }
-
-        // No short selling (doc §5.2): the customer must hold an active position of at least the
-        // face value being sold. Checked before any state change / CAMS call so a rejected sell
-        // leaves nothing posted.
-        private async Task EnsureCustomerHoldingSufficiencyAsync(string customerId, Guid instrumentId, decimal faceValueToSell)
-        {
-            var holding = await _holdingRepo.GetBy(
-                h => h.CustomerId == customerId && h.InstrumentId == instrumentId && h.Status == ProductState.Active)
-                ?? throw new ValidationException(
-                    "Customer holds no active position in this instrument; short selling is not allowed.");
-
-            if (holding.FaceValue < faceValueToSell)
-                throw new ValidationException(
-                    $"Sell quantity ({faceValueToSell:N2}) exceeds the customer's held face value ({holding.FaceValue:N2}); short selling is not allowed.");
         }
 
         private CalcInvestmentBondResponse Calculate(Product product, NewBookingModel model, DateOnly valueDate)
