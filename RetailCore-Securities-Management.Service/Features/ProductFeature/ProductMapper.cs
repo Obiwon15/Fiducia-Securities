@@ -34,6 +34,8 @@ namespace RetailCore_Securities_Management.Service.Features.ProductFeature
             product.FmdqCharge = model.fmdqCharge;
             product.CustodyCharge = model.custodyCharge;
 
+            product.Depository = model.Depository;
+
             if (model.ProductType == ProductType.InterestBearing)
             {
                 product.CouponRate = model.CouponRate;
@@ -90,7 +92,7 @@ namespace RetailCore_Securities_Management.Service.Features.ProductFeature
             request.ProductType = model.ProductType;
             request.Request = $"{actiontype} of {model.ProductName}";
             request.Department = user.Department;
-           
+            request.Depository = model.Depository;           
         }
 
         // SecurityName carries the same system-generated sequence as the SecurityCode (one number per

@@ -31,14 +31,6 @@ namespace RetailCore_Securities_Management.Service.Features.JournalPostingFeatur
         public string ApprovedByBranchCode { get; set; }
         public DateTime InitiatedDate { get; set; } = new DateTime(DateTime.UtcNow.Date.Year, DateTime.UtcNow.Date.Month, DateTime.UtcNow.Date.Day, 2, 0, 0, DateTimeKind.Utc);
 
-       
-
-        //public JournalPostModel(string requestId)
-        //{
-        //    if (!string.IsNullOrEmpty(requestId))
-        //        requestId = requestId.Trim();
-        //}
-
     }
 
 

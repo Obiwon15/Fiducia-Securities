@@ -9,6 +9,7 @@ using Moq;
 using RetailCore_Securities_Management.Domain.Common;
 using RetailCore_Securities_Management.Domain.Entities;
 using RetailCore_Securities_Management.Domain.Entities.Booking;
+using RetailCore_Securities_Management.Domain.Entities.MarkToMarket;
 using RetailCore_Securities_Management.Domain.Models;
 using RetailCore_Securities_Management.Infrastructure;
 using RetailCore_Securities_Management.Service.Features.ActivityLogFeatures;
@@ -34,6 +35,7 @@ namespace RetailCore_Securities_Management.Tests.Tests
     {
         private readonly Mock<IGenericRepository<Product>> _repo = new();
         private readonly Mock<IGenericRepository<ProductRequest>> _repoRequest = new();
+        private readonly Mock<IGenericRepository<MarkToMarketInstrument>> _mtmInstrumentRepo = new();
         private readonly Mock<IProductActivityLog> _log = new();
         private readonly Mock<IGenericRepository<SecurityBooking>> _bookingRepo = new();
 
@@ -51,7 +53,9 @@ namespace RetailCore_Securities_Management.Tests.Tests
 
         public ProductServiceTests()
         {
-            _service = new ProductService(_repo.Object, _repoRequest.Object, _log.Object, _bookingRepo.Object);
+            _service = new ProductService(_repo.Object, _repoRequest.Object, _mtmInstrumentRepo.Object, _log.Object, _bookingRepo.Object);
+
+            _mtmInstrumentRepo.Setup(r => r.AddAsync(It.IsAny<MarkToMarketInstrument>())).ReturnsAsync((MarkToMarketInstrument m) => m);
 
             _repo.Setup(r => r.GetAllQueryable(
                     It.IsAny<Expression<Func<Product, bool>>>(),
@@ -158,6 +162,35 @@ namespace RetailCore_Securities_Management.Tests.Tests
             Assert.False(string.IsNullOrWhiteSpace(product.SecurityName)); // generated at approval
             Assert.False(string.IsNullOrWhiteSpace(product.SecurityCode));
             Assert.Contains(_savedRequests, r => r.RequestStatus == RequestStatus.Approved);
+        }
+
+        [Fact]
+        public async Task AddProduct_Super_NonDraft_InterestBearing_DoesNotSeedMtmInstrument()
+        {
+            await _service.AddProduct(Model(), User(super: true));
+
+            Assert.Single(_addedProducts);
+            _mtmInstrumentRepo.Verify(r => r.AddAsync(It.IsAny<MarkToMarketInstrument>()), Times.Never);
+        }
+
+        [Fact]
+        public async Task AddProduct_Super_NonDraft_NonInterestBearing_DoesNotSeedMtmInstrument()
+        {
+            var model = Model();
+            model.ProductType = ProductType.NonInterestBearing;
+
+            await _service.AddProduct(model, User(super: true));
+
+            _mtmInstrumentRepo.Verify(r => r.AddAsync(It.IsAny<MarkToMarketInstrument>()), Times.Never);
+        }
+
+        [Fact]
+        public async Task AddProduct_NonSuper_NonDraft_DoesNotSeedMtmInstrument()
+        {
+            // Not yet approved — no product exists yet to seed an instrument for.
+            await _service.AddProduct(Model(), User(super: false));
+
+            _mtmInstrumentRepo.Verify(r => r.AddAsync(It.IsAny<MarkToMarketInstrument>()), Times.Never);
         }
 
         [Fact]
