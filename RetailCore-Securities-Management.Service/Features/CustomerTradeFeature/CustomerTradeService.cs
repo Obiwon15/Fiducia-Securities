@@ -106,7 +106,10 @@ namespace RetailCore_Securities_Management.Service.Features.CustomerTradeFeature
             if (isBuy)
                 await EnsureSubPortfolioSufficiencyAsync(model.SubPortfolioId!.Value, product, model.FaceValue!.Value);
             else
+            {
                 await EnsureSubPortfolioActiveAsync(model.SubPortfolioId!.Value);
+                await EnsureCustomerHoldingSufficiencyAsync(customerId, product.Id, model.FaceValue!.Value);
+            }
 
             var tradeRef = $"CT-{(isBuy ? "BUY" : "SELL")}-{request.Id}";
             var isFuture = valueDate > DateOnly.FromDateTime(DateTime.Now.Date);
@@ -233,43 +236,24 @@ namespace RetailCore_Securities_Management.Service.Features.CustomerTradeFeature
 
             var valueDate = DateTime.SpecifyKind(model.ValueDate!.Value.ToDateTime(TimeOnly.MinValue), DateTimeKind.Utc);
 
-            decimal proRata;
-            if (holding is not null)
+            // Short selling is not allowed (doc §5.2). Sufficiency is enforced up-front in
+            // ApproveFromBookingRequestAsync (EnsureCustomerHoldingSufficiencyAsync) before any CAMS
+            // call; a missing holding here is a defensive guard, never the create-a-zero-position path.
+            if (holding is null)
+                throw new ValidationException(
+                    "Customer holds no active position in this instrument; short selling is not allowed.");
+
+            var proRata = ProRata(holding, model.FaceValue!.Value);
+            holding.FaceValue            -= model.FaceValue!.Value;
+            holding.AcquisitionCost      -= proRata;
+            holding.TradeAccruedInterest -= tradeAccrual;
+            holding.LastAccrualCutoffDate = valueDate;
+            if (holding.FaceValue <= 0)
             {
-                proRata = ProRata(holding, model.FaceValue!.Value);
-                holding.FaceValue            -= model.FaceValue!.Value;
-                holding.AcquisitionCost      -= proRata;
-                holding.TradeAccruedInterest -= tradeAccrual;
-                holding.LastAccrualCutoffDate = valueDate;
-                if (holding.FaceValue <= 0)
-                {
-                    holding.FaceValue = holding.AcquisitionCost = holding.TradeAccruedInterest = 0;
-                    holding.Status    = ProductState.Inactive;
-                }
-                await _holdingRepo.UpdateAsync(holding);
+                holding.FaceValue = holding.AcquisitionCost = holding.TradeAccruedInterest = 0;
+                holding.Status    = ProductState.Inactive;
             }
-            else
-            {
-                proRata = calc.CleanValue;
-                await _holdingRepo.AddAsync(new CustomerSecuritiesHolding
-                {
-                    CustomerId                = customerId,
-                    InstrumentId              = product.Id,
-                    SecurityCategory          = category,
-                    FaceValue                 = 0,
-                    AcquisitionCost           = 0,
-                    TradeAccruedInterest      = 0,
-                    HoldingStartDate          = valueDate,
-                    LastAccrualCutoffDate     = valueDate,
-                    IsAccrualBearing          = true,
-                    IsCorporateActionEligible = true,
-                    Status                    = ProductState.Inactive,
-                    Created_By                = user.FullName,
-                    Created_By_Id             = user.UserId,
-                    Created_By_Branch         = user.Branch,
-                    Created_By_BranchName     = user.BranchName
-                });
-            }
+            await _holdingRepo.UpdateAsync(holding);
 
             var sub = await _subPortfolioRepo.GetByIdAsync(model.SubPortfolioId!.Value)
                 ?? throw new ValidationException($"Treasury sub-portfolio '{model.SubPortfolioId}' not found.");
@@ -470,8 +454,26 @@ namespace RetailCore_Securities_Management.Service.Features.CustomerTradeFeature
                     $"Treasury sub-portfolio '{sub.SubPortfolioName}' has insufficient face value.");
         }
 
+        // No short selling (doc §5.2): the customer must hold an active position of at least the
+        // face value being sold. Checked before any state change / CAMS call so a rejected sell
+        // leaves nothing posted.
+        private async Task EnsureCustomerHoldingSufficiencyAsync(string customerId, Guid instrumentId, decimal faceValueToSell)
+        {
+            var holding = await _holdingRepo.GetBy(
+                h => h.CustomerId == customerId && h.InstrumentId == instrumentId && h.Status == ProductState.Active)
+                ?? throw new ValidationException(
+                    "Customer holds no active position in this instrument; short selling is not allowed.");
+
+            if (holding.FaceValue < faceValueToSell)
+                throw new ValidationException(
+                    $"Sell quantity ({faceValueToSell:N2}) exceeds the customer's held face value ({holding.FaceValue:N2}); short selling is not allowed.");
+        }
+
         private CalcInvestmentBondResponse Calculate(Product product, NewBookingModel model, DateOnly valueDate)
         {
+            // isSystem: true -> keep full (12 dp) precision on the stored holding / transaction
+            // values (AcquisitionCost, BookValue, Consideration, AccruedInterest). Without it the
+            // response is rounded to 2 dp, truncating the customer's carrying cost (SEC-225 / SEC-274).
             var result = _bondCalc.AllBondCalc(new CalcInvestmentBondModel
             {
                 FaceValue     = model.FaceValue!.Value,
@@ -481,7 +483,7 @@ namespace RetailCore_Securities_Management.Service.Features.CustomerTradeFeature
                 MaturityDate  = product.MaturityDate,
                 Interval      = product.CouponFrequency,
                 DayCountBasis = product.CountBasis
-            });
+            }, isSystem: true);
 
             if (!result.Succeeded || result.Data is null)
                 throw new ValidationException($"Trade value calculation failed: {result.Message}");

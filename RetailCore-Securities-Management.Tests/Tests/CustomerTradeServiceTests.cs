@@ -502,16 +502,31 @@ namespace RetailCore_Securities_Management.Tests.Tests
         }
 
         [Fact]
-        public async Task Sell_NoExistingHolding_CreatesInactiveZeroHolding()
+        public async Task Sell_NoExistingHolding_IsRejected_NoShortSelling()
         {
-            _existingHolding = null; // customer holds nothing (naked/short-style sell)
+            _existingHolding = null; // customer holds nothing → naked/short sell must be blocked (doc §5.2)
 
-            await Approve(Model(BookingTransactionType.Sell));
+            var ex = await Assert.ThrowsAsync<ValidationException>(
+                () => Approve(Model(BookingTransactionType.Sell)));
 
-            var h = Assert.Single(_addedHoldings);
-            Assert.Equal(0m, h.FaceValue);
-            Assert.Equal(0m, h.AcquisitionCost);
-            Assert.Equal(ProductState.Inactive, h.Status);
+            Assert.Contains("short selling is not allowed", ex.Message);
+
+            // Rejected before any state change / CAMS call: no holding created or mutated.
+            Assert.Empty(_addedHoldings);
+            Assert.Empty(_updatedHoldings);
+        }
+
+        [Fact]
+        public async Task Sell_ExceedingHeldFaceValue_IsRejected_NoShortSelling()
+        {
+            // Holds 500k but the trade sells 1,000,000 → would go short, must be blocked (doc §5.2).
+            _existingHolding = BuildHolding(faceValue: 500_000m, acquisitionCost: 500_000m);
+
+            var ex = await Assert.ThrowsAsync<ValidationException>(
+                () => Approve(Model(BookingTransactionType.Sell)));
+
+            Assert.Contains("exceeds the customer's held face value", ex.Message);
+            Assert.Empty(_updatedHoldings);
         }
 
         // ════════════════════════════════════════════════════════════════════════
