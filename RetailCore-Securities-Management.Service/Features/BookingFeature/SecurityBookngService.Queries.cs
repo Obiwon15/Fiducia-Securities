@@ -620,7 +620,9 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                 var candidateBookings = await _repo.GetAsync(b =>
                     candidateProductIds.Contains(b.ProductId) &&
                     (b.BookingTransactionType == BookingTransactionType.Buy ||
-                     b.BookingTransactionType == BookingTransactionType.Sell));
+                     b.BookingTransactionType == BookingTransactionType.Sell) &&
+                    (b.Portfolio_Type_Category == Portfolio_Type_Category.FVPL ||
+                     b.Portfolio_Type_Category == Portfolio_Type_Category.FVOCI));
 
                 var latestBookingByProductId = candidateBookings
                     .GroupBy(b => b.ProductId)
