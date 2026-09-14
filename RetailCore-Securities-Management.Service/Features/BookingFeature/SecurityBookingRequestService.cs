@@ -117,7 +117,11 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
             // exception. NOTE: the GL post is an external call and cannot be rolled back — but for a valid
             // error the GL is never posted, so the rollback correctly leaves nothing recorded; and on the
             // rare path where the GL posts and a later DB write fails, we roll back the local records only.
-            await using var tx = await _dbContext.Database.BeginTransactionAsync();
+            // Only a relational provider supports transactions; unit tests run against a non-relational
+            // (in-memory) provider with mocked repositories, so the transaction is skipped there.
+            await using var tx = _dbContext.Database.IsRelational()
+                ? await _dbContext.Database.BeginTransactionAsync()
+                : null;
             try
             {
                 switch (record.RequestType)
@@ -148,11 +152,11 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                         break;
                 }
 
-                await tx.CommitAsync();
+                if (tx is not null) await tx.CommitAsync();
             }
             catch
             {
-                await tx.RollbackAsync();
+                if (tx is not null) await tx.RollbackAsync();
                 throw;
             }
 

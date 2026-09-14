@@ -1,3 +1,4 @@
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using Moq;
 using RetailCore_Securities_Management.Domain.Common;
@@ -133,7 +134,19 @@ namespace RetailCore_Securities_Management.Tests.Tests
                 _discountAccountEntry.Object,
                 _httpHelper.Object,
                 _logger.Object,
-                _customerTradeService.Object);
+                _customerTradeService.Object,
+                NewInMemoryDbContext());
+        }
+
+        // The service's ApproveRequest wraps its work in a DB transaction, but only on a relational
+        // provider (guarded by IsRelational()). These unit tests mock every repository, so a
+        // non-relational in-memory context lets the transaction be skipped while the mocks do the work.
+        private static SecurityDbContext NewInMemoryDbContext()
+        {
+            var options = new DbContextOptionsBuilder<SecurityDbContext>()
+                .UseInMemoryDatabase($"sbrs-tests-{Guid.NewGuid()}")
+                .Options;
+            return new SecurityDbContext(options);
         }
 
         #region ── Mock wiring ────────────────────────────────────────────────
