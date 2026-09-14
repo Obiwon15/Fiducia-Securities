@@ -42,6 +42,10 @@ namespace RetailCore_Securities_Management.Domain.Entities.Booking
                 booking.Discount_Premium = 0;
                 booking.BookValue = 0;
                 booking.WeightedAverage = 0;
+                // SEC-214: line 26 only nets the sell's consideration, which leaves a residual on a sale
+                // priced away from cost. A flat position holds NO consideration, so zero it — the overview
+                // holdings filter treats FaceValue/BookValue/Consideration all-zero as fully closed.
+                booking.Consideration = 0;
             }
             else
             {
