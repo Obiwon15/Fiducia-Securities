@@ -1,4 +1,5 @@
 using Microsoft.AspNetCore.Mvc;
+using RetailCore_Securities_Management.Domain.Common;
 using RetailCore_Securities_Management.Domain.Entities;
 using RetailCore_Securities_Management.Domain.Models;
 using System;
@@ -23,5 +24,6 @@ namespace RetailCore_Securities_Management.Service.Features.MarkToMarketFeature.
         public DateTime? End_Date { get; set; }
         public Guid? SubPortfolioId { get; set; }
         public string Instrument { get; set; }
+        public RequestStatus[] Status_In { get; set; }
     }
 }
