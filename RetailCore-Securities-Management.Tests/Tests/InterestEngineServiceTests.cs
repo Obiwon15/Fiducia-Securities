@@ -24,13 +24,9 @@ namespace RetailCore_Securities_Management.Tests.Tests
     /// <summary>
     /// Unit tests for InterestEngineService.
     ///
-    /// IMPORTANT: unlike every other EOD engine, InterestEngineService computes its own
-    /// processing date via `DateOnly.FromDateTime(DateTime.UtcNow)` rather than parsing
-    /// model.coreBankingDate — the caller-supplied business date is accepted but never
-    /// actually used for date logic. Tests below mirror that real behavior by deriving
-    /// "today" the same way, rather than pinning a fixed historical date like the other
-    /// engines' test files do. (Flagged separately as a cross-engine consistency finding —
-    /// not fixed here since it's a behavioral design question, not a typo.)
+    /// The engine keys every date decision on model.coreBankingDate (the orchestrator's business
+    /// date). The single-day tests below pass "today" for it; the SEC-290 catch-up tests pin fixed
+    /// historical dates (a Friday → Monday span) so weekend arithmetic is explicit and stable.
     ///
     /// CountBasis.Actual_365 is used throughout so the day-fraction is a fixed 1/365,
     /// keeping expected values exact instead of leap-year dependent.
@@ -350,15 +346,282 @@ namespace RetailCore_Securities_Management.Tests.Tests
         }
 
         // ════════════════════════════════════════════════════════════════
+        // SEC-290 — catch-up mechanics: one EOD row per calendar day, day-by-day
+        // EIR compounding, maturity inside the gap, leap-year basis, gap guard.
+        // Fixed dates: Fri 2026-09-11 → Mon 2026-09-14 (EOD skipped Sat 12 + Sun 13).
+        // ════════════════════════════════════════════════════════════════
+
+        private static readonly DateOnly Friday = new(2026, 9, 11);
+        private static readonly DateOnly Monday = new(2026, 9, 14);
+
+        [Fact]
+        public async Task WeekendCatchUp_WritesOneEodRowPerCalendarDay_VoucherPayloadOnBusinessDateRowOnly()
+        {
+            var booking = BuildBooking(faceValue: 10_000_000m, bookValue: 10_000_000m, portfolioEir: 0m);
+            var product = BuildProduct(Monday.AddYears(2), couponRate: 12m);
+            WireCommon(booking, product, gl: BuildGlMapping());
+            WirePriorAccrual(Friday);
+
+            await _service.ProcessAsync(BuildRequest(Monday));
+
+            // One netted voucher for the whole span, value-dated on the business date and labelled with it.
+            var couponJournal = _capturedJournals.Single();
+            AssertBalanced(couponJournal);
+            Assert.Equal(9_863.01m, couponJournal.debitEntries.Single().debitAmount);
+            Assert.Equal(Monday, couponJournal.valueDate);
+            Assert.Contains("2026-09-12 to 2026-09-14 (3 days)", couponJournal.debitEntries.Single().debitNarration);
+            Assert.Contains("2026-09-12 to 2026-09-14 (3 days)", couponJournal.reconciliationRemarks);
+
+            // Sat, Sun, Mon — one row each, in order, each carrying its own single-day amount.
+            var rows = _capturedEodRecords.OrderBy(r => r.AccrualDate).ToList();
+            Assert.Equal(new[] { Friday.AddDays(1), Friday.AddDays(2), Monday }, rows.Select(r => r.AccrualDate));
+            Assert.All(rows, r => Assert.Equal(3_287.67m, r.DailyCouponAccrual));
+
+            // Voucher payloads live on the business-date row only; the catch-up rows are audit-only.
+            Assert.Null(rows[0].CouponAccrualJournalRequest);
+            Assert.Null(rows[1].CouponAccrualJournalRequest);
+            Assert.NotNull(rows[2].CouponAccrualJournalRequest);
+            Assert.NotNull(rows[2].CouponAccrualJournalResponse);
+            Assert.Contains("\"daysAccrued\":3", rows[2].CouponAccrualJournalRequest);
+            Assert.Contains("\"periodStart\":\"2026-09-12\"", rows[2].CouponAccrualJournalRequest);
+
+            Assert.Equal(9_863.01m, booking.AccruedInterest);
+        }
+
+        [Fact]
+        public async Task WeekendCatchUp_CompoundsEirDayByDay_EachDayOpensOnThePriorDaysClose()
+        {
+            var booking = BuildBooking(faceValue: 10_000_000m, bookValue: 10_300_000m, portfolioEir: 0.10m);
+            var product = BuildProduct(Monday.AddYears(2), couponRate: 12m);
+            WireCommon(booking, product, gl: BuildGlMapping());
+            WirePriorAccrual(Friday);
+
+            await _service.ProcessAsync(BuildRequest(Monday));
+
+            var rows = _capturedEodRecords.OrderBy(r => r.AccrualDate).ToList();
+            Assert.Equal(3, rows.Count);
+
+            // Sat: EIR on 10,300,000.00 = 2,821.92; coupon 3,287.67 → amort −465.75 → BV 10,299,534.25
+            // Sun: EIR on 10,299,534.25 = 2,821.79                → amort −465.88 → BV 10,299,068.37
+            // Mon: EIR on 10,299,068.37 = 2,821.66                → amort −466.01 → BV 10,298,602.36
+            Assert.Equal(new[] { 2_821.92m, 2_821.79m, 2_821.66m }, rows.Select(r => r.DailyEirInterest));
+            Assert.Equal(new[] { -465.75m, -465.88m, -466.01m }, rows.Select(r => r.DailyAmortization));
+            Assert.Equal(10_300_000m, rows[0].OpeningBookValue);
+            Assert.Equal(rows[0].ClosingBookValue, rows[1].OpeningBookValue);
+            Assert.Equal(rows[1].ClosingBookValue, rows[2].OpeningBookValue);
+            Assert.Equal(10_298_602.36m, rows[2].ClosingBookValue);
+
+            // Both vouchers net the three days; the booking lands on the final compounded BV.
+            Assert.Equal(2, _capturedJournals.Count);
+            Assert.Equal(9_863.01m, _capturedJournals[0].debitEntries.Single().debitAmount);
+            var amortJournal = _capturedJournals[1];
+            AssertBalanced(amortJournal);
+            Assert.Equal("1005-INT-INCOME", amortJournal.debitEntries.Single().debitAccountNumber);
+            Assert.Equal(1_397.64m, amortJournal.debitEntries.Single().debitAmount);
+
+            Assert.Equal(10_298_602.36m, booking.BookValue);
+            Assert.Equal(-1_397.64m, booking.Discount_Premium);
+            Assert.Equal(9_863.01m, booking.AccruedInterest);
+            Assert.True(rows[2].AmortizationJournalPosted);
+            Assert.False(rows[0].AmortizationJournalPosted);
+        }
+
+        [Fact]
+        public async Task PlainWeekday_PriorAccrualYesterday_AccruesExactlyOneDay()
+        {
+            var booking = BuildBooking(faceValue: 10_000_000m, bookValue: 10_000_000m, portfolioEir: 0m);
+            var product = BuildProduct(Friday.AddYears(2), couponRate: 12m);
+            WireCommon(booking, product, gl: BuildGlMapping());
+            WirePriorAccrual(Friday.AddDays(-1)); // Thursday
+
+            await _service.ProcessAsync(BuildRequest(Friday));
+
+            var row = Assert.Single(_capturedEodRecords);
+            Assert.Equal(Friday, row.AccrualDate);
+            var narration = _capturedJournals.Single().debitEntries.Single().debitNarration;
+            Assert.Equal(3_287.67m, _capturedJournals.Single().debitEntries.Single().debitAmount);
+            Assert.EndsWith("2026-09-11", narration);
+            Assert.DoesNotContain("days)", narration);
+            Assert.Equal(3_287.67m, booking.AccruedInterest);
+        }
+
+        [Fact]
+        public async Task FirstEverAccrual_NoPriorRow_AccruesOnlyTheBusinessDate()
+        {
+            var booking = BuildBooking(faceValue: 10_000_000m, bookValue: 10_000_000m, portfolioEir: 0m);
+            var product = BuildProduct(Monday.AddYears(2), couponRate: 12m);
+            WireCommon(booking, product, gl: BuildGlMapping());
+            // Default _eodRepo mock: no rows at all for this holding.
+
+            await _service.ProcessAsync(BuildRequest(Monday));
+
+            var row = Assert.Single(_capturedEodRecords);
+            Assert.Equal(Monday, row.AccrualDate);
+            Assert.Equal(3_287.67m, _capturedJournals.Single().debitEntries.Single().debitAmount);
+        }
+
+        [Fact]
+        public async Task MaturityDateInsideSkippedWeekend_SnapsToFaceValueOnThatDay_AndHoldsItAfter()
+        {
+            var booking = BuildBooking(faceValue: 10_000_000m, bookValue: 10_300_000m, portfolioEir: 0.10m);
+            var product = BuildProduct(maturityDate: Friday.AddDays(1) /* Saturday */, couponRate: 12m);
+            WireCommon(booking, product, gl: BuildGlMapping());
+            WirePriorAccrual(Friday);
+
+            await _service.ProcessAsync(BuildRequest(Monday));
+
+            var rows = _capturedEodRecords.OrderBy(r => r.AccrualDate).ToList();
+            Assert.Equal(3, rows.Count);
+
+            // Saturday IS the maturity date: the true-up absorbs the whole remaining premium that day.
+            Assert.Equal(-300_000m, rows[0].DailyAmortization);
+            Assert.Equal(10_000_000m, rows[0].ClosingBookValue);
+            // Sunday and Monday open at face and stay there — no drift below face after maturity.
+            Assert.Equal(10_000_000m, rows[1].OpeningBookValue);
+            Assert.Equal(0m, rows[1].DailyAmortization);
+            Assert.Equal(0m, rows[2].DailyAmortization);
+            Assert.Equal(10_000_000m, rows[2].ClosingBookValue);
+
+            Assert.Equal(10_000_000m, booking.BookValue);
+            Assert.Equal(300_000m, _capturedJournals[1].debitEntries.Single().debitAmount); // premium voucher
+        }
+
+        [Fact]
+        public async Task CatchUpAcrossLeapYearBoundary_UsesEachDatesOwnDayFraction()
+        {
+            var thursday = new DateOnly(2027, 12, 30);
+            var monday = new DateOnly(2028, 1, 3); // 2028 is a leap year
+            var booking = BuildBooking(faceValue: 10_000_000m, bookValue: 10_000_000m, portfolioEir: 0m);
+            var product = BuildProduct(monday.AddYears(2), couponRate: 12m);
+            product.CountBasis = CountBasis.Actual_Actual;
+            WireCommon(booking, product, gl: BuildGlMapping());
+            WirePriorAccrual(thursday);
+
+            await _service.ProcessAsync(BuildRequest(monday));
+
+            // 31 Dec 2027 → 1,200,000 / 365 = 3,287.67; each 2028 day → 1,200,000 / 366 = 3,278.69
+            var rows = _capturedEodRecords.OrderBy(r => r.AccrualDate).ToList();
+            Assert.Equal(new[] { 3_287.67m, 3_278.69m, 3_278.69m, 3_278.69m }, rows.Select(r => r.DailyCouponAccrual));
+            Assert.Equal(13_123.74m, _capturedJournals.Single().debitEntries.Single().debitAmount);
+            Assert.Equal(13_123.74m, booking.AccruedInterest);
+        }
+
+        [Fact]
+        public async Task GapAboveCeiling_SkipsHoldingAndFlagsIt_NoJournalNoRowsNoBookingChange()
+        {
+            var booking = BuildBooking(faceValue: 10_000_000m, bookValue: 10_000_000m, portfolioEir: 0m);
+            var product = BuildProduct(Monday.AddYears(2), couponRate: 12m);
+            WireCommon(booking, product, gl: BuildGlMapping());
+            WirePriorAccrual(Monday.AddDays(-30)); // 30 outstanding days > default ceiling of 10
+
+            EodStageOutcome? outcome = null;
+            _eodStage
+                .Setup(s => s.CompleteStageAsync(It.IsAny<EodStage>(), It.IsAny<EocRequestModel>(), It.IsAny<DateOnly>(), It.IsAny<EodStageOutcome>()))
+                .Callback<EodStage, EocRequestModel, DateOnly, EodStageOutcome>((_, __, ___, o) => outcome = o)
+                .Returns(Task.CompletedTask);
+
+            await _service.ProcessAsync(BuildRequest(Monday));
+
+            Assert.Empty(_capturedJournals);
+            Assert.Empty(_capturedEodRecords);
+            Assert.Equal(0m, booking.AccruedInterest);
+            Assert.Equal(10_000_000m, booking.BookValue);
+
+            var flagged = Assert.Single(_capturedLogs.Last().LogObjects.Where(l => l.recordStatus == "Failed"));
+            Assert.Equal("Accrual Gap Guard", flagged.processingStep);
+            Assert.Contains("30 calendar day(s)", flagged.reasonForFailure);
+            Assert.Contains("INTEREST_ENGINE_MAX_CATCHUP_DAYS", flagged.reasonForFailure);
+
+            Assert.NotNull(outcome);
+            Assert.Equal(1, outcome!.Failed);
+            Assert.Equal(0, outcome.Processed);
+        }
+
+        [Fact]
+        public async Task GapCeiling_CanBeRaisedPerEnvironment_ToBackfillAfterAnOutage()
+        {
+            Environment.SetEnvironmentVariable("INTEREST_ENGINE_MAX_CATCHUP_DAYS", "40");
+            try
+            {
+                var booking = BuildBooking(faceValue: 10_000_000m, bookValue: 10_000_000m, portfolioEir: 0m);
+                var product = BuildProduct(Monday.AddYears(2), couponRate: 12m);
+                WireCommon(booking, product, gl: BuildGlMapping());
+                WirePriorAccrual(Monday.AddDays(-30));
+
+                await _service.ProcessAsync(BuildRequest(Monday));
+
+                Assert.Equal(30, _capturedEodRecords.Count);
+                Assert.Equal(Monday.AddDays(-29), _capturedEodRecords.Min(r => r.AccrualDate));
+                Assert.Equal(Monday, _capturedEodRecords.Max(r => r.AccrualDate));
+                Assert.Equal(98_630.10m, _capturedJournals.Single().debitEntries.Single().debitAmount); // 30 × 3,287.67
+                Assert.Equal(98_630.10m, booking.AccruedInterest);
+            }
+            finally
+            {
+                Environment.SetEnvironmentVariable("INTEREST_ENGINE_MAX_CATCHUP_DAYS", null);
+            }
+        }
+
+        [Fact]
+        public async Task WeekendCatchUp_AmortVoucherFails_CouponStandsButNoRowAdvancesBookValue()
+        {
+            var booking = BuildBooking(faceValue: 10_000_000m, bookValue: 10_300_000m, portfolioEir: 0.10m);
+            var product = BuildProduct(Monday.AddYears(2), couponRate: 12m);
+            WireCommon(booking, product, gl: BuildGlMapping());
+            WirePriorAccrual(Friday);
+
+            // First post (coupon) succeeds; second (premium amortization) throws.
+            var calls = 0;
+            _journalPostService
+                .Setup(s => s.PostJournal(It.IsAny<JournalPostModel>(), It.IsAny<AppUser>(), It.IsAny<string>()))
+                .Returns<JournalPostModel, AppUser, string>((j, _, __) =>
+                {
+                    _capturedJournals.Add(j);
+                    if (++calls == 2) throw new Exception("CAMS down");
+                    return Task.FromResult(new JournalPostResponse { value = new Value { transactionId = "ok" } });
+                });
+
+            await _service.ProcessAsync(BuildRequest(Monday));
+
+            var rows = _capturedEodRecords.OrderBy(r => r.AccrualDate).ToList();
+            Assert.Equal(3, rows.Count);
+            Assert.All(rows, r => Assert.Equal(0m, r.DailyAmortization));
+            Assert.All(rows, r => Assert.Equal(10_300_000m, r.OpeningBookValue));
+            Assert.All(rows, r => Assert.Equal(10_300_000m, r.ClosingBookValue));
+            Assert.All(rows, r => Assert.False(r.AmortizationJournalPosted));
+            Assert.Equal(10_300_000m, booking.BookValue);
+            Assert.Equal(9_863.01m, booking.AccruedInterest); // coupon still accrued for all 3 days
+        }
+
+        // ════════════════════════════════════════════════════════════════
         // Helpers
         // ════════════════════════════════════════════════════════════════
 
-        private EocRequestModel BuildRequest() => new()
+        private EocRequestModel BuildRequest() => BuildRequest(_today);
+
+        private EocRequestModel BuildRequest(DateOnly businessDate) => new()
         {
             eocRunId = Guid.NewGuid(),
-            coreBankingDate = _today.ToString("yyyy-MM-dd"),
+            coreBankingDate = businessDate.ToString("yyyy-MM-dd"),
             branchName = "001"
         };
+
+        /// <summary>
+        /// Seeds one prior EOD row so the engine's "last accrual" probe (AccrualDate &lt; businessDate)
+        /// finds it while its idempotency probe (AccrualDate == businessDate) stays empty — the mock
+        /// applies the engine's own predicate to the seeded rows.
+        /// </summary>
+        private void WirePriorAccrual(DateOnly lastAccrualDate)
+        {
+            var rows = new List<CouponAccrualAndAmortizationEod>
+            {
+                new() { SecurityBookingId = _bookingId, AccrualDate = lastAccrualDate }
+            };
+            _eodRepo
+                .Setup(r => r.GetAsync(It.IsAny<Expression<Func<CouponAccrualAndAmortizationEod, bool>>>()))
+                .ReturnsAsync((Expression<Func<CouponAccrualAndAmortizationEod, bool>> pred) =>
+                    rows.Where(pred.Compile()).ToList());
+        }
 
         private SecurityBooking BuildBooking(decimal faceValue, decimal bookValue, decimal portfolioEir) => new()
         {

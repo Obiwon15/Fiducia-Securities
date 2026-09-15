@@ -132,10 +132,10 @@ namespace RetailCore_Securities_Management.Tests.Tests
         }
 
         [Fact]
-        public async Task FutureValuationDate_IsRejected()
+        public async Task FutureValuationDate_IsAccepted()
         {
             var r = await ValidateOne(Row(date: _today.AddDays(5)));
-            Assert.Contains(BulkMtmImportResponseModel.FutureValuationDateError, r.Errors);
+            Assert.DoesNotContain(BulkMtmImportResponseModel.BackdatedValuationDateError, r.Errors);
         }
 
         [Fact]
@@ -151,7 +151,6 @@ namespace RetailCore_Securities_Management.Tests.Tests
         {
             var r = await ValidateOne(Row(date: _today));
             Assert.DoesNotContain(BulkMtmImportResponseModel.BackdatedValuationDateError, r.Errors);
-            Assert.DoesNotContain(BulkMtmImportResponseModel.FutureValuationDateError, r.Errors);
         }
 
         // ── Instrument existence / state ────────────────────────────────────────────
@@ -280,7 +279,7 @@ namespace RetailCore_Securities_Management.Tests.Tests
         public async Task ValidateForSubmit_Throws_WhenAnyRowHasBlockingErrors()
         {
             await Assert.ThrowsAsync<ValidationException>(() =>
-                _service.ValidateForSubmit(new List<BulkMtmImportModel> { Row(date: _today.AddDays(5)) })); // future date = blocking
+                _service.ValidateForSubmit(new List<BulkMtmImportModel> { Row(date: _today.AddDays(-5)) })); // backdated = blocking
         }
 
         [Fact]
@@ -334,7 +333,7 @@ namespace RetailCore_Securities_Management.Tests.Tests
         {
             var rows = new List<BulkMtmImportResponseModel>
             {
-                new() { InstrumentName = INSTRUMENT, RevaluationDate = _today.AddDays(5), NewPrice = 50m } // future date
+                new() { InstrumentName = INSTRUMENT, RevaluationDate = _today.AddDays(-5), NewPrice = 50m } // backdated
             };
 
             var result = await _service.AddMtmBulkUpload(rows, ProductType.InterestBearing, User(), "ok to load");

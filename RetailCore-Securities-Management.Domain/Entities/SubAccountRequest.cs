@@ -25,5 +25,10 @@ namespace RetailCore_Securities_Management.Domain.Entities
         public string Reason { get; set; }
         public Guid RequestId { get; set; }
         public string AccountId { get; set; }
+        /// <summary>
+        /// The CASA account number captured at submission time.
+        /// Bound to the SubAccount as its default trading account upon approval.
+        /// </summary>
+        public string AccountNumber { get; set; }
     }
 }

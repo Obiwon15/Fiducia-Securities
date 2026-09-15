@@ -2,6 +2,7 @@
 using RetailCore_Securities_Management.Domain.Entities;
 using System;
 using System.Collections.Generic;
+using System.ComponentModel.DataAnnotations;
 using System.Linq;
 using System.Text;
 using System.Threading.Tasks;
@@ -40,9 +41,23 @@ namespace RetailCore_Securities_Management.Service.Features.CustomerPortfolioFea
 
     public class AddSubAccountModel
     {
+        [Required(ErrorMessage = "Customer Portfolio is required")]
         public Guid CustomerPortfolioId { get; set; }
+
+        [Required(ErrorMessage = "Sub-account name is required")]
         public string Name { get; set; }
+
         public string Description { get; set; }
+
+        /// <summary>
+        /// CASA account number selected from the drop-down during sub-account creation.
+        /// Populated by querying the Account Enquiry Service for all accounts linked to the
+        /// parent portfolio's Customer ID. Becomes the default debit/credit trade posting
+        /// target once the sub-account request is approved.
+        /// </summary>
+        [Required(ErrorMessage = "Account Number is required")]
+        public string AccountNumber { get; set; }
+
         public string Currency { get; set; }
         public decimal Amount { get; set; }
         public Guid? RequestId { get; set; }

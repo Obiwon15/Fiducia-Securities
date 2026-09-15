@@ -5062,6 +5062,9 @@ namespace RetailCore_Securities_Management.Infrastructure.Migrations
                     b.Property<string>("Name")
                         .HasColumnType("text");
 
+                    b.Property<string>("AccountNumber")
+                        .HasColumnType("text");
+
                     b.Property<Guid>("RequestId")
                         .HasColumnType("uuid");
 
@@ -5080,6 +5083,9 @@ namespace RetailCore_Securities_Management.Infrastructure.Migrations
                         .HasColumnType("uuid");
 
                     b.Property<string>("AccountId")
+                        .HasColumnType("text");
+
+                    b.Property<string>("AccountNumber")
                         .HasColumnType("text");
 
                     b.Property<DateTime?>("ApprovedOn")

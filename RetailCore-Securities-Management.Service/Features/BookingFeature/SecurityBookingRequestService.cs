@@ -49,28 +49,36 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
         private readonly ILogger<SecurityBookingRequestService> _logger;
         private readonly ICustomerTradeService _customerTradeService;
 
-        public SecurityBookingRequestService(IGenericRepository<SecurityBooking> securityBookingRepository, IGenericRepository<SecurityBookingRequest> securityBookingRequestRepository, ISecurityActivityLogService activitylogService, IGenericRepository<Product> repoProduct, IAccountEntry accountingEntry, IBondCalculationService calculator, IGenericRepository<SecurityTransaction> repoTransaction, IGenericRepository<SubAccount> repoSubAccount, IGenericRepository<CouponSchedule> securityCouponDates, IGenericRepository<CustomerSecurityBooking> customerBooking, IDiscountCalculatorService discountCalc, IGenericRepository<PledgeInstrument> repoPledgeInstruments, IJournalPostService journalPostService, IGenericRepository<PortfolioCategory> repoPortfolioCategory, ICustomerPortfolioService customerPortfolioService, IDiscountAccountEntry discountAccountEntry, IHttpHelper htppHelper, ILogger<SecurityBookingRequestService> logger, ICustomerTradeService customerTradeService, SecurityDbContext dbContext)
+        /// <summary>
+        /// Trade capture depends on a broad slice of the system, so those collaborators are
+        /// injected as a single <see cref="SecurityBookingRequestServiceDependencies"/> rather
+        /// than as twenty individual parameters. The container resolves the same registered
+        /// types either way, so this is a readability change with no behavioural difference.
+        /// </summary>
+        public SecurityBookingRequestService(SecurityBookingRequestServiceDependencies dependencies)
         {
-            _securityBookingRepository = securityBookingRepository;
-            _repo = securityBookingRequestRepository;
-            _activitylogService = activitylogService;
-            _repoProduct = repoProduct;
-            _accountingEntry = accountingEntry;
-            _calculator = calculator;
-            _repoTransaction = repoTransaction;
-            _repoSubAccount = repoSubAccount;
-            _securityCouponDates = securityCouponDates;
-            _customerBooking = customerBooking;
-            _discountCalc = discountCalc;
-            _repoPledgeInstruments = repoPledgeInstruments;
-            _journalPostService = journalPostService;
-            _repoPortfolioCategory = repoPortfolioCategory;
-            _customerPortfolioService = customerPortfolioService;
-            _discountAccountEntry = discountAccountEntry;
-            _htppHelper = htppHelper;
-            _logger = logger;
-            _customerTradeService = customerTradeService;
-            _dbContext = dbContext;
+            ArgumentNullException.ThrowIfNull(dependencies);
+
+            _securityBookingRepository = dependencies.SecurityBookingRepository;
+            _repo = dependencies.SecurityBookingRequestRepository;
+            _activitylogService = dependencies.ActivityLogService;
+            _repoProduct = dependencies.RepoProduct;
+            _accountingEntry = dependencies.AccountingEntry;
+            _calculator = dependencies.Calculator;
+            _repoTransaction = dependencies.RepoTransaction;
+            _repoSubAccount = dependencies.RepoSubAccount;
+            _securityCouponDates = dependencies.SecurityCouponDates;
+            _customerBooking = dependencies.CustomerBooking;
+            _discountCalc = dependencies.DiscountCalc;
+            _repoPledgeInstruments = dependencies.RepoPledgeInstruments;
+            _journalPostService = dependencies.JournalPostService;
+            _repoPortfolioCategory = dependencies.RepoPortfolioCategory;
+            _customerPortfolioService = dependencies.CustomerPortfolioService;
+            _discountAccountEntry = dependencies.DiscountAccountEntry;
+            _htppHelper = dependencies.HttpHelper;
+            _logger = dependencies.Logger;
+            _customerTradeService = dependencies.CustomerTradeService;
+            _dbContext = dependencies.DbContext;
         }
 
         public async Task<AppResponse<bool>> Delete(Guid requestId, AppUser user)

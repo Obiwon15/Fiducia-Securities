@@ -395,5 +395,43 @@ namespace RetailCore_Securities_Management.Tests.Tests
             Assert.Equal(routeTo.UserId, existing.InitiatorId);
             Assert.Equal("Second Maker", existing.InitiatorName);
         }
+
+        // ── Withdraw ─────────────────────────────────────────────────────────────────
+
+        [Fact]
+        public async Task WithdrawRequest_NotFound_Throws()
+            => await Assert.ThrowsAsync<ValidationException>(() =>
+                _service.WithdrawRequest(Guid.NewGuid(), User()));
+
+        [Fact]
+        public async Task WithdrawRequest_Draft_Throws()
+        {
+            var existing = SeedExistingRequest(RequestStatus.Draft);
+            await Assert.ThrowsAsync<ValidationException>(() =>
+                _service.WithdrawRequest(existing.Id, User()));
+        }
+
+        [Fact]
+        public async Task WithdrawRequest_Approved_Throws()
+        {
+            var existing = SeedExistingRequest(RequestStatus.Approved);
+            await Assert.ThrowsAsync<ValidationException>(() =>
+                _service.WithdrawRequest(existing.Id, User()));
+        }
+
+        [Theory]
+        [InlineData(RequestStatus.InReview)]
+        [InlineData(RequestStatus.InIssue)]
+        public async Task WithdrawRequest_InReviewOrRejected_SetsDraft(RequestStatus status)
+        {
+            var existing = SeedExistingRequest(status);
+
+            var result = await _service.WithdrawRequest(existing.Id, User());
+
+            Assert.True(result.Succeeded);
+            Assert.Equal(existing.Id, result.Data);
+            Assert.Equal(RequestStatus.Draft, existing.RequestStatus);
+            _requestRepo.Verify(r => r.UpdateAsync(existing), Times.Once);
+        }
     }
 }

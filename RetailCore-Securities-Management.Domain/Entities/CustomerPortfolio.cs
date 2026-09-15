@@ -45,6 +45,11 @@ namespace RetailCore_Securities_Management.Domain.Entities
         //public RequestStatus Status { get; set; }
         public string Currency { get; set; }
         public decimal Amount { get; set; }
+        /// <summary>
+        /// The CASA account number selected during sub-account creation.
+        /// Used as the default debit/credit account for all trade executions under this sub-account.
+        /// </summary>
+        public string AccountNumber { get; set; }
     }
 
 }

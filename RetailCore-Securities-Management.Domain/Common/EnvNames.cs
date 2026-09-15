@@ -7,6 +7,7 @@
         public const string journalPostingUrl = "CAMS_POST_JOURNAL_API_URL";
         public const string AuditLogUrl = "AUDIT_LOGGER_API_URL";
         public const string EodUser = "EodUser";
+        public const string InterestEngineMaxCatchUpDays = "INTEREST_ENGINE_MAX_CATCHUP_DAYS";
         public const string ServiceKey = "Service_Key";
         public const string EodPassword = "SystemUserPassword";
         public const string AuthUrl = "AUTH_SERVICE_API_URL";

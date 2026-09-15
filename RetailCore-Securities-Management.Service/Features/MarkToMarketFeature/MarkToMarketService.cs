@@ -87,7 +87,7 @@ namespace RetailCore_Securities_Management.Service.Features.MarkToMarketFeature
                 //    (int)product.CountBasis);
                 // Calculate MTM Adjustment per FVPL requirement: Fair Value = Face Value × (Market Price / 100)
                 // MTM Adjustment = New Fair Value - Previous Fair Value = Face Value × (New Price - Previous Price) / 100
-                   // mtmAdjustmentAmount = BondsCalculator.MtmAdjtAmtLongBuy(newConsideration, bookingRecord.Consideration);
+                // mtmAdjustmentAmount = BondsCalculator.MtmAdjtAmtLongBuy(newConsideration, bookingRecord.Consideration);
                 decimal mtmAdjustmentAmount = 0;
                 if (item.ProductType == ProductType.InterestBearing)
                 {
@@ -201,6 +201,33 @@ namespace RetailCore_Securities_Management.Service.Features.MarkToMarketFeature
             return new AppResponse<bool>(true, $"Security booking {rejectrecord.RequestType.ToString()} rejected", null);
         }
 
+        public async Task<AppResponse<Guid>> WithdrawRequest(Guid requestId, AppUser user)
+        {
+            var record = await _repoRequest.GetByIdAsync(requestId);
+            if (record is null)
+                throw new ValidationException("Request not found");
+
+            if (record.RequestStatus != RequestStatus.InReview && record.RequestStatus != RequestStatus.InIssue)
+                throw new ValidationException("Request must be in InReview or Rejected status to withdraw");
+
+            record.Updated_At = DateTime.UtcNow;
+            record.RequestStatus = RequestStatus.Draft;
+
+            await _repoRequest.UpdateAsync(record);
+
+            var description = $"MTM {record.RequestType.ToString()} request withdrawn (moved to draft) by {user.FullName}";
+            await _activitylogService.AddLog(new()
+            {
+                Description = description,
+                SecurityBookingId = null,
+                SecurityBookingRequestId = record.Id,
+                MakerId = user.UserId,
+                MakerName = user.FullName
+            });
+
+            return new AppResponse<Guid>(record.Id, "Request withdrawn and saved as draft", null);
+        }
+
         private async Task ApproveMTMCreation(MarkToMarketRequest request, AppUser user, string token = null)
         {
             var options = new JsonSerializerOptions { PropertyNamingPolicy = JsonNamingPolicy.CamelCase };
@@ -221,7 +248,7 @@ namespace RetailCore_Securities_Management.Service.Features.MarkToMarketFeature
                 var bookingRecord = (await _repoBooking.GetAllQueryable(x => x.ProductId == productRepo.Id))
                     .OrderByDescending(x => Math.Abs(x.Position))
                     .FirstOrDefault();
-               // decimal newConsideration = BondsCalculator.CalcBondsTotalConsideration(bookingRecord.Position, item.NewPrice.Value, productRepo.CouponRate.Value, item.RevaluationDate, productRepo.MaturityDate, (int)productRepo.CouponFrequency, (int)productRepo.CountBasis);
+                // decimal newConsideration = BondsCalculator.CalcBondsTotalConsideration(bookingRecord.Position, item.NewPrice.Value, productRepo.CouponRate.Value, item.RevaluationDate, productRepo.MaturityDate, (int)productRepo.CouponFrequency, (int)productRepo.CountBasis);
 
                 var nameCandidates = new[]
                     {
@@ -401,7 +428,7 @@ namespace RetailCore_Securities_Management.Service.Features.MarkToMarketFeature
                 // {
                 //     await PostMtmJournalEntries(bookingRecord, productRepo, product, mtmAdjustmentChange, user, token);
                 // }
-                
+
                 await _repoBooking.UpdateAsync(bookingRecord);
             }
 
@@ -615,47 +642,10 @@ namespace RetailCore_Securities_Management.Service.Features.MarkToMarketFeature
             return (instrumentCode ?? string.Empty).Trim().ToUpperInvariant();
         }
 
-        private static readonly Portfolio_Type_Category[] MtmEligibleCategories =
-            { Portfolio_Type_Category.FVPL, Portfolio_Type_Category.FVOCI };
-
-        private async Task<IQueryable<MarkToMarketInstrument>> ApplyMtmEligibilityFilterAsync(
-            MarkToMarketFilter filter, IQueryable<MarkToMarketInstrument> records)
-        {
-            var eligibleProductIds = await (await _repoBooking.GetAllQueryable(
-                    b => MtmEligibleCategories.Contains(b.Portfolio_Type_Category), null, null))
-                .Select(b => b.ProductId)
-                .Distinct()
-                .ToListAsync();
-
-            if (eligibleProductIds.Count == 0)
-                return records.Where(c => false);
-
-            var eligibleInstrumentNames = await (await _repoProduct.GetAllQueryable(
-                    p => p.ProductType == filter.ProductType && eligibleProductIds.Contains(p.Id), null, null))
-                .Select(p => p.SecurityName)
-                .Where(n => !string.IsNullOrWhiteSpace(n))
-                .Distinct()
-                .ToListAsync();
-
-            return eligibleInstrumentNames.Count == 0
-                ? records.Where(c => false)
-                : records.Where(c => eligibleInstrumentNames.Contains(c.InstrumentName));
-        }
-
-        // Shared by GetMtmSecurities and GetStats so the stats count always reflects exactly what
-        // the list would return for the same filter (including the async Instrument/SubPortfolioId
-        // lookups, which is why this can't be a simple synchronous Where-chain).
         private async Task<IQueryable<MarkToMarketInstrument>> ApplyListFiltersAsync(
             MarkToMarketFilter filter, AppUser user, IQueryable<MarkToMarketInstrument> records)
         {
-            records = await ApplyMtmEligibilityFilterAsync(filter, records);
-
             records = GenericFilters<MarkToMarketInstrument>.ApplyOwnerFilter(filter.Filter_by, user, records);
-
-            if (!string.IsNullOrEmpty(filter.Search))
-            {
-                records = records.Where(c => c.InstrumentName.ToLower().Contains(filter.Search.ToLower()));
-            }
 
             if (!string.IsNullOrWhiteSpace(filter.Instrument))
             {
@@ -715,24 +705,141 @@ namespace RetailCore_Securities_Management.Service.Features.MarkToMarketFeature
             return records;
         }
 
-        public async Task<PagedResponse<IReadOnlyList<MarkToMarketInstrument>>> GetMtmSecurities(MarkToMarketFilter filter, AppUser user)
+        private async Task<List<MarkToMarketInstrument>> GetUnvaluedMtmPlaceholdersAsync(
+            MarkToMarketFilter filter, AppUser user, ICollection<string> instrumentNamesWithMtm,
+            ICollection<string> searchMatchedInstrumentNames)
         {
+            var productsOfType = await _repoProduct.GetAsync(p => p.ProductType == filter.ProductType);
+
+            if (searchMatchedInstrumentNames is not null)
+                productsOfType = productsOfType.Where(p => searchMatchedInstrumentNames.Contains(p.SecurityName)).ToList();
+
+            if (!string.IsNullOrWhiteSpace(filter.Instrument))
+            {
+                var term = filter.Instrument.Trim().ToLower();
+                productsOfType = productsOfType.Where(p =>
+                    p.SecurityCode.ToLower().Contains(term) ||
+                    p.SecurityName.ToLower().Contains(term) ||
+                    p.InstrumentName.ToLower().Contains(term)).ToList();
+            }
+
+            var productsWithoutMtm = productsOfType
+                .Where(p => p.State == ProductState.Active)
+                .Where(p => !string.IsNullOrWhiteSpace(p.SecurityName) && !instrumentNamesWithMtm.Contains(p.SecurityName))
+                .ToList();
+
+            if (filter.SubPortfolioId.HasValue)
+            {
+                var subPortfolioProductIds = (await _repoBooking.GetAsync(b =>
+                        b.SubPortfolioId == filter.SubPortfolioId && b.ProductType == filter.ProductType))
+                    .Select(b => b.ProductId)
+                    .ToHashSet();
+
+                productsWithoutMtm = productsWithoutMtm.Where(p => subPortfolioProductIds.Contains(p.Id)).ToList();
+            }
+
+            if (productsWithoutMtm.Count == 0)
+                return new List<MarkToMarketInstrument>();
+
+            var candidateProductIds = productsWithoutMtm.Select(p => p.Id).ToList();
+            var candidateBookings = await _repoBooking.GetAsync(b =>
+                candidateProductIds.Contains(b.ProductId) &&
+                (b.BookingTransactionType == BookingTransactionType.Buy ||
+                 b.BookingTransactionType == BookingTransactionType.Sell) &&
+                (b.Portfolio_Type_Category == Portfolio_Type_Category.FVPL ||
+                 b.Portfolio_Type_Category == Portfolio_Type_Category.FVOCI));
+
+            var latestBookingByProductId = candidateBookings
+                .GroupBy(b => b.ProductId)
+                .Select(g => g.OrderByDescending(x => x.Updated_At).First())
+                .ToDictionary(b => b.ProductId, b => b);
+
+            var syntheticInstruments = productsWithoutMtm
+                .Where(p => latestBookingByProductId.ContainsKey(p.Id))
+                .Select(p =>
+                {
+                    var booking = latestBookingByProductId[p.Id];
+                    return new MarkToMarketInstrument
+                    {
+                        Id = Guid.NewGuid(),
+                        InstrumentName = p.SecurityName,
+                        InstrumentCode = p.SecurityCode,
+                        ProductType = filter.ProductType,
+                        RevaluationDate = booking.ValueDate,
+                        PreviousPrice = booking.Price,
+                        NewPrice = booking.Price,
+                        CurrentPrice = booking.Price,
+                        MtmAdjustmentAmount = booking.Mtm_Adjustment_Amount,
+                        GainOrLossAmount = booking.Mtm_Adjustment_Amount,
+                        Updated_At = booking.Updated_At,
+                        Created_By_Id = booking.Created_By_Id,
+                        Created_By_Branch = booking.Created_By_Branch,
+                        Approved_By_Id = booking.Approved_By_Id,
+                        Approved_By_Branch_Id = booking.Approved_By_Branch_Id,
+                    };
+                })
+                .AsQueryable();
+
+            syntheticInstruments = GenericFilters<MarkToMarketInstrument>
+                .ApplyOwnerFilter(filter.Filter_by, user, syntheticInstruments);
+
+            if (filter.Start_Date is not null)
+                syntheticInstruments = syntheticInstruments.Where(c => c.Updated_At >= filter.Start_Date.Value.StartofDay());
+
+            if (filter.End_Date is not null)
+                syntheticInstruments = syntheticInstruments.Where(c => c.Updated_At <= filter.End_Date.Value.EndofDay());
+
+            return syntheticInstruments.ToList();
+        }
+
+        private async Task<List<MarkToMarketInstrument>> GetMtmRecordsIncludingUnvaluedAsync(MarkToMarketFilter filter, AppUser user)
+        {
+            List<string> searchMatchedInstrumentNames = null;
+
+            if (!string.IsNullOrEmpty(filter.Search))
+            {
+                var searchTerm = filter.Search.Trim().ToLower();
+                var matchingProducts = await _repoProduct.GetAsync(p =>
+                    p.ProductType == filter.ProductType &&
+                    (
+                        (!string.IsNullOrWhiteSpace(p.SecurityCode) && p.SecurityCode.ToLower().Contains(searchTerm)) ||
+                        (!string.IsNullOrWhiteSpace(p.InstrumentName) && p.InstrumentName.ToLower().Contains(searchTerm)) ||
+                        (!string.IsNullOrWhiteSpace(p.SecurityName) && p.SecurityName.ToLower().Contains(searchTerm))
+                    ));
+
+                searchMatchedInstrumentNames = matchingProducts
+                    .Select(p => p.SecurityName)
+                    .Where(x => !string.IsNullOrWhiteSpace(x))
+                    .Distinct()
+                    .ToList();
+
+                if (searchMatchedInstrumentNames.Count == 0)
+                    return new List<MarkToMarketInstrument>();
+            }
+
             var records = await _repo.GetAllQueryable(x => x.ProductType == filter.ProductType, null, null);
             records = records.OrderByDescending(c => c.Updated_At).AsQueryable();
 
+            if (searchMatchedInstrumentNames is not null)
+                records = records.Where(c => searchMatchedInstrumentNames.Contains(c.InstrumentName));
+
             records = await ApplyListFiltersAsync(filter, user, records);
 
-            var count = await records.CountAsync();
+            var filteredResult = await records.ToListAsync();
 
-            var page = filter.Page < 1 ? 1 : filter.Page;
-            var pageSize = filter.Page_Size < 1 ? 1 : filter.Page_Size;
-
-            var pagedResult = await records
-                .Skip((page - 1) * pageSize)
-                .Take(pageSize)
+            var allMtmInstrumentNames = await (await _repo.GetAllQueryable(
+                    x => x.ProductType == filter.ProductType, null, null))
+                .Select(x => x.InstrumentName)
+                .Where(x => !string.IsNullOrWhiteSpace(x))
+                .Distinct()
                 .ToListAsync();
 
-            var instrumentNames = pagedResult
+            var instrumentNamesWithMtm = allMtmInstrumentNames.ToHashSet(StringComparer.OrdinalIgnoreCase);
+
+            var placeholders = await GetUnvaluedMtmPlaceholdersAsync(filter, user, instrumentNamesWithMtm, searchMatchedInstrumentNames);
+            filteredResult.AddRange(placeholders);
+
+            var instrumentNames = filteredResult
                 .Select(x => x.InstrumentName)
                 .Where(x => !string.IsNullOrWhiteSpace(x))
                 .Distinct()
@@ -749,15 +856,17 @@ namespace RetailCore_Securities_Management.Service.Features.MarkToMarketFeature
                     g => g.Key,
                     g => g.OrderByDescending(x => x.Updated_At).First());
 
-            foreach (var item in pagedResult)
+            foreach (var item in filteredResult)
             {
                 if (!productsBySecurityName.TryGetValue(item.InstrumentName, out var product))
                     continue;
 
                 item.InstrumentCode = product.SecurityCode;
                 item.Status = product.State.ToString();
-                item.LastMtmDate = item.Updated_At;
-                item.CurrentPrice = item.PreviousPrice;
+                item.CurrentPrice = item.NewPrice ?? item.PreviousPrice;
+
+                if (item.MarkToMarketRequestId != Guid.Empty)
+                    item.LastMtmDate = item.Updated_At;
 
                 if (latestBookingsByProductId.TryGetValue(product.Id, out var booking))
                 {
@@ -765,18 +874,43 @@ namespace RetailCore_Securities_Management.Service.Features.MarkToMarketFeature
                 }
             }
 
+            var dedupedResult = filteredResult
+                .GroupBy(x => !string.IsNullOrWhiteSpace(x.InstrumentCode) ? x.InstrumentCode : x.InstrumentName)
+                .Select(g => g
+                    .OrderByDescending(x => x.RevaluationDate)
+                    .ThenByDescending(x => x.Updated_At)
+                    .ThenByDescending(x => x.Id)
+                    .First())
+                .ToList();
+
+            return dedupedResult
+                .OrderByDescending(x => x.Updated_At)
+                .ToList();
+        }
+
+        public async Task<PagedResponse<IReadOnlyList<MarkToMarketInstrument>>> GetMtmSecurities(MarkToMarketFilter filter, AppUser user)
+        {
+            var combined = await GetMtmRecordsIncludingUnvaluedAsync(filter, user);
+
+            var count = combined.Count;
+
+            var page = filter.Page < 1 ? 1 : filter.Page;
+            var pageSize = filter.Page_Size < 1 ? 1 : filter.Page_Size;
+
+            var pagedResult = combined
+                .Skip((page - 1) * pageSize)
+                .Take(pageSize)
+                .ToList();
+
             return new PagedResponse<IReadOnlyList<MarkToMarketInstrument>>("Success", pagedResult, count, filter.Page, filter.Page_Size);
         }
 
         public async Task<AppResponse<object>> GetStats(MarkToMarketFilter filter, AppUser user)
         {
-            var records = await _repo.GetAllQueryable(x => x.ProductType == filter.ProductType, null, null);
-            records = records.OrderByDescending(c => c.Updated_At).AsQueryable();
-
-            records = await ApplyListFiltersAsync(filter, user, records);
+            var combined = await GetMtmRecordsIncludingUnvaluedAsync(filter, user);
 
             var anaytics = new Dictionary<string, int>();
-            anaytics.Add("All", await records.CountAsync());
+            anaytics.Add("All", combined.Count);
 
             return new AppResponse<object>(anaytics, "Stats");
         }
@@ -888,7 +1022,7 @@ namespace RetailCore_Securities_Management.Service.Features.MarkToMarketFeature
             return "";
         }
 
-        private async Task PostMtmJournalEntries(SecurityBooking booking, Product product, MarkToMarketInstrument mtmInstrument, 
+        private async Task PostMtmJournalEntries(SecurityBooking booking, Product product, MarkToMarketInstrument mtmInstrument,
             decimal mtmAdjustmentChange, AppUser user, string token)
         {
             try
@@ -965,7 +1099,7 @@ namespace RetailCore_Securities_Management.Service.Features.MarkToMarketFeature
                         creditNarration = $"Fair Value Adjustment - Loss for {product.InstrumentName}"
                     });
                 }
-                
+
                 // Set journal defaults
                 journal.approvedBy = user.FullName;
                 journal.postedBy = user.FullName;

@@ -117,12 +117,13 @@ namespace RetailCore_Securities_Management.Service.Features.CustomerPortfolioReq
             request.Created_By_BranchName = user.BranchName;
             request.RequestType = requestType;
             request.MetaInfo = JsonSerializer.Serialize<AddSubAccountModel>(model, options);
-            request.RequestStatus = RequestStatus.Draft;
+            // Status is set by the caller — InReview on submission, Approved on authorizer action
             request.Request = $"{actiontype} of {model.Name} sub account";
             request.Department = user.Department;
             request.CustomerName = parentPortfolio.AccountName;
             request.CustomerId = parentPortfolio.CustomerId;
-            request.AccountId = parentPortfolio.AccountId;
+            request.AccountId = parentPortfolio.AccountId;          // core-banking internal ID from parent
+            request.AccountNumber = model.AccountNumber;             // CASA account selected at submission
             request.RequestId = model.RequestId ?? Guid.NewGuid();
             request.CustomerPortfolioId = parentPortfolio.Id;
         }
@@ -136,6 +137,7 @@ namespace RetailCore_Securities_Management.Service.Features.CustomerPortfolioReq
                 Currency = model.Currency,
                 Amount = model.Amount,
                 RequestId = requestId,
+                AccountNumber = model.AccountNumber,   // CASA default trading account
             };
         }
 
@@ -154,6 +156,5 @@ namespace RetailCore_Securities_Management.Service.Features.CustomerPortfolioReq
                 _ => "Customer Portfolio request Approved"
             };
         }
-
     }
 }
