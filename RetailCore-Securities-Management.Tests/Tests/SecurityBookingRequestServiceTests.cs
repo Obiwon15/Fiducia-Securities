@@ -949,9 +949,12 @@ namespace RetailCore_Securities_Management.Tests.Tests
         }
 
         [Fact]
-        public async Task Buy_AgainstExistingShort_CoveringIntoLong_RoutesToLongBuy()
+        public async Task Buy_AgainstExistingShort_CoveringIntoLong_SplitsIntoShortBuyThenLongBuy()
         {
-            // Existing short of -2m, buying 5m: crosses back into a long position.
+            // Existing short of -2m, buying 5m: crosses back into a long position. SEC-284 — the buy is
+            // split: the 2m cover reverses the short via ShortBuy (dedicated Short Sale Face Value GL), and
+            // only the 3m excess is a normal LongBuy (Investment Securities Face Value GL). Previously the
+            // whole 5m posted as a single LongBuy, stranding the short liability in the GL.
             BuildProduct();
             BuildExistingPosition(-2_000_000m);
             var model = BuildModel(faceValue: 5_000_000m);
@@ -959,7 +962,7 @@ namespace RetailCore_Securities_Management.Tests.Tests
 
             await _service.ApproveRequest(request.Id, BuildUser(), TOKEN);
 
-            Assert.Equal(new[] { nameof(IAccountEntry.LongBuy) }, _glCalls);
+            Assert.Equal(new[] { nameof(IAccountEntry.ShortBuy), nameof(IAccountEntry.LongBuy) }, _glCalls);
         }
 
         [Fact]

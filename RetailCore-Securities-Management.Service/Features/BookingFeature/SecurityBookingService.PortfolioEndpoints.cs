@@ -215,6 +215,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
             Add(pc.InterestBearingConsiderationAccount, pc.InterestBearingConsiderationAccountName);
             Add(pc.DiscountConsiderationAccount, pc.DiscountConsiderationAccountName);
             Add(pc.ShortSaleHoldingAccount, pc.ShortSaleHoldingAccountName);
+            Add(pc.ShortSaleFaceValueAccount, pc.ShortSaleFaceValueAccountName);
             Add(pc.InterestExpenseAccount, pc.InterestExpenseAccountName);
             Add(pc.AccruedInterestPayableAccount, pc.AccruedInterestPayableAccountName);
 
@@ -1589,6 +1590,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
             Add(pc.InterestBearingConsiderationAccount, pc.InterestBearingConsiderationAccountName);
             Add(pc.DiscountConsiderationAccount, pc.DiscountConsiderationAccountName);
             Add(pc.ShortSaleHoldingAccount, pc.ShortSaleHoldingAccountName);
+            Add(pc.ShortSaleFaceValueAccount, pc.ShortSaleFaceValueAccountName);
             Add(pc.InterestExpenseAccount, pc.InterestExpenseAccountName);
             Add(pc.AccruedInterestPayableAccount, pc.AccruedInterestPayableAccountName);
 

@@ -523,7 +523,7 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
 
             journal.AddDebitEntry(new()
             {
-                debitAccountNumber = glMapping.NewInvestmentAccount,
+                debitAccountNumber = ShortFaceValueGl(glMapping), // SEC-284: reverse the short via the Short Sale Face Value GL (was NewInvestmentAccount, the long GL)
                 //debitAmount = bookingInfo.FaceValue,
                 debitAmount = AsPositive(st.FaceValue),
                 debitNarration = $"Face value for short buy {bookingInfo.SecurityName}{Suf(bookingInfo, "B")}"
@@ -626,6 +626,14 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
             else
                 return amount;
         }
+
+        // SEC-284: a short position's Face Value must post to the dedicated Short Sale Face Value GL, not
+        // the long NewInvestmentAccount ("Investment Securities Face Value GL"). Falls back to the long
+        // account when the dedicated GL is not configured, so existing GL mappings keep working.
+        public static string ShortFaceValueGl(Domain.Entities.GLMapping.PortfolioCategory glMapping)
+            => !string.IsNullOrWhiteSpace(glMapping.ShortSaleFaceValueAccount)
+                ? glMapping.ShortSaleFaceValueAccount
+                : glMapping.NewInvestmentAccount;
     }
 }
 
