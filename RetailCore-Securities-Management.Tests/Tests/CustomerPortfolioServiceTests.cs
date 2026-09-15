@@ -89,7 +89,7 @@ namespace RetailCore_Securities_Management.Tests.Tests
             };
 
         private static AddSubAccountModel SubModel(Guid parentId)
-            => new AddSubAccountModel { CustomerPortfolioId = parentId, Name = "Growth", Description = "d", Currency = "NGN", Amount = 1000m };
+            => new AddSubAccountModel { CustomerPortfolioId = parentId, Name = "Growth", Description = "d", Currency = "NGN", Amount = 1000m, AccountNumber = "0025876985" };
 
         private static AppUser User(bool super = false)
         {

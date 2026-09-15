@@ -76,7 +76,12 @@ namespace RetailCore_Securities_Management.Service.Features.CustomerPortfolioFea
             CustomerPortfolioMappers.SubAccountRequestMapping(model, parentPortfolio, RequestType.Create, "Creation", user, options, request);
 
             // Submit for authorizer review — no SubAccount entity is created at this stage
-            request.RequestStatus = RequestStatus.InReview;
+            request.RequestStatus = RequestStatus.InReview; 
+            request.Approved_By = user.FullName;
+            request.Approved_By_Id = user.UserId;
+            request.Approved_By_Branch_Id = user.BranchCode;
+            request.Approved_By_BranchName = user.BranchName;
+            request.ApprovedOn = DateTime.UtcNow;
 
             await _repoSubAccountRequest.AddAsync(request);
 
