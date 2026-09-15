@@ -23,6 +23,9 @@ namespace RetailCore_Securities_Management.Domain.Entities.Booking
 
         public static SecurityBooking porfolioUpdateForSell(this SecurityBooking booking, SecurityTransaction tx)
         {
+            // SEC-275/276: pre-sell face, used below to shrink the unrealized (MTM) fields pro-rata.
+            var originalFaceValue = booking.FaceValue;
+
             booking.Consideration = (booking.Consideration - tx.Consideration);
             booking.FaceValue = (booking.FaceValue - tx.FaceValue);
             booking.Position = (booking.Position - tx.FaceValue);
@@ -46,12 +49,29 @@ namespace RetailCore_Securities_Management.Domain.Entities.Booking
                 // priced away from cost. A flat position holds NO consideration, so zero it — the overview
                 // holdings filter treats FaceValue/BookValue/Consideration all-zero as fully closed.
                 booking.Consideration = 0;
+
+                // SEC-275/276: a fully-closed position carries no unrealized — the gain/loss was realized
+                // by the sell journal. (FVOCI OciReserve is settled by the OCI Recycling job, not here.)
+                booking.Mtm_Adjustment_Amount = 0;
+                booking.UnrealisedGainLoss = 0;
             }
             else
             {
                 booking.BookValue = booking.FaceValue + booking.Premium - booking.Discount;
                 booking.Discount_Premium = booking.Premium - booking.Discount;
                 booking.WeightedAverage = (booking.BookValue / booking.FaceValue) * 100;
+
+                // SEC-275/276: realizing part of the position realizes part of the unrealized gain/loss,
+                // so the remaining unrealized (MTM) — what the overview's Unrealized P&L/OCI sums — shrinks
+                // pro-rata to the remaining face. The next EOD MTM run recomputes it exactly. FVOCI
+                // OciReserve is reduced by the OCI Recycling job (not here) to avoid double-counting the
+                // recycled portion.
+                if (originalFaceValue > 0)
+                {
+                    var remainingFraction = booking.FaceValue / originalFaceValue;
+                    booking.Mtm_Adjustment_Amount *= remainingFraction;
+                    booking.UnrealisedGainLoss *= remainingFraction;
+                }
             }
 
             return booking;

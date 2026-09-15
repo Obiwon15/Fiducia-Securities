@@ -103,6 +103,10 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
             // ═══════════════════════════════════════════════════════════════════════
             var gainLoss = cleanSaleValue - carryingSold;
 
+            // SEC-277: persist realized P&L on the sell transaction so the dashboard reads AMC/HTM
+            // long-sale realized (via RealizedPlByBookingAsync); a long sale creates no closed Sell booking.
+            transaction.RealizedPL = gainLoss;
+
             // ═══════════════════════════════════════════════════════════════════════
             // JOURNAL ENTRIES
             // ═══════════════════════════════════════════════════════════════════════
