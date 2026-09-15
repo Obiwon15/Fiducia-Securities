@@ -77,7 +77,7 @@ namespace RetailCore_Securities_Management.Service.Features.CustomerPortfolioFea
 
             // Submit for authorizer review — no SubAccount entity is created at this stage
             request.RequestStatus = RequestStatus.Approved; 
-            //request.RequestStatus = RequestStatus.InReview; // commented out pending when the maker/checker flow design is ready 
+
             request.Approved_By = user.FullName;
             request.Approved_By_Id = user.UserId;
             request.Approved_By_Branch_Id = user.BranchCode;
@@ -106,15 +106,8 @@ namespace RetailCore_Securities_Management.Service.Features.CustomerPortfolioFea
                 CustomerPortfolioId = parentPortfolio.Id,
                 CustomerPortfolioRequestId = request.RequestId
             });
-            //await _activitylogService.AddLog(new()
-            //{
-            //    Description = $"Sub-account creation request submitted for '{model.Name}' by {user.FullName}. Awaiting authorizer approval.",
-            //    CustomerPortfolioId = parentPortfolio.Id,
-            //    CustomerPortfolioRequestId = request.RequestId
-            //});
 
             return new AppResponse<Guid>(subAccount.Id, "Sub account created successfully", null);
-            //return new AppResponse<Guid>(request.Id, "Sub-account creation request submitted for review", null);
         }
 
         public async Task<AppResponse<Guid>> EditCustomerPortfolio(Guid custprotId, CustomerPortfolioModel model, AppUser user)
