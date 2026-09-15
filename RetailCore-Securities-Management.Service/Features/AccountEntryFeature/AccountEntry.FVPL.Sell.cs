@@ -129,6 +129,11 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
 
             var realizedGainLoss = cleanConsideration - costOfSale;
 
+            // SEC-277: persist realized P&L on the sell transaction so the dashboard's realized figure
+            // reflects long sales (read via RealizedPlByBookingAsync). A long sale never creates a closed
+            // Sell booking, so without this the realized read stays 0.
+            transaction.RealizedPL = realizedGainLoss;
+
             // CR/DR: Realized Gain/Loss (P&L)
             // Per Dome Doc: "Cr/Dr Realized Gain/Loss (P&L) = ₦1,333,333 gain"
             if (realizedGainLoss > 0)
