@@ -269,7 +269,7 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
             journal.AddDebitEntry(new()
             {
                 debitAccountNumber = glMapping.CBN_NostroAccount,
-                debitAmount = AsPositive(calc.BondConsideration - calc.CouponReceivable),
+                debitAmount = AsPositive(calc.BondConsideration + calc.CouponReceivable),
                 debitNarration = $"Short Sale Proceeds, {bookingInfo.SecurityName}{Suf(bookingInfo, "S")}"
             });
 
@@ -325,16 +325,16 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
             {
                 // DR: Interest Expense
                 // Per Dome Doc: "Debit Interest Expense ₦7,890,411"
-                var interestExpenseAccount = !string.IsNullOrEmpty(glMapping.InterestExpenseAccount)
-                    ? glMapping.InterestExpenseAccount
-                    : glMapping.CouponRecievableAccount;
+                //var interestExpenseAccount = !string.IsNullOrEmpty(glMapping.InterestExpenseAccount)
+                //    ? glMapping.InterestExpenseAccount
+                //    : glMapping.CouponRecievableAccount;
 
-                journal.AddDebitEntry(new()
-                {
-                    debitAccountNumber = interestExpenseAccount,
-                    debitAmount = AsPositive(calc.CouponReceivable),
-                    debitNarration = $"Interest Expense on Short Sale, {bookingInfo.SecurityName}{Suf(bookingInfo, "S")}"
-                });
+                //journal.AddDebitEntry(new()
+                //{
+                //    debitAccountNumber = interestExpenseAccount,
+                //    debitAmount = AsPositive(calc.CouponReceivable),
+                //    debitNarration = $"Interest Expense on Short Sale, {bookingInfo.SecurityName}{Suf(bookingInfo, "S")}"
+                //});
 
                 // CR: Accrued Interest Payable
                 // Per Dome Doc: "Credit Accrued Interest Payable ₦7,890,411"
