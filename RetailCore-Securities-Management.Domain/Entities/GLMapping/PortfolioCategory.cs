@@ -56,6 +56,11 @@ namespace RetailCore_Securities_Management.Domain.Entities.GLMapping
         /// </summary>
         public string ShortSaleHoldingAccount { get; set; }
         public string ShortSaleHoldingAccountName { get; set; }
+        // SEC-284: dedicated Short Sale Face Value GL — a short's face value posts here (Cr on creation,
+        // Dr on cover), separate from the long NewInvestmentAccount. Optional; the accounting falls back
+        // to NewInvestmentAccount when unset, so existing GL mappings keep working until it's configured.
+        public string ShortSaleFaceValueAccount { get; set; }
+        public string ShortSaleFaceValueAccountName { get; set; }
 
         /// <summary>
         /// Interest Expense Account for Short Sales

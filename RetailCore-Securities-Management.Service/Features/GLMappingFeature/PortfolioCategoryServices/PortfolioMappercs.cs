@@ -49,7 +49,9 @@ namespace RetailCore_Securities_Management.Service.Features.GLMappingFeature.Por
             category.DiscountConsiderationAccountName = model.DiscountConsiderationAccountName;
 
             category.ShortSaleHoldingAccount = model.ShortSaleHoldingAccount;
-            category.ShortSaleHoldingAccountName = model.ShortSaleHoldingAccountName;   
+            category.ShortSaleHoldingAccountName = model.ShortSaleHoldingAccountName;
+            category.ShortSaleFaceValueAccount = model.ShortSaleFaceValueAccount;
+            category.ShortSaleFaceValueAccountName = model.ShortSaleFaceValueAccountName;
             category.InterestExpenseAccount = model.InterestExpenseAccount;
             category.InterestExpenseAccountName = model.InterestExpenseAccountName;
             category.AccruedInterestPayableAccount = model.AccruedInterestPayableAccount;

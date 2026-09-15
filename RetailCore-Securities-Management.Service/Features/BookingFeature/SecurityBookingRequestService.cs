@@ -1928,7 +1928,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                     else
                     {
                         // Top-up from short
-                        await ProcessTopUpFromShort(request, securityBooking, securityTransaction, model, user, token, calc);
+                        await ProcessTopUpFromShort(request, securityBooking, securityTransaction, model, user, token, calc, existingSecurity);
                         if (!securityTransaction.IsFutureTransaction)
                         {
                             if (securityTransaction.BookingType == BookingType.CouterParty)
@@ -2017,14 +2017,49 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
         }
 
         // Helper method to process top-up from short position
-        private async Task ProcessTopUpFromShort(SecurityBookingRequest request, SecurityBooking securityBooking, SecurityTransaction securityTransaction, NewBookingModel model, AppUser user, string token, CalcInvestmentBondResponse calc)
+        private async Task ProcessTopUpFromShort(SecurityBookingRequest request, SecurityBooking securityBooking, SecurityTransaction securityTransaction, NewBookingModel model, AppUser user, string token, CalcInvestmentBondResponse calc, SecurityBooking existingSecurity)
         {
             switch (model.Portfolio_Type_Category.Value)
             {
                 case Portfolio_Type_Category.FVPL:
                     if (securityTransaction.BookingType == BookingType.CouterParty)
-                        //await _accountingEntry.OverBuyingTopUp(securityBooking.Id, request.Id, user, securityTransaction.ValueDate, securityTransaction, 0, token);
-                        await _accountingEntry.LongBuy(securityBooking.Id, request.Id, user, securityTransaction, token, calc);
+                    {
+                        // SEC-284: a Buy that covers a short AND establishes a long must be split. The cover
+                        // portion reverses the short (ShortBuy -> Dr Short Sale Face Value GL); only the
+                        // excess is a normal long buy (LongBuy -> Dr Investment Securities Face Value GL). A
+                        // single LongBuy for the whole quantity left the short liability stranded in the GL.
+                        var coverFace = Math.Abs(existingSecurity?.FaceValue ?? 0m);                        // |outstanding short|
+                        var longFace = securityTransaction.FaceValue - coverFace;                            // excess -> new long
+                        var product = await _repoProduct.GetByIdAsync(securityBooking.ProductId);
+
+                        // Cover leg — reverse the outstanding short position via ShortBuy.
+                        if (coverFace > 0)
+                        {
+                            var coverTxn = CreateSplitTransaction(securityTransaction, coverFace, isLongPortion: false);
+                            coverTxn.Price = model.Price.Value;
+                            coverTxn.Consideration = _calculator.AllBondCalc(new()
+                            {
+                                CleanPrice = model.Price.Value, FaceValue = coverFace, CouponRate = product.CouponRate ?? 0,
+                                Interval = product.CouponFrequency, ValueDate = model.ValueDate.Value, MaturityDate = product.MaturityDate
+                            }, isSystem: true).Data.BondConsideration;
+                            await _accountingEntry.ShortBuy(securityBooking.Id, request.Id, user, coverTxn.ValueDate, coverTxn, 0, token);
+                        }
+
+                        // Long leg — normal buy for the excess that establishes the new long position.
+                        if (longFace > 0)
+                        {
+                            var longTxn = CreateSplitTransaction(securityTransaction, longFace, isLongPortion: true);
+                            longTxn.Price = model.Price.Value;
+                            var longCalc = _calculator.AllBondCalc(new()
+                            {
+                                CleanPrice = model.Price.Value, FaceValue = longFace, CouponRate = product.CouponRate ?? 0,
+                                Interval = product.CouponFrequency, ValueDate = model.ValueDate.Value, MaturityDate = product.MaturityDate
+                            }, isSystem: true).Data;
+                            longTxn.Consideration = longCalc.BondConsideration;
+                            longTxn.AccruedInterest = longCalc.AccruedInterest;
+                            await _accountingEntry.LongBuy(securityBooking.Id, request.Id, user, longTxn, token, longCalc);
+                        }
+                    }
                     else
                         await _accountingEntry.LongplusSell(securityBooking.Id, request.Id, user, securityTransaction, token, securityBooking);
                     break;

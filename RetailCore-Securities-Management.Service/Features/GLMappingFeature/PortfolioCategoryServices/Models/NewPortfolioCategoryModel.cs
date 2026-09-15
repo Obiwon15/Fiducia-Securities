@@ -48,6 +48,8 @@ namespace RetailCore_Securities_Management.Service.Features.GLMappingFeature.Por
         
         public string ShortSaleHoldingAccount { get; set; }
         public string ShortSaleHoldingAccountName { get; set; }
+        public string ShortSaleFaceValueAccount { get; set; }      // SEC-284: short face value GL (optional)
+        public string ShortSaleFaceValueAccountName { get; set; }
         public string InterestExpenseAccount { get; set; }
         public string InterestExpenseAccountName { get; set; }
         public string AccruedInterestPayableAccount { get; set; }
