@@ -40,9 +40,17 @@ namespace Securities_Interest_Engine.Services
     ///   BookValue         = OpeningBV + DailyAmortization
     ///   Discount_Premium += DailyAmortization
     ///
-    /// EOD record inserted per booking into CouponAccrualAndAmortizationEods:
-    ///   Stores all computed amounts plus serialized journal request/response payloads.
-    ///   Idempotency: skip booking if a record already exists for SecurityBookingId + today.
+    /// Weekend / holiday catch-up (SEC-290):
+    ///   The orchestrator runs EOD on business days only, but interest accrues for every calendar
+    ///   day a holding is held. Each run therefore accrues one day at a time for every date after
+    ///   the holding's last accrual up to and including the business date (a Monday run accrues
+    ///   Sat, Sun and Mon), compounding EIR day by day. Gaps wider than MaxCatchUpDays are NOT
+    ///   accrued — they are skipped and flagged for review (a stale holding, not a weekend).
+    ///
+    /// EOD record inserted per booking per calendar day into CouponAccrualAndAmortizationEods:
+    ///   One row per accrued date with that day's amounts; the netted voucher payloads are stored
+    ///   on the business-date row only. Idempotency: skip booking if a record already exists for
+    ///   SecurityBookingId + business date; the latest earlier row is the "last accrual" marker.
     /// </summary>
     public class InterestEngineService : IInterestEngineService
     {
@@ -62,6 +70,15 @@ namespace Securities_Interest_Engine.Services
         // amortised and NO journal is posted, so garbage (e.g. a booking seeded to ~₦1e17) cannot
         // contaminate the GL with a trillion-naira accrual. Mirrors the snapshot's plausibility guard.
         private const decimal MaxPlausibleBookValue = 100_000_000_000_000m; // ₦100 trillion
+        // SEC-290 catch-up ceiling. A holding that has not accrued for longer than this is a data problem
+        // (long outage, migrated position), not a skipped weekend: its back-interest must be reviewed before
+        // it reaches the GL, so the engine skips-and-flags it instead of silently posting weeks of interest.
+        // Override per environment with INTEREST_ENGINE_MAX_CATCHUP_DAYS (e.g. to backfill after an outage).
+        private const int DefaultMaxCatchUpDays = 10;
+        private static int MaxCatchUpDays =>
+            int.TryParse(Environment.GetEnvironmentVariable(EnvNames.InterestEngineMaxCatchUpDays), out var days) && days > 0
+                ? days
+                : DefaultMaxCatchUpDays;
         // Max seconds to wait for the system-user auth token before failing the run fast.
         private const int AuthTimeoutSeconds = 45;
 
@@ -281,17 +298,36 @@ namespace Securities_Interest_Engine.Services
                         }
 
                         // ── Compute daily amounts ────────────────────────────────
-                        var dayFraction = GetDayFraction(product.CountBasis, businessDate.Year);
+                        // SEC-290: interest accrues for every calendar day a holding is held, but EOD runs
+                        // once per business date and the orchestrator skips weekends/holidays. So accrue one
+                        // day at a time for every date after the holding's last accrual up to and including
+                        // the business date: a Monday run after a skipped weekend accrues Sat, Sun and Mon;
+                        // a plain weekday accrues one day; a holding's first-ever accrual (no prior record)
+                        // is a single day — the original behaviour. Each day's opening book value is the
+                        // previous day's closing value, so EIR interest compounds exactly as it would have
+                        // had EOD run every day, and the day fraction is taken per date (leap-year safe).
+                        DateOnly? priorAccrualDate = lastAccrualByBooking.TryGetValue(booking.Id, out var prior)
+                            ? prior
+                            : (DateOnly?)null;
+                        var daysOutstanding = OutstandingAccrualDays(priorAccrualDate, businessDate);
 
-                        // SEC-290: calendar days to accrue this run = days since the last accrual, so a
-                        // Monday run after a skipped weekend accrues Sat+Sun+Mon. A holding's first-ever
-                        // accrual (no prior record) falls back to a single day — the original behavior.
-                        var daysToAccrue = lastAccrualByBooking.TryGetValue(booking.Id, out var priorAccrualDate)
-                            ? Math.Max(1, businessDate.DayNumber - priorAccrualDate.DayNumber)
-                            : 1;
-                        // Scale the per-day basis fraction by the elapsed days; every amount derived from
-                        // dayFraction below (coupon accrual and EIR interest) then covers the whole gap.
-                        dayFraction *= daysToAccrue;
+                        // Gap guard — see MaxCatchUpDays. Skip-and-flag rather than post an unreviewed backlog.
+                        if (daysOutstanding > MaxCatchUpDays)
+                        {
+                            var reason =
+                                $"Holding last accrued on {priorAccrualDate:yyyy-MM-dd}; {daysOutstanding} calendar " +
+                                $"day(s) are outstanding, above the catch-up ceiling of {MaxCatchUpDays}. Skipped: not " +
+                                "accrued and no journal posted — review the gap (missed EOD runs / migrated holding) " +
+                                $"and backfill, or raise {EnvNames.InterestEngineMaxCatchUpDays}.";
+                            _logger.LogError(
+                                "Interest Engine: {Reason} BookingId: {BookingId}, RunId: {RunId}",
+                                reason, booking.Id, model.eocRunId);
+                            logObjects.Add(BuildFailureLog(booking, product, "Accrual Gap Guard", reason));
+                            failedCount++;
+                            continue;
+                        }
+
+                        var accrualDates = AccrualDatesEndingOn(businessDate, daysOutstanding);
                         var openingBV = booking.BookValue != 0 ? booking.BookValue : booking.Consideration;
 
                         // Sanity guard — refuse to amortise an implausible book value. A booking seeded
@@ -313,77 +349,55 @@ namespace Securities_Interest_Engine.Services
                         }
 
                         // CouponRate is stored as a percentage (e.g. 10 for 10%) — divide by 100.
+                        // PortfolioEIR is stored as a decimal fraction (e.g. 0.08 for 8%); if not yet
+                        // computed, each day is treated as at-par: EIR interest = coupon, amortization = 0.
                         var couponRate = (product.CouponRate ?? (decimal?)booking.CouponRate) ?? 0m;
-                        var dailyCouponAccrual =
-                            Math.Round(booking.FaceValue * (couponRate / 100m) * dayFraction, 2);
+                        var days = ComputeDailyAccruals(booking, product, accrualDates, openingBV, couponRate);
 
-                        // PortfolioEIR is stored as a decimal fraction (e.g. 0.08 for 8%).
-                        // If not yet computed, treat as at-par: EIR interest = coupon, amortization = 0.
-                        decimal dailyEirInterest;
-                        decimal dailyAmortization;
+                        // Run totals — what the netted vouchers post and what the booking moves by. The
+                        // per-day breakdown is kept as one EOD row per calendar day (see PostAccrualGroup).
+                        var totalCouponAccrual = days.Sum(d => d.CouponAccrual);
+                        var totalEirInterest = days.Sum(d => d.EirInterest);
+                        var totalAmortization = days.Sum(d => d.Amortization);
+                        var closingBV = days[^1].ClosingBV;
 
-                        if (booking.PortfolioEIR > 0)
-                        {
-                            dailyEirInterest =
-                                Math.Round(openingBV * booking.PortfolioEIR * dayFraction, 2);
-                            dailyAmortization =
-                                Math.Round(dailyEirInterest - dailyCouponAccrual, 2);
-                        }
-                        else
-                        {
-                            dailyEirInterest = dailyCouponAccrual;
-                            dailyAmortization = 0m;
-                        }
-
-                        var closingBV = openingBV + dailyAmortization;
-
-                        // True-up on the maturity date: "At maturity: Book Value = Face Value.
-                        // Always." (PRD). The formula-driven amortization converges toward Face
-                        // Value but can leave a few cents of rounding drift over the life of the
-                        // bond — the final day's amortization absorbs whatever remains so the
-                        // Maturity Engine redeems against an exact, not approximate, book value.
-                        if (businessDate >= product.MaturityDate)
-                        {
-                            dailyAmortization = booking.FaceValue - openingBV;
-                            closingBV = booking.FaceValue;
-                            dailyEirInterest = dailyCouponAccrual + dailyAmortization;
-                        }
-
-                        if (dailyCouponAccrual < MinAmortizationThreshold)
+                        if (totalCouponAccrual < MinAmortizationThreshold)
                         {
                             _logger.LogInformation(
-                                "Interest Engine: DailyCouponAccrual {Amount} below threshold for " +
-                                "BookingId: {BookingId} — inserting zero record, no journal posted",
-                                dailyCouponAccrual, booking.Id);
+                                "Interest Engine: CouponAccrual {Amount} below threshold for " +
+                                "BookingId: {BookingId} — inserting zero record(s), no journal posted",
+                                totalCouponAccrual, booking.Id);
 
-                            eodRecordsToInsert.Add(BuildEodRecord(
-                                booking, businessDate, openingBV, dailyCouponAccrual,
-                                dailyEirInterest, dailyAmortization, closingBV,
-                                couponAccrualJournalRequest: null,
-                                couponAccrualJournalResponse: null,
-                                amortizationJournalPosted: false,
-                                amortizationJournalRequest: null,
-                                amortizationJournalResponse: null,
-                                eodUser, model));
+                            foreach (var day in days)
+                                eodRecordsToInsert.Add(BuildEodRecord(
+                                    booking, day.Date, day.OpeningBV, day.CouponAccrual,
+                                    day.EirInterest, day.Amortization, day.ClosingBV,
+                                    couponAccrualJournalRequest: null,
+                                    couponAccrualJournalResponse: null,
+                                    amortizationJournalPosted: false,
+                                    amortizationJournalRequest: null,
+                                    amortizationJournalResponse: null,
+                                    eodUser, model));
 
                             logObjects.Add(BuildProcessedLog(booking, product, "Coupon Accrual (below threshold)",
-                                "Skipped", dailyCouponAccrual, null, null));
+                                "Skipped", totalCouponAccrual, null, null));
                             successCount++;
                             continue;
                         }
 
                         // Postable holding — its lines are batched into a consolidated voucher in Phase 2.
-                        var absAmort = Math.Abs(dailyAmortization);
+                        var absAmort = Math.Abs(totalAmortization);
                         plans.Add(new AccrualPlan(
-                            booking, product, openingBV, dailyCouponAccrual, dailyEirInterest,
-                            dailyAmortization, closingBV,
+                            booking, product, openingBV, totalCouponAccrual, totalEirInterest,
+                            totalAmortization, closingBV,
                             glMapping.CouponRecievableAccount!, interestIncomeAccount!,
                             HasAmort: absAmort >= MinAmortizationThreshold,
-                            IsPremium: dailyAmortization < 0,
+                            IsPremium: totalAmortization < 0,
                             AbsAmort: absAmort,
                             PremiumAccount: !string.IsNullOrWhiteSpace(glMapping.PremiumAccount)
                                 ? glMapping.PremiumAccount : glMapping.Discount_PremiumAccount,
-                            DiscountAccount: glMapping.Discount_PremiumAccount));
+                            DiscountAccount: glMapping.Discount_PremiumAccount,
+                            Days: days));
                     }
                     catch (Exception ex)
                     {
@@ -521,7 +535,17 @@ namespace Securities_Interest_Engine.Services
             bool IsPremium,
             decimal AbsAmort,
             string PremiumAccount,
-            string DiscountAccount);
+            string DiscountAccount,
+            IReadOnlyList<DayAccrual> Days);
+
+        // One calendar day's accrual for a holding; OpeningBV chains from the previous day's ClosingBV.
+        private sealed record DayAccrual(
+            DateOnly Date,
+            decimal OpeningBV,
+            decimal CouponAccrual,
+            decimal EirInterest,
+            decimal Amortization,
+            decimal ClosingBV);
 
         // Posts ONE group (single currency, single GL-account set) as NETTED vouchers: a coupon voucher of
         // one DR CouponReceivable / CR InterestIncome line summing the group, then (only if any holding has a
@@ -552,13 +576,13 @@ namespace Securities_Interest_Engine.Services
             {
                 debitAccountNumber = group[0].CouponReceivableAccount,
                 debitAmount = couponTotal,
-                debitNarration = $"Accrued Coupon Receivable — {group.Count} holding(s) — {today:yyyy-MM-dd}"
+                debitNarration = $"Accrued Coupon Receivable — {group.Count} holding(s) — {PeriodLabel(group, today)}"
             });
             couponVoucher.AddCreditEntry(new Creditentry
             {
                 creditAccountNumber = group[0].InterestIncomeAccount,
                 creditAmount = couponTotal,
-                creditNarration = $"Coupon Interest Income — {group.Count} holding(s) — {today:yyyy-MM-dd}"
+                creditNarration = $"Coupon Interest Income — {group.Count} holding(s) — {PeriodLabel(group, today)}"
             });
             ValidateBalance(couponVoucher, "Coupon Accrual (netted)", Guid.Empty);
 
@@ -614,14 +638,26 @@ namespace Securities_Interest_Engine.Services
                 var couponRequestJson = SerializeCouponLines(p, today);
                 var amortRequestJson = (amortApplicable && amortOk) ? SerializeAmortLines(p, today) : null;
 
-                eodRecords.Add(BuildEodRecord(
-                    booking, today, p.OpeningBV, p.DailyCouponAccrual, p.DailyEirInterest,
-                    amortOk ? p.DailyAmortization : 0m,
-                    amortOk ? p.ClosingBV : p.OpeningBV,
-                    couponRequestJson, couponResponseJson,
-                    amortizationJournalPosted: amortApplicable && amortOk,
-                    amortRequestJson, amortResponseJson,
-                    eodUser, model));
+                // One EOD row per calendar day covered by this run (SEC-290): the per-day breakdown is the
+                // audit trail and tomorrow's "last accrual" marker. The voucher payloads are stored on the
+                // business-date row only — they are one netted post for the whole span, not one per day.
+                var businessDateRow = p.Days[^1];
+                foreach (var day in p.Days)
+                {
+                    var isBusinessDateRow = ReferenceEquals(day, businessDateRow);
+                    eodRecords.Add(BuildEodRecord(
+                        booking, day.Date,
+                        amortOk ? day.OpeningBV : p.OpeningBV,
+                        day.CouponAccrual, day.EirInterest,
+                        amortOk ? day.Amortization : 0m,
+                        amortOk ? day.ClosingBV : p.OpeningBV,
+                        isBusinessDateRow ? couponRequestJson : null,
+                        isBusinessDateRow ? couponResponseJson : null,
+                        amortizationJournalPosted: isBusinessDateRow && amortApplicable && amortOk,
+                        isBusinessDateRow ? amortRequestJson : null,
+                        isBusinessDateRow ? amortResponseJson : null,
+                        eodUser, model));
+                }
 
                 logObjects.Add(BuildProcessedLog(booking, p.Product, "Coupon Accrual / Amortization",
                     "Processed", p.DailyCouponAccrual, couponRequestJson, couponResponseJson));
@@ -662,13 +698,13 @@ namespace Securities_Interest_Engine.Services
                 {
                     debitAccountNumber = plans[0].InterestIncomeAccount,
                     debitAmount = amortTotal,
-                    debitNarration = $"Premium Amortization — {plans.Count} holding(s) — {today:yyyy-MM-dd}"
+                    debitNarration = $"Premium Amortization — {plans.Count} holding(s) — {PeriodLabel(plans, today)}"
                 });
                 voucher.AddCreditEntry(new Creditentry
                 {
                     creditAccountNumber = plans[0].PremiumAccount,
                     creditAmount = amortTotal,
-                    creditNarration = $"Premium Ledger Reduction — {plans.Count} holding(s) — {today:yyyy-MM-dd}"
+                    creditNarration = $"Premium Ledger Reduction — {plans.Count} holding(s) — {PeriodLabel(plans, today)}"
                 });
             }
             else
@@ -678,13 +714,13 @@ namespace Securities_Interest_Engine.Services
                 {
                     debitAccountNumber = plans[0].DiscountAccount,
                     debitAmount = amortTotal,
-                    debitNarration = $"Discount Accretion — {plans.Count} holding(s) — {today:yyyy-MM-dd}"
+                    debitNarration = $"Discount Accretion — {plans.Count} holding(s) — {PeriodLabel(plans, today)}"
                 });
                 voucher.AddCreditEntry(new Creditentry
                 {
                     creditAccountNumber = plans[0].InterestIncomeAccount,
                     creditAmount = amortTotal,
-                    creditNarration = $"Discount Accretion Income — {plans.Count} holding(s) — {today:yyyy-MM-dd}"
+                    creditNarration = $"Discount Accretion Income — {plans.Count} holding(s) — {PeriodLabel(plans, today)}"
                 });
             }
             ValidateBalance(voucher, label + " (netted)", Guid.Empty);
@@ -714,7 +750,7 @@ namespace Securities_Interest_Engine.Services
             {
                 requestId = requestId,
                 currencyCode = plans.Count > 0 ? (plans[0].Booking.Currency ?? "NGN") : "NGN",
-                reconciliationRemarks = $"{label} (batch × {plans.Count}) — {today:yyyy-MM-dd}",
+                reconciliationRemarks = $"{label} (batch × {plans.Count}) — {PeriodLabel(plans, today)}",
                 transactionCategory = TransactionCategory.SI,
                 transactionSubSource = TransactionSubSource.PURCHASEOFSECURITIES,
                 valueDate = today,
@@ -745,6 +781,8 @@ namespace Securities_Interest_Engine.Services
             {
                 type = "CouponAccrual",
                 valueDate = today.ToString("yyyy-MM-dd"),
+                daysAccrued = p.Days.Count,
+                periodStart = p.Days[0].Date.ToString("yyyy-MM-dd"),
                 amount = p.DailyCouponAccrual,
                 debit = new { account = p.CouponReceivableAccount, amount = p.DailyCouponAccrual },
                 credit = new { account = p.InterestIncomeAccount, amount = p.DailyCouponAccrual }
@@ -812,6 +850,76 @@ namespace Securities_Interest_Engine.Services
                 Created_At = DateTime.UtcNow,
                 Updated_At = DateTime.UtcNow
             };
+        }
+
+        // ── SEC-290 catch-up helpers ─────────────────────────────────────────
+
+        // Calendar days this run must accrue: every date after the last accrual up to the business date.
+        // No prior accrual (first run), or a prior accrual on/after the business date (a re-run for an
+        // older date), means exactly one day — the business date itself.
+        private static int OutstandingAccrualDays(DateOnly? lastAccrualDate, DateOnly businessDate) =>
+            lastAccrualDate is null
+                ? 1
+                : Math.Max(1, businessDate.DayNumber - lastAccrualDate.Value.DayNumber);
+
+        private static List<DateOnly> AccrualDatesEndingOn(DateOnly businessDate, int days)
+        {
+            var dates = new List<DateOnly>(days);
+            for (var offset = days - 1; offset >= 0; offset--)
+                dates.Add(businessDate.AddDays(-offset));
+            return dates;
+        }
+
+        // Walks the dates in order, compounding: each day's EIR interest is taken on the previous day's
+        // closing book value, and the maturity true-up ("At maturity: Book Value = Face Value. Always.")
+        // fires on the maturity date itself even when that date fell inside a skipped weekend, then
+        // holds the book value at face for every later date.
+        private static List<DayAccrual> ComputeDailyAccruals(
+            SecurityBooking booking, Product product, IReadOnlyList<DateOnly> dates,
+            decimal openingBV, decimal couponRate)
+        {
+            var days = new List<DayAccrual>(dates.Count);
+            var bv = openingBV;
+            foreach (var date in dates)
+            {
+                var dayFraction = GetDayFraction(product.CountBasis, date.Year);
+                var coupon = Math.Round(booking.FaceValue * (couponRate / 100m) * dayFraction, 2);
+
+                decimal eir, amort;
+                if (booking.PortfolioEIR > 0)
+                {
+                    eir = Math.Round(bv * booking.PortfolioEIR * dayFraction, 2);
+                    amort = Math.Round(eir - coupon, 2);
+                }
+                else
+                {
+                    eir = coupon;
+                    amort = 0m;
+                }
+                var closing = bv + amort;
+
+                if (date >= product.MaturityDate)
+                {
+                    amort = booking.FaceValue - bv;
+                    closing = booking.FaceValue;
+                    eir = coupon + amort;
+                }
+
+                days.Add(new DayAccrual(date, bv, coupon, eir, amort, closing));
+                bv = closing;
+            }
+            return days;
+        }
+
+        // Ledger-line date label: the business date alone for a normal single-day run, or the span when
+        // the run is catching up skipped days, so a larger-than-usual amount explains itself on the ledger.
+        private static string PeriodLabel(IEnumerable<AccrualPlan> plans, DateOnly today)
+        {
+            var start = plans.Select(p => p.Days[0].Date).DefaultIfEmpty(today).Min();
+            var span = today.DayNumber - start.DayNumber + 1;
+            return span <= 1
+                ? today.ToString("yyyy-MM-dd")
+                : $"{start:yyyy-MM-dd} to {today:yyyy-MM-dd} ({span} days)";
         }
 
         private static decimal GetDayFraction(CountBasis basis, int year)
