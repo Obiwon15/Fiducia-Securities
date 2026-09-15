@@ -201,6 +201,33 @@ namespace RetailCore_Securities_Management.Service.Features.MarkToMarketFeature
             return new AppResponse<bool>(true, $"Security booking {rejectrecord.RequestType.ToString()} rejected", null);
         }
 
+        public async Task<AppResponse<Guid>> WithdrawRequest(Guid requestId, AppUser user)
+        {
+            var record = await _repoRequest.GetByIdAsync(requestId);
+            if (record is null)
+                throw new ValidationException("Request not found");
+
+            if (record.RequestStatus != RequestStatus.InReview && record.RequestStatus != RequestStatus.InIssue)
+                throw new ValidationException("Request must be in InReview or Rejected status to withdraw");
+
+            record.Updated_At = DateTime.UtcNow;
+            record.RequestStatus = RequestStatus.Draft;
+
+            await _repoRequest.UpdateAsync(record);
+
+            var description = $"MTM {record.RequestType.ToString()} request withdrawn (moved to draft) by {user.FullName}";
+            await _activitylogService.AddLog(new()
+            {
+                Description = description,
+                SecurityBookingId = null,
+                SecurityBookingRequestId = record.Id,
+                MakerId = user.UserId,
+                MakerName = user.FullName
+            });
+
+            return new AppResponse<Guid>(record.Id, "Request withdrawn and saved as draft", null);
+        }
+
         private async Task ApproveMTMCreation(MarkToMarketRequest request, AppUser user, string token = null)
         {
             var options = new JsonSerializerOptions { PropertyNamingPolicy = JsonNamingPolicy.CamelCase };

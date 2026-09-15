@@ -65,6 +65,14 @@ namespace RetailCore_Securities_Management.Api.Controllers
             return Ok(result);
         }
 
+        [HttpPut("withdraw-request/{id}")]
+        [ProducesResponseType(typeof(AppResponse<Guid>), 200)]
+        public async Task<IActionResult> WithdrawRequest([FromRoute] Guid id)
+        {
+            var result = await _markToMarketService.WithdrawRequest(id, CurrentUser);
+            return Ok(result);
+        }
+
         [HttpPost("validate")]
         public async Task<IActionResult> Simulate([FromBody] List<MarkToMarketModel> model)
         {

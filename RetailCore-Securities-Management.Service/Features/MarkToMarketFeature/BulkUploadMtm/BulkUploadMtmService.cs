@@ -223,14 +223,10 @@ namespace RetailCore_Securities_Management.Service.Features.MarkToMarketFeature.
             if (response.NewPrice.HasValue && Math.Abs(response.NewPrice.Value) > maxPrice)
                 response.Errors.Add($"New price must not exceed {maxPrice:N0}.");
 
+            // Only today or a future date is allowed — backdating is the only date restriction here.
             var today = DateOnly.FromDateTime(DateTime.UtcNow);
-            if (item.RevaluationDate != default)
-            {
-                if (item.RevaluationDate > today)
-                    response.Errors.Add(BulkMtmImportResponseModel.FutureValuationDateError);
-                else if (item.RevaluationDate < today)
-                    response.Errors.Add(BulkMtmImportResponseModel.BackdatedValuationDateError);
-            }
+            if (item.RevaluationDate != default && item.RevaluationDate < today)
+                response.Errors.Add(BulkMtmImportResponseModel.BackdatedValuationDateError);
 
             var product = await _repoProduct.GetBy(x => x.SecurityName == item.ProductName || x.InstrumentName == item.ProductName);
             if (product is null)

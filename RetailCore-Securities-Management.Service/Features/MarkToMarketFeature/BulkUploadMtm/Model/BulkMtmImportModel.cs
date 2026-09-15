@@ -30,9 +30,6 @@ namespace RetailCore_Securities_Management.Service.Features.MarkToMarketFeature.
         public const string DuplicateValuationDateError =
             "Duplicate valuation date is not allowed for the same instrument";
 
-        public const string FutureValuationDateError =
-            "Future valuation date is not allowed";
-
         public const string BackdatedValuationDateError =
             "Backdated valuation date is not allowed";
 

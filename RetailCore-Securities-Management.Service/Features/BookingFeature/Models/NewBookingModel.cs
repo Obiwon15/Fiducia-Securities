@@ -120,6 +120,16 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature.Model
                     result.Add(new ValidationResult("Product Type is required", new[] { nameof(ProductType) }));
                 }
 
+                // AMC (Amortised Cost / Held-to-Maturity) instruments are held to maturity and are
+                // never eligible for sale — applies to both Counterparty and Customer transactions.
+                if (BookingTransactionType == BookingTransactionType.Sell
+                    && Portfolio_Type_Category == Domain.Common.Portfolio_Type_Category.Amortized_Cost)
+                {
+                    result.Add(new ValidationResult(
+                        "Sell is not allowed for AMC (Amortised Cost / Held-to-Maturity) instruments.",
+                        new[] { nameof(Portfolio_Type_Category) }));
+                }
+
                 if (BookingTransactionType == BookingTransactionType.Sell
                     && BookingType == Domain.Entities.Booking.BookingType.Customer
                     && !IsCasaInterestBearingCustomerTrade())

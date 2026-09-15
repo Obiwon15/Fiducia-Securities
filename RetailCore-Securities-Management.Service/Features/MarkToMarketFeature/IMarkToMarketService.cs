@@ -23,5 +23,6 @@ namespace RetailCore_Securities_Management.Service.Features.MarkToMarketFeature
         Task<AppResponse<MarkToMarketRequest>> GetMtmRequest(Guid requestId);
         Task<AppResponse<object>> RequestStats(MarkToMarketFilter filter, AppUser user);
         Task<AppResponse<bool>> Delete(Guid requestId, AppUser user);
+        Task<AppResponse<Guid>> WithdrawRequest(Guid requestId, AppUser user);
     }
 }
