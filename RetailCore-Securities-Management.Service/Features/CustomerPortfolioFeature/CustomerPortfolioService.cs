@@ -59,7 +59,14 @@ namespace RetailCore_Securities_Management.Service.Features.CustomerPortfolioFea
             if (parentPortfolio is null)
                 throw new ValidationException("Customer portfolio not found");
 
-            var subAccountExists = await _repoSubAccount.GetBy(s => s.Name.ToLower().Trim() == model.Name.ToLower().Trim() && s.CustomerPortfolioId == parentPortfolio.Id);
+            // Validate AccountNumber is present (belt-and-suspenders alongside the DTO attribute)
+            if (string.IsNullOrWhiteSpace(model.AccountNumber))
+                throw new ValidationException("Account Number is required");
+
+            // A pending (InReview) request for the same name under the same portfolio is also a duplicate
+            var subAccountExists = await _repoSubAccount.GetBy(s =>
+                s.Name.ToLower().Trim() == model.Name.ToLower().Trim() &&
+                s.CustomerPortfolioId == parentPortfolio.Id);
             if (subAccountExists is not null)
                 throw new ValidationException($"A sub-account with the name '{model.Name}' already exists.");
 
@@ -67,7 +74,9 @@ namespace RetailCore_Securities_Management.Service.Features.CustomerPortfolioFea
 
             var request = new SubAccountRequest();
             CustomerPortfolioMappers.SubAccountRequestMapping(model, parentPortfolio, RequestType.Create, "Creation", user, options, request);
-            request.RequestStatus = RequestStatus.Approved;
+
+            // Submit for authorizer review — no SubAccount entity is created at this stage
+            request.RequestStatus = RequestStatus.InReview; 
             request.Approved_By = user.FullName;
             request.Approved_By_Id = user.UserId;
             request.Approved_By_Branch_Id = user.BranchCode;
@@ -76,21 +85,14 @@ namespace RetailCore_Securities_Management.Service.Features.CustomerPortfolioFea
 
             await _repoSubAccountRequest.AddAsync(request);
 
-            var subAccount = CustomerPortfolioMappers.BuildSubAccount(model, request.RequestId);
-            subAccount.CustomerPortfolioId = parentPortfolio.Id;
-            subAccount.Created_By = user.FullName;
-            subAccount.Created_By_Id = user.UserId;
-            subAccount.Created_By_Branch = user.Branch;
-            subAccount.Created_By_BranchName = user.BranchName;
-            subAccount.ApprovedOn = DateTime.UtcNow;
-            subAccount.Approved_By = user.FullName;
-            subAccount.Approved_By_Id = user.UserId;
-            subAccount.Approved_By_Branch_Id = user.BranchCode;
-            subAccount.Approved_By_BranchName = user.BranchName;
+            await _activitylogService.AddLog(new()
+            {
+                Description = $"Sub-account creation request submitted for '{model.Name}' by {user.FullName}. Awaiting authorizer approval.",
+                CustomerPortfolioId = parentPortfolio.Id,
+                CustomerPortfolioRequestId = null
+            });
 
-            await _repoSubAccount.AddAsync(subAccount);
-
-            return new AppResponse<Guid>(subAccount.Id, "Sub account created", null);
+            return new AppResponse<Guid>(request.Id, "Sub-account creation request submitted for review", null);
         }
 
         public async Task<AppResponse<Guid>> EditCustomerPortfolio(Guid custprotId, CustomerPortfolioModel model, AppUser user)

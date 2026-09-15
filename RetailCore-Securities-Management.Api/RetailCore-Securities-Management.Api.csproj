@@ -6,6 +6,7 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <RootNamespace>RetailCore_Securities_Management.Api</RootNamespace>
     <DockerDefaultTargetOS>Linux</DockerDefaultTargetOS>
+    <UserSecretsId>fbd589b2-ea9d-42a3-944f-49ecc3597d06</UserSecretsId>
   </PropertyGroup>
 
   <ItemGroup>

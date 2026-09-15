@@ -85,5 +85,36 @@ namespace RetailCore_Securities_Management.Api.Controllers.v1
 
             return Ok(result);
         }
+
+        // ─────────────────────────────────────────────────────────────
+        // Sub-Account Request — Maker-Checker endpoints
+        // ─────────────────────────────────────────────────────────────
+
+        /// <summary>
+        /// Authorizer approves a pending sub-account creation request.
+        /// Provisions the SubAccount and binds the selected AccountNumber as its
+        /// default debit/credit trade posting account.
+        /// </summary>
+        [Permission(InvestmentPermissions.APPROVE_CUSTOMER_PORTFOLIO)]
+        [HttpPut("subaccount/approve/{id}")]
+        [ProducesResponseType(typeof(AppResponse<bool>), 200)]
+        public async Task<IActionResult> ApproveSubAccount([FromRoute] Guid id)
+        {
+            var result = await _service.ApproveSubAccountRequest(id, CurrentUser);
+            return Ok(result);
+        }
+
+        /// <summary>
+        /// Authorizer rejects a pending sub-account creation request.
+        /// No SubAccount is created; the request is marked Rejected with audit notes.
+        /// </summary>
+        [Permission(InvestmentPermissions.APPROVE_CUSTOMER_PORTFOLIO)]
+        [HttpPut("subaccount/reject/{id}")]
+        [ProducesResponseType(typeof(AppResponse<bool>), 200)]
+        public async Task<IActionResult> RejectSubAccount([FromRoute] Guid id, [FromBody] RejectRequestModel model)
+        {
+            var result = await _service.RejectSubAccountRequest(id, CurrentUser, model);
+            return Ok(result);
+        }
     }
 }
