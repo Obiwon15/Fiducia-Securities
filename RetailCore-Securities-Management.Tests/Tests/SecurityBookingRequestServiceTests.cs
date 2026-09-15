@@ -116,26 +116,27 @@ namespace RetailCore_Securities_Management.Tests.Tests
             WireAncillaries();
 
             _service = new SecurityBookingRequestService(
-                _bookingRepo.Object,
-                _requestRepo.Object,
-                _activityLog.Object,
-                _productRepo.Object,
-                _accountEntry.Object,
-                _calculator.Object,
-                _txnRepo.Object,
-                _subAccountRepo.Object,
-                _couponScheduleRepo.Object,
-                _customerBookingRepo.Object,
-                _discountCalc.Object,
-                _pledgeRepo.Object,
-                _journalPost.Object,
-                _portfolioCategoryRepo.Object,
-                _customerPortfolioService.Object,
-                _discountAccountEntry.Object,
-                _httpHelper.Object,
-                _logger.Object,
-                _customerTradeService.Object,
-                NewInMemoryDbContext());
+                new SecurityBookingRequestServiceDependencies(
+                    securityBookingRepository: _bookingRepo.Object,
+                    securityBookingRequestRepository: _requestRepo.Object,
+                    repoProduct: _productRepo.Object,
+                    repoTransaction: _txnRepo.Object,
+                    repoSubAccount: _subAccountRepo.Object,
+                    securityCouponDates: _couponScheduleRepo.Object,
+                    customerBooking: _customerBookingRepo.Object,
+                    repoPledgeInstruments: _pledgeRepo.Object,
+                    repoPortfolioCategory: _portfolioCategoryRepo.Object,
+                    activitylogService: _activityLog.Object,
+                    accountingEntry: _accountEntry.Object,
+                    discountAccountEntry: _discountAccountEntry.Object,
+                    calculator: _calculator.Object,
+                    discountCalc: _discountCalc.Object,
+                    journalPostService: _journalPost.Object,
+                    customerPortfolioService: _customerPortfolioService.Object,
+                    customerTradeService: _customerTradeService.Object,
+                    httpHelper: _httpHelper.Object,
+                    logger: _logger.Object,
+                    dbContext: NewInMemoryDbContext()));
         }
 
         // The service's ApproveRequest wraps its work in a DB transaction, but only on a relational
