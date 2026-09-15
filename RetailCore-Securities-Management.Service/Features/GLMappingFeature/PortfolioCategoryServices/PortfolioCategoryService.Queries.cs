@@ -105,6 +105,8 @@ namespace RetailCore_Securities_Management.Service.Features.GLMappingFeature.Por
                 DiscountConsiderationAccountName = record.DiscountConsiderationAccountName,
                 ShortSaleHoldingAccount = record.ShortSaleHoldingAccount,
                 ShortSaleHoldingAccountName = record.ShortSaleHoldingAccountName,
+                ShortSaleFaceValueAccount = record.ShortSaleFaceValueAccount,
+                ShortSaleFaceValueAccountName = record.ShortSaleFaceValueAccountName,
                 InterestExpenseAccount = record.InterestExpenseAccount,
                 InterestExpenseAccountName = record.InterestExpenseAccountName,
                 AccruedInterestPayableAccount = record.AccruedInterestPayableAccount,

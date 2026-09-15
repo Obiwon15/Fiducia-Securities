@@ -277,7 +277,7 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
             // Per Dome Doc: "Credit Short Securities – Face Value ₦400,000,000"
             journal.AddCreditEntry(new()
             {
-                creditAccountNumber = glMapping.NewInvestmentAccount,
+                creditAccountNumber = ShortFaceValueGl(glMapping), // SEC-284: short face value → dedicated Short Sale Face Value GL (was NewInvestmentAccount, the long GL)
                 creditAmount = AsPositive(transaction.FaceValue),
                 creditNarration = $"Short Securities Face Value, {bookingInfo.SecurityName}{Suf(bookingInfo, "S")}"
             });

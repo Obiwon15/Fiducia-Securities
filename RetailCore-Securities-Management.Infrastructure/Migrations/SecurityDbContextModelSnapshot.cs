@@ -3673,6 +3673,12 @@ namespace RetailCore_Securities_Management.Infrastructure.Migrations
                     b.Property<string>("ReserveAccountName")
                         .HasColumnType("text");
 
+                    b.Property<string>("ShortSaleFaceValueAccount")
+                        .HasColumnType("text");
+
+                    b.Property<string>("ShortSaleFaceValueAccountName")
+                        .HasColumnType("text");
+
                     b.Property<string>("ShortSaleHoldingAccount")
                         .HasColumnType("text");
 
