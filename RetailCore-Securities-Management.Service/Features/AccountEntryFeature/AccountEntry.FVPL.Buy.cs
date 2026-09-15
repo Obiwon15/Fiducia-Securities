@@ -523,7 +523,7 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
 
             journal.AddDebitEntry(new()
             {
-                debitAccountNumber = ShortFaceValueGl(glMapping), // SEC-284: reverse the short via the Short Sale Face Value GL (was NewInvestmentAccount, the long GL)
+                debitAccountNumber = ShortFaceValueGl(glMapping),
                 //debitAmount = bookingInfo.FaceValue,
                 debitAmount = AsPositive(st.FaceValue),
                 debitNarration = $"Face value for short buy {bookingInfo.SecurityName}{Suf(bookingInfo, "B")}"
