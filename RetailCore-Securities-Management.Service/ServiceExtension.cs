@@ -69,6 +69,9 @@ namespace RetailCore_Securities_Management.Service
 
             services.AddTransient<ISecurityActivityLogService, SecurityActivityLogService>();
             services.AddTransient<ISecurityBookingService, SecurityBookingService>();
+            // Registered alongside the service it feeds: SecurityBookingRequestService takes
+            // its collaborators as this single object rather than twenty parameters.
+            services.AddTransient<SecurityBookingRequestServiceDependencies>();
             services.AddTransient<ISecurityBookingRequestService, SecurityBookingRequestService>();
             services.AddTransient<IBondCalculationService, BondCalculationService>();
             services.AddTransient<IAccountEntry, AccountEntry>();
