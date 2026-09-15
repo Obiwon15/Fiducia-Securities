@@ -116,7 +116,6 @@ namespace RetailCore_Securities_Management.Service.Features.CustomerPortfolioReq
             anaytics.Add("R", records.Count(c => c.RequestStatus == RequestStatus.InIssue));
 
             return new AppResponse<object>(anaytics, "Stats");
-
         }
 
 

@@ -62,4 +62,12 @@ namespace RetailCore_Securities_Management.Service.Features.CustomerPortfolioFea
         public decimal Amount { get; set; }
         public Guid? RequestId { get; set; }
     }
+
+    public class SubAccountStatistics
+    {
+        public decimal TotalPortfolioHolding { get; set; }
+        public int Approved { get; set; }
+        public int InReview { get; set; }
+        public int InIssue { get; set; }
+    }
 }
