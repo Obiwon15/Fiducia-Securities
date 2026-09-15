@@ -378,5 +378,145 @@ namespace RetailCore_Securities_Management.Service.Features.CustomerPortfolioReq
         //    string portfolioId = $"{firstName.Substring(0, 3).ToUpper()}{lastName.Substring(0, 3).ToUpper()}{count + 1:D4}";
         //    return portfolioId;
         //}
+
+        /// <summary>
+        /// Authorizer approves a pending sub-account creation request.
+        /// The SubAccount entity is created here — not at submission time.
+        /// The selected AccountNumber is bound as the default trading account.
+        /// </summary>
+        public async Task<AppResponse<bool>> ApproveSubAccountRequest(Guid requestId, AppUser user)
+        {
+            var record = await _subRequestRepo.GetByIdAsync(requestId);
+
+            if (record is null)
+                throw new ValidationException("Sub-account request not found");
+
+            if (record.RequestStatus == RequestStatus.Draft)
+                throw new ValidationException("You cannot approve a request in draft status");
+
+            if (record.RequestStatus == RequestStatus.Approved)
+                throw new ValidationException("This sub-account request has already been approved");
+
+            if (record.RequestStatus == RequestStatus.InIssue)
+                throw new ValidationException("This sub-account request has already been rejected");
+
+            // Ensure the parent portfolio still exists
+            if (record.CustomerPortfolioId is null)
+                throw new ValidationException("No parent portfolio is linked to this request");
+
+            var parentPortfolio = await _customerPortfolioRepository.GetByIdAsync(record.CustomerPortfolioId.Value);
+            if (parentPortfolio is null)
+                throw new ValidationException("Parent customer portfolio not found");
+
+            // Deserialise the original submission payload from MetaInfo
+            var options = new JsonSerializerOptions { PropertyNamingPolicy = JsonNamingPolicy.CamelCase };
+            var model = JsonSerializer.Deserialize<AddSubAccountModel>(record.MetaInfo, options);
+
+            if (model is null)
+                throw new ValidationException("Request payload is invalid or corrupted");
+
+            // Race-condition guard: re-check for a duplicate name under the same portfolio
+            var subAccountExists = await _subAccountRepository.GetBy(s =>
+                s.Name.ToLower().Trim() == model.Name.ToLower().Trim() &&
+                s.CustomerPortfolioId == parentPortfolio.Id);
+
+            if (subAccountExists is not null)
+                throw new ValidationException($"A sub-account with the name '{model.Name}' already exists under this portfolio");
+
+            // Build the SubAccount entity and bind the AccountNumber as the default trading account
+            var subAccount = CustomerPortfolioMappers.BuildSubAccount(model, record.RequestId);
+            subAccount.CustomerPortfolioId = parentPortfolio.Id;
+            subAccount.Created_By = record.Created_By;
+            subAccount.Created_By_Id = record.Created_By_Id;
+            subAccount.Created_By_Branch = record.Created_By_Branch;
+            subAccount.Created_By_BranchName = record.Created_By_BranchName;
+            subAccount.ApprovedOn = DateTime.UtcNow;
+            subAccount.Approved_By = user.FullName;
+            subAccount.Approved_By_Id = user.UserId;
+            subAccount.Approved_By_Branch_Id = user.BranchCode;
+            subAccount.Approved_By_BranchName = user.BranchName;
+
+            await _subAccountRepository.AddAsync(subAccount);
+
+            // Mark the request as approved
+            record.RequestStatus = RequestStatus.Approved;
+            record.Approved_By = user.FullName;
+            record.Approved_By_Id = user.UserId;
+            record.Approved_By_Branch_Id = user.BranchCode;
+            record.Approved_By_BranchName = user.BranchName;
+            record.ApprovedOn = DateTime.UtcNow;
+            record.LastComment = $"Sub-account '{model.Name}' creation approved by {user.FullName}";
+            record.Updated_At = DateTime.UtcNow;
+
+            await _subRequestRepo.UpdateAsync(record);
+
+            await _activitylogService.AddLog(new()
+            {
+                Description = $"Sub-account '{subAccount.Name}' created and set Active. Account Number {subAccount.AccountNumber} linked as default trading account. Approved by {user.FullName}.",
+                CustomerPortfolioId = parentPortfolio.Id,
+                CustomerPortfolioRequestId = null,
+                InitiatorName = record.Created_By,
+                InitiatorId = record.Created_By_Id
+            });
+
+            return new AppResponse<bool>(true, $"Sub-account '{subAccount.Name}' approved and activated successfully", null);
+        }
+
+        /// <summary>
+        /// Authorizer rejects a pending sub-account creation request.
+        /// No SubAccount entity is created; the request is marked as rejected with audit notes.
+        /// </summary>
+        public async Task<AppResponse<bool>> RejectSubAccountRequest(Guid requestId, AppUser user, RejectRequestModel model)
+        {
+            var record = await _subRequestRepo.GetByIdAsync(requestId);
+
+            if (record is null)
+                throw new ValidationException("Sub-account request not found");
+
+            if (record.RequestStatus == RequestStatus.Draft)
+                throw new ValidationException("You cannot reject a request in draft status");
+
+            if (record.RequestStatus == RequestStatus.Approved)
+                throw new ValidationException("This sub-account request has already been approved");
+
+            if (record.RequestStatus == RequestStatus.InIssue)
+                throw new ValidationException("This sub-account request has already been rejected");
+
+            var routemsg = "";
+
+            record.RequestStatus = RequestStatus.InIssue;
+            record.Reason = model.Reason;
+            record.RecentlyUpdated = true;
+            record.RecentlyUpdatedMeta = model.RecentlyUpdatedMeta;
+            record.Approved_By = user.FullName;
+            record.Approved_By_Id = user.UserId;
+            record.Approved_By_Branch_Id = user.BranchCode;
+            record.Updated_At = DateTime.UtcNow;
+
+            // Support optional routing back to another initiator
+            if (model?.RouteTo?.UserId != null)
+            {
+                record.InitiatorId = model.RouteTo.UserId.Value;
+                record.InitiatorName = model.RouteTo.FullName ?? "";
+                record.Updated_At = DateTime.UtcNow;
+                routemsg = $" and routed to {model.RouteTo.FullName}";
+            }
+
+            var rejectMsg = $"Sub-account creation request rejected by {user.FullName}{routemsg}. Reason: {model.Reason}";
+            record.LastComment = rejectMsg;
+
+            await _subRequestRepo.UpdateAsync(record);
+
+            await _activitylogService.AddLog(new()
+            {
+                Description = rejectMsg,
+                CustomerPortfolioId = record.CustomerPortfolioId,
+                CustomerPortfolioRequestId = null,
+                InitiatorName = record.Created_By,
+                InitiatorId = record.Created_By_Id
+            });
+
+            return new AppResponse<bool>(true, "Sub-account request rejected", null);
+        }
     }
 }
