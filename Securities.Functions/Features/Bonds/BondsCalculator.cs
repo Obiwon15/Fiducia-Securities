@@ -202,6 +202,20 @@ namespace Securities.Functions.Features.Bonds
             // Use BondCal (Financial.Yield) to solve for yield
             var portfolioEir = YieldRate(effectiveCleanPrice, couponRate, valuationDate, maturityDate, interval, countBasis);
 
+            // A premium position revalued close to maturity can legitimately solve to a
+            // non-positive yield (the remaining coupons no longer cover the premium paid) —
+            // that's correct bond math, not an error. But Financial.Price below throws its own
+            // uncaught "yld must be more than 0" exception for such a yield, so surface this as
+            // the same InvalidOperationException the PV-tolerance check below already throws,
+            // which both callers (SecurityBookingRequestService, EirRecomputeService) already
+            // handle as "EIR not persisted this time" rather than a hard failure.
+            if (portfolioEir <= 0)
+            {
+                throw new InvalidOperationException(
+                    $"Portfolio EIR validation failed. Computed yield ({portfolioEir:P4}) is not positive — " +
+                    $"the position's premium is not recoverable from its remaining coupons at this valuation date.");
+            }
+
             // Validation: recompute PV at the solved yield and check tolerance
             // Financial.Price returns clean price per 100 face at the given yield
             var couponRateDecimal = couponRate / 100m;
