@@ -81,6 +81,8 @@ namespace Securities_Interest_Engine.Services
                 : DefaultMaxCatchUpDays;
         // Max seconds to wait for the system-user auth token before failing the run fast.
         private const int AuthTimeoutSeconds = 45;
+        // ISO date format for the date labels on ledger lines and on the serialized audit JSON.
+        private const string IsoDateFormat = "yyyy-MM-dd";
 
         public InterestEngineService(
             ILogger<InterestEngineService> logger,
@@ -780,9 +782,9 @@ namespace Securities_Interest_Engine.Services
             JsonConvert.SerializeObject(new
             {
                 type = "CouponAccrual",
-                valueDate = today.ToString("yyyy-MM-dd"),
+                valueDate = today.ToString(IsoDateFormat),
                 daysAccrued = p.Days.Count,
-                periodStart = p.Days[0].Date.ToString("yyyy-MM-dd"),
+                periodStart = p.Days[0].Date.ToString(IsoDateFormat),
                 amount = p.DailyCouponAccrual,
                 debit = new { account = p.CouponReceivableAccount, amount = p.DailyCouponAccrual },
                 credit = new { account = p.InterestIncomeAccount, amount = p.DailyCouponAccrual }
@@ -793,7 +795,7 @@ namespace Securities_Interest_Engine.Services
                 ? (object)new
                 {
                     type = "PremiumAmortization",
-                    valueDate = today.ToString("yyyy-MM-dd"),
+                    valueDate = today.ToString(IsoDateFormat),
                     amount = p.AbsAmort,
                     debit = new { account = p.InterestIncomeAccount, amount = p.AbsAmort },
                     credit = new { account = p.PremiumAccount, amount = p.AbsAmort }
@@ -801,7 +803,7 @@ namespace Securities_Interest_Engine.Services
                 : new
                 {
                     type = "DiscountAccretion",
-                    valueDate = today.ToString("yyyy-MM-dd"),
+                    valueDate = today.ToString(IsoDateFormat),
                     amount = p.AbsAmort,
                     debit = new { account = p.DiscountAccount, amount = p.AbsAmort },
                     credit = new { account = p.InterestIncomeAccount, amount = p.AbsAmort }
@@ -918,7 +920,7 @@ namespace Securities_Interest_Engine.Services
             var start = plans.Select(p => p.Days[0].Date).DefaultIfEmpty(today).Min();
             var span = today.DayNumber - start.DayNumber + 1;
             return span <= 1
-                ? today.ToString("yyyy-MM-dd")
+                ? today.ToString(IsoDateFormat)
                 : $"{start:yyyy-MM-dd} to {today:yyyy-MM-dd} ({span} days)";
         }
 
