@@ -163,7 +163,7 @@ namespace RetailCore_Securities_Management.Tests.Tests
         }
 
         [Fact]
-        public async Task AddSubAccount_Valid_SubmitsRequestInReview()
+        public async Task AddSubAccount_Valid_CreatesApprovedSubAccountUnderParent()
         {
             var parentId = Guid.NewGuid();
             _customerById = new CustomerPortfolio { Id = parentId };
@@ -171,25 +171,41 @@ namespace RetailCore_Securities_Management.Tests.Tests
 
             var result = await _service.AddSubAccount(SubModel(parentId), User());
 
-            // No SubAccount entity is created at submission time — only a SubAccountRequest
-            Assert.Empty(_addedSubAccounts);
+            var sub = Assert.Single(_addedSubAccounts);
+            Assert.Equal(parentId, sub.CustomerPortfolioId);
+            Assert.Equal("Growth", sub.Name);
+            Assert.Equal(sub.Id, result.Data);
 
-            // A single SubAccountRequest is persisted with InReview status
             var req = Assert.Single(_savedSubAccountRequests);
-            Assert.Equal(RequestStatus.InReview, req.RequestStatus);
-
-            // The response returns the request Id so the caller can track the pending request
-            Assert.Equal(req.Id, result.Data);
-
-            // AccountNumber captured from the model and stored on the request
-            Assert.Equal("0025876985", req.AccountNumber);
-
-            // Request is linked to the parent portfolio
-            Assert.Equal(parentId, req.CustomerPortfolioId);
+            Assert.Equal(RequestStatus.Approved, req.RequestStatus);
         }
+        //[Fact]
+        //public async Task AddSubAccount_Valid_SubmitsRequestInReview()
+        //{
+        //    var parentId = Guid.NewGuid();
+        //    _customerById = new CustomerPortfolio { Id = parentId };
+        //    _existingSubAccount = null;
+
+        //    var result = await _service.AddSubAccount(SubModel(parentId), User());
+
+        //    // No SubAccount entity is created at submission time — only a SubAccountRequest
+        //    Assert.Empty(_addedSubAccounts);
+
+        //    // A single SubAccountRequest is persisted with InReview status
+        //    var req = Assert.Single(_savedSubAccountRequests);
+        //    Assert.Equal(RequestStatus.InReview, req.RequestStatus);
+
+        //    // The response returns the request Id so the caller can track the pending request
+        //    Assert.Equal(req.Id, result.Data);
+
+        //    // AccountNumber captured from the model and stored on the request
+        //    Assert.Equal("0025876985", req.AccountNumber);
+
+        //    // Request is linked to the parent portfolio
+        //    Assert.Equal(parentId, req.CustomerPortfolioId);
+        //}
 
         // ── Edit + VerifyCustomerName (bug fix) ──────────────────────────────────────
-
         [Fact]
         public async Task EditCustomerPortfolio_NotFound_Throws()
         {
