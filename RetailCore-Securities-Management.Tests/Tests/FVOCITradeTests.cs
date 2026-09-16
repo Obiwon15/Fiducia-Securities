@@ -20,7 +20,7 @@ using System.Security.Claims;
 using System.Threading.Tasks;
 using Xunit;
 
-namespace InterestBearingTrades.Tests.Tests
+namespace RetailCore_Securities_Management.Tests.Tests
 {
     /// <summary>
     /// FVOCI Integration Tests using ACTUAL project methods:
@@ -776,26 +776,28 @@ namespace InterestBearingTrades.Tests.Tests
             Assert.DoesNotContain(j.creditEntries, e => e.creditAccountNumber == gl.Discount_PremiumAccount);
         }
 
-        //[Fact]
-        //public void FVOCI_ShortSale_PortfolioNoWAC()
-        //{
-        //    var bk = new SecurityBooking();
-        //    var txn = new SecurityTransaction
-        //    {
-        //        FaceValue = 5_000_000m,
-        //        Price = 102m,
-        //        Consideration = AllBondCalc(5_000_000m, 102m).BondConsideration
-        //    };
+        [Fact]
+        public void FVOCI_ShortSale_PortfolioCarriesCleanSaleWAC_NoPremiumOrDiscount()
+        {
+            var bk = new SecurityBooking();
+            var txn = new SecurityTransaction
+            {
+                FaceValue = 5_000_000m,
+                Price = 102m,
+                Consideration = AllBondCalc(5_000_000m, 102m).BondConsideration
+            };
 
-        //    // ACTUAL porfolioUpdateForShortSale
-        //    bk.porfolioUpdateForShortSale(txn);
+            // ACTUAL porfolioUpdateForShortSale
+            bk.porfolioUpdateForShortSale(txn);
 
-        //    Assert.Equal(-5_000_000m, bk.FaceValue);
-        //    Assert.Equal(0m, bk.Premium);
-        //    Assert.Equal(0m, bk.Discount);
-        //    Assert.Equal(0m, bk.BookValue);
-        //    Assert.Equal(0m, bk.WeightedAverage);
-        //}
+            Assert.Equal(-5_000_000m, bk.FaceValue);
+            Assert.Equal(0m, bk.Premium);        // shorts still carry no premium/discount
+            Assert.Equal(0m, bk.Discount);
+            Assert.Equal(0m, bk.BookValue);
+            // FVPL PRD update: the "no weighted average applies to shorts" rule was STRUCK OUT — a short now
+            // carries a weighted-average CLEAN SALE price (its sale price 102), not 0. See ShortSaleWeightedAverageTests.
+            Assert.Equal(102m, bk.WeightedAverage);
+        }
 
         #endregion
 
