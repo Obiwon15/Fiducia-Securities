@@ -1027,7 +1027,16 @@ namespace Settlement_Processor.Service
                     // Market Proceeds equivalent"), using this trade's execution price.
                     var shortFace = -booking.FaceValue;
                     booking.BookValue = -(shortFace * (trade.Price / 100m));
-                    booking.WeightedAverage = 0;
+                    // A short carries its weighted-average clean SALE price (the FVPL PRD "no weighted
+                    // average for shorts" rule was cancelled) — blend this trade's price with any
+                    // pre-existing short, face-weighted; still no premium/discount. (booking.WeightedAverage
+                    // still holds the prior value here.) Mirrors PortFolioBalancing.porfolioUpdateForShortSale/
+                    // ExtendShort on the booking path.
+                    var priorShortFace = Math.Max(0m, -(booking.FaceValue + trade.FaceValue)); // 0 if was long/flat
+                    var addedShortFace = shortFace - priorShortFace;
+                    booking.WeightedAverage = shortFace > 0m
+                        ? (priorShortFace * booking.WeightedAverage + addedShortFace * trade.Price) / shortFace
+                        : trade.Price;
                     booking.PortfolioEIR = 0;
                     booking.Discount_Premium = 0;
                     return; // Skip normal recalculation

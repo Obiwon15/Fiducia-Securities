@@ -2043,6 +2043,17 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                                 Interval = product.CouponFrequency, ValueDate = model.ValueDate.Value, MaturityDate = product.MaturityDate
                             }, isSystem: true).Data.BondConsideration;
                             await _accountingEntry.ShortBuy(securityBooking.Id, request.Id, user, coverTxn.ValueDate, coverTxn, 0, token);
+
+                            // Persist the cover child and link it to the parent. The parent transaction posts
+                            // no journal of its own here — its GL lives on these split children — so without
+                            // this, GetTradeDetails (which reads the parent's JournalPayload, then the split
+                            // children by SplitShort/LongTransactionId) returns an empty glPosting. Mirrors the
+                            // sale-into-short split in ProcessSellTransaction (Scenario 3).
+                            coverTxn.SecurityBookingId = securityBooking.Id;
+                            coverTxn.SecurityBookingRequestId = request.Id;
+                            coverTxn.SetSettlementNarration();
+                            await _repoTransaction.AddAsync(coverTxn);
+                            securityTransaction.SplitShortTransactionId = coverTxn.Id;
                         }
 
                         // Long leg — normal buy for the excess that establishes the new long position.
@@ -2058,7 +2069,18 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                             longTxn.Consideration = longCalc.BondConsideration;
                             longTxn.AccruedInterest = longCalc.AccruedInterest;
                             await _accountingEntry.LongBuy(securityBooking.Id, request.Id, user, longTxn, token, longCalc);
+
+                            // Persist the long child and link it to the parent (see note on the cover leg).
+                            longTxn.SecurityBookingId = securityBooking.Id;
+                            longTxn.SecurityBookingRequestId = request.Id;
+                            longTxn.SetSettlementNarration();
+                            await _repoTransaction.AddAsync(longTxn);
+                            securityTransaction.SplitLongTransactionId = longTxn.Id;
                         }
+
+                        // Flag the parent as a split parent so the trade-details endpoint aggregates the
+                        // children's GL instead of looking for a (non-existent) journal on the parent.
+                        securityTransaction.TransactionSplitType = SplitType.None;
                     }
                     else
                         await _accountingEntry.LongplusSell(securityBooking.Id, request.Id, user, securityTransaction, token, securityBooking);
@@ -2183,6 +2205,33 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                 catch (Exception ex)
                 {
                     await HandleErrorCleanup(existed, securityBooking, "Sell (new short)", ex);
+                }
+                return;
+            }
+
+            // ═══════════════════════════════════════════════════════════════════════════
+            // SCENARIO 1b: Extend an EXISTING short position (already short → sell more)
+            // There is no long to close, so this is a pure ADDITIONAL short sale — NOT a
+            // long-into-short split. Must be handled before the newFaceValue / Scenario-3 logic
+            // below, which assumes the existing position is long (it would treat the negative
+            // existing face as a "long to close" and break — the reported "cannot short an
+            // already-short position").
+            // ═══════════════════════════════════════════════════════════════════════════
+            if (existingSecurity.FaceValue < 0)
+            {
+                try
+                {
+                    await ExecuteShortSale(model.Portfolio_Type_Category.Value, securityBooking.Id, request.Id, securityTransaction, user, token, calc);
+
+                    if (!securityTransaction.IsFutureTransaction)
+                        securityBooking.porfolioUpdateForExtendShort(securityTransaction);  // -X -> -(X+Q)
+
+                    securityTransaction.IsCompleted = true;
+                    securityTransaction.IsJournalPosted = true;
+                }
+                catch (Exception ex)
+                {
+                    await HandleErrorCleanup(existed, securityBooking, "Sell (extend short)", ex);
                 }
                 return;
             }
