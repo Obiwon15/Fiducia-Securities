@@ -96,6 +96,12 @@ namespace RetailCore_Securities_Management.Service.Features.CustomerTradeFeature
             Validate(model, product);
             EnsureCustomerAccountPresent(model);
 
+            // Validate that the selected account belongs to this customer — guards against
+            // a stale or tampered MetaInfo payload reaching the approval step with a
+            // foreign account number. Does not block accounts that are not in the sub-account
+            // list but exist as the portfolio's primary account.
+            await EnsureAccountBelongsToCustomerAsync(model.CustomerAccountNo, model.CustomerPortfolioId!.Value);
+
             var isBuy        = model.BookingTransactionType == BookingTransactionType.Buy;
             var valueDate    = model.ValueDate!.Value;
             var calc         = Calculate(product, model, valueDate);
@@ -495,5 +501,39 @@ namespace RetailCore_Securities_Management.Service.Features.CustomerTradeFeature
                 MakerId                  = user.UserId,
                 MakerName                = user.FullName
             });
+
+        /// <summary>
+        /// Confirms the supplied account number is associated with the customer identified
+        /// by <paramref name="customerPortfolioId"/>. The account is considered valid if it:
+        /// <list type="bullet">
+        ///   <item>matches the primary account on the <see cref="CustomerPortfolio"/>, or</item>
+        ///   <item>matches the <see cref="SubAccount.AccountNumber"/> of any sub-account
+        ///         belonging to that portfolio.</item>
+        /// </list>
+        /// An override account (i.e. one that differs from the sub-account default) is
+        /// still accepted as long as it is linked to the same customer profile. This satisfies
+        /// Business Rule 5 — "the selected account must belong to the same customer associated
+        /// with the trade" — without preventing legitimate overrides.
+        /// </summary>
+        private async Task EnsureAccountBelongsToCustomerAsync(
+            string accountNumber, Guid customerPortfolioId)
+        {
+            var portfolio = await _customerPortfolioRepo.GetByIdAsync(customerPortfolioId)
+                ?? throw new ValidationException("Customer portfolio not found.");
+
+            // Fast path: the account matches the portfolio's primary account
+            if (portfolio.AccountNumber == accountNumber)
+                return;
+
+            // Check all sub-accounts under this portfolio
+            var subAccounts = await _subAccountRepo.GetAllQueryable(
+                s => s.CustomerPortfolioId == customerPortfolioId, null, null);
+
+            if (subAccounts.Any(s => s.AccountNumber == accountNumber))
+                return;
+
+            throw new ValidationException(
+                $"Invalid Account: The selected account '{accountNumber}' is not associated with the customer profile.");
+        }
     }
 }

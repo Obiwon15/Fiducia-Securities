@@ -2075,6 +2075,9 @@ namespace RetailCore_Securities_Management.Infrastructure.Migrations
                     b.Property<string>("Created_By_Id")
                         .HasColumnType("text");
 
+                    b.Property<string>("CustomerAccountNumber")
+                        .HasColumnType("text");
+
                     b.Property<string>("CustodyChargeMetaInfo")
                         .HasColumnType("text");
 

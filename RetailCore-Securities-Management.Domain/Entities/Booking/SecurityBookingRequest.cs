@@ -47,5 +47,13 @@ namespace RetailCore_Securities_Management.Domain.Entities.Booking
         public string CustodyChargeMetaInfo { get; set; }
         public bool TakeCustodyCharge { get; set; }
         public string GroupIdentifier { get; set; }
+
+        /// <summary>
+        /// The CASA account number captured at trade submission time.
+        /// Surfaced directly on this record so the authorizer's review screen can display
+        /// Account Name / Account Number without deserialising the full MetaInfo JSON.
+        /// May differ from the sub-account's permanent default account if the trader overrode it.
+        /// </summary>
+        public string CustomerAccountNumber { get; set; }
     }
 }
