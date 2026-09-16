@@ -20,7 +20,7 @@ using System.Security.Claims;
 using System.Threading.Tasks;
 using Xunit;
 
-namespace InterestBearingTrades.Tests.Tests
+namespace RetailCore_Securities_Management.Tests.Tests
 {
     /// <summary>
     /// FVOCI Integration Tests using ACTUAL project methods:

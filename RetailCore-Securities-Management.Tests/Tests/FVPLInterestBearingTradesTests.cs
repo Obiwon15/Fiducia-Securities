@@ -20,7 +20,7 @@ using System.Security.Claims;
 using System.Threading.Tasks;
 using Xunit;
 
-namespace InterestBearingTrades.CompleteIntegrationTests
+namespace RetailCore_Securities_Management.Tests.Tests
 {
     /// <summary>
     /// COMPLETE Integration Tests using YOUR ACTUAL AccountEntry methods
