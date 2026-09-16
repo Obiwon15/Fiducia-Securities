@@ -1109,6 +1109,23 @@ namespace RetailCore_Securities_Management.Tests.Tests
         }
 
         [Fact]
+        public async Task Sell_AgainstExistingShort_FvplExtendsShort()
+        {
+            // Already short -2m, selling 3m more extends the short to -5m. There is no long to close, so
+            // it routes to a pure additional short sale (ShortSale) — not a long-into-short split. This
+            // previously fell into the sale-into-short path (which treats the negative existing face as a
+            // "long to close") and failed — the reported "cannot short an already-short position".
+            BuildProduct();
+            BuildExistingPosition(-2_000_000m);
+            var model = BuildModel(BookingTransactionType.Sell, faceValue: 3_000_000m);
+            var request = BuildRequest(model);
+
+            await _service.ApproveRequest(request.Id, BuildUser(), TOKEN);
+
+            Assert.Equal(new[] { nameof(IAccountEntry.ShortSale) }, _glCalls);
+        }
+
+        [Fact]
         public async Task Sell_OverSellingIntoShort_SplitsIntoLongAndShortLegs()
         {
             // Holding 4m, selling 10m: 4m closes the long, 6m opens a short. The service

@@ -116,6 +116,24 @@ namespace RetailCore_Securities_Management.Domain.Entities.Booking
             booking.Consideration = -tx.Consideration;
             return booking;
         }
+
+        /// <summary>
+        /// Extend an EXISTING short position (sell more while already short): existing -X, sell Q → -(X+Q).
+        /// Unlike porfolioUpdateForShortSale (which OVERWRITES to -tx.FaceValue for a fresh short), this is
+        /// additive so it doesn't wipe the existing short. Shorts carry no premium/discount/cost basis.
+        /// </summary>
+        public static SecurityBooking porfolioUpdateForExtendShort(this SecurityBooking booking, SecurityTransaction tx)
+        {
+            booking.FaceValue -= tx.FaceValue;              // more negative
+            booking.Position -= tx.FaceValue;
+            booking.Premium = 0;
+            booking.Discount = 0;
+            booking.Discount_Premium = 0;
+            booking.BookValue = 0;                          // no cost basis for shorts
+            booking.WeightedAverage = 0;
+            booking.Consideration -= tx.Consideration;      // accumulate short proceeds
+            return booking;
+        }
         private static void UpdatePositionforBuy(SecurityBooking booking, SecurityTransaction transaction)
         {
             if (transaction.BookingType == BookingType.CouterParty)
