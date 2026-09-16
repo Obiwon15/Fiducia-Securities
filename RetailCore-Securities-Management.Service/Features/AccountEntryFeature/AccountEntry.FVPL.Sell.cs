@@ -234,11 +234,10 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
         /// Per Dome Doc "Long + Sale (into short Position)" Section F:
         ///
         /// Entries for Short Portion:
-        /// - Dr Cash (proceeds)
-        /// - Cr Short Securities – Face Value
+        /// - Dr Cash (DIRTY proceeds = clean + accrued interest)
+        /// - Cr Short Securities – Face Value (dedicated Short Sale Face Value GL)
         /// - Cr Short Sale Gain (temporary holding) [if proceeds > face value]
-        /// - Dr Interest Expense
-        /// - Cr Accrued Interest Payable
+        /// - Cr Accrued Interest Payable (the AI cash received is owed onward; NOT an Interest Expense)
         ///
         /// Important:
         /// - No premium or discount is created for short positions

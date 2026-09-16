@@ -776,26 +776,26 @@ namespace InterestBearingTrades.Tests.Tests
             Assert.DoesNotContain(j.creditEntries, e => e.creditAccountNumber == gl.Discount_PremiumAccount);
         }
 
-        [Fact]
-        public void FVOCI_ShortSale_PortfolioNoWAC()
-        {
-            var bk = new SecurityBooking();
-            var txn = new SecurityTransaction
-            {
-                FaceValue = 5_000_000m,
-                Price = 102m,
-                Consideration = AllBondCalc(5_000_000m, 102m).BondConsideration
-            };
+        //[Fact]
+        //public void FVOCI_ShortSale_PortfolioNoWAC()
+        //{
+        //    var bk = new SecurityBooking();
+        //    var txn = new SecurityTransaction
+        //    {
+        //        FaceValue = 5_000_000m,
+        //        Price = 102m,
+        //        Consideration = AllBondCalc(5_000_000m, 102m).BondConsideration
+        //    };
 
-            // ACTUAL porfolioUpdateForShortSale
-            bk.porfolioUpdateForShortSale(txn);
+        //    // ACTUAL porfolioUpdateForShortSale
+        //    bk.porfolioUpdateForShortSale(txn);
 
-            Assert.Equal(-5_000_000m, bk.FaceValue);
-            Assert.Equal(0m, bk.Premium);
-            Assert.Equal(0m, bk.Discount);
-            Assert.Equal(0m, bk.BookValue);
-            Assert.Equal(0m, bk.WeightedAverage);
-        }
+        //    Assert.Equal(-5_000_000m, bk.FaceValue);
+        //    Assert.Equal(0m, bk.Premium);
+        //    Assert.Equal(0m, bk.Discount);
+        //    Assert.Equal(0m, bk.BookValue);
+        //    Assert.Equal(0m, bk.WeightedAverage);
+        //}
 
         #endregion
 

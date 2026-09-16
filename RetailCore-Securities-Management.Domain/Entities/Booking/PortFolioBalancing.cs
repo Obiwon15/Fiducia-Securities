@@ -111,8 +111,11 @@ namespace RetailCore_Securities_Management.Domain.Entities.Booking
             booking.Premium = 0;          // No premium for shorts
             booking.Discount = 0;         // No discount for shorts
             booking.Discount_Premium = 0;
-            booking.BookValue = 0;        // No cost basis for shorts
-            booking.WeightedAverage = 0;  // No WA for shorts
+            booking.BookValue = 0;        // Shorts carry no premium/discount cost basis
+            // A short DOES carry a weighted-average SALE price (its clean sale price). Per the FVPL PRD,
+            // the "no weighted average applies to shorts" rule was struck out — shorts are now averaged
+            // like longs (face-weighted clean price), but still never carry premium/discount.
+            booking.WeightedAverage = tx.Price;
             booking.Consideration = -tx.Consideration;
             return booking;
         }
@@ -124,13 +127,21 @@ namespace RetailCore_Securities_Management.Domain.Entities.Booking
         /// </summary>
         public static SecurityBooking porfolioUpdateForExtendShort(this SecurityBooking booking, SecurityTransaction tx)
         {
+            // Blend the weighted-average SHORT SALE price (clean, face-weighted) across the existing short
+            // and this additional short — the mirror of the long moving WA — BEFORE growing the face.
+            // (Per the FVPL PRD, the "no weighted average for shorts" rule was cancelled.)
+            var existingShortFace = Math.Abs(booking.FaceValue);   // |current short|
+            var addedFace = Math.Abs(tx.FaceValue);                // this short's face
+            var totalFace = existingShortFace + addedFace;
+            if (totalFace > 0m)
+                booking.WeightedAverage = (existingShortFace * booking.WeightedAverage + addedFace * tx.Price) / totalFace;
+
             booking.FaceValue -= tx.FaceValue;              // more negative
             booking.Position -= tx.FaceValue;
             booking.Premium = 0;
             booking.Discount = 0;
             booking.Discount_Premium = 0;
-            booking.BookValue = 0;                          // no cost basis for shorts
-            booking.WeightedAverage = 0;
+            booking.BookValue = 0;                          // no premium/discount cost basis for shorts
             booking.Consideration -= tx.Consideration;      // accumulate short proceeds
             return booking;
         }
@@ -212,10 +223,13 @@ namespace RetailCore_Securities_Management.Domain.Entities.Booking
             {
                 booking.WeightedAverage = (booking.BookValue / booking.FaceValue) * 100;
             }
-            else
+            else if (booking.FaceValue == 0)
             {
-                booking.WeightedAverage = 0;
+                booking.WeightedAverage = 0;   // flat position — no weighted average
             }
+            // else (booking.FaceValue < 0): still SHORT — preserve the weighted-average short SALE price.
+            // A partial cover (buy-back) reduces the short quantity but not the average price it was
+            // established at, so we must NOT recompute/zero it here.
 
             // Calculate DirtyPrice
             var totalConsideration = booking.Consideration;
