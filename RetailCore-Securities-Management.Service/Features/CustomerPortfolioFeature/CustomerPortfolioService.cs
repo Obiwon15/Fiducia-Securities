@@ -135,6 +135,20 @@ namespace RetailCore_Securities_Management.Service.Features.CustomerPortfolioFea
             request.CustomerPortfolioId = customerportfolioId;
             CustomerPortfolioMappers.RequestMapping(model, requestType, actiontype, user, options, request);
 
+            // Save sub-accounts as draft
+            //if (model.IsSubAccount == true)
+            //{
+            //    SubAccount subAccount = new()
+            //    {
+            //        CustomerPortfolioId = model.CustomerPortfolioId,
+            //        Name = model.SubName,
+            //        Description = model.SubDescription,
+            //    };
+            //    await _repoSubAccount.AddAsync(subAccount);
+
+            //    //request.MetaInfo = JsonSerializer.Serialize(model, options);
+            //}
+
             if (model.RequestId is null)
                 await _repoRequest.AddAsync(request);
             else
