@@ -2187,6 +2187,33 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                 return;
             }
 
+            // ═══════════════════════════════════════════════════════════════════════════
+            // SCENARIO 1b: Extend an EXISTING short position (already short → sell more)
+            // There is no long to close, so this is a pure ADDITIONAL short sale — NOT a
+            // long-into-short split. Must be handled before the newFaceValue / Scenario-3 logic
+            // below, which assumes the existing position is long (it would treat the negative
+            // existing face as a "long to close" and break — the reported "cannot short an
+            // already-short position").
+            // ═══════════════════════════════════════════════════════════════════════════
+            if (existingSecurity.FaceValue < 0)
+            {
+                try
+                {
+                    await ExecuteShortSale(model.Portfolio_Type_Category.Value, securityBooking.Id, request.Id, securityTransaction, user, token, calc);
+
+                    if (!securityTransaction.IsFutureTransaction)
+                        securityBooking.porfolioUpdateForExtendShort(securityTransaction);  // -X -> -(X+Q)
+
+                    securityTransaction.IsCompleted = true;
+                    securityTransaction.IsJournalPosted = true;
+                }
+                catch (Exception ex)
+                {
+                    await HandleErrorCleanup(existed, securityBooking, "Sell (extend short)", ex);
+                }
+                return;
+            }
+
             // Calculate remaining position after sale
             var newFaceValue = existingSecurity.FaceValue - securityTransaction.FaceValue;
 
