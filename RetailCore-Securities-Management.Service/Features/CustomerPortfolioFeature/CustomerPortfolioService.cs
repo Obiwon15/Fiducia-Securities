@@ -206,27 +206,28 @@ namespace RetailCore_Securities_Management.Service.Features.CustomerPortfolioFea
 
             if (user.Is_Super.ToLower() == "true")
             {
-                //TODO: 
-                //CustomerPortfolioMappers.RequestApprovalMapping(user, request);
-                //description = $"Portfolio created and approved for {customerportfolio.FirstName} {customerportfolio.LastName} by {user.FullName}";
+                // Super admin: create AND auto-approve in one step (maker-checker bypass — mirrors the
+                // modify path in SaveEditRequest and the checker-side ApproveCreation). MetaInfo was
+                // already set on the request by RequestMapping above.
+                CustomerPortfolioMappers.RequestApprovalMapping(user, request); // request -> Approved + approver fields
+                description = $"Portfolio created and approved for {customerportfolio.FirstName} {customerportfolio.LastName} by {user.FullName}";
 
-                //customerportfolio.RequestId = request.Id;
-                //customerportfolio.ApprovedOn = DateTime.UtcNow;
-                //customerportfolio.Approved_By = user.FullName;
-                //customerportfolio.Approved_By_Id = user.UserId;
-                //customerportfolio.Approved_By_Branch_Id = user.BranchCode;
-                //customerportfolio.Created_By_BranchName = user.BranchName;
-                //customerportfolio.Created_At = DateTime.UtcNow;
-                //customerportfolio.Created_By = user.FullName;
-                //customerportfolio.Created_By_Id = user.UserId;
-                //customerportfolio.PortfolioCode = await GeneratePortfolioCode(customerportfolio.FirstName, customerportfolio.LastName);
+                customerportfolio.RequestId = request.Id;
+                customerportfolio.ApprovedOn = DateTime.UtcNow;
+                customerportfolio.Approved_By = user.FullName;
+                customerportfolio.Approved_By_Id = user.UserId;
+                customerportfolio.Approved_By_Branch_Id = user.BranchCode;
+                customerportfolio.Created_By = user.FullName;
+                customerportfolio.Created_By_Id = user.UserId;
+                customerportfolio.Created_By_BranchName = user.BranchName;
+                customerportfolio.Created_At = DateTime.UtcNow;
+                customerportfolio.PortfolioCode = await GeneratePortfolioCode(customerportfolio.FirstName, customerportfolio.LastName);
 
-                //await _customerRepo.AddAsync(customerportfolio);
+                await _customerRepo.AddAsync(customerportfolio);
 
-                //request.CustomerPortfolioId = customerportfolio.Id;
-                //request.RequestStatus = RequestStatus.Approved;
-                //_repoRequest.ClearChanges();
-                //await _repoRequest.UpdateAsync(request);
+                request.CustomerPortfolioId = customerportfolio.Id;
+                await _repoRequest.UpdateAsync(request);
+                await _activitylogService.AddLog(new() { Description = description, CustomerPortfolioId = customerportfolio.Id, CustomerPortfolioRequestId = request.Id });
             }
             else
             {
@@ -330,8 +331,10 @@ namespace RetailCore_Securities_Management.Service.Features.CustomerPortfolioFea
         private async Task<string> GeneratePortfolioCode(string firstName, string lastName)
         {
             int count = await _customerRepo.Count(c => true); // Count all entries in the CustomerPortfolio table
-            string portfolioId = $"{firstName.Substring(0, 3).ToUpper()}{lastName.Substring(0, 3).ToUpper()}{count + 1:D4}";
-            return portfolioId;
+            // Take the first 3 letters of each name, padding short/empty names so a name under 3 chars
+            // (or null) never throws ArgumentOutOfRangeException from Substring on the super auto-approve path.
+            static string Seg(string s) => (s ?? string.Empty).Trim().PadRight(3, 'X').Substring(0, 3).ToUpper();
+            return $"{Seg(firstName)}{Seg(lastName)}{count + 1:D4}";
         }
     }
 }
