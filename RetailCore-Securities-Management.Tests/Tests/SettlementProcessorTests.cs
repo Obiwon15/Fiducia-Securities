@@ -745,8 +745,10 @@ namespace RetailCore_Securities_Management.Tests.Tests
         [Fact]
         public async Task Position_SellIntoShortInFvpl_ClearsPremiumDiscountAndEir()
         {
-            // Shorts are trading liabilities carried at fair value, so amortised-cost
-            // artefacts (premium, discount, EIR, weighted average) must all be cleared.
+            // Shorts are trading liabilities carried at fair value, so the amortised-cost artefacts
+            // (premium, discount, EIR) must all be cleared. The weighted average, however, is NOT cleared:
+            // per the FVPL PRD update (the "no weighted average for shorts" rule was struck out) a short now
+            // carries its weighted-average clean SALE price (here 98).
             var booking = BuildBooking(
                 faceValue: 2_000_000m, portfolio: Portfolio_Type_Category.FVPL,
                 premium: 100_000m, discount: 50_000m);
@@ -759,7 +761,7 @@ namespace RetailCore_Securities_Management.Tests.Tests
             Assert.Equal(0m, booking.Premium);
             Assert.Equal(0m, booking.Discount);
             Assert.Equal(0m, booking.PortfolioEIR);
-            Assert.Equal(0m, booking.WeightedAverage);
+            Assert.Equal(98m, booking.WeightedAverage);   // short SALE price (clean), not 0
             Assert.Equal(0m, booking.Discount_Premium);
             // Book value = negative market-proceeds equivalent for the short portion.
             Assert.Equal(-(3_000_000m * 0.98m), booking.BookValue);
