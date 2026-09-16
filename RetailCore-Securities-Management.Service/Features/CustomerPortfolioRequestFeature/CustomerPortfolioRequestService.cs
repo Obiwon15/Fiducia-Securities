@@ -252,13 +252,16 @@ namespace RetailCore_Securities_Management.Service.Features.CustomerPortfolioReq
             }
             else
             {
-                var customerPortfolio = new CustomerPortfolio();
+                // Duplicate guard — a portfolio must not already exist for this account number / BVN.
+                var existingPortfolio = await _customerPortfolioRepository.GetBy(x => x.AccountNumber == model.AccountNumber || x.CustomerBVN == model.CustomerBVN);
 
-                customerPortfolio = await _customerPortfolioRepository.GetBy(x => x.AccountNumber == model.AccountNumber || x.CustomerBVN == model.CustomerBVN);
-
-                if (customerPortfolio is not null)
+                if (existingPortfolio is not null)
                     throw new ValidationException("A portfolio has already been approved for this customer.");
 
+                // Build the NEW portfolio from the approved request. (The previous code reused the
+                // duplicate-check variable, which is null on the happy path — so mapping onto it threw
+                // "customer portfolio cannot be null" and no portfolio could ever be approved.)
+                var customerPortfolio = new CustomerPortfolio();
                 customerPortfolio.MaptoCustomerPortfolio(model);
 
                 // Update customer portfolio approval details
