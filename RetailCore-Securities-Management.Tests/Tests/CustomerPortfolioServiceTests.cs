@@ -114,8 +114,22 @@ namespace RetailCore_Securities_Management.Tests.Tests
 
             await _service.AddCustomerPortfolio(Model(), User(super: false));
 
-            Assert.Empty(_addedCustomers); // customer portfolios always go through review (no super auto-create)
+            Assert.Empty(_addedCustomers); // a non-super maker's create goes through review — no portfolio yet
             Assert.Contains(_savedRequests, r => r.RequestStatus == RequestStatus.InReview);
+        }
+
+        [Fact]
+        public async Task AddCustomerPortfolio_NonDraft_Super_CreatesAndAutoApproves()
+        {
+            _existingByCustomerId = null;
+
+            await _service.AddCustomerPortfolio(Model(), User(super: true));
+
+            // Super admin bypasses the checker: the portfolio is created and the request is Approved in one step.
+            var created = Assert.Single(_addedCustomers);
+            Assert.False(string.IsNullOrWhiteSpace(created.PortfolioCode));   // GeneratePortfolioCode ran
+            Assert.False(string.IsNullOrWhiteSpace(created.Approved_By));      // approver stamped
+            Assert.Contains(_savedRequests, r => r.RequestStatus == RequestStatus.Approved && r.CustomerPortfolioId == created.Id);
         }
 
         [Fact]
