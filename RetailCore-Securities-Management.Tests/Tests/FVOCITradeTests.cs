@@ -787,8 +787,8 @@ namespace InterestBearingTrades.Tests.Tests
                 Consideration = AllBondCalc(5_000_000m, 102m).BondConsideration
             };
 
-        //    // ACTUAL porfolioUpdateForShortSale
-        //    bk.porfolioUpdateForShortSale(txn);
+            // ACTUAL porfolioUpdateForShortSale
+            bk.porfolioUpdateForShortSale(txn);
 
             Assert.Equal(-5_000_000m, bk.FaceValue);
             Assert.Equal(0m, bk.Premium);        // shorts still carry no premium/discount
