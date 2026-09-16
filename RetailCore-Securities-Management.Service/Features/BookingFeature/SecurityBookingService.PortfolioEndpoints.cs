@@ -137,10 +137,26 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
             b.BookValue != 0 ? b.BookValue : b.Consideration;
 
         /// <summary>
-        /// Weighted-average cost (clean price per 100 face) over a set of holdings:
-        /// Σ(BookValue) / Σ(FaceValue) × 100, restricted to long positions (FaceValue &gt; 0) so
-        /// short positions (whose WAC is undefined) do not distort the average. Returns 0 when
-        /// there is no long face. Rounded to 4 dp to match the other weighted-average figures.
+        /// Weighted-average clean price of a SINGLE position (per 100 face):
+        /// • Long (FaceValue &gt; 0): BookValue / FaceValue × 100 — the cost basis.
+        /// • Short (FaceValue &lt; 0): the maintained weighted-average SALE price (booking.WeightedAverage);
+        ///   per the FVPL PRD the "no weighted average for shorts" rule was cancelled, so a short now
+        ///   reports the (face-weighted) clean price it was sold short at.
+        /// • Flat (FaceValue == 0): 0.
+        /// Used for per-instrument / per-trade displays. For a long this is identical to the old
+        /// WeightedAverageCostOf(new[]{ booking }).
+        /// </summary>
+        private static decimal WaPriceOf(SecurityBooking b) =>
+            b.FaceValue > 0m ? BvOf(b) / b.FaceValue * 100m
+          : b.FaceValue < 0m ? b.WeightedAverage
+          : 0m;
+
+        /// <summary>
+        /// AGGREGATE weighted-average cost (clean price per 100 face) over a set of holdings:
+        /// Σ(BookValue) / Σ(FaceValue) × 100, restricted to long positions (FaceValue &gt; 0). Shorts are
+        /// deliberately excluded from the AGGREGATE cost figure (a book's average COST is a long-side
+        /// metric; a short's sale-price WA is surfaced per-position via <see cref="WaPriceOf"/>, not blended
+        /// into the portfolio cost). Returns 0 when there is no long face. Rounded to 12 dp.
         /// </summary>
         private static decimal WeightedAverageCostOf(IEnumerable<SecurityBooking> holdings)
         {
@@ -787,7 +803,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                 UnrealizedPLOrOCI = Math.Round(booking.Mtm_Adjustment_Amount, 2),
                 PremiumDiscountRemaining = Math.Round(booking.Discount_Premium, 2),
                 WeightedAverageEIR = Math.Round(booking.PortfolioEIR, 12), // was 4
-                WeightedAverageCost = WeightedAverageCostOf(new[] { booking }),
+                WeightedAverageCost = WaPriceOf(booking),   // per-position: short shows its sale-price WA
                 TradesPeriodCount = tradeCount,
                 NextSettlementDue = nextSettlement,
                 NextCouponDate = nextCoupon,
@@ -859,7 +875,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
             // The position's weighted-average cost is a booking-level figure; surface it on each
             // trade row so a trade is shown in the context of the position's blended cost.
             var booking = await _repo.GetBy(b => b.Id == bookingId);
-            var positionWac = booking != null ? WeightedAverageCostOf(new[] { booking }) : 0m;
+            var positionWac = booking != null ? WaPriceOf(booking) : 0m;
 
             var transactions = (await _repoSecurityTransaction.GetAsync(t => t.SecurityBookingId == bookingId && t.TransactionSplitType == SplitType.None))
                 .OrderByDescending(t => t.Created_At)
@@ -1259,11 +1275,13 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
             }
             var accountNames = BuildAccountNameLookup(pc);
 
-            // Status pipeline
+            // Status pipeline — the trade progresses Created → Approved → Posted → Settled. Return ONLY
+            // the latest status reached (kept as a single-element array so the payload shape is unchanged).
             var pipeline = new List<string> { "Created" };
             if (tx.IsCompleted) pipeline.Add("Approved");
             if (tx.IsJournalPosted) pipeline.Add("Posted");
             if (tx.IsSettlementSuccessful || tx.SettlementStatus == SettlementStatus.Settled) pipeline.Add("Settled");
+            pipeline = new List<string> { pipeline[^1] };  // latest status only
 
             // GL Posting (from JournalPayload)
             var glPosting = BuildGLPostingRows(tx.JournalPayload, tx.Created_At, accountNames, tx.JournalPostingReference);
@@ -1340,7 +1358,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
             }
 
             // Weighted-average clean price of the position — the "carrying price" that produces the carrying cost.
-            var carryingPrice = booking != null ? WeightedAverageCostOf(new[] { booking }) : 0m;
+            var carryingPrice = booking != null ? WaPriceOf(booking) : 0m;
 
             var response = new TradeDetailsResponse
             {
@@ -2214,7 +2232,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
             // The position's weighted-average cost is a booking-level figure; surface it on each
             // trade row so a trade is shown in the context of the position's blended cost.
             var booking = await _repo.GetBy(b => b.Id == bookingId);
-            var positionWac = booking != null ? WeightedAverageCostOf(new[] { booking }) : 0m;
+            var positionWac = booking != null ? WaPriceOf(booking) : 0m;
 
             var transactions = (await _repoSecurityTransaction.GetAsync(t => t.SecurityBookingId == bookingId))
                 .OrderByDescending(t => t.Created_At)
