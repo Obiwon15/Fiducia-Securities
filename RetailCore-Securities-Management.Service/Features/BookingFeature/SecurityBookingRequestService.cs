@@ -2043,6 +2043,17 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                                 Interval = product.CouponFrequency, ValueDate = model.ValueDate.Value, MaturityDate = product.MaturityDate
                             }, isSystem: true).Data.BondConsideration;
                             await _accountingEntry.ShortBuy(securityBooking.Id, request.Id, user, coverTxn.ValueDate, coverTxn, 0, token);
+
+                            // Persist the cover child and link it to the parent. The parent transaction posts
+                            // no journal of its own here — its GL lives on these split children — so without
+                            // this, GetTradeDetails (which reads the parent's JournalPayload, then the split
+                            // children by SplitShort/LongTransactionId) returns an empty glPosting. Mirrors the
+                            // sale-into-short split in ProcessSellTransaction (Scenario 3).
+                            coverTxn.SecurityBookingId = securityBooking.Id;
+                            coverTxn.SecurityBookingRequestId = request.Id;
+                            coverTxn.SetSettlementNarration();
+                            await _repoTransaction.AddAsync(coverTxn);
+                            securityTransaction.SplitShortTransactionId = coverTxn.Id;
                         }
 
                         // Long leg — normal buy for the excess that establishes the new long position.
@@ -2058,7 +2069,18 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                             longTxn.Consideration = longCalc.BondConsideration;
                             longTxn.AccruedInterest = longCalc.AccruedInterest;
                             await _accountingEntry.LongBuy(securityBooking.Id, request.Id, user, longTxn, token, longCalc);
+
+                            // Persist the long child and link it to the parent (see note on the cover leg).
+                            longTxn.SecurityBookingId = securityBooking.Id;
+                            longTxn.SecurityBookingRequestId = request.Id;
+                            longTxn.SetSettlementNarration();
+                            await _repoTransaction.AddAsync(longTxn);
+                            securityTransaction.SplitLongTransactionId = longTxn.Id;
                         }
+
+                        // Flag the parent as a split parent so the trade-details endpoint aggregates the
+                        // children's GL instead of looking for a (non-existent) journal on the parent.
+                        securityTransaction.TransactionSplitType = SplitType.None;
                     }
                     else
                         await _accountingEntry.LongplusSell(securityBooking.Id, request.Id, user, securityTransaction, token, securityBooking);
