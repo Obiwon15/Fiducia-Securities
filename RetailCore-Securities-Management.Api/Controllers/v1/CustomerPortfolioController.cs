@@ -1,4 +1,5 @@
 ﻿using Asp.Versioning;
+using DocumentFormat.OpenXml.Office2010.Excel;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using RetailCore_Securities_Management.Api.Attributes;
@@ -102,12 +103,18 @@ namespace RetailCore_Securities_Management.Api.Controllers.v1
             return Ok(result);
         }
 
+        [Permission($"{InvestmentPermissions.CREATE_CUSTOMER_PORTFOLIO},{InvestmentPermissions.APPROVE_CUSTOMER_PORTFOLIO}")]
+        [HttpGet("subaccount/stats/{id}")]
+        [ProducesResponseType(typeof(AppResponse<SubAccountStatistics>), 200)]
+        public async Task<IActionResult> Stats([FromRoute] Guid id)
+        {
+            var result = await _service.GetSubAccountStatistics(id);
+            return Ok(result);
+        }
         [HttpGet("listofsubaccounts/{id}")]
         public async Task<IActionResult> GetSubAccountsByCustomerPortfoliId([FromRoute] Guid id)
         {
             var result = await _service.GetSubAccounts(id);
-
-
             return Ok(result);
         }
 

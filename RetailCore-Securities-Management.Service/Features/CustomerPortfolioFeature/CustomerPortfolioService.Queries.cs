@@ -1,4 +1,6 @@
-﻿using RetailCore_Securities_Management.Domain.Entities;
+﻿using DocumentFormat.OpenXml.Spreadsheet;
+using RetailCore_Securities_Management.Domain.Common;
+using RetailCore_Securities_Management.Domain.Entities;
 using RetailCore_Securities_Management.Domain.Entities.Booking;
 using RetailCore_Securities_Management.Domain.Models;
 using RetailCore_Securities_Management.Service.Features.CustomerPortfolioFeature.Model;
@@ -112,6 +114,23 @@ namespace RetailCore_Securities_Management.Service.Features.CustomerPortfolioFea
                 throw new ValidationException("No Sub Account found");
 
             return new AppResponse<List<SubAccount>>(record.ToList(), "customer portfolio request details", null);
+        }
+
+        public async Task<AppResponse<SubAccountStatistics>> GetSubAccountStatistics(Guid id)
+        {
+            var records = await _repoSubAccountRequest.GetAllQueryable(c => c.CustomerPortfolioId == id, null, null);
+
+            var subacctReqIds = records.Where(x => x.RequestStatus == RequestStatus.Approved).Select(y => y.RequestId).ToList();
+
+            var subaccounts = await _repoSubAccount.GetAllQueryable(x => subacctReqIds.Contains(x.RequestId), null, null);
+
+            var anaytics = new SubAccountStatistics();
+            anaytics.TotalPortfolioHolding = subaccounts.Sum(x => x.Amount);
+            anaytics.InReview = records.Count(c => c.RequestStatus == RequestStatus.InReview);
+            anaytics.Approved = records.Count(c => c.RequestStatus == RequestStatus.Approved);
+            anaytics.InIssue = records.Count(c => c.RequestStatus == RequestStatus.InIssue);
+
+            return new AppResponse<SubAccountStatistics>(anaytics, "Stats");
         }
 
         public async Task<AppResponse<SubAccount>> GetSubAccountDetail(Guid id)
