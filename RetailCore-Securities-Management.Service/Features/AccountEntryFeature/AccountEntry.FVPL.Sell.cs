@@ -264,13 +264,15 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
             // Per Dome Doc: "Accounting Entries for Short Portion"
             // ═══════════════════════════════════════════════════════════════════════
 
-            // DR: Cash / Settlement (Sale Proceeds)
-            // Per Dome Doc: "Debit Cash ₦412,000,000"
+            // DR: Cash / Settlement (Sale Proceeds — DIRTY)
+            // The short seller receives the dirty consideration (clean proceeds + accrued interest) in
+            // cash, so the full amount is credited to the Nostro. The accrued-interest portion is offset by
+            // the Accrued Interest Payable below — we no longer debit Interest Expense at trade time.
             journal.AddDebitEntry(new()
             {
                 debitAccountNumber = glMapping.CBN_NostroAccount,
-                debitAmount = AsPositive(calc.BondConsideration + calc.CouponReceivable),
-                debitNarration = $"Short Sale Proceeds, {bookingInfo.SecurityName}{Suf(bookingInfo, "S")}"
+                debitAmount = AsPositive(calc.BondConsideration),
+                debitNarration = $"Short Sale Proceeds (incl. accrued interest), {bookingInfo.SecurityName}{Suf(bookingInfo, "S")}"
             });
 
             // CR: Short Securities – Face Value
@@ -323,21 +325,10 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
             // ═══════════════════════════════════════════════════════════════════════
             if (calc.CouponReceivable != 0)
             {
-                // DR: Interest Expense
-                // Per Dome Doc: "Debit Interest Expense ₦7,890,411"
-                //var interestExpenseAccount = !string.IsNullOrEmpty(glMapping.InterestExpenseAccount)
-                //    ? glMapping.InterestExpenseAccount
-                //    : glMapping.CouponRecievableAccount;
-
-                //journal.AddDebitEntry(new()
-                //{
-                //    debitAccountNumber = interestExpenseAccount,
-                //    debitAmount = AsPositive(calc.CouponReceivable),
-                //    debitNarration = $"Interest Expense on Short Sale, {bookingInfo.SecurityName}{Suf(bookingInfo, "S")}"
-                //});
-
+                // The accrued interest received (already in the Nostro debit above, as part of the dirty
+                // proceeds) is what the short seller owes onward — a PAYABLE, not an interest expense. The
+                // Interest Expense debit is intentionally removed; the AI cash is offset by the payable.
                 // CR: Accrued Interest Payable
-                // Per Dome Doc: "Credit Accrued Interest Payable ₦7,890,411"
                 var accruedInterestPayableAccount = !string.IsNullOrEmpty(glMapping.AccruedInterestPayableAccount)
                     ? glMapping.AccruedInterestPayableAccount
                     : glMapping.CouponRecievableAccount;
