@@ -980,6 +980,10 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
             // position's value date) and end to today.
             var endDate = end ?? DateOnly.FromDateTime(DateTime.Today);
             var startDate = start ?? (mtmByDate.Count > 0 ? mtmByDate.Keys.Min() : booking.ValueDate);
+            // A position has no valuation before it exists: never render rows before the booking's value
+            // date, even when the caller requests an earlier start — otherwise a brand-new instrument
+            // backfills months of meaningless "No price updated" rows at the current book value.
+            if (startDate < booking.ValueDate) startDate = booking.ValueDate;
             if (startDate > endDate) startDate = endDate;
 
             var days = new List<DateOnly>();
