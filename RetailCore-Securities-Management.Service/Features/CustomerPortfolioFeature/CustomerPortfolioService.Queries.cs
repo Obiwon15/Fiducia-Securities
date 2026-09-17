@@ -133,6 +133,52 @@ namespace RetailCore_Securities_Management.Service.Features.CustomerPortfolioFea
             return new AppResponse<SubAccountStatistics>(anaytics, "Stats");
         }
 
+        public async Task<AppResponse<CustomerPortfolioOverviewResponse>> GetPortfolioOverview(Guid id, int page, int pageSize, string? search)
+        {
+            var customer = await _customerRepo.GetBy(c => c.Id == id);
+            if (customer is null)
+                throw new ValidationException("Customer portfolio not found");
+
+            // Aggregate total: same approved-only sum as GetSubAccountStatistics.
+            var requests = await _repoSubAccountRequest.GetAllQueryable(c => c.CustomerPortfolioId == id, null, null);
+            var approvedRequestIds = requests.Where(x => x.RequestStatus == RequestStatus.Approved).Select(y => y.RequestId).ToList();
+            var approvedSubAccounts = await _repoSubAccount.GetAllQueryable(x => approvedRequestIds.Contains(x.RequestId), null, null);
+            var totalHoldings = approvedSubAccounts.Sum(x => x.Amount);
+
+            // Sub-account table: all sub-accounts under this customer portfolio, paginated/searchable by name.
+            var subAccounts = await _repoSubAccount.GetAllQueryable(c => c.CustomerPortfolioId == id, null, null);
+            subAccounts = subAccounts.OrderByDescending(c => c.Updated_At).AsQueryable();
+
+            if (!string.IsNullOrWhiteSpace(search))
+                subAccounts = subAccounts.Where(c => c.Name.ToLower().Contains(search.ToLower()));
+
+            var count = subAccounts.Count();
+            var pagedSubAccounts = subAccounts.Paginate(page, pageSize).ToList();
+
+            var response = new CustomerPortfolioOverviewResponse
+            {
+                Id = customer.Id,
+                CustomerName = !string.IsNullOrWhiteSpace(customer.AccountName)
+                    ? customer.AccountName
+                    : $"{customer.FirstName} {customer.LastName}".Trim(),
+                CustomerId = customer.CustomerId,
+                DefaultAccountNumber = customer.AccountNumber,
+                TotalPortfolioHoldings = totalHoldings,
+                SubAccounts = pagedSubAccounts.Select(sa => new CustomerSubAccountRow
+                {
+                    Id = sa.Id,
+                    SubPortfolioName = sa.Name,
+                    DefaultAccountNumber = sa.AccountNumber,
+                    TotalHoldings = sa.Amount
+                }).ToList(),
+                TotalSubAccountCount = count,
+                Page = page,
+                PageSize = pageSize
+            };
+
+            return new AppResponse<CustomerPortfolioOverviewResponse>(response, "Customer Portfolio Overview");
+        }
+
         public async Task<AppResponse<SubAccount>> GetSubAccountDetail(Guid id)
         {
             var record = await _repoSubAccount.GetBy(c => c.Id == id);
@@ -204,5 +250,59 @@ namespace RetailCore_Securities_Management.Service.Features.CustomerPortfolioFea
 
             return new PagedResponse<List<CustomerPortfolioTradeHistoryRow>>("Success", rows, count, filter.Page, filter.Page_Size);
         }
+
+        public async Task<PagedResponse<List<SubAccountInstrumentTradeHistoryRow>>> GetSubAccountInstrumentTradeHistory(Guid subAccountId, string instrumentCode, SubAccountInstrumentTradeHistoryFilter filter)
+        {
+            var subAccount = await _repoSubAccount.GetBy(sa => sa.Id == subAccountId);
+            if (subAccount is null)
+                throw new ValidationException("Sub-account not found");
+
+            var subAccountIdText = subAccountId.ToString();
+            var records = await _repoSecurityTransaction.GetAllQueryable(
+                t => t.SubAccountId == subAccountIdText && t.SecurityCode == instrumentCode, null, null);
+            records = records.OrderByDescending(t => t.Created_At).AsQueryable();
+
+            records = ApplySubAccountInstrumentTradeHistoryFilters(filter, records);
+
+            var count = records.Count();
+            var pagedResult = records.Paginate(filter.Page, filter.Page_Size).ToList();
+            var rows = pagedResult.Select(MapSubAccountInstrumentTradeHistoryRow).ToList();
+
+            return new PagedResponse<List<SubAccountInstrumentTradeHistoryRow>>("Success", rows, count, filter.Page, filter.Page_Size);
+        }
+
+        private static IQueryable<SecurityTransaction> ApplySubAccountInstrumentTradeHistoryFilters(
+            SubAccountInstrumentTradeHistoryFilter filter, IQueryable<SecurityTransaction> records)
+        {
+            if (!string.IsNullOrWhiteSpace(filter.Search))
+                records = records.Where(t =>
+                    (t.TransactionId ?? "").ToLower().Contains(filter.Search.ToLower()) ||
+                    (t.JournalPostingReference ?? "").ToLower().Contains(filter.Search.ToLower()));
+
+            var startDate = filter.Start_Date is not null ? DateOnly.FromDateTime(filter.Start_Date.Value) : (DateOnly?)null;
+            var endDate = filter.End_Date is not null ? DateOnly.FromDateTime(filter.End_Date.Value) : (DateOnly?)null;
+
+            if (startDate is not null && startDate == endDate)
+                return records.Where(t => t.TradeDate == startDate.Value);
+
+            if (startDate is not null)
+                records = records.Where(t => t.TradeDate >= startDate.Value);
+
+            if (endDate is not null)
+                records = records.Where(t => t.TradeDate <= endDate.Value);
+
+            return records;
+        }
+
+        private static SubAccountInstrumentTradeHistoryRow MapSubAccountInstrumentTradeHistoryRow(SecurityTransaction t) => new()
+        {
+            TransactionId = t.Id,
+            TradeType = (t.BookingTransactionType == BookingTransactionType.Sell || t.TradeDirection == TradeDirection.Sell)
+                ? "Sell" : "Buy",
+            Reference = t.JournalPostingReference ?? t.TransactionId,
+            SecurityName = t.SecurityName,
+            TradeValue = Math.Abs(t.Consideration),
+            TransactionDate = t.Created_At,
+        };
     }
 }

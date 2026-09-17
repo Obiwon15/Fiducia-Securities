@@ -739,6 +739,186 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
         }
 
         // ══════════════════════════════════════════════════════════════════════
+        // ENDPOINT 2b — Customer Sub-Account Instruments
+        // GET v1/CustomerPortfolio/subaccount/{subAccountId}/instruments
+        // Same shape as Sub-Portfolio Detail (ENDPOINT 2), scoped by the customer's
+        // SubAccountId instead of the bank-category SubPortfolioId.
+        // ══════════════════════════════════════════════════════════════════════
+
+        public async Task<AppResponse<SubAccountInstrumentsResponse>> GetSubAccountInstruments(Guid subAccountId, int page, int pageSize, string? search, DateOnly? startDate, DateOnly? endDate, AppUser user)
+        {
+            // ── 1. Sub-account entity ──────────────────────────────────────────
+            var subAccount = await _repoSubAccount.GetBy(sa => sa.Id == subAccountId);
+            if (subAccount == null) throw new ValidationException("Sub-account not found.");
+
+            // ── 2. Load bookings for this sub-account ──────────────────────────
+            var all = (await _repo.GetAllQueryable(null, null, null))
+                .Where(b => b.SubAccountId == subAccountId)
+                .ToList();
+
+            // Classify by POSITION STATE: an OPEN short (Sell-typed booking with FaceValue != 0) is a live
+            // position and must appear in holdings; only a fully-closed (FaceValue == 0) Sell booking is a
+            // realized sell. Operational types (ThirdParty/SoloTrade/Settlement) are never holdings.
+            var holdings = all
+                .Where(b => b.BookingTransactionType != BookingTransactionType.ThirdParty
+                         && b.BookingTransactionType != BookingTransactionType.SoloTrade
+                         && b.BookingTransactionType != BookingTransactionType.Settlement
+                         && (b.BookingTransactionType != BookingTransactionType.Sell || b.FaceValue != 0m) // closed Sell = realized, not a holding
+                         && (b.FaceValue != 0m || b.BookValue != 0m || b.Consideration != 0m)) // drop fully-flat (sold/matured) positions; open shorts & consideration-tracked holdings still render
+                .ToList();
+
+            var sells = all.Where(b => b.BookingTransactionType == BookingTransactionType.Sell && b.FaceValue == 0m).ToList();
+
+            // Apply date filter by ValueDate across all data sections.
+            if (startDate.HasValue)
+            {
+                holdings = holdings.Where(b => b.ValueDate >= startDate.Value).ToList();
+                sells = sells.Where(b => b.ValueDate >= startDate.Value).ToList();
+            }
+            if (endDate.HasValue)
+            {
+                holdings = holdings.Where(b => b.ValueDate <= endDate.Value).ToList();
+                sells = sells.Where(b => b.ValueDate <= endDate.Value).ToList();
+            }
+
+            // ── 3. KPIs ───────────────────────────────────────────────────────
+            var totalBV = holdings.Sum(BvOf);
+            var totalMtm = holdings.Sum(b => b.Mtm_Adjustment_Amount);
+
+            var eirNum = holdings.Sum(b => b.PortfolioEIR * BvOf(b));
+            var avgEIR = totalBV > 0 ? eirNum / totalBV : 0m;
+            // Covered-short realized (closed Sell bookings) PLUS long-sale realized (stored on sell txns).
+            var realizedTxByBooking = await RealizedPlByBookingAsync(all.Select(b => b.Id).ToList());
+            var realizedPL = sells.Sum(b => b.Consideration - (Math.Abs(b.FaceValue) + b.Discount_Premium))
+                             + realizedTxByBooking.Values.Sum();
+
+            // ── 4. Products lookup (for instrument metadata) ──────────────────
+            var productIds = holdings.Select(b => b.ProductId).Distinct().ToList();
+            var products = (await _repoProduct.GetAsync(p => productIds.Contains(p.Id)))
+                .ToDictionary(p => p.Id, p => p);
+
+            // ── 5. MTM records (latest per instrument for price status) ───────
+            var secNames = holdings.Select(b => b.SecurityName).Where(s => !string.IsNullOrEmpty(s)).Distinct().ToList();
+
+            var mtmLatest = (await _repoMtmInstrument.GetAsync(m => secNames.Contains(m.InstrumentName)))
+                .Where(m => !string.IsNullOrEmpty(m.InstrumentName))
+                .GroupBy(m => m.InstrumentName)
+                .ToDictionary(g => g.Key,
+                              g => g.OrderByDescending(m => m.RevaluationDate).First());
+
+            // ── 6. Instruments table — group by ProductId ─────────────────────
+            var instrumentGroups = holdings.GroupBy(b => b.ProductId).ToList();
+
+            var instrumentRows = instrumentGroups.Select(g =>
+                BuildSubAccountInstrumentRow(g, products, sells, all, realizedTxByBooking, mtmLatest));
+
+            if (!string.IsNullOrWhiteSpace(search))
+                instrumentRows = instrumentRows.Where(r =>
+                    r.InstrumentName.Contains(search, StringComparison.OrdinalIgnoreCase) ||
+                    r.InstrumentCode.Contains(search, StringComparison.OrdinalIgnoreCase));
+
+            var instrList = instrumentRows.OrderByDescending(r => r.MaturityDate).ToList();
+            var totalInstr = instrList.Count;
+            var pagedInstr = instrList.Skip((page - 1) * pageSize).Take(pageSize).ToList();
+
+            // Count unsettled TRADES (transactions), not unsettled bookings — a consolidated booking can
+            // hold several unsettled trades (e.g. 2 buys + 1 sell), so counting bookings under-reports.
+            var saBookingIds = all.Select(b => b.Id).ToList();
+            var unsettledTradeCount = (await _repoSecurityTransaction.GetAsync(t =>
+                saBookingIds.Contains(t.SecurityBookingId)
+                && t.SettlementStatus == SettlementStatus.UnSettled)).Count;
+
+            var response = new SubAccountInstrumentsResponse
+            {
+                SubAccountId = subAccountId,
+                SubAccountName = subAccount.Name,
+                DefaultAccountNumber = subAccount.AccountNumber,
+                AsOfDate = DateTime.UtcNow,
+                BaseCurrency = holdings.FirstOrDefault()?.Currency ?? subAccount.Currency ?? "NGN",
+                TotalFaceValue = Math.Round(holdings.Sum(TotalFaceOf), 2),
+                TotalBookValue = Math.Round(holdings.Sum(TotalBookOf), 2),
+                TotalMarketValue = Math.Round(holdings.Sum(TotalBookOf) + totalMtm, 2),
+                SettledFaceValue = Math.Round(holdings.Sum(SettledFaceOf), 2),
+                UnsettledFaceValue = Math.Round(holdings.Sum(PendingFaceOf), 2),
+                SettledBookValue = Math.Round(holdings.Sum(SettledBookOf), 2),
+                UnsettledBookValue = Math.Round(holdings.Sum(PendingBookOf), 2),
+                UnrealizedPLOrOCI = Math.Round(totalMtm, 2),
+                RealizedPL = Math.Round(realizedPL, 2),
+                AccruedInterest = Math.Round(holdings.Sum(b => b.AccruedInterest), 2),
+                PremiumDiscountRemaining = Math.Round(holdings.Sum(b => b.Discount_Premium), 2),
+                WeightedAverageEIR = Math.Round(avgEIR, 12),
+                WeightedAverageCost = WeightedAverageCostOf(holdings),
+                InstrumentsCount = totalInstr,
+                UnsettledTrades = unsettledTradeCount,
+                Instruments = pagedInstr,
+                TotalInstrumentCount = totalInstr,
+                Page = page,
+                PageSize = pageSize
+            };
+
+            return new AppResponse<SubAccountInstrumentsResponse>(response, "Sub-Account Instruments");
+        }
+
+        /// <summary>Builds one Instruments-table row for GetSubAccountInstruments from a product-grouped set of holdings.</summary>
+        private static InstrumentRow BuildSubAccountInstrumentRow(
+            IGrouping<Guid, SecurityBooking> g,
+            Dictionary<Guid, Product> products,
+            List<SecurityBooking> sells,
+            List<SecurityBooking> all,
+            Dictionary<Guid, decimal> realizedTxByBooking,
+            Dictionary<string, MarkToMarketInstrument> mtmLatest)
+        {
+            var sample = g.OrderByDescending(b => b.Updated_At).First();
+            products.TryGetValue(g.Key, out var prod);
+
+            var bv = g.Sum(BvOf);   // settled book basis (used for EIR weighting)
+            var mtm = g.Sum(b => b.Mtm_Adjustment_Amount);
+            var sBV = g.Sum(SettledBookOf);   // settled book value
+            var uBV = g.Sum(PendingBookOf);   // pending book value
+            var tBV = g.Sum(TotalBookOf);     // total = settled + pending
+            var sFV = g.Sum(SettledFaceOf);
+            var uFV = g.Sum(PendingFaceOf);
+            var fv = g.Sum(TotalFaceOf);
+            var sMV = sBV + mtm;   // settled market = settled book + MTM (only settled positions are valued)
+            var uMV = uBV;         // pending market = pending book (unsettled lots carry no MTM)
+
+            var iEirNum = g.Sum(b => b.PortfolioEIR * BvOf(b));
+            var iEIR = bv > 0 ? iEirNum / bv : 0m;
+
+            var iSells = sells.Where(b => b.ProductId == g.Key).ToList();
+            var iRealPL = iSells.Sum(b => b.Consideration - (Math.Abs(b.FaceValue) + b.Discount_Premium))
+                        + all.Where(b => b.ProductId == g.Key).Sum(b => realizedTxByBooking.GetValueOrDefault(b.Id, 0m));
+
+            mtmLatest.TryGetValue(sample.SecurityName ?? string.Empty, out var latestMtm);
+
+            return new InstrumentRow
+            {
+                BookingId = sample.Id,
+                InstrumentCode = prod?.SecurityCode ?? sample.SecurityCode,
+                InstrumentName = prod?.ProductName ?? prod?.InstrumentName ?? sample.SecurityName,
+                InstrumentType = sample.ProductType == ProductType.InterestBearing ? "Interest Bearing" : "Discount",
+                Issuer = prod?.Issuer ?? sample.Issuer ?? string.Empty,
+                Currency = sample.Currency ?? prod?.Currency ?? "NGN",
+                MaturityDate = sample.MaturityDate,
+                TenorRemaining = FormatTenor(sample.MaturityDate),
+                CouponRate = prod?.CouponRate,
+                FaceValue = new SutValue { Settled = Math.Round(sFV, 2), Unsettled = Math.Round(uFV, 2), Total = Math.Round(fv, 2) },
+                BookValue = new SutValue { Settled = Math.Round(sBV, 2), Unsettled = Math.Round(uBV, 2), Total = Math.Round(tBV, 2) },
+                MarketValue = new SutValue { Settled = Math.Round(sMV, 2), Unsettled = Math.Round(uMV, 2), Total = Math.Round(sMV + uMV, 2) },
+                CleanPrice = Math.Round(sample.Price, 12),
+                DirtyPrice = Math.Round(sample.DirtyPrice, 12),
+                UnrealizedPLOrOCI = Math.Round(mtm, 2),
+                RealizedPL = Math.Round(iRealPL, 2),
+                AccruedInterest = Math.Round(g.Sum(b => b.AccruedInterest), 2),
+                PremiumDiscount = Math.Round(g.Sum(b => b.Discount_Premium), 2),
+                AverageEIRWeighted = Math.Round(iEIR, 12),
+                WeightedAverageCost = WeightedAverageCostOf(g),
+                LastPriceDate = latestMtm?.RevaluationDate.ToDateTime(TimeOnly.MinValue),
+                PriceSourceStatus = latestMtm?.NewPrice.HasValue == true ? "Okay" : "Missing"
+            };
+        }
+
+        // ══════════════════════════════════════════════════════════════════════
         // ENDPOINT 3 — Instrument Detail Header
         // GET v1/booking/instrument/{bookingId}
         // ══════════════════════════════════════════════════════════════════════
@@ -1272,6 +1452,27 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                 var sp = (await _repoSubPortfolio.GetAsync(s => s.Id == booking.SubPortfolioId!.Value)).FirstOrDefault();
                 spName = sp?.SubPortfolioName ?? booking.SubPortfolioName ?? string.Empty;
             }
+
+            // Customer sub-account trades carry no SubPortfolioId — resolve customer-facing
+            // Portfolio / Sub-Portfolio labels from CustomerPortfolio / SubAccount instead so this
+            // endpoint reads correctly whether it is opened from the bank-category drilldown or the
+            // customer sub-account drilldown (both call this same method by transactionId).
+            var customerPortfolioName = string.Empty;
+            var subAccountName = string.Empty;
+            if (booking?.CustomerPortfolioId.HasValue == true)
+            {
+                var cp = await _repoCustomerPortfolio.GetBy(c => c.Id == booking.CustomerPortfolioId!.Value);
+                if (cp != null)
+                {
+                    var fullName = $"{cp.FirstName} {cp.LastName}".Trim();
+                    customerPortfolioName = !string.IsNullOrWhiteSpace(cp.AccountName) ? cp.AccountName : fullName;
+                }
+            }
+            if (booking?.SubAccountId.HasValue == true)
+            {
+                var sa = await _repoSubAccount.GetBy(a => a.Id == booking.SubAccountId!.Value);
+                subAccountName = sa?.Name ?? string.Empty;
+            }
             // GL account-name lookup — match both Category AND Sub_Category (mirrors AccountEntry.Initialize)
             PortfolioCategory? pc = null;
             if (booking != null)
@@ -1373,13 +1574,19 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
             // Weighted-average clean price of the position — the "carrying price" that produces the carrying cost.
             var carryingPrice = booking != null ? WaPriceOf(booking) : 0m;
 
+            // Prefer the customer-facing portfolio name; fall back to the bank-category label for
+            // non-customer (bank-category) trades, which carry no CustomerPortfolioId.
+            var portfolioLabel = customerPortfolioName;
+            if (string.IsNullOrEmpty(portfolioLabel))
+                portfolioLabel = booking != null ? CategoryLabel(booking.Portfolio_Type_Category) : string.Empty;
+
             var response = new TradeDetailsResponse
             {
                 TradeReference = tx.JournalPostingReference ?? tx.Id.ToString(),
                 TradeType = isSell ? "Sell" : "Buy",
                 Instrument = product?.SecurityName ?? tx.SecurityName,
-                Portfolio = booking != null ? CategoryLabel(booking.Portfolio_Type_Category) : string.Empty,
-                SubPortfolio = spName,
+                Portfolio = portfolioLabel,
+                SubPortfolio = !string.IsNullOrEmpty(subAccountName) ? subAccountName : spName,
                 TradeDate = tx.Created_At,
                 ValueDate = tx.ValueDate.ToDateTime(TimeOnly.MinValue),
                 SettlementDate = tx.SettleDate,

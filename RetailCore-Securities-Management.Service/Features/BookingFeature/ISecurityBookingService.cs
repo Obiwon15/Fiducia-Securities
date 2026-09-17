@@ -47,5 +47,6 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
         Task<AppResponse<GLEntriesTabResponse>> GetInstrumentGLEntries(Guid bookingId, int page, int pageSize, string? eventFilter, DateOnly? valueStartDate, DateOnly? valueEndDate, DateOnly? transactionStartDate, DateOnly? transactionEndDate, AppUser user);
         Task<AppResponse<AuditTabResponse>> GetInstrumentAudit(Guid bookingId, int page, int pageSize, DateOnly? postingStartDate, DateOnly? postingEndDate, DateOnly? valueStartDate, DateOnly? valueEndDate, AppUser user);
         Task<AppResponse<TradeDetailsResponse>> GetTradeDetails(Guid transactionId, AppUser user);
+        Task<AppResponse<SubAccountInstrumentsResponse>> GetSubAccountInstruments(Guid subAccountId, int page, int pageSize, string? search, DateOnly? startDate, DateOnly? endDate, AppUser user);
     }
 }
