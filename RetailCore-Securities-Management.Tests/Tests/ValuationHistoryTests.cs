@@ -1,0 +1,89 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Linq.Expressions;
+using System.Threading.Tasks;
+using Microsoft.Extensions.Logging;
+using Moq;
+using RetailCore_Securities_Management.Domain.Entities.Booking;
+using RetailCore_Securities_Management.Domain.Entities.MarkToMarket;
+using RetailCore_Securities_Management.Infrastructure;
+using RetailCore_Securities_Management.Service.Features.BookingFeature;
+using Xunit;
+
+namespace RetailCore_Securities_Management.Tests.Tests
+{
+    /// <summary>
+    /// Valuation-history tab renders one row per business day in [start, end], but must never render rows
+    /// before the instrument exists. A brand-new booking (value date today) queried over a 6-month window
+    /// previously back-filled ~130 "No price updated" rows at the current book value; the effective start
+    /// is now clamped to the booking's value date.
+    /// </summary>
+    public class ValuationHistoryTests
+    {
+        private readonly Mock<IGenericRepository<SecurityBooking>> _bookingRepo = new();
+        private readonly Mock<IGenericRepository<MarkToMarketInstrument>> _mtmRepo = new();
+
+        private SecurityBooking _booking;
+        private readonly List<MarkToMarketInstrument> _mtm = new();
+
+        public ValuationHistoryTests()
+        {
+            _bookingRepo.Setup(r => r.GetBy(It.IsAny<Expression<Func<SecurityBooking, bool>>>()))
+                .ReturnsAsync(() => _booking);
+            _mtmRepo.Setup(r => r.GetAsync(It.IsAny<Expression<Func<MarkToMarketInstrument, bool>>>()))
+                .ReturnsAsync((Expression<Func<MarkToMarketInstrument, bool>> pred) => _mtm.Where(pred.Compile()).ToList());
+        }
+
+        private SecurityBookingService BuildService() => new SecurityBookingService(
+            _bookingRepo.Object, null!, null!, null!, null!, null!, null!, null!, null!, null!,
+            null!, null!, null!, null!, null!, null!, Mock.Of<ILogger<SecurityBookingService>>(),
+            null!, _mtmRepo.Object, null!, null!); // …, repoGLMapping, repoSubAccount
+
+        private static int BusinessDays(DateOnly from, DateOnly to)
+        {
+            int n = 0;
+            for (var d = from; d <= to; d = d.AddDays(1))
+                if (d.DayOfWeek != DayOfWeek.Saturday && d.DayOfWeek != DayOfWeek.Sunday) n++;
+            return n;
+        }
+
+        [Fact]
+        public async Task NewInstrument_DoesNotBackfillBeforeValueDate()
+        {
+            var today = DateOnly.FromDateTime(DateTime.Today);
+            _booking = new SecurityBooking
+            {
+                Id = Guid.NewGuid(), SecurityName = "FGN NEW", ValueDate = today,
+                FaceValue = 10_000_000m, BookValue = 10_000_000m,
+            };
+
+            // Caller requests a 6-month window ending today (as the reported bug did).
+            var resp = await BuildService().GetInstrumentValuationHistory(
+                _booking.Id, page: 1, pageSize: 10, start: today.AddMonths(-6), end: today, user: null!);
+
+            // Only business days from the value date (today) onward — at most 1 row, never ~130.
+            Assert.True(resp.Data.TotalCount <= 1, $"Expected <=1 row for a same-day booking, got {resp.Data.TotalCount}");
+            Assert.All(resp.Data.Records, r => Assert.True(r.Date >= today));
+        }
+
+        [Fact]
+        public async Task RendersBusinessDaysFromValueDate_NotTheRequestedEarlierStart()
+        {
+            var end = new DateOnly(2026, 9, 17);
+            var value = new DateOnly(2026, 9, 14);   // a few days before end
+            _booking = new SecurityBooking
+            {
+                Id = Guid.NewGuid(), SecurityName = "FGN OLD", ValueDate = value,
+                FaceValue = 10_000_000m, BookValue = 10_000_000m,
+            };
+
+            var resp = await BuildService().GetInstrumentValuationHistory(
+                _booking.Id, page: 1, pageSize: 10, start: new DateOnly(2026, 3, 17), end: end, user: null!);
+
+            // Clamped to the value date, not the requested March start.
+            Assert.Equal(BusinessDays(value, end), resp.Data.TotalCount);
+            Assert.All(resp.Data.Records, r => Assert.True(r.Date >= value && r.Date <= end));
+        }
+    }
+}
