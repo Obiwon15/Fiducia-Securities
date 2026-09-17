@@ -52,6 +52,7 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
                 CurrrentDiscountPremiumAmount = currentDiscountPremium,
                 ValueDate = bookingInfo.ValueDate,
                 MaturityDate = productInfo.MaturityDate,
+                DayCountBasis = productInfo.CountBasis,
             }).Data;
 
             //transaction.Discount_Premium = calc.DiscountPremiumAmountShortBuyLongSale;
@@ -752,7 +753,7 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
 
                 ValueDate = bookingInfo.ValueDate,
                 MaturityDate = productInfo.MaturityDate,
-
+                DayCountBasis = productInfo.CountBasis,
             }).Data;
 
 

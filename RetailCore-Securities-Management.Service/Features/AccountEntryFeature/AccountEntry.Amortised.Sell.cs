@@ -64,6 +64,7 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
                 CurrrentDiscountPremiumAmount = existingPosition?.Discount_Premium ?? bookingInfo.Discount_Premium,
                 ValueDate = bookingInfo.ValueDate,
                 MaturityDate = productInfo.MaturityDate,
+                DayCountBasis = productInfo.CountBasis,
             }).Data;
 
             JournalPostModel journal = new()

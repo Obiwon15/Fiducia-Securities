@@ -233,7 +233,7 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
 
                 ValueDate = transaction.ValueDate,
                 MaturityDate = productInfo.MaturityDate,
-
+                DayCountBasis = productInfo.CountBasis,
             }).Data;
 
             JournalPostModel journal = new()
@@ -383,7 +383,7 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
                 Interval = productInfo.CouponFrequency.Value,
                 ValueDate = transaction.ValueDate,
                 MaturityDate = productInfo.MaturityDate,
-
+                DayCountBasis = productInfo.CountBasis,
             }).Data;
 
             JournalPostModel journal = new()

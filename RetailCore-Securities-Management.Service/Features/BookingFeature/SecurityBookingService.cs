@@ -195,7 +195,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
 
                         ValueDate = model.ValueDate,
                         MaturityDate = product.MaturityDate,
-
+                        DayCountBasis = product.CountBasis,
                     }, isSystem: true).Data;
 
                     model.AccruedInterest = calc.AccruedInterest;
@@ -1475,7 +1475,9 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
 
             decimal countBasisValue = product.CountBasis switch
             {
-                CountBasis.Actual_Actual => DateTime.IsLeapYear(DateTime.UtcNow.Year) ? 366m : 365m,
+                // Actual/Actual: base the day count on the INSTRUMENT's own period (its maturity year), not
+                // the wall-clock year — otherwise the same instrument's charge changes with when it's computed.
+                CountBasis.Actual_Actual => DateTime.IsLeapYear(product.MaturityDate.Year) ? 366m : 365m,
                 CountBasis.Actual_360 or CountBasis.Thirty_360 => 360m,
                 CountBasis.Actual_365 => 365m,
                 _ => 365m
@@ -1490,7 +1492,9 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
 
             decimal countBasisValue = product.CountBasis switch
             {
-                CountBasis.Actual_Actual => DateTime.IsLeapYear(DateTime.UtcNow.Year) ? 366m : 365m,
+                // Actual/Actual: base the day count on the INSTRUMENT's own period (its maturity year), not
+                // the wall-clock year — otherwise the same instrument's charge changes with when it's computed.
+                CountBasis.Actual_Actual => DateTime.IsLeapYear(product.MaturityDate.Year) ? 366m : 365m,
                 CountBasis.Actual_360 or CountBasis.Thirty_360 => 360m,
                 CountBasis.Actual_365 => 365m,
                 _ => 365m
