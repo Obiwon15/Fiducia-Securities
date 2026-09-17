@@ -69,5 +69,44 @@ namespace RetailCore_Securities_Management.Tests.Tests
             Assert.NotEqual(act360, act365);
             Assert.NotEqual(actActual, act360);
         }
+
+        // The reported /v1/Calculate/all-bond-calc scenario: semi-annual FGN bond, product configured
+        // Actual/365, value 2026-09-17, maturity 2028-12-31 (79 days accrued in the 2026-06-30 → 2026-12-31
+        // period). The endpoint reads DayCountBasis FROM THE BODY, so if the frontend sends it the calc uses
+        // it; if it is omitted it defaults to Actual/Actual (the behaviour we agreed to keep).
+        private static CalcInvestmentBondModel ReportedTradeModel(CountBasis? basis) => new()
+        {
+            FaceValue = 10_000_000m,
+            CleanPrice = 100m,
+            CouponRate = 12m,
+            Interval = SecurityPurchaseIntervals.SemiAnnually,
+            ValueDate = new DateOnly(2026, 9, 17),
+            MaturityDate = new DateOnly(2028, 12, 31),
+            DayCountBasis = basis,
+        };
+
+        [Theory]
+        // Every configured basis maps to a distinct accrued-interest figure (per 100 par) for the reported
+        // trade — 79 actual days accrued (2026-06-30 → 2026-09-17) in a 184-day actual coupon period.
+        [InlineData(CountBasis.Actual_Actual, 2.576087)] // 6 × 79 / 184  (matches the reported dev response)
+        [InlineData(CountBasis.Actual_365, 2.597260)]    // 12 × 79 / 365
+        [InlineData(CountBasis.Actual_360, 2.633333)]    // 12 × 79 / 360
+        [InlineData(CountBasis.Thirty_360, 2.566667)]    // 30/360: 12 × 77 / 360
+        public void ReportedTrade_AccruedInterest_MatchesConfiguredBasis(CountBasis basis, double expectedPer100)
+        {
+            var calc = Svc.AllBondCalc(ReportedTradeModel(basis), isSystem: true).Data;
+            Assert.Equal(expectedPer100, (double)calc.AccruedInterest, 6);
+        }
+
+        [Fact]
+        public void ReportedTrade_OmittedBasis_DefaultsToActualActual()
+        {
+            var omitted = Svc.AllBondCalc(ReportedTradeModel(null), isSystem: true).Data;
+            var actualActual = Svc.AllBondCalc(ReportedTradeModel(CountBasis.Actual_Actual), isSystem: true).Data;
+
+            // No basis in the payload → Actual/Actual (the reported dev behaviour, kept by design).
+            Assert.Equal(actualActual.AccruedInterest, omitted.AccruedInterest);
+            Assert.Equal(2.576087m, Math.Round(omitted.AccruedInterest, 6));
+        }
     }
 }
