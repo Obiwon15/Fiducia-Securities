@@ -2040,7 +2040,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                             coverTxn.Consideration = _calculator.AllBondCalc(new()
                             {
                                 CleanPrice = model.Price.Value, FaceValue = coverFace, CouponRate = product.CouponRate ?? 0,
-                                Interval = product.CouponFrequency, ValueDate = model.ValueDate.Value, MaturityDate = product.MaturityDate
+                                Interval = product.CouponFrequency, ValueDate = model.ValueDate.Value, MaturityDate = product.MaturityDate, DayCountBasis = product.CountBasis
                             }, isSystem: true).Data.BondConsideration;
                             await _accountingEntry.ShortBuy(securityBooking.Id, request.Id, user, coverTxn.ValueDate, coverTxn, 0, token);
 
@@ -2064,7 +2064,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                             var longCalc = _calculator.AllBondCalc(new()
                             {
                                 CleanPrice = model.Price.Value, FaceValue = longFace, CouponRate = product.CouponRate ?? 0,
-                                Interval = product.CouponFrequency, ValueDate = model.ValueDate.Value, MaturityDate = product.MaturityDate
+                                Interval = product.CouponFrequency, ValueDate = model.ValueDate.Value, MaturityDate = product.MaturityDate, DayCountBasis = product.CountBasis
                             }, isSystem: true).Data;
                             longTxn.Consideration = longCalc.BondConsideration;
                             longTxn.AccruedInterest = longCalc.AccruedInterest;
@@ -2301,6 +2301,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                     CurrrentDiscountPremiumAmount = existingSecurity.Discount_Premium,
                     ValueDate = model.ValueDate.Value,
                     MaturityDate = product.MaturityDate,
+                    DayCountBasis = product.CountBasis,
                 }, isSystem: true).Data;
 
                 longSaleTransaction.Consideration = longCalc.BondConsideration;
@@ -2334,6 +2335,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                     Interval = product.CouponFrequency,
                     ValueDate = model.ValueDate.Value,
                     MaturityDate = product.MaturityDate,
+                    DayCountBasis = product.CountBasis,
                 }, isSystem: true).Data;
 
                 shortSaleTransaction.Consideration = shortCalc.BondConsideration;
@@ -2488,6 +2490,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                 Interval = product.CouponFrequency,
                 ValueDate = model.ValueDate.Value,
                 MaturityDate = product.MaturityDate,
+                DayCountBasis = product.CountBasis,
             }, isSystem: true).Data;
 
             // Update model with calculated values
