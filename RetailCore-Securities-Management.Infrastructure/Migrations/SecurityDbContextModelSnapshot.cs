@@ -2081,6 +2081,9 @@ namespace RetailCore_Securities_Management.Infrastructure.Migrations
                     b.Property<decimal?>("CustodyChargeRate")
                         .HasColumnType("numeric");
 
+                    b.Property<string>("CustomerAccountNumber")
+                        .HasColumnType("text");
+
                     b.Property<bool>("Deleted")
                         .HasColumnType("boolean");
 
@@ -2947,6 +2950,9 @@ namespace RetailCore_Securities_Management.Infrastructure.Migrations
 
                     b.Property<Guid?>("CustomerPortfolioId")
                         .HasColumnType("uuid");
+
+                    b.Property<string>("CustomerRequestNumber")
+                        .HasColumnType("text");
 
                     b.Property<bool>("Deleted")
                         .HasColumnType("boolean");
@@ -5005,6 +5011,9 @@ namespace RetailCore_Securities_Management.Infrastructure.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("uuid");
 
+                    b.Property<string>("AccountNumber")
+                        .HasColumnType("text");
+
                     b.Property<decimal>("Amount")
                         .HasColumnType("numeric");
 
@@ -5060,9 +5069,6 @@ namespace RetailCore_Securities_Management.Infrastructure.Migrations
                         .HasColumnType("text");
 
                     b.Property<string>("Name")
-                        .HasColumnType("text");
-
-                    b.Property<string>("AccountNumber")
                         .HasColumnType("text");
 
                     b.Property<Guid>("RequestId")

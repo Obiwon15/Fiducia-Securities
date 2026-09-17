@@ -84,12 +84,32 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
         {
             if (model.IsCasaInterestBearingCustomerTrade() && model.CustomerPortfolioId.HasValue)
             {
-                var portfolio = await _repoCustomerPortfolio.GetByIdAsync(model.CustomerPortfolioId.Value);
-                if (!string.IsNullOrWhiteSpace(portfolio?.AccountNumber))
-                    model.CustomerAccountNo = portfolio.AccountNumber;
+                // Only auto-populate when the caller has not already supplied a specific account.
+                // This preserves an explicit override made by the Treasury Ops/Trader on the form.
+                if (string.IsNullOrWhiteSpace(model.CustomerAccountNo))
+                {
+                    // Priority 1: the default account configured on the selected sub-account.
+                    // This is the "To-Be" behaviour � the sub-account's AccountNumber drives the default.
+                    if (model.SubAccountId.HasValue)
+                    {
+                        var subAccount = await _repoSubAccount.GetByIdAsync(model.SubAccountId.Value);
+                        if (!string.IsNullOrWhiteSpace(subAccount?.AccountNumber))
+                            model.CustomerAccountNo = subAccount.AccountNumber;
+                    }
+
+                    // Priority 2: portfolio-level account as fallback (supports sub-accounts that
+                    // pre-date the AccountNumber field and have not yet been configured).
+                    if (string.IsNullOrWhiteSpace(model.CustomerAccountNo))
+                    {
+                        var portfolio = await _repoCustomerPortfolio.GetByIdAsync(model.CustomerPortfolioId.Value);
+                        if (!string.IsNullOrWhiteSpace(portfolio?.AccountNumber))
+                            model.CustomerAccountNo = portfolio.AccountNumber;
+                    }
+                }
 
                 if (!model.IsDraft && string.IsNullOrWhiteSpace(model.CustomerAccountNo))
-                    throw new ValidationException("Customer portfolio has no CASA account number configured.");
+                    throw new ValidationException(
+                        "Account Number is required. No default account is configured on the selected sub-account or portfolio.");
             }
 
             if (model.IsDraft)

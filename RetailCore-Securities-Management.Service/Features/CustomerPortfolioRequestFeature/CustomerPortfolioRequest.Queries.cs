@@ -43,7 +43,11 @@ namespace RetailCore_Securities_Management.Service.Features.CustomerPortfolioReq
                             break;
 
                         case CustomerPortfolioFilterParam.CustomerId:
-                            records = records.Where(c => (c.CustomerPortfolioId != null && c.CustomerPortfolioId.ToString().ToLower() == filter.Search.ToLower()) || (c.CustomerNumber != null && c.CustomerNumber.ToLower().Contains(filter.Search.ToLower())) || (c.CustomerId != null && c.CustomerId.ToLower().Contains(filter.Search.ToLower())) || c.RequestId.ToString().ToLower().Contains(filter.Search.ToLower())).AsQueryable();
+                            records = records.Where(c => (c.CustomerPortfolioId != null && c.CustomerPortfolioId.ToString().ToLower() == filter.Search.ToLower()) || (c.CustomerNumber != null && c.CustomerNumber.ToLower().Contains(filter.Search.ToLower())) || (c.CustomerId != null && c.CustomerId.ToLower().Contains(filter.Search.ToLower()))).AsQueryable();
+                            break;
+
+                        case CustomerPortfolioFilterParam.RequestNumber:
+                            records = records.Where(c => (c.CustomerRequestNumber != null && c.CustomerRequestNumber.ToString().ToLower() == filter.Search.ToLower()) || (c.CustomerNumber != null && c.CustomerNumber.ToLower().Contains(filter.Search.ToLower()))).AsQueryable();
                             break;
                     }
                 }
@@ -53,6 +57,7 @@ namespace RetailCore_Securities_Management.Service.Features.CustomerPortfolioReq
                              (c.InitiatorName != null && c.InitiatorName.ToLower().Contains(filter.Search.ToLower())) ||
                              (c.ReviewerName != null && c.ReviewerName.ToLower().Contains(filter.Search.ToLower())) ||
                              (c.CustomerPortfolioId.HasValue && c.CustomerPortfolioId.ToString().ToLower() == filter.Search.ToLower()) ||
+                             (c.CustomerRequestNumber != null && c.CustomerRequestNumber.ToString().ToLower() == filter.Search.ToLower()) ||
                              c.RequestId.ToString().ToLower().Contains(filter.Search.ToLower())
                     ).AsQueryable();
                 }

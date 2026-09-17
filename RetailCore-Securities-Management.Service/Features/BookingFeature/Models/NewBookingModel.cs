@@ -199,6 +199,15 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature.Model
 
                     if (BookingTransactionType == BookingTransactionType.Sell && SubPortfolioId is null)
                         result.Add(new ValidationResult("Treasury sub-portfolio is required for customer SELL", new[] { nameof(SubPortfolioId) }));
+
+                    // Account Number is mandatory for all CASA customer trades.
+                    // The field is pre-populated by the service with the sub-account's default account;
+                    // the trader may override it. Validation is skipped for drafts because the service
+                    // populates the account before a draft is saved.
+                    if (!IsDraft && string.IsNullOrWhiteSpace(CustomerAccountNo))
+                        result.Add(new ValidationResult(
+                            "Account Number is required for customer trade",
+                            new[] { nameof(CustomerAccountNo) }));
                 }
 
 

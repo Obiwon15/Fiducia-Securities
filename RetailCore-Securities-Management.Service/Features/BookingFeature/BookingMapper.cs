@@ -125,6 +125,10 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
             request.CustodyChargeRate = model.CustodyChargeRate;
             request.TakeCustodyCharge = model.TakeCustodyCharge;
 
+            // Persist the selected account number directly on the request so the authorizer
+            // can review it without deserialising MetaInfo.
+            request.CustomerAccountNumber = model.CustomerAccountNo;
+
             if (request.TakeCustodyCharge)
             {
                 request.CustodyChargeMetaInfo = JsonSerializer.Serialize(model.CustodyChargeObjects, options);

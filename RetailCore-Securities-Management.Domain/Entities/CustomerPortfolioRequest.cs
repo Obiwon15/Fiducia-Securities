@@ -20,6 +20,7 @@ namespace RetailCore_Securities_Management.Domain.Entities
         public string MetaInfo { get; set; }
         public string LastComment { get; set; }
         public Guid? CustomerPortfolioId { get; set; }
+        public string CustomerRequestNumber { get; set; }
         public bool RecentlyUpdated { get; set; }
         public string RecentlyUpdatedMeta { get; set; }
         public string Reason { get; set; }

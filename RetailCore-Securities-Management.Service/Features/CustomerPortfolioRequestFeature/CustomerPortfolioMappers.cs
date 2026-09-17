@@ -90,6 +90,7 @@ namespace RetailCore_Securities_Management.Service.Features.CustomerPortfolioReq
             request.AccountId = model.AccountId;
             request.RequestId = model.RequestId ?? Guid.NewGuid();
             request.CustomerNumber = model.CustomerNumber;
+            request.CustomerRequestNumber = GenerateCustomerRequestNumber();
         }
 
         //public static void RequestSubAccountMapping(SubAccountModel model, RequestType requestType, string actiontype, AppUser user, JsonSerializerOptions options, CustomerPortfolioRequest request)
@@ -156,5 +157,11 @@ namespace RetailCore_Securities_Management.Service.Features.CustomerPortfolioReq
                 _ => "Customer Portfolio request Approved"
             };
         }
+
+        private static string GenerateCustomerRequestNumber()
+        {
+            return "CPR-" + DateTime.UtcNow.ToString("ddMMyyyyHHmmssfff");
+        }
+
     }
 }
