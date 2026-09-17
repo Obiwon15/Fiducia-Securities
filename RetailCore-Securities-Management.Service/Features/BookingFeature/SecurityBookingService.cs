@@ -52,9 +52,10 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
         private readonly IGenericRepository<SubPortfolio> _repoSubPortfolio;
         private readonly IGenericRepository<MarkToMarketInstrument> _repoMtmInstrument;
         private readonly IGenericRepository<PortfolioCategory> _repoGLMapping;
+        private readonly IGenericRepository<SubAccount> _repoSubAccount;
         public SecurityBookingService(IGenericRepository<SecurityBooking> repo, IGenericRepository<SecurityBookingRequest> repoRequest, ISecurityActivityLogService activitylogService, IAccountEntry accountingEntry, IBondCalculationService calculator, IGenericRepository<Product> repoProduct, ISecurityBookingRequestService bookingRequestService, IGenericRepository<SecurityTransaction> repoSecurityTransaction, IGenericRepository<CouponSchedule> repoCouponSchedule, IGenericRepository<CustomerPortfolio> repoCustomerPortfolio,
             IBondCalculationService bondCalculationService, IDiscountCalculatorService discountCalculatorService, IWebHostEnvironment env, IHttpContextAccessor httpContextAccessor, IHttpHelper htppHelper, ILoginService loginService, ILogger<SecurityBookingService> logger, IGenericRepository<SubPortfolio> repoSubPortfolio,
-            IGenericRepository<MarkToMarketInstrument> repoMtmInstrument, IGenericRepository<PortfolioCategory> repoGLMapping)
+            IGenericRepository<MarkToMarketInstrument> repoMtmInstrument, IGenericRepository<PortfolioCategory> repoGLMapping, IGenericRepository<SubAccount> repoSubAccount)
         {
             _repo = repo;
             _repoRequest = repoRequest;
@@ -76,6 +77,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
             _repoSubPortfolio = repoSubPortfolio;
             _repoMtmInstrument = repoMtmInstrument;
             _repoGLMapping = repoGLMapping;
+            _repoSubAccount = repoSubAccount;
         }
 
         public async Task<AppResponse<Guid>> Add(NewBookingModel model, AppUser user, string token)

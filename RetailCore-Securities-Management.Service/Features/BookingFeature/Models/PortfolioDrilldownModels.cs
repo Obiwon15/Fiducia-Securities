@@ -423,4 +423,71 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature.Model
         public string Description { get; set; }
         public DateTime Timestamp { get; set; }
     }
+
+    // ══════════════════════════════════════════════════════════════════════════
+    // ENDPOINT 11 — GET v1/CustomerPortfolio/subaccount/{subAccountId}/instruments
+    // Customer sub-account holdings page (KPI header + Instruments table)
+    // ══════════════════════════════════════════════════════════════════════════
+
+    public class SubAccountInstrumentsResponse
+    {
+        public Guid SubAccountId { get; set; }
+        public string SubAccountName { get; set; }
+        public string DefaultAccountNumber { get; set; }
+        public DateTime AsOfDate { get; set; }
+        public string BaseCurrency { get; set; }
+        public decimal TotalFaceValue { get; set; }
+        public decimal TotalBookValue { get; set; }
+        public decimal TotalMarketValue { get; set; }
+        public decimal SettledFaceValue { get; set; }
+        public decimal UnsettledFaceValue { get; set; }
+        public decimal SettledBookValue { get; set; }
+        public decimal UnsettledBookValue { get; set; }
+        public decimal UnrealizedPLOrOCI { get; set; }
+        public decimal RealizedPL { get; set; }
+        public decimal AccruedInterest { get; set; }
+        public decimal PremiumDiscountRemaining { get; set; }
+        public decimal WeightedAverageEIR { get; set; }
+        /// <summary>Weighted-average cost (clean price per 100 face): Σ(BookValue) / Σ(FaceValue) × 100, over long holdings.</summary>
+        public decimal WeightedAverageCost { get; set; }
+        public int InstrumentsCount { get; set; }
+        public int UnsettledTrades { get; set; }
+        public List<InstrumentRow> Instruments { get; set; } = new();
+        public int TotalInstrumentCount { get; set; }
+        public int Page { get; set; }
+        public int PageSize { get; set; }
+    }
+
+    /// <summary>Flat CSV row for the sub-account "Download instrument Table" export — SutValue columns flattened.</summary>
+    public class InstrumentCsvRow
+    {
+        public string InstrumentCode { get; set; }
+        public string InstrumentName { get; set; }
+        public string InstrumentType { get; set; }
+        public string Issuer { get; set; }
+        public decimal? CouponRate { get; set; }
+        public string Currency { get; set; }
+        public string TenorRemaining { get; set; }
+        public DateOnly MaturityDate { get; set; }
+        public decimal FaceValueSettled { get; set; }
+        public decimal FaceValueUnsettled { get; set; }
+        public decimal FaceValueTotal { get; set; }
+        public decimal AccruedInterest { get; set; }
+
+        public static InstrumentCsvRow From(InstrumentRow r) => new()
+        {
+            InstrumentCode = r.InstrumentCode,
+            InstrumentName = r.InstrumentName,
+            InstrumentType = r.InstrumentType,
+            Issuer = r.Issuer,
+            CouponRate = r.CouponRate,
+            Currency = r.Currency,
+            TenorRemaining = r.TenorRemaining,
+            MaturityDate = r.MaturityDate,
+            FaceValueSettled = r.FaceValue?.Settled ?? 0m,
+            FaceValueUnsettled = r.FaceValue?.Unsettled ?? 0m,
+            FaceValueTotal = r.FaceValue?.Total ?? 0m,
+            AccruedInterest = r.AccruedInterest
+        };
+    }
 }

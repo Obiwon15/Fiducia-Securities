@@ -152,7 +152,8 @@ namespace RetailCore_Securities_Management.Tests.Tests
             Mock.Of<ILogger<SecurityBookingService>>(),
             _subPortfolioRepo.Object,  // repoSubPortfolio
             _mtmRepo.Object,           // repoMtmInstrument
-            null!);                    // repoGLMapping
+            null!,                     // repoGLMapping
+            null!);                    // repoSubAccount
 
         private async Task<PortfolioOverviewResponse> Run(SecurityStatsFilter filter = null)
         {
