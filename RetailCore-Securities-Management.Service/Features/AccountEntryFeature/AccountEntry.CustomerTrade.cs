@@ -9,7 +9,7 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
 {
     public partial class AccountEntry
     {
-        public async Task CustomerTrade_Buy(
+        public async Task CustomerTrade_Sell(
             CustomerTradeGLMapping gl,
             PortfolioCategory portfolioCategory,
             Portfolio_Type_Category portfolioType,
@@ -70,7 +70,7 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
             st.BankInternalAccount = gl.CustomerSettlementControlAccount;
         }
 
-        public async Task CustomerTrade_Sell(
+        public async Task CustomerTrade_Buy(
             CustomerTradeGLMapping gl,
             PortfolioCategory portfolioCategory,
             Portfolio_Type_Category portfolioType,

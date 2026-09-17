@@ -163,9 +163,9 @@ namespace RetailCore_Securities_Management.Service.Features.CustomerTradeFeature
             try
             {
                 if (isBuy)
-                    await PostSellAsync(model, product, customerId, category, calc, tradeAccrual, dirtyValue, gl, tradeRef, st, user, token);
-                else
                     await PostBuyAsync(model, product, customerId, category, calc, tradeAccrual, dirtyValue, gl, tradeRef, st, user, token);
+                else
+                    await PostSellAsync(model, product, customerId, category, calc, tradeAccrual, dirtyValue, gl, tradeRef, st, user, token);
 
                 await _transactionRepo.AddAsync(st);
 
@@ -219,11 +219,17 @@ namespace RetailCore_Securities_Management.Service.Features.CustomerTradeFeature
 
             await UpsertHoldingAsync(customerId, product.Id, category, model, calc, tradeAccrual, user);
 
+            // PostBuyAsync posts the Sell-side journal (CASA trade direction is reversed — see
+            // doc §5.2). There's no existing holding being disposed of here (UpsertHoldingAsync
+            // above is an accumulation, not a reduction), so there's no pro-rata cost basis to
+            // realise a gain/loss against; proRata is passed as cleanValue with
+            // postRealisedGainLoss: false so no P&L entry is generated for this leg.
             await _accountEntry.CustomerTrade_Buy(
                 gl, portfolioCategory, sub.PortfolioCategory,
                 model.CustomerAccountNo, product.Currency,
                 calc.CleanValue, tradeAccrual, dirtyValue,
-                model.FaceValue!.Value, premiumDiscount,
+                calc.CleanValue, model.FaceValue!.Value, premiumDiscount,
+                postRealisedGainLoss: false,
                 product.SecurityName, tradeRef, st, user, token);
 
             await UpdateSubAccount(model.SubAccountId!.Value, model.FaceValue!.Value, model.BookingTransactionType);
@@ -290,12 +296,13 @@ namespace RetailCore_Securities_Management.Service.Features.CustomerTradeFeature
             treasuryBooking.Discount  += premiumDiscount.Discount;
             await _securityBookingRepo.UpdateAsync(treasuryBooking);
 
+            // PostSellAsync posts the Buy-side journal (CASA trade direction is reversed — see
+            // doc §5.2).
             await _accountEntry.CustomerTrade_Sell(
                 gl, portfolioCategory, sub.PortfolioCategory,
                 model.CustomerAccountNo, product.Currency,
                 calc.CleanValue, tradeAccrual, dirtyValue,
-                proRata, model.FaceValue!.Value, premiumDiscount,
-                postRealisedGainLoss: true,
+                model.FaceValue!.Value, premiumDiscount,
                 product.SecurityName, tradeRef, st, user, token);
 
             await UpdateSubAccount(model.SubAccountId!.Value, model.FaceValue!.Value, model.BookingTransactionType);

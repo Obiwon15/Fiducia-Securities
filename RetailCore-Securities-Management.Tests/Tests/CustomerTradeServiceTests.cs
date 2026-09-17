@@ -34,11 +34,12 @@ namespace RetailCore_Securities_Management.Tests.Tests
     /// changes each side produces (transaction built, treasury booking moved, customer holding
     /// upserted/reduced, sub-account debited/credited, journal posted).
     ///
-    /// Dispatch is intentionally crossed for CASA: a Buy request is posted through PostSellAsync
-    /// and a Sell request through PostBuyAsync (CustomerTradeService.cs — the isBuy ? PostSellAsync
-    /// : PostBuyAsync branch), so the "Buy_*"/"Sell_*" test names below describe the incoming
-    /// model.BookingTransactionType, not which Post*Async method or CustomerTrade_* journal call
-    /// actually fires for it.
+    /// Dispatch is straight: a Buy request is posted through PostBuyAsync (holding accumulates,
+    /// treasury shrinks) and a Sell request through PostSellAsync (holding reduces — no short
+    /// selling, doc §5.2 — treasury grows). Only the CAMS journal call is crossed: PostBuyAsync
+    /// fires CustomerTrade_Sell and PostSellAsync fires CustomerTrade_Buy (also doc §5.2), so the
+    /// "Buy_*"/"Sell_*" test names describe the incoming model.BookingTransactionType, which always
+    /// matches the Post*Async method that runs, but not the CustomerTrade_* journal call it fires.
     /// </summary>
     public class CustomerTradeServiceTests
     {
@@ -262,7 +263,6 @@ namespace RetailCore_Securities_Management.Tests.Tests
         [Fact]
         public async Task MakerEqualsChecker_Super_IsAllowed()
         {
-            _existingHolding = BuildHolding(1_000_000m, 1_000_000m); // Buy routes to PostSellAsync (reduction) → needs a position (§5.2)
             await Approve(Model(), User("same-user", super: true), createdById: "same-user");
             Assert.NotNull(_addedTx); // proceeded to build & persist the trade
         }
@@ -375,7 +375,6 @@ namespace RetailCore_Securities_Management.Tests.Tests
         public async Task SubAccountNotFound_Throws()
         {
             _subAccount = null;
-            _existingHolding = BuildHolding(2_000_000m, 2_000_000m); // Buy routes to PostSellAsync → give it a position so the flow reaches the sub-account step
             Assert.Contains("Sub Account not found", await ThrowsMessage(() => Approve(Model(BookingTransactionType.Buy))));
         }
 
@@ -388,47 +387,12 @@ namespace RetailCore_Securities_Management.Tests.Tests
         }
 
         // ════════════════════════════════════════════════════════════════════════
-        // Buy — happy path & state changes
+        // Buy — happy path & state changes (dispatches to PostBuyAsync)
         // ════════════════════════════════════════════════════════════════════════
-
-        [Fact]
-        public async Task Buy_NoExistingHolding_IsRejected_NoShortSelling()
-        {
-            // Incoming Buy is routed through PostSellAsync (the holding-reduction path). With no
-            // existing holding this is a naked short, which doc §5.2 forbids — it must be rejected,
-            // NOT seeded as an inactive placeholder (the pre-§5.2 behavior). Nothing is posted.
-            _existingHolding = null;
-
-            var ex = await Assert.ThrowsAsync<ValidationException>(
-                () => Approve(Model(BookingTransactionType.Buy)));
-
-            Assert.Contains("short selling is not allowed", ex.Message);
-            Assert.Null(_addedTx);              // trade never persisted
-            Assert.Empty(_addedHoldings);       // no placeholder holding created
-            Assert.Empty(_updatedHoldings);
-            Assert.Empty(_updatedTreasury);     // treasury untouched
-            _accountEntry.VerifyNoOtherCalls(); // no CAMS journal fired
-        }
-
-        [Fact]
-        public async Task Buy_ExceedingHeldFaceValue_IsRejected_NoShortSelling()
-        {
-            // Holds 500k but the incoming Buy (routed to PostSellAsync) would reduce by 1M → would go
-            // short, must be blocked (doc §5.2). Nothing posted.
-            _existingHolding = BuildHolding(faceValue: 500_000m, acquisitionCost: 500_000m);
-
-            var ex = await Assert.ThrowsAsync<ValidationException>(
-                () => Approve(Model(BookingTransactionType.Buy)));
-
-            Assert.Contains("exceeds the customer's held face value", ex.Message);
-            Assert.Empty(_updatedHoldings);
-            Assert.Empty(_updatedTreasury);
-        }
 
         [Fact]
         public async Task Buy_FutureValueDate_MarksTransactionUnsettled()
         {
-            _existingHolding = BuildHolding(2_000_000m, 2_000_000m); // Buy routes to PostSellAsync (reduction) → needs a position (§5.2)
             await Approve(Model(BookingTransactionType.Buy, valueDate: _today.AddDays(3)));
 
             Assert.True(_addedTx.IsFutureTransaction);
@@ -437,72 +401,11 @@ namespace RetailCore_Securities_Management.Tests.Tests
         }
 
         [Fact]
-        public async Task Buy_ExistingHolding_PostSellAsync_ReducesHoldingProRata()
-        {
-            _existingHolding = BuildHolding(faceValue: 4_000_000m, acquisitionCost: 4_000_000m, accrued: 1_000m);
-
-            await Approve(Model(BookingTransactionType.Buy));
-
-            Assert.Empty(_addedHoldings);                            // updated, not created
-            var h = Assert.Single(_updatedHoldings);
-            Assert.Equal(3_000_000m, h.FaceValue);                   // 4M - 1M
-            Assert.Equal(3_000_000m, h.AcquisitionCost);             // 4M - proRata(1M/4M*4M = 1M)
-            Assert.Equal(-8_863m, h.TradeAccruedInterest);           // 1,000 - 9,863
-        }
-
-        [Fact]
-        public async Task Buy_PostSellAsync_GrowsTreasuryPremiumAndDiscountByRatio()
-        {
-            // sub totals: face 10M, premium 200k, discount 100k; 1M face → ratio 0.1
-            _existingHolding = BuildHolding(2_000_000m, 2_000_000m); // Buy routes to PostSellAsync (reduction) → needs a position (§5.2)
-            await Approve(Model(BookingTransactionType.Buy));
-
-            var t = Assert.Single(_updatedTreasury);
-            Assert.Equal(20_000m, t.Premium);   // 0 + (200k * 0.1)
-            Assert.Equal(10_000m, t.Discount);  // 0 + (100k * 0.1)
-        }
-
-        // ════════════════════════════════════════════════════════════════════════
-        // Sell — happy path & state changes
-        // ════════════════════════════════════════════════════════════════════════
-
-        [Fact]
-        public async Task Sell_ExistingHolding_DispatchesToPostBuy_AccumulatesHolding_ShrinksTreasury_PostsBuyJournal_DebitsSubAccount()
-        {
-            _existingHolding = BuildHolding(faceValue: 3_000_000m, acquisitionCost: 3_000_000m, accrued: 30_000m);
-
-            await Approve(Model(BookingTransactionType.Sell));
-
-            Assert.Equal(TradeDirection.Sell, _addedTx.TradeDirection); // set before dispatch, unaffected by crossed routing
-
-            // Sell is routed through PostBuyAsync, so the holding ACCUMULATES as if the customer bought
-            var h = Assert.Single(_updatedHoldings);
-            Assert.Equal(4_000_000m, h.FaceValue);                   // 3M + 1M
-            Assert.Equal(4_000_000m, h.AcquisitionCost);             // 3M + calc.CleanValue(1M)
-            Assert.Equal(39_863m, h.TradeAccruedInterest);           // 30,000 + 9,863
-
-            // Treasury shrinks, as if it sold the position to the customer
-            var t = Assert.Single(_updatedTreasury);
-            Assert.Equal(9_000_000m, t.FaceValue);                   // 10M - 1M
-
-            // CustomerTrade_Buy journal fires for a Sell request under the crossed dispatch
-            _accountEntry.Verify(a => a.CustomerTrade_Buy(
-                It.IsAny<CustomerTradeGLMapping>(), It.IsAny<PortfolioCategory>(), Portfolio_Type_Category.FVPL,
-                It.IsAny<string>(), It.IsAny<string>(), It.IsAny<decimal>(), It.IsAny<decimal>(), It.IsAny<decimal>(),
-                It.IsAny<decimal>(), It.IsAny<(decimal, decimal)>(), It.IsAny<string>(), It.IsAny<string>(),
-                It.IsAny<SecurityTransaction>(), It.IsAny<AppUser>(), It.IsAny<string>()), Times.Once);
-
-            // Sub-account sign still follows model.BookingTransactionType (Sell), not the Post*Async chosen
-            var sa = Assert.Single(_updatedSubAccounts);
-            Assert.Equal(4_000_000m, sa.Amount);                     // 5M - 1M
-        }
-
-        [Fact]
-        public async Task Sell_NoExistingHolding_DispatchesToPostBuy_CreatesNewActiveHolding()
+        public async Task Buy_NoExistingHolding_PostBuyAsync_CreatesNewActiveHolding()
         {
             _existingHolding = null;
 
-            await Approve(Model(BookingTransactionType.Sell));
+            await Approve(Model(BookingTransactionType.Buy));
 
             // No prior holding, so PostBuyAsync's UpsertHoldingAsync creates a real active holding
             var h = Assert.Single(_addedHoldings);
@@ -513,13 +416,135 @@ namespace RetailCore_Securities_Management.Tests.Tests
         }
 
         [Fact]
-        public async Task Buy_FullDisposal_DispatchesToPostSell_InactivatesHoldingAndZeroesBalances()
+        public async Task Buy_ExistingHolding_PostBuyAsync_AccumulatesHoldingProRata()
         {
-            // A Buy is routed through PostSellAsync's holding-reduction branch, so selling the
-            // entire existing position down to zero inactivates it — exactly like a real full disposal.
-            _existingHolding = BuildHolding(faceValue: 1_000_000m, acquisitionCost: 1_000_000m, accrued: 9_863m);
+            _existingHolding = BuildHolding(faceValue: 4_000_000m, acquisitionCost: 4_000_000m, accrued: 1_000m);
 
             await Approve(Model(BookingTransactionType.Buy));
+
+            Assert.Empty(_addedHoldings);                            // updated, not created
+            var h = Assert.Single(_updatedHoldings);
+            Assert.Equal(5_000_000m, h.FaceValue);                   // 4M + 1M
+            Assert.Equal(5_000_000m, h.AcquisitionCost);             // 4M + calc.CleanValue(1M)
+            Assert.Equal(10_863m, h.TradeAccruedInterest);           // 1,000 + 9,863
+        }
+
+        [Fact]
+        public async Task Buy_PostBuyAsync_ShrinksTreasuryFaceAndPremiumAndDiscountByRatio()
+        {
+            // sub totals: face 10M, premium 200k, discount 100k; 1M face → ratio 0.1
+            await Approve(Model(BookingTransactionType.Buy));
+
+            var t = Assert.Single(_updatedTreasury);
+            Assert.Equal(9_000_000m, t.FaceValue); // 10M - 1M
+            Assert.Equal(-20_000m, t.Premium);     // 0 - (200k * 0.1)
+            Assert.Equal(-10_000m, t.Discount);    // 0 - (100k * 0.1)
+        }
+
+        [Fact]
+        public async Task Buy_ExistingHolding_PostsSellJournal_CreditsSubAccount()
+        {
+            _existingHolding = BuildHolding(faceValue: 3_000_000m, acquisitionCost: 3_000_000m, accrued: 30_000m);
+
+            await Approve(Model(BookingTransactionType.Buy));
+
+            Assert.Equal(TradeDirection.Buy, _addedTx.TradeDirection);
+
+            // PostBuyAsync posts the Sell-side journal (CASA trade direction is reversed, doc §5.2),
+            // so a Buy request fires CustomerTrade_Sell with no realised gain/loss (this leg is an
+            // accumulation, not a disposal, so there is no cost basis to realise against).
+            _accountEntry.Verify(a => a.CustomerTrade_Buy(
+                It.IsAny<CustomerTradeGLMapping>(), It.IsAny<PortfolioCategory>(), Portfolio_Type_Category.FVPL,
+                It.IsAny<string>(), It.IsAny<string>(), It.IsAny<decimal>(), It.IsAny<decimal>(), It.IsAny<decimal>(),
+                It.IsAny<decimal>(), It.IsAny<decimal>(), It.IsAny<(decimal, decimal)>(), false,
+                It.IsAny<string>(), It.IsAny<string>(),
+                It.IsAny<SecurityTransaction>(), It.IsAny<AppUser>(), It.IsAny<string>()), Times.Once);
+
+            // Sub-account is credited for a Buy
+            var sa = Assert.Single(_updatedSubAccounts);
+            Assert.Equal(6_000_000m, sa.Amount); // 5M + 1M
+        }
+
+        // ════════════════════════════════════════════════════════════════════════
+        // Sell — happy path & state changes (dispatches to PostSellAsync)
+        // ════════════════════════════════════════════════════════════════════════
+
+        [Fact]
+        public async Task Sell_NoExistingHolding_IsRejected_NoShortSelling()
+        {
+            // Incoming Sell is routed through PostSellAsync (the holding-reduction path). With no
+            // existing holding this is a naked short, which doc §5.2 forbids — it must be rejected,
+            // NOT seeded as an inactive placeholder (the pre-§5.2 behavior). Nothing is posted.
+            _existingHolding = null;
+
+            var ex = await Assert.ThrowsAsync<ValidationException>(
+                () => Approve(Model(BookingTransactionType.Sell)));
+
+            Assert.Contains("short selling is not allowed", ex.Message);
+            Assert.Null(_addedTx);              // trade never persisted
+            Assert.Empty(_addedHoldings);       // no placeholder holding created
+            Assert.Empty(_updatedHoldings);
+            Assert.Empty(_updatedTreasury);     // treasury untouched
+            _accountEntry.VerifyNoOtherCalls(); // no CAMS journal fired
+        }
+
+        [Fact]
+        public async Task Sell_ExceedingHeldFaceValue_IsRejected_NoShortSelling()
+        {
+            // Holds 500k but the incoming Sell would reduce by 1M → would go short, must be
+            // blocked (doc §5.2). Nothing posted.
+            _existingHolding = BuildHolding(faceValue: 500_000m, acquisitionCost: 500_000m);
+
+            var ex = await Assert.ThrowsAsync<ValidationException>(
+                () => Approve(Model(BookingTransactionType.Sell)));
+
+            Assert.Contains("exceeds the customer's held face value", ex.Message);
+            Assert.Empty(_updatedHoldings);
+            Assert.Empty(_updatedTreasury);
+        }
+
+        [Fact]
+        public async Task Sell_ExistingHolding_PostSellAsync_ReducesHoldingProRata_GrowsTreasury_PostsBuyJournal_DebitsSubAccount()
+        {
+            _existingHolding = BuildHolding(faceValue: 3_000_000m, acquisitionCost: 3_000_000m, accrued: 30_000m);
+
+            await Approve(Model(BookingTransactionType.Sell));
+
+            Assert.Equal(TradeDirection.Sell, _addedTx.TradeDirection);
+
+            var h = Assert.Single(_updatedHoldings);
+            Assert.Equal(2_000_000m, h.FaceValue);                   // 3M - 1M
+            Assert.Equal(2_000_000m, h.AcquisitionCost);             // 3M - proRata(1M/3M*3M = 1M)
+            Assert.Equal(20_137m, h.TradeAccruedInterest);           // 30,000 - 9,863
+            Assert.Equal(ProductState.Active, h.Status);
+
+            // Treasury grows, as if it bought the position back from the customer
+            var t = Assert.Single(_updatedTreasury);
+            Assert.Equal(11_000_000m, t.FaceValue); // 10M + 1M
+            Assert.Equal(20_000m, t.Premium);       // 0 + (200k * 0.1)
+            Assert.Equal(10_000m, t.Discount);      // 0 + (100k * 0.1)
+
+            // PostSellAsync posts the Buy-side journal (CASA trade direction is reversed, doc §5.2),
+            // so a Sell request fires CustomerTrade_Buy.
+            _accountEntry.Verify(a => a.CustomerTrade_Sell(
+                It.IsAny<CustomerTradeGLMapping>(), It.IsAny<PortfolioCategory>(), Portfolio_Type_Category.FVPL,
+                It.IsAny<string>(), It.IsAny<string>(), It.IsAny<decimal>(), It.IsAny<decimal>(), It.IsAny<decimal>(),
+                It.IsAny<decimal>(), It.IsAny<(decimal, decimal)>(),
+                It.IsAny<string>(), It.IsAny<string>(),
+                It.IsAny<SecurityTransaction>(), It.IsAny<AppUser>(), It.IsAny<string>()), Times.Once);
+
+            // Sub-account is debited for a Sell
+            var sa = Assert.Single(_updatedSubAccounts);
+            Assert.Equal(4_000_000m, sa.Amount); // 5M - 1M
+        }
+
+        [Fact]
+        public async Task Sell_FullDisposal_InactivatesHoldingAndZeroesBalances()
+        {
+            // Selling the entire existing position down to zero inactivates it.
+            _existingHolding = BuildHolding(faceValue: 1_000_000m, acquisitionCost: 1_000_000m, accrued: 9_863m);
+
+            await Approve(Model(BookingTransactionType.Sell));
 
             var h = Assert.Single(_updatedHoldings);
             Assert.Equal(0m, h.FaceValue);
