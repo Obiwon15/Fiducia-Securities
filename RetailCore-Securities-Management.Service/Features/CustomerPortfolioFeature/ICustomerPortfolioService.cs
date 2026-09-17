@@ -23,5 +23,7 @@ namespace RetailCore_Securities_Management.Service.Features.CustomerPortfolioFea
         Task<AppResponse<SubAccount>> GetSubAccountByName(string name, AppUser user);
         Task<PagedResponse<List<CustomerPortfolioTradeHistoryRow>>> GetTradeHistory(Guid portfolioId, CustomerPortfolioTradeHistoryFilter filter);
         Task<AppResponse<SubAccountStatistics>> GetSubAccountStatistics(Guid id);
+        Task<PagedResponse<List<SubAccountInstrumentTradeHistoryRow>>> GetSubAccountInstrumentTradeHistory(Guid subAccountId, string instrumentCode, SubAccountInstrumentTradeHistoryFilter filter);
+        Task<AppResponse<CustomerPortfolioOverviewResponse>> GetPortfolioOverview(Guid id, int page, int pageSize, string? search);
     }
 }

@@ -55,8 +55,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
         private readonly IGenericRepository<SubAccount> _repoSubAccount;
         public SecurityBookingService(IGenericRepository<SecurityBooking> repo, IGenericRepository<SecurityBookingRequest> repoRequest, ISecurityActivityLogService activitylogService, IAccountEntry accountingEntry, IBondCalculationService calculator, IGenericRepository<Product> repoProduct, ISecurityBookingRequestService bookingRequestService, IGenericRepository<SecurityTransaction> repoSecurityTransaction, IGenericRepository<CouponSchedule> repoCouponSchedule, IGenericRepository<CustomerPortfolio> repoCustomerPortfolio,
             IBondCalculationService bondCalculationService, IDiscountCalculatorService discountCalculatorService, IWebHostEnvironment env, IHttpContextAccessor httpContextAccessor, IHttpHelper htppHelper, ILoginService loginService, ILogger<SecurityBookingService> logger, IGenericRepository<SubPortfolio> repoSubPortfolio,
-            IGenericRepository<MarkToMarketInstrument> repoMtmInstrument, IGenericRepository<PortfolioCategory> repoGLMapping,
-            IGenericRepository<SubAccount> repoSubAccount = null)
+            IGenericRepository<MarkToMarketInstrument> repoMtmInstrument, IGenericRepository<PortfolioCategory> repoGLMapping, IGenericRepository<SubAccount> repoSubAccount)
         {
             _repo = repo;
             _repoRequest = repoRequest;
@@ -90,7 +89,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                 if (string.IsNullOrWhiteSpace(model.CustomerAccountNo))
                 {
                     // Priority 1: the default account configured on the selected sub-account.
-                    // This is the "To-Be" behaviour — the sub-account's AccountNumber drives the default.
+                    // This is the "To-Be" behaviour � the sub-account's AccountNumber drives the default.
                     if (model.SubAccountId.HasValue)
                     {
                         var subAccount = await _repoSubAccount.GetByIdAsync(model.SubAccountId.Value);

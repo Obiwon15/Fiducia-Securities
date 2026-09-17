@@ -70,4 +70,45 @@ namespace RetailCore_Securities_Management.Service.Features.CustomerPortfolioFea
         public int InReview { get; set; }
         public int InIssue { get; set; }
     }
+
+    /// <summary>
+    /// Composed payload for the Customer Portfolio detail page: customer header, aggregate
+    /// holdings total, and a paginated/searchable Customer Sub Accounts table in one response.
+    /// </summary>
+    public class CustomerPortfolioOverviewResponse
+    {
+        public Guid Id { get; set; }
+        public string CustomerName { get; set; }
+        public string CustomerId { get; set; }
+        public string DefaultAccountNumber { get; set; }
+        /// <summary>
+        /// Sum of Amount across the customer's approved sub-accounts. This is a running face-value
+        /// balance, not a market-valued NAV — see SubAccount.Amount for how it is maintained.
+        /// </summary>
+        public decimal TotalPortfolioHoldings { get; set; }
+        public List<CustomerSubAccountRow> SubAccounts { get; set; } = new();
+        public int TotalSubAccountCount { get; set; }
+        public int Page { get; set; }
+        public int PageSize { get; set; }
+    }
+
+    public class CustomerSubAccountRow
+    {
+        public Guid Id { get; set; }
+        public string SubPortfolioName { get; set; }
+        public string DefaultAccountNumber { get; set; }
+        /// <summary>SubAccount.Amount — a running face-value balance, not a market-valued NAV.</summary>
+        public decimal TotalHoldings { get; set; }
+    }
+
+    /// <summary>Flat CSV row for the "Download NAV Report" export — one row per sub-account.</summary>
+    public class NavReportCsvRow
+    {
+        public string CustomerName { get; set; }
+        public string CustomerId { get; set; }
+        public string SubPortfolioName { get; set; }
+        public string AccountNumber { get; set; }
+        public decimal TotalHoldings { get; set; }
+        public string Currency { get; set; }
+    }
 }
