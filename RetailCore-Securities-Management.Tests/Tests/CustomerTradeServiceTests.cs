@@ -103,7 +103,7 @@ namespace RetailCore_Securities_Management.Tests.Tests
                 SecurityCode = "FGN-2028-12",
                 Currency = "NGN"
             };
-            _portfolio = new CustomerPortfolio { Id = _cpId, CustomerId = "CUST-123" };
+            _portfolio = new CustomerPortfolio { Id = _cpId, CustomerId = "CUST-123",AccountNumber = "00" };
             _sub = new SubPortfolio
             {
                 Id = _subId,
@@ -139,7 +139,7 @@ namespace RetailCore_Securities_Management.Tests.Tests
                 Sub_Category = Security_Category.FGN_Bonds,
                 State = ProductState.Active
             };
-            _subAccount = new SubAccount { Id = _subAccountId, Amount = 5_000_000m, Name = "SubAcct", Currency = "NGN" };
+            _subAccount = new SubAccount { Id = _subAccountId, Amount = 5_000_000m, Name = "SubAcct", Currency = "NGN", AccountNumber = "00" };
             _calc = new CalcInvestmentBondResponse
             {
                 CleanValue = 1_000_000m,
@@ -194,7 +194,7 @@ namespace RetailCore_Securities_Management.Tests.Tests
                 Price = 100m,
                 TradeDate = _today,
                 ValueDate = valueDate ?? _today,
-                CustomerAccountNo = "CUST-ACC-001"
+                CustomerAccountNo = "00"
             };
 
         private static SecurityBookingRequest Request(NewBookingModel model, string createdById = "maker-1")
@@ -204,7 +204,8 @@ namespace RetailCore_Securities_Management.Tests.Tests
                 Created_By = "Maker",
                 Created_By_Id = createdById,
                 MetaInfo = model is null ? null : JsonSerializer.Serialize(model,
-                    new JsonSerializerOptions { PropertyNamingPolicy = JsonNamingPolicy.CamelCase })
+                    new JsonSerializerOptions { PropertyNamingPolicy = JsonNamingPolicy.CamelCase }),
+                CustomerAccountNumber = model?.CustomerAccountNo,
             };
 
         private static AppUser User(string userId = "checker-1", bool super = false)
@@ -553,7 +554,7 @@ namespace RetailCore_Securities_Management.Tests.Tests
                 FaceValue = faceValue,
                 AcquisitionCost = acquisitionCost,
                 TradeAccruedInterest = accrued,
-                Status = ProductState.Active
+                Status = ProductState.Active, 
             };
     }
 }
