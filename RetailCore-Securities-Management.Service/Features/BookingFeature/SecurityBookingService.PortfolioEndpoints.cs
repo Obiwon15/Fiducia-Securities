@@ -47,15 +47,28 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
             return "3y+";
         }
 
-        private static string FormatTenor(int days)
+        // Calendar-accurate remaining tenor between two dates (leap-year aware): counts whole years with
+        // AddYears rather than days/365, which drifts by a day per leap year in the span (an exact 2-year
+        // bond crossing a leap year used to render "2 Years 1 Days"). Both inputs are date-only (midnight).
+        internal static string FormatTenor(DateTime today, DateTime maturity)
         {
-            if (days <= 0) return "Matured";
-            if (days < 365) return $"{days} Days";
-            var years = days / 365;
-            var rem = days % 365;
-            return rem == 0 ? $"{years} Year{(years > 1 ? "s" : "")}"
-                            : $"{years} Year{(years > 1 ? "s" : "")} {rem} Days";
+            if (maturity <= today) return "Matured";
+
+            int years = 0;
+            var cursor = today;
+            while (cursor.AddYears(1) <= maturity) { cursor = cursor.AddYears(1); years++; }
+            int days = (maturity - cursor).Days;
+
+            static string Yr(int y) => $"{y} Year{(y == 1 ? "" : "s")}";
+            static string Dy(int d) => $"{d} Day{(d == 1 ? "" : "s")}";
+
+            if (years == 0) return Dy(days);
+            return days == 0 ? Yr(years) : $"{Yr(years)} {Dy(days)}";
         }
+
+        // Remaining tenor from today (UTC) to a maturity date — the instrument/overview maturity countdown.
+        internal static string FormatTenor(DateOnly maturity) =>
+            FormatTenor(DateTime.UtcNow.Date, maturity.ToDateTime(TimeOnly.MinValue));
 
         private static string CountBasisDescription(CountBasis cb) => cb switch
         {
@@ -647,7 +660,6 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                 var iRealPL = iSells.Sum(b => b.Consideration - (Math.Abs(b.FaceValue) + b.Discount_Premium))
                             + all.Where(b => b.ProductId == g.Key).Sum(b => realizedTxByBooking.GetValueOrDefault(b.Id, 0m));
 
-                var days = Math.Max(0, (sample.MaturityDate.ToDateTime(TimeOnly.MinValue) - DateTime.Today).Days);
                 mtmLatest.TryGetValue(sample.SecurityName ?? string.Empty, out var latestMtm);
 
                 return new InstrumentRow
@@ -659,7 +671,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                     Issuer = prod?.Issuer ?? sample.Issuer ?? string.Empty,
                     Currency = sample.Currency ?? prod?.Currency ?? "NGN",
                     MaturityDate = sample.MaturityDate,
-                    TenorRemaining = FormatTenor(days),
+                    TenorRemaining = FormatTenor(sample.MaturityDate),
                     CouponRate = prod?.CouponRate,
                     FaceValue = new SutValue { Settled = Math.Round(sFV, 2), Unsettled = Math.Round(uFV, 2), Total = Math.Round(fv, 2) },
                     BookValue = new SutValue { Settled = Math.Round(sBV, 2), Unsettled = Math.Round(uBV, 2), Total = Math.Round(tBV, 2) },
@@ -764,9 +776,6 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
             // Trade count
             var tradeCount = (await _repoSecurityTransaction.GetAsync(t => t.SecurityBookingId == bookingId)).Count();
 
-            // Tenor / maturity countdown
-            var daysToMaturity = Math.Max(0, (booking.MaturityDate.ToDateTime(TimeOnly.MinValue) - DateTime.Today).Days);
-
             var metadata = new InstrumentMetadata
             {
                 InstrumentCode = product?.SecurityCode ?? booking.SecurityCode,
@@ -807,7 +816,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                 TradesPeriodCount = tradeCount,
                 NextSettlementDue = nextSettlement,
                 NextCouponDate = nextCoupon,
-                MaturityCountdown = FormatTenor(daysToMaturity)
+                MaturityCountdown = FormatTenor(booking.MaturityDate)
             };
 
             return new AppResponse<InstrumentDetailResponse>(response, "Instrument Detail");
@@ -2111,9 +2120,6 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
 
             // Trade count
             var tradeCount = (await _repoSecurityTransaction.GetAsync(t => t.SecurityBookingId == bookingId)).Count();
-
-            // Tenor / maturity countdown
-            var daysToMaturity = Math.Max(0, (booking.MaturityDate.ToDateTime(TimeOnly.MinValue) - DateTime.Today).Days);
 
             var metadata = new InstrumentMetadata
             {
