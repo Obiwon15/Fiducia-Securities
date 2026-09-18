@@ -1120,7 +1120,13 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                     TradeType = isSell ? "Sell" : t.BookingTransactionType.ToString(),
                     FaceValue = Math.Round(Math.Abs(t.FaceValue), 12),
                     ValueDate = t.ValueDate,
-                    CleanPrice = Math.Round(t.DirtyPrice - t.AccruedInterest, 12), // was 4
+                    // t.Price is the clean price the trade was booked at (consistent across every
+                    // booking pipeline). Was DirtyPrice - AccruedInterest, which only holds up when
+                    // AccruedInterest is itself a price (the counterparty/general booking path).
+                    // CASA customer trades (CustomerTradeService) store AccruedInterest as a MONEY
+                    // amount (calc.CouponReceivable) instead, so that subtraction produced a huge
+                    // negative "clean price" for every customer trade.
+                    CleanPrice = Math.Round(t.Price, 12),
                     DirtyPrice = Math.Round(t.DirtyPrice, 12), // was 4
                     Yield = Math.Round(t.Yield, 12), // was 4
                     WeightedAverageCost = positionWac,
