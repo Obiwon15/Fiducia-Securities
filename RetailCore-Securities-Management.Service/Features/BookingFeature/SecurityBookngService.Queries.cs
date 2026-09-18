@@ -489,7 +489,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                         SubPortfolioId = sample.SubPortfolioId,
                         SubPortfolioName = sample.SubPortfolioName,
                         PortfolioCategory = sample.PortfolioCategory,
-                        TotalBookValue = Math.Round(totalBV, 2),
+                        TotalBookValue = Math.Round(totalBV, 12),
                         WeightedAverageYield = Math.Round(weightedYield, 12) // was 4
                     };
                 })
@@ -507,7 +507,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                     return new PortfolioWay
                     {
                         Category = g.Key,
-                        TotalBookValue = Math.Round(totalBV, 2),
+                        TotalBookValue = Math.Round(totalBV, 12),
                         WeightedAverageYield = Math.Round(weightedYield, 12) // was 4
                     };
                 })
@@ -524,7 +524,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                 SubPortfolios = subPortfolioWays,
                 Portfolios = portfolioWays,
                 EnterpriseWay = Math.Round(enterpriseWay, 12), // was 4
-                EnterpriseTotalBookValue = Math.Round(enterpriseTotalBV, 2)
+                EnterpriseTotalBookValue = Math.Round(enterpriseTotalBV, 12)
             };
 
             // Step 18: Return response
@@ -1223,7 +1223,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
             analytics.Add("Fair Value Through Profit or Loss Portfolio", new { TotalValue = totalFVPL, WeightedAverageYield = Math.Round(fvplWay, 4) });
             analytics.Add("Fair Value Through Other Comprehensive Income Portfolio", new { TotalValue = totalFVOCI, WeightedAverageYield = Math.Round(fvociWay, 4) });
             analytics.Add("Amortised Cost (HTM) Portfolio", new { TotalValue = totalAVP, WeightedAverageYield = Math.Round(htmWay, 4) });
-            analytics.Add("Enterprise Weighted Average Yield", new { WeightedAverageYield = Math.Round(enterpriseWay, 4), TotalBookValue = Math.Round(enterpriseBV, 2) });
+            analytics.Add("Enterprise Weighted Average Yield", new { WeightedAverageYield = Math.Round(enterpriseWay, 4), TotalBookValue = Math.Round(enterpriseBV, 12) });
             return new AppResponse<object>(analytics, "SecurityBookingStats");
         }
 
@@ -1458,10 +1458,10 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                 return new PortfolioCardData
                 {
                     Category = Label(cat),
-                    BookValue = Math.Round(bookValue, 2),
-                    MarketValue = Math.Round(bookValue + mtmTotal, 2),
-                    UnrealizedPLOrOCI = Math.Round(mtmTotal, 2),
-                    AccruedInterest = Math.Round(accruedInterest, 2),
+                    BookValue = Math.Round(bookValue, 12),
+                    MarketValue = Math.Round(bookValue + mtmTotal, 12),
+                    UnrealizedPLOrOCI = Math.Round(mtmTotal, 12),
+                    AccruedInterest = Math.Round(accruedInterest, 12),
                     SubPortfolioCount = subPortCountByCategory.TryGetValue(cat, out var spCnt) ? spCnt : 0,
                     InstrumentCount = holdingBookings.Where(b => b.Portfolio_Type_Category == cat).Select(b => b.ProductId).Distinct().Count() // SEC-214/291: live holdings only, so a fully-sold/matured instrument isn't counted
                 };
@@ -1509,21 +1509,21 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
 
             var bankWideData = new BankWideData
             {
-                //TotalMarketValue = Math.Round(totalBookValue + totalMtm, 2),
-                //TotalBookValue = Math.Round(totalBookValue, 2),
-                TotalMarketValue = Math.Round(totalBookOverall + totalMtm, 2),
-                TotalBookValue = Math.Round(totalBookOverall, 2),
-                TotalFaceValue = Math.Round(totalFaceValue, 2),
+                //TotalMarketValue = Math.Round(totalBookValue + totalMtm, 12),
+                //TotalBookValue = Math.Round(totalBookValue, 12),
+                TotalMarketValue = Math.Round(totalBookOverall + totalMtm, 12),
+                TotalBookValue = Math.Round(totalBookOverall, 12),
+                TotalFaceValue = Math.Round(totalFaceValue, 12),
                 WeightedAverageCost = WeightedAverageCostOf(holdingBookings),
-                SettledBookValue = Math.Round(settledBookValue, 2),
-                UnsettledBookValue = Math.Round(unsettledBookValue, 2),
-                SettledMarketValue = Math.Round(settledBookValue + settledMtm, 2),
-                UnsettledMarketValue = Math.Round(unsettledBookValue + unsettledMtm, 2),
+                SettledBookValue = Math.Round(settledBookValue, 12),
+                UnsettledBookValue = Math.Round(unsettledBookValue, 12),
+                SettledMarketValue = Math.Round(settledBookValue + settledMtm, 12),
+                UnsettledMarketValue = Math.Round(unsettledBookValue + unsettledMtm, 12),
                 UnsettledTradesCount = unsettledTradesCount,
-                TotalUnrealizedPL = Math.Round(plMtm, 2),
-                TotalUnrealizedOCI = Math.Round(fvociMtm, 2),
-                TotalRealizedPL = Math.Round(totalRealizedPL, 2),
-                TotalAccruedInterest = Math.Round(totalAccruedInt, 2)
+                TotalUnrealizedPL = Math.Round(plMtm, 12),
+                TotalUnrealizedOCI = Math.Round(fvociMtm, 12),
+                TotalRealizedPL = Math.Round(totalRealizedPL, 12),
+                TotalAccruedInterest = Math.Round(totalAccruedInt, 12)
             };
 
             // ── 5. Holdings Allocation (Interest Bearing vs Discount) ─────────────
@@ -1541,9 +1541,9 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
 
             var holdingsAllocation = new HoldingsAllocationData
             {
-                TotalValue = Math.Round(holdingsTotal, 2),
-                InterestBearingValue = Math.Round(ibValue, 2),
-                DiscountInstrumentValue = Math.Round(diValue, 2),
+                TotalValue = Math.Round(holdingsTotal, 12),
+                InterestBearingValue = Math.Round(ibValue, 12),
+                DiscountInstrumentValue = Math.Round(diValue, 12),
                 InterestBearingPercentage = holdingsTotal > 0 ? Math.Round(ibValue / holdingsTotal * 100, 2) : 0,
                 DiscountInstrumentPercentage = holdingsTotal > 0 ? Math.Round(diValue / holdingsTotal * 100, 2) : 0
             };
@@ -1560,9 +1560,9 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
 
             var tradingActivity = new TradingActivityData
             {
-                TotalValue = Math.Round(tradingTotal, 2),
-                PurchaseValue = Math.Round(purchaseValue, 2),
-                SaleValue = Math.Round(saleValue, 2),
+                TotalValue = Math.Round(tradingTotal, 12),
+                PurchaseValue = Math.Round(purchaseValue, 12),
+                SaleValue = Math.Round(saleValue, 12),
                 PurchasePercentage = tradingTotal > 0 ? Math.Round(purchaseValue / tradingTotal * 100, 2) : 0,
                 SalePercentage = tradingTotal > 0 ? Math.Round(saleValue / tradingTotal * 100, 2) : 0
             };
@@ -1622,19 +1622,19 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                 // FVPL: direct P&L on sale
                 decimal? realizedPL = cat == Portfolio_Type_Category.Amortized_Cost
                     ? null
-                    : Math.Round(catRealizedPL, 2);
+                    : Math.Round(catRealizedPL, 12);
 
                 return new PortfolioSummaryRow
                 {
                     Portfolio = Label(cat),
-                    FaceValue = new SutValue { Settled = Math.Round(settledFV, 2), Unsettled = Math.Round(unsettledFV, 2), Total = Math.Round(totalFV, 2) },
-                    //BookValue = new SutValue { Settled = Math.Round(settledBV, 2), Unsettled = Math.Round(unsettledBV, 2), Total = Math.Round(bv, 2) },
-                    //MarketValue = new SutValue { Settled = Math.Round(settledMV, 2), Unsettled = Math.Round(unsettledMV, 2), Total = Math.Round(bv + catMtm, 2) },
-                    BookValue = new SutValue { Settled = Math.Round(settledBV, 2), Unsettled = Math.Round(unsettledBV, 2), Total = Math.Round(totalBV, 2) },
-                    MarketValue = new SutValue { Settled = Math.Round(settledMV, 2), Unsettled = Math.Round(unsettledMV, 2), Total = Math.Round(settledMV + unsettledMV, 2) },
-                    UnrealizedPLOrOCI = Math.Round(catMtm, 2),
+                    FaceValue = new SutValue { Settled = Math.Round(settledFV, 12), Unsettled = Math.Round(unsettledFV, 12), Total = Math.Round(totalFV, 12) },
+                    //BookValue = new SutValue { Settled = Math.Round(settledBV, 12), Unsettled = Math.Round(unsettledBV, 12), Total = Math.Round(bv, 12) },
+                    //MarketValue = new SutValue { Settled = Math.Round(settledMV, 12), Unsettled = Math.Round(unsettledMV, 12), Total = Math.Round(bv + catMtm, 12) },
+                    BookValue = new SutValue { Settled = Math.Round(settledBV, 12), Unsettled = Math.Round(unsettledBV, 12), Total = Math.Round(totalBV, 12) },
+                    MarketValue = new SutValue { Settled = Math.Round(settledMV, 12), Unsettled = Math.Round(unsettledMV, 12), Total = Math.Round(settledMV + unsettledMV, 12) },
+                    UnrealizedPLOrOCI = Math.Round(catMtm, 12),
                     RealizedPL = realizedPL,
-                    AccruedInterest = Math.Round(catHoldings.Sum(b => b.AccruedInterest), 2),
+                    AccruedInterest = Math.Round(catHoldings.Sum(b => b.AccruedInterest), 12),
                     AvgEIRWeighted = Math.Round(avgEIR, 12), // was 4
                     WeightedAverageCost = WeightedAverageCostOf(catHoldings),
                     SubPortfolioCount = subPortCountByCategory.TryGetValue(cat, out var spCntRow) ? spCntRow : 0,
@@ -1678,7 +1678,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                     .Select(g => new PLMovementPoint
                     {
                         Date = g.Key.ToString("dd/MM"),
-                        PL = Math.Round(g.Sum(m => m.MtmAdjustmentAmount), 2)
+                        PL = Math.Round(g.Sum(m => m.MtmAdjustmentAmount), 12)
                     })
                     .ToList();
 
@@ -1697,7 +1697,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                 TradingActivity = tradingActivity,
                 PortfolioSummary = portfolioSummary,
                 PLMovementOverTime = plMovement,
-                OciMovement = Math.Round(ociMovement, 2)
+                OciMovement = Math.Round(ociMovement, 12)
             };
 
             return new AppResponse<PortfolioOverviewResponse>(response, "PortfolioOverview");

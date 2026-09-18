@@ -241,9 +241,11 @@ namespace RetailCore_Securities_Management.Domain.Entities.Booking
 
             var weightedDirtyPrice = (totalConsideration / totalFaceValue) * 100m;
 
-            booking.DirtyPrice = Math.Round(weightedDirtyPrice, 6);
-            booking.AccruedInterest = Math.Round(totalAccruedInterest, 2);
-            booking.Price = Math.Round(booking.WeightedAverage, 6);  // Clean price = WA
+            // SEC-274: store the weighted-average clean/dirty price and accrued interest at 12 dp so the
+            // instrument-detail clean price isn't truncated (was 6 dp / 2 dp → showed as ~2 dp downstream).
+            booking.DirtyPrice = Math.Round(weightedDirtyPrice, 12);
+            booking.AccruedInterest = Math.Round(totalAccruedInterest, 12);
+            booking.Price = Math.Round(booking.WeightedAverage, 12);  // Clean price = WA
         }
       
     }

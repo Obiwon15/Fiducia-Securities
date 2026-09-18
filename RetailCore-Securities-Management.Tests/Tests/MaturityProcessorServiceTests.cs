@@ -207,6 +207,34 @@ namespace RetailCore_Securities_Management.Tests.Tests
         }
 
         [Fact]
+        public async Task Maturity_BookingWithNoGlMapping_SurfacesFailedJob_AndKeepsProductActive() // SEC-291
+        {
+            // A maturing booking whose GL mapping can't resolve must NOT be silently skipped: it surfaces as
+            // a visible failed job, stays at par (not zeroed), and its product must stay Active (not flip to
+            // Matured) so it isn't stranded — previously it was skipped, left at par, and the product was
+            // wrongly marked Matured off the one sibling booking that did settle.
+            var product = BuildProduct();
+            var booking = BuildBooking(faceValue: 10_000_000m, actualPrincipalReceived: null, accruedInterest: 0m);
+            _allProducts.Add(product);
+            _allBookings.Add(booking);
+
+            // No active PortfolioCategory GL mapping → PortfolioCategoryResolver returns null.
+            _glRepo
+                .Setup(r => r.GetAsync(It.IsAny<Expression<Func<PortfolioCategory, bool>>>()))
+                .ReturnsAsync(new List<PortfolioCategory>());
+
+            await _service.ProcessMaturingSecuritiesAsync(BuildRequest());
+
+            Assert.NotEqual(MaturityProcessingStatus.Completed, booking.MaturityProcessingStatus);
+            Assert.Equal(10_000_000m, booking.FaceValue);            // untouched — still at par
+            Assert.NotEqual(ProductState.Matured, product.State);    // NOT flipped to Matured
+            var failed = Assert.Single(_createdJobs);                // a visible failed job was recorded
+            Assert.Equal(Status.Failed, failed.Status);
+            Assert.False(failed.IsSuccessful);
+            Assert.Contains("GL mapping", failed.FailureReason);
+        }
+
+        [Fact]
         public async Task Maturity_Completed_ZeroesBookValueMarketValueAndConsideration()
         {
             // SEC-291: at maturity, Face/Position were zeroed but Book Value, Market Value (MTM/OCI) and
