@@ -47,7 +47,7 @@ namespace RetailCore_Securities_Management.Service.Features.CustomerPortfolioReq
                             break;
 
                         case CustomerPortfolioFilterParam.RequestNumber:
-                            records = records.Where(c => (c.CustomerRequestNumber != null && c.CustomerRequestNumber.ToString().ToLower() == filter.Search.ToLower()) || (c.CustomerNumber != null && c.CustomerNumber.ToLower().Contains(filter.Search.ToLower()))).AsQueryable();
+                            records = records.Where(c => (c.CustomerRequestNumber != null && c.CustomerRequestNumber.ToLower() == filter.Search.ToLower()) || (c.CustomerNumber != null && c.CustomerNumber.ToLower().Contains(filter.Search.ToLower()))).AsQueryable(); 
                             break;
                     }
                 }
