@@ -442,6 +442,28 @@ namespace RetailCore_Securities_Management.Tests.Tests
         }
 
         [Fact]
+        public async Task Buy_LinksTransactionToTreasuryBooking_SoTradeSurfacesInDrilldown() // SEC-236
+        {
+            await Approve(Model(BookingTransactionType.Buy));
+
+            // The counter-party leg's transaction is anchored to the treasury booking (not left orphaned as
+            // Guid.Empty), so its trade row + GL appear on the Overview V2 Instrument → Trade drill-down.
+            Assert.Equal(_treasury.Id, _addedTx.SecurityBookingId);
+            Assert.NotEqual(Guid.Empty, _addedTx.SecurityBookingId);
+        }
+
+        [Fact]
+        public async Task Sell_LinksTransactionToTreasuryBooking_SoTradeSurfacesInDrilldown() // SEC-236
+        {
+            _existingHolding = BuildHolding(faceValue: 2_000_000m, acquisitionCost: 2_000_000m);
+
+            await Approve(Model(BookingTransactionType.Sell));
+
+            Assert.Equal(_treasury.Id, _addedTx.SecurityBookingId);
+            Assert.NotEqual(Guid.Empty, _addedTx.SecurityBookingId);
+        }
+
+        [Fact]
         public async Task Buy_ExistingHolding_PostsSellJournal_CreditsSubAccount()
         {
             _existingHolding = BuildHolding(faceValue: 3_000_000m, acquisitionCost: 3_000_000m, accrued: 30_000m);

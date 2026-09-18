@@ -157,9 +157,10 @@ namespace Securities_Maturity_Processing.Services
 
             foreach (var product in maturingProducts)
             {
+                // SEC-291: match the product's bookings by ProductId, not by SecurityName string, so every
+                // booking of a maturing product is picked up (a name/date mismatch used to silently drop one).
                 var bookings = await _bookingRepo.GetAsync(
-                    b => b.SecurityName == product.SecurityName &&
-                         b.MaturityDate == product.MaturityDate &&
+                    b => b.ProductId == product.Id &&
                          b.Deleted == false);
 
                 if (!bookings.Any())
@@ -303,9 +304,13 @@ namespace Securities_Maturity_Processing.Services
 
                 if (portfolio == null)
                 {
-                    _logger.LogError(
-                        "Missing portfolio GL mapping for Category={Category}, SubCategory={SubCategory}",
-                        booking.Portfolio_Type_Category, product.InterestBearingInstrumentType ?? PortfolioCategoryResolver.ParseSubCategory(product.InstrumentName));
+                    // SEC-291: don't silently skip — record a VISIBLE failed job (and EOC error) so the
+                    // un-maturable booking surfaces instead of lingering at par with the product wrongly
+                    // flipped to Matured. Ops configures the GL mapping, then a retry can complete it.
+                    var reason = $"No active PortfolioCategory GL mapping for {booking.Portfolio_Type_Category} / {product.InstrumentName} — booking cannot be matured until the mapping is configured.";
+                    _logger.LogError("Booking {BookingId} — {Reason}", booking.Id, reason);
+                    maturityJobEntries.Add(BuildUnmaturableJob(booking, product, coreBankingDate, model, reason));
+                    await PublishUnmaturableEocLog(model, reason);
                     continue;
                 }
 
@@ -313,9 +318,10 @@ namespace Securities_Maturity_Processing.Services
                 // otherwise the failure only surfaces later as an opaque journal-posting error.
                 if (string.IsNullOrWhiteSpace(portfolio.CBN_NostroAccount) || string.IsNullOrWhiteSpace(portfolio.FaceValueAccount))
                 {
-                    _logger.LogError(
-                        "Skipping booking {BookingId} — settlement instructions (CBN_NostroAccount/FaceValueAccount) missing on PortfolioCategory",
-                        booking.Id);
+                    var reason = $"Settlement instructions (CBN_NostroAccount/FaceValueAccount) missing on the PortfolioCategory GL mapping for {booking.Portfolio_Type_Category} / {product.InstrumentName}.";
+                    _logger.LogError("Booking {BookingId} — {Reason}", booking.Id, reason);
+                    maturityJobEntries.Add(BuildUnmaturableJob(booking, product, coreBankingDate, model, reason));
+                    await PublishUnmaturableEocLog(model, reason);
                     continue;
                 }
 
@@ -647,17 +653,20 @@ namespace Securities_Maturity_Processing.Services
                 });
             }
 
-            // Phase 2.1 — set Product.State = Matured only when ALL jobs for a ProductId this
-            // run fully settled. A product with even one non-Completed booking must remain
-            // Active so it stays in scope for a future retry.
-            var successfulProductIds = unprocessedJobs
-                .GroupBy(j => j.ProductId)
-                .Where(g => g.All(j => j.MaturityProcessingStatus == MaturityProcessingStatus.Completed))
-                .Select(g => g.Key)
-                .ToList();
+            // Phase 2.1 — mark a product Matured only when EVERY one of its bookings has fully matured.
+            // SEC-291: check the product's BOOKINGS (not just the jobs processed this run) — a booking that
+            // couldn't be processed (e.g. a missing GL mapping, now surfaced as a failed job above) must NOT
+            // let the product flip to Matured and drop out of future maturity runs while it sits at par.
+            var candidateProductIds = unprocessedJobs.Select(j => j.ProductId).Distinct().ToList();
 
-            foreach (var productId in successfulProductIds)
+            foreach (var productId in candidateProductIds)
             {
+                var liveBookings = await _bookingRepo.GetAsync(b =>
+                    b.ProductId == productId && !b.Deleted && b.FaceValue > 0m &&
+                    b.MaturityProcessingStatus != MaturityProcessingStatus.Completed);
+                if (liveBookings.Any())
+                    continue; // a booking of this product hasn't matured yet — keep the product Active
+
                 var product = await _productRepo.GetByIdAsync(productId);
                 if (product != null)
                 {
@@ -731,6 +740,58 @@ namespace Securities_Maturity_Processing.Services
         // Returns (CouponWasDue, ExpectedAmount, ReceivedAmount, IsFullySettled) — the last flag
         // is true both when the full amount was received AND when no coupon was due at all, so
         // callers can treat "nothing owed" and "fully paid" the same way when deriving status.
+        // SEC-291: a maturing booking that can't be processed (no active GL mapping, or missing settlement
+        // instructions) is recorded as a VISIBLE failed job instead of being silently skipped — so it shows
+        // up for ops and keeps its product out of the "Matured" flip (which now requires every booking to
+        // have matured). Non-final, so a retry can complete it once the mapping is configured.
+        private SecurityMaturityEodJob BuildUnmaturableJob(
+            SecurityBooking booking, Product product, DateOnly coreBankingDate, EocRequestModel model, string reason)
+            => new SecurityMaturityEodJob
+            {
+                Id = Guid.NewGuid(),
+                ProductId = product.Id,
+                SecurityBookingId = booking.Id,
+                InstrumentName = product.InstrumentName,
+                SecurityName = booking.SecurityName,
+                MaturityDate = booking.MaturityDate,
+                FaceValue = booking.FaceValue,
+                SubPortfolioId = booking.SubPortfolioId,
+                BookValue = booking.BookValue,
+                Category = booking.Portfolio_Type_Category,
+                Currency = product.Currency,
+                ISIN = product.ISIN,
+                SettlementDate = coreBankingDate,
+                Status = Status.Failed,
+                MaturityProcessingStatus = MaturityProcessingStatus.Pending,
+                IsSuccessful = false,
+                IsFinalFailure = false,
+                RetryCount = 0,
+                FailureReason = reason,
+                Remarks = $"Failed: {reason}",
+                Created_At = DateTime.UtcNow,
+                Created_By = model.eocRunName,
+                Created_By_Branch = model.branchCode,
+                Created_By_BranchName = model.branchName,
+                Created_By_Id = model.id,
+                EocRequestModel = JsonConvert.SerializeObject(model)
+            };
+
+        private Task PublishUnmaturableEocLog(EocRequestModel model, string reason) =>
+            _eocLogService.PublishEocActivityLog(new EocActivityLogModel
+            {
+                RequestModel = model,
+                ActivityStatus = ActivityStatus.Failed.ToString(),
+                LogMessage = reason,
+                LogLevel = LogLevel.Error.ToString(),
+                AuditLogToken = "Null",
+                ImpactedDatabaseTables = new List<string> { "SecurityMaturityEodJob", "SecurityBooking" },
+                HasActivityRunEnded = false,
+                TotalSuccessful = 0,
+                TotalFailed = 1,
+                IsSuccess = false,
+                LogObjects = new List<LogObject>()
+            });
+
         private async Task<(bool CouponWasDue, decimal ExpectedAmount, decimal ReceivedAmount, bool IsFullySettled)>
             SettleFinalCoupon(SecurityBooking booking, SecurityMaturityEodJob job, DateOnly settlementDate)
         {

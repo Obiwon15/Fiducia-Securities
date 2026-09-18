@@ -217,6 +217,12 @@ namespace RetailCore_Securities_Management.Service.Features.CustomerTradeFeature
             treasuryBooking.Discount  -= premiumDiscount.Discount;
             await _securityBookingRepo.UpdateAsync(treasuryBooking);
 
+            // SEC-236: anchor the customer trade's counter-party leg to the treasury booking so its trade
+            // row and GL surface on Overview V2's Instrument → Trade drill-down, exactly like a proprietary
+            // counter-party trade. Position totals are unaffected (they come from the booking fields updated
+            // above, not from summing transactions) — this only makes the existing leg visible.
+            st.SecurityBookingId = treasuryBooking.Id;
+
             await UpsertHoldingAsync(customerId, product.Id, category, model, calc, tradeAccrual, user);
 
             // PostBuyAsync posts the Sell-side journal (CASA trade direction is reversed — see
@@ -295,6 +301,10 @@ namespace RetailCore_Securities_Management.Service.Features.CustomerTradeFeature
             treasuryBooking.Premium   += premiumDiscount.Premium;
             treasuryBooking.Discount  += premiumDiscount.Discount;
             await _securityBookingRepo.UpdateAsync(treasuryBooking);
+
+            // SEC-236: anchor the customer trade's counter-party leg to the treasury booking so its trade
+            // row and GL surface on the Overview V2 Instrument → Trade drill-down (see PostBuyAsync note).
+            st.SecurityBookingId = treasuryBooking.Id;
 
             // PostSellAsync posts the Buy-side journal (CASA trade direction is reversed — see
             // doc §5.2).

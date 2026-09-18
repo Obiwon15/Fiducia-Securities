@@ -160,8 +160,8 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
         /// WeightedAverageCostOf(new[]{ booking }).
         /// </summary>
         private static decimal WaPriceOf(SecurityBooking b) =>
-            b.FaceValue > 0m ? BvOf(b) / b.FaceValue * 100m
-          : b.FaceValue < 0m ? b.WeightedAverage
+            b.FaceValue > 0m ? Math.Round(BvOf(b) / b.FaceValue * 100m, 12) // 12 dp per SEC-274 (was unrounded → 14 dp)
+          : b.FaceValue < 0m ? Math.Round(b.WeightedAverage, 12)
           : 0m;
 
         /// <summary>
@@ -347,10 +347,10 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
 
             var profitability = new PortfolioProfitability
             {
-                UnrealizedPLOrOCI = Math.Round(totalMtm, 2),
-                RealizedPL = Math.Round(realizedPL, 2),
-                AccruedInterest = Math.Round(holdings.Sum(b => b.AccruedInterest), 2),
-                PremiumDiscountRemaining = Math.Round(holdings.Sum(b => b.Discount_Premium), 2),
+                UnrealizedPLOrOCI = Math.Round(totalMtm, 12),
+                RealizedPL = Math.Round(realizedPL, 12),
+                AccruedInterest = Math.Round(holdings.Sum(b => b.AccruedInterest), 12),
+                PremiumDiscountRemaining = Math.Round(holdings.Sum(b => b.Discount_Premium), 12),
                 WeightedAverageEIR = Math.Round(avgEIR, 12), // was 4
                 WeightedAverageYield = Math.Round(avgWAY, 12), // was 4
                 WeightedAverageCost = WeightedAverageCostOf(holdings)
@@ -374,19 +374,19 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
             decimal MvOf(SecurityBooking b) =>
                  !string.IsNullOrEmpty(b.SecurityName)
                     && latestPriceMap.TryGetValue(b.SecurityName, out var qp) && qp > 0
-                    ? Math.Round(b.FaceValue * qp / 100m, 2)
-                    : Math.Round(BvOf(b) + b.Mtm_Adjustment_Amount, 2);
+                    ? Math.Round(b.FaceValue * qp / 100m, 12)
+                    : Math.Round(BvOf(b) + b.Mtm_Adjustment_Amount, 12);
 
             // Build Balances now that MvOf is available
             var balances = new PortfolioBalances
             {
-                TotalFaceValue = Math.Round(holdings.Sum(TotalFaceOf), 2),
-                TotalBookValue = Math.Round(holdings.Sum(TotalBookOf), 2),
-                TotalMarketValue = Math.Round(holdings.Where(b => b.SettlementStatus == SettlementStatus.Settled).Sum(b => MvOf(b)) + unsettBV, 2),
-                SettledBookValue = Math.Round(settledBV, 2),
-                UnsettledBookValue = Math.Round(unsettBV, 2),
-                SettledMarketValue = Math.Round(holdings.Where(b => b.SettlementStatus == SettlementStatus.Settled).Sum(b => MvOf(b)), 2),
-                UnsettledMarketValue = Math.Round(unsettBV, 2)
+                TotalFaceValue = Math.Round(holdings.Sum(TotalFaceOf), 12),
+                TotalBookValue = Math.Round(holdings.Sum(TotalBookOf), 12),
+                TotalMarketValue = Math.Round(holdings.Where(b => b.SettlementStatus == SettlementStatus.Settled).Sum(b => MvOf(b)) + unsettBV, 12),
+                SettledBookValue = Math.Round(settledBV, 12),
+                UnsettledBookValue = Math.Round(unsettBV, 12),
+                SettledMarketValue = Math.Round(holdings.Where(b => b.SettlementStatus == SettlementStatus.Settled).Sum(b => MvOf(b)), 12),
+                UnsettledMarketValue = Math.Round(unsettBV, 12)
             };
 
             // 4a. Maturity Buckets
@@ -396,7 +396,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                 var days = (b.MaturityDate.ToDateTime(TimeOnly.MinValue) - DateTime.Today).Days;
                 return MaturityBucket(Math.Max(days, 0));
             }).ToDictionary(g => g.Key,
-                            g => Math.Round(g.Sum(b => MvOf(b)), 2));
+                            g => Math.Round(g.Sum(b => MvOf(b)), 12));
 
             var maturityBuckets = buckets.Select(b => new MaturityBucketData
             {
@@ -416,7 +416,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                 .Select(g => new PLMovementPoint
                 {
                     Date = g.Key.ToString("dd/MM"),
-                    PL = Math.Round(g.Sum(m => m.MtmAdjustmentAmount), 2)
+                    PL = Math.Round(g.Sum(m => m.MtmAdjustmentAmount), 12)
                 }).ToList();
 
             // 4c. Concentration by Issuer — uses date-filtered holdings already applied above
@@ -430,7 +430,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                 .GroupBy(b => b.Issuer)
                 .Select(g =>
                 {
-                    var val = Math.Round(g.Sum(b => MvOf(b)), 2);
+                    var val = Math.Round(g.Sum(b => MvOf(b)), 12);
                     return new IssuerConcentration
                     {
                         Issuer = g.Key,
@@ -446,9 +446,9 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
             var hTotal = ibValue + diValue;
             var holdingsAlloc = new HoldingsAllocationData
             {
-                TotalValue = Math.Round(hTotal, 2),
-                InterestBearingValue = Math.Round(ibValue, 2),
-                DiscountInstrumentValue = Math.Round(diValue, 2),
+                TotalValue = Math.Round(hTotal, 12),
+                InterestBearingValue = Math.Round(ibValue, 12),
+                DiscountInstrumentValue = Math.Round(diValue, 12),
                 InterestBearingPercentage = hTotal > 0 ? Math.Round(ibValue / hTotal * 100, 2) : 0,
                 DiscountInstrumentPercentage = hTotal > 0 ? Math.Round(diValue / hTotal * 100, 2) : 0
             };
@@ -526,13 +526,13 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                     SubPortfolioId = spId == Guid.Empty ? null : spId,
                     SubPortfolioName = spEnt?.SubPortfolioName ?? items.FirstOrDefault()?.SubPortfolioName ?? "Unassigned",
                     Currency = spEnt?.SubPortfolioCurrency ?? items.FirstOrDefault()?.Currency ?? "NGN",
-                    FaceValue = new SutValue { Settled = Math.Round(sFV, 2), Unsettled = Math.Round(uFV, 2), Total = Math.Round(fv, 2) },
-                    BookValue = new SutValue { Settled = Math.Round(sBV, 2), Unsettled = Math.Round(uBV, 2), Total = Math.Round(tBV, 2) },
-                    MarketValue = new SutValue { Settled = Math.Round(sMV, 2), Unsettled = Math.Round(uMV, 2), Total = Math.Round(totalMV, 2) },
-                    UnrealizedPLOrOCI = Math.Round(mtm, 2),
-                    RealizedPL = Math.Round(spRealized, 2),
-                    AccruedInterest = Math.Round(items.Sum(b => b.AccruedInterest), 2),
-                    PremiumDiscount = Math.Round(items.Sum(b => b.Discount_Premium), 2),
+                    FaceValue = new SutValue { Settled = Math.Round(sFV, 12), Unsettled = Math.Round(uFV, 12), Total = Math.Round(fv, 12) },
+                    BookValue = new SutValue { Settled = Math.Round(sBV, 12), Unsettled = Math.Round(uBV, 12), Total = Math.Round(tBV, 12) },
+                    MarketValue = new SutValue { Settled = Math.Round(sMV, 12), Unsettled = Math.Round(uMV, 12), Total = Math.Round(totalMV, 12) },
+                    UnrealizedPLOrOCI = Math.Round(mtm, 12),
+                    RealizedPL = Math.Round(spRealized, 12),
+                    AccruedInterest = Math.Round(items.Sum(b => b.AccruedInterest), 12),
+                    PremiumDiscount = Math.Round(items.Sum(b => b.Discount_Premium), 12),
                     AverageEIRWeighted = Math.Round(spEIR, 12), // was 4
                     WeightedAverageCost = WeightedAverageCostOf(items),
                     InstrumentsCount = items.Select(b => b.ProductId).Distinct().Count(),
@@ -673,15 +673,15 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                     MaturityDate = sample.MaturityDate,
                     TenorRemaining = FormatTenor(sample.MaturityDate),
                     CouponRate = prod?.CouponRate,
-                    FaceValue = new SutValue { Settled = Math.Round(sFV, 2), Unsettled = Math.Round(uFV, 2), Total = Math.Round(fv, 2) },
-                    BookValue = new SutValue { Settled = Math.Round(sBV, 2), Unsettled = Math.Round(uBV, 2), Total = Math.Round(tBV, 2) },
-                    MarketValue = new SutValue { Settled = Math.Round(sMV, 2), Unsettled = Math.Round(uMV, 2), Total = Math.Round(sMV + uMV, 2) },
+                    FaceValue = new SutValue { Settled = Math.Round(sFV, 12), Unsettled = Math.Round(uFV, 12), Total = Math.Round(fv, 12) },
+                    BookValue = new SutValue { Settled = Math.Round(sBV, 12), Unsettled = Math.Round(uBV, 12), Total = Math.Round(tBV, 12) },
+                    MarketValue = new SutValue { Settled = Math.Round(sMV, 12), Unsettled = Math.Round(uMV, 12), Total = Math.Round(sMV + uMV, 12) },
                     CleanPrice = Math.Round(sample.Price, 12), // was 4
                     DirtyPrice = Math.Round(sample.DirtyPrice, 12), // was 4
-                    UnrealizedPLOrOCI = Math.Round(mtm, 2),
-                    RealizedPL = Math.Round(iRealPL, 2),
-                    AccruedInterest = Math.Round(g.Sum(b => b.AccruedInterest), 2),
-                    PremiumDiscount = Math.Round(g.Sum(b => b.Discount_Premium), 2),
+                    UnrealizedPLOrOCI = Math.Round(mtm, 12),
+                    RealizedPL = Math.Round(iRealPL, 12),
+                    AccruedInterest = Math.Round(g.Sum(b => b.AccruedInterest), 12),
+                    PremiumDiscount = Math.Round(g.Sum(b => b.Discount_Premium), 12),
                     AverageEIRWeighted = Math.Round(iEIR, 12), // was 4
                     WeightedAverageCost = WeightedAverageCostOf(g),
                     LastPriceDate = latestMtm?.RevaluationDate.ToDateTime(TimeOnly.MinValue),
@@ -714,17 +714,17 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                 AsOfDate = DateTime.UtcNow,
                 Portfolio = CategoryLabel(cat),
                 BaseCurrency = spEnt?.SubPortfolioCurrency ?? holdings.FirstOrDefault()?.Currency ?? "NGN",
-                TotalFaceValue = Math.Round(holdings.Sum(TotalFaceOf), 2),
-                TotalBookValue = Math.Round(holdings.Sum(TotalBookOf), 2),
-                TotalMarketValue = Math.Round(holdings.Sum(TotalBookOf) + totalMtm, 2),
-                SettledFaceValue = Math.Round(holdings.Sum(SettledFaceOf), 2),
-                UnsettledFaceValue = Math.Round(holdings.Sum(PendingFaceOf), 2),
-                SettledBookValue = Math.Round(holdings.Sum(SettledBookOf), 2),
-                UnsettledBookValue = Math.Round(holdings.Sum(PendingBookOf), 2),
-                UnrealizedPLOrOCI = Math.Round(totalMtm, 2),
-                RealizedPL = Math.Round(realizedPL, 2),
-                AccruedInterest = Math.Round(holdings.Sum(b => b.AccruedInterest), 2),
-                PremiumDiscountRemaining = Math.Round(holdings.Sum(b => b.Discount_Premium), 2),
+                TotalFaceValue = Math.Round(holdings.Sum(TotalFaceOf), 12),
+                TotalBookValue = Math.Round(holdings.Sum(TotalBookOf), 12),
+                TotalMarketValue = Math.Round(holdings.Sum(TotalBookOf) + totalMtm, 12),
+                SettledFaceValue = Math.Round(holdings.Sum(SettledFaceOf), 12),
+                UnsettledFaceValue = Math.Round(holdings.Sum(PendingFaceOf), 12),
+                SettledBookValue = Math.Round(holdings.Sum(SettledBookOf), 12),
+                UnsettledBookValue = Math.Round(holdings.Sum(PendingBookOf), 12),
+                UnrealizedPLOrOCI = Math.Round(totalMtm, 12),
+                RealizedPL = Math.Round(realizedPL, 12),
+                AccruedInterest = Math.Round(holdings.Sum(b => b.AccruedInterest), 12),
+                PremiumDiscountRemaining = Math.Round(holdings.Sum(b => b.Discount_Premium), 12),
                 WeightedAverageEIR = Math.Round(avgEIR, 12), // was 4
                 WeightedAverageCost = WeightedAverageCostOf(holdings),
                 InstrumentsCount = totalInstr,
@@ -835,17 +835,17 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                 DefaultAccountNumber = subAccount.AccountNumber,
                 AsOfDate = DateTime.UtcNow,
                 BaseCurrency = holdings.FirstOrDefault()?.Currency ?? subAccount.Currency ?? "NGN",
-                TotalFaceValue = Math.Round(holdings.Sum(TotalFaceOf), 2),
-                TotalBookValue = Math.Round(holdings.Sum(TotalBookOf), 2),
-                TotalMarketValue = Math.Round(holdings.Sum(TotalBookOf) + totalMtm, 2),
-                SettledFaceValue = Math.Round(holdings.Sum(SettledFaceOf), 2),
-                UnsettledFaceValue = Math.Round(holdings.Sum(PendingFaceOf), 2),
-                SettledBookValue = Math.Round(holdings.Sum(SettledBookOf), 2),
-                UnsettledBookValue = Math.Round(holdings.Sum(PendingBookOf), 2),
-                UnrealizedPLOrOCI = Math.Round(totalMtm, 2),
-                RealizedPL = Math.Round(realizedPL, 2),
-                AccruedInterest = Math.Round(holdings.Sum(b => b.AccruedInterest), 2),
-                PremiumDiscountRemaining = Math.Round(holdings.Sum(b => b.Discount_Premium), 2),
+                TotalFaceValue = Math.Round(holdings.Sum(TotalFaceOf), 12),
+                TotalBookValue = Math.Round(holdings.Sum(TotalBookOf), 12),
+                TotalMarketValue = Math.Round(holdings.Sum(TotalBookOf) + totalMtm, 12),
+                SettledFaceValue = Math.Round(holdings.Sum(SettledFaceOf), 12),
+                UnsettledFaceValue = Math.Round(holdings.Sum(PendingFaceOf), 12),
+                SettledBookValue = Math.Round(holdings.Sum(SettledBookOf), 12),
+                UnsettledBookValue = Math.Round(holdings.Sum(PendingBookOf), 12),
+                UnrealizedPLOrOCI = Math.Round(totalMtm, 12),
+                RealizedPL = Math.Round(realizedPL, 12),
+                AccruedInterest = Math.Round(holdings.Sum(b => b.AccruedInterest), 12),
+                PremiumDiscountRemaining = Math.Round(holdings.Sum(b => b.Discount_Premium), 12),
                 WeightedAverageEIR = Math.Round(avgEIR, 12),
                 WeightedAverageCost = WeightedAverageCostOf(holdings),
                 InstrumentsCount = totalInstr,
@@ -902,15 +902,15 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                 MaturityDate = sample.MaturityDate,
                 TenorRemaining = FormatTenor(sample.MaturityDate),
                 CouponRate = prod?.CouponRate,
-                FaceValue = new SutValue { Settled = Math.Round(sFV, 2), Unsettled = Math.Round(uFV, 2), Total = Math.Round(fv, 2) },
-                BookValue = new SutValue { Settled = Math.Round(sBV, 2), Unsettled = Math.Round(uBV, 2), Total = Math.Round(tBV, 2) },
-                MarketValue = new SutValue { Settled = Math.Round(sMV, 2), Unsettled = Math.Round(uMV, 2), Total = Math.Round(sMV + uMV, 2) },
+                FaceValue = new SutValue { Settled = Math.Round(sFV, 12), Unsettled = Math.Round(uFV, 12), Total = Math.Round(fv, 12) },
+                BookValue = new SutValue { Settled = Math.Round(sBV, 12), Unsettled = Math.Round(uBV, 12), Total = Math.Round(tBV, 12) },
+                MarketValue = new SutValue { Settled = Math.Round(sMV, 12), Unsettled = Math.Round(uMV, 12), Total = Math.Round(sMV + uMV, 12) },
                 CleanPrice = Math.Round(sample.Price, 12),
                 DirtyPrice = Math.Round(sample.DirtyPrice, 12),
-                UnrealizedPLOrOCI = Math.Round(mtm, 2),
-                RealizedPL = Math.Round(iRealPL, 2),
-                AccruedInterest = Math.Round(g.Sum(b => b.AccruedInterest), 2),
-                PremiumDiscount = Math.Round(g.Sum(b => b.Discount_Premium), 2),
+                UnrealizedPLOrOCI = Math.Round(mtm, 12),
+                RealizedPL = Math.Round(iRealPL, 12),
+                AccruedInterest = Math.Round(g.Sum(b => b.AccruedInterest), 12),
+                PremiumDiscount = Math.Round(g.Sum(b => b.Discount_Premium), 12),
                 AverageEIRWeighted = Math.Round(iEIR, 12),
                 WeightedAverageCost = WeightedAverageCostOf(g),
                 LastPriceDate = latestMtm?.RevaluationDate.ToDateTime(TimeOnly.MinValue),
@@ -979,18 +979,18 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                 Portfolio = CategoryLabel(booking.Portfolio_Type_Category),
                 SubPortfolio = spName,
                 Metadata = metadata,
-                TotalFaceValue = Math.Round(TotalFaceOf(booking), 2),
-                TotalBookValue = Math.Round(TotalBookOf(booking), 2),
-                SettledFaceValue = Math.Round(SettledFaceOf(booking), 2),
-                UnsettledFaceValue = Math.Round(PendingFaceOf(booking), 2),
-                SettledBookValue = Math.Round(SettledBookOf(booking), 2),
-                UnsettledBookValue = Math.Round(PendingBookOf(booking), 2),
-                MarketValue = Math.Round(mv + PendingBookOf(booking), 2),
+                TotalFaceValue = Math.Round(TotalFaceOf(booking), 12),
+                TotalBookValue = Math.Round(TotalBookOf(booking), 12),
+                SettledFaceValue = Math.Round(SettledFaceOf(booking), 12),
+                UnsettledFaceValue = Math.Round(PendingFaceOf(booking), 12),
+                SettledBookValue = Math.Round(SettledBookOf(booking), 12),
+                UnsettledBookValue = Math.Round(PendingBookOf(booking), 12),
+                MarketValue = Math.Round(mv + PendingBookOf(booking), 12),
                 CleanPrice = Math.Round(booking.Price, 12), // was 4
                 DirtyPrice = Math.Round(booking.DirtyPrice, 12), // was 4
-                AccruedInterest = Math.Round(booking.AccruedInterest, 2),
-                UnrealizedPLOrOCI = Math.Round(booking.Mtm_Adjustment_Amount, 2),
-                PremiumDiscountRemaining = Math.Round(booking.Discount_Premium, 2),
+                AccruedInterest = Math.Round(booking.AccruedInterest, 12),
+                UnrealizedPLOrOCI = Math.Round(booking.Mtm_Adjustment_Amount, 12),
+                PremiumDiscountRemaining = Math.Round(booking.Discount_Premium, 12),
                 WeightedAverageEIR = Math.Round(booking.PortfolioEIR, 12), // was 4
                 WeightedAverageCost = WaPriceOf(booking),   // per-position: short shows its sale-price WA
                 TradesPeriodCount = tradeCount,
@@ -1034,7 +1034,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                 return new PurchaseHistoryRow
                 {
                     Purchase = $"Purchase History {seq}",
-                    PurchaseBookValue = Math.Round(t.BookValue != 0 ? t.BookValue : t.Consideration, 2),
+                    PurchaseBookValue = Math.Round(t.BookValue != 0 ? t.BookValue : t.Consideration, 12),
                     PurchaseDate = t.Created_At,
                     WeightedEIRComputation = Math.Round(t.CouponRate, 12) // was 4
                 };
@@ -1102,15 +1102,15 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                     TransactionId = t.Id,
                     TradeReference = t.JournalPostingReference ?? t.Id.ToString(),
                     TradeType = isSell ? "Sell" : t.BookingTransactionType.ToString(),
-                    FaceValue = Math.Round(Math.Abs(t.FaceValue), 2),
+                    FaceValue = Math.Round(Math.Abs(t.FaceValue), 12),
                     ValueDate = t.ValueDate,
                     CleanPrice = Math.Round(t.DirtyPrice - t.AccruedInterest, 12), // was 4
                     DirtyPrice = Math.Round(t.DirtyPrice, 12), // was 4
                     Yield = Math.Round(t.Yield, 12), // was 4
                     WeightedAverageCost = positionWac,
-                    FeesChargesTaxes = Math.Round(fees, 2),
-                    BookImpact = Math.Round(t.Position, 2),
-                    RealizedPL = realPL.HasValue ? Math.Round(realPL.Value, 2) : null,
+                    FeesChargesTaxes = Math.Round(fees, 12),
+                    BookImpact = Math.Round(t.Position, 12),
+                    RealizedPL = realPL.HasValue ? Math.Round(realPL.Value, 12) : null,
                     ApprovalStatus = t.IsCompleted ? "Approved" : "Pending",
                     PostingStatus = t.IsJournalPosted ? "Posted" : "Not Posted",
                     SettlementStatus = t.SettlementStatus == Domain.Common.SettlementStatus.UnSettled ? "Unsettled" : t.SettlementStatus.ToString(),
@@ -1180,15 +1180,15 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                     {
                         Date = d,
                         DailyPrice = m.NewPrice,
-                        MarketValue = Math.Round(bv + m.MtmAdjustmentAmount, 2),
+                        MarketValue = Math.Round(bv + m.MtmAdjustmentAmount, 12),
                         PriceExceptionsLog = "Okay",
-                        UnrealizedPLOrOCI = Math.Round(m.MtmAdjustmentAmount, 2)
+                        UnrealizedPLOrOCI = Math.Round(m.MtmAdjustmentAmount, 12)
                     }
                     : new ValuationHistoryRow
                     {
                         Date = d,
                         DailyPrice = null,
-                        MarketValue = Math.Round(bv, 2),
+                        MarketValue = Math.Round(bv, 12),
                         PriceExceptionsLog = "No price updated",
                         UnrealizedPLOrOCI = 0m
                     }).ToList();
@@ -1229,7 +1229,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                 {
                     Date = c.CouponDate,
                     Type = "Coupon Payment",
-                    CashflowAmount = Math.Round(Math.Abs(booking.FaceValue) * c.CouponRate / PaymentsPerYear(c.CouponFrequency), 2)
+                    CashflowAmount = Math.Round(Math.Abs(booking.FaceValue) * c.CouponRate / PaymentsPerYear(c.CouponFrequency), 12)
                 }).ToList();
 
             // Add Principal Repayment at MaturityDate
@@ -1237,7 +1237,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
             {
                 Date = booking.MaturityDate,
                 Type = "Principal Repayment",
-                CashflowAmount = Math.Round(Math.Abs(booking.FaceValue), 2)
+                CashflowAmount = Math.Round(Math.Abs(booking.FaceValue), 12)
             };
 
             var all = new List<CashflowRow> { principal };
@@ -1414,8 +1414,8 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                     ValueDate = t.ValueDate,
                     Narration = narration,
                     RetrievalReferenceNumber = t.TransactionId ?? string.Empty,
-                    DebitAmount = Math.Round(totalDebit, 2),
-                    CreditAmount = Math.Round(totalCredit, 2)
+                    DebitAmount = Math.Round(totalDebit, 12),
+                    CreditAmount = Math.Round(totalCredit, 12)
                 };
             }).ToList();
 
@@ -1558,7 +1558,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
             // Accrued-interest context: the purchased-interest AMOUNT (currency) and the number of days it
             // covers (last coupon before the value date → value date). tx.AccruedInterest is per-100 (price
             // points), consistent with DirtyPrice = CleanPrice + AccruedInterest, so the amount scales by face.
-            var accruedInterestAmount = Math.Round(Math.Abs(tx.FaceValue) * (tx.AccruedInterest / 100m), 2);
+            var accruedInterestAmount = Math.Round(Math.Abs(tx.FaceValue) * (tx.AccruedInterest / 100m), 12);
             var daysAccrued = 0;
             if (product != null && booking?.ProductType == ProductType.InterestBearing
                 && product.CouponFrequency.HasValue && product.MaturityDate > tx.ValueDate)
@@ -1591,7 +1591,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                 ValueDate = tx.ValueDate.ToDateTime(TimeOnly.MinValue),
                 SettlementDate = tx.SettleDate,
                 Counterparty = counterparty,
-                FaceValue = Math.Round(Math.Abs(tx.FaceValue), 2),
+                FaceValue = Math.Round(Math.Abs(tx.FaceValue), 12),
                 //DirtyPrice = Math.Round(tx.DirtyPrice, 12), // was 4  
                 //CleanPrice = Math.Round(tx.Price, 12), // was 4        
                 //WeightedAverageCost = booking != null ? WeightedAverageCostOf(new[] { booking }) : 0m,
@@ -1603,9 +1603,9 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                 DaysAccrued = daysAccrued,
                 AccruedInterest = accruedInterestAmount,
 
-                Consideration = Math.Round(tx.Consideration, 2),
-                ChargesTaxes = Math.Round(fees, 2),
-                NetAmount = Math.Round(tx.Consideration - fees, 2),
+                Consideration = Math.Round(tx.Consideration, 12),
+                ChargesTaxes = Math.Round(fees, 12),
+                NetAmount = Math.Round(tx.Consideration - fees, 12),
                 StatusPipeline = pipeline,
                 GLPosting = glPosting,
                 SettlementPosting = settlementPosting,
@@ -1924,10 +1924,10 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
 
             var profitability = new PortfolioProfitability
             {
-                UnrealizedPLOrOCI = Math.Round(totalMtm, 2),
-                RealizedPL = Math.Round(realizedPL, 2),
-                AccruedInterest = Math.Round(holdings.Sum(b => b.AccruedInterest), 2),
-                PremiumDiscountRemaining = Math.Round(holdings.Sum(b => b.Discount_Premium), 2),
+                UnrealizedPLOrOCI = Math.Round(totalMtm, 12),
+                RealizedPL = Math.Round(realizedPL, 12),
+                AccruedInterest = Math.Round(holdings.Sum(b => b.AccruedInterest), 12),
+                PremiumDiscountRemaining = Math.Round(holdings.Sum(b => b.Discount_Premium), 12),
                 WeightedAverageEIR = Math.Round(avgEIR, 4),
                 WeightedAverageYield = Math.Round(avgWAY, 4),
                 WeightedAverageCost = WeightedAverageCostOf(holdings)
@@ -1951,20 +1951,20 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
             decimal MvOf(SecurityBooking b) =>
                  !string.IsNullOrEmpty(b.SecurityName)
                     && latestPriceMap.TryGetValue(b.SecurityName, out var qp) && qp > 0
-                    ? Math.Round(b.FaceValue * qp / 100m, 2)
-                    : Math.Round(BvOf(b) + b.Mtm_Adjustment_Amount, 2);
+                    ? Math.Round(b.FaceValue * qp / 100m, 12)
+                    : Math.Round(BvOf(b) + b.Mtm_Adjustment_Amount, 12);
 
             // Build Balances now that MvOf is available
             var balances = new PortfolioBalances
             {
-                //TotalFaceValue = Math.Round(holdings.Sum(b => b.FaceValue), 2),
-                TotalFaceValue = Math.Round(holdings.Sum(TotalFaceOf), 2),
-                TotalBookValue = Math.Round(totalBV, 2),
-                TotalMarketValue = Math.Round(holdings.Sum(b => MvOf(b)), 2),
-                SettledBookValue = Math.Round(settledBV, 2),
-                UnsettledBookValue = Math.Round(unsettBV, 2),
-                SettledMarketValue = Math.Round(holdings.Where(b => b.SettlementStatus == SettlementStatus.Settled).Sum(b => MvOf(b)), 2),
-                UnsettledMarketValue = Math.Round(holdings.Where(b => b.SettlementStatus == SettlementStatus.UnSettled).Sum(b => MvOf(b)), 2)
+                //TotalFaceValue = Math.Round(holdings.Sum(b => b.FaceValue), 12),
+                TotalFaceValue = Math.Round(holdings.Sum(TotalFaceOf), 12),
+                TotalBookValue = Math.Round(totalBV, 12),
+                TotalMarketValue = Math.Round(holdings.Sum(b => MvOf(b)), 12),
+                SettledBookValue = Math.Round(settledBV, 12),
+                UnsettledBookValue = Math.Round(unsettBV, 12),
+                SettledMarketValue = Math.Round(holdings.Where(b => b.SettlementStatus == SettlementStatus.Settled).Sum(b => MvOf(b)), 12),
+                UnsettledMarketValue = Math.Round(holdings.Where(b => b.SettlementStatus == SettlementStatus.UnSettled).Sum(b => MvOf(b)), 12)
             };
 
             // 4a. Maturity Buckets
@@ -1974,7 +1974,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                 var days = (b.MaturityDate.ToDateTime(TimeOnly.MinValue) - DateTime.Today).Days;
                 return MaturityBucket(Math.Max(days, 0));
             }).ToDictionary(g => g.Key,
-                            g => Math.Round(g.Sum(b => MvOf(b)), 2));
+                            g => Math.Round(g.Sum(b => MvOf(b)), 12));
 
             var maturityBuckets = buckets.Select(b => new MaturityBucketData
             {
@@ -1994,7 +1994,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                 .Select(g => new PLMovementPoint
                 {
                     Date = g.Key.ToString("dd/MM"),
-                    PL = Math.Round(g.Sum(m => m.MtmAdjustmentAmount), 2)
+                    PL = Math.Round(g.Sum(m => m.MtmAdjustmentAmount), 12)
                 }).ToList();
 
             // 4c. Concentration by Issuer — uses date-filtered holdings already applied above
@@ -2008,7 +2008,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                 .GroupBy(b => b.Issuer)
                 .Select(g =>
                 {
-                    var val = Math.Round(g.Sum(b => MvOf(b)), 2);
+                    var val = Math.Round(g.Sum(b => MvOf(b)), 12);
                     return new IssuerConcentration
                     {
                         Issuer = g.Key,
@@ -2024,9 +2024,9 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
             var hTotal = ibValue + diValue;
             var holdingsAlloc = new HoldingsAllocationData
             {
-                TotalValue = Math.Round(hTotal, 2),
-                InterestBearingValue = Math.Round(ibValue, 2),
-                DiscountInstrumentValue = Math.Round(diValue, 2),
+                TotalValue = Math.Round(hTotal, 12),
+                InterestBearingValue = Math.Round(ibValue, 12),
+                DiscountInstrumentValue = Math.Round(diValue, 12),
                 InterestBearingPercentage = hTotal > 0 ? Math.Round(ibValue / hTotal * 100, 2) : 0,
                 DiscountInstrumentPercentage = hTotal > 0 ? Math.Round(diValue / hTotal * 100, 2) : 0
             };
@@ -2091,13 +2091,13 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                     SubPortfolioId = spId == Guid.Empty ? null : spId,
                     SubPortfolioName = spEnt?.SubPortfolioName ?? items.FirstOrDefault()?.SubPortfolioName ?? "Unassigned",
                     Currency = spEnt?.SubPortfolioCurrency ?? items.FirstOrDefault()?.Currency ?? "NGN",
-                    FaceValue = new SutValue { Settled = Math.Round(sFV, 2), Unsettled = Math.Round(uFV, 2), Total = Math.Round(fv, 2) },
-                    BookValue = new SutValue { Settled = Math.Round(sBV, 2), Unsettled = Math.Round(uBV, 2), Total = Math.Round(bv, 2) },
-                    MarketValue = new SutValue { Settled = Math.Round(sMV, 2), Unsettled = Math.Round(uMV, 2), Total = Math.Round(totalMV, 2) },
-                    UnrealizedPLOrOCI = Math.Round(mtm, 2),
-                    RealizedPL = Math.Round(spRealized, 2),
-                    AccruedInterest = Math.Round(items.Sum(b => b.AccruedInterest), 2),
-                    PremiumDiscount = Math.Round(items.Sum(b => b.Discount_Premium), 2),
+                    FaceValue = new SutValue { Settled = Math.Round(sFV, 12), Unsettled = Math.Round(uFV, 12), Total = Math.Round(fv, 12) },
+                    BookValue = new SutValue { Settled = Math.Round(sBV, 12), Unsettled = Math.Round(uBV, 12), Total = Math.Round(bv, 12) },
+                    MarketValue = new SutValue { Settled = Math.Round(sMV, 12), Unsettled = Math.Round(uMV, 12), Total = Math.Round(totalMV, 12) },
+                    UnrealizedPLOrOCI = Math.Round(mtm, 12),
+                    RealizedPL = Math.Round(spRealized, 12),
+                    AccruedInterest = Math.Round(items.Sum(b => b.AccruedInterest), 12),
+                    PremiumDiscount = Math.Round(items.Sum(b => b.Discount_Premium), 12),
                     AverageEIRWeighted = Math.Round(spEIR, 4),
                     WeightedAverageCost = WeightedAverageCostOf(items),
                     InstrumentsCount = items.Select(b => b.ProductId).Distinct().Count(),
@@ -2229,15 +2229,15 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                     MaturityDate    = sample.MaturityDate,
                     TenorRemaining  = FormatTenor(days),
                     CouponRate      = prod?.CouponRate,
-                    FaceValue  = new SutValue { Settled = Math.Round(sFV,2), Unsettled = Math.Round(uFV,2), Total = Math.Round(fv,2) },
-                    BookValue  = new SutValue { Settled = Math.Round(sBV,2), Unsettled = Math.Round(uBV,2), Total = Math.Round(bv,2) },
-                    MarketValue= new SutValue { Settled = Math.Round(sMV,2), Unsettled = Math.Round(uMV,2), Total = Math.Round(bv+mtm,2) },
+                    FaceValue  = new SutValue { Settled = Math.Round(sFV, 12), Unsettled = Math.Round(uFV, 12), Total = Math.Round(fv, 12) },
+                    BookValue  = new SutValue { Settled = Math.Round(sBV, 12), Unsettled = Math.Round(uBV, 12), Total = Math.Round(bv, 12) },
+                    MarketValue= new SutValue { Settled = Math.Round(sMV, 12), Unsettled = Math.Round(uMV, 12), Total = Math.Round(bv+mtm, 12) },
                     CleanPrice      = Math.Round(sample.Price, 4),
                     DirtyPrice      = Math.Round(sample.DirtyPrice, 4),
-                    UnrealizedPLOrOCI = Math.Round(mtm, 2),
-                    RealizedPL        = Math.Round(iRealPL, 2),
-                    AccruedInterest   = Math.Round(g.Sum(b => b.AccruedInterest), 2),
-                    PremiumDiscount   = Math.Round(g.Sum(b => b.Discount_Premium), 2),
+                    UnrealizedPLOrOCI = Math.Round(mtm, 12),
+                    RealizedPL        = Math.Round(iRealPL, 12),
+                    AccruedInterest   = Math.Round(g.Sum(b => b.AccruedInterest), 12),
+                    PremiumDiscount   = Math.Round(g.Sum(b => b.Discount_Premium), 12),
                     AverageEIRWeighted= Math.Round(iEIR, 4),
                     WeightedAverageCost = WeightedAverageCostOf(g),
                     LastPriceDate   = latestMtm?.RevaluationDate.ToDateTime(TimeOnly.MinValue),
@@ -2262,25 +2262,25 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                 AsOfDate               = DateTime.UtcNow,
                 Portfolio              = CategoryLabel(cat),
                 BaseCurrency           = spEnt?.SubPortfolioCurrency ?? holdings.FirstOrDefault()?.Currency ?? "NGN",
-                //TotalFaceValue         = Math.Round(holdings.Sum(b => b.FaceValue), 2),
-                TotalFaceValue = Math.Round(holdings.Sum(TotalFaceOf), 2),
-                TotalBookValue         = Math.Round(totalBV, 2),
-                TotalMarketValue       = Math.Round(totalBV + totalMtm, 2),
-                //SettledFaceValue       = Math.Round(holdings.Where(b => b.SettlementStatus == SettlementStatus.Settled).Sum(b => b.FaceValue), 2),
-                ////UnsettledFaceValue     = Math.Round(holdings.Where(b => b.SettlementStatus == SettlementStatus.UnSettled).Sum(b => b.FaceValue), 2),
+                //TotalFaceValue         = Math.Round(holdings.Sum(b => b.FaceValue), 12),
+                TotalFaceValue = Math.Round(holdings.Sum(TotalFaceOf), 12),
+                TotalBookValue         = Math.Round(totalBV, 12),
+                TotalMarketValue       = Math.Round(totalBV + totalMtm, 12),
+                //SettledFaceValue       = Math.Round(holdings.Where(b => b.SettlementStatus == SettlementStatus.Settled).Sum(b => b.FaceValue), 12),
+                ////UnsettledFaceValue     = Math.Round(holdings.Where(b => b.SettlementStatus == SettlementStatus.UnSettled).Sum(b => b.FaceValue), 12),
                 //// Pending = the consolidated pending column (interest-bearing) plus the whole face of
                 //// any still-fragmented wholly-unsettled bookings (discount path). These never overlap:
                 //// a consolidated pending-only booking has FaceValue 0, a fragmented one has UnsettledFaceValue 0.
                 //UnsettledFaceValue = Math.Round(holdings.Sum(b => b.UnsettledFaceValue)
                 //                            + holdings.Where(b => b.SettlementStatus == SettlementStatus.UnSettled).Sum(b => b.FaceValue), 2),
-                SettledFaceValue = Math.Round(holdings.Sum(SettledFaceOf), 2),
-                UnsettledFaceValue = Math.Round(holdings.Sum(PendingFaceOf), 2),
-                SettledBookValue       = Math.Round(holdings.Where(b => b.SettlementStatus == SettlementStatus.Settled).Sum(BvOf), 2),
-                UnsettledBookValue = Math.Round(holdings.Where(b => b.SettlementStatus == SettlementStatus.UnSettled).Sum(BvOf), 2),
-                UnrealizedPLOrOCI      = Math.Round(totalMtm, 2),
-                RealizedPL             = Math.Round(realizedPL, 2),
-                AccruedInterest        = Math.Round(holdings.Sum(b => b.AccruedInterest), 2),
-                PremiumDiscountRemaining= Math.Round(holdings.Sum(b => b.Discount_Premium), 2),
+                SettledFaceValue = Math.Round(holdings.Sum(SettledFaceOf), 12),
+                UnsettledFaceValue = Math.Round(holdings.Sum(PendingFaceOf), 12),
+                SettledBookValue       = Math.Round(holdings.Where(b => b.SettlementStatus == SettlementStatus.Settled).Sum(BvOf), 12),
+                UnsettledBookValue = Math.Round(holdings.Where(b => b.SettlementStatus == SettlementStatus.UnSettled).Sum(BvOf), 12),
+                UnrealizedPLOrOCI      = Math.Round(totalMtm, 12),
+                RealizedPL             = Math.Round(realizedPL, 12),
+                AccruedInterest        = Math.Round(holdings.Sum(b => b.AccruedInterest), 12),
+                PremiumDiscountRemaining= Math.Round(holdings.Sum(b => b.Discount_Premium), 12),
                 WeightedAverageEIR     = Math.Round(avgEIR, 4),
                 WeightedAverageCost    = WeightedAverageCostOf(holdings),
                 InstrumentsCount       = totalInstr,
@@ -2355,27 +2355,27 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                 Portfolio              = CategoryLabel(booking.Portfolio_Type_Category),
                 SubPortfolio           = spName,
                 Metadata               = metadata,
-                //TotalFaceValue         = Math.Round(booking.FaceValue, 2),
-                TotalFaceValue = Math.Round(TotalFaceOf(booking), 2),
-                TotalBookValue         = Math.Round(bv, 2),
-                //SettledFaceValue       = booking.ValueDate <= DateOnly.FromDateTime(DateTime.Today) ? Math.Round(booking.FaceValue, 2) : 0m,
-                //UnsettledFaceValue     = booking.ValueDate > DateOnly.FromDateTime(DateTime.Today) ? Math.Round(booking.FaceValue, 2) : 0m,
-                //SettledFaceValue = booking.SettlementStatus == SettlementStatus.Settled ? Math.Round(booking.FaceValue, 2) : 0m,
+                //TotalFaceValue         = Math.Round(booking.FaceValue, 12),
+                TotalFaceValue = Math.Round(TotalFaceOf(booking), 12),
+                TotalBookValue         = Math.Round(bv, 12),
+                //SettledFaceValue       = booking.ValueDate <= DateOnly.FromDateTime(DateTime.Today) ? Math.Round(booking.FaceValue, 12) : 0m,
+                //UnsettledFaceValue     = booking.ValueDate > DateOnly.FromDateTime(DateTime.Today) ? Math.Round(booking.FaceValue, 12) : 0m,
+                //SettledFaceValue = booking.SettlementStatus == SettlementStatus.Settled ? Math.Round(booking.FaceValue, 12) : 0m,
                 //// Prefer the consolidated pending column; fall back to a wholly-unsettled booking's
                 //// face (the still-fragmented discount path).
                 //UnsettledFaceValue = booking.UnsettledFaceValue > 0m
-                //                            ? Math.Round(booking.UnsettledFaceValue, 2)
-                //                            : (booking.SettlementStatus == SettlementStatus.UnSettled ? Math.Round(booking.FaceValue, 2) : 0m),
-                SettledFaceValue = Math.Round(SettledFaceOf(booking), 2),
-                UnsettledFaceValue = Math.Round(PendingFaceOf(booking), 2),
-                SettledBookValue       = booking.ValueDate <= DateOnly.FromDateTime(DateTime.Today) ? Math.Round(bv, 2) : 0m,
-                UnsettledBookValue     = booking.ValueDate > DateOnly.FromDateTime(DateTime.Today) ? Math.Round(bv, 2) : 0m,
-                MarketValue            = Math.Round(mv, 2),
+                //                            ? Math.Round(booking.UnsettledFaceValue, 12)
+                //                            : (booking.SettlementStatus == SettlementStatus.UnSettled ? Math.Round(booking.FaceValue, 12) : 0m),
+                SettledFaceValue = Math.Round(SettledFaceOf(booking), 12),
+                UnsettledFaceValue = Math.Round(PendingFaceOf(booking), 12),
+                SettledBookValue       = booking.ValueDate <= DateOnly.FromDateTime(DateTime.Today) ? Math.Round(bv, 12) : 0m,
+                UnsettledBookValue     = booking.ValueDate > DateOnly.FromDateTime(DateTime.Today) ? Math.Round(bv, 12) : 0m,
+                MarketValue            = Math.Round(mv, 12),
                 CleanPrice             = Math.Round(booking.Price, 4),
                 DirtyPrice             = Math.Round(booking.DirtyPrice, 4),
-                AccruedInterest        = Math.Round(booking.AccruedInterest, 2),
-                UnrealizedPLOrOCI      = Math.Round(booking.Mtm_Adjustment_Amount, 2),
-                PremiumDiscountRemaining= Math.Round(booking.Discount_Premium, 2),
+                AccruedInterest        = Math.Round(booking.AccruedInterest, 12),
+                UnrealizedPLOrOCI      = Math.Round(booking.Mtm_Adjustment_Amount, 12),
+                PremiumDiscountRemaining= Math.Round(booking.Discount_Premium, 12),
                 WeightedAverageEIR     = Math.Round(booking.PortfolioEIR, 4),
                 WeightedAverageCost = WeightedAverageCostOf(new[] { booking }),
                 TradesPeriodCount      = tradeCount,
@@ -2419,7 +2419,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                 return new PurchaseHistoryRow
                 {
                     Purchase              = $"Purchase History {seq}",
-                    PurchaseBookValue     = Math.Round(t.BookValue != 0 ? t.BookValue : t.Consideration, 2),
+                    PurchaseBookValue     = Math.Round(t.BookValue != 0 ? t.BookValue : t.Consideration, 12),
                     PurchaseDate          = t.Created_At,
                     WeightedEIRComputation= Math.Round(t.CouponRate, 4)
                 };
@@ -2487,15 +2487,15 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                     TransactionId    = t.Id,
                     TradeReference   = t.JournalPostingReference ?? t.Id.ToString(),
                     TradeType        = isSell ? "Sell" : t.BookingTransactionType.ToString(),
-                    FaceValue        = Math.Round(Math.Abs(t.FaceValue), 2),
+                    FaceValue        = Math.Round(Math.Abs(t.FaceValue), 12),
                     ValueDate        = t.ValueDate,
                     CleanPrice       = Math.Round(t.DirtyPrice - t.AccruedInterest, 4),
                     DirtyPrice       = Math.Round(t.DirtyPrice, 4),
                     Yield            = Math.Round(t.Yield, 4),
                     WeightedAverageCost = positionWac,
-                    FeesChargesTaxes = Math.Round(fees, 2),
-                    BookImpact       = Math.Round(t.Position, 2),
-                    RealizedPL       = realPL.HasValue ? Math.Round(realPL.Value, 2) : null,
+                    FeesChargesTaxes = Math.Round(fees, 12),
+                    BookImpact       = Math.Round(t.Position, 12),
+                    RealizedPL       = realPL.HasValue ? Math.Round(realPL.Value, 12) : null,
                     ApprovalStatus   = t.IsCompleted ? "Approved" : "Pending",
                     PostingStatus    = t.IsJournalPosted ? "Posted" : "Not Posted",
                     SettlementStatus = t.SettlementStatus == Domain.Common.SettlementStatus.UnSettled ? "Unsettled" : t.SettlementStatus.ToString(),
@@ -2540,9 +2540,9 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
             {
                 Date              = m.RevaluationDate,
                 DailyPrice        = m.NewPrice,
-                MarketValue       = Math.Round(bv + m.MtmAdjustmentAmount, 2),
+                MarketValue       = Math.Round(bv + m.MtmAdjustmentAmount, 12),
                 PriceExceptionsLog= m.NewPrice.HasValue ? "Okay" : "Missing",
-                UnrealizedPLOrOCI = Math.Round(m.MtmAdjustmentAmount, 2)
+                UnrealizedPLOrOCI = Math.Round(m.MtmAdjustmentAmount, 12)
             }).ToList();
 
             return new AppResponse<ValuationHistoryTabResponse>(new ValuationHistoryTabResponse
@@ -2581,7 +2581,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                 {
                     Date           = c.CouponDate,
                     Type           = "Coupon Payment",
-                    CashflowAmount = Math.Round(Math.Abs(booking.FaceValue) * c.CouponRate / PaymentsPerYear(c.CouponFrequency), 2)
+                    CashflowAmount = Math.Round(Math.Abs(booking.FaceValue) * c.CouponRate / PaymentsPerYear(c.CouponFrequency), 12)
                 }).ToList();
 
             // Add Principal Repayment at MaturityDate
@@ -2589,7 +2589,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
             {
                 Date           = booking.MaturityDate,
                 Type           = "Principal Repayment",
-                CashflowAmount = Math.Round(Math.Abs(booking.FaceValue), 2)
+                CashflowAmount = Math.Round(Math.Abs(booking.FaceValue), 12)
             };
 
             var all = new List<CashflowRow> { principal };
@@ -2760,8 +2760,8 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                     ValueDate                 = t.ValueDate,
                     Narration                 = narration,
                     RetrievalReferenceNumber  = t.TransactionId ?? string.Empty,
-                    DebitAmount               = Math.Round(totalDebit, 2),
-                    CreditAmount              = Math.Round(totalCredit, 2)
+                    DebitAmount               = Math.Round(totalDebit, 12),
+                    CreditAmount              = Math.Round(totalCredit, 12)
                 };
             }).ToList();
 
@@ -2889,12 +2889,12 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                 ValueDate        = tx.ValueDate.ToDateTime(TimeOnly.MinValue),
                 SettlementDate   = tx.SettleDate,
                 Counterparty     = counterparty,
-                FaceValue        = Math.Round(Math.Abs(tx.FaceValue), 2),
+                FaceValue        = Math.Round(Math.Abs(tx.FaceValue), 12),
                 Price            = Math.Round(tx.DirtyPrice, 4),
                 WeightedAverageCost = booking != null ? WeightedAverageCostOf(new[] { booking }) : 0m,
-                Consideration    = Math.Round(tx.Consideration, 2),
-                ChargesTaxes     = Math.Round(fees, 2),
-                NetAmount        = Math.Round(tx.Consideration - fees, 2),
+                Consideration    = Math.Round(tx.Consideration, 12),
+                ChargesTaxes     = Math.Round(fees, 12),
+                NetAmount        = Math.Round(tx.Consideration - fees, 12),
                 StatusPipeline   = pipeline,
                 GLPosting        = glPosting,
                 SettlementPosting= settlementPosting,
