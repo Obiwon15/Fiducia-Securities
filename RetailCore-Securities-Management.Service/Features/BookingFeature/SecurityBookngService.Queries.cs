@@ -1400,14 +1400,18 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
             // open short must render as a holding — not be hidden as a realized sale. Only a fully-closed
             // (FaceValue == 0) Sell booking is a realized sell.
             // SEC-214/SEC-291: a holding renders only while it has a LIVE position — face value OR a
-            // residual cost basis. A long fully sold, or an instrument matured, zeroes both (see
-            // PortFolioBalancing.porfolioUpdateForSell and MaturityProcessorService), so it drops off
-            // instead of lingering as a stale zero row. Open shorts (FaceValue != 0, BookValue == 0)
-            // still render; positions tracked purely by book value (FaceValue == 0, BookValue != 0)
-            // still render.
+            // residual cost basis. A long fully sold zeroes both (see
+            // PortFolioBalancing.porfolioUpdateForSell), so it drops off instead of lingering as a
+            // stale zero row. Open shorts (FaceValue != 0, BookValue == 0) still render; positions
+            // tracked purely by book value (FaceValue == 0, BookValue != 0) still render.
+            // A fully MATURED position (MaturityProcessingStatus.Completed) is the one exception:
+            // it also goes flat, but stays visible as a zero-balance row rather than disappearing —
+            // the instrument and its trade history remain auditable after MaturityProcessorService
+            // closes it out.
             var holdingBookings = dateFilteredBookings
                 .Where(c => (c.BookingTransactionType != BookingTransactionType.Sell || c.FaceValue != 0m)
-                         && (c.FaceValue != 0m || c.BookValue != 0m || c.Consideration != 0m))
+                         && (c.FaceValue != 0m || c.BookValue != 0m || c.Consideration != 0m
+                             || c.MaturityProcessingStatus == MaturityProcessingStatus.Completed))
                 .ToList();
 
             // Sell bookings — realized P&L only: fully-covered (closed) short-sale bookings.
@@ -1463,7 +1467,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                     UnrealizedPLOrOCI = Math.Round(mtmTotal, 12),
                     AccruedInterest = Math.Round(accruedInterest, 12),
                     SubPortfolioCount = subPortCountByCategory.TryGetValue(cat, out var spCnt) ? spCnt : 0,
-                    InstrumentCount = holdingBookings.Where(b => b.Portfolio_Type_Category == cat).Select(b => b.ProductId).Distinct().Count() // SEC-214/291: live holdings only, so a fully-sold/matured instrument isn't counted
+                    InstrumentCount = holdingBookings.Where(b => b.Portfolio_Type_Category == cat).Select(b => b.ProductId).Distinct().Count() // SEC-214/291: live holdings only, so a fully-sold instrument isn't counted (a matured one still is)
                 };
             }).ToList();
 
@@ -1638,7 +1642,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                     AvgEIRWeighted = Math.Round(avgEIR, 12), // was 4
                     WeightedAverageCost = WeightedAverageCostOf(catHoldings),
                     SubPortfolioCount = subPortCountByCategory.TryGetValue(cat, out var spCntRow) ? spCntRow : 0,
-                    InstrumentCount = holdingBookings.Where(b => b.Portfolio_Type_Category == cat).Select(b => b.ProductId).Distinct().Count() // SEC-214/291: live holdings only, so a fully-sold/matured instrument isn't counted
+                    InstrumentCount = holdingBookings.Where(b => b.Portfolio_Type_Category == cat).Select(b => b.ProductId).Distinct().Count() // SEC-214/291: live holdings only, so a fully-sold instrument isn't counted (a matured one still is)
                 };
             }).ToList();
 

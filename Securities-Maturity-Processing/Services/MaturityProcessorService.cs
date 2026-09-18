@@ -653,10 +653,12 @@ namespace Securities_Maturity_Processing.Services
                 });
             }
 
-            // Phase 2.1 — mark a product Matured only when EVERY one of its bookings has fully matured.
+            // Phase 2.1 — mark a product Inactive only when EVERY one of its bookings has fully matured.
             // SEC-291: check the product's BOOKINGS (not just the jobs processed this run) — a booking that
             // couldn't be processed (e.g. a missing GL mapping, now surfaced as a failed job above) must NOT
-            // let the product flip to Matured and drop out of future maturity runs while it sits at par.
+            // let the product flip to Inactive and drop out of future maturity runs while it sits at par.
+            // Inactive (not the separate Matured state) so the product and its trade history stay visible
+            // in the product catalog and holdings dashboards, which only exclude Matured records.
             var candidateProductIds = unprocessedJobs.Select(j => j.ProductId).Distinct().ToList();
 
             foreach (var productId in candidateProductIds)
@@ -670,9 +672,9 @@ namespace Securities_Maturity_Processing.Services
                 var product = await _productRepo.GetByIdAsync(productId);
                 if (product != null)
                 {
-                    product.State = ProductState.Matured;
+                    product.State = ProductState.Inactive;
                     await _productRepo.UpdateAsync(product);
-                    _logger.LogInformation("Product {ProductId} state set to Matured", productId);
+                    _logger.LogInformation("Product {ProductId} state set to Inactive after full maturity", productId);
                 }
             }
 

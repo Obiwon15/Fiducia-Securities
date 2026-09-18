@@ -376,10 +376,10 @@ namespace RetailCore_Securities_Management.Service.Features.SubPortfolioFeature
                 !x.Deleted);
 
             var productIds = bookings.Select(x => x.ProductId).Distinct().ToList();
-            var products = (await _repoProduct.GetAsync(p => 
-                productIds.Contains(p.Id) && 
+            var products = (await _repoProduct.GetAsync(p =>
+                productIds.Contains(p.Id) &&
                 p.ProductType == ProductType.InterestBearing &&
-                p.State == ProductState.Active))
+                (p.State == ProductState.Active || p.State == ProductState.Inactive || p.State == ProductState.Matured)))
                 .ToDictionary(p => p.Id, p => p);
 
             // Group by ProductId and aggregate
@@ -446,10 +446,11 @@ namespace RetailCore_Securities_Management.Service.Features.SubPortfolioFeature
                 !x.Deleted);
 
             var productIds = bookings.Select(x => x.ProductId).Distinct().ToList();
-            var products = (await _repoProduct.GetAsync(p => 
-                productIds.Contains(p.Id) && 
+            // Include Inactive/Matured products too, not just Active — see GetInterestBearingInstruments.
+            var products = (await _repoProduct.GetAsync(p =>
+                productIds.Contains(p.Id) &&
                 p.ProductType == ProductType.NonInterestBearing &&
-                p.State == ProductState.Active))
+                (p.State == ProductState.Active || p.State == ProductState.Inactive || p.State == ProductState.Matured)))
                 .ToDictionary(p => p.Id, p => p);
 
             // Group by ProductId and aggregate

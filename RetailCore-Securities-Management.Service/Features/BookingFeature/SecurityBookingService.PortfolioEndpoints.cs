@@ -297,7 +297,8 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                          && b.BookingTransactionType != BookingTransactionType.SoloTrade
                          && b.BookingTransactionType != BookingTransactionType.Settlement
                          && (b.BookingTransactionType != BookingTransactionType.Sell || b.FaceValue != 0m) // closed Sell = realized, not a holding
-                         && (b.FaceValue != 0m || b.BookValue != 0m || b.Consideration != 0m)) // SEC-214/291: drop fully-flat (sold/matured) positions; open shorts & consideration-tracked holdings still render
+                         && (b.FaceValue != 0m || b.BookValue != 0m || b.Consideration != 0m // SEC-214/291: drop fully-flat (sold) positions; open shorts & consideration-tracked holdings still render
+                             || b.MaturityProcessingStatus == MaturityProcessingStatus.Completed)) // a fully matured position also goes flat, but stays visible as a zero-balance row rather than disappearing
                 .ToList();
 
             var sells = all
@@ -589,7 +590,8 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                          && b.BookingTransactionType != BookingTransactionType.SoloTrade
                          && b.BookingTransactionType != BookingTransactionType.Settlement
                          && (b.BookingTransactionType != BookingTransactionType.Sell || b.FaceValue != 0m) // closed Sell = realized, not a holding
-                         && (b.FaceValue != 0m || b.BookValue != 0m || b.Consideration != 0m)) // SEC-214/291: drop fully-flat (sold/matured) positions; open shorts & consideration-tracked holdings still render
+                         && (b.FaceValue != 0m || b.BookValue != 0m || b.Consideration != 0m // SEC-214/291: drop fully-flat (sold) positions; open shorts & consideration-tracked holdings still render
+                             || b.MaturityProcessingStatus == MaturityProcessingStatus.Completed)) // a fully matured position also goes flat, but stays visible as a zero-balance row rather than disappearing
                 .ToList();
 
             var sells = all.Where(b => b.BookingTransactionType == BookingTransactionType.Sell && b.FaceValue == 0m).ToList();

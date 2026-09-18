@@ -286,5 +286,35 @@ namespace RetailCore_Securities_Management.Tests.Tests
             Assert.Equal(ProductState.Active, _productById.State);
             Assert.Contains(_savedRequests, r => r.RequestStatus == RequestStatus.Approved);
         }
+
+        // ── Matured product visibility ──────────────────────────────────────────────
+        // The maturity EOD job now sets a fully matured product's State to Inactive going
+        // forward, but products that matured before that change still carry the old
+        // ProductState.Matured value in the database — these must stay visible rather than
+        // being permanently hidden from the catalog and its stats.
+
+        [Fact]
+        public async Task GetProducts_IncludesMaturedProducts()
+        {
+            _existing.Add(new Product { Id = Guid.NewGuid(), ProductName = "Old Matured Bond", State = ProductState.Matured });
+
+            var result = await _service.GetProducts(new GetProductFilters(), User());
+
+            Assert.Contains(result.Results, p => p.State == ProductState.Matured);
+        }
+
+        [Fact]
+        public async Task GetProductStats_CountsMaturedUnderInactiveBucket()
+        {
+            _existing.Add(new Product { Id = Guid.NewGuid(), State = ProductState.Active });
+            _existing.Add(new Product { Id = Guid.NewGuid(), State = ProductState.Inactive });
+            _existing.Add(new Product { Id = Guid.NewGuid(), State = ProductState.Matured });
+
+            var stats = (Dictionary<string, int>)(await _service.GetProductStats(new GetProductFilters(), User())).Data;
+
+            Assert.Equal(1, stats["A"]);
+            Assert.Equal(2, stats["I"]);   // Inactive + Matured folded together
+            Assert.Equal(3, stats["All"]);
+        }
     }
 }
