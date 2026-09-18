@@ -12,9 +12,17 @@ namespace RetailCore_Securities_Management.Service.Features.ProductFeature
 
         // Status_In is excluded here — GetProductStats reports an Active/Inactive breakdown, so
         // applying Status_In before computing it would collapse the other bucket's count to zero.
+        //
+        // Matured is included alongside Active/Inactive: the maturity EOD job now sets a fully
+        // matured product's State to Inactive going forward, but historic products that matured
+        // before that change still carry the old Matured value — without this they'd stay
+        // permanently hidden from the catalog. Folded into the Inactive bucket in GetProductStats
+        // below since nothing sets Matured anymore.
         private IQueryable<Product> ApplyNonStatusFilters(GetProductFilters filter, AppUser user, IQueryable<Product> records)
         {
-            records = records.Where(c => c.State == ProductState.Active || c.State == ProductState.Inactive);
+            records = records.Where(c => c.State == ProductState.Active
+                                       || c.State == ProductState.Inactive
+                                       || c.State == ProductState.Matured);
 
             if (!string.IsNullOrEmpty(filter.Search))
             {
@@ -113,7 +121,7 @@ namespace RetailCore_Securities_Management.Service.Features.ProductFeature
             records = ApplyNonStatusFilters(filter, user, records);
 
             var active = records.Where(c => c.State == ProductState.Active);
-            var inactive = records.Where(c => c.State == ProductState.Inactive);
+            var inactive = records.Where(c => c.State == ProductState.Inactive || c.State == ProductState.Matured);
 
             var anaytics = new Dictionary<string, int>();
             anaytics.Add("All", active.Count() + inactive.Count());

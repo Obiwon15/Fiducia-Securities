@@ -200,7 +200,7 @@ namespace RetailCore_Securities_Management.Tests.Tests
             Assert.Equal(0m, booking.Position);
             Assert.True(booking.EIR_Recompute_Flag);
             Assert.Equal(CouponProcessingStatus.Cancelled, futureSchedule.ProcessingStatus);
-            Assert.Equal(ProductState.Matured, product.State);
+            Assert.Equal(ProductState.Inactive, product.State); // not the separate Matured state — stays visible in the product catalog
 
             var journal = Assert.Single(_capturedJournals);
             Assert.Equal(10_000_000m, journal.debitEntries.Single().debitAmount);
@@ -211,8 +211,8 @@ namespace RetailCore_Securities_Management.Tests.Tests
         {
             // A maturing booking whose GL mapping can't resolve must NOT be silently skipped: it surfaces as
             // a visible failed job, stays at par (not zeroed), and its product must stay Active (not flip to
-            // Matured) so it isn't stranded — previously it was skipped, left at par, and the product was
-            // wrongly marked Matured off the one sibling booking that did settle.
+            // Inactive) so it isn't stranded — previously it was skipped, left at par, and the product was
+            // wrongly marked matured off the one sibling booking that did settle.
             var product = BuildProduct();
             var booking = BuildBooking(faceValue: 10_000_000m, actualPrincipalReceived: null, accruedInterest: 0m);
             _allProducts.Add(product);
@@ -227,7 +227,7 @@ namespace RetailCore_Securities_Management.Tests.Tests
 
             Assert.NotEqual(MaturityProcessingStatus.Completed, booking.MaturityProcessingStatus);
             Assert.Equal(10_000_000m, booking.FaceValue);            // untouched — still at par
-            Assert.NotEqual(ProductState.Matured, product.State);    // NOT flipped to Matured
+            Assert.Equal(ProductState.Active, product.State);        // NOT flipped to Inactive
             var failed = Assert.Single(_createdJobs);                // a visible failed job was recorded
             Assert.Equal(Status.Failed, failed.Status);
             Assert.False(failed.IsSuccessful);

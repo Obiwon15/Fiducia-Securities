@@ -92,7 +92,8 @@ namespace RetailCore_Securities_Management.Tests.Tests
             ProductType productType = ProductType.InterestBearing,
             string securityName = "SEC",
             Guid? productId = null,
-            DateOnly? valueDate = null)
+            DateOnly? valueDate = null,
+            MaturityProcessingStatus maturityProcessingStatus = MaturityProcessingStatus.Pending)
         {
             var b = new SecurityBooking
             {
@@ -113,6 +114,7 @@ namespace RetailCore_Securities_Management.Tests.Tests
                 SettlementStatus = settlement,
                 ProductType = productType,
                 ValueDate = valueDate ?? new DateOnly(2026, 6, 15),
+                MaturityProcessingStatus = maturityProcessingStatus,
             };
             _bookings.Add(b);
             return b;
@@ -217,10 +219,11 @@ namespace RetailCore_Securities_Management.Tests.Tests
         [Fact]
         public async Task FullyClosedLong_ZeroFaceBookAndConsideration_ExcludedFromHoldings()
         {
-            // SEC-214/291: a long fully sold (or an instrument matured) is zeroed across FaceValue,
-            // BookValue AND Consideration (PortFolioBalancing / MaturityProcessor), so it drops off the
-            // overview instead of lingering as a stale row. Contrast with the consideration-tracked
-            // holding above, which keeps a non-zero Consideration and still renders.
+            // SEC-214/291: a long fully sold is zeroed across FaceValue, BookValue AND Consideration
+            // (PortFolioBalancing.porfolioUpdateForSell), so it drops off the overview instead of
+            // lingering as a stale row. Contrast with the consideration-tracked holding above, which
+            // keeps a non-zero Consideration and still renders — and with a fully MATURED position
+            // below, which is also all-zero but stays visible (MaturityProcessingStatus.Completed).
             Booking(type: BookingTransactionType.Buy, faceValue: 0m, bookValue: 0m, consideration: 0m,
                 settlement: SettlementStatus.Settled);
 
@@ -228,6 +231,21 @@ namespace RetailCore_Securities_Management.Tests.Tests
 
             Assert.Equal(0m, Card(r, "FVPL").BookValue);
             Assert.Equal(0, Card(r, "FVPL").InstrumentCount); // excluded — not counted as a holding
+        }
+
+        [Fact]
+        public async Task FullyMaturedPosition_ZeroBalances_StillIncludedInHoldings()
+        {
+            // A fully matured position (MaturityProcessorService zeroes FaceValue/BookValue/
+            // Consideration and sets MaturityProcessingStatus.Completed) is the one exception to the
+            // flat-drop rule above: it stays visible as a zero-balance row rather than disappearing,
+            // so the instrument and its trade history remain reachable after it matures.
+            Booking(type: BookingTransactionType.Buy, faceValue: 0m, bookValue: 0m, consideration: 0m,
+                settlement: SettlementStatus.Settled, maturityProcessingStatus: MaturityProcessingStatus.Completed);
+
+            var r = await Run();
+
+            Assert.Equal(1, Card(r, "FVPL").InstrumentCount); // still counted as a holding
         }
 
         [Fact]
