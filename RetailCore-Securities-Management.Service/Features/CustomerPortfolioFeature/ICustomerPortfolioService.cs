@@ -13,6 +13,7 @@ namespace RetailCore_Securities_Management.Service.Features.CustomerPortfolioFea
     {
         Task<AppResponse<Guid>> AddCustomerPortfolio(CustomerPortfolioModel model, AppUser user);
         Task<AppResponse<Guid>> AddSubAccount(AddSubAccountModel model, AppUser user);
+        Task<AppResponse<Guid>> EditSubAccount(AddSubAccountModel model, Guid id, AppUser user);
         Task<AppResponse<Guid>> EditCustomerPortfolio(Guid custprotId, CustomerPortfolioModel model, AppUser user);
         Task<PagedResponse<IReadOnlyList<CustomerPortfolio>>> GetAll(GetCustomerPortfolioFilter filter, AppUser user);
         Task<AppResponse<CustomerPortfolio>> GetDetails(Guid id);

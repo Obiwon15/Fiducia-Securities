@@ -19,10 +19,10 @@ namespace RetailCore_Securities_Management.Tests.Tests
     /// Behavioural unit tests for the customer sub-account holdings endpoint
     /// (GET v1/CustomerPortfolio/subaccount/{id}/instruments → SecurityBookingService.GetSubAccountInstruments).
     ///
-    /// Mirrors PortfolioOverviewCalculationsTests' approach: the real service logic runs
-    /// end-to-end, only repository boundaries are mocked. Focused on the one thing this
-    /// endpoint adds over GetSubPortfolioDetail: scoping bookings by SubAccountId instead
-    /// of SubPortfolioId, and surfacing the SubAccount's own name/account-number header.
+    /// After the refactor the method sources all instrument data from SecurityTransaction
+    /// (filtered by SubAccountId as string) instead of SecurityBooking. Tests seed
+    /// _transactions accordingly; _bookings is retained in the fixture but left empty
+    /// for these tests since it is no longer read by the method under test.
     /// </summary>
     public class SubAccountInstrumentsTests
     {
@@ -68,37 +68,35 @@ namespace RetailCore_Securities_Management.Tests.Tests
                     _transactions.Where(pred.Compile()).ToList());
         }
 
-        private SecurityBooking Booking(
+        // ── helpers ────────────────────────────────────────────────────────────
+
+        private SecurityTransaction Txn(
             Guid subAccountId,
-            Guid productId,
+            string securityCode,
             BookingTransactionType type = BookingTransactionType.Buy,
             decimal faceValue = 0m,
             decimal bookValue = 0m,
             decimal consideration = 0m,
-            decimal mtm = 0m,
             decimal accrued = 0m,
             SettlementStatus settlement = SettlementStatus.Settled,
             string securityName = "SEC",
-            DateOnly? valueDate = null,
-            DateOnly? maturityDate = null)
+            DateOnly? valueDate = null)
         {
-            var b = new SecurityBooking
+            var t = new SecurityTransaction
             {
-                ProductId = productId,
-                SubAccountId = subAccountId,
-                SecurityName = securityName,
+                SubAccountId           = subAccountId.ToString(),
+                SecurityCode           = securityCode,
+                SecurityName           = securityName,
                 BookingTransactionType = type,
-                FaceValue = faceValue,
-                BookValue = bookValue,
-                Consideration = consideration,
-                Mtm_Adjustment_Amount = mtm,
-                AccruedInterest = accrued,
-                SettlementStatus = settlement,
-                ValueDate = valueDate ?? new DateOnly(2026, 6, 15),
-                MaturityDate = maturityDate ?? new DateOnly(2030, 1, 1),
+                FaceValue              = faceValue,
+                BookValue              = bookValue,
+                Consideration          = consideration,
+                AccruedInterest        = accrued,
+                SettlementStatus       = settlement,
+                ValueDate              = valueDate ?? new DateOnly(2026, 6, 15),
             };
-            _bookings.Add(b);
-            return b;
+            _transactions.Add(t);
+            return t;
         }
 
         private SecurityBookingService BuildService() => new SecurityBookingService(
@@ -124,17 +122,18 @@ namespace RetailCore_Securities_Management.Tests.Tests
             null!,                  // repoGLMapping
             _subAccountRepo.Object);// repoSubAccount
 
+        // ── tests ─────────────────────────────────────────────────────────────
+
         [Fact]
         public async Task Scopes_holdings_to_the_requested_sub_account_only()
         {
             var targetSubAccount = Guid.NewGuid();
-            var otherSubAccount = Guid.NewGuid();
-            var productId = Guid.NewGuid();
+            var otherSubAccount  = Guid.NewGuid();
 
             _subAccounts.Add(new SubAccount { Id = targetSubAccount, Name = "Hope Holdings", AccountNumber = "9900886645", Currency = "NGN" });
 
-            Booking(targetSubAccount, productId, faceValue: 10_000_000m, bookValue: 10_000_000m, consideration: 10_000_000m);
-            Booking(otherSubAccount, Guid.NewGuid(), faceValue: 99_000_000m, bookValue: 99_000_000m, consideration: 99_000_000m);
+            Txn(targetSubAccount, "INSTR-001", faceValue: 10_000_000m, bookValue: 10_000_000m, consideration: 10_000_000m);
+            Txn(otherSubAccount,  "INSTR-002", faceValue: 99_000_000m, bookValue: 99_000_000m, consideration: 99_000_000m);
 
             var service = BuildService();
             var result = await service.GetSubAccountInstruments(targetSubAccount, 1, 10, null, null, null, null!);
@@ -148,15 +147,14 @@ namespace RetailCore_Securities_Management.Tests.Tests
         }
 
         [Fact]
-        public async Task Groups_multiple_bookings_of_the_same_product_into_one_instrument_row()
+        public async Task Groups_multiple_transactions_of_the_same_instrument_into_one_row()
         {
             var subAccountId = Guid.NewGuid();
-            var productId = Guid.NewGuid();
             _subAccounts.Add(new SubAccount { Id = subAccountId, Name = "Grace Investments", AccountNumber = "4499150817", Currency = "NGN" });
-            _products.Add(new Product { Id = productId, SecurityCode = "INSTR-CODE-001", ProductName = "FGN Bond 2030" });
+            _products.Add(new Product { SecurityCode = "INSTR-CODE-001", ProductName = "FGN Bond 2030" });
 
-            Booking(subAccountId, productId, faceValue: 5_000_000m, bookValue: 5_000_000m, consideration: 5_000_000m, settlement: SettlementStatus.Settled);
-            Booking(subAccountId, productId, faceValue: 5_000_000m, bookValue: 5_000_000m, consideration: 5_000_000m, settlement: SettlementStatus.UnSettled);
+            Txn(subAccountId, "INSTR-CODE-001", faceValue: 5_000_000m, bookValue: 5_000_000m, consideration: 5_000_000m, settlement: SettlementStatus.Settled);
+            Txn(subAccountId, "INSTR-CODE-001", faceValue: 5_000_000m, bookValue: 5_000_000m, consideration: 5_000_000m, settlement: SettlementStatus.UnSettled);
 
             var service = BuildService();
             var result = await service.GetSubAccountInstruments(subAccountId, 1, 10, null, null, null, null!);

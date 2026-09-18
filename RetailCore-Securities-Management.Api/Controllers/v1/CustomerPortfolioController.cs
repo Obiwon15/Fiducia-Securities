@@ -56,6 +56,15 @@ namespace RetailCore_Securities_Management.Api.Controllers.v1
         }
 
         [Permission(InvestmentPermissions.CREATE_CUSTOMER_PORTFOLIO)]
+        [HttpPost("subaccount/edit{id}")]
+        public async Task<IActionResult> AddEditSubAccount([FromBody] AddSubAccountModel model, [FromRoute] Guid id)
+        {
+            var result = await _service.EditSubAccount(model, id, CurrentUser);
+
+            return Ok(result);
+        }
+
+        [Permission(InvestmentPermissions.CREATE_CUSTOMER_PORTFOLIO)]
         [HttpPut("edit/{id}")]
         public async Task<IActionResult> Edit([FromBody] CustomerPortfolioModel model, Guid id)
         {
