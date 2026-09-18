@@ -125,7 +125,7 @@ namespace RetailCore_Securities_Management.Service.Features.CustomerPortfolioReq
             request.CustomerId = parentPortfolio.CustomerId;
             request.AccountId = parentPortfolio.AccountId;          // core-banking internal ID from parent
             request.AccountNumber = model.AccountNumber;             // CASA account selected at submission
-            request.RequestId = Guid.NewGuid();
+            request.RequestId = RequestType.Modify == requestType ? request.RequestId : Guid.NewGuid();
             request.CustomerPortfolioId = parentPortfolio.Id;
         }
 

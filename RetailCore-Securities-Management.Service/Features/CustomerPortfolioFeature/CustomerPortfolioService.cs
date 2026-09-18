@@ -1,3 +1,5 @@
+using DocumentFormat.OpenXml.VariantTypes;
+using DocumentFormat.OpenXml.Wordprocessing;
 using RetailCore_Securities_Management.Domain.Common;
 using RetailCore_Securities_Management.Domain.Entities;
 using RetailCore_Securities_Management.Domain.Entities.Booking;
@@ -108,6 +110,67 @@ namespace RetailCore_Securities_Management.Service.Features.CustomerPortfolioFea
             });
 
             return new AppResponse<Guid>(subAccount.Id, "Sub account created successfully", null);
+        }
+
+        public async Task<AppResponse<Guid>> EditSubAccount(AddSubAccountModel model, Guid id, AppUser user)
+        {
+            var subAccount = await _repoSubAccount.GetByIdAsync(id);
+            if (subAccount is null)
+                throw new ValidationException("Customer portfolio not found");
+
+            var parentPortfolio = await _customerRepo.GetByIdAsync(model.CustomerPortfolioId);
+            if (parentPortfolio is null)
+                throw new ValidationException("Customer portfolio not found");
+
+            // Validate AccountNumber is present (belt-and-suspenders alongside the DTO attribute)
+            if (string.IsNullOrWhiteSpace(model.AccountNumber))
+                throw new ValidationException("Account Number is required");
+
+            var options = new JsonSerializerOptions { PropertyNamingPolicy = JsonNamingPolicy.CamelCase };
+
+            var request = await _repoSubAccountRequest.GetByIdAsync(subAccount.RequestId);
+            if (request is not null)
+            {
+                CustomerPortfolioMappers.SubAccountRequestMapping(model, parentPortfolio, RequestType.Modify, "Modification", user, options, request);
+
+                // Submit for authorizer review — no SubAccount entity is created at this stage
+                request.RequestStatus = RequestStatus.Approved;
+
+                request.Approved_By = user.FullName;
+                request.Approved_By_Id = user.UserId;
+                request.Approved_By_Branch_Id = user.BranchCode;
+                request.Approved_By_BranchName = user.BranchName;
+                request.ApprovedOn = DateTime.UtcNow;
+
+                await _repoSubAccountRequest.UpdateAsync(request);
+            }
+
+            subAccount.Name = model.Name;
+            subAccount.Description = model.Description;
+            subAccount.Currency = model.Currency;
+            subAccount.Amount = model.Amount;
+            subAccount.AccountNumber = model.AccountNumber;
+            subAccount.CustomerPortfolioId = parentPortfolio.Id;
+            subAccount.Created_By = user.FullName;
+            subAccount.Created_By_Id = user.UserId;
+            subAccount.Created_By_Branch = user.Branch;
+            subAccount.Created_By_BranchName = user.BranchName;
+            subAccount.Updated_At = DateTime.UtcNow;
+            subAccount.Approved_By = user.FullName;
+            subAccount.Approved_By_Id = user.UserId;
+            subAccount.Approved_By_Branch_Id = user.BranchCode;
+            subAccount.Approved_By_BranchName = user.BranchName;
+
+            await _repoSubAccount.UpdateAsync(subAccount);
+
+            await _activitylogService.AddLog(new()
+            {
+                Description = $"Sub-account {model.Name} was updated by {user.FullName}.",
+                CustomerPortfolioId = parentPortfolio.Id,
+                CustomerPortfolioRequestId = subAccount.RequestId
+            });
+
+            return new AppResponse<Guid>(subAccount.Id, "Sub account updated successfully", null);
         }
 
         public async Task<AppResponse<Guid>> EditCustomerPortfolio(Guid custprotId, CustomerPortfolioModel model, AppUser user)
