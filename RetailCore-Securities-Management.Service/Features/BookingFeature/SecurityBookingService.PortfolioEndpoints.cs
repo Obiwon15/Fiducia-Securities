@@ -1019,6 +1019,13 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
             DateOnly? purchaseStartDate, DateOnly? purchaseEndDate,
             AppUser user)
         {
+            // WeightedEIRComputation is the position's own EIR (booking.PortfolioEIR), not a
+            // per-transaction figure — every purchase row on this position shares the same value.
+            // Previously this returned t.CouponRate (the nominal coupon rate), which only happens
+            // to equal the EIR for a bond bought exactly at par.
+            var booking = await _repo.GetBy(b => b.Id == bookingId);
+            var positionEir = booking?.PortfolioEIR ?? 0m;
+
             var transactions = (await _repoSecurityTransaction.GetAsync(
                 t => t.SecurityBookingId == bookingId
                   && (t.BookingTransactionType == BookingTransactionType.Buy
@@ -1043,7 +1050,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                     Purchase = $"Purchase History {seq}",
                     PurchaseBookValue = Math.Round(t.BookValue != 0 ? t.BookValue : t.Consideration, 12),
                     PurchaseDate = t.Created_At,
-                    WeightedEIRComputation = Math.Round(t.CouponRate, 12) // was 4
+                    WeightedEIRComputation = Math.Round(positionEir, 12)
                 };
             }).ToList();
 
