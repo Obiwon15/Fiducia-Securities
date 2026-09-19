@@ -89,7 +89,7 @@ namespace RetailCore_Securities_Management.Service.Features.CustomerTradeFeature
             var product = await _productRepo.GetByIdAsync(model.ProductId!.Value)
                 ?? throw new ValidationException($"Instrument '{model.ProductId}' not found.");
 
-            var customerId = await ResolveCustomerIdAsync(model);
+            var customerId = await ResolveCustomerIdAsync(model.CustomerPortfolioId!.Value);
             var category   = product.InterestBearingInstrumentType
                 ?? throw new ValidationException($"Instrument '{product.SecurityName}' has no security category configured.");
 
@@ -117,9 +117,24 @@ namespace RetailCore_Securities_Management.Service.Features.CustomerTradeFeature
             var tradeRef = $"CT-{(isBuy ? "BUY" : "SELL")}-{request.Id}";
             var isFuture = valueDate > DateOnly.FromDateTime(DateTime.Now.Date);
 
+            // Resolved up front (read-only) so a future-dated trade can be anchored to the
+            // treasury booking and validated without mutating anything — the actual GL
+            // posting / position updates are deferred to SettleDeferredTradeAsync, which the
+            // EOD SettlementProcessor calls on the trade's value date.
+            var sub = await _subPortfolioRepo.GetByIdAsync(model.SubPortfolioId!.Value)
+                ?? throw new ValidationException($"Treasury sub-portfolio '{model.SubPortfolioId}' not found.");
+            var treasuryBooking = await GetTreasuryBookingOrThrow(product, sub);
+
+            CustomerSecuritiesHolding holding = null;
+            if (!isBuy)
+                holding = await EnsureCustomerHoldingSufficiencyAsync(customerId, product.Id, model.FaceValue!.Value);
+            else
+                if (isFuture)
+                    await SubAccountChecks(model.SubAccountId!.Value, model.FaceValue!.Value, model.BookingTransactionType);
+
             var st = new SecurityTransaction
             {
-                SecurityBookingId        = Guid.Empty,
+                SecurityBookingId        = treasuryBooking.Id,
                 SecurityBookingRequestId = request.Id,
                 BookingType              = BookingType.Customer,
                 BookingTransactionType   = model.BookingTransactionType,
@@ -141,8 +156,9 @@ namespace RetailCore_Securities_Management.Service.Features.CustomerTradeFeature
                 OwnerId                  = customerId,
                 SubAccountId             = model.SubAccountId?.ToString(),
                 CustomerAccountNumber    = model.CustomerAccountNo,
+                IsCasaCustomerTrade      = true,
                 IsCompleted              = true,
-                IsJournalPosted          = true,
+                IsJournalPosted          = false,
                 IsFutureTransaction      = isFuture,
                 SettlementStatus         = isFuture ? SettlementStatus.UnSettled : SettlementStatus.Settled,
                 SettleDate               = isFuture ? null : valueDate,
@@ -162,14 +178,27 @@ namespace RetailCore_Securities_Management.Service.Features.CustomerTradeFeature
 
             try
             {
-                if (isBuy)
-                    await PostBuyAsync(model, product, customerId, category, calc, tradeAccrual, dirtyValue, gl, tradeRef, st, user, token);
-                else
-                    await PostSellAsync(model, product, customerId, category, calc, tradeAccrual, dirtyValue, gl, tradeRef, st, user, token);
+                // Future-dated CASA trades: do NOT post the GL journal or mutate the treasury
+                // booking / customer holding / sub-account at approval time. The EOD
+                // SettlementProcessor picks these up on their value date (via the
+                // !IsJournalPosted filter, same convention as the non-CASA booking flow) and
+                // calls SettleDeferredTradeAsync to do exactly what PostBuyAsync/PostSellAsync
+                // would have done here.
+                if (!isFuture)
+                {
+                    if (isBuy)
+                        await PostBuyAsync(product, sub, treasuryBooking, customerId, category, model.FaceValue!.Value, calc.CleanValue, tradeAccrual, dirtyValue, valueDate, model.SubAccountId!.Value, model.CustomerAccountNo, gl, tradeRef, st, user, token);
+                    else
+                        await PostSellAsync(product, sub, treasuryBooking, holding!, customerId, category, model.FaceValue!.Value, calc.CleanValue, tradeAccrual, dirtyValue, valueDate, model.SubAccountId!.Value, model.CustomerAccountNo, gl, tradeRef, st, user, token);
+
+                    st.IsJournalPosted = true;
+                }
 
                 await _transactionRepo.AddAsync(st);
 
-                request.LastComment = $"Customer trade approved and settled by {user.FullName}";
+                request.LastComment = isFuture
+                    ? $"Customer trade approved by {user.FullName}; deferred to settlement on {valueDate:yyyy-MM-dd}"
+                    : $"Customer trade approved and settled by {user.FullName}";
                 await Log(request.Id, request.LastComment, user);
             }
             catch (Exception ex)
@@ -177,6 +206,68 @@ namespace RetailCore_Securities_Management.Service.Features.CustomerTradeFeature
                 await Log(request.Id, $"Customer trade approval failed: {ex.Message}", user);
                 throw;
             }
+        }
+
+        /// <summary>
+        /// Called by the EOD SettlementProcessor on a CASA customer trade's value date to do
+        /// what ApproveFromBookingRequestAsync deferred at approval time: post the GL journal
+        /// and apply the treasury-booking / customer-holding / sub-account updates. Reuses the
+        /// scalars already priced and validated on <paramref name="trade"/> at booking time
+        /// rather than recomputing bond math, but re-resolves GL mappings and the pro-rata
+        /// premium/discount fresh against the treasury sub-portfolio's current totals.
+        /// </summary>
+        public async Task SettleDeferredTradeAsync(SecurityTransaction trade, AppUser user, string token)
+        {
+            var treasuryBooking = await _securityBookingRepo.GetByIdAsync(trade.SecurityBookingId)
+                ?? throw new ValidationException($"Treasury booking {trade.SecurityBookingId} not found for deferred CASA settlement.");
+
+            var product = await _productRepo.GetByIdAsync(treasuryBooking.ProductId)
+                ?? throw new ValidationException($"Instrument {treasuryBooking.ProductId} not found for deferred CASA settlement.");
+
+            var category = product.InterestBearingInstrumentType
+                ?? throw new ValidationException($"Instrument '{product.SecurityName}' has no security category configured.");
+
+            if (!treasuryBooking.SubPortfolioId.HasValue)
+                throw new ValidationException($"Treasury booking {treasuryBooking.Id} has no sub-portfolio.");
+
+            var sub = await _subPortfolioRepo.GetByIdAsync(treasuryBooking.SubPortfolioId.Value)
+                ?? throw new ValidationException($"Treasury sub-portfolio '{treasuryBooking.SubPortfolioId}' not found.");
+
+            var customerId    = await ResolveCustomerIdAsync(Guid.Parse(trade.CustomerPortfolioId));
+            var gl            = await ResolveGlAccountsOrThrow(category);
+            var subAccountId  = Guid.Parse(trade.SubAccountId!);
+            var isBuy         = trade.BookingTransactionType == BookingTransactionType.Buy;
+            var tradeRef      = $"CT-{(isBuy ? "BUY" : "SELL")}-{trade.SecurityBookingRequestId}";
+
+            if (isBuy)
+            {
+                await PostBuyAsync(product, sub, treasuryBooking, customerId, category,
+                    trade.FaceValue, trade.BookValue, trade.AccruedInterest, trade.Consideration, trade.ValueDate,
+                    subAccountId, trade.CustomerAccountNumber, gl, tradeRef, trade, user, token);
+            }
+            else
+            {
+                var holding = await EnsureCustomerHoldingSufficiencyAsync(customerId, product.Id, trade.FaceValue);
+                await PostSellAsync(product, sub, treasuryBooking, holding, customerId, category,
+                    trade.FaceValue, trade.BookValue, trade.AccruedInterest, trade.Consideration, trade.ValueDate,
+                    subAccountId, trade.CustomerAccountNumber, gl, tradeRef, trade, user, token);
+            }
+
+            // Mirrors SettlementProcessor.ProcessBucket's STEP 7 EIR-recompute-flag rule for
+            // counter-party/generic-customer trades, applied here to the treasury booking a
+            // CASA trade settles against.
+            if (isBuy && treasuryBooking.FaceValue > 0)
+            {
+                treasuryBooking.EIR_Recompute_Flag = true;
+            }
+            else if (treasuryBooking.FaceValue <= 0)
+            {
+                treasuryBooking.EIR_Recompute_Flag = false;
+                treasuryBooking.PortfolioEIR = 0;
+            }
+            await _securityBookingRepo.UpdateAsync(treasuryBooking);
+
+            trade.IsJournalPosted = true;
         }
 
         public async Task<AppResponse<IReadOnlyList<CustomerSecuritiesHolding>>> GetHoldingsAsync(string customerId)
@@ -187,18 +278,16 @@ namespace RetailCore_Securities_Management.Service.Features.CustomerTradeFeature
         }
 
         private async Task PostBuyAsync(
-            NewBookingModel model, Product product, string customerId, Security_Category category,
-            CalcInvestmentBondResponse calc, decimal tradeAccrual, decimal dirtyValue, CustomerTradeGLMapping gl,
+            Product product, SubPortfolio sub, SecurityBooking treasuryBooking, string customerId, Security_Category category,
+            decimal faceValue, decimal cleanValue, decimal tradeAccrual, decimal dirtyValue, DateOnly valueDate,
+            Guid subAccountId, string customerAccountNo, CustomerTradeGLMapping gl,
             string tradeRef, SecurityTransaction st, AppUser user, string token)
         {
-            var sub = await _subPortfolioRepo.GetByIdAsync(model.SubPortfolioId!.Value)
-                ?? throw new ValidationException($"Treasury sub-portfolio '{model.SubPortfolioId}' not found.");
-
             var portfolioCategory = await ResolvePortfolioCategoryOrThrow(sub, category);
-            var premiumDiscount   = ProRataPremiumDiscount(sub, model.FaceValue!.Value);
+            var premiumDiscount   = ProRataPremiumDiscount(sub, faceValue);
 
-            // sub.TotalFaceValue -= model.FaceValue!.Value;
-            // sub.TotalBookValue -= calc.CleanValue;
+            // sub.TotalFaceValue -= faceValue;
+            // sub.TotalBookValue -= cleanValue;
             // sub.TotalPremium   -= premiumDiscount.Premium;
             // sub.TotalDiscount  -= premiumDiscount.Discount;
             // await _subPortfolioRepo.UpdateAsync(sub);
@@ -206,24 +295,13 @@ namespace RetailCore_Securities_Management.Service.Features.CustomerTradeFeature
             // Customer buys from treasury, so treasury's own position shrinks — mirrors
             // PortFolioBalancing.porfolioUpdateForSell, applied directly to this security's
             // booking instead of the sub-portfolio aggregate.
-            var treasuryBooking = await _securityBookingRepo.GetBy(b =>
-                b.ProductId == product.Id && b.SubPortfolioId == sub.Id)
-                ?? throw new ValidationException(
-                    $"Treasury booking for '{product.SecurityName}' not found in sub-portfolio '{sub.SubPortfolioName}'.");
-
-            treasuryBooking.FaceValue -= model.FaceValue!.Value;
-            treasuryBooking.BookValue -= calc.CleanValue;
+            treasuryBooking.FaceValue -= faceValue;
+            treasuryBooking.BookValue -= cleanValue;
             treasuryBooking.Premium   -= premiumDiscount.Premium;
             treasuryBooking.Discount  -= premiumDiscount.Discount;
             await _securityBookingRepo.UpdateAsync(treasuryBooking);
 
-            // SEC-236: anchor the customer trade's counter-party leg to the treasury booking so its trade
-            // row and GL surface on Overview V2's Instrument → Trade drill-down, exactly like a proprietary
-            // counter-party trade. Position totals are unaffected (they come from the booking fields updated
-            // above, not from summing transactions) — this only makes the existing leg visible.
-            st.SecurityBookingId = treasuryBooking.Id;
-
-            await UpsertHoldingAsync(customerId, product.Id, category, model, calc, tradeAccrual, user);
+            await UpsertHoldingAsync(customerId, product.Id, category, faceValue, cleanValue, tradeAccrual, valueDate, user);
 
             // PostBuyAsync posts the Sell-side journal (CASA trade direction is reversed — see
             // doc §5.2). There's no existing holding being disposed of here (UpsertHoldingAsync
@@ -232,43 +310,32 @@ namespace RetailCore_Securities_Management.Service.Features.CustomerTradeFeature
             // postRealisedGainLoss: false so no P&L entry is generated for this leg.
             await _accountEntry.CustomerTrade_Buy(
                 gl, portfolioCategory, sub.PortfolioCategory,
-                model.CustomerAccountNo, product.Currency,
-                calc.CleanValue, tradeAccrual, dirtyValue,
-                calc.CleanValue, model.FaceValue!.Value, premiumDiscount,
+                customerAccountNo, product.Currency,
+                cleanValue, tradeAccrual, dirtyValue,
+                cleanValue, faceValue, premiumDiscount,
                 postRealisedGainLoss: false,
                 product.SecurityName, tradeRef, st, user, token);
 
-            await UpdateSubAccount(model.SubAccountId!.Value, model.FaceValue!.Value, model.BookingTransactionType);
+            await UpdateSubAccount(subAccountId, faceValue, BookingTransactionType.Buy);
         }
 
         private async Task PostSellAsync(
-            NewBookingModel model, Product product, string customerId, Security_Category category,
-            CalcInvestmentBondResponse calc, decimal tradeAccrual, decimal dirtyValue, CustomerTradeGLMapping gl,
+            Product product, SubPortfolio sub, SecurityBooking treasuryBooking, CustomerSecuritiesHolding holding,
+            string customerId, Security_Category category,
+            decimal faceValue, decimal cleanValue, decimal tradeAccrual, decimal dirtyValue, DateOnly valueDate,
+            Guid subAccountId, string customerAccountNo, CustomerTradeGLMapping gl,
             string tradeRef, SecurityTransaction st, AppUser user, string token)
         {
-            var holding = await _holdingRepo.GetBy(
-                h => h.CustomerId == customerId && h.InstrumentId == product.Id && h.Status == ProductState.Active);
+            var valueDateUtc = DateTime.SpecifyKind(valueDate.ToDateTime(TimeOnly.MinValue), DateTimeKind.Utc);
 
-            var valueDate = DateTime.SpecifyKind(model.ValueDate!.Value.ToDateTime(TimeOnly.MinValue), DateTimeKind.Utc);
-
-            // No short selling (doc §5.2). PostSellAsync is the holding-reduction path (under the crossed
-            // CASA dispatch an incoming BUY routes here), so the rule lives here rather than in the
-            // approval branch — it then holds no matter which incoming direction is routed through.
-            // Checked before any state change / CAMS call, so a rejected trade posts nothing and creates
-            // no placeholder holding.
-            if (holding is null)
-                throw new ValidationException(
-                    "Customer holds no active position in this instrument; short selling is not allowed.");
-
-            if (holding.FaceValue < model.FaceValue!.Value)
-                throw new ValidationException(
-                    $"Sell quantity ({model.FaceValue!.Value:N2}) exceeds the customer's held face value ({holding.FaceValue:N2}); short selling is not allowed.");
-
-            var proRata = ProRata(holding, model.FaceValue!.Value);
-            holding.FaceValue            -= model.FaceValue!.Value;
+            // No short selling (doc §5.2) — enforced by EnsureCustomerHoldingSufficiencyAsync
+            // before this method is ever called, whether from the immediate approval path or
+            // from SettleDeferredTradeAsync at EOD.
+            var proRata = ProRata(holding, faceValue);
+            holding.FaceValue            -= faceValue;
             holding.AcquisitionCost      -= proRata;
             holding.TradeAccruedInterest -= tradeAccrual;
-            holding.LastAccrualCutoffDate = valueDate;
+            holding.LastAccrualCutoffDate = valueDateUtc;
             if (holding.FaceValue <= 0)
             {
                 holding.FaceValue = holding.AcquisitionCost = holding.TradeAccruedInterest = 0;
@@ -276,14 +343,11 @@ namespace RetailCore_Securities_Management.Service.Features.CustomerTradeFeature
             }
             await _holdingRepo.UpdateAsync(holding);
 
-            var sub = await _subPortfolioRepo.GetByIdAsync(model.SubPortfolioId!.Value)
-                ?? throw new ValidationException($"Treasury sub-portfolio '{model.SubPortfolioId}' not found.");
-
             var portfolioCategory = await ResolvePortfolioCategoryOrThrow(sub, category);
-            var premiumDiscount   = ProRataPremiumDiscount(sub, model.FaceValue!.Value);
+            var premiumDiscount   = ProRataPremiumDiscount(sub, faceValue);
 
-            // sub.TotalFaceValue += model.FaceValue!.Value;
-            // sub.TotalBookValue += calc.CleanValue;
+            // sub.TotalFaceValue += faceValue;
+            // sub.TotalBookValue += cleanValue;
             // sub.TotalPremium   += premiumDiscount.Premium;
             // sub.TotalDiscount  += premiumDiscount.Discount;
             // await _subPortfolioRepo.UpdateAsync(sub);
@@ -291,31 +355,54 @@ namespace RetailCore_Securities_Management.Service.Features.CustomerTradeFeature
             // Customer sells to treasury, so treasury's own position grows — mirrors the
             // CounterParty branch of PortFolioBalancing.porfolioUpdateForBuy, applied directly
             // to this security's booking instead of the sub-portfolio aggregate.
-            var treasuryBooking = await _securityBookingRepo.GetBy(b =>
-                b.ProductId == product.Id && b.SubPortfolioId == sub.Id)
-                ?? throw new ValidationException(
-                    $"Treasury booking for '{product.SecurityName}' not found in sub-portfolio '{sub.SubPortfolioName}'.");
-
-            treasuryBooking.FaceValue += model.FaceValue!.Value;
-            treasuryBooking.BookValue += calc.CleanValue;
+            treasuryBooking.FaceValue += faceValue;
+            treasuryBooking.BookValue += cleanValue;
             treasuryBooking.Premium   += premiumDiscount.Premium;
             treasuryBooking.Discount  += premiumDiscount.Discount;
             await _securityBookingRepo.UpdateAsync(treasuryBooking);
-
-            // SEC-236: anchor the customer trade's counter-party leg to the treasury booking so its trade
-            // row and GL surface on the Overview V2 Instrument → Trade drill-down (see PostBuyAsync note).
-            st.SecurityBookingId = treasuryBooking.Id;
 
             // PostSellAsync posts the Buy-side journal (CASA trade direction is reversed — see
             // doc §5.2).
             await _accountEntry.CustomerTrade_Sell(
                 gl, portfolioCategory, sub.PortfolioCategory,
-                model.CustomerAccountNo, product.Currency,
-                calc.CleanValue, tradeAccrual, dirtyValue,
-                model.FaceValue!.Value, premiumDiscount,
+                customerAccountNo, product.Currency,
+                cleanValue, tradeAccrual, dirtyValue,
+                faceValue, premiumDiscount,
                 product.SecurityName, tradeRef, st, user, token);
 
-            await UpdateSubAccount(model.SubAccountId!.Value, model.FaceValue!.Value, model.BookingTransactionType);
+            await UpdateSubAccount(subAccountId, faceValue, BookingTransactionType.Sell);
+        }
+
+        /// <summary>
+        /// Resolves the treasury SecurityBooking a CASA customer trade settles against.
+        /// Read-only — used both to anchor a future-dated trade's SecurityBookingId at
+        /// approval time and to mutate it at settlement time.
+        /// </summary>
+        private async Task<SecurityBooking> GetTreasuryBookingOrThrow(Product product, SubPortfolio sub)
+            => await _securityBookingRepo.GetBy(b => b.ProductId == product.Id && b.SubPortfolioId == sub.Id)
+                ?? throw new ValidationException(
+                    $"Treasury booking for '{product.SecurityName}' not found in sub-portfolio '{sub.SubPortfolioName}'.");
+
+        /// <summary>
+        /// No short selling (doc §5.2). Read-only — safe to call for validation alone (the
+        /// future-dated approval path) or immediately before PostSellAsync mutates the
+        /// returned holding.
+        /// </summary>
+        private async Task<CustomerSecuritiesHolding> EnsureCustomerHoldingSufficiencyAsync(
+            string customerId, Guid productId, decimal faceValue)
+        {
+            var holding = await _holdingRepo.GetBy(
+                h => h.CustomerId == customerId && h.InstrumentId == productId && h.Status == ProductState.Active);
+
+            if (holding is null)
+                throw new ValidationException(
+                    "Customer holds no active position in this instrument; short selling is not allowed.");
+
+            if (holding.FaceValue < faceValue)
+                throw new ValidationException(
+                    $"Sell quantity ({faceValue:N2}) exceeds the customer's held face value ({holding.FaceValue:N2}); short selling is not allowed.");
+
+            return holding;
         }
 
         private async Task<SubAccount> SubAccountChecks(Guid subAccountId, decimal amount, BookingTransactionType bookingTransactionType)
@@ -357,12 +444,12 @@ namespace RetailCore_Securities_Management.Service.Features.CustomerTradeFeature
 
         private async Task UpsertHoldingAsync(
             string customerId, Guid instrumentId, Security_Category category,
-            NewBookingModel model, CalcInvestmentBondResponse calc, decimal tradeAccrual, AppUser user)
+            decimal faceValue, decimal cleanValue, decimal tradeAccrual, DateOnly valueDateOnly, AppUser user)
         {
             var existing = await _holdingRepo.GetBy(
                 h => h.CustomerId == customerId && h.InstrumentId == instrumentId && h.Status == ProductState.Active);
 
-            var valueDate = DateTime.SpecifyKind(model.ValueDate!.Value.ToDateTime(TimeOnly.MinValue), DateTimeKind.Utc);
+            var valueDate = DateTime.SpecifyKind(valueDateOnly.ToDateTime(TimeOnly.MinValue), DateTimeKind.Utc);
 
             if (existing is null)
             {
@@ -371,8 +458,8 @@ namespace RetailCore_Securities_Management.Service.Features.CustomerTradeFeature
                     CustomerId                = customerId,
                     InstrumentId              = instrumentId,
                     SecurityCategory          = category,
-                    FaceValue                 = model.FaceValue!.Value,
-                    AcquisitionCost           = calc.CleanValue,
+                    FaceValue                 = faceValue,
+                    AcquisitionCost           = cleanValue,
                     TradeAccruedInterest      = tradeAccrual,
                     HoldingStartDate          = valueDate,
                     LastAccrualCutoffDate     = valueDate,
@@ -387,18 +474,18 @@ namespace RetailCore_Securities_Management.Service.Features.CustomerTradeFeature
             }
             else
             {
-                existing.FaceValue             += model.FaceValue!.Value;
-                existing.AcquisitionCost       += calc.CleanValue;
+                existing.FaceValue             += faceValue;
+                existing.AcquisitionCost       += cleanValue;
                 existing.TradeAccruedInterest  += tradeAccrual;
                 existing.LastAccrualCutoffDate  = valueDate;
                 await _holdingRepo.UpdateAsync(existing);
             }
         }
 
-        private async Task<string> ResolveCustomerIdAsync(NewBookingModel model)
+        private async Task<string> ResolveCustomerIdAsync(Guid customerPortfolioId)
         {
-            var portfolio = await _customerPortfolioRepo.GetByIdAsync(model.CustomerPortfolioId!.Value)
-                ?? throw new ValidationException($"Customer portfolio '{model.CustomerPortfolioId}' not found.");
+            var portfolio = await _customerPortfolioRepo.GetByIdAsync(customerPortfolioId)
+                ?? throw new ValidationException($"Customer portfolio '{customerPortfolioId}' not found.");
 
             var customerId = !string.IsNullOrWhiteSpace(portfolio.CustomerId)
                 ? portfolio.CustomerId : portfolio.CustomerNumber;

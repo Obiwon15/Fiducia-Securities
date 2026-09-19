@@ -8,6 +8,13 @@ namespace RetailCore_Securities_Management.Service.Features.CustomerTradeFeature
     {
         Task ApproveFromBookingRequestAsync(SecurityBookingRequest request, AppUser user, string token);
         Task<AppResponse<IReadOnlyList<CustomerSecuritiesHolding>>> GetHoldingsAsync(string customerId);
+
+        /// <summary>
+        /// Called by the EOD SettlementProcessor to post the GL journal and apply the
+        /// treasury-booking / customer-holding / sub-account updates for a CASA customer
+        /// trade whose value date has arrived. See CustomerTradeService for details.
+        /// </summary>
+        Task SettleDeferredTradeAsync(SecurityTransaction trade, AppUser user, string token);
     }
 }
 

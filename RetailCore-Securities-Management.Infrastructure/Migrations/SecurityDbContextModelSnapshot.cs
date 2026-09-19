@@ -2341,6 +2341,9 @@ namespace RetailCore_Securities_Management.Infrastructure.Migrations
                     b.Property<string>("GroupIdentifier")
                         .HasColumnType("text");
 
+                    b.Property<bool>("IsCasaCustomerTrade")
+                        .HasColumnType("boolean");
+
                     b.Property<bool>("IsCompleted")
                         .HasColumnType("boolean");
 

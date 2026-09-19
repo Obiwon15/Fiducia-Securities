@@ -161,6 +161,7 @@ namespace RetailCore_Securities_Management.Tests.Tests
             _portfolioCategoryRepo.Setup(r => r.GetBy(It.IsAny<Expression<Func<PortfolioCategory, bool>>>())).ReturnsAsync(() => _portfolioCategory);
             _securityBookingRepo.Setup(r => r.GetBy(It.IsAny<Expression<Func<SecurityBooking, bool>>>())).ReturnsAsync(() => _treasury);
             _subAccountRepo.Setup(r => r.GetBy(It.IsAny<Expression<Func<SubAccount, bool>>>())).ReturnsAsync(() => _subAccount);
+            _securityBookingRepo.Setup(r => r.GetByIdAsync(It.IsAny<Guid>())).ReturnsAsync(() => _treasury);
             _holdingRepo.Setup(r => r.GetBy(It.IsAny<Expression<Func<CustomerSecuritiesHolding, bool>>>())).ReturnsAsync(() => _existingHolding);
             _bondCalc.Setup(b => b.AllBondCalc(It.IsAny<CalcInvestmentBondModel>(), It.IsAny<bool>()))
                 .Returns(() => new AppResponse<CalcInvestmentBondResponse>(_calc));
@@ -401,6 +402,71 @@ namespace RetailCore_Securities_Management.Tests.Tests
         }
 
         [Fact]
+        public async Task Buy_FutureValueDate_DoesNotPostJournalOrMutatePositions()
+        {
+            // The bug this guards against: a future-dated CASA trade must not be posted/settled
+            // before its value date. Only the read-only treasury-booking lookup (for
+            // SecurityBookingId) and the sub-account balance check should happen — no GL call,
+            // no treasury/holding/sub-account mutation, no holding created.
+            await Approve(Model(BookingTransactionType.Buy, valueDate: _today.AddDays(3)));
+
+            Assert.True(_addedTx.IsCompleted);
+            Assert.False(_addedTx.IsJournalPosted);
+            Assert.True(_addedTx.IsCasaCustomerTrade);
+            Assert.Equal(_treasury.Id, _addedTx.SecurityBookingId);
+
+            _accountEntry.Verify(a => a.CustomerTrade_Buy(
+                It.IsAny<CustomerTradeGLMapping>(), It.IsAny<PortfolioCategory>(), It.IsAny<Portfolio_Type_Category>(),
+                It.IsAny<string>(), It.IsAny<string>(), It.IsAny<decimal>(), It.IsAny<decimal>(), It.IsAny<decimal>(),
+                It.IsAny<decimal>(), It.IsAny<decimal>(), It.IsAny<(decimal, decimal)>(), It.IsAny<bool>(),
+                It.IsAny<string>(), It.IsAny<string>(),
+                It.IsAny<SecurityTransaction>(), It.IsAny<AppUser>(), It.IsAny<string>()), Times.Never);
+            Assert.Empty(_updatedTreasury);
+            Assert.Empty(_addedHoldings);
+            Assert.Empty(_updatedHoldings);
+            Assert.Empty(_updatedSubAccounts);
+        }
+
+        [Fact]
+        public async Task Sell_FutureValueDate_DoesNotPostJournalOrMutatePositions()
+        {
+            _existingHolding = BuildHolding(faceValue: 2_000_000m, acquisitionCost: 2_000_000m);
+
+            await Approve(Model(BookingTransactionType.Sell, valueDate: _today.AddDays(3)));
+
+            Assert.True(_addedTx.IsFutureTransaction);
+            Assert.Equal(SettlementStatus.UnSettled, _addedTx.SettlementStatus);
+            Assert.True(_addedTx.IsCompleted);
+            Assert.False(_addedTx.IsJournalPosted);
+            Assert.True(_addedTx.IsCasaCustomerTrade);
+            Assert.Equal(_treasury.Id, _addedTx.SecurityBookingId);
+
+            _accountEntry.Verify(a => a.CustomerTrade_Sell(
+                It.IsAny<CustomerTradeGLMapping>(), It.IsAny<PortfolioCategory>(), It.IsAny<Portfolio_Type_Category>(),
+                It.IsAny<string>(), It.IsAny<string>(), It.IsAny<decimal>(), It.IsAny<decimal>(), It.IsAny<decimal>(),
+                It.IsAny<decimal>(), It.IsAny<(decimal, decimal)>(),
+                It.IsAny<string>(), It.IsAny<string>(),
+                It.IsAny<SecurityTransaction>(), It.IsAny<AppUser>(), It.IsAny<string>()), Times.Never);
+            Assert.Empty(_updatedTreasury);
+            Assert.Empty(_updatedHoldings);
+            Assert.Empty(_updatedSubAccounts);
+        }
+
+        [Fact]
+        public async Task Sell_FutureValueDate_NoActiveHolding_StillRejected_NoShortSelling()
+        {
+            // The future path still runs EnsureCustomerHoldingSufficiencyAsync before deferring,
+            // so a naked short is rejected at approval time rather than silently deferred.
+            _existingHolding = null;
+
+            var msg = await ThrowsMessage(
+                () => Approve(Model(BookingTransactionType.Sell, valueDate: _today.AddDays(3))));
+
+            Assert.Contains("short selling is not allowed", msg);
+            Assert.Null(_addedTx);
+        }
+
+        [Fact]
         public async Task Buy_NoExistingHolding_PostBuyAsync_CreatesNewActiveHolding()
         {
             _existingHolding = null;
@@ -573,6 +639,93 @@ namespace RetailCore_Securities_Management.Tests.Tests
             Assert.Equal(0m, h.AcquisitionCost);
             Assert.Equal(0m, h.TradeAccruedInterest);
             Assert.Equal(ProductState.Inactive, h.Status);
+        }
+
+        // ════════════════════════════════════════════════════════════════════════
+        // SettleDeferredTradeAsync — the EOD-side counterpart of the future-dated tests above
+        // ════════════════════════════════════════════════════════════════════════
+
+        private SecurityTransaction DeferredTrade(BookingTransactionType type, DateOnly valueDate)
+            => new SecurityTransaction
+            {
+                SecurityBookingId = _treasury.Id,
+                SecurityBookingRequestId = Guid.NewGuid(),
+                BookingType = BookingType.Customer,
+                BookingTransactionType = type,
+                CustomerTransactionType = type,
+                FaceValue = 1_000_000m,
+                BookValue = 1_000_000m,        // stood in for calc.CleanValue at booking time
+                AccruedInterest = 9_863m,
+                Consideration = 1_009_863m,
+                ValueDate = valueDate,
+                CustomerPortfolioId = _cpId.ToString(),
+                SubAccountId = _subAccountId.ToString(),
+                CustomerAccountNumber = "00",
+                IsCasaCustomerTrade = true,
+                IsCompleted = true,
+                IsJournalPosted = false,
+                IsFutureTransaction = true,
+                SettlementStatus = SettlementStatus.UnSettled
+            };
+
+        [Fact]
+        public async Task SettleDeferredTradeAsync_Buy_PostsJournalAndMutatesTreasuryAndHolding()
+        {
+            var trade = DeferredTrade(BookingTransactionType.Buy, _today.AddDays(3));
+
+            await _service.SettleDeferredTradeAsync(trade, User(), "token");
+
+            Assert.True(trade.IsJournalPosted);
+            // Persisted twice: once for the position mutation, once for the EIR_Recompute_Flag
+            // update at the end of SettleDeferredTradeAsync — both writes target the same booking.
+            var t = _updatedTreasury.Last();
+            Assert.Equal(9_000_000m, t.FaceValue); // same shrink as the immediate-path test
+            var h = Assert.Single(_addedHoldings);
+            Assert.Equal(1_000_000m, h.FaceValue);
+            _accountEntry.Verify(a => a.CustomerTrade_Buy(
+                It.IsAny<CustomerTradeGLMapping>(), It.IsAny<PortfolioCategory>(), Portfolio_Type_Category.FVPL,
+                It.IsAny<string>(), It.IsAny<string>(), It.IsAny<decimal>(), It.IsAny<decimal>(), It.IsAny<decimal>(),
+                It.IsAny<decimal>(), It.IsAny<decimal>(), It.IsAny<(decimal, decimal)>(), false,
+                It.IsAny<string>(), It.IsAny<string>(),
+                trade, It.IsAny<AppUser>(), It.IsAny<string>()), Times.Once);
+            var sa = Assert.Single(_updatedSubAccounts);
+            Assert.Equal(6_000_000m, sa.Amount); // 5M + 1M, same as the immediate-path buy
+        }
+
+        [Fact]
+        public async Task SettleDeferredTradeAsync_Sell_PostsJournalAndReducesHolding()
+        {
+            _existingHolding = BuildHolding(faceValue: 2_000_000m, acquisitionCost: 2_000_000m);
+            var trade = DeferredTrade(BookingTransactionType.Sell, _today.AddDays(3));
+
+            await _service.SettleDeferredTradeAsync(trade, User(), "token");
+
+            Assert.True(trade.IsJournalPosted);
+            var h = Assert.Single(_updatedHoldings);
+            Assert.Equal(1_000_000m, h.FaceValue); // 2M - 1M
+            var t = _updatedTreasury.Last();
+            Assert.Equal(11_000_000m, t.FaceValue); // 10M + 1M
+            _accountEntry.Verify(a => a.CustomerTrade_Sell(
+                It.IsAny<CustomerTradeGLMapping>(), It.IsAny<PortfolioCategory>(), Portfolio_Type_Category.FVPL,
+                It.IsAny<string>(), It.IsAny<string>(), It.IsAny<decimal>(), It.IsAny<decimal>(), It.IsAny<decimal>(),
+                It.IsAny<decimal>(), It.IsAny<(decimal, decimal)>(),
+                It.IsAny<string>(), It.IsAny<string>(),
+                trade, It.IsAny<AppUser>(), It.IsAny<string>()), Times.Once);
+        }
+
+        [Fact]
+        public async Task SettleDeferredTradeAsync_Sell_NoLongerSufficientHolding_Throws()
+        {
+            // Holding sufficiency is re-checked at settlement time too (state may have moved
+            // between approval and value date), not just replayed from the approval-time check.
+            _existingHolding = BuildHolding(faceValue: 500_000m, acquisitionCost: 500_000m);
+            var trade = DeferredTrade(BookingTransactionType.Sell, _today.AddDays(3));
+
+            var ex = await Assert.ThrowsAsync<ValidationException>(
+                () => _service.SettleDeferredTradeAsync(trade, User(), "token"));
+
+            Assert.Contains("short selling is not allowed", ex.Message);
+            Assert.False(trade.IsJournalPosted);
         }
 
         // ════════════════════════════════════════════════════════════════════════

@@ -9,6 +9,7 @@ using RetailCore_Securities_Management.Domain.Models;
 using RetailCore_Securities_Management.Infrastructure;
 using RetailCore_Securities_Management.Service.Features.AccountEntryFeature;
 using RetailCore_Securities_Management.Service.Features.BondCalculationFeature.Model;
+using RetailCore_Securities_Management.Service.Features.CustomerTradeFeature;
 using RetailCore_Securities_Management.Service.Features.EirRecomputeFeature;
 using RetailCore_Securities_Management.Service.Features.EocLogFeature;
 using RetailCore_Securities_Management.Service.Features.EodStageFeature;
@@ -33,8 +34,9 @@ namespace Settlement_Processor.Service
         private readonly ILoginService _loginService;
         private readonly IEirRecomputeService _eirRecomputeService;
         private readonly IEodStageService _eodStage;
+        private readonly ICustomerTradeService _customerTradeService;
 
-        public SettlementProcessor(ILogger<SettlementProcessor> logger, SecurityDbContext dbContext, IGenericRepository<SecurityBooking> securityBookingRepo, IGenericRepository<SecurityTransaction> securityTrxRepo, IGenericRepository<Product> productRepo, IGenericRepository<SubPortfolio> subPortfolioRepo, IGenericRepository<PortfolioCategory> glMappingRepo, IEocLogService eocLogService, IAccountEntry accountEntry, ILoginService loginService, IEirRecomputeService eirRecomputeService, IEodStageService eodStage)
+        public SettlementProcessor(ILogger<SettlementProcessor> logger, SecurityDbContext dbContext, IGenericRepository<SecurityBooking> securityBookingRepo, IGenericRepository<SecurityTransaction> securityTrxRepo, IGenericRepository<Product> productRepo, IGenericRepository<SubPortfolio> subPortfolioRepo, IGenericRepository<PortfolioCategory> glMappingRepo, IEocLogService eocLogService, IAccountEntry accountEntry, ILoginService loginService, IEirRecomputeService eirRecomputeService, IEodStageService eodStage, ICustomerTradeService customerTradeService)
         {
             _logger = logger;
             _dbContext = dbContext;
@@ -48,6 +50,7 @@ namespace Settlement_Processor.Service
             _loginService = loginService;
             _eirRecomputeService = eirRecomputeService;
             _eodStage = eodStage;
+            _customerTradeService = customerTradeService;
         }
 
         // ════════════════════════════════════════════════════════════════
@@ -106,9 +109,12 @@ namespace Settlement_Processor.Service
                     return;
                 }
 
+                var casaTrades = validTrades.Where(t => t.IsCasaCustomerTrade).ToList();
+                var standardTrades = validTrades.Where(t => !t.IsCasaCustomerTrade).ToList();
+
                 // ── STEP 4: Group Into Buckets ──
-                var buckets = GroupIntoBuckets(validTrades);
-                _logger.LogInformation("Grouped {TradeCount} trades into {BucketCount} buckets", validTrades.Count, buckets.Count);
+                var buckets = GroupIntoBuckets(standardTrades);
+                _logger.LogInformation("Grouped {TradeCount} trades into {BucketCount} buckets", standardTrades.Count, buckets.Count);
 
                 // ── STEPS 5-10: Process Each Bucket Atomically ──
                 foreach (var bucket in buckets)
@@ -125,6 +131,24 @@ namespace Settlement_Processor.Service
                     {
                         batch.TotalBucketsFailed++;
                         batch.TotalTradesFailed += bucketResult.TradesFailed;
+                    }
+                }
+
+                if (casaTrades.Count > 0)
+                {
+                    var casaResults = await ProcessCasaCustomerTrades(casaTrades, batch.BusinessDate);
+                    foreach (var casaResult in casaResults)
+                    {
+                        batch.BucketResults.Add(casaResult);
+                        batch.TotalBucketsProcessed++;
+
+                        if (casaResult.Success)
+                            batch.TotalTradesSettled += casaResult.TradesProcessed;
+                        else
+                        {
+                            batch.TotalBucketsFailed++;
+                            batch.TotalTradesFailed += casaResult.TradesFailed;
+                        }
                     }
                 }
 
@@ -439,9 +463,7 @@ namespace Settlement_Processor.Service
 
             // ── PRE-STEP: Obtain system auth for journal posting ──
             // Journal posting goes to the external GL system — get a system token once per bucket.
-            var loginResponse = await _loginService.SystemUserLogin();
-            var systemUser = CreateSystemUser();
-            var token = loginResponse?.access ?? string.Empty;
+            var (systemUser, token) = await GetSystemAuthAsync();
 
             // ── STEP A: Post GL journals for every trade in this bucket ──
             // This mirrors what ProcessBuyTransaction / ProcessSellTransaction does on trade date.
@@ -946,6 +968,92 @@ namespace Settlement_Processor.Service
             }, "System");
 
             return new AppUser(new ClaimsPrincipal(identity));
+        }
+
+        private async Task<(AppUser systemUser, string token)> GetSystemAuthAsync()
+        {
+            var loginResponse = await _loginService.SystemUserLogin();
+            return (CreateSystemUser(), loginResponse?.access ?? string.Empty);
+        }
+
+        // ════════════════════════════════════════════════════════════════
+        // CASA CUSTOMER TRADES — settled individually, not bucketed
+        // ════════════════════════════════════════════════════════════════
+
+        /// <summary>
+        /// Settles CASA/interest-bearing customer trades deferred by
+        /// CustomerTradeService.ApproveFromBookingRequestAsync. Unlike counter-party trades,
+        /// each customer trade is its own settlement unit — it doesn't share a booking with
+        /// other pending trades the way FVPL/FVOCI positions in the same bucket do — so these
+        /// are processed one at a time rather than grouped into SettlementBucketKey buckets.
+        /// Each outcome is still returned as a BucketResult so the caller can fold it into
+        /// batch.BucketResults and reuse AggregateSubPortfolios/RollUpSubPortfolioEir/
+        /// LogBatchCompletion unchanged.
+        /// </summary>
+        private async Task<List<BucketResult>> ProcessCasaCustomerTrades(
+            List<SecurityTransaction> casaTrades, DateOnly businessDate)
+        {
+            var (systemUser, token) = await GetSystemAuthAsync();
+            var results = new List<BucketResult>();
+
+            foreach (var trade in casaTrades)
+            {
+                var key = new SettlementBucketKey
+                {
+                    PortfolioId = trade.SecurityBookingId,
+                    SubPortfolioId = trade.SecurityBookingId,
+                    InstrumentId = trade.SecurityBookingId
+                };
+                var result = new BucketResult { Key = key };
+
+                try
+                {
+                    await _customerTradeService.SettleDeferredTradeAsync(trade, systemUser, token);
+
+                    trade.SettlementStatus = SettlementStatus.Settled;
+                    trade.IsFutureTransaction = false;
+                    trade.SettleDate = businessDate;
+                    trade.SettlementAttemptedAt = DateTime.UtcNow;
+                    trade.IsSettlementSuccessful = true;
+                    await _securityTrxRepo.UpdateAsync(trade);
+
+                    result.Success = true;
+                    result.TradesProcessed = 1;
+
+                    _logger.LogInformation(
+                        "CASA customer trade {TxnId} settled for value date {BusinessDate}",
+                        trade.TransactionId, businessDate);
+                }
+                catch (Exception ex)
+                {
+                    _logger.LogError(ex, "CASA customer trade {TxnId} settlement failed", trade.TransactionId);
+
+                    trade.SettlementStatus = SettlementStatus.Failed;
+                    trade.SettlementErrorMessage = ex.Message;
+                    trade.SettlementAttemptedAt = DateTime.UtcNow;
+                    trade.IsSettlementSuccessful = false;
+                    try { await _securityTrxRepo.UpdateAsync(trade); }
+                    catch (Exception markEx)
+                    {
+                        _logger.LogError(markEx, "Failed to flag failed CASA trade {TxnId}", trade.TransactionId);
+                    }
+
+                    result.Success = false;
+                    result.TradesFailed = 1;
+                    result.ErrorMessage = ex.Message;
+                    result.FailedTradeDetails.Add(new SettlementFailure
+                    {
+                        TransactionId = trade.TransactionId,
+                        SecurityCode = trade.SecurityCode,
+                        Step = "CASA customer trade settlement",
+                        Error = ex.Message
+                    });
+                }
+
+                results.Add(result);
+            }
+
+            return results;
         }
 
         // ════════════════════════════════════════════════════════════════
