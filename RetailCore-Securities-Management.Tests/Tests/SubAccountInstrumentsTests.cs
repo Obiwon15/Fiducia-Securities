@@ -176,6 +176,26 @@ namespace RetailCore_Securities_Management.Tests.Tests
         }
 
         [Fact]
+        public async Task Duplicate_product_rows_for_the_same_security_code_do_not_throw()
+        {
+            // SecurityCode is indexed but not unique — a bad data entry (or duplicate upload) can
+            // leave two Product rows with the same code. Building the SecurityCode -> Product
+            // lookup must not crash with "An item with the same key has already been added."
+            var subAccountId = Guid.NewGuid();
+            _subAccounts.Add(new SubAccount { Id = subAccountId, Name = "Duplicate Test", AccountNumber = "1111111111", Currency = "NGN" });
+            _products.Add(new Product { SecurityCode = "FGN-BONDS-08-06-2029", ProductName = "Stale duplicate", State = ProductState.Inactive, Updated_At = DateTime.UtcNow.AddDays(-30) });
+            _products.Add(new Product { SecurityCode = "FGN-BONDS-08-06-2029", ProductName = "Correct active product", State = ProductState.Active, Updated_At = DateTime.UtcNow });
+
+            Txn(subAccountId, "FGN-BONDS-08-06-2029", faceValue: 1_000_000m, bookValue: 1_000_000m, consideration: 1_000_000m);
+
+            var service = BuildService();
+            var result = await service.GetSubAccountInstruments(subAccountId, 1, 10, null, null, null, null!);
+
+            var row = Assert.Single(result.Data.Instruments);
+            Assert.Equal("Correct active product", row.InstrumentName);
+        }
+
+        [Fact]
         public async Task Empty_sub_account_returns_zeroed_totals_not_an_error()
         {
             var subAccountId = Guid.NewGuid();

@@ -804,9 +804,16 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
             var unsettledCount = allTxns.Count(t => t.SettlementStatus == SettlementStatus.UnSettled);
 
             // ── 4. Products lookup (for instrument metadata) ──────────────────
+            // SecurityCode is indexed but not unique, so a duplicate product record (e.g. from a
+            // bad bulk upload) would otherwise crash ToDictionary here. Prefer the Active one when
+            // duplicates exist, then the most recently updated, so the row still renders sensibly.
             var secCodes = allTxns.Select(t => t.SecurityCode).Where(s => !string.IsNullOrEmpty(s)).Distinct().ToList();
             var products = (await _repoProduct.GetAsync(p => secCodes.Contains(p.SecurityCode)))
-                .ToDictionary(p => p.SecurityCode, p => p);
+                .GroupBy(p => p.SecurityCode)
+                .ToDictionary(g => g.Key, g => g
+                    .OrderByDescending(p => p.State == ProductState.Active)
+                    .ThenByDescending(p => p.Updated_At)
+                    .First());
 
             // ── 5. MTM records (latest per instrument for price status) ───────
             var secNames = allTxns.Select(t => t.SecurityName).Where(s => !string.IsNullOrEmpty(s)).Distinct().ToList();
