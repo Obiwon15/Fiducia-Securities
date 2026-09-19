@@ -379,7 +379,10 @@ namespace RetailCore_Securities_Management.Service.Features.CustomerTradeFeature
         /// approval time and to mutate it at settlement time.
         /// </summary>
         private async Task<SecurityBooking> GetTreasuryBookingOrThrow(Product product, SubPortfolio sub)
-            => await _securityBookingRepo.GetBy(b => b.ProductId == product.Id && b.SubPortfolioId == sub.Id)
+            => await _securityBookingRepo.GetBy(b =>
+                    b.ProductId == product.Id
+                    && b.SubPortfolioId == sub.Id
+                    && b.Portfolio_Type_Category == sub.PortfolioCategory)
                 ?? throw new ValidationException(
                     $"Treasury booking for '{product.SecurityName}' not found in sub-portfolio '{sub.SubPortfolioName}'.");
 
