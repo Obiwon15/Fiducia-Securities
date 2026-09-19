@@ -81,6 +81,7 @@ namespace RetailCore_Securities_Management.Domain.Entities.Booking
         public string BankCommissionAccount { get; set; }
         public string BankFmdqAccount { get; set; }
         public bool IsFutureTransaction { get; set; }
+        public bool IsCasaCustomerTrade { get; set; }
         public SettlementStatus SettlementStatus { get; set; }
         public DateOnly? SettleDate { get; set; }
         public DateTime? SettlementAttemptedAt { get; set; }

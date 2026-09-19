@@ -10,6 +10,7 @@ using RetailCore_Securities_Management.Domain.Models;
 using RetailCore_Securities_Management.Infrastructure;
 using RetailCore_Securities_Management.Service.Features.AccountEntryFeature;
 using RetailCore_Securities_Management.Service.Features.BondCalculationFeature.Model;
+using RetailCore_Securities_Management.Service.Features.CustomerTradeFeature;
 using RetailCore_Securities_Management.Service.Features.EirRecomputeFeature;
 using RetailCore_Securities_Management.Service.Features.EocLogFeature;
 using RetailCore_Securities_Management.Service.Features.EodStageFeature;
@@ -68,6 +69,7 @@ namespace RetailCore_Securities_Management.Tests.Tests
         private readonly Mock<ILoginService> _loginService = new();
         private readonly Mock<IEirRecomputeService> _eirRecompute = new();
         private readonly Mock<IEodStageService> _eodStage = new();
+        private readonly Mock<ICustomerTradeService> _customerTradeService = new();
 
         private readonly List<SecurityTransaction> _allTrades = new();
         private readonly List<SecurityBooking> _allBookings = new();
@@ -118,7 +120,8 @@ namespace RetailCore_Securities_Management.Tests.Tests
                 _accountEntry.Object,
                 _loginService.Object,
                 _eirRecompute.Object,
-                _eodStage.Object);
+                _eodStage.Object,
+                _customerTradeService.Object);
         }
 
         private bool _lockGranted = true;
@@ -268,7 +271,8 @@ namespace RetailCore_Securities_Management.Tests.Tests
             SettlementStatus status = SettlementStatus.UnSettled,
             decimal premium = 0m,
             decimal discount = 0m,
-            decimal price = 100m)
+            decimal price = 100m,
+            bool isCasaCustomerTrade = false)
         {
             var trade = new SecurityTransaction
             {
@@ -292,6 +296,7 @@ namespace RetailCore_Securities_Management.Tests.Tests
                 IsJournalPosted = isJournalPosted,
                 SettlementStatus = status,
                 IsFutureTransaction = true,
+                IsCasaCustomerTrade = isCasaCustomerTrade,
             };
             _allTrades.Add(trade);
             return trade;
@@ -1084,6 +1089,73 @@ namespace RetailCore_Securities_Management.Tests.Tests
             var ex = await Record.ExceptionAsync(() => Run());
 
             Assert.Null(ex);
+        }
+
+        #endregion
+
+        #region ── CASA customer trades: settled individually via ICustomerTradeService ──
+
+        [Fact]
+        public async Task ProcessAsync_CasaCustomerTrade_RoutesToCustomerTradeServiceAndSettles()
+        {
+            BuildSubPortfolio();
+            BuildBooking();
+            var trade = BuildTrade(bookingType: BookingType.Customer, isCasaCustomerTrade: true);
+            _customerTradeService
+                .Setup(s => s.SettleDeferredTradeAsync(trade, It.IsAny<AppUser>(), It.IsAny<string>()))
+                .Returns(Task.CompletedTask);
+
+            await Run();
+
+            _customerTradeService.Verify(
+                s => s.SettleDeferredTradeAsync(trade, It.IsAny<AppUser>(), It.IsAny<string>()), Times.Once);
+            Assert.Equal(SettlementStatus.Settled, trade.SettlementStatus);
+            Assert.Equal(_businessDate, trade.SettleDate);
+            Assert.True(trade.IsSettlementSuccessful);
+            Assert.False(trade.IsFutureTransaction);
+
+            // The generic bucket dispatch (LongBuy/Fvoci_LongBuy/etc.) must never fire for a CASA trade —
+            // it doesn't know how to post CustomerTrade_Buy/Sell's GL entries.
+            Assert.Empty(_glCalls);
+        }
+
+        [Fact]
+        public async Task ProcessAsync_CasaCustomerTradeSettlementThrows_MarksTradeFailed()
+        {
+            BuildSubPortfolio();
+            BuildBooking();
+            var trade = BuildTrade(bookingType: BookingType.Customer, isCasaCustomerTrade: true);
+            _customerTradeService
+                .Setup(s => s.SettleDeferredTradeAsync(trade, It.IsAny<AppUser>(), It.IsAny<string>()))
+                .ThrowsAsync(new InvalidOperationException("No active Customer Trade GL Mapping found"));
+
+            await Run();
+
+            Assert.Equal(SettlementStatus.Failed, trade.SettlementStatus);
+            Assert.False(trade.IsSettlementSuccessful);
+            Assert.Contains("No active Customer Trade GL Mapping found", trade.SettlementErrorMessage);
+        }
+
+        [Fact]
+        public async Task ProcessAsync_MixOfCasaAndStandardTrades_BothSettle()
+        {
+            BuildSubPortfolio();
+            BuildBooking();
+            var casaTrade = BuildTrade(bookingType: BookingType.Customer, isCasaCustomerTrade: true, faceValue: 1_000_000m);
+            var standardTrade = BuildTrade(bookingType: BookingType.CouterParty, faceValue: 2_000_000m);
+            _customerTradeService
+                .Setup(s => s.SettleDeferredTradeAsync(casaTrade, It.IsAny<AppUser>(), It.IsAny<string>()))
+                .Returns(Task.CompletedTask);
+
+            await Run();
+
+            Assert.Equal(SettlementStatus.Settled, casaTrade.SettlementStatus);
+            Assert.Equal(SettlementStatus.Settled, standardTrade.SettlementStatus);
+            _customerTradeService.Verify(
+                s => s.SettleDeferredTradeAsync(casaTrade, It.IsAny<AppUser>(), It.IsAny<string>()), Times.Once);
+            _customerTradeService.Verify(
+                s => s.SettleDeferredTradeAsync(standardTrade, It.IsAny<AppUser>(), It.IsAny<string>()), Times.Never);
+            Assert.Single(_glCalls); // only the standard trade goes through the generic GL dispatch
         }
 
         #endregion
