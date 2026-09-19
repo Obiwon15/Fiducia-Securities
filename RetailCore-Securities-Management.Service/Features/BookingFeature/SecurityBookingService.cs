@@ -1218,7 +1218,15 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                 .ToList();
 
             var products = await _repoProduct.GetAllQueryable(p => securityCodes.Contains(p.SecurityCode));
-            var productMap = products.ToDictionary(p => p.SecurityCode.Trim().ToLower(), p => p);
+            // SecurityCode is indexed but not unique, so a duplicate product record would otherwise
+            // crash ToDictionary here. Prefer the Active one when duplicates exist, then the most
+            // recently updated.
+            var productMap = products
+                .GroupBy(p => p.SecurityCode.Trim().ToLower())
+                .ToDictionary(g => g.Key, g => g
+                    .OrderByDescending(p => p.State == ProductState.Active)
+                    .ThenByDescending(p => p.Updated_At)
+                    .First());
 
             var customerPortfolios = newBookingModels
                 .Where(x => !string.IsNullOrWhiteSpace(x.CustomerPortfolioCode))
