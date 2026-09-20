@@ -355,5 +355,23 @@ namespace RetailCore_Securities_Management.Tests.Tests
             file.SetupGet(f => f.Length).Returns(0);
             Assert.Throws<ValidationException>(() => _service.ReadBulkImportModels(file.Object));
         }
+
+        [Fact]
+        public void ReadBulkImportModels_Csv_TrimsProductCodeWhitespace()
+        {
+            var csv = "ProductCode,ValuationDate (MM/DD/YYYY),NewPrice\r\n"
+                     + $"  {INSTRUMENT}  ,04/09/2026,50\r\n";
+            var bytes = System.Text.Encoding.UTF8.GetBytes(csv);
+            var stream = new System.IO.MemoryStream(bytes);
+
+            var file = new Mock<IFormFile>();
+            file.SetupGet(f => f.Length).Returns(bytes.Length);
+            file.SetupGet(f => f.FileName).Returns("upload.csv");
+            file.Setup(f => f.OpenReadStream()).Returns(stream);
+
+            var records = _service.ReadBulkImportModels(file.Object);
+
+            Assert.Equal(INSTRUMENT, Assert.Single(records).ProductName);
+        }
     }
 }
