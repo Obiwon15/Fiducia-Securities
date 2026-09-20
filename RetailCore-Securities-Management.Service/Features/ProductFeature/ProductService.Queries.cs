@@ -51,6 +51,12 @@ namespace RetailCore_Securities_Management.Service.Features.ProductFeature
                               ).AsQueryable();
                             break;
 
+                        case ProductFilterParam.SecurityName:
+                            records = records.Where(
+                               c => c.SecurityName.ToLower().Contains(filter.Search.ToLower())
+                               ).AsQueryable();
+                            break;
+
                             //case ProductFilterParam.ProductType:
                             //    var productType = SearchProductTypeEnum(filter.Search.ToLower());
 

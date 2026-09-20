@@ -37,6 +37,7 @@ namespace RetailCore_Securities_Management.Service.Features.ProductFeature.Model
         Name = 0,
         Code = 1,
         ProductType = 2,
-        CustomerCategory = 3
+        CustomerCategory = 3,
+        SecurityName = 4
     }
 }
