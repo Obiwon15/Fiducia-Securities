@@ -73,9 +73,14 @@ namespace RetailCore_Securities_Management.Service.Features.MarkToMarketFeature.
                 throw new ValidationException("No file uploaded.");
 
             using var stream = file.OpenReadStream();
-            return IsCsvFile(file)
+            var records = IsCsvFile(file)
                 ? ReadBulkImportModelsFromCsv(stream)
                 : ReadBulkImportModelsFromExcel(stream);
+
+            foreach (var record in records)
+                record.ProductName = record.ProductName?.Trim();
+
+            return records;
         }
 
         private static List<BulkMtmImportModel> ReadBulkImportModelsFromExcel(Stream stream)
