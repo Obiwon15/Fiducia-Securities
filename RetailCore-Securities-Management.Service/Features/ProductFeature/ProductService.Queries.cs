@@ -45,12 +45,6 @@ namespace RetailCore_Securities_Management.Service.Features.ProductFeature
                                ).AsQueryable();
                             break;
 
-                        case ProductFilterParam.Code:
-                            records = records.Where(
-                                c => c.SecurityCode.ToLower()==filter.Search.ToLower()
-                              ).AsQueryable();
-                            break;
-
                         case ProductFilterParam.SecurityName:
                             records = records.Where(
                                c => c.SecurityName.ToLower().Contains(filter.Search.ToLower())

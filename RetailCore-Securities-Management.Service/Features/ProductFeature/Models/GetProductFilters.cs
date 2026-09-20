@@ -35,9 +35,8 @@ namespace RetailCore_Securities_Management.Service.Features.ProductFeature.Model
     public enum ProductFilterParam
     {
         Name = 0,
-        Code = 1,
+        SecurityName = 1,
         ProductType = 2,
-        CustomerCategory = 3,
-        SecurityName = 4
+        CustomerCategory = 3
     }
 }
