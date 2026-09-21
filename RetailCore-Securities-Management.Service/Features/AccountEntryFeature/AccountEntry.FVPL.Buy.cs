@@ -553,11 +553,22 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
 
             if (calc.CouponReceivable != 0)
             {
+                // Covering a short REVERSES the Accrued Interest PAYABLE that ShortSale credited (the short
+                // seller owed the accrued interest onward) — it must NOT debit Coupon Receivable, which is a
+                // long-position asset. Mirror ShortSale's account resolution (fall back to the coupon-
+                // receivable GL only when the payable GL is not configured), so the two legs are symmetric.
+                // NOTE (SEC short-sale spec, T+N): for a cover later than the short sale, this reverses the
+                // FULL cover-date accrued interest against Payable. The finer split — Original Short AI ->
+                // Accrued Interest Payable and the Additional Short Interest -> a Short Interest Expense GL —
+                // is a separate follow-up and is not yet implemented here.
+                var accruedInterestPayableAccount = !string.IsNullOrEmpty(glMapping.AccruedInterestPayableAccount)
+                    ? glMapping.AccruedInterestPayableAccount
+                    : glMapping.CouponRecievableAccount;
                 journal.AddDebitEntry(new()
                 {
-                    debitAccountNumber = glMapping.CouponRecievableAccount,
+                    debitAccountNumber = accruedInterestPayableAccount,
                     debitAmount = AsPositive(calc.CouponReceivable),
-                    debitNarration = $"CouponReceivable for shot buy {bookingInfo.SecurityName}{Suf(bookingInfo, "B")}",
+                    debitNarration = $"Accrued Interest Payable reversal for short buy {bookingInfo.SecurityName}{Suf(bookingInfo, "B")}",
                 });
             }
 
