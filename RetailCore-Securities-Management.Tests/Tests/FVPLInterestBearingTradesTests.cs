@@ -424,9 +424,9 @@ namespace RetailCore_Securities_Management.Tests.Tests
             await _accountEntry.ShortBuy(_bookingId, _requestId, CreateTestUser(),
                 _tradeDate, transaction, 0, "test-token");
 
-            // Assert - Per YOUR code (lines 513-580), ShortBuy includes:
-            // DR Investment
-            // DR Coupon Receivable
+            // Assert - ShortBuy (short cover) includes:
+            // DR Short Sale Face Value GL (falls back to Investment when the short GL is unset)
+            // DR Accrued Interest PAYABLE  (reverses what ShortSale credited — NOT Coupon Receivable)
             // DR/CR Discount/Premium
             // CR MTM Adjustment (if calc.MtmAdjtAmtLongSaleShortBuy != 0)
             // CR CBN Nostro/Customer Account
@@ -438,10 +438,20 @@ namespace RetailCore_Securities_Management.Tests.Tests
             var mtmEntry = journal.creditEntries.FirstOrDefault(e =>
                 e.creditAccountNumber == glMapping.Mtm_Adjustment_Account);
 
-            // MTM may or may not exist depending on calculation
-            // But journal should still balance
+            // Accrued interest on a short cover reverses the Accrued Interest Payable, and must NOT hit the
+            // (long) Coupon Receivable asset. Only assert when the trade actually carries accrued interest.
             decimal totalDebits = journal.debitEntries.Sum(d => d.debitAmount);
             decimal totalCredits = journal.creditEntries.Sum(c => c.creditAmount);
+            if (journal.debitEntries.Any(d => d.debitAccountNumber == glMapping.AccruedInterestPayableAccount
+                                              || d.debitAccountNumber == glMapping.CouponRecievableAccount))
+            {
+                Assert.Contains(journal.debitEntries,
+                    d => d.debitAccountNumber == glMapping.AccruedInterestPayableAccount);
+                Assert.DoesNotContain(journal.debitEntries,
+                    d => d.debitAccountNumber == glMapping.CouponRecievableAccount);
+            }
+
+            // MTM may or may not exist depending on calculation, but the journal should still balance.
             Assert.Equal(totalDebits, totalCredits);
         }
 
@@ -546,7 +556,8 @@ namespace RetailCore_Securities_Management.Tests.Tests
                 CouponRecievableAccount = "1003-COUPON-REC",
                 CBN_NostroAccount = "1004-CBN-NOSTRO",
                 Mtm_Adjustment_Account = "1005-MTM-ADJ",
-                PorLAccount = "1006-P-OR-L"
+                PorLAccount = "1006-P-OR-L",
+                AccruedInterestPayableAccount = "1007-AI-PAYABLE"
             };
         }
 
