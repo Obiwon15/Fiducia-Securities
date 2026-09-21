@@ -53,13 +53,13 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
         #endregion
 
         #region Customer Trade
-        Task CustomerTrade_Sell(CustomerTradeGLMapping gl, PortfolioCategory portfolioCategory,
+        Task CustomerTrade_Buy(CustomerTradeGLMapping gl, PortfolioCategory portfolioCategory,
             Portfolio_Type_Category portfolioType, string customerAccountNo, string currency,
             decimal cleanValue, decimal accruedInterest, decimal dirtyValue,
             decimal faceValue, (decimal Premium, decimal Discount) premiumDiscount,
             string securityName, string tradeRef, SecurityTransaction st, AppUser user, string token);
 
-        Task CustomerTrade_Buy(CustomerTradeGLMapping gl, PortfolioCategory portfolioCategory,
+        Task CustomerTrade_Sell(CustomerTradeGLMapping gl, PortfolioCategory portfolioCategory,
             Portfolio_Type_Category portfolioType, string customerAccountNo, string currency,
             decimal cleanValue, decimal accruedInterest, decimal dirtyValue,
             decimal proRata, decimal faceValue, (decimal Premium, decimal Discount) premiumDiscount,
