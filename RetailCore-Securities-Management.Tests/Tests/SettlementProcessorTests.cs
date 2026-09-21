@@ -438,32 +438,34 @@ namespace RetailCore_Securities_Management.Tests.Tests
         #region ── Step 3: pre-settlement validation ──────────────────────────
 
         [Fact]
-        public async Task Validate_TradeWhoseBookingIsMissing_IsFailedNotSettled()
+        public async Task Validate_TradeWhoseBookingIsMissing_IsLeftUnsettledForRetry()
         {
             var trade = BuildTrade(); // no booking seeded
 
             await Run();
 
-            Assert.Equal(SettlementStatus.Failed, trade.SettlementStatus);
+            // Validation failed before any GL post — left UnSettled (not Failed) so it stays in the
+            // pending count and retries, with the reason still recorded.
+            Assert.Equal(SettlementStatus.UnSettled, trade.SettlementStatus);
             Assert.Contains("BOOKING_NOT_FOUND", trade.SettlementErrorMessage);
             Assert.False(trade.IsSettlementSuccessful);
             Assert.Empty(_glCalls);
         }
 
         [Fact]
-        public async Task Validate_TradeOnMaturedInstrument_IsFailed()
+        public async Task Validate_TradeOnMaturedInstrument_IsLeftUnsettledForRetry()
         {
             BuildBooking(maturityDate: _businessDate.AddDays(-1));
             var trade = BuildTrade();
 
             await Run();
 
-            Assert.Equal(SettlementStatus.Failed, trade.SettlementStatus);
+            Assert.Equal(SettlementStatus.UnSettled, trade.SettlementStatus);
             Assert.Contains("INSTRUMENT_MATURED", trade.SettlementErrorMessage);
         }
 
         [Fact]
-        public async Task Validate_TradeOnPositionLockedByMaturityEngine_IsFailed()
+        public async Task Validate_TradeOnPositionLockedByMaturityEngine_IsLeftUnsettledForRetry()
         {
             // The maturity engine locks a position while derecognising it; settling into that
             // window would change the balance it is mid-way through settling.
@@ -472,12 +474,12 @@ namespace RetailCore_Securities_Management.Tests.Tests
 
             await Run();
 
-            Assert.Equal(SettlementStatus.Failed, trade.SettlementStatus);
+            Assert.Equal(SettlementStatus.UnSettled, trade.SettlementStatus);
             Assert.Contains("MATURITY_PROCESSING_LOCK", trade.SettlementErrorMessage);
         }
 
         [Fact]
-        public async Task Validate_TradeInInactiveSubPortfolio_IsFailed()
+        public async Task Validate_TradeInInactiveSubPortfolio_IsLeftUnsettledForRetry()
         {
             BuildBooking();
             BuildSubPortfolio(SubPortfolioStatus.Inactive);
@@ -485,14 +487,14 @@ namespace RetailCore_Securities_Management.Tests.Tests
 
             await Run();
 
-            Assert.Equal(SettlementStatus.Failed, trade.SettlementStatus);
+            Assert.Equal(SettlementStatus.UnSettled, trade.SettlementStatus);
             Assert.Contains("SUB_PORTFOLIO_INACTIVE", trade.SettlementErrorMessage);
         }
 
         [Theory]
         [InlineData(Portfolio_Type_Category.FVOCI)]
         [InlineData(Portfolio_Type_Category.Amortized_Cost)]
-        public async Task Validate_CounterPartySellExceedingPositionOutsideFvpl_IsFailed(
+        public async Task Validate_CounterPartySellExceedingPositionOutsideFvpl_IsLeftUnsettledForRetry(
             Portfolio_Type_Category portfolio)
         {
             // Shorts are only permitted in FVPL, so an over-sell elsewhere must be stopped
@@ -502,7 +504,7 @@ namespace RetailCore_Securities_Management.Tests.Tests
 
             await Run();
 
-            Assert.Equal(SettlementStatus.Failed, trade.SettlementStatus);
+            Assert.Equal(SettlementStatus.UnSettled, trade.SettlementStatus);
             Assert.Contains("INSUFFICIENT_POSITION", trade.SettlementErrorMessage);
             Assert.Empty(_glCalls);
         }
@@ -927,7 +929,7 @@ namespace RetailCore_Securities_Management.Tests.Tests
         #region ── Failure handling ───────────────────────────────────────────
 
         [Fact]
-        public async Task Failure_JournalPostingFailureFailsTheTradeWithItsReason()
+        public async Task Failure_JournalPostingFailureLeavesTheTradeUnsettledWithItsReason()
         {
             BuildBooking();
             var trade = BuildTrade();
@@ -937,7 +939,9 @@ namespace RetailCore_Securities_Management.Tests.Tests
 
             await Run();
 
-            Assert.Equal(SettlementStatus.Failed, trade.SettlementStatus);
+            // Its own journal never posted (nothing hit the GL), so it stays UnSettled for retry — not
+            // Failed — while still recording why the attempt failed.
+            Assert.Equal(SettlementStatus.UnSettled, trade.SettlementStatus);
             Assert.Contains("Journal posting failed", trade.SettlementErrorMessage);
             Assert.Contains("GL unreachable", trade.SettlementErrorMessage);
             Assert.False(trade.IsSettlementSuccessful);
@@ -983,11 +987,15 @@ namespace RetailCore_Securities_Management.Tests.Tests
 
             await Run();
 
+            // The already-posted trade stays Failed + flagged posted: it needs manual GL reconciliation
+            // and must not look like an ordinary pending trade.
             Assert.Equal(SettlementStatus.Failed, first.SettlementStatus);
             Assert.True(first.IsJournalPosted, "the already-posted trade must stay flagged as posted");
             Assert.Contains("REQUIRES MANUAL GL RECONCILIATION", first.SettlementErrorMessage);
 
-            Assert.Equal(SettlementStatus.Failed, second.SettlementStatus);
+            // The doomed trade's own journal never posted, so it is left UnSettled for retry (not Failed).
+            Assert.Equal(SettlementStatus.UnSettled, second.SettlementStatus);
+            Assert.False(second.IsJournalPosted);
             Assert.Contains("GL rejected", second.SettlementErrorMessage);
         }
 
@@ -1068,7 +1076,9 @@ namespace RetailCore_Securities_Management.Tests.Tests
             await Run();
 
             Assert.Equal(SettlementStatus.Settled, goodTrade.SettlementStatus);
-            Assert.Equal(SettlementStatus.Failed, badTrade.SettlementStatus);
+            // The failing bucket's trade never posted, so it is left UnSettled for retry; the run still
+            // reports the failure on its stage outcome.
+            Assert.Equal(SettlementStatus.UnSettled, badTrade.SettlementStatus);
 
             var outcome = Assert.Single(_stageOutcomes);
             Assert.Equal(1, outcome.Processed);
