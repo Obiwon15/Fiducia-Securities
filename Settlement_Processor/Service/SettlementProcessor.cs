@@ -331,7 +331,14 @@ namespace Settlement_Processor.Service
                 else
                 {
                     skippedCount++;
-                    trade.SettlementStatus = SettlementStatus.Failed;
+                    // Pre-settlement validation failed (e.g. missing/inactive GL mapping, inactive
+                    // sub-portfolio, maturity lock, insufficient position, booking not found). NOTHING has
+                    // been posted to the GL, so leave the trade UnSettled — not Failed. It then (a) stays in
+                    // the UI "unsettled trades" count as a genuinely pending trade, and (b) is retried on the
+                    // next run once the cause is corrected (FetchEligibleTrades picks up any non-Settled,
+                    // un-posted trade). The failure reason and IsSettlementSuccessful=false are still recorded,
+                    // and this run still reports the skip on its activity log, so the error stays visible.
+                    trade.SettlementStatus = SettlementStatus.UnSettled;
                     trade.SettlementErrorMessage = $"{result.ErrorCode}: {result.ErrorMessage}";
                     trade.SettlementAttemptedAt = DateTime.UtcNow;
                     trade.IsSettlementSuccessful = false;
@@ -503,11 +510,14 @@ namespace Settlement_Processor.Service
                         : $"Journal posting failed for trade {trade.TransactionId}: {ex.Message}";
                     result.TradesFailed = trades.Count;
 
-                    // Persist the reason on the trade that actually failed — previously it was left
-                    // UnSettled with a null SettlementErrorMessage, so the cause lived only in the app log.
+                    // The trade that actually failed did NOT post to the GL — PostJournalForTrade threw
+                    // before this trade was added to journalPosted, so nothing hit the ledger for it. Leave
+                    // it UnSettled (not Failed) so it stays in the UI "unsettled trades" count and is retried
+                    // next run, with the failure reason recorded. (The sibling trades that DID post are the
+                    // ones flagged Failed + IsJournalPosted below — those genuinely need reconciliation.)
                     try
                     {
-                        trade.SettlementStatus = SettlementStatus.Failed;
+                        trade.SettlementStatus = SettlementStatus.UnSettled;
                         trade.SettlementErrorMessage = $"Journal posting failed: {ex.Message}";
                         trade.SettlementAttemptedAt = DateTime.UtcNow;
                         trade.IsSettlementSuccessful = false;
@@ -639,6 +649,9 @@ namespace Settlement_Processor.Service
                         trade.SettlementAttemptedAt = DateTime.UtcNow;
                         trade.IsSettlementSuccessful = true;
                         trade.IsJournalPosted = true;
+                        // Clear any reason left by a prior failed/retried attempt now that it settled,
+                        // so a settled trade never carries a stale failure message.
+                        trade.SettlementErrorMessage = null;
                         await _securityTrxRepo.UpdateAsync(trade);
 
                         result.TradesProcessed++;
@@ -1015,6 +1028,8 @@ namespace Settlement_Processor.Service
                     trade.SettleDate = businessDate;
                     trade.SettlementAttemptedAt = DateTime.UtcNow;
                     trade.IsSettlementSuccessful = true;
+                    // Clear any reason left by a prior failed/retried attempt now that it settled.
+                    trade.SettlementErrorMessage = null;
                     await _securityTrxRepo.UpdateAsync(trade);
 
                     result.Success = true;
