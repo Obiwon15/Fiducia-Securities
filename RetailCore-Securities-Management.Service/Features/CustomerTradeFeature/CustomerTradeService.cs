@@ -75,13 +75,15 @@ namespace RetailCore_Securities_Management.Service.Features.CustomerTradeFeature
             if (!model.IsCasaInterestBearingCustomerTrade())
                 throw new ValidationException("This booking request is not a CASA customer interest-bearing trade.");
 
-            //// CASA trade direction is reversed: an incoming BUY is processed as a SELL and vice
-            //// versa. Flipping the transaction type once here means every downstream step —
-            //// validations, calculations, GL postings, holding / sub-portfolio updates and the
-            //// persisted transaction type — follows the switched direction.
-            //model.BookingTransactionType = model.BookingTransactionType == BookingTransactionType.Buy
-            //    ? BookingTransactionType.Sell
-            //    : BookingTransactionType.Buy;
+            // CASA trade direction is reversed: an incoming BUY is processed as a SELL and vice
+            // versa. Flipping the transaction type once here means every downstream step —
+            // validations, calculations, GL postings, holding / sub-portfolio updates and the
+            // persisted transaction type — follows the switched direction. The flip happens
+            // here and nowhere else: SettleDeferredTradeAsync reads the already-switched type
+            // off the persisted transaction, so it must not flip again.
+            model.BookingTransactionType = model.BookingTransactionType == BookingTransactionType.Buy
+                ? BookingTransactionType.Sell
+                : BookingTransactionType.Buy;
 
             if (request.Created_By_Id == user.UserId && user.Is_Super?.ToLower() != "true")
                 throw new ValidationException("The maker and checker cannot be the same user.");
@@ -236,6 +238,8 @@ namespace RetailCore_Securities_Management.Service.Features.CustomerTradeFeature
             var customerId    = await ResolveCustomerIdAsync(Guid.Parse(trade.CustomerPortfolioId));
             var gl            = await ResolveGlAccountsOrThrow(category);
             var subAccountId  = Guid.Parse(trade.SubAccountId!);
+            // trade.BookingTransactionType is already the switched type persisted at approval
+            // (CASA direction is reversed there, once) — use it as-is, do not flip again.
             var isBuy         = trade.BookingTransactionType == BookingTransactionType.Buy;
             var tradeRef      = $"CT-{(isBuy ? "BUY" : "SELL")}-{trade.SecurityBookingRequestId}";
 
@@ -303,17 +307,13 @@ namespace RetailCore_Securities_Management.Service.Features.CustomerTradeFeature
 
             await UpsertHoldingAsync(customerId, product.Id, category, faceValue, cleanValue, tradeAccrual, valueDate, user);
 
-            // PostBuyAsync posts the Sell-side journal (CASA trade direction is reversed — see
-            // doc §5.2). There's no existing holding being disposed of here (UpsertHoldingAsync
-            // above is an accumulation, not a reduction), so there's no pro-rata cost basis to
-            // realise a gain/loss against; proRata is passed as cleanValue with
-            // postRealisedGainLoss: false so no P&L entry is generated for this leg.
+            // The trade type was already switched at approval (see ApproveFromBookingRequestAsync),
+            // so the journal is the straight match for the direction this method processes.
             await _accountEntry.CustomerTrade_Buy(
                 gl, portfolioCategory, sub.PortfolioCategory,
                 customerAccountNo, product.Currency,
                 cleanValue, tradeAccrual, dirtyValue,
-                cleanValue, faceValue, premiumDiscount,
-                postRealisedGainLoss: false,
+                faceValue, premiumDiscount,
                 product.SecurityName, tradeRef, st, user, token);
 
             await UpdateSubAccount(subAccountId, faceValue, BookingTransactionType.Buy);
@@ -361,13 +361,16 @@ namespace RetailCore_Securities_Management.Service.Features.CustomerTradeFeature
             treasuryBooking.Discount  += premiumDiscount.Discount;
             await _securityBookingRepo.UpdateAsync(treasuryBooking);
 
-            // PostSellAsync posts the Buy-side journal (CASA trade direction is reversed — see
-            // doc §5.2).
+            // The trade type was already switched at approval (see ApproveFromBookingRequestAsync),
+            // so the journal is the straight match for the direction this method processes. The
+            // holding above is genuinely disposed of, so its pro-rata cost basis is available
+            // to realise a gain/loss against.
             await _accountEntry.CustomerTrade_Sell(
                 gl, portfolioCategory, sub.PortfolioCategory,
                 customerAccountNo, product.Currency,
                 cleanValue, tradeAccrual, dirtyValue,
-                faceValue, premiumDiscount,
+                proRata, faceValue, premiumDiscount,
+                postRealisedGainLoss: true,
                 product.SecurityName, tradeRef, st, user, token);
 
             await UpdateSubAccount(subAccountId, faceValue, BookingTransactionType.Sell);
