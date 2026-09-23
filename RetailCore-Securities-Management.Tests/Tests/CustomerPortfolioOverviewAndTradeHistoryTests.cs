@@ -174,6 +174,35 @@ namespace RetailCore_Securities_Management.Tests.Tests
             Assert.Equal("FGN Bond 2030", row.SecurityName);
         }
 
+        [Theory]
+        // CASA trades: the customer's side (CustomerTransactionType), not the stored treasury side.
+        [InlineData(true,  BookingTransactionType.Buy,  TradeDirection.Buy,  BookingTransactionType.Sell, "Sell")]
+        [InlineData(true,  BookingTransactionType.Sell, TradeDirection.Sell, BookingTransactionType.Buy,  "Buy")]
+        // Non-CASA trades: unchanged — CustomerTransactionType is ignored.
+        [InlineData(false, BookingTransactionType.Buy,  TradeDirection.Buy,  BookingTransactionType.Sell, "Buy")]
+        [InlineData(false, BookingTransactionType.Sell, TradeDirection.Sell, BookingTransactionType.Buy,  "Sell")]
+        public async Task Trade_history_TradeType_uses_customer_side_for_casa_trades_only(
+            bool isCasa, BookingTransactionType type, TradeDirection direction,
+            BookingTransactionType customerType, string expected)
+        {
+            var subAccountId = Guid.NewGuid();
+            _subAccounts.Add(new SubAccount { Id = subAccountId, Name = "Hope Holdings" });
+            _transactions.Add(new SecurityTransaction
+            {
+                SubAccountId = subAccountId.ToString(),
+                SecurityCode = "INSTR-CODE-001",
+                IsCasaCustomerTrade = isCasa,
+                BookingTransactionType = type,
+                TradeDirection = direction,
+                CustomerTransactionType = customerType
+            });
+
+            var filter = new SubAccountInstrumentTradeHistoryFilter { Page = 1, Page_Size = 10 };
+            var result = await _service.GetSubAccountInstrumentTradeHistory(subAccountId, "INSTR-CODE-001", filter);
+
+            Assert.Equal(expected, Assert.Single(result.Results).TradeType);
+        }
+
         [Fact]
         public async Task Throws_when_subaccount_not_found()
         {

@@ -37,8 +37,8 @@ namespace RetailCore_Securities_Management.Tests.Tests
     /// CASA trade direction is switched once, at approval: an incoming BUY is processed as a SELL
     /// and an incoming SELL as a BUY (doc §5.2). Everything downstream then follows the switched
     /// type — validations, calculations, holding / treasury / sub-account updates and the CAMS
-    /// journal. Nothing persisted is switched: BookingTransactionType, CustomerTransactionType and
-    /// TradeDirection all keep the FE value. So an "IncomingBuy_*" test runs the PostSellAsync path
+    /// journal. BookingTransactionType and TradeDirection keep the FE (treasury-side) value;
+    /// CustomerTransactionType holds the customer's side (the switched type). So an "IncomingBuy_*" test runs the PostSellAsync path
     /// (holding reduces — no short selling — treasury grows, sub-account debited,
     /// CustomerTrade_Sell journal) and an "IncomingSell_*" test runs the PostBuyAsync path (holding
     /// accumulates, treasury shrinks, sub-account credited, CustomerTrade_Buy journal).
@@ -408,30 +408,30 @@ namespace RetailCore_Securities_Management.Tests.Tests
         }
 
         // ════════════════════════════════════════════════════════════════════════
-        // The switch itself — BookingTransactionType, CustomerTransactionType and
-        // TradeDirection all keep the FE value; only the processing is switched
+        // The switch itself — BookingTransactionType and TradeDirection keep the FE
+        // (treasury-side) value; CustomerTransactionType is the customer's side
         // ════════════════════════════════════════════════════════════════════════
 
         [Fact]
-        public async Task IncomingBuy_PersistsFeBuyTypeAndDirection()
+        public async Task IncomingBuy_TreasuryBuy_CustomerSell()
         {
             _existingHolding = BuildHolding(faceValue: 2_000_000m, acquisitionCost: 2_000_000m);
 
             await Approve(Model(BookingTransactionType.Buy));
 
-            Assert.Equal(BookingTransactionType.Buy, _addedTx.BookingTransactionType);
-            Assert.Equal(BookingTransactionType.Buy, _addedTx.CustomerTransactionType);
-            Assert.Equal(TradeDirection.Buy, _addedTx.TradeDirection);
+            Assert.Equal(BookingTransactionType.Buy, _addedTx.BookingTransactionType);   // treasury
+            Assert.Equal(TradeDirection.Buy, _addedTx.TradeDirection);                   // treasury
+            Assert.Equal(BookingTransactionType.Sell, _addedTx.CustomerTransactionType); // customer
         }
 
         [Fact]
-        public async Task IncomingSell_PersistsFeSellTypeAndDirection()
+        public async Task IncomingSell_TreasurySell_CustomerBuy()
         {
             await Approve(Model(BookingTransactionType.Sell));
 
-            Assert.Equal(BookingTransactionType.Sell, _addedTx.BookingTransactionType);
-            Assert.Equal(BookingTransactionType.Sell, _addedTx.CustomerTransactionType);
-            Assert.Equal(TradeDirection.Sell, _addedTx.TradeDirection);
+            Assert.Equal(BookingTransactionType.Sell, _addedTx.BookingTransactionType);  // treasury
+            Assert.Equal(TradeDirection.Sell, _addedTx.TradeDirection);                  // treasury
+            Assert.Equal(BookingTransactionType.Buy, _addedTx.CustomerTransactionType);  // customer
         }
 
         [Fact]
@@ -707,8 +707,8 @@ namespace RetailCore_Securities_Management.Tests.Tests
         // SettleDeferredTradeAsync — the EOD-side counterpart of the future-dated tests above
         // ════════════════════════════════════════════════════════════════════════
 
-        // type is the EFFECTIVE (switched) direction; the persisted BookingTransactionType,
-        // CustomerTransactionType and TradeDirection carry the unswitched FE value, i.e. the opposite.
+        // type is the EFFECTIVE (customer-side) direction, persisted on CustomerTransactionType;
+        // BookingTransactionType and TradeDirection carry the FE / treasury value, i.e. the opposite.
         private SecurityTransaction DeferredTrade(BookingTransactionType type, DateOnly valueDate)
         {
             var feType = type == BookingTransactionType.Buy ? BookingTransactionType.Sell : BookingTransactionType.Buy;
@@ -718,7 +718,7 @@ namespace RetailCore_Securities_Management.Tests.Tests
                 SecurityBookingRequestId = Guid.NewGuid(),
                 BookingType = BookingType.Customer,
                 BookingTransactionType = feType,
-                CustomerTransactionType = feType,
+                CustomerTransactionType = type,
                 TradeDirection = feType == BookingTransactionType.Buy ? TradeDirection.Buy : TradeDirection.Sell,
                 FaceValue = 1_000_000m,
                 BookValue = 1_000_000m,        // stood in for calc.CleanValue at booking time
