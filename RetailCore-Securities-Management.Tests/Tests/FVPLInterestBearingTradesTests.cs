@@ -425,18 +425,15 @@ namespace RetailCore_Securities_Management.Tests.Tests
                 _tradeDate, transaction, 0, "test-token");
 
             // Assert - ShortBuy (short cover) includes:
-            // DR Short Sale Face Value GL (falls back to Investment when the short GL is unset)
+            // DR Short Sale Face Value GL (mandatory — throws if unmapped, see ShortBuy_ThrowsWhenShortSaleFaceValueGlUnmapped)
             // DR Accrued Interest PAYABLE  (reverses what ShortSale credited — NOT Coupon Receivable)
-            // DR/CR Discount/Premium
-            // CR MTM Adjustment (if calc.MtmAdjtAmtLongSaleShortBuy != 0)
+            // DR/CR Short Sale Holding (reversal of the covered portion's current carrying value)
+            // CR/DR Realized Gain/Loss on Short Cover
             // CR CBN Nostro/Customer Account
+            // See ShortBuy_PartialCover_.../ShortBuy_FullCover_... below for the exact-amount assertions.
 
             Assert.Single(_journalEntries);
             var journal = _journalEntries[0];
-
-            // Verify MTM entry exists (this is unique to ShortBuy)
-            var mtmEntry = journal.creditEntries.FirstOrDefault(e =>
-                e.creditAccountNumber == glMapping.Mtm_Adjustment_Account);
 
             // Accrued interest on a short cover reverses the Accrued Interest Payable, and must NOT hit the
             // (long) Coupon Receivable asset. Only assert when the trade actually carries accrued interest.
@@ -453,6 +450,130 @@ namespace RetailCore_Securities_Management.Tests.Tests
 
             // MTM may or may not exist depending on calculation, but the journal should still balance.
             Assert.Equal(totalDebits, totalCredits);
+        }
+
+        [Fact]
+        public async Task ShortBuy_PartialCover_ReversesHoldingAndRecognizesRealizedGain_PerSpecWorkedExample()
+        {
+            // Interest Bearing Trade Flow — FVPL, "Detailed Short + Buy (Partial Cover)" worked example:
+            // Existing short 400,000,000 @ 103 (no prior MTM, so BookValue = original short-sale clean
+            // value = -412,000,000), covered by a Buy of 250,000,000 @ 101.
+            // Expected: Dr Short Sale Holding 7,500,000 (= 250m/400m share of the 412m carrying value,
+            // less the 250m face), Cr Realized Gain 5,000,000 (= that same share less the 252.5m clean
+            // cover cost) — matching the spec's worked example exactly.
+            var product = CreateTestProduct();
+            var booking = CreateTestBooking(-400_000_000m, 103m, _tradeDate, BookingType.CouterParty);
+            booking.BookValue = -412_000_000m;
+
+            var glMapping = CreateGLMapping();
+            glMapping.ShortSaleHoldingAccount = "1008-SHORT-HOLDING";
+            var transaction = CreateSecurityTransaction(250_000_000m, 101m, _tradeDate);
+
+            SetupMocks(product, booking, glMapping, null);
+
+            await _accountEntry.ShortBuy(_bookingId, _requestId, CreateTestUser(),
+                _tradeDate, transaction, 0, "test-token");
+
+            Assert.Single(_journalEntries);
+            var journal = _journalEntries[0];
+
+            var faceValueEntry = Assert.Single(journal.debitEntries,
+                d => d.debitAccountNumber == glMapping.ShortSaleFaceValueAccount);
+            Assert.Equal(250_000_000m, faceValueEntry.debitAmount);
+
+            var holdingEntry = Assert.Single(journal.debitEntries,
+                d => d.debitAccountNumber == glMapping.ShortSaleHoldingAccount);
+            Assert.Equal(7_500_000m, holdingEntry.debitAmount);
+
+            var gainEntry = Assert.Single(journal.creditEntries,
+                c => c.creditAccountNumber == glMapping.PorLAccount);
+            Assert.Equal(5_000_000m, gainEntry.creditAmount);
+
+            // The old par-relative formula must no longer post anywhere.
+            Assert.DoesNotContain(journal.debitEntries, d => d.debitAccountNumber == glMapping.Discount_PremiumAccount);
+            Assert.DoesNotContain(journal.creditEntries, c => c.creditAccountNumber == glMapping.Discount_PremiumAccount);
+            Assert.DoesNotContain(journal.debitEntries, d => d.debitAccountNumber == glMapping.Mtm_Adjustment_Account);
+            Assert.DoesNotContain(journal.creditEntries, c => c.creditAccountNumber == glMapping.Mtm_Adjustment_Account);
+
+            Assert.Equal(journal.debitEntries.Sum(d => d.debitAmount), journal.creditEntries.Sum(c => c.creditAmount));
+        }
+
+        [Fact]
+        public async Task ShortBuy_FullCover_ReversesEntireHoldingAndRecognizesRealizedGain_PerSpecWorkedExample()
+        {
+            // Same spec, "Short → Zero → Long" Component A: existing short 400,000,000 @ 103 (no prior
+            // MTM), fully covered by a Buy of 400,000,000 @ 101.
+            // Expected: Dr Short Sale Holding 12,000,000 (= full 412m carrying value less the 400m face),
+            // Cr Realized Gain 8,000,000 (= 412m less the 404m clean cover cost) — matching the spec exactly.
+            var product = CreateTestProduct();
+            var booking = CreateTestBooking(-400_000_000m, 103m, _tradeDate, BookingType.CouterParty);
+            booking.BookValue = -412_000_000m;
+
+            var glMapping = CreateGLMapping();
+            glMapping.ShortSaleHoldingAccount = "1008-SHORT-HOLDING";
+            var transaction = CreateSecurityTransaction(400_000_000m, 101m, _tradeDate);
+
+            SetupMocks(product, booking, glMapping, null);
+
+            await _accountEntry.ShortBuy(_bookingId, _requestId, CreateTestUser(),
+                _tradeDate, transaction, 0, "test-token");
+
+            Assert.Single(_journalEntries);
+            var journal = _journalEntries[0];
+
+            var holdingEntry = Assert.Single(journal.debitEntries,
+                d => d.debitAccountNumber == glMapping.ShortSaleHoldingAccount);
+            Assert.Equal(12_000_000m, holdingEntry.debitAmount);
+
+            var gainEntry = Assert.Single(journal.creditEntries,
+                c => c.creditAccountNumber == glMapping.PorLAccount);
+            Assert.Equal(8_000_000m, gainEntry.creditAmount);
+
+            Assert.Equal(journal.debitEntries.Sum(d => d.debitAmount), journal.creditEntries.Sum(c => c.creditAmount));
+        }
+
+        [Fact]
+        public async Task ShortSale_ThrowsWhenShortSaleFaceValueGlUnmapped()
+        {
+            // Spec §14/§15: creating a short must be REJECTED (not silently posted to the long Investment
+            // Securities Face Value GL) when the dedicated Short Sale Face Value GL isn't configured.
+            var product = CreateTestProduct();
+            var booking = CreateTestBooking(0m, 0m, _tradeDate, BookingType.CouterParty);
+            var glMapping = CreateGLMapping();
+            glMapping.ShortSaleFaceValueAccount = null;
+            var transaction = CreateSecurityTransaction(400_000_000m, 103m, _tradeDate);
+
+            SetupMocks(product, booking, glMapping, null);
+
+            var ex = await Assert.ThrowsAsync<System.ComponentModel.DataAnnotations.ValidationException>(() =>
+                _accountEntry.ShortSale(_bookingId, _requestId, transaction, CreateTestUser(), "test-token",
+                    new CalcInvestmentBondResponse { BondConsideration = 419_890_411m }));
+
+            Assert.Contains("Short Sale Face Value GL has not been configured", ex.Message);
+            Assert.Empty(_journalEntries); // must not proceed to accounting/posting
+        }
+
+        [Fact]
+        public async Task ShortBuy_ThrowsWhenShortSaleFaceValueGlUnmapped()
+        {
+            // Same rule applies to covering an existing short — the cover posts to the same GL the short
+            // itself lives in, and no NEW short can exist without it configured after the fix above, so a
+            // ShortBuy that hits this is an old/historical position (spec §17) needing the documented
+            // migration rather than a silent fallback.
+            var product = CreateTestProduct();
+            var booking = CreateTestBooking(-400_000_000m, 103m, _tradeDate, BookingType.CouterParty);
+            booking.BookValue = -412_000_000m;
+            var glMapping = CreateGLMapping();
+            glMapping.ShortSaleFaceValueAccount = null;
+            var transaction = CreateSecurityTransaction(250_000_000m, 101m, _tradeDate);
+
+            SetupMocks(product, booking, glMapping, null);
+
+            var ex = await Assert.ThrowsAsync<System.ComponentModel.DataAnnotations.ValidationException>(() =>
+                _accountEntry.ShortBuy(_bookingId, _requestId, CreateTestUser(), _tradeDate, transaction, 0, "test-token"));
+
+            Assert.Contains("Short Sale Face Value GL has not been configured", ex.Message);
+            Assert.Empty(_journalEntries);
         }
 
         #endregion
@@ -557,7 +678,8 @@ namespace RetailCore_Securities_Management.Tests.Tests
                 CBN_NostroAccount = "1004-CBN-NOSTRO",
                 Mtm_Adjustment_Account = "1005-MTM-ADJ",
                 PorLAccount = "1006-P-OR-L",
-                AccruedInterestPayableAccount = "1007-AI-PAYABLE"
+                AccruedInterestPayableAccount = "1007-AI-PAYABLE",
+                ShortSaleFaceValueAccount = "1009-SHORT-FACE-VALUE"
             };
         }
 

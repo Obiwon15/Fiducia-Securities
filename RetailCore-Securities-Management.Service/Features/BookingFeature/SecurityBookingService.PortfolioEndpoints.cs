@@ -150,32 +150,39 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
             b.BookValue != 0 ? b.BookValue : b.Consideration;
 
         /// <summary>
-        /// Weighted-average clean price of a SINGLE position (per 100 face):
-        /// • Long (FaceValue &gt; 0): BookValue / FaceValue × 100 — the cost basis.
-        /// • Short (FaceValue &lt; 0): the maintained weighted-average SALE price (booking.WeightedAverage);
-        ///   per the FVPL PRD the "no weighted average for shorts" rule was cancelled, so a short now
-        ///   reports the (face-weighted) clean price it was sold short at.
+        /// Weighted-average clean price of a SINGLE position (per 100 face). Both long and short read the
+        /// maintained booking.WeightedAverage field directly rather than recomputing from BookValue:
+        /// • Long (FaceValue &gt; 0): cost-basis clean price, set at trade/settlement time from
+        ///   FaceValue+Premium-Discount (PortFolioBalancing.CalculateWeightedAveragePrice /
+        ///   SettlementProcessor.RecalculateHoldingState) and deliberately left untouched by Mark-to-Market.
+        ///   Recomputing live from BookValue was WRONG for FVPL: MTM overwrites BookValue to fair value, so
+        ///   the "weighted average" silently drifted to the market price after every MTM run instead of
+        ///   staying at cost.
+        /// • Short (FaceValue &lt; 0): the maintained weighted-average SALE price; per the FVPL PRD the "no
+        ///   weighted average for shorts" rule was cancelled, so a short reports the (face-weighted) clean
+        ///   price it was sold short at.
         /// • Flat (FaceValue == 0): 0.
-        /// Used for per-instrument / per-trade displays. For a long this is identical to the old
-        /// WeightedAverageCostOf(new[]{ booking }).
+        /// Used for per-instrument / per-trade displays.
         /// </summary>
         private static decimal WaPriceOf(SecurityBooking b) =>
-            b.FaceValue > 0m ? Math.Round(BvOf(b) / b.FaceValue * 100m, 12) // 12 dp per SEC-274 (was unrounded → 14 dp)
-          : b.FaceValue < 0m ? Math.Round(b.WeightedAverage, 12)
+            b.FaceValue != 0m ? Math.Round(b.WeightedAverage, 12) // 12 dp per SEC-274 (was unrounded → 14 dp)
           : 0m;
 
         /// <summary>
         /// AGGREGATE weighted-average cost (clean price per 100 face) over a set of holdings:
-        /// Σ(BookValue) / Σ(FaceValue) × 100, restricted to long positions (FaceValue &gt; 0). Shorts are
-        /// deliberately excluded from the AGGREGATE cost figure (a book's average COST is a long-side
-        /// metric; a short's sale-price WA is surfaced per-position via <see cref="WaPriceOf"/>, not blended
-        /// into the portfolio cost). Returns 0 when there is no long face. Rounded to 12 dp.
+        /// Σ(WeightedAverage_i × FaceValue_i) / Σ(FaceValue_i), restricted to long positions (FaceValue &gt; 0).
+        /// Each booking's own maintained WeightedAverage (cost basis, MTM-immune — see WaPriceOf) is used
+        /// instead of its live BookValue, so the aggregate stays correct after MTM has fair-valued FVPL
+        /// holdings. Shorts are deliberately excluded from the AGGREGATE cost figure (a book's average COST
+        /// is a long-side metric; a short's sale-price WA is surfaced per-position via
+        /// <see cref="WaPriceOf"/>, not blended into the portfolio cost). Returns 0 when there is no long
+        /// face. Rounded to 12 dp.
         /// </summary>
         private static decimal WeightedAverageCostOf(IEnumerable<SecurityBooking> holdings)
         {
             var longs = holdings.Where(b => b.FaceValue > 0m);
             var face = longs.Sum(b => b.FaceValue);
-            return face > 0m ? Math.Round(longs.Sum(BvOf) / face * 100m, 12) : 0m; // was 4
+            return face > 0m ? Math.Round(longs.Sum(b => b.WeightedAverage * b.FaceValue) / face, 12) : 0m;
         }
 
         // ── Settled / pending / total face value ──────────────────────────────────
@@ -985,7 +992,16 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
             };
 
             var bv = BvOf(booking);
-            var mv = bv + booking.Mtm_Adjustment_Amount;
+            // Market value prefers the latest quoted clean price (FaceValue × Price / 100), same as the
+            // Portfolio Overview's MvOf: BookValue + Mtm_Adjustment_Amount double-counts for FVPL once MTM
+            // has overwritten BookValue to fair value (today's movement gets added a second time). Falls
+            // back to the old formula only when no quoted price exists yet for this security.
+            var latestPrice = (await _repoMtmInstrument.GetAsync(m => m.InstrumentName == booking.SecurityName))
+                .OrderByDescending(m => m.RevaluationDate)
+                .FirstOrDefault()?.NewPrice;
+            var mv = latestPrice is decimal qp && qp > 0
+                ? booking.FaceValue * qp / 100m
+                : bv + booking.Mtm_Adjustment_Amount;
 
             var response = new InstrumentDetailResponse
             {
@@ -1209,7 +1225,12 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                     {
                         Date = d,
                         DailyPrice = m.NewPrice,
-                        MarketValue = Math.Round(bv + m.MtmAdjustmentAmount, 12),
+                        // Same fix as GetInstrumentDetail's MvOf-style lookup: prefer that day's quoted
+                        // clean price over bv + movement, which double-counts once MTM has fair-valued
+                        // BookValue for FVPL. m.NewPrice.HasValue is already guaranteed by the branch guard.
+                        MarketValue = m.NewPrice!.Value > 0
+                            ? Math.Round(booking.FaceValue * m.NewPrice.Value / 100m, 12)
+                            : Math.Round(bv + m.MtmAdjustmentAmount, 12),
                         PriceExceptionsLog = "Okay",
                         UnrealizedPLOrOCI = Math.Round(m.MtmAdjustmentAmount, 12)
                     }

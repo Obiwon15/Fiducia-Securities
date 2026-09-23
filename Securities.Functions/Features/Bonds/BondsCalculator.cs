@@ -175,15 +175,22 @@ namespace Securities.Functions.Features.Bonds
 
         /// <summary>
         /// Computes the Portfolio EIR (Effective Interest Rate) after a buy settlement.
-        /// Uses BondCal (ExcelFinancialFunctions) to solve for the yield that makes
-        /// PV of remaining cashflows = BookValue.
+        /// Per the Corrected EIR Calculation spec, EIR is an XIRR: it discounts every remaining
+        /// contractual cash flow (each coupon on its REAL calendar date, the final one plus principal)
+        /// back to the DIRTY carrying amount — BookValue plus accrued interest as of the valuation date,
+        /// i.e. the amount actually invested — and solves for the single annualized rate that reconciles
+        /// the two. This is deliberately NOT bond yield (YieldRate/Financial.Yield below): yield discounts
+        /// a CLEAN price over an approximated period-count schedule, which is a different number and a
+        /// different question. Coupon dates come from BondCal's own COUPNCDCalc (walked forward one period
+        /// at a time), not hand-rolled date arithmetic; Financial.XIrr (also BondCal/ExcelFinancialFunctions)
+        /// solves the rate — no custom IRR logic.
         /// </summary>
-        /// <param name="bookValue">Current portfolio BookValue (TotalFace + Premium - Discount)</param>
+        /// <param name="bookValue">Current portfolio BookValue, clean (TotalFace + Premium - Discount)</param>
         /// <param name="totalFace">Current total face value of the position</param>
         /// <param name="couponRate">Coupon rate (e.g. 12 for 12%)</param>
         /// <param name="valuationDate">Settlement/valuation date</param>
         /// <param name="maturityDate">Instrument maturity date</param>
-        /// <param name="interval">Coupon frequency (1=Annual, 2=Semi, etc.)</param>
+        /// <param name="interval">Coupon frequency (1=Annual, 2=Semi, 3=Monthly, 4=Quarterly)</param>
         /// <param name="countBasis">Day count basis</param>
         /// <returns>Portfolio EIR as a decimal (e.g. 0.12 for 12%)</returns>
         public static decimal ComputePortfolioEir( decimal bookValue, decimal totalFace, decimal couponRate, DateOnly valuationDate, DateOnly maturityDate, int interval, int countBasis = 1)
@@ -194,49 +201,79 @@ namespace Securities.Functions.Features.Bonds
             if (maturityDate <= valuationDate)
                 return 0;
 
-            // Derive effective clean price from portfolio state
-            // BookValue = TotalFace * (EffectiveCleanPrice / 100)
-            // => EffectiveCleanPrice = (BookValue / TotalFace) * 100
-            var effectiveCleanPrice = (bookValue / totalFace) * 100m;
+            var couponRateDecimal = couponRate / 100m;
 
-            // Use BondCal (Financial.Yield) to solve for yield
-            var portfolioEir = YieldRate(effectiveCleanPrice, couponRate, valuationDate, maturityDate, interval, countBasis);
+            // Dirty carrying amount = clean BookValue + accrued interest as of the valuation date — the
+            // amount actually invested, and what the corrected formula discounts cash flows back to.
+            var accruedInterestPer100 = AccruedInterestCalc(valuationDate, maturityDate, couponRateDecimal, interval, countBasis);
+            var accruedInterest = totalFace * (accruedInterestPer100 / 100m);
+            var dirtyCarryingAmount = bookValue + accruedInterest;
+
+            // Real remaining coupon-date schedule, walked forward via COUPNCDCalc (BondCal's own
+            // next-coupon-date function, already monthly-aware) rather than approximated from a period
+            // count. Each period pays a flat coupon; the final date also carries the face redemption.
+            var periodicCoupon = totalFace * couponRateDecimal / interval;
+            var cashFlows = new List<(DateOnly Date, decimal Amount)>();
+            var cursor = valuationDate;
+            var safetyCap = 2000; // generously covers even a 100-year monthly bond; guards against a
+                                   // library edge case looping instead of terminating at maturity.
+            while (cursor < maturityDate && safetyCap-- > 0)
+            {
+                cursor = CouponDates.COUPNCDCalc(cursor, maturityDate, interval, countBasis);
+                var amount = cursor == maturityDate ? periodicCoupon + totalFace : periodicCoupon;
+                cashFlows.Add((cursor, amount));
+            }
+
+            var xirrDates = new List<DateTime> { valuationDate.ToDateTime(TimeOnly.MinValue) };
+            var xirrValues = new List<double> { -(double)dirtyCarryingAmount };
+            foreach (var (date, amount) in cashFlows)
+            {
+                xirrDates.Add(date.ToDateTime(TimeOnly.MinValue));
+                xirrValues.Add((double)amount);
+            }
+
+            decimal portfolioEir;
+            try
+            {
+                portfolioEir = (decimal)Financial.XIrr(xirrValues, xirrDates);
+            }
+            catch (Exception ex)
+            {
+                throw new InvalidOperationException(
+                    $"Portfolio EIR computation failed. XIRR did not converge for the remaining cash flow schedule: {ex.Message}", ex);
+            }
 
             // A premium position revalued close to maturity can legitimately solve to a
-            // non-positive yield (the remaining coupons no longer cover the premium paid) —
-            // that's correct bond math, not an error. But Financial.Price below throws its own
-            // uncaught "yld must be more than 0" exception for such a yield, so surface this as
-            // the same InvalidOperationException the PV-tolerance check below already throws,
-            // which both callers (SecurityBookingRequestService, EirRecomputeService) already
-            // handle as "EIR not persisted this time" rather than a hard failure.
+            // non-positive EIR (the remaining coupons no longer cover the premium paid) —
+            // that's correct bond math, not an error, but it's still rejected here to preserve the
+            // same "EIR not persisted this time" behavior both callers (SecurityBookingRequestService,
+            // EirRecomputeService) already rely on for a non-positive result.
             if (portfolioEir <= 0)
             {
                 throw new InvalidOperationException(
-                    $"Portfolio EIR validation failed. Computed yield ({portfolioEir:P4}) is not positive — " +
+                    $"Portfolio EIR validation failed. Computed EIR ({portfolioEir:P4}) is not positive — " +
                     $"the position's premium is not recoverable from its remaining coupons at this valuation date.");
             }
 
-            // Validation: recompute PV at the solved yield and check tolerance
-            // Financial.Price returns clean price per 100 face at the given yield
-            var couponRateDecimal = couponRate / 100m;
-            var priceCheck = Math.Round((decimal)Financial.Price(
-                valuationDate.ToDateTime(TimeOnly.MinValue),
-                maturityDate.ToDateTime(TimeOnly.MinValue),
-                (double)couponRateDecimal,
-                (double)portfolioEir,
-                100,
-                (Frequency)interval,
-                (DayCountBasis)countBasis), 12); // rounding here before it goes into the PV check, same reason as above, the library gives back a double
+            // Validation: recompute PV of the same cash flow schedule at the solved EIR, discounting each
+            // by its actual elapsed time (XIRR's own Actual/365 convention — NOT Financial.Price, which is
+            // period-based), and check it reconciles to the dirty carrying amount within tolerance.
+            var pvCheck = 0m;
+            foreach (var (date, amount) in cashFlows)
+            {
+                var years = (decimal)(date.DayNumber - valuationDate.DayNumber) / 365m;
+                pvCheck += amount / (decimal)Math.Pow((double)(1 + portfolioEir), (double)years);
+            }
+            pvCheck = Math.Round(pvCheck, 12); // rounding before the tolerance compare, same reason as elsewhere: the exponent math runs in double
 
-            var pvCheck = totalFace * (priceCheck / 100m);
             var tolerance = 0.01m; // 1 kobo
 
-            if (Math.Abs(pvCheck - bookValue) > tolerance)
+            if (Math.Abs(pvCheck - dirtyCarryingAmount) > tolerance)
             {
                 throw new InvalidOperationException(
-                    $"Portfolio EIR validation failed. PV_check={pvCheck:N4}, BookValue={bookValue:N4}, " +
-                    $"Difference={Math.Abs(pvCheck - bookValue):N6}, Tolerance={tolerance}. " +
-                    $"The yield computation did not converge properly.");
+                    $"Portfolio EIR validation failed. PV_check={pvCheck:N4}, DirtyCarryingAmount={dirtyCarryingAmount:N4}, " +
+                    $"Difference={Math.Abs(pvCheck - dirtyCarryingAmount):N6}, Tolerance={tolerance}. " +
+                    $"The EIR computation did not converge properly.");
             }
 
             return portfolioEir;

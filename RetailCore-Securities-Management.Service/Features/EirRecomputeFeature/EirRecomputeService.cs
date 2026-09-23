@@ -204,8 +204,10 @@ namespace RetailCore_Securities_Management.Service.Features.EirRecomputeFeature
                 audit.RemainingTenorDays = product.MaturityDate.DayNumber - businessDate.DayNumber;
 
                 // ── §6 Core EIR computation ───────────────────────────────
-                // BondsCalculator.ComputePortfolioEir solves for the yield (EIR) such that
-                // PV(future cashflows at EIR) = current BookValue.
+                // BondsCalculator.ComputePortfolioEir solves the XIRR such that PV(remaining contractual
+                // cash flows, each on its real calendar date) = the dirty carrying amount (BookValue plus
+                // accrued interest as of the valuation date) — per the Corrected EIR Calculation spec,
+                // not the same computation as bond yield.
                 // Throws InvalidOperationException if PV check fails convergence tolerance.
                 var newEir = BondsCalculator.ComputePortfolioEir(
                     bookValue: booking.BookValue,
