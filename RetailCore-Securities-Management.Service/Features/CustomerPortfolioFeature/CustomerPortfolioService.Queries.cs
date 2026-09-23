@@ -297,8 +297,12 @@ namespace RetailCore_Securities_Management.Service.Features.CustomerPortfolioFea
         private static SubAccountInstrumentTradeHistoryRow MapSubAccountInstrumentTradeHistoryRow(SecurityTransaction t) => new()
         {
             TransactionId = t.Id,
-            TradeType = (t.BookingTransactionType == BookingTransactionType.Sell || t.TradeDirection == TradeDirection.Sell)
-                ? "Sell" : "Buy",
+            //TradeType = (t.BookingTransactionType == BookingTransactionType.Sell || t.TradeDirection == TradeDirection.Sell)
+            //    ? "Sell" : "Buy",
+            TradeType = t.IsCasaCustomerTrade && t.CustomerTransactionType.HasValue
+                ? (t.CustomerTransactionType == BookingTransactionType.Sell ? "Sell" : "Buy")
+                : ((t.BookingTransactionType == BookingTransactionType.Sell || t.TradeDirection == TradeDirection.Sell)
+                    ? "Sell" : "Buy"),
             Reference = t.JournalPostingReference ?? t.TransactionId,
             SecurityName = t.SecurityName,
             TradeValue = Math.Abs(t.Consideration),

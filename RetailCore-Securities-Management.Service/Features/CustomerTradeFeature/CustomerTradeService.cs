@@ -77,11 +77,12 @@ namespace RetailCore_Securities_Management.Service.Features.CustomerTradeFeature
                 throw new ValidationException("This booking request is not a CASA customer interest-bearing trade.");
 
             // CASA trade direction is reversed: an incoming BUY is processed as a SELL and vice
-            // versa. The switch is held in effectiveType only and is never persisted —
-            // BookingTransactionType, CustomerTransactionType and TradeDirection all store what the
-            // FE sent. Every processing step (validations, calculations, GL postings, holding /
-            // sub-portfolio updates) follows effectiveType. SettleDeferredTradeAsync re-derives the
-            // switch from the persisted FE type in the same way.
+            // versa. The FE type is the TREASURY's side (FE Buy = treasury buys from the customer),
+            // so effectiveType is the CUSTOMER's side. BookingTransactionType and TradeDirection
+            // store the FE / treasury side; CustomerTransactionType stores the customer's side
+            // (effectiveType). Every processing step (validations, calculations, GL postings,
+            // holding / sub-portfolio updates) follows effectiveType. SettleDeferredTradeAsync
+            // re-derives the switch from the persisted FE type in the same way.
             var effectiveType = model.BookingTransactionType == BookingTransactionType.Buy
                 ? BookingTransactionType.Sell
                 : BookingTransactionType.Buy;
@@ -157,7 +158,8 @@ namespace RetailCore_Securities_Management.Service.Features.CustomerTradeFeature
                 SecurityBookingRequestId = request.Id,
                 BookingType              = BookingType.Customer,
                 BookingTransactionType   = model.BookingTransactionType,
-                CustomerTransactionType  = model.BookingTransactionType,
+                //CustomerTransactionType  = model.BookingTransactionType,
+                CustomerTransactionType  = effectiveType, // customer's side: FE Buy → customer Sell
                 TradeDirection           = model.BookingTransactionType == BookingTransactionType.Buy ? TradeDirection.Buy : TradeDirection.Sell,
                 FaceValue                = model.FaceValue!.Value,
                 Price                    = model.Price!.Value,

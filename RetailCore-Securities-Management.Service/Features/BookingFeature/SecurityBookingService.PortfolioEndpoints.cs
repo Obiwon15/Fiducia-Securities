@@ -1633,7 +1633,10 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
             var response = new TradeDetailsResponse
             {
                 TradeReference = tx.JournalPostingReference ?? tx.Id.ToString(),
-                TradeType = isSell ? "Sell" : "Buy",
+                //TradeType = isSell ? "Sell" : "Buy",
+                TradeType = tx.IsCasaCustomerTrade && tx.CustomerTransactionType.HasValue
+                    ? (tx.CustomerTransactionType == BookingTransactionType.Sell ? "Sell" : "Buy")
+                    : (isSell ? "Sell" : "Buy"),
                 Instrument = product?.SecurityName ?? tx.SecurityName,
                 Portfolio = portfolioLabel,
                 SubPortfolio = !string.IsNullOrEmpty(subAccountName) ? subAccountName : spName,

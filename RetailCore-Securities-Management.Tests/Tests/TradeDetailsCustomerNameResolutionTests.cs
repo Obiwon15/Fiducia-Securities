@@ -161,5 +161,54 @@ namespace RetailCore_Securities_Management.Tests.Tests
             Assert.Equal("FVOCI", result.Data.Portfolio);
             Assert.Equal(string.Empty, result.Data.SubPortfolio);
         }
+
+        // ── TradeType: CASA trades show the customer's side (CustomerTransactionType) ──
+
+        private async Task<string> TradeTypeOf(SecurityTransaction tx)
+        {
+            var bookingId = Guid.NewGuid();
+            _bookings.Add(new SecurityBooking { Id = bookingId, Portfolio_Type_Category = Portfolio_Type_Category.FVPL });
+            tx.Id = Guid.NewGuid();
+            tx.SecurityBookingId = bookingId;
+            _transactions.Add(tx);
+
+            var result = await BuildService().GetTradeDetails(tx.Id, null!);
+            return result.Data.TradeType;
+        }
+
+        [Theory]
+        [InlineData(BookingTransactionType.Buy, TradeDirection.Buy, BookingTransactionType.Sell, "Sell")]   // FE Buy: treasury Buy, customer Sell
+        [InlineData(BookingTransactionType.Sell, TradeDirection.Sell, BookingTransactionType.Buy, "Buy")]   // FE Sell: treasury Sell, customer Buy
+        public async Task CasaTrade_TradeType_IsCustomerSide(
+            BookingTransactionType feType, TradeDirection direction, BookingTransactionType customerType, string expected)
+        {
+            var tradeType = await TradeTypeOf(new SecurityTransaction
+            {
+                IsCasaCustomerTrade = true,
+                BookingTransactionType = feType,
+                TradeDirection = direction,
+                CustomerTransactionType = customerType
+            });
+
+            Assert.Equal(expected, tradeType);
+        }
+
+        [Theory]
+        [InlineData(BookingTransactionType.Buy, TradeDirection.Buy, "Buy")]
+        [InlineData(BookingTransactionType.Sell, TradeDirection.Sell, "Sell")]
+        public async Task NonCasaTrade_TradeType_Unchanged(
+            BookingTransactionType type, TradeDirection direction, string expected)
+        {
+            // CustomerTransactionType deliberately disagrees — it must be ignored for non-CASA trades.
+            var tradeType = await TradeTypeOf(new SecurityTransaction
+            {
+                IsCasaCustomerTrade = false,
+                BookingTransactionType = type,
+                TradeDirection = direction,
+                CustomerTransactionType = type == BookingTransactionType.Buy ? BookingTransactionType.Sell : BookingTransactionType.Buy
+            });
+
+            Assert.Equal(expected, tradeType);
+        }
     }
 }
