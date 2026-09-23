@@ -76,12 +76,11 @@ namespace RetailCore_Securities_Management.Service.Features.CustomerTradeFeature
                 throw new ValidationException("This booking request is not a CASA customer interest-bearing trade.");
 
             // CASA trade direction is reversed: an incoming BUY is processed as a SELL and vice
-            // versa. The switch is held in effectiveType only — model.BookingTransactionType is
-            // left as the FE sent it and persisted unchanged. Every downstream step (validations,
-            // calculations, GL postings, holding / sub-portfolio updates) follows effectiveType,
-            // which is persisted on TradeDirection only (CustomerTransactionType keeps the FE value).
-            // SettleDeferredTradeAsync reads the switched direction off TradeDirection, so it
-            // must not flip again.
+            // versa. The switch is held in effectiveType only and is never persisted —
+            // BookingTransactionType, CustomerTransactionType and TradeDirection all store what the
+            // FE sent. Every processing step (validations, calculations, GL postings, holding /
+            // sub-portfolio updates) follows effectiveType. SettleDeferredTradeAsync re-derives the
+            // switch from the persisted FE type in the same way.
             var effectiveType = model.BookingTransactionType == BookingTransactionType.Buy
                 ? BookingTransactionType.Sell
                 : BookingTransactionType.Buy;
@@ -142,7 +141,7 @@ namespace RetailCore_Securities_Management.Service.Features.CustomerTradeFeature
                 BookingType              = BookingType.Customer,
                 BookingTransactionType   = model.BookingTransactionType,
                 CustomerTransactionType  = model.BookingTransactionType,
-                TradeDirection           = isBuy ? TradeDirection.Buy : TradeDirection.Sell,
+                TradeDirection           = model.BookingTransactionType == BookingTransactionType.Buy ? TradeDirection.Buy : TradeDirection.Sell,
                 FaceValue                = model.FaceValue!.Value,
                 Price                    = model.Price!.Value,
                 Consideration            = dirtyValue,
@@ -239,10 +238,9 @@ namespace RetailCore_Securities_Management.Service.Features.CustomerTradeFeature
             var customerId    = await ResolveCustomerIdAsync(Guid.Parse(trade.CustomerPortfolioId));
             var gl            = await ResolveGlAccountsOrThrow(category);
             var subAccountId  = Guid.Parse(trade.SubAccountId!);
-            // trade.BookingTransactionType is the unswitched FE value; the switched direction
-            // (CASA direction is reversed at approval, once) lives on TradeDirection — use it
-            // as-is, do not flip again.
-            var isBuy         = trade.TradeDirection == TradeDirection.Buy;
+            // trade.BookingTransactionType is the unswitched FE value. CASA direction is reversed
+            // (same switch as ApproveFromBookingRequestAsync): an FE Sell is processed as a Buy.
+            var isBuy         = trade.BookingTransactionType == BookingTransactionType.Sell;
             var tradeRef      = $"CT-{(isBuy ? "BUY" : "SELL")}-{trade.SecurityBookingRequestId}";
 
             if (isBuy)

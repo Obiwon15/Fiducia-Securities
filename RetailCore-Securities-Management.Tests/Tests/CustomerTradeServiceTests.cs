@@ -36,14 +36,14 @@ namespace RetailCore_Securities_Management.Tests.Tests
     ///
     /// CASA trade direction is switched once, at approval: an incoming BUY is processed as a SELL
     /// and an incoming SELL as a BUY (doc §5.2). Everything downstream then follows the switched
-    /// type — validations, calculations, holding / treasury / sub-account updates, the CAMS journal
-    /// and the persisted TradeDirection. The persisted BookingTransactionType and
-    /// CustomerTransactionType are NOT switched — they keep the FE value. So an "IncomingBuy_*" test runs the PostSellAsync path
+    /// type — validations, calculations, holding / treasury / sub-account updates and the CAMS
+    /// journal. Nothing persisted is switched: BookingTransactionType, CustomerTransactionType and
+    /// TradeDirection all keep the FE value. So an "IncomingBuy_*" test runs the PostSellAsync path
     /// (holding reduces — no short selling — treasury grows, sub-account debited,
     /// CustomerTrade_Sell journal) and an "IncomingSell_*" test runs the PostBuyAsync path (holding
     /// accumulates, treasury shrinks, sub-account credited, CustomerTrade_Buy journal).
-    /// SettleDeferredTradeAsync takes a trade whose TradeDirection is already switched, so its tests
-    /// use the effective direction directly (no second flip).
+    /// SettleDeferredTradeAsync takes a trade carrying the FE type and applies the same switch, so
+    /// its tests are written in terms of the effective direction (see DeferredTrade).
     /// </summary>
     public class CustomerTradeServiceTests
     {
@@ -408,12 +408,12 @@ namespace RetailCore_Securities_Management.Tests.Tests
         }
 
         // ════════════════════════════════════════════════════════════════════════
-        // The switch itself — BookingTransactionType / CustomerTransactionType keep the FE
-        // value; the switched direction is persisted on TradeDirection only
+        // The switch itself — BookingTransactionType, CustomerTransactionType and
+        // TradeDirection all keep the FE value; only the processing is switched
         // ════════════════════════════════════════════════════════════════════════
 
         [Fact]
-        public async Task IncomingBuy_KeepsBuyBookingType_PersistsSwitchedSellDirection()
+        public async Task IncomingBuy_PersistsFeBuyTypeAndDirection()
         {
             _existingHolding = BuildHolding(faceValue: 2_000_000m, acquisitionCost: 2_000_000m);
 
@@ -421,17 +421,17 @@ namespace RetailCore_Securities_Management.Tests.Tests
 
             Assert.Equal(BookingTransactionType.Buy, _addedTx.BookingTransactionType);
             Assert.Equal(BookingTransactionType.Buy, _addedTx.CustomerTransactionType);
-            Assert.Equal(TradeDirection.Sell, _addedTx.TradeDirection);
+            Assert.Equal(TradeDirection.Buy, _addedTx.TradeDirection);
         }
 
         [Fact]
-        public async Task IncomingSell_KeepsSellBookingType_PersistsSwitchedBuyDirection()
+        public async Task IncomingSell_PersistsFeSellTypeAndDirection()
         {
             await Approve(Model(BookingTransactionType.Sell));
 
             Assert.Equal(BookingTransactionType.Sell, _addedTx.BookingTransactionType);
             Assert.Equal(BookingTransactionType.Sell, _addedTx.CustomerTransactionType);
-            Assert.Equal(TradeDirection.Buy, _addedTx.TradeDirection);
+            Assert.Equal(TradeDirection.Sell, _addedTx.TradeDirection);
         }
 
         [Fact]
@@ -549,7 +549,7 @@ namespace RetailCore_Securities_Management.Tests.Tests
 
             await Approve(Model(BookingTransactionType.Sell));
 
-            Assert.Equal(TradeDirection.Buy, _addedTx.TradeDirection);
+            Assert.Equal(TradeDirection.Sell, _addedTx.TradeDirection); // FE value, not switched
 
             // The incoming Sell was switched to a Buy, so PostBuyAsync posts the straight Buy journal.
             _accountEntry.Verify(a => a.CustomerTrade_Buy(
@@ -660,7 +660,7 @@ namespace RetailCore_Securities_Management.Tests.Tests
 
             await Approve(Model(BookingTransactionType.Buy));
 
-            Assert.Equal(TradeDirection.Sell, _addedTx.TradeDirection);
+            Assert.Equal(TradeDirection.Buy, _addedTx.TradeDirection); // FE value, not switched
 
             var h = Assert.Single(_updatedHoldings);
             Assert.Equal(2_000_000m, h.FaceValue);                   // 3M - 1M
@@ -707,8 +707,8 @@ namespace RetailCore_Securities_Management.Tests.Tests
         // SettleDeferredTradeAsync — the EOD-side counterpart of the future-dated tests above
         // ════════════════════════════════════════════════════════════════════════
 
-        // type is the EFFECTIVE (already switched) direction; BookingTransactionType and
-        // CustomerTransactionType carry the unswitched FE value, i.e. the opposite.
+        // type is the EFFECTIVE (switched) direction; the persisted BookingTransactionType,
+        // CustomerTransactionType and TradeDirection carry the unswitched FE value, i.e. the opposite.
         private SecurityTransaction DeferredTrade(BookingTransactionType type, DateOnly valueDate)
         {
             var feType = type == BookingTransactionType.Buy ? BookingTransactionType.Sell : BookingTransactionType.Buy;
@@ -719,7 +719,7 @@ namespace RetailCore_Securities_Management.Tests.Tests
                 BookingType = BookingType.Customer,
                 BookingTransactionType = feType,
                 CustomerTransactionType = feType,
-                TradeDirection = type == BookingTransactionType.Buy ? TradeDirection.Buy : TradeDirection.Sell,
+                TradeDirection = feType == BookingTransactionType.Buy ? TradeDirection.Buy : TradeDirection.Sell,
                 FaceValue = 1_000_000m,
                 BookValue = 1_000_000m,        // stood in for calc.CleanValue at booking time
                 AccruedInterest = 9_863m,
@@ -761,18 +761,17 @@ namespace RetailCore_Securities_Management.Tests.Tests
         }
 
         [Fact]
-        public async Task SettleDeferredTradeAsync_DoesNotSwitchTypeAgain()
+        public async Task SettleDeferredTradeAsync_SwitchesFeSellToBuy_WithoutMutatingPersistedType()
         {
-            // The persisted trade already carries the switched direction on TradeDirection (approval
-            // flipped it once), so settlement must post it as-is: a Buy direction shrinks treasury and
-            // posts the Buy journal, never the Sell path — even though BookingTransactionType holds the
-            // unswitched FE Sell. Guards against a double flip cancelling the switch at EOD.
+            // The persisted trade carries the FE Sell on every type field. Settlement applies the
+            // CASA switch itself: it shrinks treasury and posts the Buy journal, never the Sell path,
+            // and leaves the persisted FE values untouched.
             var trade = DeferredTrade(BookingTransactionType.Buy, _today.AddDays(3));
 
             await _service.SettleDeferredTradeAsync(trade, User(), "token");
 
             Assert.Equal(BookingTransactionType.Sell, trade.BookingTransactionType); // FE value untouched
-            Assert.Equal(TradeDirection.Buy, trade.TradeDirection);
+            Assert.Equal(TradeDirection.Sell, trade.TradeDirection);
             Assert.Equal(9_000_000m, _updatedTreasury.Last().FaceValue);
             _accountEntry.Verify(a => a.CustomerTrade_Sell(
                 It.IsAny<CustomerTradeGLMapping>(), It.IsAny<PortfolioCategory>(), It.IsAny<Portfolio_Type_Category>(),
