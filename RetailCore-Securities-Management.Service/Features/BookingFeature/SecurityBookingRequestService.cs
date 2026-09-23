@@ -2863,17 +2863,24 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
 
         private string GenerateJournalPostId(SecurityBooking booking, SecurityTransaction transaction, Product product)
         {
-            var transactiontypeCode = GetTransactType(transaction.BookingTransactionType);
+            var identifierName = transaction.BookingType == BookingType.CouterParty
+                ? booking.CounterPartyName
+                : booking.CustomerPortfolioId.ToString();
+
+            return GenerateJournalPostId(transaction.BookingTransactionType, product, identifierName);
+        }
+
+        // Extracted so other flows that don't have a SecurityBooking to hand (e.g. CASA customer trades,
+        // which post against a treasury booking that isn't tied to the customer) can still produce a
+        // reference in the exact same format — just supplying their own identifierName (fed through
+        // FirstLetters the same way booking.CounterPartyName is above) instead of reading it off a booking.
+        public static string GenerateJournalPostId(BookingTransactionType transactionType, Product product, string identifierName)
+        {
+            var transactiontypeCode = GetTransactType(transactionType);
             var bearingtypeCode = GenerateBearingTypeCode(product.ProductType);
-            var instrumentCode = InstrumentCode(product.InterestBearingInstrumentType.ToString());
-            var counterparyCode = "";
+            var identifierCode = FirstLetters(identifierName);
 
-            if (transaction.BookingType == BookingType.CouterParty)
-                counterparyCode = FirstLetters(booking.CounterPartyName);
-            else
-                counterparyCode = FirstLetters(booking.CustomerPortfolioId.ToString());
-
-            return $"{product.InterestBearingInstrumentType?.ToString()}-{transactiontypeCode}-{bearingtypeCode}-{counterparyCode}-{DateTime.Now.ToString("yyyyMMddHHmmss")}";
+            return $"{product.InterestBearingInstrumentType?.ToString()}-{transactiontypeCode}-{bearingtypeCode}-{identifierCode}-{DateTime.Now.ToString("yyyyMMddHHmmss")}";
         }
         private string GenerateJournalPostIdSoloTrade(SecurityBooking booking, SecurityTransaction transaction, Product product, int count)
         {

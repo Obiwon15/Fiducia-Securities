@@ -32,7 +32,8 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
             {
                 currencyCode          = string.IsNullOrWhiteSpace(currency) ? "NGN" : currency.Trim(),
                 transactionSubSource  = TransactionSubSource.PURCHASEOFSECURITIES,
-                reconciliationRemarks = $"Customer BUY — {securityName} — {tradeRef}"
+                reconciliationRemarks = $"Customer BUY — {securityName} — {tradeRef}",
+                requestId             = st.JournalPostingReference
             };
 
             // Customer-side entries
@@ -95,7 +96,8 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
             {
                 currencyCode          = string.IsNullOrWhiteSpace(currency) ? "NGN" : currency.Trim(),
                 transactionSubSource  = TransactionSubSource.SALEOFSECURITIES,
-                reconciliationRemarks = $"Customer SELL — {securityName} — {tradeRef}"
+                reconciliationRemarks = $"Customer SELL — {securityName} — {tradeRef}",
+                requestId             = st.JournalPostingReference
             };
 
             //journal
