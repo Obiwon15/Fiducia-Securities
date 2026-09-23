@@ -1928,10 +1928,24 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                     else
                     {
                         // Top-up from short
-                        await ProcessTopUpFromShort(request, securityBooking, securityTransaction, model, user, token, calc, existingSecurity);
+                        var (coverLeg, longLeg) = await ProcessTopUpFromShort(request, securityBooking, securityTransaction, model, user, token, calc, existingSecurity);
                         if (!securityTransaction.IsFutureTransaction)
                         {
-                            if (securityTransaction.BookingType == BookingType.CouterParty)
+                            if (coverLeg is not null)
+                            {
+                                // Mirrors SCENARIO 3's split position update (Long -> Short): apply the cover
+                                // leg first so it closes the short to exactly zero (CalculateWeightedAveragePrice's
+                                // zero-crossing reset clears Premium/Discount/BookValue there), then the excess
+                                // leg establishes the new long's cost basis fresh — never blended with the
+                                // covered short's own sale price. Per the Short+Buy spec's "Weighted Average
+                                // Cost Behaviour" (Short -> Zero -> Long): the previous short sale price "must
+                                // not form part of the new long weighted-average cost". Applying porfolioUpdateForBuy
+                                // to the whole (un-split) transaction here previously blended the two.
+                                securityBooking.porfolioUpdateForBuy(coverLeg);
+                                if (longLeg is not null)
+                                    securityBooking.porfolioUpdateForBuy(longLeg);
+                            }
+                            else if (securityTransaction.BookingType == BookingType.CouterParty)
                                 securityBooking.porfolioUpdateForBuy(securityTransaction);
                             else
                                 securityBooking.porfolioUpdateForSell(securityTransaction);
@@ -2017,7 +2031,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
         }
 
         // Helper method to process top-up from short position
-        private async Task ProcessTopUpFromShort(SecurityBookingRequest request, SecurityBooking securityBooking, SecurityTransaction securityTransaction, NewBookingModel model, AppUser user, string token, CalcInvestmentBondResponse calc, SecurityBooking existingSecurity)
+        private async Task<(SecurityTransaction? CoverLeg, SecurityTransaction? LongLeg)> ProcessTopUpFromShort(SecurityBookingRequest request, SecurityBooking securityBooking, SecurityTransaction securityTransaction, NewBookingModel model, AppUser user, string token, CalcInvestmentBondResponse calc, SecurityBooking existingSecurity)
         {
             switch (model.Portfolio_Type_Category.Value)
             {
@@ -2032,10 +2046,13 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                         var longFace = securityTransaction.FaceValue - coverFace;                            // excess -> new long
                         var product = await _repoProduct.GetByIdAsync(securityBooking.ProductId);
 
+                        SecurityTransaction? coverTxn = null;
+                        SecurityTransaction? longTxn = null;
+
                         // Cover leg — reverse the outstanding short position via ShortBuy.
                         if (coverFace > 0)
                         {
-                            var coverTxn = CreateSplitTransaction(securityTransaction, coverFace, isLongPortion: false);
+                            coverTxn = CreateSplitTransaction(securityTransaction, coverFace, isLongPortion: false);
                             coverTxn.Price = model.Price.Value;
                             coverTxn.Consideration = _calculator.AllBondCalc(new()
                             {
@@ -2059,7 +2076,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                         // Long leg — normal buy for the excess that establishes the new long position.
                         if (longFace > 0)
                         {
-                            var longTxn = CreateSplitTransaction(securityTransaction, longFace, isLongPortion: true);
+                            longTxn = CreateSplitTransaction(securityTransaction, longFace, isLongPortion: true);
                             longTxn.Price = model.Price.Value;
                             var longCalc = _calculator.AllBondCalc(new()
                             {
@@ -2081,6 +2098,10 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                         // Flag the parent as a split parent so the trade-details endpoint aggregates the
                         // children's GL instead of looking for a (non-existent) journal on the parent.
                         securityTransaction.TransactionSplitType = SplitType.None;
+
+                        // Caller applies the position update per split leg (cover, then excess) instead
+                        // of the whole (un-split) transaction — see the call site for why.
+                        return (coverTxn, longTxn);
                     }
                     else
                         await _accountingEntry.LongplusSell(securityBooking.Id, request.Id, user, securityTransaction, token, securityBooking);
@@ -2096,6 +2117,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
             // FIRST Valuation EOD has a price to mark against instead of failing Failed_Missing_Price and
             // blocking Snapshot & Freeze. Idempotent — only when the instrument has no active price yet.
             //await SeedMarkToMarketPrice(securityBooking);
+            return (null, null);
         }
 
         /// <summary>
