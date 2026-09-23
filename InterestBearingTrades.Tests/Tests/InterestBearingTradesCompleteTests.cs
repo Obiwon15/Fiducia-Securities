@@ -424,22 +424,19 @@ namespace InterestBearingTrades.CompleteIntegrationTests
             await _accountEntry.ShortBuy(_bookingId, _requestId, CreateTestUser(),
                 _tradeDate, transaction, 0, "test-token");
 
-            // Assert - Per YOUR code (lines 513-580), ShortBuy includes:
-            // DR Investment
-            // DR Coupon Receivable
-            // DR/CR Discount/Premium
-            // CR MTM Adjustment (if calc.MtmAdjtAmtLongSaleShortBuy != 0)
+            // Assert - ShortBuy (short cover) now includes:
+            // DR Short Sale Face Value GL (mandatory — throws if unmapped)
+            // DR Accrued Interest Payable (reverses what ShortSale credited)
+            // DR/CR Short Sale Holding (reversal of the covered portion's current carrying value)
+            // CR/DR Realized Gain/Loss on Short Cover
             // CR CBN Nostro/Customer Account
+            // See RetailCore-Securities-Management.Tests/Tests/FVPLInterestBearingTradesTests.cs for the
+            // exact-amount assertions against the spec's worked examples.
 
             Assert.Single(_journalEntries);
             var journal = _journalEntries[0];
 
-            // Verify MTM entry exists (this is unique to ShortBuy)
-            var mtmEntry = journal.creditEntries.FirstOrDefault(e =>
-                e.creditAccountNumber == glMapping.Mtm_Adjustment_Account);
-
-            // MTM may or may not exist depending on calculation
-            // But journal should still balance
+            // Journal should still balance regardless of which legs fire for this scenario's numbers
             decimal totalDebits = journal.debitEntries.Sum(d => d.debitAmount);
             decimal totalCredits = journal.creditEntries.Sum(c => c.creditAmount);
             Assert.Equal(totalDebits, totalCredits);
@@ -546,7 +543,8 @@ namespace InterestBearingTrades.CompleteIntegrationTests
                 CouponRecievableAccount = "1003-COUPON-REC",
                 CBN_NostroAccount = "1004-CBN-NOSTRO",
                 Mtm_Adjustment_Account = "1005-MTM-ADJ",
-                PorLAccount = "1006-P-OR-L"
+                PorLAccount = "1006-P-OR-L",
+                ShortSaleFaceValueAccount = "1009-SHORT-FACE-VALUE"
             };
         }
 
