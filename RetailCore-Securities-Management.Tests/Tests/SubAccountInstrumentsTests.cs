@@ -80,20 +80,26 @@ namespace RetailCore_Securities_Management.Tests.Tests
             decimal accrued = 0m,
             SettlementStatus settlement = SettlementStatus.Settled,
             string securityName = "SEC",
-            DateOnly? valueDate = null)
+            DateOnly? valueDate = null,
+            bool isCasaCustomerTrade = false,
+            BookingTransactionType? customerTransactionType = null,
+            TradeDirection? tradeDirection = null)
         {
             var t = new SecurityTransaction
             {
-                SubAccountId           = subAccountId.ToString(),
-                SecurityCode           = securityCode,
-                SecurityName           = securityName,
-                BookingTransactionType = type,
-                FaceValue              = faceValue,
-                BookValue              = bookValue,
-                Consideration          = consideration,
-                AccruedInterest        = accrued,
-                SettlementStatus       = settlement,
-                ValueDate              = valueDate ?? new DateOnly(2026, 6, 15),
+                SubAccountId            = subAccountId.ToString(),
+                SecurityCode            = securityCode,
+                SecurityName            = securityName,
+                BookingTransactionType  = type,
+                FaceValue               = faceValue,
+                BookValue               = bookValue,
+                Consideration           = consideration,
+                AccruedInterest         = accrued,
+                SettlementStatus        = settlement,
+                ValueDate               = valueDate ?? new DateOnly(2026, 6, 15),
+                IsCasaCustomerTrade     = isCasaCustomerTrade,
+                CustomerTransactionType = customerTransactionType,
+                TradeDirection          = tradeDirection ?? (type == BookingTransactionType.Buy ? TradeDirection.Buy : TradeDirection.Sell),
             };
             _transactions.Add(t);
             return t;
@@ -208,6 +214,50 @@ namespace RetailCore_Securities_Management.Tests.Tests
             Assert.Equal(0, result.Data.InstrumentsCount);
             Assert.Equal(0m, result.Data.TotalFaceValue);
             Assert.Empty(result.Data.Instruments);
+        }
+
+        [Fact]
+        public async Task CasaTrade_ClassifiesByCustomerSide_NotTreasurySide()
+        {
+            // A CASA customer trade stores the TREASURY's side on BookingTransactionType/TradeDirection
+            // (an FE Buy is the treasury buying FROM the customer). This is the customer's own sub-account
+            // view, so a customer Buy — persisted as BookingTransactionType/TradeDirection = Sell, with
+            // CustomerTransactionType = Buy — must still increase this sub-account's position, not
+            // decrease it. Before the fix this transaction matched sellTxns' OR-condition
+            // (BookingTransactionType == Sell) and contributed -10,000,000 to TotalFaceValue instead of
+            // +10,000,000.
+            var subAccountId = Guid.NewGuid();
+            _subAccounts.Add(new SubAccount { Id = subAccountId, Name = "Hope Holdings", AccountNumber = "9900886645", Currency = "NGN" });
+
+            Txn(subAccountId, "INSTR-001",
+                type: BookingTransactionType.Sell,               // treasury's side
+                faceValue: 10_000_000m, bookValue: 10_000_000m, consideration: 10_000_000m,
+                isCasaCustomerTrade: true,
+                customerTransactionType: BookingTransactionType.Buy); // customer's side
+
+            var service = BuildService();
+            var result = await service.GetSubAccountInstruments(subAccountId, 1, 10, null, null, null, null!);
+
+            Assert.Equal(10_000_000m, result.Data.TotalFaceValue);
+        }
+
+        [Fact]
+        public async Task NonCasaTrade_StillClassifiesByBookingTransactionTypeAndTradeDirection()
+        {
+            // CustomerTransactionType deliberately disagrees — it must be ignored for non-CASA trades.
+            var subAccountId = Guid.NewGuid();
+            _subAccounts.Add(new SubAccount { Id = subAccountId, Name = "Hope Holdings", AccountNumber = "9900886645", Currency = "NGN" });
+
+            Txn(subAccountId, "INSTR-001",
+                type: BookingTransactionType.Buy,
+                faceValue: 10_000_000m, bookValue: 10_000_000m, consideration: 10_000_000m,
+                isCasaCustomerTrade: false,
+                customerTransactionType: BookingTransactionType.Sell);
+
+            var service = BuildService();
+            var result = await service.GetSubAccountInstruments(subAccountId, 1, 10, null, null, null, null!);
+
+            Assert.Equal(10_000_000m, result.Data.TotalFaceValue);
         }
     }
 }
