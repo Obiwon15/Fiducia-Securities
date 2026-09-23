@@ -225,7 +225,19 @@ namespace RetailCore_Securities_Management.Domain.Entities.Booking
             }
             else if (booking.FaceValue == 0)
             {
-                booking.WeightedAverage = 0;   // flat position — no weighted average
+                // Flat position — most commonly a short that's just been exactly covered. Premium/
+                // Discount/BookValue must reset here too, not just WeightedAverage: the txPremium/
+                // txDiscount computed above for a cover leg is a reversal of the short liability (its
+                // clean-cost-vs-face delta), not a premium/discount on newly acquired securities, and
+                // must not leak into whatever position is built next by a later call on this same
+                // booking. Mirrors porfolioUpdateForSell's equivalent reset on the sell side, and the
+                // Short+Buy spec's "Short WA Price = Reset" / "must not form part of the new long
+                // weighted-average cost" (Weighted Average Cost Behaviour, Short -> Zero -> Long).
+                booking.Premium = 0;
+                booking.Discount = 0;
+                booking.Discount_Premium = 0;
+                booking.BookValue = 0;
+                booking.WeightedAverage = 0;
             }
             // else (booking.FaceValue < 0): still SHORT — preserve the weighted-average short SALE price.
             // A partial cover (buy-back) reduces the short quantity but not the average price it was

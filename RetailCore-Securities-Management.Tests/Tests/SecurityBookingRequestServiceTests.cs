@@ -967,6 +967,39 @@ namespace RetailCore_Securities_Management.Tests.Tests
         }
 
         [Fact]
+        public async Task Buy_AgainstExistingShort_CoveringIntoLong_NewLongWeightedAverageExcludesShortSalePrice()
+        {
+            // Short+Buy spec, "Weighted Average Cost Behaviour" (Short -> Zero -> Long): existing short
+            // 400,000,000 @ 103 (shorts carry no premium/discount), covered and topped up by a Buy of
+            // 600,000,000 @ 101. Expected new long: Premium = 2,000,000, BookValue = 202,000,000,
+            // WeightedAverage = 101 — computed from ONLY the 200,000,000 excess at 101, per "the previous
+            // Short Sale Price = 103 must not form part of the new long weighted-average cost". Applying
+            // porfolioUpdateForBuy to the whole (un-split) 600m transaction previously blended the two,
+            // producing WeightedAverage = 103 instead.
+            BuildProduct();
+            var existing = BuildExistingPosition(-400_000_000m);
+            existing.WeightedAverage = 103m;
+            existing.Price = 103m;
+            existing.Premium = 0m;
+            existing.Discount = 0m;
+            existing.BookValue = 0m;
+            existing.Consideration = 412_000_000m;
+
+            var model = BuildModel(faceValue: 600_000_000m);
+            model.Price = 101m;
+            var request = BuildRequest(model);
+
+            await _service.ApproveRequest(request.Id, BuildUser(), TOKEN);
+
+            Assert.Equal(new[] { nameof(IAccountEntry.ShortBuy), nameof(IAccountEntry.LongBuy) }, _glCalls);
+            Assert.Equal(200_000_000m, existing.FaceValue);
+            Assert.Equal(2_000_000m, existing.Premium);
+            Assert.Equal(0m, existing.Discount);
+            Assert.Equal(202_000_000m, existing.BookValue);
+            Assert.Equal(101m, existing.WeightedAverage);
+        }
+
+        [Fact]
         public async Task Buy_AgainstExistingShort_StillShort_Fvoci_RoutesToShortPlusBuy()
         {
             BuildProduct();
