@@ -529,25 +529,77 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
                 debitNarration = $"Face value for short buy {bookingInfo.SecurityName}{Suf(bookingInfo, "B")}"
             });
 
-            if (calc.DiscountPremiumAmount < 0)
+            // Per the Short Sale Face Value GL / Short+Buy Cover spec: a cover must reverse the covered
+            // portion's CURRENT carrying value (against ShortSaleHoldingAccount) and recognize any residual
+            // versus the actual cover price as a Realized Gain/Loss (against PorLAccount) — NOT a par-
+            // relative "discount/premium" computed off the cover price alone (that was the previous
+            // formula here, and it has no relationship to the short's actual sale price).
+            //
+            // "Current carrying value" is deliberately sourced from bookingInfo.BookValue rather than the
+            // short's original sale price (booking.WeightedAverage): MarkToMarketProcessor posts a REAL
+            // daily GL entry for an open FVPL short (Dr/Cr PorLAccount vs TradingSecuritiesLiabilityAccount,
+            // spec §8.2) and resets booking.BookValue to that day's fair value. Using the frozen original
+            // price here would re-recognize whatever MTM already posted to PorLAccount since the short was
+            // opened. BookValue already equals the original short-sale clean value when MTM has never run
+            // (set at creation — see SettlementProcessor.ApplySellToHolding / PortFolioBalancing), so this
+            // one formula covers both cases without special-casing.
+            //
+            // Known gap: this does not separately reverse TradingSecuritiesLiabilityAccount (the account
+            // MTM itself posts the cumulative fair-value movement to) — the full carrying-value reversal is
+            // booked to ShortSaleHoldingAccount, matching the spec's own 2-account worked examples. A
+            // precise 3-way split would need the original creation-date clean value (derivable from
+            // booking.WeightedAverage) to separate "original price component" from "cumulative MTM
+            // movement". Left as a follow-up since it doesn't affect the Realized Gain/Loss or Short Sale
+            // Face Value GL correctness below.
+            var totalShortFaceBeforeCover = AsPositive(bookingInfo.FaceValue);
+            var coverQuantity = AsPositive(st.FaceValue);
+            var currentCarryingValueTotal = AsPositive(bookingInfo.BookValue);
+            var carryingValueOfCoveredPortion = totalShortFaceBeforeCover > 0
+                ? (coverQuantity / totalShortFaceBeforeCover) * currentCarryingValueTotal
+                : 0m;
+            var coverCleanCost = coverQuantity * (st.Price / 100m);
+            var shortCarryingComponent = carryingValueOfCoveredPortion - coverQuantity;
+            var gainOnCover = carryingValueOfCoveredPortion - coverCleanCost;
+
+            var shortHoldingAccount = !string.IsNullOrEmpty(glMapping.ShortSaleHoldingAccount)
+                ? glMapping.ShortSaleHoldingAccount
+                : glMapping.PorLAccount;
+
+            if (shortCarryingComponent > 0)
             {
                 journal.AddDebitEntry(new()
                 {
-                    debitAccountNumber = glMapping.Discount_PremiumAccount,
-                    debitAmount = AsPositive(calc.DiscountPremiumAmount),
-                    debitNarration = $"Discount/premium for shot buy {bookingInfo.SecurityName}{Suf(bookingInfo, "B")}",
-
+                    debitAccountNumber = shortHoldingAccount,
+                    debitAmount = shortCarryingComponent,
+                    debitNarration = $"Short Sale Holding reversal for short buy {bookingInfo.SecurityName}{Suf(bookingInfo, "B")}"
                 });
             }
-
-            else if(calc.DiscountPremiumAmount != 0)
+            else if (shortCarryingComponent < 0)
             {
                 journal.AddCreditEntry(new()
                 {
-                    creditAccountNumber = glMapping.Discount_PremiumAccount,
-                    creditAmount = calc.DiscountPremiumAmount,
-                    creditNarration = $"Discount/premium for shot buy {bookingInfo.SecurityName}{Suf(bookingInfo, "B")}",
+                    creditAccountNumber = shortHoldingAccount,
+                    creditAmount = AsPositive(shortCarryingComponent),
+                    creditNarration = $"Short Sale Holding reversal for short buy {bookingInfo.SecurityName}{Suf(bookingInfo, "B")}"
+                });
+            }
 
+            if (gainOnCover > 0)
+            {
+                journal.AddCreditEntry(new()
+                {
+                    creditAccountNumber = glMapping.PorLAccount,
+                    creditAmount = gainOnCover,
+                    creditNarration = $"Realized gain on short cover, {bookingInfo.SecurityName}{Suf(bookingInfo, "B")}"
+                });
+            }
+            else if (gainOnCover < 0)
+            {
+                journal.AddDebitEntry(new()
+                {
+                    debitAccountNumber = glMapping.PorLAccount,
+                    debitAmount = AsPositive(gainOnCover),
+                    debitNarration = $"Realized loss on short cover, {bookingInfo.SecurityName}{Suf(bookingInfo, "B")}"
                 });
             }
 
@@ -571,17 +623,6 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
                     debitNarration = $"Accrued Interest Payable reversal for short buy {bookingInfo.SecurityName}{Suf(bookingInfo, "B")}",
                 });
             }
-
-            if(calc.MtmAdjtAmtLongSaleShortBuy != 0)
-            {
-                journal.AddCreditEntry(new()
-                {
-                    creditAccountNumber = glMapping.Mtm_Adjustment_Account,
-                    creditAmount = calc.MtmAdjtAmtLongSaleShortBuy,
-                    creditNarration = $"MTM Adjustment for short buy {bookingInfo.SecurityName}{Suf(bookingInfo, "B")}"
-                });
-            }
-        
 
             if (bookingInfo.BookingType == BookingType.CouterParty)
             {
@@ -639,12 +680,21 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
         }
 
         // SEC-284: a short position's Face Value must post to the dedicated Short Sale Face Value GL, not
-        // the long NewInvestmentAccount ("Investment Securities Face Value GL"). Falls back to the long
-        // account when the dedicated GL is not configured, so existing GL mappings keep working.
+        // the long NewInvestmentAccount ("Investment Securities Face Value GL") — posting a short there
+        // would recreate the exact long/short commingling problem the dedicated GL exists to prevent. Per
+        // spec §14/§15 ("Required GL Mapping Validation" / "No Fallback to Main Investment Securities GL")
+        // there is deliberately NO fallback: an unmapped GL must reject the transaction, not silently post
+        // to the long account. Applies to both creating/increasing a short (ShortSale) and covering one
+        // (ShortBuy) — a cover must reverse whichever account the position's face value actually lives in,
+        // and after this change no NEW short can be created without the dedicated GL configured, so the
+        // only way ShortBuy still hits an unmapped GL is a short from before this validation existed (spec
+        // §17 "Historical Positions" — those need the Finance-approved migration the spec describes, not a
+        // silent fallback).
         public static string ShortFaceValueGl(Domain.Entities.GLMapping.PortfolioCategory glMapping)
             => !string.IsNullOrWhiteSpace(glMapping.ShortSaleFaceValueAccount)
                 ? glMapping.ShortSaleFaceValueAccount
-                : glMapping.NewInvestmentAccount;
+                : throw new ValidationException(
+                    "Short Sale Face Value GL has not been configured for the selected Securities GL Mapping.");
     }
 }
 

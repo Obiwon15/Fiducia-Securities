@@ -46,6 +46,11 @@ namespace Settlement_Processor.Service.Models
         public string? SecurityCode { get; set; }
         public string? Step { get; set; }
         public string? Error { get; set; }
+        /// <summary>Serialized journal request/response, when the failure happened at the GL journal
+        /// posting step (JournalPostingService attaches these to the thrown exception's Data since it
+        /// never returns a response on failure). Null for failures at any other step.</summary>
+        public string? JournalRequest { get; set; }
+        public string? JournalResponse { get; set; }
     }
 
     /// <summary>

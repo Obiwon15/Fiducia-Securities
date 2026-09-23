@@ -52,17 +52,41 @@ namespace RetailCore_Securities_Management.Tests.Tests
         }
 
         [Fact]
-        public void AtParPosition_ReturnsEirEqualToCouponRate()
+        public void AtParPosition_EirCloseToButNotExactlyCouponRate()
         {
-            // Regression guard for the happy path: BookValue == FaceValue means the effective
-            // clean price is exactly 100 (par), so yield should equal the coupon rate.
+            // Unlike period-based YIELD, XIRR (actual-date discounting) has no "at-par EIR equals the
+            // coupon rate exactly" identity — the result depends on the real calendar length of the
+            // first coupon period plus any accrued interest folded into the dirty carrying amount, not
+            // an idealized equal period count. Independently cross-checked via manual XIRR solve on the
+            // same schedule (COUPNCDCalc: next coupons 2026-06-30 then 2026-12-31 off a 2025-12-31 last
+            // coupon; dirty anchor ≈10,003,315 including ~1 day of accrued interest) — expect ≈12.36%,
+            // close to but not equal to the 12% coupon.
             var faceValue = 10_000_000m;
             var valuationDate = new DateOnly(2026, 1, 1);
 
             var eir = BondsCalculator.ComputePortfolioEir(faceValue, faceValue, couponRate: 12m,
                 valuationDate, Maturity, interval: 2, countBasis: 1);
 
-            Assert.Equal(0.12m, eir, 4);
+            Assert.Equal(0.1236m, eir, 4);
+        }
+
+        [Fact]
+        public void MatchesExcelWorkedExample_CorrectedEirCalculation_Trade1()
+        {
+            // Sourced directly from Corrected_EIR_Calculation_1.xlsx, sheet "EIR Validation": a
+            // 14.5% semi-annual FGN Savings Bond, face 10,000,000, bought at clean price 102, last
+            // coupon 2026-09-22, settled one day later (2026-09-23, so ~1 day of accrued interest into
+            // the new coupon period), maturing 2030-09-22, Act/Act. Expected EIR (XIRR on the dirty
+            // carrying amount) ≈ 14.30256% (workbook cell 'EIR Validation'!B10).
+            var faceValue = 10_000_000m;
+            var cleanValue = faceValue * 102m / 100m; // 10,200,000 — clean BookValue, the function derives dirty internally
+            var valuationDate = new DateOnly(2026, 9, 23);
+            var maturityDate = new DateOnly(2030, 9, 22);
+
+            var eir = BondsCalculator.ComputePortfolioEir(cleanValue, faceValue, couponRate: 14.5m,
+                valuationDate, maturityDate, interval: 2, countBasis: 1);
+
+            Assert.Equal(0.143026m, eir, 4);
         }
     }
 }

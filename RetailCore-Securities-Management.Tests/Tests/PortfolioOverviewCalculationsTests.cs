@@ -93,7 +93,8 @@ namespace RetailCore_Securities_Management.Tests.Tests
             string securityName = "SEC",
             Guid? productId = null,
             DateOnly? valueDate = null,
-            MaturityProcessingStatus maturityProcessingStatus = MaturityProcessingStatus.Pending)
+            MaturityProcessingStatus maturityProcessingStatus = MaturityProcessingStatus.Pending,
+            decimal? weightedAverage = null)
         {
             var b = new SecurityBooking
             {
@@ -115,6 +116,12 @@ namespace RetailCore_Securities_Management.Tests.Tests
                 ProductType = productType,
                 ValueDate = valueDate ?? new DateOnly(2026, 6, 15),
                 MaturityProcessingStatus = maturityProcessingStatus,
+                // Mirrors PortFolioBalancing.CalculateWeightedAveragePrice / SettlementProcessor.
+                // RecalculateHoldingState: WeightedAverage is set from BookValue/FaceValue at trade time
+                // and is thereafter immune to MTM overwriting BookValue. Defaulting it here to the same
+                // ratio keeps every existing fixture self-consistent; pass weightedAverage explicitly to
+                // model a booking whose cost basis has since diverged from a (post-MTM) BookValue.
+                WeightedAverage = weightedAverage ?? (faceValue != 0m ? bookValue / faceValue * 100m : 0m),
             };
             _bookings.Add(b);
             return b;

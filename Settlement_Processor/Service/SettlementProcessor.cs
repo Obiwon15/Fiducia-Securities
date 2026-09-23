@@ -510,6 +510,16 @@ namespace Settlement_Processor.Service
                         : $"Journal posting failed for trade {trade.TransactionId}: {ex.Message}";
                     result.TradesFailed = trades.Count;
 
+                    // JournalPostingService attaches the serialized request/response to the exception's
+                    // Data on a permanent failure (it never gets to return a JournalPostResponse in that
+                    // case), so this is the only place that data is still reachable — AccountEntry.* only
+                    // ever assigns transaction.JournalPayload/JournalResponse AFTER PostJournal succeeds,
+                    // which this trade never reached.
+                    var failedRequestPayload = ex.Data.Contains("JournalRequestPayload")
+                        ? ex.Data["JournalRequestPayload"] as string : null;
+                    var failedResponsePayload = ex.Data.Contains("JournalResponsePayload")
+                        ? ex.Data["JournalResponsePayload"] as string : null;
+
                     // The trade that actually failed did NOT post to the GL — PostJournalForTrade threw
                     // before this trade was added to journalPosted, so nothing hit the ledger for it. Leave
                     // it UnSettled (not Failed) so it stays in the UI "unsettled trades" count and is retried
@@ -521,6 +531,8 @@ namespace Settlement_Processor.Service
                         trade.SettlementErrorMessage = $"Journal posting failed: {ex.Message}";
                         trade.SettlementAttemptedAt = DateTime.UtcNow;
                         trade.IsSettlementSuccessful = false;
+                        if (failedRequestPayload != null) trade.JournalPayload = failedRequestPayload;
+                        if (failedResponsePayload != null) trade.JournalResponse = failedResponsePayload;
                         await _securityTrxRepo.UpdateAsync(trade);
                     }
                     catch (Exception markEx)
@@ -532,7 +544,9 @@ namespace Settlement_Processor.Service
                         TransactionId = trade.TransactionId,
                         SecurityCode = trade.SecurityCode,
                         Step = "GL journal posting",
-                        Error = ex.Message
+                        Error = ex.Message,
+                        JournalRequest = failedRequestPayload,
+                        JournalResponse = failedResponsePayload
                     });
 
                     foreach (var posted in journalPosted)
@@ -554,7 +568,11 @@ namespace Settlement_Processor.Service
                             TransactionId = posted.TransactionId,
                             SecurityCode = posted.SecurityCode,
                             Step = "GL posted but bucket aborted — manual reconciliation",
-                            Error = $"Aborted because trade {trade.TransactionId} failed: {ex.Message}"
+                            Error = $"Aborted because trade {trade.TransactionId} failed: {ex.Message}",
+                            // This trade's OWN PostJournalForTrade already succeeded, so AccountEntry.*
+                            // already stamped these onto the entity — just surface them in the log too.
+                            JournalRequest = posted.JournalPayload,
+                            JournalResponse = posted.JournalResponse
                         });
                     }
 
@@ -1446,7 +1464,9 @@ namespace Settlement_Processor.Service
                 transactionId = f.TransactionId,
                 recordStatus = "Failed",
                 processingStep = f.Step,
-                reasonForFailure = f.Error
+                reasonForFailure = f.Error,
+                journalRequest = f.JournalRequest,
+                journalResponse = f.JournalResponse
             }).ToList();
             var failureSummary = failures.Any()
                 ? string.Join(" | ", failures.Select(f =>

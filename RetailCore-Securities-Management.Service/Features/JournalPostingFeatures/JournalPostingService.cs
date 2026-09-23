@@ -35,7 +35,8 @@ namespace RetailCore_Securities_Management.Service.Features.JournalPostingFeatur
             var baseUrl = Environment.GetEnvironmentVariable(EnvNames.journalPostingUrl);
             var url = $"{baseUrl}/postjournal";
 
-            _logger.LogInformation($" JournalPost Request: {JsonConvert.SerializeObject(model)}");
+            var requestPayload = JsonConvert.SerializeObject(model);
+            _logger.LogInformation($" JournalPost Request: {requestPayload}");
 
             for (int attempt = 1; ; attempt++)
             {
@@ -64,11 +65,16 @@ namespace RetailCore_Securities_Management.Service.Features.JournalPostingFeatur
                     continue;
                 }
 
-                // Permanent failure, or retries exhausted — preserve the original error behavior.
-                if (!result.status)
-                    throw new ValidationException(result.message);
-
-                throw new ValidationException($"{result.data.ErrorMessage} {string.Join(",", result.data?.errors?.Values.SelectMany(e => e).Select(er => er).ToArray())}");
+                // Permanent failure, or retries exhausted — preserve the original error behavior, but carry
+                // the serialized request/response on the exception (Exception.Data) so a caller that never
+                // gets a JournalPostResponse back (e.g. SettlementProcessor's catch block) can still persist
+                // what was actually sent/received instead of losing it on the failure path.
+                var exception = !result.status
+                    ? new ValidationException(result.message)
+                    : new ValidationException($"{result.data.ErrorMessage} {string.Join(",", result.data?.errors?.Values.SelectMany(e => e).Select(er => er).ToArray())}");
+                exception.Data["JournalRequestPayload"] = requestPayload;
+                exception.Data["JournalResponsePayload"] = JsonConvert.SerializeObject(result);
+                throw exception;
             }
         }
     }
