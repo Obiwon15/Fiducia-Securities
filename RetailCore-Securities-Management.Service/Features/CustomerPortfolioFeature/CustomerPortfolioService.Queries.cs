@@ -240,8 +240,14 @@ namespace RetailCore_Securities_Management.Service.Features.CustomerPortfolioFea
 
             var rows = pagedResult.Select(t => new CustomerPortfolioTradeHistoryRow
             {
-                TradeType = (t.BookingTransactionType == BookingTransactionType.Sell || t.TradeDirection == TradeDirection.Sell)
-                    ? "Sell" : t.BookingTransactionType.ToString(),
+                // CASA customer trades store the TREASURY's side on BookingTransactionType/TradeDirection
+                // (an FE Buy is the treasury buying FROM the customer); this is a customer-facing trade
+                // list, so it must show the customer's own side (CustomerTransactionType) — same fix as
+                // MapSubAccountInstrumentTradeHistoryRow / GetTradeDetails / GetSubAccountInstruments.
+                TradeType = t.IsCasaCustomerTrade && t.CustomerTransactionType.HasValue
+                    ? (t.CustomerTransactionType == BookingTransactionType.Sell ? "Sell" : "Buy")
+                    : ((t.BookingTransactionType == BookingTransactionType.Sell || t.TradeDirection == TradeDirection.Sell)
+                        ? "Sell" : t.BookingTransactionType.ToString()),
                 TransactionId = t.TransactionId,
                 SecurityName = t.SecurityName,
                 Holdings = Math.Abs(t.FaceValue),

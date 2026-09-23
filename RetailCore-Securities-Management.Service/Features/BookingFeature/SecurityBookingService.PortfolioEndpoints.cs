@@ -771,15 +771,21 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
             var allTxns = (await _repoSecurityTransaction.GetAsync(
                 t => t.SubAccountId == subAccountIdText)).ToList();
 
-            // Trade types — classify by direction / transaction type
+            // Trade types — classify by direction / transaction type. CASA customer trades store the
+            // TREASURY's side on BookingTransactionType/TradeDirection (an FE Buy is the treasury buying
+            // FROM the customer, i.e. the customer is selling) — this view is customer-facing, so it must
+            // classify by the customer's own side (CustomerTransactionType) for those trades, matching the
+            // same fix already applied to GetTradeDetails / MapSubAccountInstrumentTradeHistoryRow.
             var buyTxns = allTxns
-                .Where(t => t.BookingTransactionType == BookingTransactionType.Buy
-                         || t.TradeDirection == TradeDirection.Buy)
+                .Where(t => t.IsCasaCustomerTrade && t.CustomerTransactionType.HasValue
+                    ? t.CustomerTransactionType == BookingTransactionType.Buy
+                    : (t.BookingTransactionType == BookingTransactionType.Buy || t.TradeDirection == TradeDirection.Buy))
                 .ToList();
 
             var sellTxns = allTxns
-                .Where(t => t.BookingTransactionType == BookingTransactionType.Sell
-                         || t.TradeDirection == TradeDirection.Sell)
+                .Where(t => t.IsCasaCustomerTrade && t.CustomerTransactionType.HasValue
+                    ? t.CustomerTransactionType == BookingTransactionType.Sell
+                    : (t.BookingTransactionType == BookingTransactionType.Sell || t.TradeDirection == TradeDirection.Sell))
                 .ToList();
 
             // Apply date filter by ValueDate

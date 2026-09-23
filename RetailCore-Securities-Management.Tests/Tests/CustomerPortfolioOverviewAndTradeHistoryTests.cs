@@ -46,6 +46,9 @@ namespace RetailCore_Securities_Management.Tests.Tests
                 .ReturnsAsync((Expression<Func<CustomerPortfolio, bool>> pred) =>
                     _customers.AsQueryable().FirstOrDefault(pred));
 
+            _customerRepo.Setup(r => r.GetByIdAsync(It.IsAny<Guid>()))
+                .ReturnsAsync((Guid id) => _customers.FirstOrDefault(c => c.Id == id));
+
             _repoSubAccount.Setup(r => r.GetAllQueryable(
                     It.IsAny<Expression<Func<SubAccount, bool>>>(),
                     It.IsAny<Func<IQueryable<SubAccount>, IOrderedQueryable<SubAccount>>>(),
@@ -199,6 +202,34 @@ namespace RetailCore_Securities_Management.Tests.Tests
 
             var filter = new SubAccountInstrumentTradeHistoryFilter { Page = 1, Page_Size = 10 };
             var result = await _service.GetSubAccountInstrumentTradeHistory(subAccountId, "INSTR-CODE-001", filter);
+
+            Assert.Equal(expected, Assert.Single(result.Results).TradeType);
+        }
+
+        [Theory]
+        // CASA trades: the customer's side (CustomerTransactionType), not the stored treasury side.
+        [InlineData(true,  BookingTransactionType.Buy,  TradeDirection.Buy,  BookingTransactionType.Sell, "Sell")]
+        [InlineData(true,  BookingTransactionType.Sell, TradeDirection.Sell, BookingTransactionType.Buy,  "Buy")]
+        // Non-CASA trades: unchanged — CustomerTransactionType is ignored.
+        [InlineData(false, BookingTransactionType.Buy,  TradeDirection.Buy,  BookingTransactionType.Sell, "Buy")]
+        [InlineData(false, BookingTransactionType.Sell, TradeDirection.Sell, BookingTransactionType.Buy,  "Sell")]
+        public async Task Portfolio_trade_history_TradeType_uses_customer_side_for_casa_trades_only(
+            bool isCasa, BookingTransactionType type, TradeDirection direction,
+            BookingTransactionType customerType, string expected)
+        {
+            var portfolioId = Guid.NewGuid();
+            _customers.Add(new CustomerPortfolio { Id = portfolioId, FirstName = "A", LastName = "B", CustomerId = "C-1" });
+            _transactions.Add(new SecurityTransaction
+            {
+                CustomerPortfolioId = portfolioId.ToString(),
+                IsCasaCustomerTrade = isCasa,
+                BookingTransactionType = type,
+                TradeDirection = direction,
+                CustomerTransactionType = customerType
+            });
+
+            var filter = new CustomerPortfolioTradeHistoryFilter { Page = 1, Page_Size = 10 };
+            var result = await _service.GetTradeHistory(portfolioId, filter);
 
             Assert.Equal(expected, Assert.Single(result.Results).TradeType);
         }
