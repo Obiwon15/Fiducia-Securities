@@ -435,6 +435,21 @@ namespace RetailCore_Securities_Management.Tests.Tests
         }
 
         [Fact]
+        public async Task Approve_GeneratesJournalPostingReference_SameFormatAsCounterparty()
+        {
+            // Same shape as SecurityBookingRequestService.GenerateJournalPostId's counterparty format:
+            // {InstrumentType}-{TxnTypeCode}-{BearingTypeCode}-{initials}-{yyyyMMddHHmmss}. Previously
+            // CustomerTradeService never set this at all, leaving the column null for every CASA trade.
+            _portfolio = new CustomerPortfolio { Id = _cpId, CustomerId = "CUST-123", AccountNumber = "00", AccountName = "Stanbic IBTC Bank" };
+
+            // Incoming Sell -> CASA direction reversal -> processed as Buy ("B").
+            await Approve(Model(BookingTransactionType.Sell));
+
+            Assert.NotNull(_addedTx.JournalPostingReference);
+            Assert.Matches(@"^FGN_Bonds-B-IB-SIB-\d{14}$", _addedTx.JournalPostingReference);
+        }
+
+        [Fact]
         public async Task SwitchedTradeRef_FollowsSwitchedType()
         {
             _existingHolding = BuildHolding(faceValue: 2_000_000m, acquisitionCost: 2_000_000m);

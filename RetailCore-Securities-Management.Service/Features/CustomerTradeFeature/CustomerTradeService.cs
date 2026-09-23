@@ -9,6 +9,7 @@ using RetailCore_Securities_Management.Service.Features.AccountEntryFeature;
 using RetailCore_Securities_Management.Service.Features.ActivityLogFeatures;
 using RetailCore_Securities_Management.Service.Features.BondCalculationFeature;
 using RetailCore_Securities_Management.Service.Features.BondCalculationFeature.Model;
+using RetailCore_Securities_Management.Service.Features.BookingFeature;
 using RetailCore_Securities_Management.Service.Features.BookingFeature.Models;
 using System.ComponentModel.DataAnnotations;
 using System.Text.Json;
@@ -134,9 +135,25 @@ namespace RetailCore_Securities_Management.Service.Features.CustomerTradeFeature
                 if (isFuture)
                     await SubAccountChecks(model.SubAccountId!.Value, model.FaceValue!.Value, effectiveType);
 
+            // Same reference format as the counterparty flow (SecurityBookingRequestService.
+            // GenerateJournalPostId): {InstrumentType}-{TxnTypeCode}-{BearingTypeCode}-{initials}-{timestamp}.
+            // A CASA trade has no SecurityBooking tied to the customer (treasuryBooking is the bank's own
+            // aggregate position, not the customer's), so the identifier comes from the customer's own
+            // account name instead of booking.CounterPartyName.
+            var customerPortfolio = await _customerPortfolioRepo.GetByIdAsync(model.CustomerPortfolioId!.Value);
+            var customerIdentifierName = !string.IsNullOrWhiteSpace(customerPortfolio?.AccountName)
+                ? customerPortfolio.AccountName
+                : $"{customerPortfolio?.FirstName} {customerPortfolio?.LastName}";
+            // effectiveType (not the raw FE-facing model.BookingTransactionType), matching tradeRef just
+            // below: the reference should describe which side actually got posted (CustomerTrade_Buy vs
+            // _Sell), and CASA direction is reversed from what the FE sent.
+            var journalPostingReference = SecurityBookingRequestService.GenerateJournalPostId(
+                effectiveType, product, customerIdentifierName);
+
             var st = new SecurityTransaction
             {
                 SecurityBookingId        = treasuryBooking.Id,
+                JournalPostingReference  = journalPostingReference,
                 SecurityBookingRequestId = request.Id,
                 BookingType              = BookingType.Customer,
                 BookingTransactionType   = model.BookingTransactionType,
