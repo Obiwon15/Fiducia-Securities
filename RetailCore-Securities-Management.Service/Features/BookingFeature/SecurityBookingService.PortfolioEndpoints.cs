@@ -1054,9 +1054,28 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
             var latestPrice = (await _repoMtmInstrument.GetAsync(m => m.InstrumentName == booking.SecurityName))
                 .OrderByDescending(m => m.RevaluationDate)
                 .FirstOrDefault()?.NewPrice;
-            var mv = latestPrice is decimal qp && qp > 0
-                ? booking.FaceValue * qp / 100m
-                : bv + booking.Mtm_Adjustment_Amount;
+            decimal mv;
+            decimal unrealizedPnl;
+            if (latestPrice is decimal qp && qp > 0)
+            {
+                mv = booking.FaceValue * qp / 100m;
+                // Cumulative unrealized P&L/OCI since the position was opened: fair value vs. current
+                // amortized cost basis (FaceValue + Premium - Discount). booking.Mtm_Adjustment_Amount is
+                // NOT this figure for a long position — per the EOD Fair Value Valuation PRD (§7.1/§9),
+                // FVPL's carrying amount resets to fair value every valuation cycle, so that field only
+                // ever holds the latest run's single-day movement (correct for GL posting, wrong for this
+                // display, which is why it disagreed with the Valuation History tab). Shorts are excluded:
+                // §7.2 defines short P&L as a period-over-period fair-value delta, not vs. cost basis,
+                // which is what Mtm_Adjustment_Amount already correctly holds for a short.
+                unrealizedPnl = booking.FaceValue >= 0
+                    ? mv - (booking.FaceValue + booking.Premium - booking.Discount)
+                    : booking.Mtm_Adjustment_Amount;
+            }
+            else
+            {
+                mv = bv + booking.Mtm_Adjustment_Amount;
+                unrealizedPnl = booking.Mtm_Adjustment_Amount;
+            }
 
             var response = new InstrumentDetailResponse
             {
@@ -1076,7 +1095,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                 CleanPrice = Math.Round(booking.Price, 12), // was 4
                 DirtyPrice = Math.Round(booking.DirtyPrice, 12), // was 4
                 AccruedInterest = Math.Round(booking.AccruedInterest, 12),
-                UnrealizedPLOrOCI = Math.Round(booking.Mtm_Adjustment_Amount, 12),
+                UnrealizedPLOrOCI = Math.Round(unrealizedPnl, 12),
                 PremiumDiscountRemaining = Math.Round(booking.Discount_Premium, 12),
                 WeightedAverageEIR = Math.Round(booking.PortfolioEIR, 12), // was 4
                 WeightedAverageCost = WaPriceOf(booking),   // per-position: short shows its sale-price WA
@@ -1274,29 +1293,75 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
             var total = days.Count;
             var paged = days.Skip((page - 1) * pageSize).Take(pageSize);
 
+            // Same cumulative formula as GetInstrumentDetail's card (fair value vs. cost basis), kept
+            // consistent so the two views can never disagree for the same booking. Longs only — see the
+            // card's comment on why shorts keep using the stored MtmAdjustmentAmount (a period delta).
+            var costBasis = booking.FaceValue + booking.Premium - booking.Discount;
+            var isLong = booking.FaceValue >= 0;
+            var sortedPricedDates = mtmByDate.Keys.OrderBy(x => x).ToList();
+
             var rows = paged.Select(d =>
-                mtmByDate.TryGetValue(d, out var m) && m.NewPrice.HasValue
-                    ? new ValuationHistoryRow
+            {
+                if (mtmByDate.TryGetValue(d, out var m) && m.NewPrice.HasValue)
+                {
+                    // Same fix as GetInstrumentDetail's MvOf-style lookup: prefer that day's quoted
+                    // clean price over bv + movement, which double-counts once MTM has fair-valued
+                    // BookValue for FVPL. m.NewPrice.HasValue is already guaranteed by the branch guard.
+                    var hasValidPrice = m.NewPrice!.Value > 0;
+                    var fairValue = hasValidPrice ? booking.FaceValue * m.NewPrice.Value / 100m : bv;
+                    var unrealizedPnl = hasValidPrice && isLong ? fairValue - costBasis : m.MtmAdjustmentAmount;
+                    return new ValuationHistoryRow
                     {
                         Date = d,
                         DailyPrice = m.NewPrice,
-                        // Same fix as GetInstrumentDetail's MvOf-style lookup: prefer that day's quoted
-                        // clean price over bv + movement, which double-counts once MTM has fair-valued
-                        // BookValue for FVPL. m.NewPrice.HasValue is already guaranteed by the branch guard.
-                        MarketValue = m.NewPrice!.Value > 0
-                            ? Math.Round(booking.FaceValue * m.NewPrice.Value / 100m, 12)
-                            : Math.Round(bv + m.MtmAdjustmentAmount, 12),
+                        MarketValue = Math.Round(fairValue, 12),
                         PriceExceptionsLog = "Okay",
-                        UnrealizedPLOrOCI = Math.Round(m.MtmAdjustmentAmount, 12)
+                        UnrealizedPLOrOCI = Math.Round(unrealizedPnl, 12)
+                    };
+                }
+
+                // No price was uploaded for this day, so nothing was valued/posted — but the row must
+                // still show that day's HISTORICAL value, not today's live booking state, which drifts
+                // every time a later EOD run updates BookValue (the same past row would silently change
+                // value on every reload). Forward-fill from the last actual priced day at or before this
+                // one; before the instrument's first-ever price, the position simply sits at cost.
+                if (isLong)
+                {
+                    var priorPriced = sortedPricedDates.Where(pd => pd <= d).ToList();
+                    if (priorPriced.Count > 0 &&
+                        mtmByDate.TryGetValue(priorPriced[^1], out var lastM) &&
+                        lastM.NewPrice is decimal lp && lp > 0)
+                    {
+                        var fairValue = booking.FaceValue * lp / 100m;
+                        return new ValuationHistoryRow
+                        {
+                            Date = d,
+                            DailyPrice = null,
+                            MarketValue = Math.Round(fairValue, 12),
+                            PriceExceptionsLog = "No price updated",
+                            UnrealizedPLOrOCI = Math.Round(fairValue - costBasis, 12)
+                        };
                     }
-                    : new ValuationHistoryRow
+
+                    return new ValuationHistoryRow
                     {
                         Date = d,
                         DailyPrice = null,
-                        MarketValue = Math.Round(bv, 12),
+                        MarketValue = Math.Round(costBasis, 12),
                         PriceExceptionsLog = "No price updated",
                         UnrealizedPLOrOCI = 0m
-                    }).ToList();
+                    };
+                }
+
+                return new ValuationHistoryRow
+                {
+                    Date = d,
+                    DailyPrice = null,
+                    MarketValue = Math.Round(bv, 12),
+                    PriceExceptionsLog = "No price updated",
+                    UnrealizedPLOrOCI = 0m
+                };
+            }).ToList();
 
             return new AppResponse<ValuationHistoryTabResponse>(new ValuationHistoryTabResponse
             {

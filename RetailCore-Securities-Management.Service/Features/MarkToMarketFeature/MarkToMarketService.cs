@@ -373,63 +373,12 @@ namespace RetailCore_Securities_Management.Service.Features.MarkToMarketFeature
                     }
                 }
 
-                // Calculate the change in MTM adjustment
-                if (bookingRecord is null)
-                    continue;
-
-                // var mtmAdjustmentChange = product.MtmAdjustmentAmount - bookingRecord.Mtm_Adjustment_Amount;
-
-                // if (product.ProductType == ProductType.InterestBearing)
-                // {
-                //     var calc = _calculator.AllBondCalc(new()
-                //     {
-                //         CleanPrice = product.NewPrice,
-                //         FaceValue = bookingRecord.Position,
-                //         CouponRate = productRepo.CouponRate,
-                //         Interval = productRepo.CouponFrequency,
-                //         ValueDate = product.RevaluationDate,
-                //         MaturityDate = productRepo.MaturityDate,
-                //
-                //     }).Data;
-                //
-                //     bookingRecord.Price = product.NewPrice.Value;
-                //     bookingRecord.ValueDate = product.RevaluationDate;
-                //     bookingRecord.AccruedInterest = calc.AccruedInterest;
-                //     bookingRecord.DirtyPrice = calc.DirtyPrice;
-                //     bookingRecord.Yield = calc.YieldRate;
-                //     bookingRecord.Consideration = calc.BondConsideration;
-                // }
-                // else
-                // {
-                //     var calc = _discountCalc.AllTreasuryBillCalculation(new()
-                //     {
-                //         FaceValue = bookingRecord.Position,
-                //         DiscountInstrumentType = DiscountInstrubmentType.NIGPN,
-                //         Basis = productRepo.CountBasis,
-                //         DiscountRate = product.NewRate.Value,
-                //         ValueDate = product.RevaluationDate,
-                //         MaturityDate = productRepo.MaturityDate,
-                //
-                //     }).Data;
-                //
-                //     bookingRecord.DiscountRate = item.NewRate;
-                //     bookingRecord.Yield = item.NewYield.Value;
-                //     bookingRecord.ValueDate = product.RevaluationDate;
-                //     bookingRecord.AccruedInterest = calc.AccruedInterest;
-                //     bookingRecord.DirtyPrice = calc.DirtyPrice;
-                //     bookingRecord.Consideration = calc.TotalConsideration;
-                // }
-
-                // Update MTM adjustment amount in booking
-                bookingRecord.Mtm_Adjustment_Amount = markToMarketInstrument.MtmAdjustmentAmount;
-                bookingRecord.Updated_At = DateTime.UtcNow;
-
-                // if (Math.Abs(mtmAdjustmentChange) >= 0.01m)
-                // {
-                //     await PostMtmJournalEntries(bookingRecord, productRepo, product, mtmAdjustmentChange, user, token);
-                // }
-
-                await _repoBooking.UpdateAsync(bookingRecord);
+                // Approval stores the approved price and queues it for EOD valuation only — it must NOT
+                // write valuation state onto the booking (Mtm_Adjustment_Amount, BookValue, etc.). Per the
+                // MTM Price Update PRD ("No immediate valuation on upload" / "EOD-driven valuation
+                // execution"), that belongs exclusively to MarkToMarketProcessor's EOD run — which also
+                // correctly values every booking holding this instrument, not just the single
+                // largest-position one this loop arbitrarily picked above.
             }
 
             request.RequestStatus = RequestStatus.Approved;
