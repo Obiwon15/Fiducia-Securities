@@ -169,6 +169,31 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
           : 0m;
 
         /// <summary>
+        /// Weighted-average clean price for a SINGLE POSITION's booking row(s) — the group form of
+        /// <see cref="WaPriceOf(SecurityBooking)"/>, used where a position may be represented by more than
+        /// one row (e.g. an instrument-level group). Unlike <see cref="WeightedAverageCostOf"/>, this does
+        /// NOT drop shorts: it prefers the face-weighted long price when long face exists (matching
+        /// WeightedAverageCostOf for the common case), but falls back to the face-weighted SHORT sale price
+        /// when the position is net short, so a single short holding reports the same non-zero WA here as
+        /// it does per-booking via WaPriceOf(SecurityBooking) — instead of silently showing 0. Use this for
+        /// a single-instrument display; use WeightedAverageCostOf when deliberately blending cost across
+        /// multiple different instruments into one long-only aggregate.
+        /// </summary>
+        private static decimal WaPriceOf(IEnumerable<SecurityBooking> holdings)
+        {
+            var list = holdings.Where(b => b.FaceValue != 0m).ToList();
+
+            var longFace = list.Where(b => b.FaceValue > 0m).Sum(b => b.FaceValue);
+            if (longFace > 0m)
+                return Math.Round(list.Where(b => b.FaceValue > 0m).Sum(b => b.WeightedAverage * b.FaceValue) / longFace, 12);
+
+            var shortFace = list.Where(b => b.FaceValue < 0m).Sum(b => -b.FaceValue);
+            return shortFace > 0m
+                ? Math.Round(list.Where(b => b.FaceValue < 0m).Sum(b => b.WeightedAverage * -b.FaceValue) / shortFace, 12)
+                : 0m;
+        }
+
+        /// <summary>
         /// AGGREGATE weighted-average cost (clean price per 100 face) over a set of holdings:
         /// Σ(WeightedAverage_i × FaceValue_i) / Σ(FaceValue_i), restricted to long positions (FaceValue &gt; 0).
         /// Each booking's own maintained WeightedAverage (cost basis, MTM-immune — see WaPriceOf) is used
@@ -708,7 +733,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                     AccruedInterest = Math.Round(g.Sum(b => b.AccruedInterest), 12),
                     PremiumDiscount = Math.Round(g.Sum(b => b.Discount_Premium), 12),
                     AverageEIRWeighted = Math.Round(iEIR, 12), // was 4
-                    WeightedAverageCost = WeightedAverageCostOf(g),
+                    WeightedAverageCost = WaPriceOf(g),
                     LastPriceDate = latestMtm?.RevaluationDate.ToDateTime(TimeOnly.MinValue),
                     PriceSourceStatus = latestMtm?.NewPrice.HasValue == true ? "Okay" : "Missing"
                 };
@@ -751,7 +776,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                 AccruedInterest = Math.Round(holdings.Sum(b => b.AccruedInterest), 12),
                 PremiumDiscountRemaining = Math.Round(holdings.Sum(b => b.Discount_Premium), 12),
                 WeightedAverageEIR = Math.Round(avgEIR, 12), // was 4
-                WeightedAverageCost = WeightedAverageCostOf(holdings),
+                WeightedAverageCost = WaPriceOf(holdings),
                 InstrumentsCount = totalInstr,
                 UnsettledTrades = unsettledTradeCount,
                 Instruments = pagedInstr,
