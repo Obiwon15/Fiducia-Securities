@@ -6,6 +6,7 @@ using RetailCore_Securities_Management.Domain.Models;
 using RetailCore_Securities_Management.Infrastructure;
 using RetailCore_Securities_Management.Service.Exceptions;
 using RetailCore_Securities_Management.Service.Features.ActivityLogFeatures;
+using RetailCore_Securities_Management.Service.Features.BookingFeature;
 using RetailCore_Securities_Management.Service.Features.SubPortfolioFeature.Models;
 using RetailCore_Securities_Management.Service.Util;
 using System.ComponentModel.DataAnnotations;
@@ -119,6 +120,7 @@ namespace RetailCore_Securities_Management.Service.Features.SubPortfolioFeature
 
             var hasHistoricalTrades = await HasHistoricalTrades(id);
             var hasActivePositions = await HasActivePositions(id);
+            var liveFaceValue = await LiveFaceValueBySubPortfolio(new[] { id });
 
             var details = new SubPortfolioDetailsModel
             {
@@ -130,7 +132,8 @@ namespace RetailCore_Securities_Management.Service.Features.SubPortfolioFeature
                 Status = subPortfolio.Status,
                 Description = subPortfolio.Description,
                 Created_At = subPortfolio.Created_At,
-                FaceValue = subPortfolio.TotalFaceValue,
+                //FaceValue = subPortfolio.TotalFaceValue,
+                FaceValue = liveFaceValue.GetValueOrDefault(subPortfolio.Id),
                 ProfitOrLossOnMTM = subPortfolio.TotalUnrealisedGainLoss,
                 Updated_At = subPortfolio.Updated_At,
                 Created_By = subPortfolio.Created_By,
@@ -252,6 +255,8 @@ namespace RetailCore_Securities_Management.Service.Features.SubPortfolioFeature
                 .Take(pageSize)
                 .ToList();
 
+            var liveFaceValue = await LiveFaceValueBySubPortfolio(subPortfolios.Select(sp => sp.Id).ToList());
+
             var details = subPortfolios.Select(sp => new SubPortfolioDetailsModel
             {
                 Id = sp.Id,
@@ -261,7 +266,8 @@ namespace RetailCore_Securities_Management.Service.Features.SubPortfolioFeature
                 SubPortfolioCurrency = sp.SubPortfolioCurrency,
                 Status = sp.Status,
                 Description = sp.Description,
-                FaceValue = sp.TotalFaceValue,
+                //FaceValue = sp.TotalFaceValue,
+                FaceValue = liveFaceValue.GetValueOrDefault(sp.Id),
                 ProfitOrLossOnMTM = sp.TotalUnrealisedGainLoss,
                 Created_At = sp.Created_At,
                 Updated_At = sp.Updated_At,
@@ -312,10 +318,16 @@ namespace RetailCore_Securities_Management.Service.Features.SubPortfolioFeature
 
         public async Task<AppResponse<List<SubPortfolioDetailsModel>>> GetSubPortfoliosByClassification(Portfolio_Type_Category classification)
         {
-            var subPortfolios = await _repo.GetAllQueryable(x => 
-                x.PortfolioCategory == classification && 
+            //var subPortfolios = await _repo.GetAllQueryable(x =>
+            //    x.PortfolioCategory == classification &&
+            //    !x.Deleted &&
+            //    x.Status == SubPortfolioStatus.Active);
+            var subPortfolios = (await _repo.GetAllQueryable(x =>
+                x.PortfolioCategory == classification &&
                 !x.Deleted &&
-                x.Status == SubPortfolioStatus.Active);
+                x.Status == SubPortfolioStatus.Active)).ToList();
+
+            var liveFaceValue = await LiveFaceValueBySubPortfolio(subPortfolios.Select(sp => sp.Id).ToList());
 
             var details = subPortfolios.Select(sp => new SubPortfolioDetailsModel
             {
@@ -327,7 +339,8 @@ namespace RetailCore_Securities_Management.Service.Features.SubPortfolioFeature
                 Status = sp.Status,
                 Description = sp.Description,
                 Created_At = sp.Created_At,
-                FaceValue = sp.TotalFaceValue,
+                //FaceValue = sp.TotalFaceValue,
+                FaceValue = liveFaceValue.GetValueOrDefault(sp.Id),
                 ProfitOrLossOnMTM = sp.TotalUnrealisedGainLoss,
                 Updated_At = sp.Updated_At,
                 Created_By = sp.Created_By,
@@ -337,6 +350,37 @@ namespace RetailCore_Securities_Management.Service.Features.SubPortfolioFeature
 
             return new AppResponse<List<SubPortfolioDetailsModel>>(details, "Sub-portfolios retrieved successfully", null);
         }
+
+        /// <summary>
+        /// Face value per sub-portfolio, computed live from its bookings instead of the stored
+        /// SubPortfolio.TotalFaceValue (which only EOD jobs write), so a trade shows immediately.
+        /// Same rule as the sub-portfolio drill-down (SecurityBookingService.GetSubPortfolioDetail):
+        /// only position bookings count (not ThirdParty / SoloTrade / Settlement rows, not closed
+        /// Sells, not fully-flat positions), each at settled + pending face (TotalFaceOf).
+        /// One query for all requested sub-portfolios.
+        /// </summary>
+        private async Task<Dictionary<Guid, decimal>> LiveFaceValueBySubPortfolio(ICollection<Guid> subPortfolioIds)
+        {
+            if (subPortfolioIds.Count == 0) return new Dictionary<Guid, decimal>();
+
+            var bookings = (await _repoBooking.GetAllQueryable(b =>
+                    b.SubPortfolioId.HasValue && subPortfolioIds.Contains(b.SubPortfolioId.Value)))
+                .ToList();
+
+            return bookings
+                .Where(IsSubPortfolioHolding)
+                .GroupBy(b => b.SubPortfolioId!.Value)
+                .ToDictionary(g => g.Key, g => Math.Round(g.Sum(SecurityBookingService.TotalFaceOf), 12));
+        }
+
+        // Mirrors the holdings filter in SecurityBookingService.GetSubPortfolioDetail.
+        private static bool IsSubPortfolioHolding(SecurityBooking b) =>
+            b.BookingTransactionType != BookingTransactionType.ThirdParty
+            && b.BookingTransactionType != BookingTransactionType.SoloTrade
+            && b.BookingTransactionType != BookingTransactionType.Settlement
+            && (b.BookingTransactionType != BookingTransactionType.Sell || b.FaceValue != 0m)
+            && (b.FaceValue != 0m || b.BookValue != 0m || b.Consideration != 0m
+                || b.MaturityProcessingStatus == MaturityProcessingStatus.Completed);
 
         private async Task<bool> HasHistoricalTrades(Guid subPortfolioId)
         {

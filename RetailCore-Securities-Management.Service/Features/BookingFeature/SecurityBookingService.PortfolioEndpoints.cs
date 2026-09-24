@@ -204,7 +204,9 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                 : (b.SettlementStatus == SettlementStatus.UnSettled ? b.FaceValue : 0m);
 
         /// <summary>Total position face value = settled + pending.</summary>
-        private static decimal TotalFaceOf(SecurityBooking b) => SettledFaceOf(b) + PendingFaceOf(b);
+        //private static decimal TotalFaceOf(SecurityBooking b) => SettledFaceOf(b) + PendingFaceOf(b);
+        // internal: also used by SubPortfolioService so the sub-portfolio list shows the same face value.
+        internal static decimal TotalFaceOf(SecurityBooking b) => SettledFaceOf(b) + PendingFaceOf(b);
 
         /// <summary>Settled book value: BookValue holds the settled cost (0 for a pending-only booking).</summary>
         private static decimal SettledBookOf(SecurityBooking b) =>
