@@ -506,6 +506,126 @@ namespace RetailCore_Securities_Management.Tests.Tests
             Assert.Equal(13_123.74m, booking.AccruedInterest);
         }
 
+        // ════════════════════════════════════════════════════════════════
+        // Monthly Actual/Actual (ICMA): the monthly coupon accrues over the ACTUAL days of its coupon
+        // period, and the days of a period sum to exactly the contractual coupon.
+        // ₦1,000,000 face at 14% → monthly coupon 1,000,000 × 0.14 / 12 = 11,666.67.
+        // Maturity on the 31st, so coupon dates clamp: 31-Jan, 28/29-Feb, 31-Aug, 30-Sep, 31-Oct …
+        // ════════════════════════════════════════════════════════════════
+
+        private const decimal MonthlyCoupon = 11_666.67m;
+
+        private Product BuildMonthlyActualActualProduct()
+        {
+            var product = BuildProduct(new DateOnly(2029, 12, 31), couponRate: 14m);
+            product.CountBasis = CountBasis.Actual_Actual;
+            product.CouponFrequency = SecurityPurchaseIntervals.Monthly;
+            return product;
+        }
+
+        /// <summary>
+        /// Runs the engine once per calendar day over (lastCoupon, throughDate] — the way EOD accrues —
+        /// and returns every day's DailyCouponAccrual in order. Each run sees the previous day as its last
+        /// accrual, so exactly one day is accrued per run.
+        /// </summary>
+        private async Task<List<decimal>> AccrueDaily(DateOnly lastCoupon, DateOnly throughDate)
+        {
+            var booking = BuildBooking(faceValue: 1_000_000m, bookValue: 1_000_000m, portfolioEir: 0m);
+            WireCommon(booking, BuildMonthlyActualActualProduct(), gl: BuildGlMapping());
+
+            for (var d = lastCoupon.AddDays(1); d <= throughDate; d = d.AddDays(1))
+            {
+                WirePriorAccrual(d.AddDays(-1));
+                await _service.ProcessAsync(BuildRequest(d));
+            }
+            return _capturedEodRecords.OrderBy(r => r.AccrualDate).Select(r => r.DailyCouponAccrual).ToList();
+        }
+
+        [Theory]
+        // last coupon,   next coupon,     days in period
+        [InlineData(2026,  1, 31, 2026,  2, 28, 28)] // 28-day February
+        [InlineData(2028,  1, 31, 2028,  2, 29, 29)] // 29-day leap-year February
+        [InlineData(2026,  8, 31, 2026,  9, 30, 30)] // 30-day month
+        [InlineData(2026,  9, 30, 2026, 10, 31, 31)] // 31-day month
+        public async Task MonthlyActualActual_FullCouponPeriod_SumsExactlyToContractualCoupon(
+            int lY, int lM, int lD, int nY, int nM, int nD, int daysInPeriod)
+        {
+            var daily = await AccrueDaily(new DateOnly(lY, lM, lD), new DateOnly(nY, nM, nD));
+
+            Assert.Equal(daysInPeriod, daily.Count);
+            Assert.Equal(MonthlyCoupon, daily.Sum());
+            // Every day is ~coupon / days-in-period (kobo rounding only), never ~coupon×12/365.
+            Assert.All(daily, a => Assert.InRange(a, MonthlyCoupon / daysInPeriod - 0.01m, MonthlyCoupon / daysInPeriod + 0.01m));
+        }
+
+        [Fact]
+        public async Task MonthlyActualActual_September2026_24Days_MatchesTradeLevelAccruedInterest()
+        {
+            // 31-Aug → 24-Sep-2026: 24 of 30 days. Trade-level AI (AllBondCalc) = 1,000,000 × 0.9333333333 / 100.
+            var daily = await AccrueDaily(new DateOnly(2026, 8, 31), new DateOnly(2026, 9, 24));
+
+            Assert.Equal(24, daily.Count);
+            Assert.Equal(9_333.33m, daily.Sum());
+
+            var tradeLevelPer100 = Securities.Functions.Features.Bonds.BondsCalculator.AccruedInterestCalc(
+                new DateOnly(2026, 9, 24), new DateOnly(2029, 12, 31), 0.14m, frequency: 3, basis: 1);
+            Assert.Equal(Math.Round(1_000_000m * tradeLevelPer100 / 100m, 2), daily.Sum());
+        }
+
+        [Fact]
+        public async Task MonthlyActualActual_RunningTotal_EqualsTradeLevelAccruedInterest_OnEveryDay()
+        {
+            // For each valuation date in a 31-day period, EOD cumulative accrual == trade-level AI (₦, 2 dp).
+            var lastCoupon = new DateOnly(2026, 9, 30);
+            var daily = await AccrueDaily(lastCoupon, new DateOnly(2026, 10, 31));
+
+            var running = 0m;
+            for (var i = 0; i < daily.Count; i++)
+            {
+                running += daily[i];
+                var valuationDate = lastCoupon.AddDays(i + 1);
+                if (valuationDate == new DateOnly(2026, 10, 31)) break; // coupon date: trade-level AI resets to 0
+
+                var tradeLevelPer100 = Securities.Functions.Features.Bonds.BondsCalculator.AccruedInterestCalc(
+                    valuationDate, new DateOnly(2029, 12, 31), 0.14m, frequency: 3, basis: 1);
+                Assert.Equal(Math.Round(1_000_000m * tradeLevelPer100 / 100m, 2), running);
+            }
+            Assert.Equal(MonthlyCoupon, daily.Sum()); // the coupon-date day completes the period
+        }
+
+        [Fact]
+        public async Task MonthlyActualActual_CatchUpAcrossCouponDate_SplitsDaysByTheirOwnPeriod()
+        {
+            // Fri 29-Jan-2027 → Mon 1-Feb-2027: Sat 30-Jan and Sun 31-Jan (coupon date) are in the 31-day
+            // Dec31→Jan31 period; Mon 1-Feb is day 1 of the 28-day Jan31→Feb28 period.
+            var booking = BuildBooking(faceValue: 1_000_000m, bookValue: 1_000_000m, portfolioEir: 0m);
+            WireCommon(booking, BuildMonthlyActualActualProduct(), gl: BuildGlMapping());
+            WirePriorAccrual(new DateOnly(2027, 1, 29));
+
+            await _service.ProcessAsync(BuildRequest(new DateOnly(2027, 2, 1)));
+
+            var rows = _capturedEodRecords.OrderBy(r => r.AccrualDate).ToList();
+            Assert.Equal(3, rows.Count);
+            Assert.InRange(rows[0].DailyCouponAccrual, MonthlyCoupon / 31 - 0.01m, MonthlyCoupon / 31 + 0.01m);
+            Assert.InRange(rows[1].DailyCouponAccrual, MonthlyCoupon / 31 - 0.01m, MonthlyCoupon / 31 + 0.01m);
+            Assert.InRange(rows[2].DailyCouponAccrual, MonthlyCoupon / 28 - 0.01m, MonthlyCoupon / 28 + 0.01m);
+        }
+
+        [Fact]
+        public async Task ActualActual_WithoutMonthlyFrequency_KeepsYearBasedDayFraction()
+        {
+            // Unchanged path: Actual/Actual on a non-monthly product still accrues Face × rate / 365.
+            var booking = BuildBooking(faceValue: 1_000_000m, bookValue: 1_000_000m, portfolioEir: 0m);
+            var product = BuildMonthlyActualActualProduct();
+            product.CouponFrequency = SecurityPurchaseIntervals.SemiAnnually;
+            WireCommon(booking, product, gl: BuildGlMapping());
+            WirePriorAccrual(new DateOnly(2026, 9, 23));
+
+            await _service.ProcessAsync(BuildRequest(new DateOnly(2026, 9, 24)));
+
+            Assert.Equal(Math.Round(1_000_000m * 0.14m / 365m, 2), Assert.Single(_capturedEodRecords).DailyCouponAccrual);
+        }
+
         [Fact]
         public async Task GapAboveCeiling_SkipsHoldingAndFlagsIt_NoJournalNoRowsNoBookingChange()
         {

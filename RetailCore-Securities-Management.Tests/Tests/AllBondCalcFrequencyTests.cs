@@ -65,6 +65,48 @@ namespace RetailCore_Securities_Management.Tests.Tests
             Assert.Equal(Math.Round(100m + r.AccruedInterest, 2), r.DirtyPrice, 2);
         }
 
+        // Monthly Actual/Actual worked example: 14% coupon, ₦1,000,000 face, clean 103,
+        // settlement 24-Sep-2026, last coupon 31-Aug-2026, next 30-Sep-2026 (30-day period).
+        // AI per 100 = 100 × (0.14 / 12) × 24 / 30 = 0.9333333333; AI = ₦9,333.33; dirty = 103.9333333333.
+        private static CalcInvestmentBondResponse MonthlyActActSeptember(bool isSystem)
+        {
+            var svc = new BondCalculationService(Mock.Of<IGenericRepository<Product>>());
+            return svc.AllBondCalc(new CalcInvestmentBondModel
+            {
+                ValueDate = new DateOnly(2026, 9, 24),
+                MaturityDate = new DateOnly(2029, 8, 31),
+                Interval = SecurityPurchaseIntervals.Monthly,
+                CouponRate = 14m,
+                CleanPrice = 103m,
+                FaceValue = 1_000_000m,
+                DayCountBasis = CountBasis.Actual_Actual
+            }, isSystem).Data;
+        }
+
+        [Fact]
+        public void AllBondCalc_MonthlyActualActual_September2026Example_FullPrecision()
+        {
+            var r = MonthlyActActSeptember(isSystem: true);
+
+            Assert.Equal(new DateOnly(2026, 8, 31), r.LastCouponDate);
+            Assert.Equal(new DateOnly(2026, 9, 30), r.NextCouponDate);
+            Assert.Equal(0.9333333333m, r.AccruedInterest, 10);        // per 100
+            Assert.Equal(103.9333333333m, r.DirtyPrice, 10);
+            Assert.Equal(9_333.33m, Math.Round(r.CouponReceivable, 2)); // ₦ accrued on ₦1,000,000
+            Assert.Equal(1_039_333.33m, Math.Round(r.BondConsideration, 2));
+        }
+
+        [Fact]
+        public void AllBondCalc_MonthlyActualActual_September2026Example_ApiRounding()
+        {
+            var r = MonthlyActActSeptember(isSystem: false);
+
+            Assert.Equal(0.93m, r.AccruedInterest);
+            Assert.Equal(103.93m, r.DirtyPrice);
+            Assert.Equal(9_333.33m, r.CouponReceivable);
+            Assert.Equal(1_039_333.33m, r.BondConsideration);
+        }
+
         [Fact]
         public void AllBondCalc_NoCouponRate_AccruedInterestIsZero_ByDesign()
         {

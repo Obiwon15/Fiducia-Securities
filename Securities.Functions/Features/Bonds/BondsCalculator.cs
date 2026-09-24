@@ -9,7 +9,9 @@ namespace Securities.Functions.Features.Bonds
             if (!CouponDates.IsExcelFrequency(frequency))
             {
                 var lastCoupon = CouponDates.COUPPCDCalc(valueDate, maturityDate, frequency, basis);
-                return MonthlyAccruedInterest(lastCoupon, valueDate, rate, basis);
+                var nextCoupon = CouponDates.COUPNCDCalc(valueDate, maturityDate, frequency, basis);
+                //return MonthlyAccruedInterest(lastCoupon, valueDate, rate, basis);
+                return MonthlyAccruedInterest(lastCoupon, nextCoupon, valueDate, rate, basis);
             }
 
             var nextCouponDate = CouponDates.COUPNCDCalc(valueDate, maturityDate, frequency, basis);
@@ -31,15 +33,27 @@ namespace Securities.Functions.Features.Bonds
         // Accrued interest per 100 par from the last coupon date to the value date, using the (already
         // mapped) Excel day-count basis: 1 = Actual/Actual, 2 = Actual/360, 3 = Actual/365, 4 = 30/360
         // (European). Same par=100 scale as Financial.AccrInt.
-        private static decimal MonthlyAccruedInterest(DateOnly lastCoupon, DateOnly valueDate, decimal rate, int basis)
+        // Actual/Actual is ICMA-style, like Financial.AccrInt for 1/2/4: one period's coupon
+        // (rate / 12 — only Monthly reaches this fallback) × days since the last coupon / actual days
+        // in THIS coupon period (28/29/30/31), so a full period accrues exactly one monthly coupon.
+        private static decimal MonthlyAccruedInterest(DateOnly lastCoupon, DateOnly nextCoupon, DateOnly valueDate, decimal rate, int basis)
         {
             if (valueDate <= lastCoupon) return 0m;
             var actualDays = valueDate.DayNumber - lastCoupon.DayNumber;
+
+            if (basis == 1)
+            {
+                var daysInCouponPeriod = nextCoupon.DayNumber - lastCoupon.DayNumber;
+                return daysInCouponPeriod > 0
+                    ? 100m * (rate / 12m) * actualDays / daysInCouponPeriod
+                    : 0m;
+            }
+
             decimal dayFraction = basis switch
             {
                 2 => actualDays / 360m,                                                // Actual/360
                 4 => Days360European(lastCoupon, valueDate) / 360m,                     // 30/360
-                1 => actualDays / (DateTime.IsLeapYear(valueDate.Year) ? 366m : 365m),  // Actual/Actual
+                //1 => actualDays / (DateTime.IsLeapYear(valueDate.Year) ? 366m : 365m),  // Actual/Actual
                 _ => actualDays / 365m                                                  // Actual/365 (3) + default
             };
             return 100m * rate * dayFraction;
