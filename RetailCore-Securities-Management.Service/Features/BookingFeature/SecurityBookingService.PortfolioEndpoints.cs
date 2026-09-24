@@ -208,6 +208,20 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
         // internal: also used by SubPortfolioService so the sub-portfolio list shows the same face value.
         internal static decimal TotalFaceOf(SecurityBooking b) => SettledFaceOf(b) + PendingFaceOf(b);
 
+        // ── Customer's side of a trade (customer sub-account views) ───────────────
+        // A CASA customer trade stores the TREASURY's side on BookingTransactionType / TradeDirection
+        // (an FE Buy is the treasury buying FROM the customer), and the customer's own side on
+        // CustomerTransactionType — use that for CASA trades. Every other trade keeps the existing rule.
+        private static bool IsCustomerBuy(SecurityTransaction t) =>
+            t.IsCasaCustomerTrade && t.CustomerTransactionType.HasValue
+                ? t.CustomerTransactionType == BookingTransactionType.Buy
+                : t.BookingTransactionType == BookingTransactionType.Buy || t.TradeDirection == TradeDirection.Buy;
+
+        private static bool IsCustomerSell(SecurityTransaction t) =>
+            t.IsCasaCustomerTrade && t.CustomerTransactionType.HasValue
+                ? t.CustomerTransactionType == BookingTransactionType.Sell
+                : t.BookingTransactionType == BookingTransactionType.Sell || t.TradeDirection == TradeDirection.Sell;
+
         /// <summary>Settled book value: BookValue holds the settled cost (0 for a pending-only booking).</summary>
         private static decimal SettledBookOf(SecurityBooking b) =>
             b.SettlementStatus == SettlementStatus.Settled ? BvOf(b) : 0m;
@@ -778,17 +792,21 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
             // FROM the customer, i.e. the customer is selling) — this view is customer-facing, so it must
             // classify by the customer's own side (CustomerTransactionType) for those trades, matching the
             // same fix already applied to GetTradeDetails / MapSubAccountInstrumentTradeHistoryRow.
-            var buyTxns = allTxns
-                .Where(t => t.IsCasaCustomerTrade && t.CustomerTransactionType.HasValue
-                    ? t.CustomerTransactionType == BookingTransactionType.Buy
-                    : (t.BookingTransactionType == BookingTransactionType.Buy || t.TradeDirection == TradeDirection.Buy))
-                .ToList();
+            //var buyTxns = allTxns
+            //    .Where(t => t.IsCasaCustomerTrade && t.CustomerTransactionType.HasValue
+            //        ? t.CustomerTransactionType == BookingTransactionType.Buy
+            //        : (t.BookingTransactionType == BookingTransactionType.Buy || t.TradeDirection == TradeDirection.Buy))
+            //    .ToList();
 
-            var sellTxns = allTxns
-                .Where(t => t.IsCasaCustomerTrade && t.CustomerTransactionType.HasValue
-                    ? t.CustomerTransactionType == BookingTransactionType.Sell
-                    : (t.BookingTransactionType == BookingTransactionType.Sell || t.TradeDirection == TradeDirection.Sell))
-                .ToList();
+            //var sellTxns = allTxns
+            //    .Where(t => t.IsCasaCustomerTrade && t.CustomerTransactionType.HasValue
+            //        ? t.CustomerTransactionType == BookingTransactionType.Sell
+            //        : (t.BookingTransactionType == BookingTransactionType.Sell || t.TradeDirection == TradeDirection.Sell))
+            //    .ToList();
+            // Same rule as each instrument row (BuildSubAccountInstrumentRowFromTransactions), so the
+            // header totals always equal the sum of the rows.
+            var buyTxns = allTxns.Where(IsCustomerBuy).ToList();
+            var sellTxns = allTxns.Where(IsCustomerSell).ToList();
 
             // Apply date filter by ValueDate
             if (startDate.HasValue)
@@ -901,8 +919,12 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
             var sample = g.OrderByDescending(t => t.Updated_At).First();
             products.TryGetValue(g.Key, out var prod);
 
-            var buys  = g.Where(t => t.BookingTransactionType == BookingTransactionType.Buy  || t.TradeDirection == TradeDirection.Buy).ToList();
-            var sells = g.Where(t => t.BookingTransactionType == BookingTransactionType.Sell || t.TradeDirection == TradeDirection.Sell).ToList();
+            //var buys  = g.Where(t => t.BookingTransactionType == BookingTransactionType.Buy  || t.TradeDirection == TradeDirection.Buy).ToList();
+            //var sells = g.Where(t => t.BookingTransactionType == BookingTransactionType.Sell || t.TradeDirection == TradeDirection.Sell).ToList();
+            // Customer's side, same rule as the header: a CASA customer Buy (stored as the treasury's Sell)
+            // must add to this row, not subtract from it.
+            var buys  = g.Where(IsCustomerBuy).ToList();
+            var sells = g.Where(IsCustomerSell).ToList();
 
             var sFV = buys.Where(t => t.SettlementStatus == SettlementStatus.Settled).Sum(t => Math.Abs(t.FaceValue))
                     - sells.Where(t => t.SettlementStatus == SettlementStatus.Settled).Sum(t => Math.Abs(t.FaceValue));
