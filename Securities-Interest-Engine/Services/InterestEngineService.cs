@@ -11,6 +11,7 @@ using RetailCore_Securities_Management.Service.Features.JournalPostingFeatures;
 using RetailCore_Securities_Management.Service.Features.JournalPostingFeatures.Models;
 using RetailCore_Securities_Management.Service.Features.LoginFeature;
 using RetailCore_Securities_Management.Service.Util;
+using Securities.Functions.Features.Bonds;
 using System.Collections.Concurrent;
 using System.ComponentModel.DataAnnotations;
 using System.Globalization;
@@ -885,7 +886,10 @@ namespace Securities_Interest_Engine.Services
             foreach (var date in dates)
             {
                 var dayFraction = GetDayFraction(product.CountBasis, date.Year);
-                var coupon = Math.Round(booking.FaceValue * (couponRate / 100m) * dayFraction, 2);
+                //var coupon = Math.Round(booking.FaceValue * (couponRate / 100m) * dayFraction, 2);
+                var coupon = IsMonthlyActualActual(product)
+                    ? MonthlyActualActualDailyCoupon(booking.FaceValue, couponRate, product.MaturityDate, date)
+                    : Math.Round(booking.FaceValue * (couponRate / 100m) * dayFraction, 2);
 
                 decimal eir, amort;
                 if (booking.PortfolioEIR > 0)
@@ -911,6 +915,34 @@ namespace Securities_Interest_Engine.Services
                 bv = closing;
             }
             return days;
+        }
+
+        private static bool IsMonthlyActualActual(Product product) =>
+            product.CountBasis == CountBasis.Actual_Actual
+            && product.CouponFrequency == SecurityPurchaseIntervals.Monthly;
+
+        // Monthly Actual/Actual (ICMA) — same basis as the trade-level accrued interest
+        // (BondsCalculator.AccruedInterestCalc): the monthly coupon (Face × rate / 12) accrues evenly over
+        // the ACTUAL days of its coupon period (28/29/30/31), not over 365/366 days of the year.
+        // `date` accrues the calendar day ending on it, inside the period (lastCoupon, nextCoupon].
+        // The day's amount is the change in the ROUNDED cumulative accrual, so the days of a period sum to
+        // exactly the rounded contractual coupon, and the running total on any date equals the trade-level
+        // accrued interest for that date (rounding each day independently would drift by a few kobo).
+        private static decimal MonthlyActualActualDailyCoupon(
+            decimal faceValue, decimal couponRate, DateOnly maturityDate, DateOnly date)
+        {
+            var monthly = (int)SecurityPurchaseIntervals.Monthly;
+            var dayBefore = date.AddDays(-1);
+            var lastCoupon = CouponDates.COUPPCDCalc(dayBefore, maturityDate, monthly);
+            var nextCoupon = CouponDates.COUPNCDCalc(dayBefore, maturityDate, monthly);
+
+            var daysInCouponPeriod = nextCoupon.DayNumber - lastCoupon.DayNumber;
+            if (daysInCouponPeriod <= 0) return 0m;
+            var daysAccrued = date.DayNumber - lastCoupon.DayNumber; // 1 … daysInCouponPeriod
+
+            var periodCoupon = faceValue * (couponRate / 100m) / 12m;
+            return Math.Round(periodCoupon * daysAccrued / daysInCouponPeriod, 2)
+                 - Math.Round(periodCoupon * (daysAccrued - 1) / daysInCouponPeriod, 2);
         }
 
         // Ledger-line date label: the business date alone for a normal single-day run, or the span when
