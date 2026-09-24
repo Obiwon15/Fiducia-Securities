@@ -327,6 +327,26 @@ namespace RetailCore_Securities_Management.Tests.Tests
         }
 
         [Fact]
+        public async Task ApproveRequest_Create_DoesNotWriteValuationStateOntoBooking()
+        {
+            // Per the MTM Price Update PRD ("No immediate valuation on upload" / "EOD-driven
+            // valuation execution"), approval must only store the price and queue it for EOD —
+            // MarkToMarketProcessor's EOD run is the only place booking valuation state
+            // (Mtm_Adjustment_Amount, BookValue, etc.) may change.
+            var product = new Product { Id = Guid.NewGuid(), SecurityName = "FGN 12% 2028", SecurityCode = "FGN001", State = ProductState.Active };
+            _products.Add(product);
+            var booking = new SecurityBooking { Id = Guid.NewGuid(), ProductId = product.Id, Price = 50m, FaceValue = 1_000_000m, Mtm_Adjustment_Amount = 12_345m };
+            _bookings.Add(booking);
+
+            var existing = SeedExistingRequest(RequestStatus.InReview, SubmitModel(null, newPrice: 55m));
+
+            await _service.ApproveRequest(existing.Id, User(super: true));
+
+            Assert.Equal(12_345m, booking.Mtm_Adjustment_Amount); // untouched by approval
+            _bookingRepo.Verify(r => r.UpdateAsync(It.IsAny<SecurityBooking>()), Times.Never);
+        }
+
+        [Fact]
         public async Task ApproveRequest_Create_InactiveInstrument_Throws()
         {
             var product = new Product { Id = Guid.NewGuid(), SecurityName = "FGN 12% 2028", SecurityCode = "FGN001", State = ProductState.Inactive };
