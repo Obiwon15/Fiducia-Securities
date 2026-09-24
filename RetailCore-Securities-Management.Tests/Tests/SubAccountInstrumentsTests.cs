@@ -259,5 +259,106 @@ namespace RetailCore_Securities_Management.Tests.Tests
 
             Assert.Equal(10_000_000m, result.Data.TotalFaceValue);
         }
+
+        // ── Instrument ROWS use the customer's side too (same rule as the header) ─────────────
+
+        private Guid NewSubAccount()
+        {
+            var id = Guid.NewGuid();
+            _subAccounts.Add(new SubAccount { Id = id, Name = "JOHNNY V2", AccountNumber = "0098978716", Currency = "NGN" });
+            return id;
+        }
+
+        // A CASA customer BUY: the FE entered Sell (treasury side), CustomerTransactionType = Buy.
+        private SecurityTransaction CasaCustomerBuy(Guid subAccountId, string code, decimal face, decimal book,
+            SettlementStatus settlement = SettlementStatus.Settled)
+            => Txn(subAccountId, code, type: BookingTransactionType.Sell, faceValue: face, bookValue: book,
+                consideration: book, settlement: settlement,
+                isCasaCustomerTrade: true, customerTransactionType: BookingTransactionType.Buy);
+
+        [Fact]
+        public async Task CasaCustomerBuy_InstrumentRow_IsPositive_NotTreasurySide()
+        {
+            // Reported response: Access Bank 2030 row showed face −5,000,000 / book −5,500,000 while the
+            // header showed +. The row must be the customer's position: +5,000,000 / +5,500,000.
+            var subAccountId = NewSubAccount();
+            CasaCustomerBuy(subAccountId, "CORPORATEBOND-09052030-00000104", face: 5_000_000m, book: 5_500_000m);
+
+            var result = await BuildService().GetSubAccountInstruments(subAccountId, 1, 10, null, null, null, null!);
+
+            var row = Assert.Single(result.Data.Instruments);
+            Assert.Equal(5_000_000m, row.FaceValue.Settled);
+            Assert.Equal(0m, row.FaceValue.Unsettled);
+            Assert.Equal(5_000_000m, row.FaceValue.Total);
+            Assert.Equal(5_500_000m, row.BookValue.Settled);
+            Assert.Equal(5_500_000m, row.BookValue.Total);
+            Assert.Equal(5_500_000m, row.MarketValue.Total);
+            Assert.Equal(110m, row.WeightedAverageCost);   // was 0 while the row's face was negative
+        }
+
+        [Fact]
+        public async Task CasaCustomerBuys_HeaderTotals_EqualSumOfInstrumentRows()
+        {
+            // The two instruments from the reported response.
+            var subAccountId = NewSubAccount();
+            CasaCustomerBuy(subAccountId, "CORPORATEBOND-09052030-00000104", face: 5_000_000m, book: 5_500_000m);
+            CasaCustomerBuy(subAccountId, "FGNBONDS-12312028-00000107", face: 100_000m, book: 100_000m);
+
+            var result = await BuildService().GetSubAccountInstruments(subAccountId, 1, 10, null, null, null, null!);
+
+            Assert.All(result.Data.Instruments, r => Assert.True(r.FaceValue.Total > 0m));
+            Assert.Equal(5_100_000m, result.Data.TotalFaceValue);
+            Assert.Equal(5_600_000m, result.Data.TotalBookValue);
+            Assert.Equal(result.Data.TotalFaceValue, result.Data.Instruments.Sum(r => r.FaceValue.Total));
+            Assert.Equal(result.Data.TotalBookValue, result.Data.Instruments.Sum(r => r.BookValue.Total));
+            Assert.Equal(result.Data.SettledFaceValue, result.Data.Instruments.Sum(r => r.FaceValue.Settled));
+        }
+
+        [Fact]
+        public async Task CasaCustomerSell_ReducesTheInstrumentRow()
+        {
+            // Customer buys 5M then sells 2M. The sell is stored as the treasury's Buy with
+            // CustomerTransactionType = Sell, so it must reduce the row to 3M, not add to it.
+            var subAccountId = NewSubAccount();
+            CasaCustomerBuy(subAccountId, "INSTR-001", face: 5_000_000m, book: 5_000_000m);
+            Txn(subAccountId, "INSTR-001", type: BookingTransactionType.Buy, faceValue: 2_000_000m, bookValue: 2_000_000m,
+                consideration: 2_000_000m, isCasaCustomerTrade: true, customerTransactionType: BookingTransactionType.Sell);
+
+            var result = await BuildService().GetSubAccountInstruments(subAccountId, 1, 10, null, null, null, null!);
+
+            var row = Assert.Single(result.Data.Instruments);
+            Assert.Equal(3_000_000m, row.FaceValue.Total);
+            Assert.Equal(3_000_000m, row.BookValue.Total);
+            Assert.Equal(3_000_000m, result.Data.TotalFaceValue);
+        }
+
+        [Fact]
+        public async Task CasaCustomerBuy_Unsettled_ShowsPositiveUnsettledOnTheRow()
+        {
+            var subAccountId = NewSubAccount();
+            CasaCustomerBuy(subAccountId, "INSTR-001", face: 1_000_000m, book: 1_000_000m, settlement: SettlementStatus.UnSettled);
+
+            var result = await BuildService().GetSubAccountInstruments(subAccountId, 1, 10, null, null, null, null!);
+
+            var row = Assert.Single(result.Data.Instruments);
+            Assert.Equal(0m, row.FaceValue.Settled);
+            Assert.Equal(1_000_000m, row.FaceValue.Unsettled);
+            Assert.Equal(1_000_000m, row.FaceValue.Total);
+            Assert.Equal(result.Data.UnsettledFaceValue, row.FaceValue.Unsettled);
+        }
+
+        [Fact]
+        public async Task NonCasaTrade_InstrumentRow_Unchanged_IgnoresCustomerTransactionType()
+        {
+            var subAccountId = NewSubAccount();
+            Txn(subAccountId, "INSTR-001", type: BookingTransactionType.Buy, faceValue: 4_000_000m, bookValue: 4_000_000m,
+                consideration: 4_000_000m, isCasaCustomerTrade: false, customerTransactionType: BookingTransactionType.Sell);
+
+            var result = await BuildService().GetSubAccountInstruments(subAccountId, 1, 10, null, null, null, null!);
+
+            var row = Assert.Single(result.Data.Instruments);
+            Assert.Equal(4_000_000m, row.FaceValue.Total);
+            Assert.Equal(4_000_000m, result.Data.TotalFaceValue);
+        }
     }
 }
