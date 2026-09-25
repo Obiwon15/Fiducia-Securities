@@ -511,12 +511,30 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
             };
 
             // ── 5. Sub-Portfolios table ───────────────────────────────────────
-            var subPortfolioIds = holdings.Where(b => b.SubPortfolioId.HasValue)
-                                          .Select(b => b.SubPortfolioId!.Value).Distinct().ToList();
+            // Which sub-portfolios get a row is decided by TRADE HISTORY, not by live holdings: a
+            // sub-portfolio whose only position went flat (e.g. a short fully covered with no long
+            // created — a closed Sell at FaceValue 0) must stay visible, with zero balances and the
+            // realized P&L of the cover. Balances are still summed from `holdings` only, so flat /
+            // closed positions contribute 0. Operational rows (ThirdParty / SoloTrade / Settlement)
+            // never create a row. Same ValueDate filter as holdings.
+            var tradeBookings = all
+                .Where(b => b.BookingTransactionType != BookingTransactionType.ThirdParty
+                         && b.BookingTransactionType != BookingTransactionType.SoloTrade
+                         && b.BookingTransactionType != BookingTransactionType.Settlement)
+                .Where(b => !chartStart.HasValue || b.ValueDate >= chartStart.Value)
+                .Where(b => !chartEnd.HasValue || b.ValueDate <= chartEnd.Value)
+                .ToList();
+            var holdingsBySub = holdings.ToLookup(b => b.SubPortfolioId ?? Guid.Empty);
+
+            //var subPortfolioIds = holdings.Where(b => b.SubPortfolioId.HasValue)
+            //                              .Select(b => b.SubPortfolioId!.Value).Distinct().ToList();
+            var subPortfolioIds = tradeBookings.Where(b => b.SubPortfolioId.HasValue)
+                                               .Select(b => b.SubPortfolioId!.Value).Distinct().ToList();
             var subPortfolioEntities = (await _repoSubPortfolio.GetAsync(sp => subPortfolioIds.Contains(sp.Id)))
                 .ToDictionary(sp => sp.Id, sp => sp);
 
-            var subGroups = holdings.GroupBy(b => b.SubPortfolioId ?? Guid.Empty).ToList();
+            //var subGroups = holdings.GroupBy(b => b.SubPortfolioId ?? Guid.Empty).ToList();
+            var subGroups = tradeBookings.GroupBy(b => b.SubPortfolioId ?? Guid.Empty).ToList();
 
             // Unsettled TRADE (transaction) counts per sub-portfolio — a consolidated booking can hold
             // several unsettled trades (e.g. 2 buys + 1 sell), so counting unsettled bookings under-reports.
@@ -533,7 +551,8 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
             {
                 var spId = g.Key;
                 var spEnt = spId != Guid.Empty && subPortfolioEntities.TryGetValue(spId, out var s) ? s : null;
-                var items = g.ToList();
+                //var items = g.ToList();
+                var items = holdingsBySub[spId].ToList(); // live positions only — empty for a fully covered short
 
                 var bv = items.Sum(BvOf);   // settled book basis (used for EIR weighting)
                 var mtm = items.Sum(b => b.Mtm_Adjustment_Amount);
