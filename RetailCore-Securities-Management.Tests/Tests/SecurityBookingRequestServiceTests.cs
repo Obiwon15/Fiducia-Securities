@@ -2354,6 +2354,49 @@ namespace RetailCore_Securities_Management.Tests.Tests
         }
 
         [Fact]
+        public async Task Sell_DiscountInstrument_OverSellIntoShort_ClosesLongAndOpensShort()
+        {
+            // Holding 2m, selling 8m: the 2m long must close and the 6m excess must open a fresh
+            // short — porfolioUpdateForSell must not be handed the whole 8m (it would silently zero
+            // Consideration/WeightedAverage as if the position were merely closed, per
+            // PortFolioBalancing.porfolioUpdateForSell's == 0 fix). This is the same scenario as
+            // Sell_DiscountInstrument_OverSell_RoutesToOverSellTreasuryBill above, asserting the
+            // resulting position state instead of just the request status.
+            BuildProduct(ProductType.NonInterestBearing);
+            var existing = BuildExistingPosition(2_000_000m, productType: ProductType.NonInterestBearing);
+            var request = BuildRequest(BuildModel(
+                BookingTransactionType.Sell, productType: ProductType.NonInterestBearing, faceValue: 8_000_000m));
+
+            await _service.ApproveRequest(request.Id, BuildUser(), TOKEN);
+
+            Assert.Equal(-6_000_000m, existing.FaceValue);       // 2m closed + 6m new short
+            Assert.Equal(100m, existing.WeightedAverage);        // the short's own sale price, not wiped to 0
+            Assert.NotEqual(0m, existing.Consideration);         // the short's own proceeds, not wiped to 0
+            Assert.Equal(0m, existing.Premium);
+            Assert.Equal(0m, existing.Discount);
+            Assert.Equal(0m, existing.BookValue);
+        }
+
+        [Fact]
+        public async Task Sell_DiscountInstrument_AgainstExistingShort_ExtendsShort()
+        {
+            // Already short -2m; selling 3m more must extend the short (additive, blended WA) rather
+            // than being treated as "closing a long" and wiped via porfolioUpdateForSell's reset branch.
+            // Mirrors Sell_AgainstExistingShort_FvplExtendsShort for the interest-bearing flow.
+            BuildProduct(ProductType.NonInterestBearing);
+            var existing = BuildExistingPosition(-2_000_000m, productType: ProductType.NonInterestBearing);
+            existing.WeightedAverage = 97m;
+            var request = BuildRequest(BuildModel(
+                BookingTransactionType.Sell, productType: ProductType.NonInterestBearing, faceValue: 3_000_000m));
+
+            await _service.ApproveRequest(request.Id, BuildUser(), TOKEN);
+
+            Assert.Equal(-5_000_000m, existing.FaceValue);
+            // (2m x 97 + 3m x 100) / 5m = 98.8 — blended, not reset to 0 or to the new leg's price alone.
+            Assert.Equal(98.8m, existing.WeightedAverage);
+        }
+
+        [Fact]
         public async Task Buy_DiscountInstrument_WhenAccountingThrows_RewrapsWithBuyContext()
         {
             BuildProduct(ProductType.NonInterestBearing);

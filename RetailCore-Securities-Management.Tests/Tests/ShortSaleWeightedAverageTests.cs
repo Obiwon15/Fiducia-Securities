@@ -68,5 +68,97 @@ namespace RetailCore_Securities_Management.Tests.Tests
             Assert.Equal(-3_000_000m, bk.FaceValue);             // still short
             Assert.Equal(97m, bk.WeightedAverage);               // a partial cover reduces qty, not the sale-price WA
         }
+
+        /// <summary>
+        /// porfolioUpdateForSell's full-close reset must fire on an EXACT close (FaceValue lands at
+        /// precisely 0) and must NOT fire when a caller mistakenly hands it a transaction larger than the
+        /// position it is closing (which pushes FaceValue negative — a crossing into short, not a close).
+        /// A caller must split that crossing case itself (close leg + porfolioUpdateForShortSale for the
+        /// excess — see SplitCloseThenShortSale_EstablishesCorrectShortState below); this locks in that
+        /// porfolioUpdateForSell's own condition is the narrow == 0 gate, not <= 0.
+        /// </summary>
+        [Fact]
+        public void Sell_ExactClose_StillZeroesEverything()
+        {
+            var bk = new SecurityBooking
+            {
+                FaceValue = 4_000_000m,
+                Position = 4_000_000m,
+                Premium = 50_000m,
+                Consideration = 4_050_000m,
+                WeightedAverage = 101.25m,
+                Mtm_Adjustment_Amount = 12_000m,
+                UnrealisedGainLoss = 12_000m,
+            };
+            var sell = new SecurityTransaction { FaceValue = 4_000_000m, Consideration = 4_050_000m };
+
+            bk.porfolioUpdateForSell(sell);
+
+            Assert.Equal(0m, bk.FaceValue);
+            Assert.Equal(0m, bk.Premium);
+            Assert.Equal(0m, bk.Discount);
+            Assert.Equal(0m, bk.Discount_Premium);
+            Assert.Equal(0m, bk.BookValue);
+            Assert.Equal(0m, bk.WeightedAverage);
+            Assert.Equal(0m, bk.Consideration);
+            Assert.Equal(0m, bk.Mtm_Adjustment_Amount);
+            Assert.Equal(0m, bk.UnrealisedGainLoss);
+        }
+
+        [Fact]
+        public void Sell_TransactionLargerThanPosition_NoLongerSilentlyZeroesAsIfClosed()
+        {
+            // Holding 4,000,000 long; a caller bug hands porfolioUpdateForSell the WHOLE 10,000,000 sell
+            // instead of splitting it first. Before the fix (FaceValue <= 0), this looked exactly like a
+            // clean close: Consideration/WeightedAverage/BookValue all silently reset to 0, even though
+            // FaceValue is now -6,000,000 — an open short whose real sale price and proceeds were just
+            // discarded. After the fix (FaceValue == 0), a crossing no longer matches the close branch.
+            var bk = new SecurityBooking
+            {
+                FaceValue = 4_000_000m,
+                Position = 4_000_000m,
+                WeightedAverage = 101.25m,
+                Consideration = 4_050_000m,
+            };
+            var oversizedSell = new SecurityTransaction { FaceValue = 10_000_000m, Consideration = 10_125_000m };
+
+            bk.porfolioUpdateForSell(oversizedSell);
+
+            Assert.Equal(-6_000_000m, bk.FaceValue);             // the arithmetic itself is unaffected
+            Assert.NotEqual(0m, bk.Consideration);                // NOT silently wiped like a clean close
+            Assert.NotEqual(0m, bk.WeightedAverage);
+        }
+
+        [Fact]
+        public void SplitCloseThenShortSale_EstablishesCorrectShortState()
+        {
+            // The CORRECT way to hand porfolioUpdateForSell a transaction that crosses from long into
+            // short: split it first (mirrors SecurityBookingRequestService.ProcessSellTransaction's
+            // SCENARIO 3, and BookDiscountInstrument's equivalent fix). Holding 4,000,000 long, selling
+            // 10,000,000: a close leg of exactly 4,000,000 zeroes the long, then the 6,000,000 excess opens
+            // a fresh short via porfolioUpdateForShortSale.
+            var bk = new SecurityBooking
+            {
+                FaceValue = 4_000_000m,
+                Position = 4_000_000m,
+                WeightedAverage = 101.25m,
+                Consideration = 4_050_000m,
+            };
+
+            bk.porfolioUpdateForSell(new SecurityTransaction { FaceValue = 4_000_000m });
+            bk.porfolioUpdateForShortSale(new SecurityTransaction
+            {
+                FaceValue = 6_000_000m,
+                Price = 103m,
+                Consideration = 6_180_000m
+            });
+
+            Assert.Equal(-6_000_000m, bk.FaceValue);
+            Assert.Equal(103m, bk.WeightedAverage);              // the short's own sale price, not wiped to 0
+            Assert.Equal(-6_180_000m, bk.Consideration);          // the short's own proceeds
+            Assert.Equal(0m, bk.Premium);
+            Assert.Equal(0m, bk.Discount);
+            Assert.Equal(0m, bk.BookValue);
+        }
     }
 }

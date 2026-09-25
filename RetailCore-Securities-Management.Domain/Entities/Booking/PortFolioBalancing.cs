@@ -32,14 +32,25 @@ namespace RetailCore_Securities_Management.Domain.Entities.Booking
             booking.Premium = (booking.Premium - tx.Premium);
             booking.Discount = (booking.Discount - tx.Discount);
 
-            if (booking.FaceValue <= 0)
+            if (booking.FaceValue == 0)
             {
-                // Long fully closed (or sold into a short — the short leg is set separately by
-                // porfolioUpdateForShortSale). No cost basis remains, so the amortized-cost fields MUST
-                // zeroise. Subtracting the sell's own Premium/Discount (priced at execution, not at cost)
+                // Long fully closed. No cost basis remains, so the amortized-cost fields MUST zeroise.
+                // Subtracting the sell's own Premium/Discount (priced at execution, not at cost)
                 // otherwise leaves a residual that strands a non-zero BookValue on a flat position.
                 // Applies to every portfolio category (FVPL/FVOCI/HTM); realised P&L was already posted
                 // by the sell journal before this update.
+                //
+                // Deliberately == 0, not <= 0: a caller must NEVER hand this method a transaction whose
+                // FaceValue exceeds the position it is closing. A sale that crosses from long into short
+                // is a DIFFERENT outcome (a new short position, not a closed one) and must be split by the
+                // caller before reaching here — close the long with a transaction sized to exactly this
+                // FaceValue (landing in this branch), then open/extend the short via
+                // porfolioUpdateForShortSale / porfolioUpdateForExtendShort (mirrors
+                // SecurityBookingRequestService.ProcessSellTransaction's SCENARIO 3 split). Tightening
+                // this to == 0 is defense-in-depth: if a caller bug ever lets a crossing transaction
+                // through anyway, this now falls into the pro-rata branch below (still wrong, since it
+                // divides by a value it wasn't designed for) instead of silently reporting the position as
+                // cleanly closed with the short's real WeightedAverage/Consideration wiped to 0.
                 booking.Premium = 0;
                 booking.Discount = 0;
                 booking.Discount_Premium = 0;
