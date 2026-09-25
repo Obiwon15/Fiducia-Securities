@@ -535,14 +535,22 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
             // relative "discount/premium" computed off the cover price alone (that was the previous
             // formula here, and it has no relationship to the short's actual sale price).
             //
-            // "Current carrying value" is deliberately sourced from bookingInfo.BookValue rather than the
-            // short's original sale price (booking.WeightedAverage): MarkToMarketProcessor posts a REAL
-            // daily GL entry for an open FVPL short (Dr/Cr PorLAccount vs TradingSecuritiesLiabilityAccount,
-            // spec §8.2) and resets booking.BookValue to that day's fair value. Using the frozen original
-            // price here would re-recognize whatever MTM already posted to PorLAccount since the short was
-            // opened. BookValue already equals the original short-sale clean value when MTM has never run
-            // (set at creation — see SettlementProcessor.ApplySellToHolding / PortFolioBalancing), so this
-            // one formula covers both cases without special-casing.
+            // "Current carrying value" prefers bookingInfo.BookValue when it's non-zero: MarkToMarketProcessor
+            // posts a REAL daily GL entry for an open FVPL short (Dr/Cr PorLAccount vs
+            // TradingSecuritiesLiabilityAccount, spec §8.2) and resets booking.BookValue to that day's fair
+            // value, so once MTM has run, BookValue is the carrying value that must be used to avoid
+            // re-recognizing what MTM already posted to PorLAccount.
+            //
+            // Before any MTM run, though, BookValue is NOT "the original short-sale clean value" — it's a
+            // hard 0. PortFolioBalancing's porfolioUpdateForShortSale/porfolioUpdateForExtendShort
+            // deliberately set BookValue = 0 for every short ("shorts carry no premium/discount cost
+            // basis") and only ever maintain booking.WeightedAverage (the blended short-sale clean price,
+            // correctly face-weighted across multiple short sales) instead. Trusting BookValue as-is here
+            // fed a same-day cover a carrying value of zero — crediting the full face value to
+            // ShortSaleHoldingAccount and debiting the full cover cost to PorLAccount as a loss, both
+            // backwards, regardless of the short's actual sale price (confirmed against a live QA report).
+            // So the never-valued case is derived from WeightedAverage instead, matching the spec's own
+            // "OriginalShortCleanValue = coveredFace × weightedAverageShortSalePrice / 100" formula.
             //
             // Known gap: this does not separately reverse TradingSecuritiesLiabilityAccount (the account
             // MTM itself posts the cumulative fair-value movement to) — the full carrying-value reversal is
@@ -553,7 +561,9 @@ namespace RetailCore_Securities_Management.Service.Features.AccountEntryFeature
             // Face Value GL correctness below.
             var totalShortFaceBeforeCover = AsPositive(bookingInfo.FaceValue);
             var coverQuantity = AsPositive(st.FaceValue);
-            var currentCarryingValueTotal = AsPositive(bookingInfo.BookValue);
+            var currentCarryingValueTotal = bookingInfo.BookValue != 0
+                ? AsPositive(bookingInfo.BookValue)
+                : totalShortFaceBeforeCover * (bookingInfo.WeightedAverage / 100m);
             var carryingValueOfCoveredPortion = totalShortFaceBeforeCover > 0
                 ? (coverQuantity / totalShortFaceBeforeCover) * currentCarryingValueTotal
                 : 0m;
