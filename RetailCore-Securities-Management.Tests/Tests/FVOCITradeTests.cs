@@ -793,7 +793,8 @@ namespace RetailCore_Securities_Management.Tests.Tests
             Assert.Equal(-5_000_000m, bk.FaceValue);
             Assert.Equal(0m, bk.Premium);        // shorts still carry no premium/discount
             Assert.Equal(0m, bk.Discount);
-            Assert.Equal(0m, bk.BookValue);
+            // Clean carrying value (negative): −5,000,000 × 102/100. Was 0 before — see ShortSaleWeightedAverageTests.
+            Assert.Equal(-5_100_000m, bk.BookValue);
             // FVPL PRD update: the "no weighted average applies to shorts" rule was STRUCK OUT — a short now
             // carries a weighted-average CLEAN SALE price (its sale price 102), not 0. See ShortSaleWeightedAverageTests.
             Assert.Equal(102m, bk.WeightedAverage);

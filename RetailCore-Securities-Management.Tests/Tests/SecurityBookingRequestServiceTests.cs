@@ -2374,7 +2374,9 @@ namespace RetailCore_Securities_Management.Tests.Tests
             Assert.NotEqual(0m, existing.Consideration);         // the short's own proceeds, not wiped to 0
             Assert.Equal(0m, existing.Premium);
             Assert.Equal(0m, existing.Discount);
-            Assert.Equal(0m, existing.BookValue);
+            // Clean carrying value of the new short: −6,000,000 × 100/100 (its sale-price WA). No longer 0
+            // — a short now carries its clean book value on the booking path, matching SettlementProcessor.
+            Assert.Equal(-6_000_000m, existing.BookValue);
         }
 
         [Fact]
