@@ -689,8 +689,24 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
             var realizedPL = sells.Sum(b => b.Consideration - (Math.Abs(b.FaceValue) + b.Discount_Premium))
                              + realizedTxByBooking.Values.Sum();
 
+            // Which instruments get a row is decided by TRADE HISTORY, not live holdings — same fix as
+            // GetPortfolioDetail's Sub-Portfolios table (see "Keep sub-portfolio visible on Portfolio
+            // screen after a short is fully covered"): an instrument whose only position went flat (a
+            // short fully covered with no long created) must stay visible here too, with zero balances
+            // and the cover's realized P&L, instead of vanishing from the Instruments table entirely.
+            // Balances below are still summed from `holdingsByProduct` (live only), so a flat position
+            // contributes 0 there.
+            var tradeBookings = all
+                .Where(b => b.BookingTransactionType != BookingTransactionType.ThirdParty
+                         && b.BookingTransactionType != BookingTransactionType.SoloTrade
+                         && b.BookingTransactionType != BookingTransactionType.Settlement)
+                .Where(b => !startDate.HasValue || b.ValueDate >= startDate.Value)
+                .Where(b => !endDate.HasValue || b.ValueDate <= endDate.Value)
+                .ToList();
+            var holdingsByProduct = holdings.ToLookup(b => b.ProductId);
+
             // ── 4. Products lookup (for instrument metadata) ──────────────────
-            var productIds = holdings.Select(b => b.ProductId).Distinct().ToList();
+            var productIds = tradeBookings.Select(b => b.ProductId).Distinct().ToList();
             var products = (await _repoProduct.GetAsync(p => productIds.Contains(p.Id)))
                 .ToDictionary(p => p.Id, p => p);
 
@@ -704,25 +720,26 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                               g => g.OrderByDescending(m => m.RevaluationDate).First());
 
             // ── 6. Instruments table — group by ProductId ─────────────────────
-            var instrumentGroups = holdings.GroupBy(b => b.ProductId).ToList();
+            var instrumentGroups = tradeBookings.GroupBy(b => b.ProductId).ToList();
 
             var instrumentRows = instrumentGroups.Select(g =>
             {
+                var items = holdingsByProduct[g.Key].ToList(); // live positions only — empty for a fully covered short
                 var sample = g.OrderByDescending(b => b.Updated_At).First();
                 products.TryGetValue(g.Key, out var prod);
 
-                var bv = g.Sum(BvOf);   // settled book basis (used for EIR weighting)
-                var mtm = g.Sum(b => b.Mtm_Adjustment_Amount);
-                var sBV = g.Sum(SettledBookOf);   // settled book value
-                var uBV = g.Sum(PendingBookOf);   // pending book value
-                var tBV = g.Sum(TotalBookOf);     // total = settled + pending
-                var sFV = g.Sum(SettledFaceOf);
-                var uFV = g.Sum(PendingFaceOf);
-                var fv = g.Sum(TotalFaceOf);
+                var bv = items.Sum(BvOf);   // settled book basis (used for EIR weighting)
+                var mtm = items.Sum(b => b.Mtm_Adjustment_Amount);
+                var sBV = items.Sum(SettledBookOf);   // settled book value
+                var uBV = items.Sum(PendingBookOf);   // pending book value
+                var tBV = items.Sum(TotalBookOf);     // total = settled + pending
+                var sFV = items.Sum(SettledFaceOf);
+                var uFV = items.Sum(PendingFaceOf);
+                var fv = items.Sum(TotalFaceOf);
                 var sMV = sBV + mtm;   // settled market = settled book + MTM (only settled positions are valued)
                 var uMV = uBV;         // pending market = pending book (unsettled lots carry no MTM)
 
-                var iEirNum = g.Sum(b => b.PortfolioEIR * BvOf(b));
+                var iEirNum = items.Sum(b => b.PortfolioEIR * BvOf(b));
                 var iEIR = bv > 0 ? iEirNum / bv : 0m;
 
                 var iSells = sells.Where(b => b.ProductId == g.Key).ToList();
@@ -749,10 +766,10 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                     DirtyPrice = Math.Round(sample.DirtyPrice, 12), // was 4
                     UnrealizedPLOrOCI = Math.Round(mtm, 12),
                     RealizedPL = Math.Round(iRealPL, 12),
-                    AccruedInterest = Math.Round(g.Sum(b => b.AccruedInterest), 12),
-                    PremiumDiscount = Math.Round(g.Sum(b => b.Discount_Premium), 12),
+                    AccruedInterest = Math.Round(items.Sum(b => b.AccruedInterest), 12),
+                    PremiumDiscount = Math.Round(items.Sum(b => b.Discount_Premium), 12),
                     AverageEIRWeighted = Math.Round(iEIR, 12), // was 4
-                    WeightedAverageCost = WaPriceOf(g),
+                    WeightedAverageCost = WaPriceOf(items),
                     LastPriceDate = latestMtm?.RevaluationDate.ToDateTime(TimeOnly.MinValue),
                     PriceSourceStatus = latestMtm?.NewPrice.HasValue == true ? "Okay" : "Missing"
                 };
