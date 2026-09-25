@@ -1562,8 +1562,45 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
 
                             securityBooking.Discount_Premium = securityTransaction.Discount_Premium;
 
+                            // This branch is only reached when securityTransaction.FaceValue exceeds
+                            // existingSecurity.FaceValue (see the newFaceValue check above) — every sell
+                            // reaching here closes the remaining long and crosses into (or extends) a
+                            // short. porfolioUpdateForSell must never be handed a transaction larger than
+                            // the position it is closing — it would zero Consideration/WeightedAverage/
+                            // BookValue as if the position were merely closed instead of a new short being
+                            // opened (see PortFolioBalancing.porfolioUpdateForSell). Split it the same way
+                            // ProcessSellTransaction's SCENARIO 3 splits an interest-bearing long-into-short
+                            // sell: close the remaining long to exactly zero, then open/extend the short
+                            // through the dedicated short-handling methods so the short's own sale price
+                            // and proceeds are recorded instead of wiped to 0. GL posting above is
+                            // intentionally left as-is (unsplit) — only the position-state update is fixed
+                            // here; splitting the GL entries too is a separate, larger change.
                             if (!securityTransaction.IsFutureTransaction)
-                                securityBooking.porfolioUpdateForSell(securityTransaction);
+                            {
+                                // Capture the pre-sell face value BEFORE mutating the position: securityBooking
+                                // and existingSecurity are the same object (see the existed=true assignment
+                                // above), so the porfolioUpdateForSell call below overwrites
+                                // existingSecurity.FaceValue too — reading it afterwards for excessFaceValue
+                                // would silently use the already-zeroed value instead of the original holding.
+                                var preSellFaceValue = existingSecurity.FaceValue;
+                                if (preSellFaceValue > 0)
+                                {
+                                    securityBooking.porfolioUpdateForSell(new SecurityTransaction { FaceValue = preSellFaceValue });
+
+                                    var excessFaceValue = securityTransaction.FaceValue - preSellFaceValue;
+                                    securityBooking.porfolioUpdateForShortSale(new SecurityTransaction
+                                    {
+                                        FaceValue = excessFaceValue,
+                                        Price = securityTransaction.Price,
+                                        Consideration = securityTransaction.Consideration * (excessFaceValue / securityTransaction.FaceValue)
+                                    });
+                                }
+                                else
+                                {
+                                    // Already flat or short — no long left to close; the whole sell extends the short.
+                                    securityBooking.porfolioUpdateForExtendShort(securityTransaction);
+                                }
+                            }
 
                             securityTransaction.IsCompleted = true;
                             securityTransaction.IsJournalPosted = true;
@@ -1894,8 +1931,15 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                     await ExecutePortfolioSellAccounting(model.Portfolio_Type_Category.Value, securityBooking.Id, request.Id, user, securityTransaction, token, calc);
                     securityTransaction.IsCompleted = true;
                     securityTransaction.IsJournalPosted = true;
+                    // No existing position at all — this is a brand-new short, not a long being closed.
+                    // porfolioUpdateForSell would zero Consideration/WeightedAverage as if the position
+                    // were merely closed instead of recording the short's own sale price and proceeds.
+                    // (Currently unreachable for InterestBearing products — NewBookingModel.
+                    // IsCasaInterestBearingCustomerTrade routes Customer+InterestBearing Buy/Sell to
+                    // CustomerTradeService before BookInterestBearingInstrument is ever called — but
+                    // tightened for defense-in-depth in case that routing ever changes.)
                     if (!securityTransaction.IsFutureTransaction)
-                        securityBooking.porfolioUpdateForSell(securityTransaction);
+                        securityBooking.porfolioUpdateForShortSale(securityTransaction);
                 }
                 catch (Exception ex)
                 {
@@ -1922,7 +1966,13 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                             if (securityTransaction.BookingType == BookingType.CouterParty)
                                 securityBooking.porfolioUpdateForBuy(securityTransaction);
                             else
-                                securityBooking.porfolioUpdateForSell(securityTransaction);
+                                // Already short (existingSecurity.FaceValue < 0, guarded above) and this
+                                // sell extends it further — no long to close, so porfolioUpdateForSell
+                                // would wrongly zero the short's WeightedAverage/Consideration instead of
+                                // blending them. porfolioUpdateForExtendShort is the dedicated method for
+                                // "already short + more sell = more short" (mirrors ProcessSellTransaction's
+                                // SCENARIO 1b). Same CASA-routing caveat as the branch above.
+                                securityBooking.porfolioUpdateForExtendShort(securityTransaction);
                         }
                     }
                     else
