@@ -499,6 +499,52 @@ namespace RetailCore_Securities_Management.Tests.Tests
         }
 
         [Fact]
+        public async Task ShortBuy_PartialCover_NeverValued_DerivesCarryingValueFromWeightedAverage_NotZeroBookValue()
+        {
+            // Reproduces a live QA report exactly. PortFolioBalancing's porfolioUpdateForShortSale /
+            // porfolioUpdateForExtendShort deliberately leave BookValue at 0 for a short that has never
+            // been through an EOD valuation cycle ("shorts carry no premium/discount cost basis") — only
+            // WeightedAverage (the blended short-sale clean price) is maintained. ShortBuy previously
+            // trusted BookValue directly, so a same-day cover with no prior MTM run computed carrying
+            // value as ZERO — crediting the full face value to Short Sale Holding and debiting the full
+            // cover cost to P&L as a loss, both backwards, regardless of the short's actual sale price.
+            //
+            // Real numbers from the QA report: two short sales (5,000,000 @ 103, then 2,000,000 @ 104)
+            // blend to WeightedAverage 103.285714285714 on a 7,000,000 short, BookValue left at 0 by the
+            // position-update layer (no MTM in between). Covered by a Buy of 5,500,000 @ 99.
+            var product = CreateTestProduct();
+            var booking = CreateTestBooking(-7_000_000m, 99m, _tradeDate, BookingType.CouterParty);
+            booking.BookValue = 0m;
+            booking.WeightedAverage = 103.285714285714m;
+
+            var glMapping = CreateGLMapping();
+            glMapping.ShortSaleHoldingAccount = "1008-SHORT-HOLDING";
+            var transaction = CreateSecurityTransaction(5_500_000m, 99m, _tradeDate);
+
+            SetupMocks(product, booking, glMapping, null);
+
+            await _accountEntry.ShortBuy(_bookingId, _requestId, CreateTestUser(),
+                _tradeDate, transaction, 0, "test-token");
+
+            Assert.Single(_journalEntries);
+            var journal = _journalEntries[0];
+
+            var holdingEntry = Assert.Single(journal.debitEntries,
+                d => d.debitAccountNumber == glMapping.ShortSaleHoldingAccount);
+            Assert.Equal(180_714.29m, Math.Round(holdingEntry.debitAmount, 2));
+
+            var gainEntry = Assert.Single(journal.creditEntries,
+                c => c.creditAccountNumber == glMapping.PorLAccount);
+            Assert.Equal(235_714.29m, Math.Round(gainEntry.creditAmount, 2));
+
+            // The bug's exact signature — neither of these must appear.
+            Assert.DoesNotContain(journal.creditEntries, c => c.creditAccountNumber == glMapping.ShortSaleHoldingAccount);
+            Assert.DoesNotContain(journal.debitEntries, d => d.debitAccountNumber == glMapping.PorLAccount);
+
+            Assert.Equal(journal.debitEntries.Sum(d => d.debitAmount), journal.creditEntries.Sum(c => c.creditAmount));
+        }
+
+        [Fact]
         public async Task ShortBuy_FullCover_ReversesEntireHoldingAndRecognizesRealizedGain_PerSpecWorkedExample()
         {
             // Same spec, "Short → Zero → Long" Component A: existing short 400,000,000 @ 103 (no prior
