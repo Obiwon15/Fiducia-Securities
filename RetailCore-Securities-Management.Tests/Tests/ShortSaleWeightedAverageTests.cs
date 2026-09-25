@@ -31,7 +31,8 @@ namespace RetailCore_Securities_Management.Tests.Tests
             Assert.Equal(103m, bk.WeightedAverage);              // short SALE price (clean) — was 0 before
             Assert.Equal(0m, bk.Premium);                        // shorts still carry no premium/discount
             Assert.Equal(0m, bk.Discount);
-            Assert.Equal(0m, bk.BookValue);
+            // Clean carrying value (negative), NOT the dirty proceeds (-441,457.53): −400,000 × 103/100.
+            Assert.Equal(-412_000m, bk.BookValue);
         }
 
         [Fact]
@@ -48,6 +49,8 @@ namespace RetailCore_Securities_Management.Tests.Tests
             Assert.Equal(106m, bk.WeightedAverage);
             Assert.Equal(0m, bk.Premium);
             Assert.Equal(0m, bk.Discount);
+            // Clean carrying value at the blended sale price: −4,000,000 × 106/100.
+            Assert.Equal(-4_240_000m, bk.BookValue);
         }
 
         [Fact]
@@ -67,6 +70,11 @@ namespace RetailCore_Securities_Management.Tests.Tests
 
             Assert.Equal(-3_000_000m, bk.FaceValue);             // still short
             Assert.Equal(97m, bk.WeightedAverage);               // a partial cover reduces qty, not the sale-price WA
+            Assert.Equal(0m, bk.Premium);                        // the cover leg's discount must not pollute the short
+            Assert.Equal(0m, bk.Discount);
+            // Clean carrying value of the REMAINING short at the unchanged sale price: −3,000,000 × 97/100.
+            // Was the polluted −3,100,000 (FaceValue + accumulated cover discount) before the fix.
+            Assert.Equal(-2_910_000m, bk.BookValue);
         }
 
         /// <summary>
@@ -158,7 +166,9 @@ namespace RetailCore_Securities_Management.Tests.Tests
             Assert.Equal(-6_180_000m, bk.Consideration);          // the short's own proceeds
             Assert.Equal(0m, bk.Premium);
             Assert.Equal(0m, bk.Discount);
-            Assert.Equal(0m, bk.BookValue);
+            // Clean carrying value of the new short: −6,000,000 × 103/100 (equals Consideration here only
+            // because this test's proceeds carry no accrued interest).
+            Assert.Equal(-6_180_000m, bk.BookValue);
         }
     }
 }

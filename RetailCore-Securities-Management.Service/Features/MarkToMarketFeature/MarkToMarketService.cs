@@ -32,6 +32,8 @@ namespace RetailCore_Securities_Management.Service.Features.MarkToMarketFeature
 {
     public class MarkToMarketService : IMarkToMarketService
     {
+        private const string RequestNotFoundMessage = "Request not found";
+
         private readonly IGenericRepository<SecurityBooking> _repoBooking;
         private readonly IGenericRepository<MarkToMarketInstrument> _repo;
         private readonly IGenericRepository<MarkToMarketRequest> _repoRequest;
@@ -128,7 +130,7 @@ namespace RetailCore_Securities_Management.Service.Features.MarkToMarketFeature
             var record = await _repoRequest.GetByIdAsync(requestId);
 
             if (record is null)
-                throw new ValidationException("Request not found");
+                throw new ValidationException(RequestNotFoundMessage);
 
             if (record.RequestStatus == RequestStatus.Draft)
                 throw new ValidationException("You cannot approve a request in draft");
@@ -159,7 +161,7 @@ namespace RetailCore_Securities_Management.Service.Features.MarkToMarketFeature
             var rejectrecord = await _repoRequest.GetByIdAsync(requestId);
 
             if (rejectrecord is null)
-                throw new ValidationException("Request not found");
+                throw new ValidationException(RequestNotFoundMessage);
 
             if (rejectrecord.RequestStatus == RequestStatus.Draft)
                 throw new ValidationException("You cannot approve a request in draft");
@@ -412,7 +414,7 @@ namespace RetailCore_Securities_Management.Service.Features.MarkToMarketFeature
             {
                 var request = await _repoRequest.GetByIdAsync(requestId);
                 if (request is null)
-                    throw new ValidationException("Request not found");
+                    throw new ValidationException(RequestNotFoundMessage);
                 if (request.RequestStatus == RequestStatus.Approved)
                     throw new ValidationException("Approved MTM batch is locked and cannot be modified");
                 return request;

@@ -122,11 +122,17 @@ namespace RetailCore_Securities_Management.Domain.Entities.Booking
             booking.Premium = 0;          // No premium for shorts
             booking.Discount = 0;         // No discount for shorts
             booking.Discount_Premium = 0;
-            booking.BookValue = 0;        // Shorts carry no premium/discount cost basis
             // A short DOES carry a weighted-average SALE price (its clean sale price). Per the FVPL PRD,
             // the "no weighted average applies to shorts" rule was struck out — shorts are now averaged
             // like longs (face-weighted clean price), but still never carry premium/discount.
             booking.WeightedAverage = tx.Price;
+            // BookValue is the short's CLEAN carrying value (negative), the mirror of a long's
+            // BookValue = FaceValue + Premium - Discount — NOT the dirty proceeds. Leaving it 0 made the
+            // read-side BvOf fall back to the dirty Consideration, so the displayed book value wrongly
+            // included accrued interest (which is booked separately to Accrued Interest Payable). This
+            // matches SettlementProcessor.ApplySellToHolding, which already sets a short's BookValue to
+            // -(shortFace × price / 100); the booking path and the settlement path must agree.
+            booking.BookValue = booking.FaceValue * booking.WeightedAverage / 100m;
             booking.Consideration = -tx.Consideration;
             return booking;
         }
@@ -152,7 +158,9 @@ namespace RetailCore_Securities_Management.Domain.Entities.Booking
             booking.Premium = 0;
             booking.Discount = 0;
             booking.Discount_Premium = 0;
-            booking.BookValue = 0;                          // no premium/discount cost basis for shorts
+            // Clean carrying value of the (now larger) short at its blended sale price — negative, and
+            // excludes accrued interest. See the note in porfolioUpdateForShortSale.
+            booking.BookValue = booking.FaceValue * booking.WeightedAverage / 100m;
             booking.Consideration -= tx.Consideration;      // accumulate short proceeds
             return booking;
         }
@@ -250,9 +258,20 @@ namespace RetailCore_Securities_Management.Domain.Entities.Booking
                 booking.BookValue = 0;
                 booking.WeightedAverage = 0;
             }
-            // else (booking.FaceValue < 0): still SHORT — preserve the weighted-average short SALE price.
-            // A partial cover (buy-back) reduces the short quantity but not the average price it was
-            // established at, so we must NOT recompute/zero it here.
+            else // booking.FaceValue < 0: still SHORT after a partial cover (buy-back)
+            {
+                // Preserve the weighted-average short SALE price — a partial cover reduces the short
+                // quantity but not the average price it was established at, so we must NOT recompute/zero
+                // WeightedAverage here. But BookValue set by line 227 above is wrong for a short: the cover
+                // leg's txPremium/txDiscount were accumulated into booking.Premium/Discount, which a short
+                // must not carry, so FaceValue + Premium - Discount is polluted. A short's book value is
+                // its CLEAN carrying value = remaining short face × its (unchanged) sale price, negative —
+                // consistent with porfolioUpdateForShortSale/ExtendShort and SettlementProcessor.
+                booking.Premium = 0;
+                booking.Discount = 0;
+                booking.Discount_Premium = 0;
+                booking.BookValue = booking.FaceValue * booking.WeightedAverage / 100m;
+            }
 
             // Calculate DirtyPrice
             var totalConsideration = booking.Consideration;
