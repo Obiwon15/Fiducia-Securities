@@ -35,6 +35,7 @@ namespace RetailCore_Securities_Management.Tests.Tests
         private readonly Guid _subPortfolioId = Guid.NewGuid();
         private readonly List<SecurityBooking> _bookings = new();
         private readonly List<SecurityTransaction> _transactions = new();
+        private readonly List<MarkToMarketInstrument> _mtm = new();
 
         public SubPortfolioDetailInstrumentVisibilityTests()
         {
@@ -55,7 +56,7 @@ namespace RetailCore_Securities_Management.Tests.Tests
 
             _mtmRepo
                 .Setup(r => r.GetAsync(It.IsAny<Expression<Func<MarkToMarketInstrument, bool>>>()))
-                .ReturnsAsync(new List<MarkToMarketInstrument>());
+                .ReturnsAsync((Expression<Func<MarkToMarketInstrument, bool>> p) => _mtm.Where(p.Compile()).ToList());
 
             _subPortfolioRepo
                 .Setup(r => r.GetAsync(It.IsAny<Expression<Func<SubPortfolio, bool>>>()))
@@ -194,6 +195,30 @@ namespace RetailCore_Securities_Management.Tests.Tests
 
             Assert.Empty(await Rows(start: new DateOnly(2026, 6, 1)));
             Assert.Single(await Rows());
+        }
+
+        [Fact]
+        public async Task TotalMarketValue_UsesQuotedPrice_NoFvplDoubleCount()
+        {
+            // Reproduces FGN-BONDS12312028-00000112: FVPL 10,000,000 bought at 102 (cost 10,200,000),
+            // MTM'd to 104. The Valuation engine reset BookValue to fair value 10,400,000 and
+            // Mtm_Adjustment holds the day's movement 200,298.31. Market value must be the fair value
+            // 10,400,000 (FaceValue × 104/100), NOT BookValue + Mtm = 10,600,298.31 (the double-count).
+            var productId = Guid.NewGuid();
+            var b = AddBooking(productId, BookingTransactionType.Buy, faceValue: 10_000_000m, bookValue: 10_400_000m);
+            b.Mtm_Adjustment_Amount = 200_298.31m;
+            _mtm.Add(new MarkToMarketInstrument
+            {
+                InstrumentName = b.SecurityName, RevaluationDate = new DateOnly(2026, 9, 28), NewPrice = 104m
+            });
+
+            var resp = await BuildService().GetSubPortfolioDetail(_subPortfolioId, 1, 50, null, null, null, null!);
+
+            Assert.Equal(10_400_000m, resp.Data.TotalMarketValue);   // fair value, not 10,600,298.31
+            Assert.Equal(10_400_000m, resp.Data.TotalBookValue);     // FVPL book = fair value after MTM
+            Assert.Equal(200_298.31m, resp.Data.UnrealizedPLOrOCI);  // unchanged by this fix
+            var row = Assert.Single(resp.Data.Instruments);
+            Assert.Equal(10_400_000m, row.MarketValue.Total);
         }
     }
 }

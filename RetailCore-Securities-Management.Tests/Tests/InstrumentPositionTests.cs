@@ -93,7 +93,8 @@ namespace RetailCore_Securities_Management.Tests.Tests
             var result = await BuildService().GetInstrumentPosition(_bookingId, 1, 10, null, null, null!);
 
             var row = Assert.Single(result.Data.Purchases);
-            Assert.Equal(0.095m, row.WeightedEIRComputation);
+            // PortfolioEIR fraction 0.095 is surfaced ×100 as a percentage = 9.5.
+            Assert.Equal(9.5m, row.WeightedEIRComputation);
             Assert.NotEqual(12m, row.WeightedEIRComputation);
         }
 
@@ -109,7 +110,8 @@ namespace RetailCore_Securities_Management.Tests.Tests
             var result = await BuildService().GetInstrumentPosition(_bookingId, 1, 10, null, null, null!);
 
             Assert.Equal(2, result.Data.Purchases.Count);
-            Assert.All(result.Data.Purchases, r => Assert.Equal(0.1123m, r.WeightedEIRComputation));
+            // PortfolioEIR fraction 0.1123 surfaced ×100 as a percentage = 11.23, shared across rows.
+            Assert.All(result.Data.Purchases, r => Assert.Equal(11.23m, r.WeightedEIRComputation));
         }
 
         [Fact]

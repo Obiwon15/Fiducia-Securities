@@ -323,6 +323,30 @@ namespace RetailCore_Securities_Management.Tests.Tests
         }
 
         [Fact]
+        public async Task MarketValue_UsesQuotedPrice_NoFvplDoubleCount()
+        {
+            // Reproduces the reported bug (FGN-BONDS12312028-00000112): an FVPL 10,000,000 bought at 102
+            // (cost 10,200,000), MTM'd to 104. The Valuation engine reset BookValue to fair value
+            // 10,400,000 and Mtm_Adjustment holds the day's movement (200,298.31). Market value must be the
+            // fair value 10,400,000 (FaceValue × 104/100), NOT BookValue + Mtm = 10,600,298.31 (which adds
+            // the movement a second time — the double-count).
+            Booking(category: Portfolio_Type_Category.FVPL, faceValue: 10_000_000m, bookValue: 10_400_000m,
+                mtm: 200_298.31m, settlement: SettlementStatus.Settled, securityName: "FGN112");
+            _mtmRecords.Add(new MarkToMarketInstrument
+            {
+                InstrumentName = "FGN112", RevaluationDate = new DateOnly(2026, 9, 28), NewPrice = 104m
+            });
+
+            var r = await Run();
+
+            Assert.Equal(10_400_000m, Card(r, "FVPL").MarketValue);
+            Assert.Equal(10_400_000m, Row(r, "FVPL").MarketValue.Total);
+            Assert.Equal(10_400_000m, r.BankWideData.TotalMarketValue);
+            // Unrealized P&L is unchanged by this fix — still the raw stored MTM movement.
+            Assert.Equal(200_298.31m, Card(r, "FVPL").UnrealizedPLOrOCI);
+        }
+
+        [Fact]
         public async Task Card_SubPortfolioCount_FromSubPortfolioTable_ExcludesDeleted()
         {
             // No trades for FVOCI, but sub-portfolios exist; deleted rows are filtered out.
@@ -525,8 +549,8 @@ namespace RetailCore_Securities_Management.Tests.Tests
             Booking(category: Portfolio_Type_Category.FVOCI, bookValue: 1000m, eir: 0.10m);
             Booking(category: Portfolio_Type_Category.FVOCI, bookValue: 3000m, eir: 0.20m);
 
-            // (0.10*1000 + 0.20*3000) / 4000 = 700/4000 = 0.175
-            Assert.Equal(0.175m, Row(await Run(), "FVOCI").AvgEIRWeighted);
+            // (0.10*1000 + 0.20*3000) / 4000 = 700/4000 = 0.175 fraction, surfaced ×100 as a percentage = 17.5
+            Assert.Equal(17.5m, Row(await Run(), "FVOCI").AvgEIRWeighted);
         }
 
         [Fact]

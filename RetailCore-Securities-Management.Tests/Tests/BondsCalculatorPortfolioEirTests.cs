@@ -88,5 +88,34 @@ namespace RetailCore_Securities_Management.Tests.Tests
 
             Assert.Equal(0.143026m, eir, 4);
         }
+
+        [Fact]
+        public void Monthly_EirAndYield_UseTwelveCouponsPerYear_MatchingExcelValidationTrade()
+        {
+            // "EIR Monthly Validation" sheet, the Buy on 28-Sep-2026: 14% MONTHLY FGN bond, face
+            // 1,000,000, clean 103 (book 1,030,000), maturing 31-Dec-2028, Actual/Actual.
+            //
+            // A monthly bond pays 12 coupons/year. Using the Monthly ENUM value (3) as the coupon divisor
+            // overstated each monthly coupon 4× and solved the EIR to ~73% (the UI showed 0.73% only
+            // because of the separate ×100 display bug); Financial.Yield with that same enum-3 produced a
+            // 3-coupons/year yield (~12.44%). With the fix the economically-correct monthly figures
+            // (post-settlement coupons only, per IFRS 9) are:
+            //   EIR   ≈ 13.18%   XIRR of the dirty carrying amount vs remaining monthly coupons + principal
+            //   Yield ≈ 12.44%   nominal annual convertible monthly = 12 × [(1 + EIR_trade)^(1/12) − 1]
+            var valuation = new DateOnly(2026, 9, 28);
+            var maturity = new DateOnly(2028, 12, 31);
+            const int monthly = 3;   // SecurityPurchaseIntervals.Monthly — enum value 3, NOT coupons/year
+            const int actAct = 1;
+
+            var eir = BondsCalculator.ComputePortfolioEir(
+                bookValue: 1_030_000m, totalFace: 1_000_000m, couponRate: 14m,
+                valuation, maturity, interval: monthly, countBasis: actAct);
+            Assert.Equal(0.1318m, eir, 4);
+            Assert.True(eir < 0.20m, $"EIR {eir:P4} still looks like the ÷3 coupon bug (was ~73%)");
+
+            var yieldFraction = BondsCalculator.YieldRate(
+                cleanPrice: 103m, couponRate: 14m, valuation, maturity, interval: monthly, countBasis: actAct);
+            Assert.Equal(0.1244m, yieldFraction, 4);
+        }
     }
 }
