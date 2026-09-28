@@ -21,6 +21,12 @@ namespace Securities.Functions.Features.Bonds
             _ => 1
         };
 
+        // Coupons PER YEAR for the app's SecurityPurchaseIntervals enum values. The enum's raw value equals
+        // coupons-per-year for Annually(1)/SemiAnnually(2)/Quarterly(4), but Monthly is enum value 3 while
+        // paying 12 coupons/year — so any per-period coupon (Face × Rate ÷ CouponsPerYear) MUST divide by
+        // this, never by the raw interval, or a monthly coupon is overstated 4× (and the EIR blows up).
+        public static int CouponsPerYear(int interval) => 12 / MonthsPerPeriod(interval);
+
         public static DateOnly COUPPCDCalc(DateOnly valueDate, DateOnly maturityDate, int interval, int dayCountBasis = 1)
         {
             if (!IsExcelFrequency(interval))

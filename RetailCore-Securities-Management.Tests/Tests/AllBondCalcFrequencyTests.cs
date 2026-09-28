@@ -94,6 +94,10 @@ namespace RetailCore_Securities_Management.Tests.Tests
             Assert.Equal(103.9333333333m, r.DirtyPrice, 10);
             Assert.Equal(9_333.33m, Math.Round(r.CouponReceivable, 2)); // ₦ accrued on ₦1,000,000
             Assert.Equal(1_039_333.33m, Math.Round(r.BondConsideration, 2));
+            // Monthly yield: Excel.FinancialFunctions.Yield can't do monthly, so YieldRate returns the
+            // nominal annual yield convertible monthly, from the trade's own XIRR — not the old enum-3
+            // (3 coupons/year) figure. r.YieldRate is a percentage (fraction ×100). ≈ 12.75% here.
+            Assert.Equal(12.7534m, r.YieldRate, 3);
         }
 
         [Fact]

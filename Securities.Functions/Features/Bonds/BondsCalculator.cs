@@ -69,25 +69,71 @@ namespace Securities.Functions.Features.Bonds
 
         public static decimal YieldRate(decimal cleanPrice, decimal couponRate, DateOnly valueDate, DateOnly maturityDate, int interval, int countBasis = 1)
         {
-            decimal? yieldRate = 0;
-            if (maturityDate > valueDate)
+            if (maturityDate <= valueDate)
+                return 0;
+
+            var couponRateDecimal = couponRate / 100m;
+
+            // Excel.FinancialFunctions.Yield only supports Annual/Semi/Quarterly (1/2/4) and returns the
+            // conventional periodic YTM for those. For Monthly (enum value 3) it does NOT compute a monthly
+            // yield — the enum has no 12-coupon member, so the cast produced a 3-coupons/year (four-monthly)
+            // yield, e.g. 12.44% where the intended monthly figure differs. For Monthly, return instead the
+            // nominal annual yield convertible monthly, derived from the trade's own effective (XIRR) return
+            // — the same basis as ComputePortfolioEir, so a trade's yield and EIR stay mutually consistent.
+            if (CouponDates.IsExcelFrequency(interval))
             {
-                couponRate = couponRate / 100;
                 try
                 {
-                    yieldRate = (decimal)Financial.Yield(valueDate.ToDateTime(TimeOnly.MinValue), maturityDate.ToDateTime(TimeOnly.MinValue),
-                        (double)couponRate, (double)cleanPrice, 100, (Frequency)interval, (DayCountBasis)countBasis);
+                    return (decimal)Financial.Yield(valueDate.ToDateTime(TimeOnly.MinValue), maturityDate.ToDateTime(TimeOnly.MinValue),
+                        (double)couponRateDecimal, (double)cleanPrice, 100, (Frequency)interval, (DayCountBasis)countBasis);
                 }
                 catch
                 {
-                    // Excel.FinancialFunctions.Yield supports only Annual/Semi/Quarterly (1/2/4); a Monthly
-                    // frequency throws. Return 0 rather than crash the whole bond calc (accrued interest,
-                    // dirty price and consideration are computed independently and remain correct).
-                    // NOTE: a proper monthly yield/EIR is a separate follow-up.
-                    yieldRate = 0;
+                    return 0;
                 }
             }
-            return yieldRate.Value;
+
+            return NominalYieldFromEir(cleanPrice, couponRateDecimal, valueDate, maturityDate, interval, countBasis);
+        }
+
+        // Nominal annual yield convertible at the coupon frequency, for frequencies Excel's YIELD can't do
+        // (Monthly). Solves the per-100 XIRR of the negative dirty price and the remaining contractual
+        // coupons + redemption (post-settlement schedule, exactly like ComputePortfolioEir), then restates
+        // that effective rate nominally: CouponsPerYear × [(1 + XIRR)^(1/CouponsPerYear) − 1]. Returns a
+        // fraction (callers ×100 for display), 0 if it cannot converge. couponRateDecimal is already /100.
+        private static decimal NominalYieldFromEir(decimal cleanPrice, decimal couponRateDecimal, DateOnly valueDate, DateOnly maturityDate, int interval, int countBasis)
+        {
+            var couponsPerYear = CouponDates.CouponsPerYear(interval);
+            var accruedPer100 = AccruedInterestCalc(valueDate, maturityDate, couponRateDecimal, interval, countBasis);
+            var dirtyPer100 = cleanPrice + accruedPer100;
+            var periodicCouponPer100 = 100m * couponRateDecimal / couponsPerYear;
+
+            var dates = new List<DateTime> { valueDate.ToDateTime(TimeOnly.MinValue) };
+            var values = new List<double> { -(double)dirtyPer100 };
+            var cursor = valueDate;
+            var safetyCap = 2000;
+            while (cursor < maturityDate && safetyCap-- > 0)
+            {
+                cursor = CouponDates.COUPNCDCalc(cursor, maturityDate, interval, countBasis);
+                var amount = cursor == maturityDate ? periodicCouponPer100 + 100m : periodicCouponPer100;
+                dates.Add(cursor.ToDateTime(TimeOnly.MinValue));
+                values.Add((double)amount);
+            }
+
+            double eir;
+            try
+            {
+                eir = Financial.XIrr(values, dates);
+            }
+            catch
+            {
+                return 0;
+            }
+            if (eir <= -1)
+                return 0;
+
+            var nominal = couponsPerYear * (Math.Pow(1 + eir, 1.0 / couponsPerYear) - 1);
+            return (decimal)nominal;
         }
 
         //public static decimal YieldRate(decimal cleanPrice, decimal couponRate, DateOnly valueDate, DateOnly maturityDate, int interval, int countBasis = 1)
@@ -226,7 +272,11 @@ namespace Securities.Functions.Features.Bonds
             // Real remaining coupon-date schedule, walked forward via COUPNCDCalc (BondCal's own
             // next-coupon-date function, already monthly-aware) rather than approximated from a period
             // count. Each period pays a flat coupon; the final date also carries the face redemption.
-            var periodicCoupon = totalFace * couponRateDecimal / interval;
+            // Divide by COUPONS PER YEAR, not the raw interval: Monthly is enum value 3 but pays 12
+            // coupons/year, so dividing by 3 overstated each monthly coupon 4× and blew the EIR up (a 14%
+            // monthly bond solved to ~73% instead of ~13%). 1/2/4 are unaffected (enum == coupons/year).
+            var couponsPerYear = CouponDates.CouponsPerYear(interval);
+            var periodicCoupon = totalFace * couponRateDecimal / couponsPerYear;
             var cashFlows = new List<(DateOnly Date, decimal Amount)>();
             var cursor = valuationDate;
             var safetyCap = 2000; // generously covers even a 100-year monthly bond; guards against a

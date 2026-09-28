@@ -1419,6 +1419,21 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                 .Where(c => c.BookingTransactionType == BookingTransactionType.Sell && c.FaceValue == 0m)
                 .ToList();
 
+            // Market value = FaceValue × latest quoted clean price / 100 (same as GetPortfolioDetail /
+            // GetInstrumentDetail). Adding Mtm_Adjustment to BookValue double-counts for FVPL: the Valuation
+            // engine already resets FVPL BookValue to fair value, so the day's MTM movement would be added a
+            // second time (a 10,000,000 @ 104 position showed market value 10,600,298 instead of 10,400,000).
+            // Falls back to BookValue + Mtm only when no price has ever been quoted for the instrument.
+            var mtmSecNames = holdingBookings.Select(b => b.SecurityName).Where(s => !string.IsNullOrEmpty(s)).Distinct().ToList();
+            var latestPriceMap = (await _repoMtmInstrument.GetAsync(m => mtmSecNames.Contains(m.InstrumentName)))
+                .Where(m => !string.IsNullOrEmpty(m.InstrumentName))
+                .GroupBy(m => m.InstrumentName)
+                .ToDictionary(g => g.Key, g => g.OrderByDescending(m => m.RevaluationDate).First().NewPrice ?? 0m);
+            decimal MvOf(SecurityBooking b) =>
+                !string.IsNullOrEmpty(b.SecurityName) && latestPriceMap.TryGetValue(b.SecurityName, out var qp) && qp > 0
+                    ? Math.Round(b.FaceValue * qp / 100m, 12)
+                    : Math.Round((b.BookValue != 0m ? b.BookValue : b.Consideration) + b.Mtm_Adjustment_Amount, 12);
+
             // ── 2. Portfolio category helpers ─────────────────────────────────────
             // Map enum → display label
             static string Label(Portfolio_Type_Category cat) => cat switch
@@ -1463,7 +1478,8 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                 {
                     Category = Label(cat),
                     BookValue = Math.Round(bookValue, 12),
-                    MarketValue = Math.Round(bookValue + mtmTotal, 12),
+                    // Settled positions are marked to market (MvOf); unsettled lots stay at book value.
+                    MarketValue = Math.Round(catBookings.Where(b => b.SettlementStatus == SettlementStatus.Settled).Sum(MvOf) + catBookings.Sum(PendingBookOf), 12),
                     UnrealizedPLOrOCI = Math.Round(mtmTotal, 12),
                     AccruedInterest = Math.Round(accruedInterest, 12),
                     SubPortfolioCount = subPortCountByCategory.TryGetValue(cat, out var spCnt) ? spCnt : 0,
@@ -1515,7 +1531,9 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
             {
                 //TotalMarketValue = Math.Round(totalBookValue + totalMtm, 12),
                 //TotalBookValue = Math.Round(totalBookValue, 12),
-                TotalMarketValue = Math.Round(totalBookOverall + totalMtm, 12),
+                // Settled positions marked to market (MvOf); unsettled lots at book. Was totalBookOverall +
+                // totalMtm, which double-counts FVPL (BookValue already reset to fair value by Valuation).
+                TotalMarketValue = Math.Round(holdingBookings.Where(b => b.SettlementStatus == SettlementStatus.Settled).Sum(MvOf) + holdingBookings.Sum(PendingBookOf), 12),
                 TotalBookValue = Math.Round(totalBookOverall, 12),
                 TotalFaceValue = Math.Round(totalFaceValue, 12),
                 WeightedAverageCost = WeightedAverageCostOf(holdingBookings),
@@ -1608,8 +1626,10 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                 //    ? unsettledBV + catMtm * (unsettledBV / bv)
                 //    : unsettledBV;
 
-                // Only settled positions are marked to market; unsettled lots carry no MTM.
-                var settledMV = settledBV + catMtm;
+                // Only settled positions are marked to market; unsettled lots carry no MTM. Market value is
+                // FaceValue × latest price / 100 (MvOf), NOT settledBV + catMtm — which double-counts for
+                // FVPL (BookValue is already fair value after the Valuation engine reset it).
+                var settledMV = catHoldings.Where(b => b.SettlementStatus == SettlementStatus.Settled).Sum(MvOf);
                 var unsettledMV = unsettledBV;
 
                 // Weighted average EIR: Σ(BookValue × PortfolioEIR) / ΣBookValue
@@ -1639,7 +1659,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                     UnrealizedPLOrOCI = Math.Round(catMtm, 12),
                     RealizedPL = realizedPL,
                     AccruedInterest = Math.Round(catHoldings.Sum(b => b.AccruedInterest), 12),
-                    AvgEIRWeighted = Math.Round(avgEIR, 12), // was 4
+                    AvgEIRWeighted = Math.Round(avgEIR * 100m, 12), // ×100: PortfolioEIR fraction → percentage, matching Yield display
                     WeightedAverageCost = WeightedAverageCostOf(catHoldings),
                     SubPortfolioCount = subPortCountByCategory.TryGetValue(cat, out var spCntRow) ? spCntRow : 0,
                     InstrumentCount = holdingBookings.Where(b => b.Portfolio_Type_Category == cat).Select(b => b.ProductId).Distinct().Count() // SEC-214/291: live holdings only, so a fully-sold instrument isn't counted (a matured one still is)

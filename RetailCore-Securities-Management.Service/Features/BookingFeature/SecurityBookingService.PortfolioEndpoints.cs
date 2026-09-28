@@ -400,7 +400,9 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                 RealizedPL = Math.Round(realizedPL, 12),
                 AccruedInterest = Math.Round(holdings.Sum(b => b.AccruedInterest), 12),
                 PremiumDiscountRemaining = Math.Round(holdings.Sum(b => b.Discount_Premium), 12),
-                WeightedAverageEIR = Math.Round(avgEIR, 12), // was 4
+                // ×100: PortfolioEIR is stored as a fraction (0.13 = 13%); surface it as a percentage so
+                // the UI's appended "%" reads correctly, matching how WeightedAverageYield is already ×100'd.
+                WeightedAverageEIR = Math.Round(avgEIR * 100m, 12),
                 WeightedAverageYield = Math.Round(avgWAY, 12), // was 4
                 WeightedAverageCost = WeightedAverageCostOf(holdings)
             };
@@ -601,7 +603,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                     RealizedPL = Math.Round(spRealized, 12),
                     AccruedInterest = Math.Round(items.Sum(b => b.AccruedInterest), 12),
                     PremiumDiscount = Math.Round(items.Sum(b => b.Discount_Premium), 12),
-                    AverageEIRWeighted = Math.Round(spEIR, 12), // was 4
+                    AverageEIRWeighted = Math.Round(spEIR * 100m, 12), // ×100: fraction → percentage (see GetPortfolioDetail)
                     WeightedAverageCost = WeightedAverageCostOf(items),
                     InstrumentsCount = items.Select(b => b.ProductId).Distinct().Count(),
                     UnsettledTrades = unsettled,
@@ -719,6 +721,17 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                 .ToDictionary(g => g.Key,
                               g => g.OrderByDescending(m => m.RevaluationDate).First());
 
+            // Market value = FaceValue × latest quoted clean price / 100 (same as GetPortfolioDetail /
+            // GetInstrumentDetail). Adding Mtm_Adjustment to BookValue double-counts for FVPL — the Valuation
+            // engine already resets FVPL BookValue to fair value, so the day's movement is added twice
+            // (a 10,000,000 @ 104 position showed market value 10,600,298 instead of 10,400,000). Falls back
+            // to BookValue + Mtm only when no price has ever been quoted for the instrument.
+            decimal MvOf(SecurityBooking b) =>
+                !string.IsNullOrEmpty(b.SecurityName)
+                    && mtmLatest.TryGetValue(b.SecurityName, out var mvRec) && mvRec.NewPrice is decimal qp && qp > 0
+                    ? Math.Round(b.FaceValue * qp / 100m, 12)
+                    : Math.Round(BvOf(b) + b.Mtm_Adjustment_Amount, 12);
+
             // ── 6. Instruments table — group by ProductId ─────────────────────
             var instrumentGroups = tradeBookings.GroupBy(b => b.ProductId).ToList();
 
@@ -736,7 +749,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                 var sFV = items.Sum(SettledFaceOf);
                 var uFV = items.Sum(PendingFaceOf);
                 var fv = items.Sum(TotalFaceOf);
-                var sMV = sBV + mtm;   // settled market = settled book + MTM (only settled positions are valued)
+                var sMV = items.Where(b => b.SettlementStatus == SettlementStatus.Settled).Sum(MvOf); // settled marked to market (FaceValue × price/100), not sBV + mtm (double-counts FVPL)
                 var uMV = uBV;         // pending market = pending book (unsettled lots carry no MTM)
 
                 var iEirNum = items.Sum(b => b.PortfolioEIR * BvOf(b));
@@ -768,7 +781,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                     RealizedPL = Math.Round(iRealPL, 12),
                     AccruedInterest = Math.Round(items.Sum(b => b.AccruedInterest), 12),
                     PremiumDiscount = Math.Round(items.Sum(b => b.Discount_Premium), 12),
-                    AverageEIRWeighted = Math.Round(iEIR, 12), // was 4
+                    AverageEIRWeighted = Math.Round(iEIR * 100m, 12), // ×100: fraction → percentage (see GetPortfolioDetail)
                     WeightedAverageCost = WaPriceOf(items),
                     LastPriceDate = latestMtm?.RevaluationDate.ToDateTime(TimeOnly.MinValue),
                     PriceSourceStatus = latestMtm?.NewPrice.HasValue == true ? "Okay" : "Missing"
@@ -802,7 +815,9 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                 BaseCurrency = spEnt?.SubPortfolioCurrency ?? holdings.FirstOrDefault()?.Currency ?? "NGN",
                 TotalFaceValue = Math.Round(holdings.Sum(TotalFaceOf), 12),
                 TotalBookValue = Math.Round(holdings.Sum(TotalBookOf), 12),
-                TotalMarketValue = Math.Round(holdings.Sum(TotalBookOf) + totalMtm, 12),
+                // Settled positions marked to market (MvOf); unsettled lots at book. Was TotalBookOf +
+                // totalMtm, which double-counts FVPL (BookValue already reset to fair value by Valuation).
+                TotalMarketValue = Math.Round(holdings.Where(b => b.SettlementStatus == SettlementStatus.Settled).Sum(MvOf) + holdings.Sum(PendingBookOf), 12),
                 SettledFaceValue = Math.Round(holdings.Sum(SettledFaceOf), 12),
                 UnsettledFaceValue = Math.Round(holdings.Sum(PendingFaceOf), 12),
                 SettledBookValue = Math.Round(holdings.Sum(SettledBookOf), 12),
@@ -811,7 +826,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                 RealizedPL = Math.Round(realizedPL, 12),
                 AccruedInterest = Math.Round(holdings.Sum(b => b.AccruedInterest), 12),
                 PremiumDiscountRemaining = Math.Round(holdings.Sum(b => b.Discount_Premium), 12),
-                WeightedAverageEIR = Math.Round(avgEIR, 12), // was 4
+                WeightedAverageEIR = Math.Round(avgEIR * 100m, 12), // ×100: fraction → percentage (see GetPortfolioDetail)
                 WeightedAverageCost = WaPriceOf(holdings),
                 InstrumentsCount = totalInstr,
                 UnsettledTrades = unsettledTradeCount,
@@ -1133,7 +1148,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                 AccruedInterest = Math.Round(booking.AccruedInterest, 12),
                 UnrealizedPLOrOCI = Math.Round(unrealizedPnl, 12),
                 PremiumDiscountRemaining = Math.Round(booking.Discount_Premium, 12),
-                WeightedAverageEIR = Math.Round(booking.PortfolioEIR, 12), // was 4
+                WeightedAverageEIR = Math.Round(booking.PortfolioEIR * 100m, 12), // ×100: fraction → percentage (see GetPortfolioDetail)
                 WeightedAverageCost = WaPriceOf(booking),   // per-position: short shows its sale-price WA
                 TradesPeriodCount = tradeCount,
                 NextSettlementDue = nextSettlement,
@@ -1185,7 +1200,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                     Purchase = $"Purchase History {seq}",
                     PurchaseBookValue = Math.Round(t.BookValue != 0 ? t.BookValue : t.Consideration, 12),
                     PurchaseDate = t.Created_At,
-                    WeightedEIRComputation = Math.Round(positionEir, 12)
+                    WeightedEIRComputation = Math.Round(positionEir * 100m, 12) // ×100: fraction → percentage (see GetPortfolioDetail)
                 };
             }).ToList();
 
