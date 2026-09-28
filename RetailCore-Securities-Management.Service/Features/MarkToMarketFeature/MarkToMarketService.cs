@@ -304,28 +304,16 @@ namespace RetailCore_Securities_Management.Service.Features.MarkToMarketFeature
                 markToMarketInstrument.NewYield = item.NewYield;
                 markToMarketInstrument.PreviousRate = bookingRecord?.DiscountRate;
                 markToMarketInstrument.NewRate = item.NewRate;
-                // Calculate MTM Adjustment per FVPL requirement: Fair Value = Face Value × (Market Price / 100)
-                // MTM Adjustment = New Fair Value - Previous Fair Value = Face Value × (New Price - Previous Price) / 100
-                //product.MtmAdjustmentAmount = item.ProductType == ProductType.InterestBearing ? 
-                //    BondsCalculator.MtmAdjtAmtLongBuy(newConsideration, bookingRecord.BookValue) : 
-                //    DiscountsCalculator.CalculateMtmAdjustmentAmt_EOD(item.NewPrice.Value, bookingRecord.Price, bookingRecord.Position);
-                if (item.ProductType == ProductType.InterestBearing && bookingRecord is not null)
-                {
-                    var bookValue = bookingRecord.FaceValue + bookingRecord.Premium - bookingRecord.Discount;
-
-                    // Calculate Fair Value = Face Value × (Market Price / 100)
-                    var fairValue = bookingRecord.FaceValue * (item.NewPrice.Value / 100m);
-
-                    // Calculate FV Difference = Fair Value - Book Value
-                    markToMarketInstrument.MtmAdjustmentAmount = fairValue - bookValue;
-                }
-                else
-                {
-                    markToMarketInstrument.MtmAdjustmentAmount = bookingRecord is null
-                        ? 0m
-                        : DiscountsCalculator.CalculateMtmAdjustmentAmt_EOD(item.NewPrice.Value, bookingRecord.Price, bookingRecord.Position);
-                }
-                markToMarketInstrument.GainOrLossAmount = item.MtmAdjustmentAmount;
+                // Approval stores the approved price and queues it for EOD valuation — it does NOT value the
+                // position (MTM Price Update PRD: "No immediate valuation on upload" / "EOD-driven valuation
+                // execution"). The previous code computed MtmAdjustmentAmount = fairValue − bookValue against
+                // the single largest-|position| booking (bookingRecord above), which for a multi-booking
+                // instrument grabbed the wrong booking — e.g. a −40,000,000 short produced a nonsensical
+                // −1,600,000 that then corrupted the Overview's P&L-Movement chart. The authoritative
+                // per-booking movement is written by MarkToMarketProcessor to SecurityValuationEodEntry;
+                // consumers read it from there. Leave these at 0 here.
+                markToMarketInstrument.MtmAdjustmentAmount = 0m;
+                markToMarketInstrument.GainOrLossAmount = 0m;
                 markToMarketInstrument.ProductType = item.ProductType;
                 markToMarketInstrument.IsActive = item.IsActive;
                 markToMarketInstrument.MarkToMarketRequestId = request.Id;
