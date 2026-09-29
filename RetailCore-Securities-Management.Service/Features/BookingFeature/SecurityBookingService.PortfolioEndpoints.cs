@@ -1450,7 +1450,7 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                 {
                     Date = c.CouponDate,
                     Type = "Coupon Payment",
-                    CashflowAmount = Math.Round(Math.Abs(booking.FaceValue) * c.CouponRate / PaymentsPerYear(c.CouponFrequency), 12)
+                    CashflowAmount = Math.Round(Math.Abs(booking.FaceValue) * (c.CouponRate / 100) / PaymentsPerYear(c.CouponFrequency), 12)
                 }).ToList();
 
             // Add Principal Repayment at MaturityDate
