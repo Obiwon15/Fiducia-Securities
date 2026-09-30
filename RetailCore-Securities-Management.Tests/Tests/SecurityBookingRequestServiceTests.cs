@@ -917,6 +917,37 @@ namespace RetailCore_Securities_Management.Tests.Tests
             Assert.True(_addedTransactions[0].IsJournalPosted);
         }
 
+        // ── Discount_Premium seed sign (SecurityBooking.Discount_Premium in the money path) ──────
+        //
+        // Regression for the wrong-sign booking seed in UpdateBookingForNewTransaction. A holding's
+        // Discount_Premium must follow the BOOK convention Premium − Discount = BookValue − FaceValue
+        // (POSITIVE for a premium, NEGATIVE for a discount) so the invariant
+        // BookValue = FaceValue + Discount_Premium holds at creation — it must NOT store
+        // calc.DiscountPremiumAmount, which is the OPPOSITE GL-posting sign (FaceValue − cleanValue,
+        // negative for a premium). Live example: an FGN bond bought at 102 (₦200k premium on ₦10m face)
+        // was stored as −200,000 before this fix, flipping the day-0 "Premium/Discount Remaining" figure
+        // and the same-day (pre-first-EOD) realized-P&L cost basis |FaceValue| + Discount_Premium.
+        [Theory]
+        [InlineData(102, 20_000)]    // premium → positive
+        [InlineData(98, -20_000)]    // discount → negative
+        [InlineData(100, 0)]         // par     → zero
+        public async Task Buy_NewCounterPartyPosition_SeedsDiscountPremiumInBookConvention(
+            int price, int expectedDiscountPremium)
+        {
+            BuildProduct();
+            var model = BuildModel(faceValue: 1_000_000m);
+            model.Price = price;              // clean price the holding is booked at
+            var request = BuildRequest(model);
+
+            await _service.ApproveRequest(request.Id, BuildUser(), TOKEN);
+
+            var booking = Assert.Single(_addedBookings);
+            // Sign follows the book convention (positive premium / negative discount), NOT the GL sign.
+            Assert.Equal((decimal)expectedDiscountPremium, booking.Discount_Premium);
+            // …and the holding satisfies BookValue = FaceValue + Discount_Premium at creation.
+            Assert.Equal(booking.BookValue - booking.FaceValue, booking.Discount_Premium);
+        }
+
         [Theory]
         [InlineData(Portfolio_Type_Category.FVPL, nameof(IAccountEntry.FVPL_AdditionalBuy))]
         [InlineData(Portfolio_Type_Category.FVOCI, nameof(IAccountEntry.Fvoci_AdditionalBuy))]

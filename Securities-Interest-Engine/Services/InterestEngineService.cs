@@ -39,7 +39,9 @@ namespace Securities_Interest_Engine.Services
     /// Booking updates (persisted in bulk at the end):
     ///   AccruedInterest  += DailyCouponAccrual
     ///   BookValue         = OpeningBV + DailyAmortization
-    ///   Discount_Premium += DailyAmortization
+    ///   Discount_Premium  = BookValue − FaceValue   (premium/discount still outstanding; POSITIVE for a
+    ///                       premium, NEGATIVE for a discount — derived from BookValue, the single source
+    ///                       of truth, so it unwinds toward zero and hits zero at maturity)
     ///
     /// Weekend / holiday catch-up (SEC-290):
     ///   The orchestrator runs EOD on business days only, but interest accrues for every calendar
@@ -628,7 +630,19 @@ namespace Securities_Interest_Engine.Services
                 if (amortOk)
                 {
                     booking.BookValue = p.ClosingBV;
-                    booking.Discount_Premium += p.DailyAmortization;
+                    // Premium/discount remaining is DERIVED from the amortized book value — the single
+                    // source of truth — not accumulated independently. By the booking invariant
+                    // BookValue = FaceValue + Discount_Premium (Discount_Premium = Premium − Discount:
+                    // POSITIVE for a premium, NEGATIVE for a discount — see PortFolioBalancing and
+                    // SecurityBookngService.Queries), the premium/discount still outstanding is exactly
+                    // ClosingBV − FaceValue. It unwinds toward zero as the book value amortizes toward
+                    // face and hits zero at maturity, and it stays in lock-step with BookValue (set just
+                    // above). This also self-corrects a holding whose Discount_Premium was seeded with the
+                    // GL-posting sign (calc.DiscountPremiumAmount = FaceValue − cleanValue, negative for a
+                    // premium) by the booking money path. The old `+= DailyAmortization` drove a premium's
+                    // magnitude the WRONG way: a premium's DailyAmortization is negative, so the stored
+                    // premium grew more negative each run instead of unwinding toward zero.
+                    booking.Discount_Premium = p.ClosingBV - booking.FaceValue;
                 }
                 else
                 {

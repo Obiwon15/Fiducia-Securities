@@ -126,7 +126,8 @@ namespace RetailCore_Securities_Management.Tests.Tests
             null!,                  // repoSubPortfolio
             _mtmRepo.Object,        // repoMtmInstrument
             null!,                  // repoGLMapping
-            _subAccountRepo.Object);// repoSubAccount
+            _subAccountRepo.Object, // repoSubAccount
+            null!);                 // repoValuationEod
 
         // ── tests ─────────────────────────────────────────────────────────────
 

@@ -1667,48 +1667,48 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
             }).ToList();
 
             // ── 8. P&L Movement chart + OCI Movement ─────────────────────────────
-            // Load MTM records for all holding securities to build the bank-wide P&L chart
-            // and compute the FVOCI OCI movement within the filter period.
+            // Built from the per-booking EOD valuation entries for all holding securities; FVOCI OCI
+            // movement is filtered by the entries' own PortfolioCategory within the chart period.
             var holdingSecNames = holdingBookings.Select(b => b.SecurityName).Where(s => !string.IsNullOrEmpty(s)).Distinct().ToList();
-            var fvociSecNames = holdingBookings
-                .Where(b => b.Portfolio_Type_Category == Portfolio_Type_Category.FVOCI)
-                .Select(b => b.SecurityName)
-                .Where(s => !string.IsNullOrEmpty(s))
-                .Distinct()
-                .ToList();
 
             List<PLMovementPoint> plMovement = new();
             decimal ociMovement = 0m;
 
             if (holdingSecNames.Count > 0)
             {
-                var allMtmRecords = (await _repoMtmInstrument.GetAsync(m => holdingSecNames.Contains(m.InstrumentName))).ToList();
+                // Source the P&L-Movement chart and OCI movement from the AUTHORITATIVE per-booking EOD
+                // valuation entries (SecurityValuationEodEntry.MovementAmount), NOT the MarkToMarketInstrument
+                // records' MtmAdjustmentAmount — that field is an approval-time figure computed against a
+                // single arbitrary booking (the largest-|position|, which for a multi-booking instrument
+                // could be a short) and is no longer populated. Each valuation entry is one booking valued on
+                // one BusinessDate, with the real daily movement the Valuation engine posted.
+                var valuationEntries = (await _repoValuationEod.GetAsync(v => holdingSecNames.Contains(v.SecurityName))).ToList();
 
-                // Apply date filter to MTM records for the chart period
+                // Apply the chart's date filter by BusinessDate.
                 if (filter?.Start_Date is not null)
                 {
                     var chartStart = DateOnly.FromDateTime(filter.Start_Date.Value);
-                    allMtmRecords = allMtmRecords.Where(m => m.RevaluationDate >= chartStart).ToList();
+                    valuationEntries = valuationEntries.Where(v => v.BusinessDate >= chartStart).ToList();
                 }
                 if (filter?.End_Date is not null)
                 {
                     var chartEnd = DateOnly.FromDateTime(filter.End_Date.Value);
-                    allMtmRecords = allMtmRecords.Where(m => m.RevaluationDate <= chartEnd).ToList();
+                    valuationEntries = valuationEntries.Where(v => v.BusinessDate <= chartEnd).ToList();
                 }
 
-                plMovement = allMtmRecords
-                    .GroupBy(m => m.RevaluationDate)
+                plMovement = valuationEntries
+                    .GroupBy(v => v.BusinessDate)
                     .OrderBy(g => g.Key)
                     .Select(g => new PLMovementPoint
                     {
                         Date = g.Key.ToString("dd/MM"),
-                        PL = Math.Round(g.Sum(m => m.MtmAdjustmentAmount), 12)
+                        PL = Math.Round(g.Sum(v => v.MovementAmount), 12)
                     })
                     .ToList();
 
-                ociMovement = allMtmRecords
-                    .Where(m => fvociSecNames.Contains(m.InstrumentName))
-                    .Sum(m => m.MtmAdjustmentAmount);
+                ociMovement = valuationEntries
+                    .Where(v => v.PortfolioCategory == Portfolio_Type_Category.FVOCI)
+                    .Sum(v => v.MovementAmount);
             }
 
             // ── 9. Assemble response ──────────────────────────────────────────────

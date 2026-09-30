@@ -1824,7 +1824,21 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
                 securityBooking.Consideration -= consideration;
             }
 
-            securityBooking.Discount_Premium = calc.DiscountPremiumAmount;
+            // Seed the holding's Discount_Premium in the BOOK convention: Premium − Discount =
+            // BookValue − FaceValue (POSITIVE for a premium, NEGATIVE for a discount), which keeps the
+            // invariant BookValue = FaceValue + Discount_Premium (see SecurityBookngService.Queries.cs:349,
+            // PortFolioBalancing.cs, SettlementProcessor.cs, and InterestEngineService.cs which all write it
+            // this way). calc.DiscountPremiumAmount is the OPPOSITE, GL-posting sign
+            // (FaceValue − cleanValue, i.e. NEGATIVE for a premium) used only for DR/CR decisions — storing
+            // it here flipped the day-0 "Premium/Discount Remaining" dashboard figure and the realized-P&L
+            // cost basis (|FaceValue| + Discount_Premium) for a premium bond bought/settled and sold before
+            // its first Interest Engine EOD. Using BookValue − FaceValue (not Premium − Discount) is also
+            // correct for a short/sell position, where the invariant requires the negated sign.
+            // The customer branch is left on the legacy value (CASA interest-bearing trades are diverted to
+            // CustomerTradeService, so it is not the live proprietary path corrected here).
+            securityBooking.Discount_Premium = model.BookingType == BookingType.CouterParty
+                ? securityBooking.BookValue - securityBooking.FaceValue
+                : calc.DiscountPremiumAmount;
             securityBooking.Price = model.Price.Value;
             securityBooking.DirtyPrice = model.DirtyPrice.Value;
             securityBooking.AccruedInterest = model.AccruedInterest.Value;
