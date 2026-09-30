@@ -39,11 +39,13 @@ namespace RetailCore_Securities_Management.Tests.Tests
         private readonly Mock<IGenericRepository<MarkToMarketInstrument>> _mtmRepo = new();
 
         private readonly Mock<IGenericRepository<SecurityTransaction>> _txnRepo = new();
+        private readonly Mock<IGenericRepository<SecurityValuationEodEntry>> _valuationRepo = new();
 
         private readonly List<SecurityBooking> _bookings = new();
         private readonly List<SubPortfolio> _subPortfolios = new();
         private readonly List<MarkToMarketInstrument> _mtmRecords = new();
         private readonly List<SecurityTransaction> _transactions = new();
+        private readonly List<SecurityValuationEodEntry> _valuationEntries = new();
 
         public PortfolioOverviewCalculationsTests()
         {
@@ -69,6 +71,11 @@ namespace RetailCore_Securities_Management.Tests.Tests
                 .Setup(r => r.GetAsync(It.IsAny<Expression<Func<SecurityTransaction, bool>>>()))
                 .ReturnsAsync((Expression<Func<SecurityTransaction, bool>> pred) =>
                     _transactions.Where(pred.Compile()).ToList());
+
+            _valuationRepo
+                .Setup(r => r.GetAsync(It.IsAny<Expression<Func<SecurityValuationEodEntry, bool>>>()))
+                .ReturnsAsync((Expression<Func<SecurityValuationEodEntry, bool>> pred) =>
+                    _valuationEntries.Where(pred.Compile()).ToList());
         }
 
         // ════════════════════════════════════════════════════════════════════
@@ -138,6 +145,18 @@ namespace RetailCore_Securities_Management.Tests.Tests
                 MtmAdjustmentAmount = amount
             });
 
+        // The P&L-Movement chart and OCI movement now read the authoritative per-booking EOD valuation
+        // entries (SecurityValuationEodEntry), not the MarkToMarketInstrument records.
+        private void Valuation(string securityName, DateOnly businessDate, decimal movement,
+            Portfolio_Type_Category category = Portfolio_Type_Category.FVPL)
+            => _valuationEntries.Add(new SecurityValuationEodEntry
+            {
+                SecurityName = securityName,
+                BusinessDate = businessDate,
+                MovementAmount = movement,
+                PortfolioCategory = category
+            });
+
         private static SecurityStatsFilter Filter(DateTime? start = null, DateTime? end = null)
             => new SecurityStatsFilter { Start_Date = start, End_Date = end };
 
@@ -162,7 +181,8 @@ namespace RetailCore_Securities_Management.Tests.Tests
             _subPortfolioRepo.Object,  // repoSubPortfolio
             _mtmRepo.Object,           // repoMtmInstrument
             null!,                     // repoGLMapping
-            null!);                    // repoSubAccount
+            null!,                     // repoSubAccount
+            _valuationRepo.Object);     // repoValuationEod
 
         private async Task<PortfolioOverviewResponse> Run(SecurityStatsFilter filter = null)
         {
@@ -410,14 +430,14 @@ namespace RetailCore_Securities_Management.Tests.Tests
             Booking(category: Portfolio_Type_Category.FVPL, bookValue: 100m, mtm: 15m, securityName: "PL_SEC");
             Booking(category: Portfolio_Type_Category.Amortized_Cost, bookValue: 100m, mtm: 5m, securityName: "HTM_SEC");
             Booking(category: Portfolio_Type_Category.FVOCI, bookValue: 100m, mtm: 25m, securityName: "OCI_SEC");
-            Mtm("OCI_SEC", new DateOnly(2026, 6, 15), 25m);
-            Mtm("PL_SEC", new DateOnly(2026, 6, 15), 15m);
+            Valuation("OCI_SEC", new DateOnly(2026, 6, 15), 25m, Portfolio_Type_Category.FVOCI);
+            Valuation("PL_SEC", new DateOnly(2026, 6, 15), 15m, Portfolio_Type_Category.FVPL);
 
             var r = await Run();
 
             Assert.Equal(20m, r.BankWideData.TotalUnrealizedPL);  // FVPL 15 + HTM 5
             Assert.Equal(25m, r.BankWideData.TotalUnrealizedOCI); // FVOCI only
-            Assert.Equal(25m, r.OciMovement);                     // MTM records for FVOCI instrument only
+            Assert.Equal(25m, r.OciMovement);                     // EOD movement for FVOCI holdings only
         }
 
         [Fact]
@@ -590,13 +610,13 @@ namespace RetailCore_Securities_Management.Tests.Tests
         // ════════════════════════════════════════════════════════════════════
 
         [Fact]
-        public async Task PLMovement_IsGroupedByRevaluationDateAndSummed_Ordered()
+        public async Task PLMovement_IsGroupedByBusinessDateAndSummed_Ordered()
         {
             Booking(category: Portfolio_Type_Category.FVOCI, bookValue: 100m, securityName: "SEC_A");
             Booking(category: Portfolio_Type_Category.FVPL, bookValue: 100m, securityName: "SEC_B");
-            Mtm("SEC_A", new DateOnly(2026, 6, 1), 100m);
-            Mtm("SEC_A", new DateOnly(2026, 6, 2), 200m);
-            Mtm("SEC_B", new DateOnly(2026, 6, 1), 50m);
+            Valuation("SEC_A", new DateOnly(2026, 6, 1), 100m, Portfolio_Type_Category.FVOCI);
+            Valuation("SEC_A", new DateOnly(2026, 6, 2), 200m, Portfolio_Type_Category.FVOCI);
+            Valuation("SEC_B", new DateOnly(2026, 6, 1), 50m, Portfolio_Type_Category.FVPL);
 
             var r = await Run();
 
@@ -608,12 +628,12 @@ namespace RetailCore_Securities_Management.Tests.Tests
         }
 
         [Fact]
-        public async Task PLMovement_RespectsDateFilterOnRevaluationDate()
+        public async Task PLMovement_RespectsDateFilterOnBusinessDate()
         {
             Booking(category: Portfolio_Type_Category.FVOCI, bookValue: 100m, securityName: "SEC_A",
                 valueDate: new DateOnly(2026, 6, 1));
-            Mtm("SEC_A", new DateOnly(2026, 6, 1), 100m);   // in range
-            Mtm("SEC_A", new DateOnly(2026, 7, 1), 999m);   // out of range
+            Valuation("SEC_A", new DateOnly(2026, 6, 1), 100m, Portfolio_Type_Category.FVOCI);   // in range
+            Valuation("SEC_A", new DateOnly(2026, 7, 1), 999m, Portfolio_Type_Category.FVOCI);   // out of range
 
             var r = await Run(Filter(new DateTime(2026, 6, 1), new DateTime(2026, 6, 30)));
 

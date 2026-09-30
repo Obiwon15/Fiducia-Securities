@@ -94,7 +94,8 @@ namespace RetailCore_Securities_Management.Tests.Tests
             _subPortfolioRepo.Object, // repoSubPortfolio
             _mtmRepo.Object,          // repoMtmInstrument
             null!,                    // repoGLMapping
-            null!);                   // repoSubAccount
+            null!,                    // repoSubAccount
+            null!);                   // repoValuationEod
 
         private SecurityBooking AddBooking(Guid productId, BookingTransactionType type,
             decimal faceValue, decimal bookValue = 0m, decimal consideration = 0m, DateOnly? valueDate = null)

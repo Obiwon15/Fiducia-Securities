@@ -53,7 +53,7 @@ namespace RetailCore_Securities_Management.Tests.Tests
         private SecurityBookingService BuildService() => new SecurityBookingService(
             _bookingRepo.Object, null!, null!, null!, null!, _productRepo.Object, null!,
             _transactionRepo.Object, _couponRepo.Object, null!, null!, null!, null!, null!, null!,
-            null!, Mock.Of<ILogger<SecurityBookingService>>(), null!, _mtmRepo.Object, null!, null!);
+            null!, Mock.Of<ILogger<SecurityBookingService>>(), null!, _mtmRepo.Object, null!, null!, null!);
 
         [Fact]
         public async Task Card_UnrealizedPLOrOCI_IsFairValueVsCostBasis_NotStaleStoredMtmAdjustment()

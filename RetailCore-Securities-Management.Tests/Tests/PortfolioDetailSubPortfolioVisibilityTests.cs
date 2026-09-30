@@ -81,7 +81,8 @@ namespace RetailCore_Securities_Management.Tests.Tests
             _subPortfolioRepo.Object, // repoSubPortfolio
             _mtmRepo.Object,          // repoMtmInstrument
             null!,                    // repoGLMapping
-            null!);                   // repoSubAccount
+            null!,                    // repoSubAccount
+            null!);                   // repoValuationEod
 
         private SubPortfolio AddSubPortfolio(string name)
         {

@@ -162,6 +162,55 @@ namespace RetailCore_Securities_Management.Tests.Tests
         }
 
         // ════════════════════════════════════════════════════════════════
+        // Premium/discount remaining tracks the amortized book value and unwinds toward zero
+        // (regression guard for the sign bug: it must NOT grow away from zero)
+        // ════════════════════════════════════════════════════════════════
+
+        [Fact]
+        public async Task PremiumBooking_PremiumRemaining_UnwindsTowardZero_MatchingBookValue()
+        {
+            var maturity = _today.AddYears(2);
+            // Premium bond bought at 103: BookValue 10,300,000, FaceValue 10,000,000 → premium 300,000.
+            var booking = BuildBooking(faceValue: 10_000_000m, bookValue: 10_300_000m, portfolioEir: 0.10m);
+            var product = BuildProduct(maturity, couponRate: 12m);
+            WireCommon(booking, product, gl: BuildGlMapping());
+
+            Assert.Equal(300_000m, booking.Discount_Premium); // seed: positive for a premium
+
+            await _service.ProcessAsync(BuildRequest());
+
+            // One day amortizes the book value down by 465.75 (10,300,000 → 10,299,534.25). The premium
+            // remaining is DERIVED as BookValue − FaceValue, so it unwinds toward zero by the same amount.
+            Assert.Equal(10_299_534.25m, booking.BookValue);
+            Assert.Equal(299_534.25m, booking.Discount_Premium);
+            Assert.Equal(booking.BookValue - booking.FaceValue, booking.Discount_Premium);
+            Assert.True(booking.Discount_Premium > 0m, "a premium stays positive");
+            Assert.True(booking.Discount_Premium < 300_000m, "premium must unwind TOWARD zero, not grow");
+        }
+
+        [Fact]
+        public async Task DiscountBooking_DiscountRemaining_AccretesTowardZero_MatchingBookValue()
+        {
+            var maturity = _today.AddYears(2);
+            // Discount bond bought at 97: BookValue 9,700,000, FaceValue 10,000,000 → discount −300,000.
+            var booking = BuildBooking(faceValue: 10_000_000m, bookValue: 9_700_000m, portfolioEir: 0.14m);
+            var product = BuildProduct(maturity, couponRate: 12m);
+            WireCommon(booking, product, gl: BuildGlMapping());
+
+            Assert.Equal(-300_000m, booking.Discount_Premium); // seed: negative for a discount
+
+            await _service.ProcessAsync(BuildRequest());
+
+            // One day accretes the book value up by 432.88 (9,700,000 → 9,700,432.88). The discount
+            // remaining is DERIVED as BookValue − FaceValue, so it accretes toward zero from below.
+            Assert.Equal(9_700_432.88m, booking.BookValue);
+            Assert.Equal(-299_567.12m, booking.Discount_Premium);
+            Assert.Equal(booking.BookValue - booking.FaceValue, booking.Discount_Premium);
+            Assert.True(booking.Discount_Premium < 0m, "a discount stays negative");
+            Assert.True(booking.Discount_Premium > -300_000m, "discount must accrete TOWARD zero, not grow");
+        }
+
+        // ════════════════════════════════════════════════════════════════
         // No EIR computed yet — at-par treatment, coupon-only journal
         // ════════════════════════════════════════════════════════════════
 
@@ -420,7 +469,11 @@ namespace RetailCore_Securities_Management.Tests.Tests
             Assert.Equal(1_397.64m, amortJournal.debitEntries.Single().debitAmount);
 
             Assert.Equal(10_298_602.36m, booking.BookValue);
-            Assert.Equal(-1_397.64m, booking.Discount_Premium);
+            // Premium remaining is DERIVED from the amortized book value (BookValue − FaceValue), so it
+            // unwinds toward zero: +300,000 at cost (BV 10,300,000) → +298,602.36 after three days'
+            // amortization. Stays in lock-step with BookValue and equals FaceValue + Discount_Premium.
+            Assert.Equal(298_602.36m, booking.Discount_Premium);
+            Assert.Equal(booking.BookValue - booking.FaceValue, booking.Discount_Premium);
             Assert.Equal(9_863.01m, booking.AccruedInterest);
             Assert.True(rows[2].AmortizationJournalPosted);
             Assert.False(rows[0].AmortizationJournalPosted);
@@ -752,7 +805,9 @@ namespace RetailCore_Securities_Management.Tests.Tests
             BookValue = bookValue,
             Consideration = bookValue,
             PortfolioEIR = portfolioEir,
-            Discount_Premium = 0m,
+            // Seed the invariant BookValue = FaceValue + Discount_Premium so the holding starts consistent:
+            // POSITIVE for a premium (BookValue > FaceValue), NEGATIVE for a discount, zero at par.
+            Discount_Premium = bookValue - faceValue,
             AccruedInterest = 0m,
             ProductType = ProductType.InterestBearing,
             SettlementStatus = SettlementStatus.Settled,

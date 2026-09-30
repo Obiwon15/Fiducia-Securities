@@ -1667,15 +1667,9 @@ namespace RetailCore_Securities_Management.Service.Features.BookingFeature
             }).ToList();
 
             // ── 8. P&L Movement chart + OCI Movement ─────────────────────────────
-            // Load MTM records for all holding securities to build the bank-wide P&L chart
-            // and compute the FVOCI OCI movement within the filter period.
+            // Built from the per-booking EOD valuation entries for all holding securities; FVOCI OCI
+            // movement is filtered by the entries' own PortfolioCategory within the chart period.
             var holdingSecNames = holdingBookings.Select(b => b.SecurityName).Where(s => !string.IsNullOrEmpty(s)).Distinct().ToList();
-            var fvociSecNames = holdingBookings
-                .Where(b => b.Portfolio_Type_Category == Portfolio_Type_Category.FVOCI)
-                .Select(b => b.SecurityName)
-                .Where(s => !string.IsNullOrEmpty(s))
-                .Distinct()
-                .ToList();
 
             List<PLMovementPoint> plMovement = new();
             decimal ociMovement = 0m;

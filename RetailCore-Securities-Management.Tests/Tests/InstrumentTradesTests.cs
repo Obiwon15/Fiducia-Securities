@@ -88,7 +88,8 @@ namespace RetailCore_Securities_Management.Tests.Tests
             null!,                 // repoSubPortfolio
             null!,                 // repoMtmInstrument
             null!,                 // repoGLMapping
-            null!);                // repoSubAccount
+            null!,                 // repoSubAccount
+            null!);                // repoValuationEod
 
         [Fact]
         public async Task CleanPrice_UsesTradePrice_NotDirtyPriceMinusAccruedInterest()

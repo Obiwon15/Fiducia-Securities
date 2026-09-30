@@ -96,7 +96,8 @@ namespace RetailCore_Securities_Management.Tests.Tests
             _subPortfolioRepo.Object,   // repoSubPortfolio
             null!,                      // repoMtmInstrument
             _glMappingRepo.Object,      // repoGLMapping
-            _subAccountRepo.Object);    // repoSubAccount
+            _subAccountRepo.Object,     // repoSubAccount
+            null!);                     // repoValuationEod
 
         [Fact]
         public async Task Resolves_customer_portfolio_and_subaccount_names_for_a_customer_trade()

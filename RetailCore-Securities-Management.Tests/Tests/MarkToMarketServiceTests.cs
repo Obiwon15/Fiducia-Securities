@@ -307,6 +307,29 @@ namespace RetailCore_Securities_Management.Tests.Tests
         }
 
         [Fact]
+        public async Task ApproveRequest_MultiBookingInstrument_DoesNotValueAtApproval_NoWrongBookingMtm()
+        {
+            // Approval must NOT value the position — it only stores the price and queues for EOD. The old
+            // code computed MtmAdjustmentAmount = fairValue − bookValue against the single largest-|position|
+            // booking, so a big short dominated: a −40,000,000 short at price 104 produced a nonsensical
+            // −1,600,000. With the fix the instrument record carries 0 (the EOD engine computes the real
+            // per-booking movement into SecurityValuationEodEntry).
+            var product = new Product { Id = Guid.NewGuid(), SecurityName = "FGN 12% 2028", SecurityCode = "FGN001", State = ProductState.Active };
+            _products.Add(product);
+            _bookings.Add(new SecurityBooking { Id = Guid.NewGuid(), ProductId = product.Id, Price = 102m, FaceValue = 10_000_000m, Position = 10_000_000m });
+            _bookings.Add(new SecurityBooking { Id = Guid.NewGuid(), ProductId = product.Id, Price = 103m, FaceValue = -40_000_000m, Position = -40_000_000m }); // largest |position|
+
+            var existing = SeedExistingRequest(RequestStatus.InReview, SubmitModel(null, newPrice: 104m));
+
+            await _service.ApproveRequest(existing.Id, User(super: true));
+
+            var instrument = Assert.Single(_mtmInstruments);
+            Assert.Equal(104m, instrument.NewPrice);
+            Assert.Equal(0m, instrument.MtmAdjustmentAmount);   // not −1,600,000 from the short
+            Assert.Equal(0m, instrument.GainOrLossAmount);
+        }
+
+        [Fact]
         public async Task ApproveRequest_Create_ExistingMtmForSameInstrumentAndDate_UpdatesInPlace()
         {
             var product = new Product { Id = Guid.NewGuid(), SecurityName = "FGN 12% 2028", SecurityCode = "FGN001", State = ProductState.Active };
